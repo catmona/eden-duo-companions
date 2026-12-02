@@ -14,6 +14,7 @@
 #include "acnh_draw.h"
 #include "acnh_types.h"
 #include "acnh_ui_art.h"
+#include "acnh_ui_theme.h"
 
 #include <algorithm>
 #include <cmath>
@@ -181,10 +182,10 @@ bool BuildPocketsArt(const ArtKey& key, const std::string& piece, Image& out) {
         out = Image{d, d};
         Shape(out, 1, {0, 0, 0, 64},
               [&](double x, double y) { return Circle(x, y, c, y0 + 4, r); });
-        Shape(out, 1, C(255, 241, 195), [&](double x, double y) { return Circle(x, y, c, y0, r); });
-        Shape(out, 1, C(255, 251, 232),
+        Shape(out, 1, theme::Fill(C(255, 241, 195)), [&](double x, double y) { return Circle(x, y, c, y0, r); });
+        Shape(out, 1, theme::Fill(C(255, 251, 232)),
               [&](double x, double y) { return Circle(x, y, c, y0, r - 4); });
-        Shape(out, 1, C(90, 70, 48), [&](double x, double y) { // 6 px strokes
+        Shape(out, 1, theme::Ink(C(90, 70, 48)), [&](double x, double y) { // 6 px strokes
             return std::min(Seg(x, y, c - arm, y0 - arm, c + arm, y0 + arm, 3),
                             Seg(x, y, c - arm, y0 + arm, c + arm, y0 - arm, 3));
         });

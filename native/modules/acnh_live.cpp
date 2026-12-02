@@ -5,6 +5,7 @@
 // (LiveCreate ... in acnh_types.h) is at the bottom of this file; publishing is acnh_publish.cpp.
 
 #include "acnh_live.h"
+#include "acnh_ui_theme.h"
 
 #include <algorithm>
 #include <atomic>
@@ -560,7 +561,8 @@ uint64_t Reader::FindCamera(const Guest& g, uint64_t actor) const {
     return 0;
 }
 
-std::string Reader::FindTalkPartner(const Guest& g, uint64_t player, std::string* probe) const {
+std::string Reader::FindTalkPartner(const Guest& g, uint64_t player, std::string_view keep, std::string* nearest,
+                                    std::string* probe) const {
     // No pointer links the talking player and the NPC (LIVE t1/t2, Dec 1: player 0x800 bytes, its
     // components and one deref, the NPC's 0x800 bytes and every other actor were scanned). The
     // partner is the visible NpcActor in a talk state (cReaction, see below), else the nearest
@@ -595,7 +597,7 @@ std::string Reader::FindTalkPartner(const Guest& g, uint64_t player, std::string
     const uint64_t want_vt = PinData(g, PinActorListComp, 0, 1);
     std::vector<std::pair<float, std::string>> seen; // probe only
     std::string best, talk;
-    float best_d = TalkReach, talk_d = 1e9f;
+    float best_d = TalkReach, talk_d = 60.f;
     for (int k = 0; k <= count && IsHeapPtr(node); ++k) {
         const uint64_t obj = node - nodeoff, comp = obj - 0x290;
         uint64_t vt = 0, back = 0, npc = 0, avt = 0, name_fn = 0, holder = 0, next = 0;
@@ -621,7 +623,9 @@ std::string Reader::FindTalkPartner(const Guest& g, uint64_t player, std::string
             // read was its walk goal, not its position (Mira read 203 while face to face). cConversationTalk, cGreetTalk and the like are the AI's talk states.
             const bool talky = sm.name == "cReaction" || sm.name.find("Talk") != std::string::npos ||
                                sm.name.find("Conversation") != std::string::npos;
-            if (word && talky && d < talk_d) {
+            if (word && talky && d < 60.f &&
+            ((!keep.empty() && keep == std::string_view(lab, n)) ||
+             ((keep.empty() || talk != keep) && d < talk_d))) {
                 talk_d = d;
                 talk.assign(lab, n);
             }
@@ -671,7 +675,9 @@ std::string Reader::FindTalkPartner(const Guest& g, uint64_t player, std::string
         else if (!best.empty())
             *probe = "best " + best + " d=" + std::to_string(best_d) + (probe->empty() ? "" : "; ") + *probe;
     }
-    return talk.empty() ? best : talk;
+    if (nearest)
+        *nearest = best;
+    return talk;
 }
 
 void Reader::ReadVillagers(const Guest& g, LiveSnapshot& out) const {
@@ -966,7 +972,7 @@ void Reader::ReadScene(const Guest& g, LiveSnapshot& out) {
                    IsHeapPtr(dev) && StateOf(g, dev + 0x440, out.phone);
     out.player_ok = out.camera_ok = false;
     out.actor_at = 0;
-    out.talk_label.clear();
+    const std::string was_talk = std::exchange(out.talk_label, {});
     if (!(dead_domains & DPlayer)) {
         std::string why;
         const uint64_t actor = FindPlayerActor(g, why);
@@ -981,12 +987,10 @@ void Reader::ReadScene(const Guest& g, LiveSnapshot& out) {
             out.camera_ok = cam && StateOf(g, cam + 0x408, out.camera);
         }
         live_ok = out.pos_ok, live_xz[0] = out.px, live_xz[1] = out.pz;
-        if (actor && out.player_ok && out.player.name.find("Talk") != std::string::npos)
-            out.talk_label = FindTalkPartner(g, actor);
 #if EDEN_ACNH_DIAGNOSTICS
         out.talk_probe.clear();
         if (actor)
-            (void)FindTalkPartner(g, actor, &out.talk_probe);
+            (void)FindTalkPartner(g, actor, {}, nullptr, &out.talk_probe);
         // talk scan (LIVE r10): at the start of every talk, again 6 s into it, and once on the
         // first free sample (a baseline away from any talk)
         {
@@ -1027,6 +1031,15 @@ void Reader::ReadScene(const Guest& g, LiveSnapshot& out) {
                // Able Sisters; X switches it to cItemMenu as in rooms)
                is(out.camera, {"cNormalField", "cNormalRoom", "cIdrRoom"}) &&
                is(out.player, {"cWait", "cMove", "cTurn"});
+    // who the player talks to: read in a talk state and until control is back; before a talk the nearest
+    // NPC only, 4 times a second, so the pictures of the card are asked for before it rises
+    static unsigned tick = 0;
+    if (out.loading || out.phone_open || !out.actor_at)
+        out.talk_near.clear();
+    else if (out.player.name.find("Talk") != std::string::npos || (!out.free && !was_talk.empty()))
+        out.talk_label = FindTalkPartner(g, out.actor_at, was_talk, &out.talk_near);
+    else if (out.free && ++tick % 15 == 0)
+        (void)FindTalkPartner(g, out.actor_at, {}, &out.talk_near);
     out.scene_ok = out.phone_ok || out.player_ok;
 }
 
@@ -1150,6 +1163,8 @@ void Reader::ReadIsland(const Guest& g, uint64_t main_dat, LiveSnapshot& out) {
 void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     ++out.serial;
     out.diag.clear();
+    out.donated_ok = out.pockets_ok = false;
+    out.wish = -1;
     if (!resolved || g.host.main_base != main_base || g.host.main_size != main_size) {
         if (!Resolve(g, out.diag)) {
             out.code_ok = out.save_ok = out.personal_ok = out.clock_ok = out.lang_ok = false;
@@ -1267,7 +1282,8 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
             ReadIsland(g, main_dat, out);
         if (need.today || need.kabu) {
             uint8_t kabu[0x44];
-            if (g.Read(main_dat + M::ShopKabu, kabu, sizeof kabu)) {
+            out.kabu_ok = g.Read(main_dat + M::ShopKabu, kabu, sizeof kabu);
+            if (out.kabu_ok) {
                 std::memcpy(&out.kabu_sun, kabu, 4);
                 std::memcpy(out.kabu.data(), kabu + 4, 14 * 4);
             }
@@ -1277,10 +1293,11 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
             out.weather_today = g.Get(main_dat + M::WeatherToday, wt) ? wt : -1;
             ReadVisitor(g, out);
         }
-        if (need.critters) {
+        if (need.critters || need.museum) {
             auto& items = museum_buf;
             out.donated.clear();
-            if (g.Read(main_dat + M::MuseumItems, items.data(), items.size()))
+            out.donated_ok = g.Read(main_dat + M::MuseumItems, items.data(), items.size());
+            if (out.donated_ok)
                 for (uint32_t i = 0; i < M::MuseumCount; ++i) {
                     const uint16_t id = static_cast<uint16_t>(items[i * 8] | items[i * 8 + 1] << 8);
                     if (id != 0xFFFE && id != 0)
@@ -1327,6 +1344,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
             out.pocket_slots = expand == 0 ? 20 : expand == 1 ? 30 : expand == 2 ? 40 : 0;
             int64_t v;
             out.wallet = DecodeEncryptedInt(a + (P::Wallet - P::ItemBag), v) ? v : -1;
+            out.pockets_ok = out.pocket_slots != 0;
         } else {
             out.pocket_slots = 0;
             AddDiag(out.diag, "pockets torn");
@@ -1364,6 +1382,8 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     }
     out.flags_ok = (need.phone || need.recipes) &&
                    g.Read(per + P::EventFlag, out.event_flags.data(), sizeof out.event_flags);
+    if (uint16_t v = 0; need.wish && g.Get(per + P::EventFlag + 430 * 2, v) && v <= 20)
+        out.wish = v;
     if (need.chest) {
         if (chest_source != per) {
             chest_source = per;
@@ -1481,9 +1501,10 @@ void LiveDestroy(Live* live) {
     delete live;
 }
 
-void LiveSample(Live* live, const EdenDsmodHostApi& host) {
+void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
     if (!live)
         return;
+    const EdenDsmodHostApi host = theme::Wrap(raw_host); // picture keys get the dark theme
 #if EDEN_ACNH_DIAGNOSTICS
     const auto t0 = std::chrono::steady_clock::now();
 #endif

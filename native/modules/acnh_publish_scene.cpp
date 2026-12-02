@@ -1,15 +1,11 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// T10 overlay sheet (G/t10-spec.md): the selector scene.sheet (0 none, 1 Conversation, 2-9 the
-// event screens of acnh_publish_events.cpp) and the Conversation v4 binds (conv.*).
-//
-// Read-only: everything comes from the live snapshot (state names, money, clock). Friendship and
-// Redd are not shown (owner, Nov 30). The sheet rises only when TalkPartner() names the speaker
-// (owner, 10:51 PM); the player's talk state is cDemoTalk (LIVE Dec 1).
-// No filler (owner, 10:51 PM): no tab-repeat pills, no wallet / savings / Nook Miles / clock tiles,
-// so conv.tl / conv.fl / conv.bl are 0 and the card is the nameplate plus two lines.
-// Open / close is debounced by conv_gate (acnh_sheet_gate.h): one epoch per talk.
+// The talk card: one card per speaker, up for one talk (acnh_talk.h). What it shows depends on WHO speaks
+// (BuildCard): the museum for Blathers, the fortune guide for Katrina, what the day adds (EventCard) for
+// hosts and visitors, else the NPC's role or the resident's own facts. A Today chip opens the same card.
+// Read-only. Friendship and Redd are not shown (owner, Nov 30); no filler (owner, 10:51 PM).
+#include "acnh_fortune.h"
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -34,45 +30,8 @@
 namespace acnh {
 
 namespace {
-struct Row {
-    std::string label, value, sub, icon; ///< icon: a route ending in its size key ("...&d=")
-    int on = -1; ///< tile badge: 1 check, 0 empty ring, -1 none
-};
-struct Pill {
-    std::string label, icon;
-    int page = 0; ///< ui_open argument
-};
-constexpr int NameBuckets[] = {240, 300, 360, 420, 480, 540, 600, 660};
 const char* const MonDeS[] = {"Jan.", "Feb.", "März", "Apr.", "Mai",  "Juni",
                               "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."};
-// special NPCs met in a talk (labels = String/Npc/STR_SNpcName): a role kicker and, where it helps,
-// what they do and their hours. Visitors and event hosts get their own sheet (acnh_publish_events).
-struct Role {
-    const char *lab, *kick_en, *kick_de, *lead_en, *lead_de, *sub_en, *sub_de;
-};
-constexpr Role Roles[] = {
-    {"rcm", "SHOPKEEPER", "LADENINHABER", "Nook's Cranny", "Nooks Laden", "Open 8 AM to 10 PM",
-     "Geöffnet 8 bis 22 Uhr"},
-    {"rct", "SHOPKEEPER", "LADENINHABER", "Nook's Cranny", "Nooks Laden", "Open 8 AM to 10 PM",
-     "Geöffnet 8 bis 22 Uhr"},
-    {"rco", "RESIDENT SERVICES", "BÜRGERSERVICE", "Home loans and island plans",
-     "Hauskredite und Inselpläne", "", ""},
-    {"sza", "RESIDENT SERVICES", "BÜRGERSERVICE", "Island rating and tune",
-     "Inselbewertung und Inselmelodie", "", ""},
-    {"doc", "AIRPORT", "FLUGHAFEN", "Flights and mail", "Flüge und Post", "", ""},
-    {"hgh", "ABLE SISTERS", "SCHNEIDEREI", "Clothes and accessories", "Kleidung und Accessoires",
-     "Open 9 AM to 9 PM", "Geöffnet 9 bis 21 Uhr"},
-    {"hgs", "ABLE SISTERS", "SCHNEIDEREI", "Custom designs", "Eigene Designs", "", ""},
-    {"hgc", "ABLE SISTERS", "SCHNEIDEREI", "Fashion challenges", "Mode-Aufgaben", "", ""},
-    {"pge", "THE ROOST", "CAFÉ", "Coffee in the museum", "Kaffee im Museum", "", ""},
-    {"kpp", "BOAT TOURS", "BOOTSTOUREN", "Trips to mystery islands", "Fahrten zu Geheiminseln", "",
-     ""},
-    {"tap", "DREAMS", "TRÄUME", "Dream islands while you sleep", "Trauminseln im Schlaf", "", ""},
-    {"spn", "PHOTOPIA", "FOTOPIA", "Photo shoots on his island", "Fotoshootings auf seiner Insel",
-     "", ""},
-    {"alp", "REMAKES", "UMGESTALTEN", "Customizes furniture", "Gestaltet Möbel um", "", ""},
-    {"alw", "REMAKES", "UMGESTALTEN", "Customizes furniture", "Gestaltet Möbel um", "", ""},
-};
 // talk card (tc.*): per special NPC its card kind (2 shop, 3 service), title-case kicker and
 // up to two fact rows (icon 2 shop, 3 clock, 4 pin, 5 house, 6 speech; text EN / DE)
 struct CardRole {
@@ -99,6 +58,8 @@ constexpr CardRole CardRoles[] = {
     {"hgs", 2, "Able Sisters", "Schneiderei", 2, "Custom designs", "Eigene Designs", 0, "", ""},
     {"hgc", 2, "Able Sisters", "Schneiderei", 2, "Fashion challenges", "Mode-Aufgaben", 0, "", ""},
     {"pge", 2, "The Roost", "Café", 4, "Coffee in the museum", "Kaffee im Museum", 0, "", ""},
+    {"tkkA", 3, "Concert", "Konzert", 4, "Plays in the plaza", "Spielt auf dem Platz", 3,
+     "Saturdays from 6 PM", "Samstags ab 18 Uhr"},
     {"kpp", 3, "Boat tours", "Bootstouren", 4, "Trips to mystery islands", "Fahrten zu Geheiminseln",
      0, "", ""},
     {"tap", 3, "Dreams", "Träume", 6, "Dream islands while you sleep", "Trauminseln im Schlaf", 0,
@@ -162,254 +123,42 @@ float EaseOut(float p) {
 } // namespace
 
 void Publisher::BuildScene(const live::LiveSnapshot& s, bool ready, Out& o) {
-    // ---- what is happening; conv_gate opens on 2 on samples, closes after 600 ms of off, and
-    // keeps one epoch per talk (an off-on blip inside a talk never re-raises a closed sheet)
-    const uint64_t now_ms = static_cast<uint64_t>(
-        std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::steady_clock::now().time_since_epoch())
-            .count());
-    int raw = 0;
-    if (ready) {
-        const std::string& ps = s.player_ok ? s.player.name : std::string{};
-        if (s.loading)
-            raw = 2;
-        else if (s.phone_open && !PhoneDriveBusy())
-            raw = 3;
-        // the player's state while talking is cDemoTalk (LIVE Dec 1; door prompts use it too,
-        // which TalkPartner leaves empty)
-        else if (ps.find("Talk") != std::string::npos)
-            raw = 1;
-    }
-    if (raw != conv_raw) {
-        conv_raw = raw;
-        conv_hold = 1;
-    } else if (conv_hold < 2) {
-        ++conv_hold;
-    }
-    conv_gate.Step(raw != 0, now_ms);
-    if (!conv_gate.open)
-        conv_kind = 0;
-    else if (raw != 0 && (conv_hold >= 2 || conv_kind == 0))
-        conv_kind = raw; // a stable kind; held through the close so the fade keeps its content
-    // the partner is latched per epoch: the first name the reader gives in this talk stays until
-    // the gate closes (TalkPartner), so an NPC leaving its talk state mid-dialogue keeps its card
-    if (!conv_gate.open)
-        talk_latch.clear();
-    else if (!s.talk_label.empty() && (talk_latch.empty() || talk_latch_epoch != conv_gate.epoch))
-        talk_latch = s.talk_label, talk_latch_epoch = conv_gate.epoch;
+    const uint64_t now = live::NowMs();
+    talk.Step({.player = s.player_ok ? std::string_view{s.player.name} : std::string_view{},
+               .free = s.free,
+               .away = !ready || s.loading || (s.phone_open && !PhoneDriveBusy()) || s.stage_name == "Title" || xs.online,
+               .talker = s.talk_label,
+               .near = s.talk_near,
+               .now = now});
     BuildEvents(s);
-    // speaker gate (owner, 10:51 PM): no sheet while the speaker is unknown (TalkPartner empty).
-    // A talk to an event's NPC is that event's sheet only: Chatting never rises for it, also not in
-    // the samples before ev_gate opens (it did, and the sheet fade crossfaded the two, t4) or after
-    // a dismiss.
-    const bool conv = conv_gate.Shown() && conv_kind != 0 && !TalkPartner(s).empty() && !ev_talk;
-    const int ev = EventSheet(s);
-    conv_sheet = ev ? ev : conv ? 1 : 0; // a talk to an event's NPC shows that event's sheet
+    bool up = talk.Shown() && talk.who != "fox";
 #if EDEN_ACNH_DIAGNOSTICS
-    PollCardPreview(now_ms);
-    if (!pv.who.empty())
-        conv_sheet = pv.visitor ? 2 : 1; // debug.acnh.card: the same gate, card and clock as a talk
+    PollCardPreview(now);
+    up = up || !pv.who.empty();
 #endif
+    conv_sheet = up ? 1 : 0;
+    if (up)
+        sheet_held = 1;
     o.I("scene.sheet", conv_sheet);
-    // the sheet widgets' hide_bind: the runtime never applies a hide on the group's own gate
-    // point, so they read this copy, which keeps the closing sheet's id through its fade
-    if (conv_sheet != 0)
-        sheet_held = conv_sheet;
     o.I("scene.sheet_held", sheet_held);
-    o.I("ui.sheet.dismissed", conv_gate.dismissed);
-    o.I("conv.epoch", conv_gate.epoch);
-    BuildCard(s, o, conv && !ev);
+    BuildCard(s, o, up);
 #if EDEN_ACNH_DIAGNOSTICS
-    { // one line per change of what decides the card (BuildDiag logs it)
-        const std::string& ps = s.player_ok ? s.player.name : std::string{};
-        uint64_t k = pub::MixBytes(0x7a1c, ps.data(), ps.size());
-        k = pub::MixBytes(k, s.talk_label.data(), s.talk_label.size());
-        k = pub::MixBytes(k, talk_latch.data(), talk_latch.size());
-        k = pub::Mix(k, (uint64_t(conv_gate.open) << 40) | (uint64_t(conv_gate.epoch) << 20) |
-                       (uint64_t(conv_gate.dismissed & 0xfff) << 8) | (uint64_t(conv_sheet) << 4) |
-                       (uint64_t(ev_talk) & 0xf));
-        k = pub::Mix(k, uint64_t(raw) | (uint64_t(conv_kind) << 4) | (uint64_t(tc_on) << 8));
-        if (k != talk_trace_key) {
-            talk_trace_key = k;
-            char buf[200];
-            std::snprintf(buf, sizeof buf,
-                          "%llu ps=%s raw=%d kind=%d gate=%d ep=%u dis=%u lab=%s latch=%s sheet=%d evt=%d tc=%d",
-                          (unsigned long long)(now_ms % 1000000), ps.c_str(), raw, conv_kind,
-                          conv_gate.open ? 1 : 0, conv_gate.epoch, conv_gate.dismissed,
-                          s.talk_label.empty() ? "-" : s.talk_label.c_str(),
-                          talk_latch.empty() ? "-" : talk_latch.c_str(), conv_sheet, ev_talk, tc_on);
-            talk_trace += std::string{buf} + " npcs=" + s.talk_probe.substr(0, 220) + "\n";
-        }
+    uint64_t key = pub::MixStr(pub::MixStr(static_cast<uint64_t>(talk.phase) + 1, s.player.name), talk.who);
+    key = pub::MixStr(pub::MixStr(key, s.talk_label), s.talk_near);
+    key = pub::Mix(key, (talk.rises << 8) | (talk.dismissed << 4) | (s.free << 3) | (s.loading << 2) | (s.phone_open << 1) | (tc_on != 0));
+    if (key != talk_trace_key) {
+        talk_trace_key = key;
+        char b[420];
+        std::snprintf(b, sizeof b, "%llu ps=%s talk=%d who=%s host=%d free=%d load=%d phone=%d bag=%d cam=%s lab=%s near=%s rises=%u to_rise=%u dis=%d tc=%d npcs=",
+                      (unsigned long long)(now % 1000000), s.player.name.c_str(), static_cast<int>(talk.phase), talk.who.c_str(),
+                      talk.by_host, s.free, s.loading, s.phone_open, s.bag_open, s.camera.name.c_str(), s.talk_label.c_str(),
+                      s.talk_near.c_str(), static_cast<unsigned>(talk.rises), static_cast<unsigned>(talk.to_rise), talk.dismissed, tc_on);
+        talk_trace += b + s.talk_probe.substr(0, 220) + "\n";
     }
 #endif
-    if (!conv || ev) {
-        o.I("conv.kind", 0);
-        o.I("conv.tl", 0);
-        o.I("conv.fl", 0);
-        o.I("conv.bl", 0);
-        o.I("conv.name.wb", -1);
-        conv_pill = {};
-        return;
-    }
-
-    // ---- text (EN, German for EUde; other languages use the English words for now)
-    const bool de = lang == static_cast<int>(Lang::EUde);
-    auto L = [de](const char* en, const char* ger) { return std::string{de ? ger : en}; };
-    std::string name, kicker, lead, sub, stamp, load, face;
-    std::vector<Row> tiles, facts; // no filler: nothing goes here (stats are not about the talk)
-    std::vector<Pill> pills;       // no pills: the tabs sit right below the sheet
-    switch (conv_kind) {
-    case 1: { // uchat: the speaker's name (a special NPC such as "owl", else a villager label)
-        const std::string who = TalkPartner(s);
-        face = std::string{pub::Key} + "icon/npc/" + who + "?s=200";
-        name = Msg("String/Npc/STR_SNpcName", who);
-        if (!name.empty()) { // a special NPC: its role and, where it helps, its hours
-            const Role* r = nullptr;
-            for (const auto& e : Roles)
-                if (who == e.lab)
-                    r = &e;
-            kicker = r ? L(r->kick_en, r->kick_de) : L("CHATTING", "IM GESPRÄCH");
-            if (r) {
-                lead = L(r->lead_en, r->lead_de);
-                sub = L(r->sub_en, r->sub_de);
-            }
-            break;
-        }
-        if (services.catalog)
-            name = services.catalog->VillagerName(static_cast<Lang>(std::max(lang, 0)), who);
-        if (name.empty()) {
-            name = L("Chatting", "Im Gespräch");
-            break;
-        }
-        kicker = L("RESIDENT", "BEWOHNER");
-        // personality + species (save byte 2 of the villager: NHSE VillagerPersonality order;
-        // the first four are male, which picks the species text "<race>_M" / "_F")
-        static const char* const PersEn[] = {"Lazy",  "Jock",  "Cranky", "Smug",
-                                             "Normal", "Peppy", "Snooty", "Sisterly"};
-        static const char* const PersDe[] = {"faul",   "sportlich", "mürrisch",  "schnöselig",
-                                             "normal", "munter",    "hochnäsig", "schwesterlich"};
-        Catalog* cat = services.catalog;
-        const Bcsv* race = cat ? cat->Table("NmlNpcRaceParam") : nullptr;
-        for (const auto& rs : s.residents) {
-            if (!rs.present || !race || rs.species >= race->Rows())
-                continue;
-            const std::string rl = race->Str(rs.species, Bcsv::Key("Label", "string8"));
-            char label[24];
-            std::snprintf(label, sizeof label, "%s%02d", rl.c_str(), rs.variant);
-            if (who != label)
-                continue;
-            const bool male = rs.personality < 4;
-            std::string sp = Msg("String/STR_Race", rl + (male ? "_M" : "_F"));
-            if (sp.empty())
-                sp = Msg("String/STR_Race", rl + (male ? "_F" : "_M"));
-            if (rs.personality < 8 && !sp.empty())
-                lead = de ? sp + ", " + PersDe[rs.personality]
-                          : std::string{PersEn[rs.personality]} + " " + sp;
-            break;
-        }
-        // birthday, with the days until it on the game day (the day turns at 5 AM)
-        if (const auto* v = cat ? cat->FindVillager(who) : nullptr;
-            v && v->birth_month >= 1 && v->birth_month <= 12 && v->birth_day >= 1 && s.clock_ok) {
-            const int64_t gd = pub::GameDay(s);
-            int64_t in = -1;
-            for (int y = s.y - 1; y <= s.y + 1; ++y) {
-                const int64_t d = pub::DaysFromCivil(y, v->birth_month, v->birth_day) - gd;
-                if (d >= 0 && (in < 0 || d < in))
-                    in = d;
-            }
-            const std::string day =
-                de ? std::to_string(v->birth_day) + ". " + MonDeS[v->birth_month - 1]
-                   : std::string{pub::MonthShort[v->birth_month - 1]} + ". " +
-                         std::to_string(v->birth_day);
-            if (in == 0)
-                sub = L("Birthday today!", "Hat heute Geburtstag!");
-            else if (in == 1)
-                sub = (de ? "Geburtstag morgen, " : "Birthday tomorrow, ") + day;
-            else if (in > 1)
-                sub = de ? "Geburtstag " + day + ", in " + std::to_string(in) + " Tagen"
-                         : "Birthday " + day + ", in " + std::to_string(in) + " days";
-        }
-        break;
-    }
-    case 2: // uload
-        name = L("On the way", "Unterwegs");
-        load = name;
-        lead = L("On the way", "Unterwegs");
-        sub = L("where shows when known", "wohin, steht hier, sobald bekannt");
-        break;
-    default: // 3: NookPhone in use
-        name = "NookPhone";
-        kicker = L("IN USE", "IN BENUTZUNG");
-        lead = L("NookPhone open", "NookPhone offen");
-        sub = L("this comes back when it closes", "kommt zurück, sobald es zu ist");
-        stamp = L("IN USE", "AKTIV");
-        break;
-    }
-    // hidden-slot close-up: a line without a value is dropped, the rest pack in order
-    if (lead.empty())
-        lead = std::move(sub), sub.clear();
-    auto pack = [](std::vector<Row>& v) {
-        std::erase_if(v, [](const Row& r) { return r.value.empty(); });
-    };
-    pack(tiles);
-    pack(facts);
-    if (tiles.size() > 4)
-        tiles.resize(4);
-    if (facts.size() > 2)
-        facts.resize(2);
-    if (pills.size() > 2)
-        pills.resize(2);
-
-    o.I("conv.kind", conv_kind);
-    o.T("conv.name", name);
-    // nameplate: text at scale 10 with 24 px each side (>= 12 px rule) on the narrowest bucket plate
-    const int name_w = widths.Measure(name) + 48;
-    int wb = static_cast<int>(std::size(NameBuckets)) - 1;
-    for (int k = 0; k < static_cast<int>(std::size(NameBuckets)); ++k)
-        if (name_w <= NameBuckets[k]) {
-            wb = k;
-            break;
-        }
-    o.I("conv.name.wb", wb);
-    o.T("conv.face", face);
-    o.T("conv.kicker", kicker);
-    o.T("conv.lead", lead);
-    o.T("conv.sub", sub);
-    o.T("conv.stamp", stamp);
-    o.I("conv.stamp.on", !stamp.empty());
-    o.T("conv.load.text", load);
-    o.I("conv.load.short", load.size() <= 10);
-    o.I("conv.tl", static_cast<int>(tiles.size()));
-    for (size_t k = 0; k < 4; ++k) {
-        const Row r = k < tiles.size() ? tiles[k] : Row{};
-        const std::string p = "conv.t" + std::to_string(k) + ".";
-        o.T(p + "label", r.label);
-        o.T(p + "value", r.value);
-        o.T(p + "icon", r.icon.empty() ? "" : std::string{pub::Key} + r.icon + "72");
-        o.I(p + "on", r.on);
-    }
-    o.I("conv.fl", static_cast<int>(facts.size()));
-    for (size_t k = 0; k < 2; ++k) {
-        const Row r = k < facts.size() ? facts[k] : Row{};
-        const std::string p = "conv.f" + std::to_string(k) + ".";
-        o.T(p + "label", r.label);
-        o.T(p + "value", r.value);
-        o.T(p + "sub", r.sub);
-        o.I(p + "hs", !r.sub.empty());
-        o.T(p + "icon", r.icon.empty() ? "" : std::string{pub::Key} + r.icon + "76");
-    }
-    o.I("conv.bl", static_cast<int>(pills.size()));
-    for (size_t k = 0; k < 2; ++k) {
-        const Pill b = k < pills.size() ? pills[k] : Pill{};
-        const std::string p = "conv.b" + std::to_string(k) + ".";
-        o.T(p + "label", b.label);
-        o.T(p + "icon", b.icon.empty() ? "" : std::string{pub::Key} + b.icon + "60");
-        conv_pill[k] = b.page;
-    }
 }
 
-// Talk card (tc.*, design D "pinned to an app board", owner's pick of Dec 2): the talk sheet (1) and
-// the visitor sheet (2), centred on (620, 482). Pictures (acnh_ui_tcard.cpp): tc.board, tc.poster,
+// Talk card (tc.*, design D "pinned to an app board", owner's pick of Dec 2), centred on (620, 482). Pictures (acnh_ui_tcard.cpp): tc.board, tc.poster,
 // tc.pin, tc.ribbon, tc.f0 .. f3. Labels, colour and alpha in the text's markup: tc.name, tc.kick
 // (heading), tc.fK.a / .b, tc.cap (days capsule), tc.own0 / own1, each with its own .x / .y.
 // Per piece of CardPieces: tc.a.<piece> (tint index), tc.s.<piece> (scale x1000), tc.x / tc.y.<piece>.
@@ -417,43 +166,23 @@ void Publisher::BuildScene(const live::LiveSnapshot& s, bool ready, Out& o) {
 // PM / Uhr stay with their number), the resident's birthday (164) and the collected photo / poster
 // (104). One gap under the heading's rule and between the rows, the last row ends with the art area:
 // the rows share what is left over.
-// Built as soon as the partner or the visitor is known (tc.on still 0), so the pictures are asked
-// for before the clock starts; held through the close fade; tc.on 0 on sheets 3-9.
-void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool talk) {
+// Built as soon as someone is in reach (tc.on still 0), so the pictures are asked
+// for before the clock starts; held through the close fade.
+// Blathers: one tall paper with the five wings (tc.panel, tc.wK.n / .v) and the pockets' paper under it.
+// Katrina: four papers, name and good / bad luck each (tc.wK.n, tc.s0 .. s7).
+void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
     constexpr int CardTextW = 352; // 470 wide card, text from 100 to 18 px before its right edge
-    int want = conv_sheet == 1 && talk && conv_kind == 1 ? 1
-               : conv_sheet == 2 && !ev_vis_lab.empty() ? 2
-               : conv_sheet != 0                         ? -1
-                                                         : 0;
     const int game_lang = lang;
     int own = -1; // bit 0 photo, bit 1 poster collected, -1 not known
-    std::string vis_what = ev_vis_what, vis_where = ev_vis_where, vis_gone = ev_vis_gone;
-    std::string forced;
-#if EDEN_ACNH_DIAGNOSTICS
-    if (!pv.who.empty()) {
-        want = pv.visitor ? 2 : 1;
-        forced = pv.who;
+    if (!pv.who.empty()) { // diagnostics
         if (pv.lang >= 0)
             lang = pv.lang;
         own = pv.own;
-        if (pv.visitor && (forced != ev_vis_lab || lang != game_lang)) { // stand-in visitor texts
-            const bool g = lang == static_cast<int>(Lang::EUde);
-            vis_what = g ? "Verkauft Kleidung" : "Selling clothes";
-            vis_where = g ? "An ihrem Stand auf dem Platz" : "At her stall in the plaza";
-            vis_gone = g ? "Morgen um 5 Uhr weg" : "Gone by 5 AM tomorrow";
-        }
     }
-#endif
-    if (want < 0)
-        cc.phase = 0; // another sheet owns the screen: no out
-    // what to build: the wanted card, or before that the one that may come next
-    const int what = want != 0 ? want
-                     : cc.phase != 0 ? 0
-                     : conv_gate.open && !TalkPartner(s).empty() ? 1
-                     : !ev_vis_lab.empty() ? 2
-                                           : 0;
-    if (what > 0) {
-        const std::string who = !forced.empty() ? forced : what == 1 ? TalkPartner(s) : ev_vis_lab;
+    // what to build: the card that is up, or before it the one of whoever stands in reach
+    const std::string who = !pv.who.empty() ? pv.who : up ? talk.who : cc.phase != 0 ? std::string{} : s.talk_near;
+    card_who = who; // WhatToRead reads for it
+    if (!who.empty()) {
         const int64_t gd = s.clock_ok ? pub::GameDay(s) : 0;
         int item[2] = {-1, -1}; // photo, poster
         if (Catalog* cat = services.catalog) {
@@ -468,9 +197,32 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool talk) {
                 if (item[k] >= 0 && xs.Collected(static_cast<uint16_t>(item[k])))
                     own |= 1 << k;
         }
-        const std::string key = std::to_string(what) + "/" + who + "/" + std::to_string(gd) + "/" +
-                                std::to_string(lang) + "/" + std::to_string(own) + "/" + vis_what +
-                                vis_where + vis_gone;
+        std::string day_kick;
+        std::vector<CardLine> day;
+        const bool has_day = EventCard(s, who, day_kick, day);
+        const bool owl = who == "owl" && !wings[4].items.empty(), kat = !ev.kat.empty() && who == ev.kat;
+        std::string key = who + "/" + std::to_string(gd) + "/" + std::to_string(lang) + "/" + std::to_string(own) + "/" + day_kick;
+        for (const CardLine& c : day)
+            key += "/" + c.text;
+        if (owl) { // a donation made during the talk counts up, one every 120 ms
+            const uint64_t now = live::NowMs();
+            if (!up || wing_rise != talk.rises || wing_known != mus_known) { // the first read is no donation
+                wing_rise = talk.rises;
+                wing_known = mus_known;
+                for (int k = 0; k < 5; ++k)
+                    wing_shown[k] = wing_from[k] = wings[k].got;
+            }
+            for (int k = 0; k < 5; ++k) {
+                if (wing_shown[k] > wings[k].got)
+                    wing_shown[k] = wing_from[k] = wings[k].got;
+                else if (wing_shown[k] < wings[k].got && now - wing_ms >= 120)
+                    ++wing_shown[k], wing_ms = now;
+                key += "w" + std::to_string(wing_shown[k]) + "+" + std::to_string(wing_shown[k] - wing_from[k]);
+            }
+            for (const uint16_t id : mus_give)
+                key += "g" + std::to_string(id);
+            key += mus_known ? "" : "?";
+        }
         if (key != tc_key) {
             tc_key = key;
             const bool de = lang == static_cast<int>(Lang::EUde);
@@ -478,7 +230,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool talk) {
             int kind = 1;
             std::string name, kick;
             struct R {
-                int icon = 0, type = 0; ///< type 1 one line, 2 two lines, 3 date + days, 4 owned
+                int icon = 0, type = 0; ///< 1 one line, 2 two lines, 3 date + days, 4 owned, 5 pockets, 6 luck, 7 museum
                 std::string a, b, cap;
                 bool warm = false;
                 bool pair = false; ///< the second line is the first one's value: in the accent colour
@@ -528,24 +280,50 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool talk) {
                 }
                 rows.push_back(std::move(r));
             };
-            if (what == 2) {
+            if (owl) {
+                kind = 3;
+                name = Msg("String/Npc/STR_SNpcName", who);
+                int total = 0;
+                for (const int n : wing_shown)
+                    total += n;
+                kick = mus_known ? Num(total) + L(" donated", " gespendet") : std::string{"Museum"}; // unread: nothing is claimed
+                R r;
+                r.type = 7;
+                rows.push_back(r);
+                if (!mus_known) {
+                } else if (mus_give.empty()) {
+                    text_row(2, L("Nothing new in your pockets", "Nichts Neues in den Taschen"));
+                } else {
+                    r.type = 5;
+                    r.a = L("In your pockets", "In deinen Taschen");
+                    rows.push_back(std::move(r));
+                }
+            } else if (kat) {
                 kind = 4;
                 name = Msg("String/Npc/STR_SNpcName", who);
-                kick = vis_what.empty() ? L("Visiting today", "Heute zu Besuch") : vis_what;
-                text_row(4, vis_where);
-                text_row(3, vis_gone, true);
+                kick = L("Fortune · 1,000 Bells", "1.000 Sternis");
+                R r;
+                r.type = 6;
+                rows.assign(4, r);
             } else if (name = Msg("String/Npc/STR_SNpcName", who); !name.empty()) {
-                kind = 3;
-                kick = L("Chatting", "Im Gespräch");
+                const CardRole* role = nullptr;
                 for (const auto& e : CardRoles)
-                    if (who == e.lab) {
-                        kind = e.kind;
-                        kick = L(e.kick_en, e.kick_de);
-                        if (e.i0)
-                            text_row(e.i0, L(e.a0_en, e.a0_de));
-                        if (e.i1)
-                            text_row(e.i1, L(e.a1_en, e.a1_de));
-                    }
+                    if (who == e.lab)
+                        role = &e;
+                if (!role) // the same person under another label (Tom Nook by the campfire)
+                    for (const auto& e : CardRoles)
+                        if (name == Msg("String/Npc/STR_SNpcName", e.lab))
+                            role = &e;
+                kind = role ? role->kind : has_day && who != "dod" ? 4 : 3;
+                kick = has_day ? day_kick : role ? L(role->kick_en, role->kick_de) : VisitWhat(who, de);
+                if (kick.empty())
+                    kick = L("Guest", "Gast");
+                for (const CardLine& c : day)
+                    text_row(c.icon, c.text, c.pair);
+                if (!has_day && role) {
+                    text_row(role->i0, L(role->a0_en, role->a0_de));
+                    text_row(role->i1, L(role->a1_en, role->a1_de));
+                }
             } else {
                 Catalog* cat = services.catalog;
                 if (cat)
@@ -632,6 +410,8 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool talk) {
                             st += (st.empty() ? "" : ", ") + L(StyleEn[x - 1], StyleDe[x - 1]);
                     text_row(9, st);
                 }
+                if (has_day)
+                    kick = day_kick;
             }
             // the heading starts with a capital: ASCII or a two-byte Latin letter (U+00E0 .. U+00FE)
             if (!kick.empty() && kick[0] >= 'a' && kick[0] <= 'z')
@@ -639,9 +419,9 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool talk) {
             else if (kick.size() > 1 && kick[0] == '\xC3' && static_cast<uint8_t>(kick[1]) >= 0xA0 &&
                      static_cast<uint8_t>(kick[1]) != 0xB7 && static_cast<uint8_t>(kick[1]) <= 0xBE)
                 kick[1] = static_cast<char>(kick[1] - 0x20);
-            if (rows.size() > 3)
-                rows.resize(3);
-            if (own >= 0 && (item[0] >= 0 || item[1] >= 0)) {
+            if (rows.size() > 4)
+                rows.resize(4);
+            if (rows.size() < 4 && !owl && own >= 0 && (item[0] >= 0 || item[1] >= 0)) {
                 R r;
                 r.icon = 10;
                 r.type = 4;
@@ -651,17 +431,18 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool talk) {
             // layout, canvas px: paper, art area, board; the rows fill the art area's height from the
             // heading's rule down, every gap the same
             const int n = static_cast<int>(rows.size());
-            const int pw = n >= 4 ? 488 : n == 3 ? 400 : 320, ph = n >= 4 ? 610 : n == 3 ? 500 : 400;
+            const bool big = n >= 4 || owl;
+            const int pw = big ? 488 : n == 3 ? 400 : 320, ph = big ? 610 : n == 3 ? 500 : 400;
             constexpr int ColW = 470, RowsTop = 90, MinGap = 40, Gap = 44, MaxRow = 200, MaxArt = 748;
             std::array<int, 4> rh{};
             int sum = 0;
             for (int k = 0; k < n; ++k)
-                sum += rh[k] = rows[k].type == 2 ? 140 : rows[k].type == 3 ? 164 : 104;
+                sum += rh[k] = owl ? (k == 0 ? 420 : 150) : rows[k].type == 2 ? 140 : rows[k].type == 3 ? 164 : rows[k].type == 6 ? 124 : 104;
             const int aw = pw + 44;
             const int ah = std::clamp(RowsTop + sum + n * Gap, ph + 112, MaxArt);
             const int gap = n > 0 ? std::clamp((ah - RowsTop - sum) / n, MinGap, Gap) : 0;
             int spare = ah - RowsTop - sum - n * gap; // below 0: the tallest card, its rows shrink
-            for (int k = 0; k < n; ++k) {
+            for (int k = 0; k < n && !owl; ++k) {
                 const int part = spare / (n - k);
                 spare -= part;
                 rh[k] = std::min(rh[k] + part, MaxRow);
@@ -680,7 +461,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool talk) {
             const std::string pre = std::string{pub::Key} + "ui/";
             const std::string k_ = "?k=" + std::to_string(kind);
             const auto num = [](const char* p, int v) { return std::string{p} + std::to_string(v); };
-            t.T("tc.board", pre + "tboard" + k_ + num("&w=", bw) + num("&h=", bh) + num("&aw=", aw));
+            t.T("tc.board", pre + "tboard" + k_ + num("&w=", bw) + num("&h=", bh) + num("&aw=", aw) + (who == "owl" ? "&m=1" : ""));
             t.T("tc.poster", pre + "tposter" + k_ + num("&w=", pw) + num("&h=", ph) + "&who=" + who);
             t.T("tc.pin", pre + "tpin" + k_);
             t.T("tc.ribbon", pre + "tribbon" + k_ + num("&w=", band) + num("&t=", tail));
@@ -693,7 +474,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool talk) {
             tc_base[PcRibbon] = {rx - 266, ry};
             // a label's y is its capitals' top; they are 5 px high per scale step
             const auto label = [&](std::string bind, const std::string& text, uint32_t rgb, int piece,
-                                   int x, int y, int scale = 0) { // scale: of a left-aligned one
+                                   int x, int y, int scale = 0) { // scale: of a left-aligned one, below 0 of a right-aligned one
                 tc_labels.push_back(
                     {std::move(bind), text, rgb, piece, x, y, widths.Measure(text) * scale / 20});
             };
@@ -704,6 +485,14 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool talk) {
             std::array<std::string, 2> own_txt;
             std::array<int, 2> own_x{};
             int own_y = 0, own_piece = PcFact0;
+            struct Small { // the museum's and Katrina's extra texts, every one sent every time
+                std::string text;
+                uint32_t rgb = 0;
+                int piece = PcFact0, x = 0, y = 0;
+            };
+            std::array<Small, 5> wn, wv;
+            std::array<Small, 8> luck;
+            std::string panel;
             int y = ay + RowsTop + gap;
             for (int k = 0; k < 4; ++k) {
                 const R r = k < n ? rows[k] : R{};
@@ -735,6 +524,43 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool talk) {
                         cx += cw + 12;
                     }
                     label(f + ".a", "", CardInk, piece, x, y);
+                } else if (r.type == 5) { // up to 5 icons; more: 4 and how many are left
+                    const int more = mus_give.size() > 5 ? static_cast<int>(mus_give.size()) - 4 : 0;
+                    for (size_t g = 0; g < std::min<size_t>(mus_give.size(), more ? 4 : 5); ++g)
+                        src += num("&g", static_cast<int>(g)) + num("=", mus_give[g]);
+                    if (more)
+                        own_txt[0] = num("+", more), own_x[0] = colx + 402, own_y = y + 86, own_piece = piece;
+                    label(f + ".a", r.a, CardInk, piece, colx + 20, y + 18, 6);
+                } else if (r.type == 6) {
+                    static const char* const menu[] = {"Rose7", "MoneyBag010", "Pear", "Present"};
+                    src += std::string{"&m="} + menu[k];
+                    const auto word = [&](const char* part) {
+                        for (const auto& w : fortune::Words)
+                            if (w.key == num("kat.", k) + part)
+                                return L(w.en, w.de);
+                        return std::string{};
+                    };
+                    wn[k] = {word(".n"), CardInk, piece, x, y + h / 2 - 46};
+                    luck[2 * k] = {word(".g"), CardAccText[1], piece, x, y + h / 2 - 7};
+                    luck[2 * k + 1] = {word(".b"), CardNear, piece, x, y + h / 2 + 27};
+                    label(f + ".a", "", CardInk, piece, x, y);
+                } else if (r.type == 7) {
+                    src.clear();
+                    panel = pre + "tfact" + k_ + "&t=7" + num("&h=", h);
+                    static const char* const en[] = {"Bugs", "Fish", "Sea creatures", "Fossils", "Art"};
+                    static const char* const dt[] = {"Insekten", "Fische", "Meerestiere", "Fossilien", "Kunst"};
+                    for (int w = 0; w < 5; ++w) {
+                        const int all = static_cast<int>(wings[w].items.size()), got = wing_shown[w], plus = got - wing_from[w];
+                        panel += num("&p", w) + num("=", all ? got * 100 / all : 0) + num("&u", w) + "=";
+                        if (w < 3)
+                            panel += services.catalog->Critters(w).empty() ? "" : std::to_string(services.catalog->Critters(w).front().uid);
+                        else
+                            panel += std::to_string(all ? wings[w].items.front() : 0);
+                        wn[w] = {L(en[w], dt[w]), CardInk, piece, colx + 92, y + 22 + 80 * w};
+                        wv[w] = {!mus_known ? std::string{} : (plus > 0 ? num("+", plus) + "   " : std::string{}) + std::to_string(got) + " / " + std::to_string(all),
+                                 CardAccText[kind], piece, colx + 452, y + 22 + 80 * w};
+                    }
+                    label(f + ".a", "", CardInk, piece, x, y);
                 } else {
                     label(f + ".a", r.a, CardInk, piece, x, r.type == 2 ? y + h / 2 - 39 : y + h / 2 - 15,
                           6);
@@ -743,6 +569,13 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool talk) {
                 t.T(f, src);
                 y += h + gap;
             }
+            t.T("tc.panel", panel);
+            for (int k = 0; k < 5; ++k) {
+                label(num("tc.w", k) + ".n", wn[k].text, wn[k].rgb, wn[k].piece, wn[k].x, wn[k].y, 5);
+                label(num("tc.w", k) + ".v", wv[k].text, wv[k].rgb, wv[k].piece, wv[k].x, wv[k].y, -5);
+            }
+            for (int k = 0; k < 8; ++k)
+                label(num("tc.s", k), luck[k].text, luck[k].rgb, luck[k].piece, luck[k].x, luck[k].y, 4);
             label("tc.cap", cap_row.cap, cap_row.warm ? CardNear : CardAccText[kind], cap_piece, cap_x, cap_y);
             for (int c = 0; c < 2; ++c)
                 label(num("tc.own", c), own_txt[c], (own >> c & 1) != 0 ? CardAccText[kind] : CardOff,
@@ -750,7 +583,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool talk) {
         }
     }
     lang = game_lang;
-    CardAnim(o, want > 0);
+    CardAnim(o, up);
     for (const auto& [n, v] : tc_out.ints)
         o.I(n, v);
     for (const auto& [n, v] : tc_out.texts)
@@ -844,7 +677,7 @@ void Publisher::CardAnim(Out& o, bool wanted) {
 }
 
 #if EDEN_ACNH_DIAGNOSTICS
-// `adb shell setprop debug.acnh.card <label>[,de|en][,visitor][,own=PQ]` shows that NPC's talk card
+// `adb shell setprop debug.acnh.card <label>[,de|en][,own=PQ]` shows that NPC's talk card
 // with real data until the property is "" again (P / Q: 1 = photo / poster owned).
 void Publisher::PollCardPreview(uint64_t now) {
     if (pv.polled && now - pv.polled < 250)
@@ -861,7 +694,6 @@ void Publisher::PollCardPreview(uint64_t now) {
     pv.raw = v;
     pv.who.clear();
     pv.lang = pv.own = -1;
-    pv.visitor = false;
     for (size_t i = 0, k = 0; i <= v.size(); ++k) {
         const size_t j = std::min(v.find(',', i), v.size());
         const std::string w = v.substr(i, j - i);
@@ -871,23 +703,11 @@ void Publisher::PollCardPreview(uint64_t now) {
             pv.lang = static_cast<int>(Lang::EUde);
         else if (w == "en")
             pv.lang = static_cast<int>(Lang::USen);
-        else if (w == "visitor")
-            pv.visitor = true;
         else if (w.starts_with("own=") && w.size() >= 6)
             pv.own = (w[4] == '1' ? 1 : 0) | (w[5] == '1' ? 2 : 0);
         i = j + 1;
     }
 }
 #endif
-
-// Talk partner (owner, 10:30 PM): the NPC the player is talking to, as its label ("dod" Orville,
-// "owl" Blathers, a villager label such as "cat07"), or empty for none / unknown. The reader fills
-// it while the player's state is a talk: the nearest visible NpcActor within reach
-// (live::Reader::FindTalkPartner, LIVE Dec 1).
-std::string Publisher::TalkPartner(const live::LiveSnapshot& s) const {
-    if (conv_gate.open && talk_latch_epoch == conv_gate.epoch && !talk_latch.empty())
-        return talk_latch; // named earlier in this talk (BuildScene)
-    return s.talk_label;
-}
 
 } // namespace acnh

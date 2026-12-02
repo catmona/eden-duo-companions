@@ -90,15 +90,38 @@ struct ExtraSnapshot {
     /// facility stages for the map name plates (0x2ff51a8): Land.Shop.ShopLevel,
     /// ShopTailor.TailorLevel, Museum.MuseumLevel, CampSite.CampSiteLevel (-1 = not read)
     int shop_level_map = -1, tailor_level = -1, museum_level = -1, camp_level = -1;
+
+    // ---- the island's first item layer (SampleField), shared by everything that scans it ----
+    bool field_ok = false;             ///< the last read was whole and is the player's own island
+    std::vector<uint8_t> field;        ///< main.dat 0x22F500, acnh_field.h LayerSize
+    uint32_t field_rev = 0;            ///< bumps with every attempt, also a failed one
+    int field_y = 0, field_m = 0, field_d = 0; ///< the game day its daily things were made for
+    uint32_t land_id = 0;
+
+    // ---- checklist (-1 = not read) ----
+    /// player flags of today: GetEmoticonTodayFlag, RcoGotLoginBonusToday, IsGetMessageBottle,
+    /// SkkTalkTodayFlag, SkkPurchaseToday, BalloonShootCountToday, UsedCoinStone
+    enum Daily { React, Stop, BottleGot, KicksTalk, KicksBuy, Balloon, Money, DailyCount };
+    std::array<int, DailyCount> daily = {-1, -1, -1, -1, -1, -1, -1};
+    /// per villager slot: did this player talk to them today (their memory of this player:
+    /// TalkCountToday and its three places)
+    std::array<int, 10> talked = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    /// residents whose memory says this player got a recipe or material from them
+    int recipes = -1;
+    /// DIY recipes this player knows (the bits the DIY page reads)
+    int learned = -1;
 };
 
 class ExtraReader {
 public:
     struct Need {
         bool book = false, today = false, map = false;
+        bool daily = false; ///< checklist facts
     };
     /// `s` = this sample's main snapshot (personal address, phone state, game weekday).
     void Sample(const Guest& g, const LiveSnapshot& s, const Need& need, ExtraSnapshot& out);
+    /// Reads the island's items when the last attempt is `every_ms` ago; true = there was one.
+    bool SampleField(const Guest& g, const LiveSnapshot& s, uint64_t every_ms, ExtraSnapshot& out);
 
     /// EventFlags*Param UniqueIDs the reader needs (looked up by the publisher from the tables).
     int flag_five_quest = -1;   ///< player DailyQuestFivePointQuest
@@ -110,14 +133,18 @@ public:
     int land_office_c1 = -1,
         land_market_c2 = -1;             ///< land OfficeConstruction1 / MarketConstruction2
     int land_museum_c[3] = {-1, -1, -1}; ///< land MuseumConstruction1/2/3
+    std::array<int, ExtraSnapshot::DailyCount> flag_daily = {-1, -1, -1, -1, -1, -1, -1};
 
 private:
     bool Resolve(const Guest& g);
+    /// The save manager, its set of save objects and the main.dat bytes of the running game.
+    bool MainDat(const Guest& g, uint64_t& mgr, uint64_t& set, uint64_t& data) const;
     bool resolved = false;
     uint64_t main_base = 0, main_size = 0;
     uint32_t dead = 0; ///< parts whose pins did not match
-    uint64_t houses_ms = 0, houses_source = 0;
+    uint64_t houses_ms = 0, houses_source = 0, field_ms = 0;
     std::vector<uint8_t> houses_buf; ///< reused for each houses refresh
+    uint64_t daily_ms = 0;
 
     uint64_t save_mgr = 0, session = 0;
 };

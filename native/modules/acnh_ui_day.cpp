@@ -13,11 +13,13 @@
 //   ui/day/page?s            a calendar page (the passport's registration date)
 //   ui/day/note?s            a notepad with a pencil (the to-dos)
 //   ui/day/open?d            the empty ring of an item that is still open
+//   ui/day/tick?d            the tick of a done row: orange, a cream ring in an orange one
 //   ui/day/plate?w&cw&h&c    a capsule w wide, left in a canvas cw wide: the header plate hugs its
 //                            measured text while its widget keeps one rect
 //   ui/day/slot?w&h&c        the dashed outline of a free place, no fill
 //   ui/day/plus?d&c          a white disc with a plus in colour c
 #include "acnh_draw.h"
+#include "acnh_shape.h"
 #include "acnh_types.h"
 #include "acnh_ui_art.h"
 
@@ -28,41 +30,9 @@
 
 namespace acnh {
 
+using namespace shape;
+
 namespace {
-constexpr Rgba C(int r, int g, int b) {
-    return {static_cast<uint8_t>(r), static_cast<uint8_t>(g), static_cast<uint8_t>(b), 255};
-}
-
-/// Source-over of colour c on every pixel, coverage from the signed distance `sd(x, y)` in units
-/// of `k` pixels (straight alpha).
-template <class F>
-void Shape(Image& dst, double k, Rgba c, F sd) {
-    for (int y = 0; y < dst.h; ++y)
-        for (int x = 0; x < dst.w; ++x) {
-            const double cov = std::clamp(0.5 - sd((x + 0.5) / k, (y + 0.5) / k) * k, 0.0, 1.0);
-            if (cov <= 0)
-                continue;
-            uint8_t* p = dst.At(x, y);
-            const double a = c.a / 255.0 * cov, b = p[3] / 255.0 * (1 - a), o = a + b;
-            p[0] = static_cast<uint8_t>(std::lround((c.r * a + p[0] * b) / o));
-            p[1] = static_cast<uint8_t>(std::lround((c.g * a + p[1] * b) / o));
-            p[2] = static_cast<uint8_t>(std::lround((c.b * a + p[2] * b) / o));
-            p[3] = static_cast<uint8_t>(std::lround(o * 255));
-        }
-}
-double Circle(double x, double y, double cx, double cy, double r) {
-    return std::hypot(x - cx, y - cy) - r;
-}
-double Box(double x, double y, double x0, double y0, double x1, double y1, double r) {
-    const double dx = std::max({x0 + r - x, x - x1 + r, 0.0}), dy = std::max({y0 + r - y, y - y1 + r, 0.0});
-    return std::hypot(dx, dy) - r;
-}
-double Seg(double x, double y, double ax, double ay, double bx, double by, double r) {
-    const double vx = bx - ax, vy = by - ay,
-                 t = std::clamp(((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy), 0.0, 1.0);
-    return std::hypot(x - ax - vx * t, y - ay - vy * t) - r;
-}
-
 constexpr Rgba SunC = C(255, 206, 60), MoonC = C(255, 232, 150), White = C(255, 255, 250), Grey = C(178, 192, 204),
                GreyBack = C(138, 153, 168), Drop = C(134, 208, 248);
 
@@ -267,6 +237,19 @@ bool BuildDayArt(const ArtKey& key, const std::string& piece, Image& out) {
         out = Image(static_cast<int>(d), static_cast<int>(d));
         Shape(out, 1, C(164, 140, 84), [&](double x, double y) { return Circle(x, y, r, r, r); });
         Shape(out, 1, C(255, 250, 232), [&](double x, double y) { return Circle(x, y, r, r, r * 0.8); });
+        return true;
+    }
+    if (piece == "tick") {
+        out = Image(static_cast<int>(d), static_cast<int>(d));
+        const Rgba orange = C(232, 138, 45), cream = C(255, 251, 233);
+        const double u = d / 40; // 30 px of orange, 3 of ring, 2 of outer ring a side
+        Shape(out, 1, orange, [&](double x, double y) { return Circle(x, y, r, r, r); });
+        Shape(out, 1, cream, [&](double x, double y) { return Circle(x, y, r, r, r - 2 * u); });
+        Shape(out, 1, orange, [&](double x, double y) { return Circle(x, y, r, r, r - 5 * u); });
+        Shape(out, 1, White, [&](double x, double y) {
+            return std::min(Seg(x, y, r - 7 * u, r + 0.5 * u, r - 2 * u, r + 5.5 * u, 2.1 * u),
+                            Seg(x, y, r - 2 * u, r + 5.5 * u, r + 7.5 * u, r - 5 * u, 2.1 * u));
+        });
         return true;
     }
     if (piece == "plus") {

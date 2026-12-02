@@ -105,6 +105,7 @@ public:
 
 private:
     bool Build(const ArtKey& key, Image& out);
+    bool BuildKey(const ArtKey& key, Image& out);
 
     Romfs& romfs;
     Catalog& catalog;
@@ -122,6 +123,14 @@ private:
 bool BuildUi(Art& art, const ArtKey& key, Image& out);
 /// ui/today/wx (`piece` wx) and ui/day/<piece>: weather, cake, ring, plus, plate (acnh_ui_day.cpp).
 bool BuildDayArt(const ArtKey& key, const std::string& piece, Image& out);
+
+/// ui/cal/<piece>: the calendar page (acnh_ui_calendar.cpp).
+bool BuildCalendarArt(const ArtKey& key, const std::string& piece, Image& out);
+bool BuildTurnipArt(const ArtKey& key, const std::string& piece, Image& out); // ui/turn/*
+bool BuildNotebookArt(const ArtKey& key, const std::string& piece, Image& out); // ui/note/*
+/// ui/coll/<piece>, ui/coll/tab/<name>: the Collection (acnh_ui_collection.cpp).
+bool BuildCollectionArt(Art& art, const ArtKey& key, const std::string& piece, const std::string& name, Image& out);
+bool BuildFlowerArt(Art& art, const ArtKey& key, const std::string& piece, int id, Image& out); // ui/flow/*
 /// ui/crit/<piece>: sheet, cells, critters, name plate, hours bar (acnh_ui_critters.cpp).
 bool BuildCritterArt(Art& art, const ArtKey& key, const std::string& piece, Image& out);
 /// ui/pockets/<piece>: ring, close, sel, savings, diy (acnh_ui_pockets.cpp).

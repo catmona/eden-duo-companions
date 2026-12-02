@@ -5,6 +5,7 @@
 // the float32 tint matches numpy bit for bit on x86-64 and AArch64.
 
 #include "acnh_draw.h"
+#include "acnh_ui_theme.h"
 
 #include <algorithm>
 #include <array>
@@ -209,7 +210,13 @@ Image TintVtx(const Image& img, Rgba black, Rgba white, const float v[4]) {
 }
 
 Image MaskTint(const Image& mask, Rgba colour, int alpha) {
+    colour = theme::Ink(colour); // dark and AMOLED (acnh_ui_theme.h); a no-op on the light look
     return Tint(mask, WithAlpha(colour, 0), WithAlpha(colour, alpha < 0 ? colour.a : alpha));
+}
+
+Image MaskFill(const Image& mask, Rgba colour) {
+    colour = theme::Fill(colour);
+    return Tint(mask, WithAlpha(colour, 0), colour);
 }
 
 Image Resize(const Image& img, int w, int h) {
@@ -629,6 +636,7 @@ void PasteC(Image& dst, const Image& src, double cx, double cy, Rgba shadow, dou
 }
 
 void FillRect(Image& dst, double x0, double y0, double x1, double y1, Rgba c) {
+    c = theme::Draw(c);
     Image solid{std::max(0, PyRound(x1) - PyRound(x0)), std::max(0, PyRound(y1) - PyRound(y0))};
     for (size_t p = 0; p < solid.rgba.size(); p += 4)
         std::memcpy(&solid.rgba[p], &c, 4);
@@ -636,6 +644,7 @@ void FillRect(Image& dst, double x0, double y0, double x1, double y1, Rgba c) {
 }
 
 void FillRoundRect(Image& dst, double x0, double y0, double x1, double y1, double r, Rgba c) {
+    c = theme::Draw(c);
     r = std::min({r, (x1 - x0) / 2, (y1 - y0) / 2});
     const int ix0 = static_cast<int>(std::floor(x0)), iy0 = static_cast<int>(std::floor(y0));
     const int ix1 = static_cast<int>(std::ceil(x1)), iy1 = static_cast<int>(std::ceil(y1));

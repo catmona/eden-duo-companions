@@ -3,8 +3,10 @@
 
 #include "acnh_live_extra.h"
 
+#include <bit>
 #include <cstring>
 
+#include "acnh_field.h"
 #include "acnh_pins.h"
 
 namespace acnh::live {
@@ -63,7 +65,7 @@ bool ExtraReader::Resolve(const Guest& g) {
     dead = 0;
     main_base = g.Base();
     main_size = g.host.main_size;
-    houses_ms = 0;
+    houses_ms = daily_ms = 0;
     if (!main_base)
         return false;
     for (const auto& x : XPins) {
@@ -78,6 +80,42 @@ bool ExtraReader::Resolve(const Guest& g) {
     if (!session)
         dead |= XVisit;
     resolved = true;
+    return true;
+}
+
+bool ExtraReader::MainDat(const Guest& g, uint64_t& mgr, uint64_t& set, uint64_t& data) const {
+    const auto q = [&](uint64_t a, uint64_t& v) { return a && g.Get(a, v); };
+    uint64_t obj = 0, vt = 0, slot2 = 0;
+    uint8_t alt = 0;
+    uint32_t ver[2] = {};
+    return !(dead & XSave) && q(save_mgr, mgr) && g.Get(mgr + 0x453, alt) && q(mgr + 0x10, set) &&
+           q((alt & 1) ? set + 0x130 : set, obj) && q(obj, vt) && q(vt + 0x10, slot2) &&
+           slot2 == main_base + XPinSaveSlotData.offset && q(obj + 0x10, data) &&
+           g.Read(data, ver, sizeof ver) && ver[0] == 0xA0002u && ver[1] == 0xA0028u;
+}
+
+bool ExtraReader::SampleField(const Guest& g, const LiveSnapshot& s, uint64_t every_ms,
+                              ExtraSnapshot& out) {
+    const uint64_t now = NowMs();
+    if (field_ms && now - field_ms < every_ms)
+        return false;
+    field_ms = now;
+    if (!resolved || g.Base() != main_base || g.host.main_size != main_size)
+        Resolve(g);
+    out.field.resize(field::LayerSize);
+    uint64_t mgr = 0, set = 0, data = 0;
+    uint8_t made[4] = {};
+    uint32_t mine = 0;
+    // on another island the player's own land id is not the one of the loaded main.dat
+    out.field_ok = s.personal_at && MainDat(g, mgr, set, data) &&
+                   g.Get(s.personal_at + P::PlayerId, mine) &&
+                   g.Get(data + 0x1E34C0 + 0x10, out.land_id) && mine == out.land_id && mine &&
+                   g.Read(data + 0x1E3700, made, sizeof made) &&
+                   g.Read(data + 0x22F500, out.field.data(), out.field.size());
+    out.field_y = made[0] | made[1] << 8;
+    out.field_m = made[2];
+    out.field_d = made[3];
+    ++out.field_rev;
     return true;
 }
 
@@ -110,14 +148,9 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
     // ---- map: villager houses (main.dat bytes = save object vtable slot 2 "ldr x0,[x0,#0x10]")
     // ----
     out.houses_ok = false;
-    if (need.map && !(dead & XSave)) {
-        uint64_t mgr = 0, set = 0, obj = 0, vt = 0, slot2 = 0, data = 0;
-        uint8_t alt = 0;
-        uint32_t ver[2] = {};
-        if (q(save_mgr, mgr) && g.Get(mgr + 0x453, alt) && q(mgr + 0x10, set) &&
-            q((alt & 1) ? set + 0x130 : set, obj) && q(obj, vt) && q(vt + 0x10, slot2) &&
-            slot2 == main_base + XPinSaveSlotData.offset && q(obj + 0x10, data) &&
-            g.Read(data, ver, sizeof ver) && ver[0] == 0xA0002u && ver[1] == 0xA0028u) {
+    if (need.map) {
+        uint64_t mgr = 0, set = 0, data = 0;
+        if (MainDat(g, mgr, set, data)) {
             const uint64_t now = NowMs();
             if (houses_source != data) {
                 houses_source = data;
@@ -193,6 +226,52 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
             out.museum_level = g.Get(data + 0x491220, lv) ? lv : -1;
             out.camp_level = g.Get(data + 0x575CA8, lv) ? lv : -1;
         }
+    }
+
+    // ---- checklist: today's player flags and what the residents remember ----
+    const uint64_t now_ms = NowMs();
+    if (need.daily && (!daily_ms || now_ms - daily_ms >= 1000)) {
+        daily_ms = now_ms;
+        for (size_t i = 0; i < out.daily.size(); ++i) {
+            uint16_t v = 0;
+            const int uid = flag_daily[i];
+            out.daily[i] = s.personal_at && uid >= 0 && uid <= 0x7ff &&
+                                   g.Get(s.personal_at + P::EventFlag + static_cast<uint64_t>(uid) * 2, v)
+                               ? v
+                               : -1;
+        }
+        // villager memory: 10 x 0x13230 from main.dat 0x120, 8 records of 0x5F0 from +4 = the player
+        // it is about (PlayerId, as personal 0xC248), then one byte per EventFlagsNpcMemoryParam id
+        constexpr size_t IdSize = 0x38;
+        std::array<uint8_t, IdSize> me{};
+        bool id_ok = s.save_ok && s.main_dat && s.personal_at &&
+                     g.Read(s.personal_at + 0xC248, me.data(), me.size());
+        id_ok = id_ok && me != std::array<uint8_t, IdSize>{};
+        int got = 0;
+        bool all = id_ok;
+        for (size_t v = 0; v < out.talked.size(); ++v) {
+            out.talked[v] = -1;
+            for (int k = 0; id_ok && k < 8; ++k) {
+                std::array<uint8_t, IdSize + 0x80> r;
+                if (!g.Read(s.main_dat + 0x120 + v * 0x13230 + 4 + k * 0x5F0u, r.data(), r.size())) {
+                    all = false;
+                    break;
+                }
+                if (std::memcmp(r.data(), me.data(), IdSize) != 0)
+                    continue;
+                const uint8_t* f = r.data() + IdSize;
+                out.talked[v] = (f[0x0B] | f[0x0C] | f[0x2C] | f[0x7B]) != 0;
+                got += f[0x3C] != 0; // GotRecipeorMaterial
+                break;
+            }
+        }
+        out.recipes = all ? got : -1;
+        std::array<uint8_t, 0x100> book{};
+        int known = 0;
+        if (id_ok && g.Read(s.personal_at + P::RecipeCollect, book.data(), book.size()))
+            for (const uint8_t b : book)
+                known += std::popcount(b);
+        out.learned = known ? known : -1;
     }
 
     // ---- special visitors (main.dat through the code's own save handles) ----

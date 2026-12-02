@@ -93,8 +93,9 @@ void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapsho
             return;
         x = a->second.first, z = a->second.second;
     }
-    host.publish_f64(host.userdata, "player.x", x);
-    host.publish_f64(host.userdata, "player.z", z);
+    const auto at = PinOnMap(x, z, kPinPlayer);
+    host.publish_f64(host.userdata, "player.x", at[0]);
+    host.publish_f64(host.userdata, "player.z", at[1]);
 }
 
 // Live map badges (owner issue 7, "map doesnt have villager locations"; 12-01: "if a villager is
@@ -178,6 +179,12 @@ inline bool FanCross(FanP h, FanP s, FanP g, FanP t) {
 inline FanP FanHead(const FanSize& f, FanP s, FanSpot o) {
     return {s.x + o.dx, s.y + o.dy - f.head / 2.0 - 9 * f.head / 50.0};
 }
+/// How far a head at `h` reaches past the map's edge, px: it costs, so that a moved head stays on it.
+inline double FanOff(const FanSize& f, FanP h) {
+    const double r = f.head / 2.0;
+    return std::max({0.0, kZoomX0 * f.ppu - (h.x - r), h.x + r - (kZoomX0 + kZoomW) * f.ppu,
+                     kZoomZ0 * f.ppu - (h.y - r), h.y + r - (kZoomZ0 + kZoomH) * f.ppu});
+}
 /// No two stems cross, whatever the search left or a walk did since: two badges whose stems cross trade
 /// heads, which always makes the two stems shorter together. Where a head would leave its picture, one
 /// of them takes the free place nearest to it.
@@ -221,6 +228,8 @@ inline void FanUntangle(const std::vector<FanP>& s, const FanSize& f, std::vecto
             for (int dx = -f.max_dx; dx <= f.max_dx; dx += 16) {
                 set(i, {dx, dy});
                 double c = std::abs(dx - was.dx) + std::abs(dy - was.dy);
+                if (const double off = FanOff(f, h[i]); off > 0)
+                    c += 1000 + 40 * off;
                 for (size_t j = 0; j < n && c < best; ++j) {
                     const double vx = h[i].x - h[j].x, vy = h[i].y - h[j].y;
                     const double apart = std::sqrt(vx * vx + vy * vy);
@@ -299,6 +308,8 @@ struct FanJob {
         const FanP s = spot[me], h{s.x + o.dx, s.y + o.dy - lift};
         const double len = Far(o.dx, o.dy);
         double sum = len + len * len / f.head;
+        if (const double off = FanOff(f, h); off > 0)
+            sum += 1000 + 40 * off;
         ++work;
         for (size_t k = 0; k < spot.size() && sum < limit; ++k) {
             const FanP t = spot[k], g{t.x + at[k].dx, t.y + at[k].dy - lift};
@@ -564,6 +575,10 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
     if (island)
         for (const size_t e : AtHome(mres_label, mres_home, out_now))
             b.push_back({mres_label[e], mres_home[e].first, mres_home[e].second, 2, static_cast<int>(e)});
+    for (Badge& x : b) {
+        const auto at = PinOnMap(x.x, x.z, kPinBadge);
+        x.x = static_cast<float>(at[0]), x.z = static_cast<float>(at[1]);
+    }
     std::sort(b.begin(), b.end(), [](const Badge& l, const Badge& r) { return l.label < r.label; });
     if (b.size() > static_cast<size_t>(VillagerSlots))
         b.resize(VillagerSlots);
@@ -650,6 +665,8 @@ void Publisher::PublishVillagerFocus(const EdenDsmodHostApi& host, const live::L
             x = mres_home[e].first, z = mres_home[e].second;
         else
             continue;
+        const auto at = PinOnMap(x, z, kPinBadge); // under its badge
+        x = static_cast<float>(at[0]), z = static_cast<float>(at[1]);
         const std::string p = "mres." + std::to_string(e) + ".", q = "map.sel." + std::to_string(e) + ".";
         host.publish_i64(host.userdata, (p + "rx0").c_str(), std::lround(x - kZoomTile));
         host.publish_i64(host.userdata, (p + "rx1").c_str(), std::lround(x + kZoomTile));

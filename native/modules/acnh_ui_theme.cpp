@@ -1,0 +1,371 @@
+// SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "acnh_ui_theme.h"
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cctype>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+#include "acnh_ui_art.h"
+#include "core/mods/dsmod_module_abi.h"
+
+namespace acnh::theme {
+namespace {
+
+thread_local int t_mode = 0;
+std::atomic<int> g_active{0};
+// not 0: after a module restart the runtime still has the old pictures of "ui/th"
+std::atomic<int> g_seq{static_cast<int>(std::chrono::steady_clock::now().time_since_epoch().count() / 1000000 & 0x7fffff)};
+std::atomic<void (*)(void*, const char*, const char*)> g_publish{nullptr};
+
+constexpr Rgba H(uint32_t v) {
+    return {static_cast<uint8_t>(v >> 16), static_cast<uint8_t>(v >> 8), static_cast<uint8_t>(v), 255};
+}
+constexpr uint32_t Num(Rgba c) {
+    return static_cast<uint32_t>(c.r) << 16 | static_cast<uint32_t>(c.g) << 8 | c.b;
+}
+double Lum(Rgba c) {
+    return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+}
+int Chroma(Rgba c) {
+    return std::max({c.r, c.g, c.b}) - std::min({c.r, c.g, c.b});
+}
+Rgba Lerp(Rgba a, Rgba b, double t) {
+    const auto f = [t](int x, int y) { return static_cast<uint8_t>(std::lround(x + (y - x) * t)); };
+    return {f(a.r, b.r), f(a.g, b.g), f(a.b, b.b), a.a};
+}
+
+/// The drawn palette (companion v3 mocks): surface colour -> dark, AMOLED.
+struct Pair {
+    uint32_t light, dark, amoled;
+};
+constexpr Pair Surfaces[] = {
+    {0xeedfb4, 0x1d2a33, 0x000000}, {0xfff1c3, 0x1d2a33, 0x000000}, // the page
+    {0xe2cca0, 0x3a4f5b, 0x4a4536}, {0xe2d3a6, 0x3a4f5b, 0x4a4536}, // edges
+    {0xfdfbeb, 0x2b3c47, 0x000000}, {0xfffbe8, 0x2b3c47, 0x000000}, {0xfefbea, 0x2b3c47, 0x000000},
+    {0xe5edd5, 0x3b5a55, 0x16352b}, {0xe4edd2, 0x3b5a55, 0x16352b}, // header pills
+    {0xf6ecd2, 0x354853, 0x15130e}, {0xf7eed4, 0x354853, 0x15130e}, // rows, chips
+    {0xebdfc7, 0x425663, 0x1d1b15}, {0xeadebc, 0x425663, 0x1d1b15}, {0xbfae88, 0x7a8f98, 0x6f674f}, // badges
+    {0xd1dafc, 0x3a4672, 0x11163a},                                 // quest bubbles
+    {0xf5eecb, 0x263641, 0x000000}, {0xbeb184, 0x4c6370, 0x4a4536}, // book paper and grid
+    {0xf9f2d4, 0x2d3f4a, 0x000000}, {0xfbf5b9, 0x5d6240, 0x3d3a17}, // book cells
+    {0xe6d8b8, 0x44545c, 0x2a271e}, {0xcbb98c, 0x5a717d, 0x5c553f}, // tracks, lines
+    {0xf8f8d1, 0x2d463f, 0x000000},                                 // passport
+    {0x2b8a63, 0x2b6a51, 0x0c2c20},                                 // clock card
+    {0x2f7a5e, 0x2f7a5e, 0x1d5c45}, {0xc87a1e, 0x9a5c16, 0x7a4d1c}, // capsules
+    {0xbd7f36, 0x9a6426, 0x7a4d1c}, {0x4154df, 0x4150c9, 0x1a2273}, {0x3d49d6, 0x4150c9, 0x1a2273},
+    {0xfde0d6, 0x5a3440, 0x24090f}, {0xfbdcd8, 0x5a3440, 0x24090f}, {0xf0b2a6, 0xb06a78, 0xa5485c}, // birthday
+    {0x4ba482, 0x4ba482, 0x3f8f70},                                 // the green of bars and marks
+    {0xffe284, 0x6a5420, 0x33270a}, {0xecac2c, 0xc79a3a, 0xa37a22},                                 // ... today
+    {0xeee2c0, 0x141d24, 0x0c0c0b}, {0xcdb688, 0x3f5462, 0x3c382c},                                 // dock
+};
+
+struct Stop {
+    double y;
+    uint32_t dark, amoled;
+};
+constexpr Stop Ramp[] = {{252, 0x2b3c47, 0x000000}, {236, 0x354853, 0x15130e}, {222, 0x425663, 0x1d1b15},
+                         {205, 0x44586a, 0x3a3629}, {182, 0x5a717d, 0x5c553f}, {140, 0x7a8f98, 0x8a8164}};
+
+bool Find(Rgba c, Rgba& out) {
+    for (const auto& p : Surfaces)
+        if (p.light == Num(c)) {
+            out = H(t_mode == 2 ? p.amoled : p.dark);
+            out.a = c.a;
+            return true;
+        }
+    return false;
+}
+
+/// Paper of any tint, light enough to hold dark text.
+bool IsPaper(Rgba c) {
+    return Lum(c) >= 140 && Chroma(c) <= 100;
+}
+
+/// The same as a share without a step: finished pictures hold smoothed edges, and a step in the
+/// rule would tear them.
+double PaperShare(Rgba c) {
+    const double k = std::clamp((Lum(c) - 115) / 50.0, 0.0, 1.0) * std::clamp((125 - Chroma(c)) / 50.0, 0.0, 1.0);
+    return k * k * (3 - 2 * k);
+}
+
+Rgba Paper(Rgba c) {
+    const double y = Lum(c);
+    const bool am = t_mode == 2;
+    Rgba o = H(am ? Ramp[0].amoled : Ramp[0].dark);
+    for (size_t i = 0; i + 1 < std::size(Ramp); ++i)
+        if (y <= Ramp[i].y) {
+            const double t = std::clamp((Ramp[i].y - y) / (Ramp[i].y - Ramp[i + 1].y), 0.0, 1.0);
+            o = Lerp(H(am ? Ramp[i].amoled : Ramp[i].dark), H(am ? Ramp[i + 1].amoled : Ramp[i + 1].dark), t);
+        }
+    // the tint of the paper stays as a tint
+    const int r = c.r, g = c.g, b = c.b;
+    const auto mix = [&](double k, uint32_t dark, uint32_t amoled) {
+        o = Lerp(o, H(am ? amoled : dark), std::clamp(k, 0.0, 1.0) * 0.8);
+    };
+    if (b >= r && b > g && r >= g - 8)
+        mix((b - r) / 24.0, 0x3a4672, 0x11163a); // lavender
+    else if (b >= r)
+        mix((b - r) / 24.0, 0x2c5062, 0x0c2733); // sky
+    else if (g >= r)
+        mix((g - r) / 10.0 + 0.2, 0x3b5a55, 0x16352b); // leaf
+    else if (g - b <= 14 && r - g >= 8)
+        mix((r - g) / 28.0, 0x5a3440, 0x24090f); // rose
+    else if (r - b >= 60 && y > 215)
+        mix((r - b - 55) / 20.0, 0x5d6240, 0x3d3a17); // the yellow of a selection
+    o.a = c.a;
+    return o;
+}
+
+double Linear(int v) {
+    const double s = v / 255.0;
+    return s <= 0.03928 ? s / 12.92 : std::pow((s + 0.055) / 1.055, 2.4);
+}
+double Rel(Rgba c) {
+    return 0.2126 * Linear(c.r) + 0.7152 * Linear(c.g) + 0.0722 * Linear(c.b);
+}
+/// A strong colour under text: down until cream reads 4.5:1 on it (AMOLED a step further).
+Rgba Deep(Rgba c) {
+    const double want = t_mode == 2 ? 0.095 : 0.135;
+    const double y = Rel(c);
+    if (y <= want)
+        return c;
+    double lo = 0, hi = 1;
+    for (int i = 0; i < 12; ++i) {
+        const double m = (lo + hi) / 2;
+        (Rel(Lerp(H(0), c, m)) > want ? hi : lo) = m;
+    }
+    Rgba o = Lerp(H(0), c, lo);
+    o.a = c.a;
+    return o;
+}
+
+Rgba Lighten(Rgba c) {
+    const bool am = t_mode == 2;
+    const double y = Lum(c);
+    const int ch = Chroma(c);
+    Rgba o;
+    if (ch >= 90 && c.b > c.r && c.b > c.g)
+        o = H(0xa3adff);
+    else if (ch >= 90 && c.r > 180 && c.g < 110)
+        o = H(0xff9a82);
+    else if (ch >= 90 && c.r > c.b)
+        o = H(0xf2b567);
+    else if (c.g >= c.r && ch >= 40)
+        o = H(0x8fd6b8);
+    else
+        o = y < 78 ? H(am ? 0xf7efd2 : 0xfbf3d5) : H(am ? 0xb0a88e : 0xb3bfb4);
+    o.a = c.a;
+    return o;
+}
+/// Dark enough to be text on paper; a faint or see-through dark is a shadow.
+bool IsInk(Rgba c) {
+    return c.a >= 120 && Lum(c) < 135 && !(Chroma(c) > 60 && Lum(c) > 125);
+}
+
+bool OneOf(std::string_view v, std::initializer_list<std::string_view> list) {
+    return std::find(list.begin(), list.end(), v) != list.end();
+}
+
+/// Runtime text colours "{c:#AARRGGBB}" (a module's own markup) never pass through the page's
+/// per-widget text colour; a dark ink in them is lightened the way a picture's ink is.
+std::string InkMarkup(std::string_view text, int mode) {
+    std::string out;
+    const Scope scope{mode};
+    for (size_t i = 0; i < text.size();) {
+        uint32_t v = 0;
+        if (text.compare(i, 4, "{c:#") == 0 && i + 13 <= text.size() && text[i + 12] == '}') {
+            bool ok = true;
+            for (size_t k = i + 4; k < i + 12 && ok; ++k) {
+                const char ch = text[k];
+                ok = std::isxdigit(static_cast<unsigned char>(ch)) != 0;
+                if (ok)
+                    v = v << 4 | static_cast<uint32_t>(ch <= '9' ? ch - '0' : (ch | 32) - 'a' + 10);
+            }
+            if (ok) {
+                Rgba c = H(v & 0xffffff);
+                c.a = 255;
+                const Rgba o = Ink(c);
+                char b[16];
+                std::snprintf(b, sizeof b, "{c:#%02X%02X%02X%02X}", v >> 24, o.r, o.g, o.b);
+                out += b;
+                i += 13;
+                continue;
+            }
+        }
+        out += text[i++];
+    }
+    return out;
+}
+
+void PublishText(void* userdata, const char* name, const char* value) {
+    const auto next = g_publish.load(std::memory_order_relaxed);
+    if (!next)
+        return;
+    if (const int m = g_active.load(std::memory_order_relaxed);
+        m && value && !std::string_view{value}.starts_with("module:") && std::strstr(value, "{c:#")) {
+        next(userdata, name, InkMarkup(value, m).c_str());
+        return;
+    }
+    if (const int m = g_active.load(std::memory_order_relaxed);
+        m && value && std::string_view{value}.starts_with("module:acnh/ui/")) {
+        next(userdata, name, Themed(value, m).c_str());
+        return;
+    }
+    next(userdata, name, value);
+}
+} // namespace
+
+int Mode() {
+    return t_mode;
+}
+Scope::Scope(int mode) : before(t_mode) {
+    t_mode = mode;
+}
+Scope::~Scope() {
+    t_mode = before;
+}
+
+Rgba Fill(Rgba c) {
+    if (!t_mode || !c.a)
+        return c;
+    if (Rgba o; Find(c, o))
+        return o;
+    if (IsPaper(c))
+        return Paper(c);
+    return c.a >= 200 ? Deep(c) : c;
+}
+
+Rgba Ink(Rgba c) {
+    return t_mode && IsInk(c) ? Lighten(c) : c;
+}
+
+Rgba IconPlate(Rgba light) {
+    return t_mode ? Rgba{118, 134, 142, 255} : light;
+}
+
+Rgba Draw(Rgba c) {
+    if (!t_mode || !c.a)
+        return c;
+    if (Rgba o; Find(c, o))
+        return o;
+    if (IsPaper(c))
+        return Paper(c);
+    return IsInk(c) && Lum(c) < 90 && Chroma(c) < 60 ? Lighten(c) : c;
+}
+
+Rgba Edge(Rgba light) {
+    if (!t_mode || light.a < 200)
+        return {0, 0, 0, 0};
+    const Rgba o = Fill(light);
+    if (t_mode == 2 && Num(light) == 0x2b8a63)
+        return H(0x2f7a5e);
+    if (t_mode == 2 && (Num(light) == 0x4154df || Num(light) == 0x3d49d6))
+        return H(0x5964d8);
+    if (IsPaper(light) && Lum(o) < (t_mode == 2 ? 24 : 60))
+        return H(t_mode == 2 ? 0x4a4536 : 0x3a4f5b);
+    return {0, 0, 0, 0};
+}
+
+Kind KindOf(const ArtKey& key) {
+    const auto& p = key.parts;
+    if (p.size() < 2 || p[0] != "ui")
+        return Kind::Picture;
+    const std::string_view g = p[1], n = p.size() > 2 ? std::string_view{p[2]} : std::string_view{};
+    if (g == "panel" || (g == "nav" && OneOf(n, {"sheet", "panel"})) || (g == "diy" && n == "panel") ||
+        (g == "sheet" && n == "board") || g == "tboard")
+        return Kind::Surface;
+    if (OneOf(g, {"swatch", "title", "tpin", "tabicon", "cursor", "sparkle", "tex"}) ||
+        (g == "map" && !OneOf(n, {"rescard", "zoomframe", "fortune", "fortunerow"})) ||
+        (g == "day" && OneOf(n, {"wx", "sun", "moon", "cake", "page", "note", "tick"})) ||
+        (g == "cal" && OneOf(n, {"party", "bells", "fossil", "calm"})) ||
+        (g == "flow" && OneOf(n, {"bag", "step", "tick"})) ||
+        (g == "note" && OneOf(n, {"back", "bin", "book", "cover", "enter", "shift"})) ||
+        (g == "crit" && OneOf(n, {"pin", "no"})) || (g == "icon" && OneOf(n, {"bell", "owl", "turnip", "daisy"})) ||
+        (g == "today" && OneOf(n, {"fruit", "questpic", "five", "sign", "wx", "photoframe"})))
+        return Kind::Picture;
+    return Kind::Parts;
+}
+
+Rgba Page(int mode, double x, double y) {
+    if (mode != 1)
+        return {0, 0, 0, 255};
+    const double d = std::hypot(std::fmod(x + 20, 40.0) - 29.5, std::fmod(y + 20, 40.0) - 29.5);
+    const double k = std::clamp(3.1 - d, 0.0, 1.0);
+    const auto c = [k](int a, int b) { return static_cast<uint8_t>(a + b * k + 0.5); };
+    return {c(29, 13), c(42, 16), c(51, 19), 255};
+}
+
+void MapSurface(Image& img, bool page) {
+    if (page && t_mode) { // the sheet under every page: the paper becomes the page itself
+        const double s = 1240.0 / std::max(img.w, 1);
+        for (int y = 0; y < img.h; ++y)
+            for (int x = 0; x < img.w; ++x) {
+                uint8_t* p = img.At(x, y);
+                const Rgba to = Page(t_mode, x * s, y * s);
+                p[0] = to.r, p[1] = to.g, p[2] = to.b;
+            }
+        return;
+    }
+    uint32_t last = 0xffffffff;
+    Rgba to{};
+    for (size_t i = 0; i + 3 < img.rgba.size(); i += 4) {
+        uint8_t* p = &img.rgba[i];
+        if (!p[3])
+            continue;
+        const Rgba c{p[0], p[1], p[2], 255};
+        if (Num(c) != last)
+            last = Num(c), to = Lerp(Deep(c), Paper(c), PaperShare(c));
+        p[0] = to.r, p[1] = to.g, p[2] = to.b;
+    }
+}
+
+bool Sentinel(std::string_view logical, Image& out) {
+    constexpr std::string_view head = "ui/th?n=";
+    if (!logical.starts_with(head))
+        return false;
+    const int n = std::atoi(std::string{logical.substr(head.size())}.c_str()) - 1;
+    if (n >= 0 && n % 4 <= 2 && g_active.exchange(n % 4) != n % 4)
+        g_seq.fetch_add(1);
+    out = Image{1, 1};
+    return true;
+}
+int Active() {
+    return g_active.load();
+}
+int Sequence() {
+    return g_seq.load() & 0xffffff;
+}
+
+std::string Themed(std::string_view key, int mode) {
+    constexpr std::string_view head = "module:acnh/";
+    std::string out{key};
+    if (mode <= 0 || !key.starts_with(head))
+        return out;
+    ArtKey parsed;
+    if (!ArtKey::Parse(key.substr(head.size()), parsed) || parsed.params.contains("th") ||
+        KindOf(parsed) == Kind::Picture)
+        return out;
+    out += key.find('?') == std::string_view::npos ? "?th=" : "&th=";
+    out += static_cast<char>('0' + mode);
+    return out;
+}
+
+EdenDsmodHostApi Wrap(const EdenDsmodHostApi& host) {
+    EdenDsmodHostApi out = host;
+    if (host.publish_text && host.publish_text != &PublishText) {
+        g_publish.store(host.publish_text, std::memory_order_relaxed);
+        out.publish_text = &PublishText;
+    }
+    if (host.publish_i64)
+        host.publish_i64(host.userdata, "th.seq", Sequence());
+    return out;
+}
+
+} // namespace acnh::theme

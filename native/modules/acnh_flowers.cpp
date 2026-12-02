@@ -1,0 +1,252 @@
+// SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "acnh_flowers.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+namespace acnh::flowers {
+
+namespace {
+
+constexpr char Key[] = "module:acnh/";
+constexpr char Letters[] = "rwypoukbgd";
+constexpr const char* ColourKey[] = {"red",    "white", "yellow", "pink",  "orange",
+                                     "purple", "black", "blue",   "green", "gold"};
+constexpr int64_t First = 120, Each = 140, Slide = 620, Pop = 600; // ms
+constexpr int Out = 960;                                          // a card waits right of the screen
+
+/// The spring of the companion's ticks: 0 to 1, a little over.
+double Spring(double x) {
+    return x <= 0 ? 0 : x >= 1 ? 1 : 1 - std::exp(-6 * x) * std::cos(9 * x);
+}
+/// For the way of a whole card: it goes only some 1 % too far.
+double Settle(double x) {
+    return x <= 0 ? 0 : x >= 1 ? 1 : 1 - std::exp(-7 * x) * std::cos(4 * x);
+}
+int Milli(double v) {
+    return static_cast<int>(std::lround(v * 1000));
+}
+
+struct Steps {
+    const data::StepRow* p = nullptr;
+    int n = 0;
+};
+Steps Of(int species) {
+    Steps s;
+    for (const data::StepRow& r : data::Steps)
+        if (r.species == species) {
+            if (!s.p)
+                s.p = &r;
+            s.n = std::min(s.n + 1, MaxSteps);
+        }
+    return s;
+}
+
+bool Makes(const data::StepRow& r, int gene) {
+    for (const int8_t* g = r.gene; *g >= 0; ++g)
+        if (*g == gene)
+            return true;
+    return false;
+}
+
+int ItemOf(int species, char colour) {
+    const data::SpeciesRow& s = data::Species[species];
+    const char* at = std::strchr(s.order, colour);
+    return at && *at ? s.item[at - s.order] : 0;
+}
+
+std::string Pic(int species, char colour, bool here, int w, int h) {
+    const std::string id = std::to_string(ItemOf(species, colour));
+    if (id == "0") // a species without data
+        return {};
+    return std::string{Key} + (here ? "ui/flow/pic/" + id + "?w=" : "ui/flow/fade/" + id + "?w=") +
+           std::to_string(w) + "&h=" + std::to_string(h);
+}
+
+/// Which parents of a step stand on the island. Two of the same kind need two plants.
+std::pair<bool, bool> Here(const data::StepRow& r, const Island& is) {
+    const int order = is.Order();
+    const auto have = [&](const data::Parent& p) -> int {
+        return p.special && order >= 0 ? is.by[order][r.species][p.gene] : is.colour[r.species][ColourAt(p.colour)];
+    };
+    int a = have(r.a), b = have(r.b);
+    if (r.a.colour == r.b.colour) {
+        if (order < 0 || r.a.special == r.b.special) {
+            if (order < 0 || !r.a.special || r.a.gene == r.b.gene)
+                --b;
+        } else if (r.a.special) {
+            b -= a > 0;
+        } else {
+            a -= b > 0;
+        }
+    }
+    return {a > 0, b > 0};
+}
+
+bool Done(const data::StepRow& r, const Island& is) {
+    const int order = is.Order();
+    if (!r.special || order < 0)
+        return is.colour[r.species][ColourAt(r.colour)] > 0;
+    for (const int8_t* g = r.gene; *g >= 0; ++g)
+        if (is.by[order][r.species][*g])
+            return true;
+    return false;
+}
+
+/// The mark of a flower that looks like others: 0 = none, -1 = from a seed bag, else the step it comes from.
+int Mark(const Steps& st, int n, const data::Parent& p) {
+    if (!p.special)
+        return 0;
+    const data::SpeciesRow& s = data::Species[st.p[n].species];
+    const char* at = std::strchr(s.order, p.colour);
+    if (at && *at && s.seed[at - s.order] == p.gene)
+        return -1;
+    for (int i = n - 1; i >= 0; --i)
+        if (Makes(st.p[i], p.gene))
+            return i + 1;
+    return 0;
+}
+
+std::string MarkPic(int mark) {
+    return mark == 0  ? std::string{}
+           : mark < 0 ? std::string{Key} + "ui/flow/bag?s=46"
+                      : std::string{Key} + "ui/flow/step?s=42&n=" + std::to_string(mark);
+}
+
+} // namespace
+
+int ColourAt(char letter) {
+    const char* at = std::strchr(Letters, letter);
+    return at && *at ? static_cast<int>(at - Letters) : 0;
+}
+
+char ColourOf(int species, int genotype) {
+    const char* t = data::Species[species].table;
+    return *t && genotype >= 0 && genotype < 81 ? t[genotype] : '.';
+}
+
+std::array<double, 81> Children(int a, int b) {
+    std::array<double, 81> out{};
+    out[0] = 1;
+    for (const int m : {27, 9, 3, 1}) { // a parent gives one of its two alleles: value / 2 is its chance of a 1
+        const double p = (a / m % 3) / 2.0, q = (b / m % 3) / 2.0;
+        const double part[3] = {(1 - p) * (1 - q), p * (1 - q) + q * (1 - p), p * q};
+        std::array<double, 81> next{};
+        for (int g = 0; g < 81; ++g)
+            for (int v = 0; out[g] > 0 && v < 3; ++v)
+                if (part[v] > 0)
+                    next[g + v * m] += out[g] * part[v];
+        out = next;
+    }
+    return out;
+}
+
+double Percent(const data::StepRow& r) {
+    const std::array<double, 81> kids = Children(r.a.gene, r.b.gene);
+    double sum = 0;
+    for (int g = 0; g < 81; ++g)
+        if (kids[g] > 0 && (r.special ? Makes(r, g) : ColourOf(r.species, g) == r.colour))
+            sum += kids[g];
+    return sum * 100;
+}
+
+std::string PercentText(double v, bool comma) {
+    char b[16];
+    const bool whole = v >= 3 || std::fabs(v - std::round(v)) < 0.05;
+    std::snprintf(b, sizeof b, whole ? "%.0f%%" : "%.1f%%", v);
+    if (char* dot = comma ? std::strchr(b, '.') : nullptr)
+        *dot = ',';
+    return b;
+}
+
+void Page::Set(int sp, bool read, const Island& next, bool com, int64_t ms, bool still) {
+    const Steps st = Of(sp);
+    const bool other = !any || sp != species;
+    if (other || still) {
+        start = ms;
+        bump = {};
+        ticked = {};
+        lists += other;
+    } else if (ok && read) {
+        const char* order = data::Species[sp].order;
+        for (int i = 0; order[i]; ++i)
+            if (next.colour[sp][ColourAt(order[i])] > island.colour[sp][ColourAt(order[i])])
+                bump[i] = ms;
+        for (int i = 0; i < st.n; ++i)
+            if (Done(st.p[i], next) && !Done(st.p[i], island))
+                ticked[i] = ms;
+    }
+    any = true;
+    species = sp;
+    ok = read;
+    comma = com;
+    if (read)
+        island = next;
+}
+
+bool Page::Moving(int64_t ms) const {
+    const auto runs = [&](int64_t from) { return from && ms - from < Pop; };
+    return ms - start < First + Each * 6 + Slide + Pop || std::any_of(bump.begin(), bump.end(), runs) ||
+           std::any_of(ticked.begin(), ticked.end(), runs);
+}
+
+void Page::Facts(int64_t ms) {
+    ints.clear();
+    texts.clear();
+    const auto I = [&](std::string k, int64_t v) { ints.emplace_back("flow." + std::move(k), v); };
+    const auto T = [&](std::string k, std::string v) { texts.emplace_back("flow." + std::move(k), std::move(v)); };
+    const data::SpeciesRow& s = data::Species[species];
+    const int n = static_cast<int>(std::strlen(s.order));
+    I("sp", species);
+    for (int i = 0; i < 8; ++i)
+        T("icon." + std::to_string(i), Pic(i, data::Species[i].order[0], true, 54, 54));
+    I("cn", n);
+    for (int i = 0; i < n; ++i) {
+        const std::string c = "c." + std::to_string(i) + ".";
+        const int have = island.colour[species][ColourAt(s.order[i])];
+        const double x = bump[i] ? static_cast<double>(ms - bump[i]) / Pop : 1;
+        I(c + "x", 288 + 912 * (2 * i + 1) / (2 * n));
+        T(c + "pic", Pic(species, s.order[i], !ok || have, 76, 76));
+        T(c + "n", ok && have ? std::to_string(have) : "");
+        T(c + "no", ok && !have ? "-" : "");
+        // it starts smaller, swells past its size and comes back, and the number hops once
+        I(c + "pop", Milli(0.7 + 0.3 * (1 + 1.6 * (Spring(x) - 1))));
+        I(c + "hop", x >= 0.5 ? 0 : -std::lround(14 * std::sin(6.2831853 * x)));
+    }
+
+    const Steps st = Of(species);
+    I("n", st.n);
+    I("list", lists);
+    for (int i = 0; i < st.n; ++i) {
+        const data::StepRow& r = st.p[i];
+        const std::string c = "s." + std::to_string(i) + ".";
+        const auto [a, b] = ok ? Here(r, island) : std::pair{true, true};
+        const bool done = ok && Done(r, island);
+        const int row = std::min(i, 6); // what is below the screen comes with the last one
+        const double in = static_cast<double>(ms - start - First - Each * row);
+        I(c + "x", std::lround(Out * (1 - Settle(in / Slide))));
+        T(c + "card", std::string{Key} + "ui/flow/card?w=912&h=146&on=" + (a && b ? "1" : "0"));
+        T(c + "a", Pic(species, r.a.colour, a, 84, 84));
+        T(c + "b", Pic(species, r.b.colour, b, 84, 84));
+        T(c + "am", MarkPic(Mark(st, i, r.a)));
+        T(c + "bm", MarkPic(Mark(st, i, r.b)));
+        bool used = false; // a later step asks for exactly this flower
+        for (int k = i + 1; k < st.n; ++k)
+            used |= Mark(st, k, st.p[k].a) == i + 1 || Mark(st, k, st.p[k].b) == i + 1;
+        T(c + "cm", MarkPic(used ? i + 1 : 0));
+        T(c + "c", Pic(species, r.colour, true, 84, 84));
+        I(c + "pop", Milli(Spring((in - 240) / Pop)));
+        T(c + "name", ColourKey[ColourAt(r.colour)]); // the publisher puts the word in
+        T(c + "pct", PercentText(Percent(r), comma));
+        I(c + "done", done);
+        I(c + "tick", Milli(!done       ? 0
+                            : ticked[i] ? Spring(static_cast<double>(ms - ticked[i]) / Pop)
+                                        : Spring((in - 420) / Pop)));
+    }
+}
+
+} // namespace acnh::flowers

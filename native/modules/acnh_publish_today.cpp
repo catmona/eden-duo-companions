@@ -45,6 +45,53 @@ int64_t Publisher::ChkAutoMs(const std::string& key, bool on) {
     return it->second.ms;
 }
 
+void Publisher::UpdateDaily(const live::LiveSnapshot& s) {
+    const int64_t gd = s.clock_ok ? pub::GameDay(s) : 0;
+    uint64_t save = s.save_ok ? s.main_dat : 0;
+    if (save) // another island never ticks a row of this one
+        save = MixBytes(save, s.island_name.data(), s.island_name.size() * sizeof(char16_t)) | 1;
+    const bool fresh = xs.field_ok && xs.field_rev != chk_field_rev;
+    if (fresh) {
+        chk_field_rev = xs.field_rev;
+        chk_field = {};
+        field::Scan(xs.field.data(), xs.field.size(), true, chk_field);
+    }
+    const bool gyro = chk_gyro.Update(gd, save, fresh, chk_field.gyroids);
+    // a resident gave something (recipe or material) and the player knows more recipes than before
+    const bool gave = chk_recipe.Update(gd, save, xs.recipes), more = chk_learned.Update(gd, save, xs.learned);
+    chk_rows.clear();
+    const auto add = [&](const std::string& k, bool on) { chk_rows.emplace_back(k, gd > 0 && on); };
+    const auto run = [&](const char* k, int n, bool ok, int done) {
+        for (int i = 0; i < n; ++i)
+            add(k + std::to_string(i), ok && done > i);
+    };
+    using D = live::ExtraSnapshot;
+    const auto& w = fw.Counts();
+    run("fos", 4, w.ok_fossils, w.fossils);
+    add("gyro", gyro);
+    add("tree", w.ok_spot && w.spot > 0);
+    run("rock", 5, w.ok_rocks, w.rocks - w.money); // the money rock has its own badge
+    add("money", (w.ok_rocks && w.money) || xs.daily[D::Money] > 0);
+    run("furn", 2, w.ok_trees, w.trees);
+    run("nest", 5, w.ok_nests, w.nests);
+    add("bottle", xs.daily[D::BottleGot] > 0);
+    add("diy", gave && more);
+    add("balloon", xs.daily[D::Balloon] > 0);
+    add("react", xs.daily[D::React] > 0);
+    add("stop", xs.daily[D::Stop] > 0);
+    add("kicks", xs.daily[D::KicksTalk] > 0 || xs.daily[D::KicksBuy] > 0);
+    // rain waters every flower; the pattern belongs to the game day, snow does not count
+    bool rained = false;
+    if (gd > 0 && services.catalog && s.weather_today >= 0 && SeasonColumn(s, "Snow") < 1) {
+        const auto hours = services.catalog->WeatherHours(s.weather_today);
+        for (int k = 0; hours.size() == 24 && k <= (s.h + 19) % 24; ++k) {
+            const int t = hours[static_cast<size_t>((5 + k) % 24)];
+            rained = rained || t == 4 || t == 5;
+        }
+    }
+    add("water", field::Watered(xs.field_ok, chk_field, rained));
+}
+
 void Publisher::BuildToday(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     uint64_t key = Mix(0x70d, static_cast<uint64_t>(lang + 1));
@@ -78,6 +125,12 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                            (uint64_t(p.m) << 8) | uint64_t(p.d));
     key = Mix(key, (uint64_t(xs.visitors_ok) << 8) | static_cast<uint64_t>(s.h));
     key = Mix(key, static_cast<uint64_t>(s.hemi + 2));
+    for (const auto& r : chk_rows)
+        key = Mix(key, static_cast<uint64_t>(r.second) + 1);
+    for (const int t : xs.talked)
+        key = Mix(key, static_cast<uint64_t>(t + 2));
+    key = Mix(key, (uint64_t(xs.field_ok) << 40) | (uint64_t(chk_field.flowers) << 20) |
+                       uint64_t(chk_field.watered));
     if (o_today.key == key)
         return;
     o_today.Clear();
@@ -226,13 +279,13 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     const int gwd = s.h <= 4 ? (s.wday + 6) % 7 : s.wday;
     const int now = s.clock_ok && gwd >= 1 ? (gwd - 1) * 2 + (s.h >= 12 || s.h <= 4 ? 1 : 0) : -1;
     o_today.I("kabu.now", now);
-    double vmax = 1.25 * s.kabu_sun;
+    double vmax = s.kabu_sun;
     for (int i = 0; i < 12; ++i)
         if (i <= now)
-            vmax = std::max(vmax, 1.1 * s.kabu[i + 2]);
+            vmax = std::max(vmax, 1.0 * s.kabu[i + 2]);
     if (vmax <= 0)
         vmax = 1;
-    constexpr double Chh = 108; // chart height (the manifest's bars are 108 tall)
+    constexpr double Chh = 76; // chart height (the manifest's bars are 76 tall)
     o_today.I("kabu.vmax", std::lround(vmax));
     o_today.I("kabu.line.bh", std::lround(s.kabu_sun / vmax * Chh));
     for (int i = 0; i < 12; ++i) {
@@ -272,6 +325,15 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         o_today.I("chk.turn.1.dms", ChkAutoMs("turn1", tpm != 0));
         o_today.I("chk.turn.am", gw >= 1 ? am : -1); // today's chart slots (judge fix 2)
         o_today.I("chk.turn.pmq", gw >= 1 && !(pm_time && s.kabu[am + 3] > 0) ? am + 1 : -1);
+        for (const auto& [k, on] : chk_rows) {
+            o_today.I("chk.auto." + k, on);
+            o_today.I("chk.auto." + k + ".dms", ChkAutoMs("a." + k, on));
+        }
+        std::string water;
+        if (xs.field_ok && chk_field.flowers > 0)
+            water = std::to_string(chk_field.watered) + (lang == static_cast<int>(Lang::EUde) ? " von " : " of ") +
+                    std::to_string(chk_field.flowers);
+        o_today.T("chk.water.txt", water);
     }
     // birthdays this month (NmlNpcParam BirthMonth / BirthMDay of the residents)
     const Bcsv* race = cat->Table("NmlNpcRaceParam");
@@ -397,11 +459,13 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     // checklist: Daisy Mae on the island today (the visitor list above; Sunday only)
     o_today.I("chk.boc", std::find(vis.begin(), vis.end(), "boc") != vis.end());
     // checklist "talk to residents": the present residents' faces and names, and where each stands in
-    // its card (the 80 px disc's offset): up to 5 in one row, up to 8 in two rows of 4, up to 10 in two
-    // rows of 5. chk.res.<j>.small: one name is wider than its slot, so all take the smaller step.
+    // the card: x = the column's middle, y = the disc's middle, ny = the name's top. Up to 5 in one row,
+    // more in two rows of smaller discs. chk.res.small: a name is wider than its column, so all take
+    // the smaller step.
     int nres = 0;
     std::array<double, 10> res_w{};
-    for (const auto& r : s.residents) {
+    for (size_t slot = 0; slot < s.residents.size(); ++slot) {
+        const auto& r = s.residents[slot];
         if (nres >= 10)
             break;
         if (!r.present || !race || r.species >= race->Rows())
@@ -412,23 +476,27 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         if (!cat->FindVillager(label))
             continue; // an empty slot (every slot reads present: the catalog join decides, as Map)
         const std::string p = "chk.res." + std::to_string(nres) + ".";
-        for (const int sz : {68, 46, 52})
-            o_today.T(p + (sz == 68 ? "icon" : "icon" + std::to_string(sz)),
-                      std::string{Key} + "icon/npc/" + label + "?s=" + std::to_string(sz));
+        o_today.T(p + "icon", std::string{Key} + "icon/npc/" + label + "?s=44");
+        o_today.T(p + "icon2", std::string{Key} + "icon/npc/" + label + "?s=34");
         const std::string name = cat->VillagerName(l, label);
         o_today.T(p + "name", name);
         res_w[nres] = widths.Measure(name);
+        const bool met = chk_day > 0 && slot < xs.talked.size() && xs.talked[slot] == 1;
+        o_today.I("chk.auto.talk" + std::to_string(nres), met);
+        o_today.I("chk.auto.talk" + std::to_string(nres) + ".dms",
+                  ChkAutoMs(std::string{"talk."} + label, met));
         ++nres;
     }
-    const int rows = nres > 5 ? 2 : 1, cols = rows == 1 ? std::max(nres, 1) : nres <= 8 ? 4 : 5;
-    const double pitch = 568.0 / std::max(cols, 4);
-    const bool small = *std::max_element(res_w.begin(), res_w.end()) * 0.4 > pitch - 8;
+    const bool two = nres > 5;
+    const int cols = std::max(two ? (nres + 1) / 2 : nres, 1);
+    const double pitch = 564.0 / cols;
+    o_today.I("chk.res.small", two || *std::max_element(res_w.begin(), res_w.end()) * 0.4 > pitch - 10);
     for (int j = 0; j < nres; ++j) {
         const int row = j / cols, in_row = row == 0 ? std::min(nres, cols) : nres - cols;
         const std::string p = "chk.res." + std::to_string(j);
-        o_today.I(p + ".x", std::lround(254 + (j % cols - (in_row - 1) / 2.0) * pitch));
-        o_today.I(p + ".y", rows == 1 ? 94 : 62 + row * 113);
-        o_today.I(p + ".small", small);
+        o_today.I(p + ".x", std::lround(924 + (j % cols - (in_row - 1) / 2.0) * pitch));
+        o_today.I(p + ".y", two ? 350 + row * 65 : 373);
+        o_today.I(p + ".ny", two ? 371 + row * 65 : 410);
     }
     o_today.I("chk.res.n", nres);
     o_today.T("visitor.note", "");

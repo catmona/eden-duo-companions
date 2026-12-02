@@ -20,6 +20,7 @@
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
+#include "acnh_critters.h"
 #include "acnh_lang.h"
 #include "acnh_lang_grammar.h"
 #include "acnh_map.h"
@@ -388,6 +389,8 @@ bool Publisher::CanCraft(const Catalog::Recipe& r, std::unordered_map<uint16_t, 
 }
 
 // ---- critters page ---------------------------------------------------------------------------
+constexpr int CritCellW = 142, CritCellH = 84; // the page's grid
+
 // 120 ms ease-out to 0, every tick and outside o_crit, whose facts stay as they are meanwhile. A
 // second tap starts it again for the newer list, so it always ends at 0.
 void Publisher::PublishCritSlide(const EdenDsmodHostApi& host) {
@@ -402,8 +405,27 @@ void Publisher::PublishCritSlide(const EdenDsmodHostApi& host) {
             crit_slide_ms = 0;
         }
     }
-    if (host.publish_i64)
-        host.publish_i64(host.userdata, "crit.slide", x);
+    // another entry: the hand travels from the old cell, the picture and the shadow's tile spring up
+    double left = 0, pop = 1, tile = 1;
+    if (crit_pop_ms) {
+        const double gone = static_cast<double>(live::NowMs() - crit_pop_ms);
+        const auto spring = [&](double start, double ms) {
+            const double t = (gone - start) / ms;
+            return t <= 0 ? 0.0 : t >= 1 ? 1.0 : 1 - std::exp(-6 * t) * std::cos(9 * t);
+        };
+        left = std::pow(std::max(0.0, 1 - gone / 220), 3);
+        pop = 0.4 + 0.6 * spring(0, 520);
+        tile = 0.7 + 0.3 * spring(60, 460);
+        if (gone > 520)
+            crit_pop_ms = 0;
+    }
+    if (!host.publish_i64)
+        return;
+    host.publish_i64(host.userdata, "crit.slide", x);
+    host.publish_i64(host.userdata, "crit.hand.x", x + std::lround(crit_hand_dx * left));
+    host.publish_i64(host.userdata, "crit.hand.y", std::lround(crit_hand_dy * left));
+    host.publish_i64(host.userdata, "crit.pop", std::lround(pop * 1000));
+    host.publish_i64(host.userdata, "crit.pop.tile", std::lround(tile * 1000));
 }
 
 void Publisher::BuildCritters(const live::LiveSnapshot& s) {
@@ -582,7 +604,9 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
         o_crit.I(p + "state", state);
         o_crit.T(p + "icon", std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" +
                                  std::to_string(c.uid) +
-                                 (state == 2 ? "?w=116&h=102" : "?w=128&h=102")); // room for the owl
+                                 (state == 2   ? "?w=116&h=76" // room for the owl
+                                  : state == 1 ? "?w=128&h=76"
+                                               : "?w=128&h=76&shade=1"));
     }
     // the Critterpedia always has a cursor: entry 0 by default (-1 only for an empty list)
     if (crit_sel < 0 || crit_sel >= static_cast<int>(crit_rows.size()))
@@ -590,13 +614,17 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     o_crit.I("crit.sel", crit_sel);
     if (crit_sel != crit_par_sel || crit_list != crit_par_list) {
         crit_par ^= 1;
+        const bool travels = crit_list == crit_par_list && crit_sel >= 0 && crit_par_sel >= 0;
+        crit_hand_dx = travels ? (crit_par_sel % 8 - crit_sel % 8) * CritCellW : 0;
+        crit_hand_dy = travels ? (crit_par_sel / 8 - crit_sel / 8) * CritCellH : 0;
+        crit_pop_ms = crit_quiet || crit_sel < 0 ? 0 : live::NowMs();
         crit_par_sel = crit_sel;
         crit_par_list = crit_list;
     }
     o_crit.I("crit.sel.par", crit_par);
     const bool moves = !crit_quiet && crit_was_n && !crit_rows.empty();
     if (k != crit_was_kind) {
-        crit_slide_from = k > crit_was_kind ? 284 : -284; // two cells
+        crit_slide_from = k > crit_was_kind ? 2 * CritCellW : -2 * CritCellW;
         crit_slide_ms = moves ? live::NowMs() : 0;
     } else if (crit_filter != crit_was_filter && moves) {
         crit_flt_par ^= 1;
@@ -614,8 +642,10 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     // catfish 16-9.
     {
         uint32_t hours = 0;
+        // not out this month: the hours of the next month it is out
         if (crit_sel >= 0 && s.clock_ok && s.hemi >= 0)
-            hours = ActiveHours(*cat, k, all[crit_rows[crit_sel]].item, s.mo, s.hemi);
+            for (int i = 0; i < 12 && !hours; ++i)
+                hours = ActiveHours(*cat, k, all[crit_rows[crit_sel]].item, (s.mo - 1 + i) % 12 + 1, s.hemi);
         for (int h = 0; h < 24; ++h)
             o_crit.I("crit.sel.hr." + std::to_string(h), (hours >> h) & 1);
         // the mask goes as hex text: ArtKey reads numbers only up to 1 << 20, so a decimal mask with
@@ -639,25 +669,35 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
                      Msg("LayoutMsg/MenuBookDetail", mlab, MoEn[mo - 1]));
         }
     }
-    if (crit_sel < 0) {
-        o_crit.T("crit.sel.name", "");
-        o_crit.I("crit.sel.name.w", 0);
-        o_crit.T("crit.sel.plate", "");
-    } else {
+    // the selected entry's card: one that is not caught yet says everything too, only its picture
+    // stays a shadow
+    CritterInfo info;
+    std::string name, pic, price;
+    if (crit_sel >= 0) {
         const auto& c = all[crit_rows[crit_sel]];
-        // the caption plate: LEAD = the name window part's rule (Parts/PARTS_NameWindow 001
-        // "{50:3}{item}"); live English shows "Common butterfly", "Flea"
-        const std::string name =
-            caught.contains(c.item)
-                ? GameCase(s, "LayoutMsg/Parts/PARTS_NameWindow", "001", cat->ItemName(l, c.item))
-                : std::string{"???"};
-        o_crit.T("crit.sel.name", name);
-        const int name_w = widths.Measure(name);
-        o_crit.I("crit.sel.name.w", name_w);
-        // the plate hugs the name (text scale 6; the device font runs up to 6 % wider)
-        o_crit.T("crit.sel.plate", std::string{Key} + "ui/crit/plate?w=" +
-                                       std::to_string(std::clamp(name_w * 64 / 100 + 72, 180, 760)) +
-                                       "&cw=760&h=56");
+        info = FindCritterInfo(*cat, k, c.item);
+        // LEAD = the name window part's rule (Parts/PARTS_NameWindow 001 "{50:3}{item}"); live English
+        // shows "Common butterfly", "Flea"
+        name = GameCase(s, "LayoutMsg/Parts/PARTS_NameWindow", "001", cat->ItemName(l, c.item));
+        pic = std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" + std::to_string(c.uid) +
+              "?w=148&h=148&icon=176" + (caught.contains(c.item) ? "" : "&shade=2");
+        if (const auto* it = cat->FindItem(c.item); it && it->price > 0)
+            price = Num(it->price / 4);
+    }
+    o_crit.T("crit.sel.name", name);
+    o_crit.T("crit.sel.pic", pic);
+    o_crit.T("crit.sel.price", price);
+    o_crit.I("crit.sel.price.w", widths.Measure(price));
+    o_crit.T("crit.sel.place", info.place[de]);
+    // an insect that needs no special flowers has a line less: its place goes to the middle
+    o_crit.I("crit.sel.place.dy", info.shadow < 0 && !info.flowers[0] ? 26 : 0);
+    o_crit.I("crit.sel.shadow", info.shadow);
+    o_crit.I("crit.sel.shadows", info.shadow < 0 ? 0 : k == 1 ? 8 : 5);
+    for (int i = 0; i < 3; ++i) {
+        o_crit.I("crit.sel.wx." + std::to_string(i), info.weather < 0 ? -1 : (info.weather >> i) & 1);
+        o_crit.T("crit.sel.flower." + std::to_string(i),
+                 info.flowers[i] ? std::string{Key} + "icon/item/" + std::to_string(info.flowers[i]) + "?s=58"
+                                 : std::string{});
     }
 }
 

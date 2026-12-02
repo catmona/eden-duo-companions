@@ -24,10 +24,20 @@
 #include <vector>
 
 #include "core/mods/dsmod_module_abi.h"
+#include "acnh_calendar.h"
+#include "acnh_field.h"
+#include "acnh_field_watch.h"
+#include "acnh_flowers.h"
+#include "acnh_kept.h"
+#include "acnh_turnip_page.h"
 #include "acnh_catalog.h"
+#include "acnh_collection.h"
 #include "acnh_live.h"
 #include "acnh_live_extra.h"
+#include "acnh_note_page.h"
+#include "acnh_notebook.h"
 #include "acnh_sheet_gate.h"
+#include "acnh_talk.h"
 #include "acnh_types.h"
 
 namespace acnh {
@@ -44,6 +54,7 @@ public:
     TextWidth(Romfs* romfs, Fonts* fonts);
     ~TextWidth();
     int Measure(const std::string& utf8);
+    bool Has(uint32_t cp); ///< the font draws it (true where no font is loaded)
 
 private:
     struct Impl;
@@ -93,6 +104,12 @@ private:
     void BuildStatic(const live::LiveSnapshot& s); ///< txt.* in the game language
     void BuildClock(const live::LiveSnapshot& s);
     void BuildMap(const live::LiveSnapshot& s);
+    // the Map page's Shops panel (acnh_publish_shops.cpp, hours in acnh_shops.h)
+    bool map_shops = false; ///< the panel beside the map: false residents, true shops
+    Out o_shops;
+    void BuildShops(const live::LiveSnapshot& s);
+    std::unordered_map<std::string, std::string> npc_labels;
+    std::string NpcLabel(const char* en);
     /// The map pin (player.x / player.z): the position outdoors, the building's icon indoors.
     void PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapshot& s);
     /// Map page: the live villager markers (npc.<slot>.x / .z / .key), acnh_publish_map.cpp
@@ -124,36 +141,44 @@ private:
     void BuildDiy(const live::LiveSnapshot& s);
     void BuildToday(const live::LiveSnapshot& s);
     void BuildEvents(const live::LiveSnapshot& s);
-    int EventSheet(const live::LiveSnapshot& s) const;
-    // EV: event sheets (acnh_publish_events.cpp). BuildEvents caches the auto-picked sheet (0 or
-    // 2-9) and its epoch; a tab tap (ui_open) dismisses it until the epoch changes.
+    // the day's events (acnh_publish_events.cpp): the Today chips and what each speaker's card says
     Out o_events;
-    int ev_live = 0;            ///< sheet BuildEvents picked from the live state
-    uint64_t ev_key = 0;        ///< (sheet, game day, state) of ev_live
-    int64_t ev_don_n = -1;      ///< museum donations last read (-1 unread)
-    uint64_t ev_don_ms = 0;     ///< steady ms of the last donation rise (0 none)
-    int ev_don_add = 0;         ///< donations added in that rise
-    // owner rule (Nov 30, 10:30 PM): a sheet rises only on its Today chip tap (ev_open, shown
-    // EvShowMs) or while the player talks to its NPC (TalkPartner); never on its own. A tab or
-    // backdrop tap closes it (ev_gate.Dismiss).
-    static constexpr uint64_t EvShowMs = 8000;
-    int ev_show = 0;             ///< sheet shown or closing (2-9), 0 none
-    int ev_tap = 0;              ///< sheet the last chip tap opened (0 none)
-    uint64_t ev_tap_ms = 0;      ///< steady ms of that tap
-    SheetGate ev_gate{.wait_ms = 80}; ///< debounced open / close + epoch (acnh_sheet_gate.h)
-    uint64_t ev_up_ms = 0; ///< last sample with the sheet up: its content stays 1 s more (the fade)
-    int ev_talk = 0;             ///< sheet whose NPC the player talks to now, before the debounce (0 none)
-    int ev_live_n_held = 0;      ///< last nonzero ev.live.n: the Today chips hide on it (kept through their fade)
-    /// Talk-partner hook: the NPC label the player is talking to ("owl", "ows", a villager label),
-    /// empty when none or unknown (LiveSnapshot::talk_label, Reader::FindTalkPartner).
-    std::string TalkPartner(const live::LiveSnapshot& s) const;
-    std::vector<int> ev_live_list;  ///< live sheets in priority order (ev_open checks it)
+    int ev_live_n_held = 0;        ///< last nonzero ev.live.n: the Today chips hide on it (kept through their fade)
+    std::vector<int> ev_live_list; ///< live events in priority order, as the chips show them
+    std::vector<std::string> ev_live_who; ///< ... and whose card each chip opens
+    struct EvDay {
+        std::string bday, vis, kat, host; ///< labels: birthday resident, visitor, Katrina, season host
+        int tourney = 0, tour_state = 0, kk_state = 0, season = 0, season_in = -1, wish = -1;
+        int64_t gd = 0, kk_on = 0;
+    } ev;
+    struct CardLine {
+        int icon = 0;
+        std::string text;
+        bool pair = false;
+    };
+    /// What today's visitors do, by label; empty: no such visitor
+    static std::string VisitWhat(const std::string& who, bool de);
+    /// What the day adds to `who`'s talk card; false: nothing
+    bool EventCard(const live::LiveSnapshot& s, const std::string& who, std::string& kick, std::vector<CardLine>& lines);
+    // the museum (Blathers' card): per wing every item and how many are donated; what the pockets could add
+    struct Wing {
+        std::vector<uint16_t> items;
+        int got = 0;
+    };
+    std::array<Wing, 5> wings;
+    std::vector<uint16_t> mus_give;
+    uint64_t mus_key = 0;
+    bool mus_known = false; ///< the donations and the pockets were read for this save (wings, mus_give are true)
+    void UpdateMuseum(const live::LiveSnapshot& s);
+    std::array<int, 5> wing_shown{}, wing_from{}; ///< as drawn (counts up) and when the card rose
+    uint64_t wing_ms = 0;
+    unsigned wing_rise = ~0u;
+    bool wing_known = false;
     void BuildPhone(const live::LiveSnapshot& s);
-    /// T10 sheet selector (scene.sheet) + Conversation v4 binds (conv.*), acnh_publish_scene.cpp
+    /// The talk session and scene.sheet (0 none, 1 the talk card), acnh_publish_scene.cpp
     void BuildScene(const live::LiveSnapshot& s, bool ready, Out& o);
-    /// Talk card (tc.*, owner's pick D, Dec 2): the talk card (sheet 1) and the visitor card
-    /// (sheet 2), acnh_publish_scene.cpp; its pictures are the routes ui/t* (acnh_ui_tcard.cpp)
-    void BuildCard(const live::LiveSnapshot& s, Out& o, bool talk);
+    /// Talk card (tc.*, owner's pick D, Dec 2), one per speaker, acnh_publish_scene.cpp; its pictures are the routes ui/t* (acnh_ui_tcard.cpp)
+    void BuildCard(const live::LiveSnapshot& s, Out& o, bool up);
     void DrivePhone(const live::LiveSnapshot& s, Out& o);
     /// acnh.diag.* (hidden overlay ui.diag, 5 taps on the phone clock) + one log line per change
     void BuildDiag(const EdenDsmodHostApi& host, const live::LiveSnapshot& s, int64_t sample_us);
@@ -210,6 +235,14 @@ private:
     std::unordered_map<std::string, ChkAuto> chk_auto;
     int64_t chk_auto_day = 0;
     int64_t ChkAutoMs(const std::string& key, bool on);
+    /// every checklist row the game decides, by its name in chk.auto.<name>; 1 = done, 0 = open or
+    /// not known (then the saved tap stands). UpdateDaily runs on each sample, on any page.
+    std::vector<std::pair<std::string, bool>> chk_rows;
+    field::Count chk_field;
+    uint32_t chk_field_rev = 0;
+    field::Bottle chk_gyro;
+    field::Rise chk_recipe, chk_learned;
+    void UpdateDaily(const live::LiveSnapshot& s);
     // r9 pop, picture prewarm: from the first sample with the island read (acnh.ready) every
     // page's values are published while ui.page stays 0, so the waiting page (whose hidden copies
     // of the six pages' pictures are gated on ui.prewarm) makes the runtime load each page's
@@ -242,10 +275,12 @@ private:
     int phone_pg = 0;
     uint64_t phone_pg_ms = 0;
     uint32_t crit_list = 0, diy_list = 0;
-    /// crit.sel.par: flips whenever the Critterpedia selection (or its list) changes, so the page
-    /// re-fades the caption plate that follows the selected cell (r9 polish)
+    /// crit.sel.par: flips whenever the Critterpedia selection (or its list) changes
     int crit_par = 0, crit_par_sel = -2;
     uint32_t crit_par_list = 0;
+    /// Since when the selected entry's picture springs up, and where the hand comes from (px).
+    uint64_t crit_pop_ms = 0;
+    int crit_hand_dx = 0, crit_hand_dy = 0;
     /// Motion of the Critterpedia's cells: another kind slides them in (crit.slide, px, from the side
     /// of its tab), another filter fades them in (crit.flt.par flips). Never on opening the page
     /// (crit_quiet) and never from or to an empty list.
@@ -254,6 +289,53 @@ private:
     bool crit_quiet = true;
     uint64_t crit_slide_ms = 0;
     void PublishCritSlide(const EdenDsmodHostApi& host);
+
+    // the turnips page (acnh_publish_turnips.cpp, its values and motion in acnh_turnip_page.h)
+    turnips::Page turn_page;
+    Out o_turn;
+    int64_t turn_seen = 0; ///< when Today was last on the screen
+    bool turn_moves = false;
+    void BuildTurnips(const live::LiveSnapshot& s);
+
+    int coll_tab = 14, coll_open = 0; ///< the Collection: last tab (14 art, 15 flowers), open or not
+    // the flowers page of the Collection (acnh_publish_flowers.cpp, its values and motion in acnh_flowers.h)
+    flowers::Page flow_page;
+    Out o_flow;
+    int64_t flow_seen = 0; ///< when the page was last on the screen
+    bool flow_moves = false, flow_ok = false; ///< flow_ok: the island was read at least once
+    int flow_sp = 0;       ///< the species chosen, 0 = roses
+    void BuildFlowers();
+
+    // the Collection, opened from Pockets (acnh_publish_collection.cpp, acnh_collection.h)
+    coll::ArtPage art_page;
+    Out o_coll, o_art;
+    bool coll_by_tab = false, coll_closed = false;
+    void CollStatus(Out& o);
+    bool CollAction(std::string_view action, int64_t a);
+    void BuildCollection(const EdenDsmodHostApi& host, const live::LiveSnapshot& s);
+
+    // the calendar page (acnh_publish_calendar.cpp, dates in acnh_calendar.h)
+    cal::View cal_view;
+    Out o_cal;
+    int64_t cal_today = 0; ///< game day, 0 = no clock yet
+    void BuildCalendar(const live::LiveSnapshot& s);
+    void CalStatus(Out& o);
+    bool CalAction(std::string_view action, int64_t a);
+
+    // what was done on the island today (acnh_field_watch.h), from the field layer in `xs`
+    field_watch::Watch fw;
+    bool fw_loaded = false; ///< the companion handed over the number it kept
+    KeptFlags kept;         ///< the way the kept numbers come in
+    note::Notebook note;    ///< the notebook (N1: text and keeping; the page reads and calls it)
+    // its page (acnh_publish_notebook.cpp, acnh_note_page.h)
+    acnh::note::Page note_page;
+    Out o_note;
+    bool note_open = false, note_closed = false, note_attached = false;
+    int note_lang = -1;
+    void NoteStatus(Out& o);
+    bool NoteAction(std::string_view action, int64_t v);
+    void BuildNotebook(const EdenDsmodHostApi& host);
+    int KeptIn(int slot, int64_t v);
 
     // NookPhone drive (P5R pattern): one press per settled state toward app id `pdrv_target`
     int pdrv_target = -1; ///< app id (0..17), -1 = idle
@@ -271,22 +353,15 @@ private:
     int diag_taps = 0;
     uint64_t diag_tap_ms = 0, diag_log_key = 0, diag_log_ms = 0;
 
-    // T10 Conversation v4 (acnh_publish_scene.cpp): the detected kind (0 none, 1 chat, 2 load,
-    // 3 in use) holds 2 samples before it changes; each rise is a new epoch, and a tab or pill tap
-    // while the sheet shows dismisses that epoch (ui.sheet.dismissed) until the next rise.
-    int conv_raw = 0, conv_kind = 0, conv_hold = 0, conv_sheet = 0;
+    TalkSession talk;   ///< who the player talks to, from the first sample to the end (acnh_talk.h)
+    int conv_sheet = 0; ///< scene.sheet
     int sheet_held = 0; // last nonzero scene.sheet: the sheet widgets hide on it, so a closing sheet fades whole
-    SheetGate conv_gate;
-    /// The talk partner named in this conv_gate epoch, kept for the whole talk: the reader finds
-    /// it only while the NPC is in a talk state or within reach, which a villager leaves after
-    /// the greeting while the dialogue goes on (Mira, push24, Dec 1: card up 4.5 s, then gone).
-    std::string talk_latch;
-    uint32_t talk_latch_epoch = 0;
     std::string talk_trace;     ///< diagnostics: "ACNH talk:" lines BuildDiag logs (on change)
     uint64_t talk_trace_key = 0;
     Out tc_out;           ///< the card's binds, kept through the close fade
+    std::string card_who;  ///< whose card is up or built beforehand, "" none: what it draws from is read (WhatToRead)
     std::string tc_key;    ///< (who, day, language) tc_out was built for
-    int tc_on = 0;         ///< tc.on: the card art is up (the clock's phase is not idle; 0 on sheets 3-9)
+    int tc_on = 0;         ///< tc.on: the card art is up (the clock's phase is not idle)
     /// The card's animation clock (BuildCard / CardAnim): the renderer has no overshoot and no
     /// per-widget delay, so each piece's progress is computed here and published every tick as
     /// tc.a.<piece> (tint index), tc.s.<piece> (scale x1000), tc.x / tc.y.<piece> (canvas px).
@@ -313,18 +388,14 @@ private:
     struct CardPreview {
         std::string raw, who;
         int lang = -1, own = -1; ///< -1 = the game's
-        bool visitor = false;
         uint64_t polled = 0;
     } pv;
     void PollCardPreview(uint64_t now);
     std::string tex_prop; ///< diagnostics: debug.acnh.tex as last handled (BuildDiag)
     std::string card_trace; ///< diagnostics: "ACNH card:" lines BuildDiag logs
-    /// today's visitor as BuildEvents read it (case 2): label, errand, where, until when
-    std::string ev_vis_lab, ev_vis_what, ev_vis_where, ev_vis_gone;
     /// A5: scene.title / scene.phone / scene.loading publish through the same debounce
     /// (2 samples on, 600 ms off), so one stray "Title" sample cannot flip ui.pg
     SheetGate g_title, g_phone, g_load; ///< debounced open / close: one epoch per talk (acnh_sheet_gate.h)
-    std::array<int, 2> conv_pill{}; ///< page (ui_open argument) each pill opens, 0 = none
     Out o_static, o_clock, o_map, o_bag, o_crit, o_diy, o_today, o_phone, o_status;
     std::vector<int> crit_rows; ///< catalog critter indices shown (kind crit_kind, filtered)
     std::array<std::vector<uint16_t>, 3>

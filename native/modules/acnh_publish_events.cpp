@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// ACNH companion publishing: the 8 event sheets (t10 spec e-1..e-8, scene.sheet 2-9). BuildEvents
-// publishes every ev.* bind and caches the sheet the live state picks; EventSheet gates it on the
-// scene (phone, pockets, loading, title, online) and on the tab-tap dismissal epoch. Read-only:
-// only values the snapshot already reads (detection-code.md "readable now"); no new offsets.
+// ACNH companion publishing: what is on today. BuildEvents detects it and publishes the Today chips
+// (ev.live.*); EventCard gives the lines a speaker's talk card shows for it; UpdateMuseum counts the
+// museum for Blathers' card. Read-only: only values the snapshot already reads.
 
+#include "acnh_fortune.h"
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -28,8 +28,6 @@ using namespace pub;
 namespace {
 // K.K. plays 6 PM to midnight (owner: show 6 PM, not KkDay's 20:00 internal start)
 constexpr int kk_start_h = 18;
-// the museum sheet stays up this long after a donation rise
-constexpr uint64_t MuseumHoldMs = 5 * 60 * 1000;
 
 struct Ymd {
     int y, m, d;
@@ -82,7 +80,6 @@ int SeasonOn(int64_t day) {
         return 5;
     return 0;
 }
-const char* const WdEn[] = {"Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"};
 const char* const WdDe[] = {"So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"};
 const char* const WdLongEn[] = {"Sunday",   "Monday", "Tuesday", "Wednesday",
                                 "Thursday", "Friday", "Saturday"};
@@ -90,11 +87,53 @@ const char* const WdLongDe[] = {"Sonntag",    "Montag",  "Dienstag", "Mittwoch",
                                 "Donnerstag", "Freitag", "Samstag"};
 const char* const MonDe[] = {"Jan.", "Feb.", "März", "Apr.", "Mai",  "Juni",
                              "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."};
+std::string DateTxt(int64_t day, int64_t gd, int h, bool de) { // "Thursday, Nov. 26" / "Donnerstag, 26. Nov."
+    const Ymd c = CivilFromDays(day);
+    const int w = WeekdayOf(day);
+    const std::string m = de ? std::string{MonDe[c.m - 1]} : std::string{MonthShort[c.m - 1]} + (c.m == 5 ? "" : ".");
+    if (day == gd && h < 5) // hours 0-4 belong to the day before: say how long it lasts
+        return de ? std::string{WdDe[w]} + "., " + std::to_string(c.d) + ". " + m + ", bis 5 Uhr"
+                  : std::string{WdLongEn[w], 3} + "., " + m + " " + std::to_string(c.d) + ", until 5 AM";
+    return de ? std::string{WdLongDe[w]} + ", " + std::to_string(c.d) + ". " + m
+              : std::string{WdLongEn[w]} + ", " + m + " " + std::to_string(c.d);
+}
+// today's visitor: what they do, where they stand (owner, Dec 1: per visitor, no generic line)
+struct Vis {
+    const char *lab, *what_en, *what_de, *where_en, *where_de;
+};
+constexpr Vis Visits[] = {
+    {"hgh", "Selling clothes", "Verkauft Kleidung", "At her stall in the plaza",
+     "An ihrem Stand auf dem Platz"},
+    {"skk", "Selling shoes and bags", "Verkauft Schuhe und Taschen",
+     "At his stall in the plaza", "An seinem Stand auf dem Platz"},
+    {"slo", "Selling plants", "Verkauft Pflanzen",
+     "At his stall in the plaza", "An seinem Stand auf dem Platz"},
+    {"cml", "Rugs, walls and floors", "Teppiche, Tapeten, Böden",
+     "Walking around the plaza", "Läuft beim Platz herum"},
+    {"cmlB", "Rugs, walls and floors", "Teppiche, Tapeten, Böden",
+     "Walking around the plaza", "Läuft beim Platz herum"},
+    {"hgc", "Fashion challenges", "Mode-Aufgaben", "Walking around the plaza",
+     "Läuft beim Platz herum"},
+    {"bey", "Buys fish for more", "Kauft Fische teurer", "Walking around the island",
+     "Läuft über die Insel"},
+    {"chy", "Buys bugs for more", "Kauft Insekten teurer", "Walking around the island",
+     "Läuft über die Insel"},
+    {"boc", "Selling turnips", "Verkauft Rüben", "Walking around the island, until noon",
+     "Läuft über die Insel, bis 12 Uhr"},
+    {"gul", "Washed ashore", "Am Strand angespült",
+     "Wake him, then dig up his phone parts", "Weck ihn, dann grab seine Handyteile aus"},
+    {"gulB", "Washed ashore", "Am Strand angespült",
+     "Wake him, then dig up his parts", "Weck ihn, dann grab seine Teile aus"},
+    {"gstA", "Lost his spirit pieces", "Sucht Geisterteile",
+     "Out at night: catch 5 pieces", "Nachts unterwegs: fang 5 Teile"},
+    {"gstB", "Lost his spirit pieces", "Sucht Geisterteile",
+     "Out at night: catch 5 pieces", "Nachts unterwegs: fang 5 Teile"},
+};
 #if EDEN_ACNH_DIAGNOSTICS
 /// Diagnostics: `adb shell setprop debug.acnh.sheet <sheet>[,variant[,state]]` raises an event sheet
-/// without its event until the property is "" again: 3 tourney (variant 1-2, state 1 on / 2 over),
+/// without its event (a chip's tap, held) until the property is "" again: 3 tourney (variant 1-2, state 1 on / 2 over),
 /// 4 Celeste, 5 K.K. (2 today, 3 live, 4 Sunday), 6 season (1-5, state = days to go), 7 museum,
-/// 8 airport, 9 birthday (variant = resident index). 1 = every event live at once, no sheet: the
+/// 8 airport, 9 birthday (variant = resident index), 10 Katrina. 1 = every event live at once, no sheet: the
 /// full Today line.
 struct SheetFake {
     int sheet = 0, variant = 0, state = 0;
@@ -106,17 +145,12 @@ SheetFake ReadSheetFake() {
     if (__system_property_get("debug.acnh.sheet", v) > 0)
         std::sscanf(v, "%d,%d,%d", &f.sheet, &f.variant, &f.state);
 #endif
-    if (f.sheet < 1 || f.sheet > 9)
+    if (f.sheet < 1 || f.sheet > 10)
         f = {};
     return f;
 }
 #endif
 } // namespace
-
-int Publisher::EventSheet(const live::LiveSnapshot& s) const {
-    (void)s;
-    return ev_gate.Shown() ? ev_show : 0; // BuildEvents steps ev_gate every sample
-}
 
 void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
@@ -175,18 +209,9 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         for (int k = 0; k <= 14 && !season; ++k)
             if ((season = SeasonOn(gd + k)) != 0)
                 season_in = k;
-    // e-6 museum: the donation count rose (the cafe flag Land 463 is not read)
-    if (s.stage_name == "Title")
-        ev_don_n = -1; // another save may follow
-    else if (!s.donated.empty()) {
-        const int64_t n = static_cast<int64_t>(s.donated.size());
-        if (ev_don_n >= 0 && n > ev_don_n) {
-            ev_don_ms = now_ms ? now_ms : 1;
-            ev_don_add = static_cast<int>(n - ev_don_n);
-        }
-        ev_don_n = n;
-    }
-    bool museum = ev_don_ms && now_ms - ev_don_ms < MuseumHoldMs;
+    // e-6 museum: something in the pockets can be donated
+    UpdateMuseum(s);
+    bool museum = !mus_give.empty();
     // e-1 visitors: today's visitor as read (TodayVisitor) or a special visitor
     std::string vis;
     if (s.visitor_ok && s.visitor_today > 0 && !s.visitor_label.empty())
@@ -197,6 +222,11 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
                 vis = v;
                 break;
             }
+    if (vis == "fox")
+        vis.clear(); // owner: no Redd
+    // Katrina's fortune guide: she is today's visitor, or the player talks to her (Harv's plaza)
+    const std::string kat = NpcLabel("Katrina");
+    bool katrina = fortune::Here(kat, vis, talk.phase == TalkSession::Phase::Talk ? talk.who : std::string{});
     // e-7 arrival: only the airport card, from the stage name already read (IdrAirPort*, H). The
     // generic "away" card needs the home stage (read 1): off. No mystery-island list ever.
     bool airport = !xs.online && live::SceneStructure(s.stage_name) == 22;
@@ -214,13 +244,15 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         if (on(6))
             season = std::clamp(f.variant, 1, 5), season_in = std::max(f.state, 0);
         if (on(7))
-            museum = true, ev_don_add = std::max(ev_don_add, 1);
+            museum = true;
         if (on(8))
             airport = true;
         if (on(9) && bday < 0 && !res.empty())
             bday = std::clamp(f.variant, 0, static_cast<int>(res.size()) - 1);
         if (on(2) && vis.empty())
             vis = "spn";
+        if (f.sheet == 10)
+            katrina = true;
         force = f.sheet == 1 ? 0 : f.sheet;
     }
 #endif
@@ -241,92 +273,62 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         live.push_back(6);
     if (museum)
         live.push_back(7);
-    if (!vis.empty())
+    if (katrina)
+        live.push_back(10);
+    if (!vis.empty() && vis != kat)
         live.push_back(2);
-    // owner rule (Nov 30, 10:30 PM): a sheet rises ONLY on its Today chip tap (ev_open, shown for
-    // EvShowMs) or while the player talks to that event's NPC (TalkPartner, not read yet: none).
-    // No auto-rise. ev_gate debounces it like the conversation (acnh_sheet_gate.h).
-    const bool scene_free = !(s.phone_open || s.bag_open || s.loading ||
-                              s.stage_name == "Title" || xs.online);
-    auto in_live = [&live](int sh) { return std::find(live.begin(), live.end(), sh) != live.end(); };
-    int want = 0;
-    ev_talk = 0;
-    if (scene_free) {
-        const std::string who = TalkPartner(s);
-        if (!who.empty()) {
-            const auto npc_of = [&](int sh) -> bool {
-                switch (sh) {
-                case 2: return who == vis;
-                case 3: return who == "bey" || who == "chy";
-                case 4: return who == "ows";
-                case 5: return who.rfind("tkk", 0) == 0;
-                case 7: return who == "owl";
-                case 8: return who == "dod";
-                case 9: return bday >= 0 && who == res[static_cast<size_t>(bday)].label;
-                default: return false;
-                }
-            };
-            for (const int sh : live)
-                if (npc_of(sh)) {
-                    want = ev_talk = sh;
-                    break;
-                }
+    const auto who_of = [&](int sh) -> std::string { // whose card tells about event `sh`
+        switch (sh) {
+        case 2: return vis;
+        case 3: return tourney == 1 ? "bey" : "chy";
+        case 4: return "ows";
+        case 5: return "tkkA";
+        case 6: {
+            static const char* const host[] = {"", "Jingle", "Tom Nook", "Jack", "Franklin", "Rover"};
+            const std::string h = NpcLabel(host[season]);
+            return h.empty() ? "sza" : h;
         }
-        if (!want && ev_tap && in_live(ev_tap) && now_ms - ev_tap_ms < EvShowMs)
-            want = ev_tap;
-    }
-    if (force && in_live(force))
-        want = force;
-    if (ev_tap && (now_ms - ev_tap_ms >= EvShowMs || !in_live(ev_tap)))
-        ev_tap = 0;
-    if (want)
-        ev_show = want; // held while the gate closes, so the fade-out keeps its content
-    ev_gate.Step(want != 0, now_ms);
-    if (!ev_gate.open)
-        ev_show = 0;
-    // a sheet that closes keeps its content until it has faded out, whatever closed it; from its
-    // first off sample on, as its event's data may be gone by then
-    if (want && ev_gate.Shown())
-        ev_up_ms = now_ms;
-    else if (ev_up_ms && now_ms - ev_up_ms < 1000)
-        return;
-    if (!want) // tapped open, but the event is over or the scene is not free: never shown
-        ev_gate.Dismiss();
-    ev_live_list = live; // with the chips published below, so a chip tap opens what it shows
-    // content: the risen sheet, else the first live one (its Today line reopens it)
-    const int sheet = ev_show && in_live(ev_show) ? ev_show : live.empty() ? 0 : live.front();
-    const int state = sheet == 5 ? kk_state : sheet == 3 ? tourney * 4 + tour_state : sheet == 6 ? season : 0;
-    const uint64_t skey = Mix(Mix(0xe7e7, static_cast<uint64_t>(sheet)),
-                              (static_cast<uint64_t>(gd) << 8) | static_cast<uint64_t>(state));
-    ev_key = skey;
-    ev_live = sheet;
+        case 7: return "owl";
+        case 8: return "dod";
+        case 9: return res[static_cast<size_t>(bday)].label;
+        case 10: return kat;
+        default: return {};
+        }
+    };
+    ev_live_list = live;
+    ev_live_who.clear();
+    for (const int sh : live)
+        ev_live_who.push_back(who_of(sh));
+    ev = {};
+    if (bday >= 0)
+        ev.bday = who_of(9);
+    ev.vis = vis, ev.kat = kat, ev.tourney = tourney, ev.tour_state = tour_state, ev.kk_state = kk_state;
+    ev.season = season, ev.season_in = season_in, ev.gd = gd;
+    if (season)
+        ev.host = who_of(6);
+    ev.wish = s.wish;
+    // the day K.K. plays (after midnight, in the preview only, "tonight" is the new date)
+    ev.kk_on = gd + (kk_state == 4 ? (7 - gw) % 7 : kk_state == 2 && s.h < 5 ? 1 : 0);
+    if (force && !talk.Shown()) // diagnostics: holds that chip's card up
+        for (size_t i = 0; i < live.size(); ++i)
+            if (live[i] == force && !ev_live_who[i].empty())
+                talk.Tap(ev_live_who[i], now_ms);
 
-    uint64_t key = Mix(skey, static_cast<uint64_t>(lang + 1));
+    uint64_t key = Mix(0xe7e7, static_cast<uint64_t>(lang + 1));
     key = Mix(key, cat != nullptr); // the texts below need it
-    key = Mix(key, (static_cast<uint64_t>(s.h) << 32) | static_cast<uint64_t>(ev_don_add));
-    key = Mix(key, static_cast<uint64_t>(ev_gate.epoch));
     for (const int v : live)
         key = Mix(key, static_cast<uint64_t>(v));
     key = MixStr(key, vis);
+    key = MixStr(key, kat);
     key = Mix(key, (static_cast<uint64_t>(tourney) << 8) | static_cast<uint64_t>(season)); // Today line labels
     for (const auto& r : res)
         key = MixStr(key, r.label);
-    key = Mix(key, static_cast<uint64_t>(ev_don_n + 2));
-    key = Mix(key, (static_cast<uint64_t>(s.flags_ok) << 20) | s.event_flags[430]);
-    if (sheet == 5) // K.K.'s countdown
-        key = Mix(key, static_cast<uint64_t>(s.mi));
-    if (museum || airport) { // "in your pockets", tickets, free slots
-        key = Mix(key, (static_cast<uint64_t>(s.personal_ok) << 8) | static_cast<uint64_t>(s.pocket_slots));
-        for (const auto& it : s.pockets)
-            key = Mix(key, (static_cast<uint64_t>(it.id) << 32) | it.free);
-    }
+    key = MixStr(key, ev.bday);
     if (o_events.key == key)
         return;
     o_events.Clear();
     o_events.key = key;
     Out& o = o_events;
-    o.I("ev.epoch", ev_gate.epoch);
-    o.I("ev.live", sheet);
     o.I("ev.live.n", static_cast<int64_t>(live.size())); // Today line: ev.live.<i> = sheet id
     if (!live.empty())
         ev_live_n_held = static_cast<int>(live.size());
@@ -341,23 +343,6 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     };
     const auto face = [](const std::string& lab, int px) {
         return std::string{Key} + "icon/npc/" + lab + "?s=" + std::to_string(px);
-    };
-    const auto mon = [&](int m) {
-        return de ? std::string{MonDe[m - 1]} : std::string{MonthShort[m - 1]} + (m == 5 ? "" : "."); // "May" is whole
-    };
-    const auto date_txt = [&](int64_t day) { // "Thursday, Nov. 26" / "Donnerstag, 26. Nov."
-        const Ymd c = CivilFromDays(day);
-        const int w = WeekdayOf(day);
-        if (day == gd && s.h < 5) // hours 0-4 belong to the day before: say how long it lasts
-            return de ? std::string{WdDe[w]} + "., " + std::to_string(c.d) + ". " + mon(c.m) + ", bis 5 Uhr"
-                      : std::string{WdLongEn[w], 3} + "., " + mon(c.m) + " " + std::to_string(c.d) + ", until 5 AM";
-        return de ? std::string{WdLongDe[w]} + ", " + std::to_string(c.d) + ". " + mon(c.m)
-                  : std::string{WdLongEn[w]} + ", " + mon(c.m) + " " + std::to_string(c.d);
-    };
-    const auto hour_txt = [de](int h) { // "6 PM" / "18 Uhr"
-        if (de)
-            return std::to_string(h) + " Uhr";
-        return std::to_string(h % 12 == 0 ? 12 : h % 12) + (h < 12 || h == 24 ? " AM" : " PM");
     };
     // Today line: a short label and a 48 px icon (par3 64 px chip) per live sheet (ev.live.<i>.label / .icon)
     static const char* const season_en[] = {"", "Toy Day", "Countdown", "Halloween", "Turkey Day",
@@ -379,6 +364,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             ic = std::string{Key} + "ui/diy/star?d=48&on=1";
             break;
         case 7: lab = L("Museum", "Museum"); ic = std::string{Key} + "ui/icon/owl?s=48"; break;
+        case 10: lab = kat.empty() ? "Katrina" : npc(kat); ic = kat.empty() ? std::string{} : face(kat, 48); break;
         case 8: lab = L("Airport", "Flughafen"); ic = face("dod", 48); break;
         case 9:
             lab = cat->VillagerName(l, res[bday].label);
@@ -391,348 +377,165 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         o.I(p + "label.w", widths.Measure(lab));
         o.T(p + "icon", ic);
     }
-    // ---- the sheets: per live sheet the board (its whole card) and the event's picture, so the page
-    // can fetch both before the sheet rises; then the texts of `sheet`
-    const int wish = s.flags_ok && s.event_flags[430] <= 20 ? s.event_flags[430] : -1; // wishes today
-    // K.K.: the day he plays (after midnight, in the preview only, "tonight" is the new date)
-    const int64_t kk_on = gd + (kk_state == 4 ? (7 - gw) % 7 : kk_state == 2 && s.h < 5 ? 1 : 0);
-    struct Wing { // a museum row: everything that can be donated
-        std::string name, icon;
-        std::vector<uint16_t> items;
-        int got = 0;
-    };
-    std::vector<Wing> wings;
-    std::vector<uint16_t> give; // in the pockets, not donated yet
-    if (museum) {
-        static const char* const en[] = {"Bugs", "Fish", "Sea creatures", "Fossils", "Art"};
-        static const char* const dt[] = {"Insekten", "Fische", "Meerestiere", "Fossilien", "Kunst"};
-        const auto donated = [&s](uint16_t id) {
-            return std::find(s.donated.begin(), s.donated.end(), id) != s.donated.end();
-        };
+}
+
+void Publisher::UpdateMuseum(const live::LiveSnapshot& s) {
+    Catalog* cat = services.catalog;
+    if (!cat)
+        return;
+    if (wings[0].items.empty())
         for (int k = 0; k < 5; ++k) {
-            Wing w{L(en[k], dt[k]), "", {}, 0};
+            auto& items = wings[k].items;
             if (k < 3) {
                 for (const auto& c : cat->Critters(k))
-                    w.items.push_back(static_cast<uint16_t>(c.item));
-                if (!w.items.empty())
-                    w.icon = std::string{Key} + "icon/crit/" + std::to_string(k) + "/" +
-                             std::to_string(cat->Critters(k).front().uid) + "?s=44";
-            } else {
-                for (const auto& it : cat->Items())
-                    if (k == 3 ? it.kind == Crc32("Fossil")
-                               : it.kind == Crc32("Picture") || it.kind == Crc32("Sculpture"))
-                        w.items.push_back(static_cast<uint16_t>(it.id));
-                if (!w.items.empty())
-                    w.icon = std::string{Key} + "icon/item/" + std::to_string(w.items.front()) + "?s=44";
-            }
-            for (const uint16_t id : w.items)
-                w.got += donated(id);
-            wings.push_back(std::move(w));
-        }
-        for (int i = 0; s.personal_ok && i < std::min(s.pocket_slots, 40); ++i) {
-            const uint16_t id = s.pockets[i].id;
-            if (s.pockets[i].Empty() || donated(id) || std::find(give.begin(), give.end(), id) != give.end())
+                    items.push_back(static_cast<uint16_t>(c.item));
                 continue;
-            for (const Wing& w : wings)
-                if (std::find(w.items.begin(), w.items.end(), id) != w.items.end()) {
-                    give.push_back(id);
-                    break;
-                }
+            }
+            for (const auto& it : cat->Items())
+                if (k == 3 ? it.kind == Crc32("Fossil") : it.kind == Crc32("Picture") || it.kind == Crc32("Sculpture"))
+                    items.push_back(static_cast<uint16_t>(it.id));
         }
+    if (s.stage_name == "Title") { // the next save has its own museum
+        mus_known = false;
+        mus_key = 0;
+        mus_give.clear();
+        for (Wing& w : wings)
+            w.got = 0;
+        return;
     }
-    const int mus_facts = (ev_don_add > 0 ? 1 : 0) + (give.empty() ? 0 : 1);
-    const auto hero_of = [&](int sh) -> std::string {
-        switch (sh) {
-        case 3: return std::string{Key} + "icon/item/" + (tourney == 1 ? "2377" : "2376") + "?s=260";
-        case 4: return face("ows", 260);
-        case 5: return face("tkkA", 260);
-        case 7: return std::string{Key} + "ui/icon/owl?s=260";
-        case 8: return face("dod", 260);
-        case 9: return face(res[bday].label, 260);
-        default: return "";
-        }
-    };
-    struct Look { // accent (white text on it reads), panel, symbols of the two lines (acnh_ui_sheets.cpp)
-        const char *acc, *light;
-        int g1, g2;
-    };
-    static constexpr Look looks[] = {
-        {"", "", 0, 0},
-        {"", "", 0, 0},
-        {"", "", 0, 0},
-        {"3c68a4", "cfe0f2", 4, 2}, // tourney
-        {"4a4c8c", "d6d6f0", 3, 2}, // Celeste
-        {"9a6a2c", "f2e0bc", 1, 2}, // K.K.
-        {"a85a1e", "fadcb8", 5, 1}, // season
-        {"2d8260", "cdeadb", 0, 0}, // museum
-        {"3c68a4", "cfe6f4", 6, 7}, // airport
-        {"b8473a", "fad8cc", 8, 5}, // birthday
-    };
-    const auto high = [&](int sh) { // the card has a bottom row
-        return sh == 3 || sh == 5 || (sh == 4 && wish >= 0) || (sh == 7 && mus_facts > 0);
-    };
-    const std::string hint = L("Tap to close", "Zum Schließen tippen");
-    const auto board_of = [&](int sh) -> std::string {
-        if (sh < 3 || sh > 9)
-            return "";
-        const Look& k = looks[sh];
-        const auto n = [](const std::string& param, int v) { return param + std::to_string(v); };
-        std::string q = std::string{Key} + "ui/sheet/board?h=" + (high(sh) ? "644" : "480") + "&c=" + k.acc +
-                        "&l=" + k.light + n("&t=", widths.Measure(hint) * 53 / 100 + 64);
-        if (sh == 7) {
-            q += n("&m=1&b=", mus_facts);
-            for (size_t i = 0; i < wings.size(); ++i)
-                if (wings[i].got)
-                    q += n("&p", static_cast<int>(i)) +
-                         n("=", std::max(100 * wings[i].got / static_cast<int>(wings[i].items.size()), 1));
-            return q;
-        }
-        q += n("&r=", sh == 8 && !s.personal_ok ? 0 : 2) + n("&i=", sh == 3 && tour_state == 2 ? 8 : k.g1) +
-             n("&j=", sh != 6 ? k.g2 : season == 1 ? 8 : season >= 4 ? 2 : 1);
-        switch (sh) {
-        case 3: q += "&b=1"; break;
-        case 4: q += wish >= 0 ? n("&b=4&w=", wish) : std::string{}; break;
-        case 5: q += n("&b=3&d=", WeekdayOf(kk_on)); break;
-        case 6: q += "&s=1"; break;
-        default: break;
-        }
-        return q;
-    };
-    for (size_t i = 0; i < live.size(); ++i) {
-        const std::string p = "ev.live." + std::to_string(i) + ".";
-        o.T(p + "hero", hero_of(live[i]));
-        o.T(p + "board", board_of(live[i]));
+    if (!s.donated_ok || !s.pockets_ok)
+        return; // not read in this sample: the last counts stay (an empty list that was read is a fresh museum)
+    mus_known = true;
+    const int slots = std::min<int>(s.pocket_slots, 40);
+    uint64_t key = MixBytes(wings[0].items.size() + 1, s.donated.data(), s.donated.size() * 2);
+    for (int i = 0; i < slots; ++i)
+        key = Mix(key, s.pockets[i].Empty() ? 0 : s.pockets[i].id + 1);
+    if (key == mus_key)
+        return;
+    mus_key = key;
+    mus_give.clear();
+    const auto donated = [&s](uint16_t id) { return std::find(s.donated.begin(), s.donated.end(), id) != s.donated.end(); };
+    for (Wing& w : wings)
+        w.got = static_cast<int>(std::count_if(w.items.begin(), w.items.end(), donated));
+    for (int i = 0; i < slots; ++i) {
+        const uint16_t id = s.pockets[i].id;
+        if (s.pockets[i].Empty() || donated(id) || std::find(mus_give.begin(), mus_give.end(), id) != mus_give.end())
+            continue;
+        for (const Wing& w : wings)
+            if (std::find(w.items.begin(), w.items.end(), id) != w.items.end()) {
+                mus_give.push_back(id);
+                break;
+            }
     }
-    std::string kicker, l0, l1, l2, name;
-    struct Fact {
-        std::string icon, label, value, sub;
-    } f[2];
-    switch (sheet) {
-    case 2: { // e-1 visitors (the talk card, tc.*, shows them: no plate here, ev_vis_* feed it)
-        // what they do and where they stand, per visitor (owner, Dec 1: the generic "beach and
-        // plaza" line looked wrong); the name is on the plate, so the headline is the errand
-        struct Vis {
-            const char *lab, *what_en, *what_de, *where_en, *where_de;
-        };
-        static constexpr Vis vt[] = {
-            {"hgh", "Selling clothes", "Verkauft Kleidung", "At her stall in the plaza",
-             "An ihrem Stand auf dem Platz"},
-            {"skk", "Selling shoes and bags", "Verkauft Schuhe und Taschen",
-             "At his stall in the plaza", "An seinem Stand auf dem Platz"},
-            {"slo", "Selling plants and seeds", "Verkauft Pflanzen und Samen",
-             "At his stall in the plaza", "An seinem Stand auf dem Platz"},
-            {"cml", "Rugs, walls and floors", "Teppiche, Tapeten, Böden",
-             "Walking around the plaza", "Läuft beim Platz herum"},
-            {"cmlB", "Rugs, walls and floors", "Teppiche, Tapeten, Böden",
-             "Walking around the plaza", "Läuft beim Platz herum"},
-            {"hgc", "Fashion challenges", "Mode-Aufgaben", "Walking around the plaza",
-             "Läuft beim Platz herum"},
-            {"fox", "Selling art and furniture", "Verkauft Kunst und Möbel",
-             "On his boat at the back beach", "Auf seinem Boot am hinteren Strand"},
-            {"bey", "Buys fish for more", "Kauft Fische teurer", "Walking around the island",
-             "Läuft über die Insel"},
-            {"chy", "Buys bugs for more", "Kauft Insekten teurer", "Walking around the island",
-             "Läuft über die Insel"},
-            {"boc", "Selling turnips", "Verkauft Rüben", "Walking around the island, until noon",
-             "Läuft über die Insel, bis 12 Uhr"},
-            {"gul", "Washed up on the beach", "Am Strand angespült",
-             "Wake him, then dig up his phone parts", "Weck ihn, dann grab seine Handyteile aus"},
-            {"gulB", "Washed up on the beach", "Am Strand angespült",
-             "Wake him, then dig up his parts", "Weck ihn, dann grab seine Teile aus"},
-            {"gstA", "Lost his spirit pieces", "Hat Geisterteile verloren",
-             "Out at night: catch 5 pieces", "Nachts unterwegs: fang 5 Teile"},
-            {"gstB", "Lost his spirit pieces", "Hat Geisterteile verloren",
-             "Out at night: catch 5 pieces", "Nachts unterwegs: fang 5 Teile"},
-        };
-        const Vis* v = nullptr;
-        for (const auto& e : vt)
-            if (vis == e.lab)
-                v = &e;
-        l0 = v ? L(v->what_en, v->what_de) : L("Visiting today", "Heute zu Besuch");
-        l1 = v ? L(v->where_en, v->where_de)
-               : L("Look on the beach and in the plaza", "Schau am Strand und auf dem Platz");
-        l2 = vis == "boc" ? L("Gone at noon", "Um 12 Uhr weg")
-                          : L("Gone by 5 AM tomorrow", "Morgen um 5 Uhr weg");
-        ev_vis_lab = vis;
-        ev_vis_what = l0;
-        ev_vis_where = l1;
-        ev_vis_gone = l2;
-        break;
+}
+
+std::string Publisher::VisitWhat(const std::string& who, bool de) {
+    for (const auto& e : Visits)
+        if (who == e.lab)
+            return de ? e.what_de : e.what_en;
+    return {};
+}
+
+bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, std::string& kick,
+                          std::vector<CardLine>& lines) {
+    const bool de = lang == static_cast<int>(Lang::EUde);
+    const auto L = [de](const char* en, const char* dt) { return std::string{de ? dt : en}; };
+    const auto add = [&lines](int icon, std::string t, bool pair = false) { lines.push_back({icon, std::move(t), pair}); };
+    Catalog* cat = services.catalog;
+    if (who.empty())
+        return false;
+    if (who == ev.bday) { // the birthday row (with its "Today!") is the resident's own
+        kick = L("Has a birthday today", "Hat heute Geburtstag");
+        return true;
     }
-    case 3: { // e-2 tourney (date only: the score is not read)
-        kicker = tourney == 1 ? L("FISHING TOURNEY", "ANGELTURNIER") : L("BUG-OFF", "INSEKTENTURNIER");
-        // host C.J. (bey) / Flick (chy); never the Fishing Tourney start hour; points rule
-        // 1 a fish, +2 at 3 or more; trophies at 100 / 200 / 300 points (detection-web.md)
-        name = npc(tourney == 1 ? "bey" : "chy");
-        const bool ended = tour_state == 2;
-        if (ended) {
-            l0 = L("The tourney is over", "Das Turnier ist vorbei");
-            l1 = L("Trade your points for prizes", "Tausch Punkte gegen Preise");
+    if (ev.tourney && who == (ev.tourney == 1 ? "bey" : "chy")) {
+        kick = ev.tourney == 1 ? L("Fishing Tourney", "Angelturnier") : L("Bug-Off", "Insektenturnier");
+        if (ev.tour_state == 2) {
+            add(7, L("The tourney is over", "Das Turnier ist vorbei"));
+            add(2, L("Trade your points for prizes", "Tausch Punkte gegen Preise"));
+            add(4, L("In the plaza until 8 PM", "Bis 20 Uhr auf dem Platz"));
         } else {
-            l0 = L("Today until 6 PM", "Heute bis 18 Uhr");
-            l1 = tourney == 1 ? (de ? "Fang Fische, zeig sie " + name : "Catch fish, show " + name)
-                              : (de ? "Fang Insekten, zeig sie " + name : "Catch bugs, show " + name);
+            add(3, L("Today until 6 PM", "Heute bis 18 Uhr"));
+            if (ev.tourney == 1)
+                add(7, L("1 a fish, +2 for 3 or more", "1 je Fisch, +2 ab 3 Fischen"));
+            add(11, L("Trophies 100 · 200 · 300", "Pokale 100 · 200 · 300"));
         }
-        l2 = L("In the plaza until 8 PM", "Bis 20 Uhr auf dem Platz");
-        if (tourney == 1 && !ended)
-            f[0] = {std::string{Key} + "icon/item/2377?s=76", L("Scoring", "Punkte"),
-                    L("1 a fish, +2 for 3 or more", "1 je Fisch, +2 ab 3 Fischen"),
-                    L("in one 3-minute round", "in einer 3-Minuten-Runde")};
-        else
-            f[0] = {std::string{Key} + "ui/diy/star?d=76&on=1", L("Trophies", "Pokale"), "100 · 200 · 300",
-                    L("points in total", "Punkte insgesamt")};
-        break;
+        return true;
     }
-    case 4: { // e-3 Celeste
-        name = npc("ows");
-        kicker = L("TONIGHT", "HEUTE NACHT");
-        l0 = L("Visiting until 4 AM", "Zu Besuch bis 4 Uhr");
-        l1 = L("Wish on shooting stars", "Wünsch dir etwas");
-        l2 = L("Walking around the island", "Läuft über die Insel");
-        if (wish >= 0) // player flag 430, read with the phone page only
-            f[0] = {"", L("Wishes tonight", "Wünsche heute"), std::to_string(wish) + " / 20", ""};
-        break;
+    if (who == "ows") {
+        kick = L("Tonight", "Heute Nacht");
+        add(3, L("Visiting until 4 AM", "Zu Besuch bis 4 Uhr"));
+        add(4, L("Walking around the island", "Läuft über die Insel"));
+        if (ev.wish >= 0)
+            add(6, L("Wishes tonight ", "Wünsche heute ") + std::to_string(ev.wish) + " / 20", true);
+        return true;
     }
-    case 5: { // e-4 K.K. Slider
-        name = npc("tkkA");
-        kicker = kk_state == 4 ? L("MOVED TO SUNDAY", "AUF SONNTAG VERLEGT") : L("CONCERT", "KONZERT");
-        const int day = WeekdayOf(kk_on);
-        l0 = kk_state == 3                  ? L("Playing now", "Spielt gerade")
-             : kk_state == 4 && kk_on != gd ? (de ? std::string{"Spielt am "} + WdLongDe[day]
-                                                  : std::string{"Plays on "} + WdLongEn[day])
-                                            : L("Plays tonight", "Spielt heute Abend");
-        l1 = hour_txt(kk_start_h) + L(" to midnight", " bis Mitternacht");
-        l2 = L("In the plaza", "Auf dem Platz");
+    if (who.rfind("tkk", 0) == 0 && ev.kk_state >= 2) {
+        const int day = WeekdayOf(ev.kk_on);
+        const bool on = ev.kk_state == 3;
+        kick = ev.kk_state == 4 ? L("Moved to Sunday", "Auf Sonntag verlegt") : L("Concert", "Konzert");
+        add(15, on                                        ? L("Playing now", "Spielt gerade")
+                : ev.kk_state == 4 && ev.kk_on != ev.gd ? (de ? std::string{"Spielt am "} + WdLongDe[day]
+                                                              : std::string{"Plays on "} + WdLongEn[day])
+                                                        : L("Plays tonight", "Spielt heute Abend"));
+        add(3, L("6 PM to midnight", "18 Uhr bis Mitternacht"));
         // to his start, while he plays to midnight; always rounded down, as a clock does
-        const bool on = kk_state == 3;
         const int64_t left = std::max<int64_t>(
-            (kk_on - gd) * 1440 + ((on ? 24 : kk_start_h) - s.h - (s.h < 5 ? 24 : 0)) * 60 - s.mi, 1);
-        const std::string n = std::to_string(left >= 2880 ? left / 1440 : left >= 60 ? left / 60 : left);
-        f[0] = {"", on ? L("Ends in", "Endet in") : L("Starts in", "Beginnt in"),
-                n + (left >= 2880 ? L(" days", " Tagen") : left >= 60 ? L(" h", " Std.") : " min"),
-                on ? L("at midnight", "um Mitternacht") : std::string{}};
-        for (int i = 0; i < 7; ++i) { // the week (Sun..Sat) he plays in, his day lit on the board
-            const auto lit = [&](const std::string& t) { return i == day ? "{c:#FFFFFFFF}" + t + "{/c}" : t; };
-            const std::string p = "ev.wk." + std::to_string(i) + ".";
-            o.T(p + "l", lit(de ? WdDe[i] : WdEn[i]));
-            o.T(p + "date", lit(std::to_string(CivilFromDays(kk_on - day + i).d)));
-        }
-        break;
+            (ev.kk_on - ev.gd) * 1440 + ((on ? 24 : kk_start_h) - s.h - (s.h < 5 ? 24 : 0)) * 60 - s.mi, 1);
+        add(3, (on ? L("Ends in ", "Endet in ") : L("Starts in ", "Beginnt in ")) +
+                   std::to_string(left >= 2880 ? left / 1440 : left >= 60 ? left / 60 : left) +
+                   (left >= 2880 ? L(" days", " Tagen") : left >= 60 ? L(" h", " Std.") : " min"));
+        add(4, L("In the plaza", "Auf dem Platz"));
+        return true;
     }
-    case 6: { // e-5 season (date only: no host, the calendar flag cross-check is not made)
-        const int64_t day = gd + season_in;
-        const Ymd c = CivilFromDays(day);
-        name = de ? season_de[season] : season_en[season];
-        kicker = L("EVENT", "EVENT"); // the line below says when
-        l0 = season_in == 0   ? L("Today on your island", "Heute auf deiner Insel")
-             : season_in == 1 ? L("Tomorrow", "Morgen")
-                              : (de ? "In " + std::to_string(season_in) + " Tagen"
-                                    : "In " + std::to_string(season_in) + " days");
-        l1 = date_txt(day);
-        static const char* const what_en[] = {"", "Help hand out the gifts", "Countdown at midnight",
-                                              "From 5 PM to midnight", "Cooking in the plaza",
-                                              "Maze trip from the airport"};
-        static const char* const what_de[] = {"", "Hilf beim Geschenkeverteilen", "Countdown um Mitternacht",
-                                              "Von 17 Uhr bis Mitternacht", "Kochen auf dem Platz",
-                                              "Labyrinth-Ausflug vom Flughafen"};
-        l2 = L(what_en[season], what_de[season]);
-        o.T("ev.cal.mon", de ? MonDe[c.m - 1] : std::string{MonthShort[c.m - 1]});
-        o.T("ev.cal.day", std::to_string(c.d));
-        o.T("ev.cal.wd", de ? WdLongDe[WeekdayOf(day)] : WdLongEn[WeekdayOf(day)]);
-        break;
-    }
-    case 7: { // e-6 museum
-        name = L("Museum", "Museum");
-        int total = 0;
-        for (size_t k = 0; k < wings.size(); ++k) {
-            const std::string p = "ev.wing." + std::to_string(k) + ".";
-            o.T(p + "name", wings[k].name);
-            o.T(p + "n", std::to_string(wings[k].got) + " / " + std::to_string(wings[k].items.size()));
-            o.T(p + "icon", wings[k].icon);
-            total += wings[k].got;
-        }
-        kicker = Num(total) + L(" donated", " gespendet");
-        int n = 0;
-        if (ev_don_add > 0)
-            f[n++] = {std::string{Key} + "ui/check?d=76", L("Just donated", "Gerade gespendet"),
-                      "+" + std::to_string(ev_don_add), L("this visit", "bei diesem Besuch")};
-        if (!give.empty())
-            f[n++] = {std::string{Key} + "icon/item/" + std::to_string(give.front()) + "?s=76",
-                      L("In your pockets", "In deinen Taschen"), cat->ItemName(l, give.front()),
-                      give.size() == 1 ? L("not donated yet", "noch nicht gespendet")
-                      : de             ? "und " + std::to_string(give.size() - 1) + " weitere"
-                                       : "and " + std::to_string(give.size() - 1) + " more"};
-        break;
-    }
-    case 8: { // e-7 arrival: the airport card only (IdrAirPort*)
-        name = npc("dod");
-        kicker = L("AIRPORT", "FLUGHAFEN");
-        l0 = L("Ask for a flight", "Frag nach einem Flug");
-        // Nook Miles Tickets in the pockets: the item found by its game name (cached once)
-        static int nmt = -1;
-        if (nmt < 0) {
+    if (who == "dod" || who == "doc") {
+        kick = L("Airport", "Flughafen");
+        static int nmt = -1; // the ticket item, found by its game name once
+        if (nmt < 0 && cat)
             for (const auto& it : cat->Items())
                 if (cat->ItemName(Lang::USen, it.id) == "Nook Miles Ticket") {
                     nmt = it.id;
                     break;
                 }
-        }
-        if (!s.personal_ok)
-            break;
-        int n = 0, free_n = 0;
-        for (int i = 0; i < std::min(s.pocket_slots, 40); ++i) {
-            free_n += s.pockets[i].Empty();
+        if (!s.pockets_ok || !cat)
+            return true;
+        int n = 0;
+        for (int i = 0; i < std::min<int>(s.pocket_slots, 40); ++i)
             if (nmt >= 0 && s.pockets[i].id == nmt)
                 n += StackCount(*cat, s.pockets[i]);
-        }
-        l1 = n == 0 ? L("No tickets in your pockets", "Keine Tickets in den Taschen")
-                    : std::to_string(n) + " " + cat->ItemName(l, static_cast<uint16_t>(nmt), n != 1);
-        l2 = std::to_string(free_n) + (free_n == 1 ? L(" free pocket slot", " freier Taschenplatz")
-                                                   : L(" free pocket slots", " freie Taschenplätze"));
-        break;
+        add(4, n == 0 ? L("No tickets in your pockets", "Keine Tickets in den Taschen")
+                      : std::to_string(n) + " " +
+                            cat->ItemName(static_cast<Lang>(std::max(lang, 0)), static_cast<uint16_t>(nmt), n != 1));
+        return true;
     }
-    case 9: { // e-8 villager birthday (friendship hidden, gift never shown)
-        name = cat->VillagerName(l, res[bday].label);
-        kicker = L("BIRTHDAY", "GEBURTSTAG");
-        l0 = L("Has a birthday today", "Hat heute Geburtstag");
-        l1 = L("Stop by and say hi", "Schau vorbei und gratulier");
-        l2 = date_txt(gd);
-        break;
+    if (ev.season && who == ev.host && (ev.season_in == 0 || talk.phase == TalkSession::Phase::Tap)) {
+        static const char* const name_en[] = {"", "Toy Day", "Countdown", "Halloween", "Turkey Day", "May Day"};
+        static const char* const name_de[] = {"", "Heiligabend", "Silvester", "Halloween", "Erntedankfest", "Maifeiertag"};
+        static const char* const what_en[] = {"", "Help hand out the gifts", "Countdown at midnight",
+                                              "From 5 PM to midnight", "Cooking in the plaza", "Maze trip from the airport"};
+        static const char* const what_de[] = {"", "Hilf beim Geschenkeverteilen", "Countdown um Mitternacht",
+                                              "Von 17 Uhr bis Mitternacht", "Kochen auf dem Platz",
+                                              "Labyrinth-Ausflug vom Flughafen"};
+        kick = L(name_en[ev.season], name_de[ev.season]);
+        if (ev.season_in > 0) // on the day the date row says it
+            add(7, ev.season_in == 1 ? L("Tomorrow", "Morgen")
+                                     : (de ? "In " + std::to_string(ev.season_in) + " Tagen"
+                                           : "In " + std::to_string(ev.season_in) + " days"));
+        add(3, DateTxt(ev.gd + ev.season_in, ev.gd, s.h, de));
+        add(4, L(what_en[ev.season], what_de[ev.season]));
+        return true;
     }
-    default:
-        break;
+    if (who == ev.vis) {
+        const Vis* v = nullptr;
+        for (const auto& e : Visits)
+            if (who == e.lab)
+                v = &e;
+        kick = v ? L(v->what_en, v->what_de) : L("Visiting today", "Heute zu Besuch");
+        add(4, v ? L(v->where_en, v->where_de) : L("Look on the beach and in the plaza", "Schau am Strand und auf dem Platz"));
+        add(3, who == "boc" ? L("Gone at noon", "Um 12 Uhr weg") : L("Gone by 5 AM tomorrow", "Morgen um 5 Uhr weg"), true);
+        return true;
     }
-    o.T("ev.kicker", kicker);
-    o.T("ev.l0", l0);
-    o.T("ev.l1", l1);
-    o.T("ev.l2", l2);
-    o.T("ev.name", name);
-    o.T("ev.hero", hero_of(sheet));
-    o.T("ev.board", board_of(sheet));
-    const int top = high(sheet) ? 122 : 204; // the card and its closing line, centred above the tabs
-    o.I("ev.tall", high(sheet));
-    o.I("ev.top", top);
-    o.I("ev.kk.top", top + (f[0].sub.empty() ? 18 : 0)); // two lines sit in the middle of the box
-    // the name plate hugs its text: 32 px each side, 6 % for a wider font on the device
-    const int plate_w = std::min(widths.Measure(name) * 848 / 1000 + 64, 900);
-    o.T("ev.plate", name.empty() || sheet < 3
-                        ? std::string{}
-                        : std::string{Key} + "ui/day/plate?cw=900&h=72&c=" + looks[sheet].acc + "&w=" +
-                              std::to_string(plate_w));
-    o.I("ev.name.x", plate_w / 2); // its middle
-    o.T("ev.hint", hint);
-    // no filler (owner, Nov 30): facts only where no line says the same
-    const int nf = (f[0].value.empty() ? 0 : 1) + (f[1].value.empty() ? 0 : 1);
-    o.I("ev.f.one", nf == 1 && (sheet == 3 || sheet == 7));
-    o.I("ev.f.two", nf == 2);
-    o.I("ev.wish.ok", wish >= 0);
-    for (int j = 0; j < 2; ++j) {
-        const std::string p = "ev.f" + std::to_string(j) + ".";
-        o.T(p + "icon", f[j].icon);
-        o.T(p + "label", f[j].label);
-        o.T(p + "value", f[j].value);
-        o.T(p + "sub", f[j].sub);
-    }
+    return false;
 }
 
 } // namespace acnh

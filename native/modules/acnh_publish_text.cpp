@@ -41,6 +41,17 @@ TextWidth::TextWidth(Romfs* romfs, Fonts* fonts)
     : impl{romfs || fonts ? std::make_unique<Impl>(romfs, fonts) : nullptr} {}
 TextWidth::~TextWidth() = default;
 
+bool TextWidth::Has(uint32_t cp) {
+    if (!impl)
+        return true;
+    std::scoped_lock lock{impl->mutex};
+    if (!impl->tried) {
+        impl->tried = true;
+        impl->ok = impl->fonts.UiAdvance(Cap, ' ').has_value();
+    }
+    return !impl->ok || impl->Advance(cp) >= 0;
+}
+
 int TextWidth::Measure(const std::string& text) {
     std::unique_lock<std::mutex> lock;
     bool ok = false;

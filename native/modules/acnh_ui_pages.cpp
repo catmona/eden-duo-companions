@@ -25,21 +25,41 @@
 #include "acnh_romfs.h"
 #include "acnh_tex.h"
 #include "acnh_ui_prims.h"
+#include "acnh_ui_theme.h"
 
 namespace acnh {
 namespace ui {
 
+namespace {
+/// A surface in the theme of the key being built; at night dark ones get a thin line around them.
+template <class F>
+Image Surface(double w, double h, Rgba light, F mask) {
+    const Rgba fill = theme::Fill(light), edge = theme::Edge(light);
+    const theme::Scope raw{0};
+    if (!edge.a || w < 40 || h < 24)
+        return draw::MaskTint(mask(w, h, 0), fill);
+    Image out = draw::MaskTint(mask(w, h, 0), edge);
+    draw::Composite(out, draw::MaskTint(mask(w - 4, h - 4, 2), fill), 2, 2);
+    return out;
+}
+} // namespace
+
 Image Card(Art& art, double w, double h, Rgba colour, double r) {
-    return draw::MaskTint(draw::Nine(art.Tex("LMenuDeviceBtn", "DeviceBtnBase^s"), 52, w, h, r),
-                          colour);
+    return Surface(w, h, colour, [&](double cw, double ch, double in) {
+        return draw::Nine(art.Tex("LMenuDeviceBtn", "DeviceBtnBase^s"), 52, cw, ch, std::max(r - in, 2.0));
+    });
 }
 
 Image Capsule(Art& art, double w, double h, Rgba colour) {
-    return draw::MaskTint(draw::Pill(art.Tex("LBookCatBtnS_00", "CmnGuideCorner^s"), w, h), colour);
+    return Surface(w, h, colour, [&](double cw, double ch, double) {
+        return draw::Pill(art.Tex("LBookCatBtnS_00", "CmnGuideCorner^s"), cw, ch);
+    });
 }
 
 Image Disc(Art& art, double d, Rgba colour) {
     const int n = static_cast<int>(std::nearbyint(d));
+    colour = theme::Fill(colour);
+    const theme::Scope raw{0};
     return draw::MaskTint(draw::Resize(art.Tex("LPocketBtn", "Maru128_00^s"), n, n), colour);
 }
 
@@ -134,7 +154,7 @@ Image Glyph(Art& art, char32_t cp, double px, Rgba colour) {
     std::string s;
     AppendUtf8(s, cp);
     Image out;
-    art.Font().Text("parkext", s, px, colour, out);
+    art.Font().Text("parkext", s, px, theme::Ink(colour), out);
     return out;
 }
 
@@ -500,9 +520,12 @@ bool QuestCard(Art& art, const ArtKey& key, uint16_t uid, Image& out) {
     // LPointBtn P_Base_00 QuestBtnBase00^s (left half, mirrored) #cfdbff (not done) / P_Base_01
     // #ffffff (done)
     draw::Paste(out,
-                draw::MaskTint(draw::Resize(draw::MirrorH(art.Tex("LPointBtn", "QuestBtnBase00^s")),
-                                            R(w), R(h)),
-                               C(key.Flag("done") ? "ffeeaa" : "cfdbff")),
+                theme::Mode() && !key.Flag("done") // the mock's indigo, not the rule's blue grey
+                    ? draw::Tint(draw::Resize(draw::MirrorH(art.Tex("LPointBtn", "QuestBtnBase00^s")), R(w), R(h)),
+                                 draw::WithAlpha(C(theme::Mode() == 2 ? "11163a" : "3a4672"), 0), C(theme::Mode() == 2 ? "11163a" : "3a4672"))
+                    : draw::MaskFill(draw::Resize(draw::MirrorH(art.Tex("LPointBtn", "QuestBtnBase00^s")),
+                                                  R(w), R(h)),
+                                     C(key.Flag("done") ? "ffeeaa" : "cfdbff")),
                 0, 0);
     const double cx = w / 2, cy = h / 2 - 40 * k;
     // LPointGauge ring CircleGaugeBase^s (quarter, mirrored) #d3c59c
@@ -525,7 +548,7 @@ bool QuestCard(Art& art, const ArtKey& key, uint16_t uid, Image& out) {
     if (key.Int("progress_base", 1)) {
         Image pill = Capsule(art, key.Num("pw", 120 * k), 50 * k, C("ffffffe0"));
         // p = 0..20: the part that is done fills the pill from the left
-        const Rgba fill = C("ffd84a");
+        const Rgba fill = theme::Fill(C("ffd84a")); // the count is written over it
         for (int x = 0, n = pill.w * key.Int("p", 0) / 20; x < n; ++x)
             for (int y = 0; y < pill.h; ++y) {
                 uint8_t* q = pill.At(x, y);
@@ -579,6 +602,45 @@ bool FiveBadge(Art& art, const ArtKey& key, Image& out) {
 }
 
 // ---- passport card (page_today: LProfileBtn) --------------------------------------------------
+/// Dark and AMOLED: one plate with one outline whose corners are notched, 3 px free all round.
+void NotchedPlate(Image& out, int w, int h, Rgba fill, Rgba line) {
+    constexpr double I = 3, N = 27;       // inset of the outline, size of a notch
+    const auto arc = [](double t) {       // from (I+N, I) to (I, I+N), bent towards the plate
+        return std::pair{I + N * (1 - t * t), I + N * (1 - (1 - t) * (1 - t))};
+    };
+    for (int py = 0; py < h; ++py)
+        for (int px = 0; px < w; ++px) {
+            // all four corners are one
+            const double x = std::min(px + 0.5, w - px - 0.5), y = std::min(py + 0.5, h - py - 0.5);
+            double d = 1e9; // distance to the outline
+            if (y >= I + N)
+                d = std::abs(x - I);
+            if (x >= I + N)
+                d = std::min(d, std::abs(y - I));
+            bool in = x > I && y > I;
+            if (x < I + N + 4 && y < I + N + 4) {
+                auto p = arc(0);
+                for (int i = 1; i <= 24; ++i) {
+                    const auto q = arc(i / 24.0);
+                    const double vx = q.first - p.first, vy = q.second - p.second;
+                    const double t = std::clamp(((x - p.first) * vx + (y - p.second) * vy) / (vx * vx + vy * vy), 0.0, 1.0);
+                    d = std::min(d, std::hypot(x - p.first - vx * t, y - p.second - vy * t));
+                    p = q;
+                }
+                if (in && x < I + N && y < I + N)
+                    in = std::sqrt(1 - (x - I) / N) + std::sqrt(1 - (y - I) / N) < 1;
+            }
+            const double a = std::clamp((in ? d : -d) + 0.5, 0.0, 1.0), s = std::clamp(2.0 - d, 0.0, 1.0);
+            const double o = s + a * (1 - s);
+            if (o <= 0)
+                continue;
+            uint8_t* q = out.At(px, py);
+            const auto mix = [&](int l, int f) { return static_cast<uint8_t>((l * s + f * a * (1 - s)) / o + 0.5); };
+            q[0] = mix(line.r, fill.r), q[1] = mix(line.g, fill.g), q[2] = mix(line.b, fill.b);
+            q[3] = static_cast<uint8_t>(o * 255 + 0.5);
+        }
+}
+
 bool PassportCard(Art& art, const ArtKey& key, Image& out) {
     const auto l = art.Lyt("LProfileBtn");
     if (!l)
@@ -592,17 +654,25 @@ bool PassportCard(Art& art, const ArtKey& key, Image& out) {
     l->AnimMaterial(A, fr, "T_Passport_00", b0, pcol);
     Rgba b1 = C("c8d3aa00"), patc = C("e6f1c8ff");
     l->AnimMaterial(A, fr, "P_Pattern_00", b1, patc);
+    patc = theme::Fill(patc);
+    const int night = theme::Mode();
+    if (night)
+        pcol = C(night == 2 ? "9fb7a6" : "a9c9b8");
     out = Blank(pw, ph + 6);
-    draw::FillRoundRect(out, 0, 6, pw, ph + 6, 30, C("2e2b1c50"));
+    if (!night)
+        draw::FillRoundRect(out, 0, 6, pw, ph + 6, 30, C("2e2b1c50"));
     // a plain rounded plate: the game's card has bracket corners, which at this size read as boxes
     // that stick out of it (owner Dec 1), so they go
     Image base = Blank(pw, ph);
-    draw::FillRoundRect(base, 0, 0, pw, ph, 30, C("f8f8d1"));
+    if (night)
+        NotchedPlate(base, R(pw), R(ph), C(night == 2 ? "000000" : "2d463f"), C(night == 2 ? "3b5a4b" : "4f7467"));
+    else
+        draw::FillRoundRect(base, 0, 0, pw, ph, 30, C("f8f8d1"));
     draw::Paste(out, base, 0, 0);
     const Image pat =
         draw::Tint(draw::Tile(R(pw), R(ph),
                               draw::Resize(art.Tex("LProfileBtn", "ProfilePattern01^r"), 128, 128)),
-                   draw::WithAlpha(patc, 0), draw::WithAlpha(patc, 0x90));
+                   draw::WithAlpha(patc, 0), draw::WithAlpha(patc, night == 2 ? 0 : night ? 0x48 : 0x90));
     draw::Paste(out, draw::Masked(pat, base), 0, 0);
     if (key.Int("header", 1)) {
         std::string hd = art.Cat().Text(art.Language(), "LayoutMsg/MenuProfile", "0501");
@@ -614,6 +684,7 @@ bool PassportCard(Art& art, const ArtKey& key, Image& out) {
         const double tw = ti.Empty() ? art.Font().TextWidth("ui", hd, 28) : ti.w;
         for (const int side : {-1, 1}) {
             const double x0 = pw / 2 + side * (tw / 2 + 16);
+            const theme::Scope raw{0}; // pc is the theme's own already
             draw::FillRoundRect(out, std::min(x0, x0 + side * 150), 27,
                                 std::max(x0, x0 + side * 150), 33, 3, pc);
         }
@@ -883,7 +954,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         constexpr double k = 0.95, sc = 1.13 * k;
         if (n ==
             "blob") { // P_Base40_00 = PocketMenuBaseB^s (left half, mirrored), LIVE cream #fffbe8
-            out = draw::MaskTint(
+            out = draw::MaskFill(
                 draw::Resize(draw::MirrorH(art.Tex("PocketMenu", "PocketMenuBaseB^s")),
                              R(key.Num("w", 1133 * 1.13 * k)), R(key.Num("h", 492 * 1.13 * k))),
                 key.Col("c", C("fffbe8")));
@@ -990,7 +1061,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             return true;
         }
         if (n == "chip") { // BellUnitBase^s capsule (companion strip, LAYOUT)
-            out = draw::MaskTint(draw::Pill(art.Tex("LPocketMenuBellBtn", "BellUnitBase^s"),
+            out = draw::MaskFill(draw::Pill(art.Tex("LPocketMenuBellBtn", "BellUnitBase^s"),
                                             key.Num("w", 438), key.Num("h", 80)),
                                  key.Col("c", C(ui::Cream)));
             return true;
@@ -1001,7 +1072,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
     if (g == "crit") {
         if (n ==
             "cloud") { // W_CategoryBase_00 CmnCategoryBase_L^s, LIVE #f5f7e0 (material #e9edbf)
-            out = draw::MaskTint(draw::Pill(art.Tex("MenuBook", "CmnCategoryBase_L^s"),
+            out = draw::MaskFill(draw::Pill(art.Tex("MenuBook", "CmnCategoryBase_L^s"),
                                             key.Num("w", 330), key.Num("h", 112)),
                                  key.Col("c", C("f5f7e0")));
             return true;
@@ -1055,7 +1126,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         if (n ==
             "caption") { // LBookItemName P_InfoBase_00 BookCaptionBaseMatrix^t b #6d6253 w #ffffff
             out = draw::Pill(draw::Tint(art.Tex("LBookItemName", "BookCaptionBaseMatrix^t"),
-                                        C("6d625300"), C("ffffffff")),
+                                        C("6d625300"), theme::Fill(C("ffffffff"))),
                              key.Num("w", 300), key.Num("h", 80));
             return true;
         }
@@ -1092,7 +1163,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             return true;
         }
         if (n == "cloud") { // MenuRecipe W_CategoryBase_00 CmnCategoryBase_L^s #e9edbf
-            out = draw::MaskTint(draw::Pill(art.Tex("MenuRecipe", "CmnCategoryBase_L^s"),
+            out = draw::MaskFill(draw::Pill(art.Tex("MenuRecipe", "CmnCategoryBase_L^s"),
                                             key.Num("w", 1138), key.Num("h", 104)),
                                  key.Col("c", C("e9edbf")));
             return true;
@@ -1184,6 +1255,8 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         if (n == "weekpill") { // W_WeekBase_00 ClockWeekBase^s (white)
             out = draw::Pill(art.Tex("LClock", "ClockWeekBase^s"), key.Num("w", 120),
                              key.Num("h", 58));
+            if (theme::Mode()) // the sign keeps its light face and its dark text, a little softer
+                out = draw::Tint(out, C("00000000"), C(theme::Mode() == 2 ? "f7efd2" : "fdfbeb"));
             return true;
         }
         if (n == "weather") {
@@ -1380,7 +1453,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
                 return false;
             out = draw::MaskTint(draw::Resize(m, R(d), R(d)), C(ui::Cream));
             draw::PasteC(out,
-                         draw::MaskTint(draw::Resize(m, R(d) - 2 * rim, R(d) - 2 * rim),
+                         draw::MaskFill(draw::Resize(m, R(d) - 2 * rim, R(d) - 2 * rim),
                                         key.Col("c", C("5a4630"))),
                          out.w / 2.0, out.h / 2.0);
             return true;
@@ -1435,7 +1508,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             if (ti.w > w - 2 * side)
                 ti = draw::Fit(ti, w - 2 * side, ti.h);
             const double bw = pad > 0 ? ti.w + 2 * side : w;
-            Image base = draw::MaskTint(draw::Pill(art.Tex("MsgWin", "MsgWinNameBase^s"), bw, h),
+            Image base = draw::MaskFill(draw::Pill(art.Tex("MsgWin", "MsgWinNameBase^s"), bw, h),
                                         key.Col("c", C("45b6a6")));
             draw::PasteC(base, ti, base.w / 2.0, base.h / 2.0);
             if (pad > 0) {
@@ -1455,7 +1528,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
                      // ("You can't do that right now.") in the game language at y = ty x h
             const double w = key.Num("w", 760), h = key.Num("h", 420);
             const double pad = key.Num("pad", 0); // free px all round: the outline never ends at the edge
-            out = draw::MaskTint(draw::Resize(draw::MirrorH(art.Tex("CmnDialog", "CmnDialogWinBase^s")),
+            out = draw::MaskFill(draw::Resize(draw::MirrorH(art.Tex("CmnDialog", "CmnDialogWinBase^s")),
                                               R(w - 2 * pad), R(h - 2 * pad)),
                                  key.Col("c", C(ui::Cream)));
             if (pad > 0) {
@@ -1471,7 +1544,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
                 const double px = key.Num("px", 44);
                 while (a <= txt.size()) {
                     const size_t b = std::min(txt.find('\n', a), txt.size());
-                    Image li = TextImg(art, txt.substr(a, b - a), px, C("3a2b18"));
+                    Image li = TextImg(art, txt.substr(a, b - a), px, theme::Ink(C("3a2b18")));
                     if (li.w > w * 0.8)
                         li = draw::Fit(li, w * 0.8, li.h);
                     if (!li.Empty())

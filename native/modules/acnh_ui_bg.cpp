@@ -20,6 +20,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "acnh_ui_theme.h"
 #include "acnh_draw.h"
 #include "acnh_ui_prims.h"
 
@@ -145,6 +146,22 @@ const Swatch* FindSwatch(int num) {
     return nullptr;
 }
 
+constexpr int NightDark = -1, NightAmoled = -2;
+
+/// Behind the page of the two night themes: what shows around the sheet (the dock) is a step off the page.
+void NightBackground(int num, int w, int h, Image& out) {
+    out = Image{w, h};
+    const bool dark = num == NightDark;
+    const Rgba dock = dark ? Rgba{21, 31, 38, 255} : Rgba{13, 13, 13, 255};
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const bool low = w > h * 1.1 && w < h * 1.2 && y * 1080 >= 964 * h; // the whole screen, not a swatch
+            const Rgba c = low ? dock : theme::Page(dark ? 1 : 2, x, y);
+            uint8_t* p = out.At(x, y);
+            p[0] = c.r, p[1] = c.g, p[2] = c.b, p[3] = 255;
+        }
+}
+
 bool ThemeSwatch(Art& art, int num, int w, int h, Image& out) {
     const Swatch* r = FindSwatch(num);
     if (!r)
@@ -253,7 +270,10 @@ bool ThemeSwatch(Art& art, int num, int w, int h, Image& out) {
 
 const std::vector<int>& ThemeCatalogNumbers() {
     static const std::vector<int> list{0,   7,   1,   113, 202, 225, 70, 71, 104, 105, 106,
-                                       107, 108, 109, 110, 111, 112, 32, 33, 72,  90};
+                                       107, 108, 109, 110, 111, 112, 32, 33, 72,  90,
+                                       // ours, not in the game: 21 Dark, 22 AMOLED (saved numbers:
+                                       // append only)
+                                       NightDark, NightAmoled};
     return list;
 }
 
@@ -276,6 +296,10 @@ bool BuildBackground(Art& art, const ArtKey& key, Image& out) {
     const auto& themes = ThemeCatalogNumbers();
     if (theme < 0 || theme >= static_cast<int>(themes.size()))
         return false;
+    if (themes[theme] < 0) {
+        NightBackground(themes[theme], w, h, out);
+        return true;
+    }
     if (theme > 0)
         return ThemeSwatch(art, themes[theme], w, h, out);
     // Original: LCmnBg + the page's content panel at the round-2 card rect. Every page without a

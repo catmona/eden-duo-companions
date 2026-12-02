@@ -6,6 +6,7 @@
 // in acnh_ui_bg.cpp.
 
 #include "acnh_ui_art.h"
+#include "acnh_ui_theme.h"
 
 #include <algorithm>
 #include <array>
@@ -368,8 +369,13 @@ std::vector<std::string> Art::Keys() {
                                   "ui/crit/inv/0?s=72&a=62",
                                   "ui/crit/sheet?w=1142&h=566",
                                   "ui/crit/sel?w=142&h=112",
-                                  "ui/crit/pic/1/24?w=128&h=102",
-                                  "ui/crit/plate?w=300&cw=760&h=56",
+                                  "ui/crit/pic/1/24?w=128&h=76",
+                                  "ui/crit/pic/1/24?w=148&h=148&icon=176&shade=2",
+                                  "ui/crit/card/1?w=1160&h=202",
+                                  "ui/crit/pin?s=34",
+                                  "ui/crit/shadow/7?w=120&h=58&on=1",
+                                  "ui/crit/wx?s=80&on=1",
+                                  "ui/crit/no?s=80",
                                   "ui/crit/ring?w=91&h=44",
                                   "ui/crit/hours?m=ffffff&w=1056&h=28",
                                   "ui/crit/now?w=10&h=40",
@@ -448,6 +454,15 @@ std::vector<std::string> Art::Keys() {
         keys.push_back("ui/diy/cat/" + std::to_string(k) + "?on=" + (k == 0 ? "1" : "0"));
     for (int f = 1; f <= 20; ++f)
         keys.push_back("icon/app/" + std::to_string(f));
+    for (const char* piece : {"cell?k=0&w=108&h=149", "box?w=56&h=56&r=24&c=fdfbeb&e=e2d3a6&t=2",
+                              "plate?k=1&w=322&h=196", "x?s=40", "party?s=76", "bells?s=76", "fossil?s=76",
+                              "calm?s=152"})
+        keys.push_back(std::string{"ui/cal/"} + piece);
+    for (const char* piece : {"bar?w=40&h=24&c=4ba482", "range?w=75&h=52", "cap?w=75&h=12", "back?w=100&h=36&p=60",
+                              "dots?w=1092&h=3", "dash?w=1092&h=4&c=c9713a", "pat?w=110&h=72&k=0&c=4ba482", "sw?w=72&h=40&on=1"})
+        keys.push_back(std::string{"ui/turn/"} + piece);
+    for (const char* piece : {"card?on=1", "card?on=0", "bag?s=46", "step?s=42&n=2", "tick?s=46", "fade/2883?w=84&h=84"})
+        keys.push_back(std::string{"ui/flow/"} + piece);
     static constexpr const char* pages[] = {"map",   "bag",   "critters", "diy",
                                             "today", "phone", "theme",    "waiting"};
     for (const char* p : pages)
@@ -524,6 +539,21 @@ bool Art::Load(std::string_view key_text, Image& out) {
 }
 
 bool Art::Build(const ArtKey& key, Image& out) {
+    // dark and AMOLED: the key's own theme; a picture inside another is built from its own key
+    const int night = key.params.contains("th") ? std::clamp(key.Int("th", 0), 0, 2) : 0;
+    const auto kind = night ? theme::KindOf(key) : theme::Kind::Picture;
+    const theme::Scope scope{kind == theme::Kind::Parts ? night : 0};
+    if (kind == theme::Kind::Surface) {
+        if (!BuildKey(key, out))
+            return false;
+        const theme::Scope surface{night};
+        theme::MapSurface(out, key.parts.size() > 2 && key.parts[1] == "nav" && key.parts[2] == "sheet");
+        return true;
+    }
+    return BuildKey(key, out);
+}
+
+bool Art::BuildKey(const ArtKey& key, Image& out) {
     const auto& p = key.parts;
     const std::string_view family = p[0];
     if (family == "icon" &&
@@ -713,6 +743,16 @@ bool Art::Build(const ArtKey& key, Image& out) {
         return BuildMapArt(key, std::string{p[2]}, out);
     if (family == "ui" && p.size() == 3 && p[1] == "day")
         return BuildDayArt(key, std::string{p[2]}, out);
+    if (family == "ui" && p.size() == 3 && p[1] == "cal")
+        return BuildCalendarArt(key, std::string{p[2]}, out);
+    if (family == "ui" && (p.size() == 3 || p.size() == 4) && p[1] == "coll")
+        return BuildCollectionArt(*this, key, std::string{p[2]}, p.size() == 4 ? std::string{p[3]} : "", out);
+    if (family == "ui" && p.size() == 3 && p[1] == "turn")
+        return BuildTurnipArt(key, std::string{p[2]}, out);
+    if (family == "ui" && p.size() == 3 && p[1] == "note")
+        return BuildNotebookArt(key, std::string{p[2]}, out);
+    if (family == "ui" && (p.size() == 3 || p.size() == 4) && p[1] == "flow")
+        return BuildFlowerArt(*this, key, std::string{p[2]}, p.size() == 4 ? static_cast<int>(Number(p[3]).value_or(0)) : 0, out);
     if (family == "ui" && p.size() == 3 && p[1] == "pockets")
         return BuildPocketsArt(key, std::string{p[2]}, out);
     if (family == "ui" && p.size() == 3 && p[1] == "sheet")

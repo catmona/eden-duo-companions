@@ -153,6 +153,9 @@ struct LiveSnapshot {
     // ---- critterpedia (catch order item ids) / museum ----
     std::array<std::vector<uint16_t>, 3> caught; ///< 0 insects, 1 fish, 2 sea creatures
     std::vector<uint16_t> donated;               ///< museum donation item ids
+    /// read in this sample: an empty `donated` is a fresh museum only with donated_ok, else it is unread
+    bool donated_ok = false, pockets_ok = false;
+    int wish = -1; ///< wishes made today (need.wish), -1 unread
 
     // ---- recipes (bit index = RecipeCraftParam.UniqueID) ----
     std::array<uint8_t, 0x100> recipe_collect{}, recipe_made{}, recipe_new{}, recipe_fav{};
@@ -165,6 +168,7 @@ struct LiveSnapshot {
     // ---- shop / weather / visitors ----
     uint32_t kabu_sun = 0;
     std::array<uint32_t, 14> kabu{};
+    bool kabu_ok = false; ///< the last read of the turnip prices went through
     int32_t weather_today = -1;
     /// Today's visitor as the game decides it (TodayVisitor 0x27d6b0c): 0 none, 1..11 (labels
     /// from the game's table), -1 unknown. visitor_wday = the weekday index it used.
@@ -206,6 +210,7 @@ struct LiveSnapshot {
     /// The NPC the player is talking to, as its label ("dod" Orville, "cat07" a villager), read
     /// while the player's state is a talk (cDemoTalk); empty for none or unknown (FindTalkPartner).
     std::string talk_label;
+    std::string talk_near; ///< the nearest NPC within reach: a host who shows no talk state, the next speaker
     /// Map page (need.villagers): each visible, non-hidden villager NpcActor on the island scene:
     /// its label ("flg10") and live world position (x, z), read at *(npc + 0x108) + 0x16c
     /// (ReadVillagers). Empty off the island or when the pointer is missing.
@@ -228,7 +233,9 @@ struct LiveSnapshot {
 struct Need {
     bool pockets = true, money = true, critters = false, recipes = false, today = false,
          island = true, residents = true, scene = true, profile = false, chest = false,
-         phone = false, kabu = false, villagers = false; ///< kabu: the turnip prices alone (T9d Pockets stats)
+         phone = false, kabu = false, villagers = false, ///< kabu: the turnip prices alone (T9d Pockets stats)
+         museum = false, ///< the donation list alone (critters reads it too)
+         wish = false;   ///< the one flag with today's wishes
 };
 
 /// Guest memory over the host API (bounded, fail-closed reads).
@@ -309,7 +316,9 @@ private:
     bool StateOf(const Guest& g, uint64_t sm, StateName& out) const;
     uint64_t FindPlayerActor(const Guest& g, std::string& why) const;
     uint64_t FindCamera(const Guest& g, uint64_t actor) const;
-    std::string FindTalkPartner(const Guest& g, uint64_t player, std::string* probe = nullptr) const;
+    /// The NPC in a talk state within 60 (`keep` first while it is one); `nearest`: the closest one within reach
+    std::string FindTalkPartner(const Guest& g, uint64_t player, std::string_view keep, std::string* nearest,
+                                std::string* probe = nullptr) const;
     /// Map page: every visible villager NpcActor's label and live position (LiveSnapshot::villagers)
     void ReadVillagers(const Guest& g, LiveSnapshot& out) const;
     mutable uint64_t villager_sig = 0, villager_log_ms = 0; ///< ReadVillagers: the visible set last logged

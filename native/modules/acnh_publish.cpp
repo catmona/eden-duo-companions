@@ -15,6 +15,7 @@
 //   recipe category ItemParam.ItemUICategory of the result item (acnh_mock.py RECIPE_CATS, LEAD)
 //   house of a resident  StructureList uid 9 + slot (NHSE LEAD, also used by the map lane)
 
+#include "acnh_fortune.h"
 #include "acnh_publish.h"
 #include "acnh_config.h"
 #include "acnh_publish_detail.h"
@@ -105,7 +106,6 @@ const TxtDef Txt[] = {
     // daily checklist (piece 2): NPC names from the game's own name table (DE included)
     {"chk.boc", "String/Npc/STR_SNpcName", "boc", "Daisy Mae", true},
     {"chk.skk", "String/Npc/STR_SNpcName", "skk", "Kicks", true},
-    {"chk.fox", "String/Npc/STR_SNpcName", "fox", "Redd", true},
 };
 
 // T9d: words the game has no known message label for (companion-side, EN / DE; other languages
@@ -139,26 +139,53 @@ const OwnWord Own[] = {
     {"chk.resets", "New day at 5:00 AM", "Neuer Tag um 5:00 Uhr"},
     {"chk.left", "left", "offen"},
     {"chk.turn", "Turnips", "Rüben"},
-    {"chk.dig", "Fossils, tree, bottle", "Fossilien, Baum, Flasche"},
+    {"turn.buy", "Bought at", "Gekauft für"},
+    {"turn.nobuy", "No price yet", "Noch kein Preis"},
+    {"turn.later", "Still to come", "Kommt noch"},
+    {"turn.true", "True prices", "Echte Preise"},
+    {"turn.p0", "Large spike", "Große Spitze"},
+    {"turn.p1", "Small spike", "Kleine Spitze"},
+    {"turn.p2", "Fluctuating", "Schwankend"},
+    {"turn.p3", "Decreasing", "Fallend"},
+    {"turn.sell", "If you sell now", "Bei Verkauf jetzt"},
+    {"turn.profit", "Profit", "Gewinn"},
+    {"turn.say1", "Sell from Monday on", "Verkauf ab Montag"},
+    {"turn.say2", "No price yet", "Noch kein Preis"},
+    {"turn.say3", "No turnips with you", "Keine Rüben dabei"},
+    {"flow.sp.0", "Roses", "Rosen"},
+    {"flow.sp.1", "Tulips", "Tulpen"},
+    {"flow.sp.2", "Pansies", "Stiefmütterchen"},
+    {"flow.sp.3", "Cosmos", "Kosmeen"},
+    {"flow.sp.4", "Lilies", "Lilien"},
+    {"flow.sp.5", "Hyacinths", "Hyazinthen"},
+    {"flow.sp.6", "Windflowers", "Anemonen"},
+    {"flow.sp.7", "Mums", "Chrysanthemen"},
+    {"flow.island", "On your island", "Auf deiner Insel"},
+    {"chk.trees", "Trees", "Bäume"},
+    {"chk.dig", "Dig spots", "Grabstellen"},
     {"chk.rocks", "Hit rocks", "Steine schlagen"},
     {"chk.talk", "Talk to residents", "Mit Bewohnern reden"},
     {"chk.extra", "Around the island", "Rund um die Insel"},
     {"chk.todo", "My to-dos", "Meine Aufgaben"},
     {"chk.done1", "All done for today!", "Alles erledigt!"},
     {"chk.done2", "See you at 5:00 AM.", "Bis morgen um 5:00 Uhr."},
-    {"chk.auto", "Ticks itself from the game", "Hakt sich von selbst ab"},
     {"chk.none", "Nothing on your list yet", "Noch nichts auf der Liste"},
     {"chk.nores", "No residents yet", "Noch keine Bewohner"},
     {"chk.every2", "Every day - Hold to remove", "Jeden Tag - Halten zum Löschen"},
     {"chk.once2", "Once - Hold to remove", "Einmal - Halten zum Löschen"},
     {"chk.back", "Back", "Zurück"},
+    {"map.shops", "Shops", "Läden"},
     {"crit.todo", "Not Caught", "Nicht gefangen"}, // Critters: the third filter chip
     // badge captions (design checklist-R v2: every item is named under its badge)
     {"chk.fos1", "1", "1"},
     {"chk.fos2", "2", "2"},
     {"chk.fos3", "3", "3"},
     {"chk.fos4", "4", "4"},
-    {"chk.tree", "Tree", "Baum"},
+    {"chk.tree", "Bell tree", "Geldbaum"},
+    {"chk.gyro", "Gyroid", "Gyroid"},
+    {"chk.furn", "Furniture", "Möbel"},
+    {"chk.react", "Reaction", "Reaktion"},
+    {"chk.stop", "Nook Stop", "Nook Stop"},
     {"chk.bottle", "Bottle", "Flasche"},
     {"chk.rock1", "1", "1"},
     {"chk.rock2", "2", "2"},
@@ -178,6 +205,11 @@ const OwnWord Own[] = {
     {"chk.repeat", "How often", "Wie oft"},
     {"chk.every", "Every day", "Jeden Tag"},
     {"chk.once", "Once", "Einmal"},
+    {"cal.add", "Add a reminder", "Erinnerung hinzufügen"},
+    {"cal.when", "When", "Wann"},
+    {"cal.week", "Every week", "Jede Woche"},
+    {"cal.mon", "Every month", "Jeden Monat"},
+    {"cal.full", "All 16 reminders are in use", "Alle 16 Erinnerungen sind belegt"},
     {"chk.hold", "Hold a to-do to remove it", "Aufgabe gedrückt halten zum Löschen"},
     {"chk.full", "Up to 3 to-dos. Hold to remove.", "Höchstens 3. Halten zum Löschen."},
     {"chk.td.1", "Breed flowers", "Blumen züchten"},
@@ -211,7 +243,7 @@ live::Need Publisher::WhatToRead() const {
         n.island = n.residents = n.scene = n.phone = n.villagers = true;
         return n;
     }
-    n.pockets = page == 2 || page == 4;
+    n.pockets = page == 2 || page == 4 || page == 5; // 5: the turnips in them
     n.money = page == 2 || page == 5;
     // T9d Pockets (page 2): the details / stats rows read what the other pages already read: the
     // museum (critter donations), recipes + flags (DIY craftable count), storage, turnip prices and
@@ -228,6 +260,10 @@ live::Need Publisher::WhatToRead() const {
     n.scene = true;
     n.phone = page == 4 || page == 6 || pdrv_target >= 0;
     n.recipes = n.recipes || n.phone;
+    n.museum = page == 5 || (page == 2 && coll_open); // the museum chip, the art guide
+    // what a talk card draws from, on every page while one is up or its speaker is in reach
+    if (!card_who.empty())
+        n.pockets = n.museum = n.wish = n.today = n.residents = true;
     return n;
 }
 
@@ -632,8 +668,13 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
         o_static.T(std::string{"txt."} + t.key, v);
         o_static.I(std::string{"txt."} + t.key + ".w", widths.Measure(v));
     }
-    // checklist: a card's header plate follows its text (text_scale 5) + 20 px a side, + 34 for the
-    // sprout of the cards that tick themselves; the page title's plate (56 high): + its icon
+    for (const auto& t : fortune::Words) { // Katrina
+        const std::string v = de ? t.de : t.en;
+        o_static.T(std::string{"txt."} + t.key, v);
+        o_static.I(std::string{"txt."} + t.key + ".w", widths.Measure(v));
+    }
+    // checklist: a card's header plate follows its text (text_scale 5) + 20 px a side; the page
+    // title's plate (56 high): + its icon
     const auto plate = [&](const char* name, const std::string& v, int extra, int h, const char* col) {
         const int w = static_cast<int>(widths.Measure(v)) / 2 + 40 + extra;
         o_static.T(std::string{"chk.plate."} + name,
@@ -642,14 +683,22 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
     };
     for (const auto& t : Own) {
         const std::string k = t.key, v = de ? t.de : t.en;
-        for (const char* n : {"turn", "dig", "rocks", "talk", "extra", "todo"})
+        for (const char* n : {"turn", "trees", "dig", "rocks", "talk", "extra", "todo"})
             if (k == std::string{"chk."} + n)
-                plate(n, v, k == "chk.turn" ? 34 : 0, 44, "e4edd2");
+                plate(n, v, 0, 44, "e4edd2");
         if (k == "chk.title")
             plate("title", v, 44, 56, "2d8260");
+        if (k == "turn.sell") // the turnips page
+            o_static.T("turn.plate", std::string{Key} + "ui/day/plate?w=" +
+                                         std::to_string(static_cast<int>(widths.Measure(v)) / 2 + 40) +
+                                         "&cw=366&h=44&c=e5edd5");
+        if (k == "flow.island") // the flowers page
+            o_static.T("flow.plate", std::string{Key} + "ui/day/plate?w=" +
+                                         std::to_string(static_cast<int>(widths.Measure(v)) / 2 + 40) +
+                                         "&cw=366&h=44&c=e5edd5");
     }
     const std::string nmp = Msg("LayoutMsg/MenuPointTopBar", "0001", "Nook Miles+");
-    plate("nmp", nmp, 34, 44, "e4edd2");
+    plate("nmp", nmp, 0, 44, "e4edd2");
     o_static.I("chk.nmp.w", widths.Measure(nmp));
     for (int k = 0; k < 7; ++k) {
         char lab[8];
@@ -839,6 +888,17 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     status.I("ui.page", warm ? 0 : page);
     status.I("ui.prewarm", warm ? 1 : 0);
     status.I("ui.nav", ui_nav);
+    CalStatus(status);
+    NoteStatus(status);
+    note.Tick(static_cast<int64_t>(live::NowMs())); // the notebook's keeping: group to write and the 16 words
+    status.I("nb.wp", note.WriteGroup());
+    for (int j = 0; j < note::Group; ++j)
+        status.I("nb.w." + std::to_string(j), note.WriteWord(j));
+    CollStatus(status);
+    status.I("kf.at", kept.Show());
+    status.I("kf.done", kept.at == 0);
+    status.I("fw.wait", !fw_loaded);
+    status.I("fw.mem", fw_loaded ? fw.Save() : 0);
     // checklist pops: a 60 Hz ms clock (mod 1e8, about 27.7 h) and the tick stamp a manual tick stores
     {
         const int64_t ms = static_cast<int64_t>(live::NowMs() % 100000000ULL);
@@ -901,29 +961,32 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_clock);
     if (!data_ready) { // A6: no data, no sheet: close it (fade) rather than keep stale binds
         const uint64_t now = live::NowMs();
-        conv_gate.Step(false, now);
-        ev_gate.Step(false, now);
-        if (!ev_gate.open)
-            ev_show = 0;
+        talk.Step({.away = true, .now = now});
         conv_sheet = 0;
-        conv_pill = {};
         Out off;
         off.I("scene.sheet", 0);
         cc.phase = 0; // the card clock has no tick here: its binds go off at once
         tc_on = 0;
+        card_who.clear();
         off.I("tc.on", 0);
-        for (const char* k : {"conv.kind", "conv.tl", "conv.fl", "conv.bl"})
-            off.I(k, 0);
         Emit(host, off);
         return;
     }
     {
         live::ExtraReader::Need xn;
-        xn.book = page == 3 || warm || conv_gate.open || tc_on != 0 || !ev_vis_lab.empty() ||
-                  !pv.who.empty(); // the talk card's owned row reads the collected bits
-        xn.today = page == 5 || page == 1 || page == 2 || warm; // EV: sheets on map / pockets
+        const bool card = !card_who.empty(); // a talk card: its owned row, today's visitors (WhatToRead)
+        xn.book = page == 3 || warm || card;
+        xn.today = page == 5 || page == 1 || page == 2 || warm || card; // EV: sheets on map / pockets
         xn.map = page == 1 || warm;
-        if (xn.book || xn.today || xn.map) {
+        xn.daily = true; // the gyroid and the recipe are told from a change, so on every page
+        if (xn.daily) {
+            static const char* const Today[] = {"GetEmoticonTodayFlag", "RcoGotLoginBonusToday",
+                                                "IsGetMessageBottle",   "SkkTalkTodayFlag",
+                                                "SkkPurchaseToday",     "BalloonShootCountToday",
+                                                "UsedCoinStone"};
+            for (size_t k = 0; k < extra.flag_daily.size(); ++k)
+                if (extra.flag_daily[k] < 0)
+                    extra.flag_daily[k] = FlagUid("EventFlagsPlayerParam", Today[k]);
             if (extra.land_hotel_built < 0)
                 extra.land_hotel_built = FlagUid("EventFlagsLandParam", "HotelBuilt");
             if (extra.land_hotel_work < 0)
@@ -948,6 +1011,16 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             const live::Guest g{host};
             extra.Sample(g, s, xn, xs);
         }
+        // the island's items: often while the checklist is up, else only to keep the day's most seen
+        const bool flowers_up = coll_open && coll_tab == 15; // a planted flower shows within two seconds
+        const bool often = page == 5 || warm || flowers_up || !fw.Counts().ok_rocks;
+        if (fw_loaded && s.clock_ok &&
+            extra.SampleField(live::Guest{host}, s, often ? 2000 : 20000, xs)) {
+            const bool ok = xs.field_ok;
+            fw.Update(GameDay(s), DaysFromCivil(xs.field_y, xs.field_m, xs.field_d), xs.land_id, ok,
+                      ok ? field_watch::Scan(xs.field.data(), xs.field.size()) : field_watch::Tiles{});
+        }
+        UpdateDaily(s);
     }
     { // T10 overlay sheet (acnh_publish_scene.cpp): scene.sheet + conv.*, and BuildEvents' ev.*;
       // after the extras, which the event sheets read
@@ -959,6 +1032,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     if (warm) { // every page, so the waiting page's hidden copies request every page's pictures
         BuildMap(s);
         Emit(host, o_map);
+        BuildShops(s);
+        Emit(host, o_shops);
         PublishVillagerFocus(host, s);
         BuildBag(s);
         Emit(host, o_bag);
@@ -969,6 +1044,11 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         Emit(host, o_diy);
         BuildToday(s);
         Emit(host, o_today);
+        BuildCalendar(s);
+        Emit(host, o_cal);
+        BuildTurnips(s);
+        Emit(host, o_turn);
+        BuildNotebook(host);
         if (host.publish_text) {
             host.publish_text(host.userdata, "island.name", Utf16ToUtf8(s.island_name).c_str());
             host.publish_text(host.userdata, "player.name", Utf16ToUtf8(s.player_name).c_str());
@@ -980,11 +1060,19 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     case 1:
         BuildMap(s);
         Emit(host, o_map);
+        BuildShops(s);
+        Emit(host, o_shops);
         PublishVillagerFocus(host, s);
         break;
     case 2:
         BuildBag(s);
         Emit(host, o_bag);
+        if (coll_open && coll_tab == 14)
+            BuildCollection(host, s);
+        if (coll_open && coll_tab == 15) {
+            BuildFlowers();
+            Emit(host, o_flow);
+        }
         break;
     case 3:
         BuildCritters(s);
@@ -998,6 +1086,11 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     case 5:
         BuildToday(s);
         Emit(host, o_today);
+        BuildCalendar(s);
+        Emit(host, o_cal);
+        BuildTurnips(s);
+        Emit(host, o_turn);
+        BuildNotebook(host);
         // the passport card names the island and the player too
         if (host.publish_text) {
             host.publish_text(host.userdata, "island.name", Utf16ToUtf8(s.island_name).c_str());
@@ -1016,45 +1109,61 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, drive);
 }
 
+/// One kept flag came in. Slots: 1 the day's island counts, 2 to 17 the calendar (the same numbers as in keptflags.py).
+int Publisher::KeptIn(int slot, int64_t v) {
+    if (slot == 1) {
+        if (!fw_loaded)
+            fw.Load(v);
+        fw_loaded = true;
+    } else if (slot <= cal::Slots + 1) {
+        CalAction("cal_load_" + std::to_string(slot - 2), v);
+    }
+    if (slot > cal::Slots + 1) // the notebook: 18 and on (keptflags.py NB)
+        return note.LoadIn(slot, v);
+    return slot <= cal::Slots ? slot + 1 : note.Begin();
+}
+
 bool Publisher::Action(const char* action, int64_t a) {
     const std::string_view n{action};
     const int v = static_cast<int>(std::clamp<int64_t>(a, -1, 100000));
+    if (n.substr(0, 4) == "cal_")
+        return CalAction(n, a);
+    if (n.substr(0, 5) == "coll_" || n.substr(0, 4) == "art_")
+        return CollAction(n, v);
+    if (n.substr(0, 5) == "note_")
+        return NoteAction(n, v);
+    if (n.substr(0, 3) == "kf_") // the kept flags, once after the start
+        return kept.Action(n, a, [this](int slot, int64_t value) { return KeptIn(slot, value); });
+    if (n == "shop_show") { // Map: the panel beside it, 0 residents, 1 shops, 2 the other one
+        map_shops = v == 2 ? !map_shops : v == 1;
+        return true;
+    }
     if (n == "diag_tap" || n == "diag_off")
         return DiagAction(n);
-    if (n == "conv_pill") { // T10: a Conversation pill opens its page and drops the sheet
-        if (v < 0 || v > 1 || !conv_pill[v])
+    if (n == "ev_open" || n == "ev_open_slot") { // a Today chip opens its speaker's card, by event or by place
+        const auto it = std::find(ev_live_list.begin(), ev_live_list.end(), v);
+        const int64_t i = n == "ev_open" ? it - ev_live_list.begin() : v;
+        if (i < 0 || i >= static_cast<int64_t>(ev_live_who.size()) || ev_live_who[i].empty())
             return false;
-        conv_gate.Dismiss();
-        return Action("ui_open", conv_pill[v]);
-    }
-    if (n == "ev_open") { // EV: the Today line reopens a live event's sheet for 8 s (2-9)
-        if (std::find(ev_live_list.begin(), ev_live_list.end(), v) == ev_live_list.end())
-            return false;
-        ev_show = ev_tap = static_cast<int>(v);
-        ev_tap_ms = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                                              std::chrono::steady_clock::now().time_since_epoch())
-                                              .count());
-        ev_gate.Force(); // a tap opens at once, as a new epoch
-        o_events.key = ~uint64_t{0};
+        talk.Tap(ev_live_who[i], live::NowMs());
         return true;
     }
-    if (n == "ev_open_slot") { // EV: Today line slot i (ev.live.<i>) reopens its sheet
-        if (v < 0 || v >= static_cast<int>(ev_live_list.size()))
-            return false;
-        return Action("ev_open", ev_live_list[static_cast<size_t>(v)]);
-    }
-    if (n == "ev_close") { // EV: a tap on the sheet closes it
-        ev_gate.Dismiss(); // EV: the backdrop tap closes it; the next tap is a new epoch
-        conv_gate.Dismiss(); // the same backdrop closes the conversation sheet
-        ev_tap = 0;
+    if (n == "ev_close") { // a tap beside the card: closed until the next talk
+        talk.Dismiss();
         return true;
     }
-    if (n == "ui_open" && conv_sheet == 1)
-        conv_gate.Dismiss(); // a tab tap drops the sheet until the next one rises
+    if (n == "ui_open" && talk.Shown())
+        talk.Dismiss(); // so does a tab
     if (n == "ui_open") {
         if (v < 1 || v > 6)
             return false;
         ++ui_nav;
+        cal_view.open = cal_view.closed = cal_view.sheet = false;
+        coll_open = 0;
+        coll_closed = false;
+        if (note_open)
+            note_page.Close(note);
+        note_open = note_closed = false;
         if (v != page) { // a page opens on its first entry, as the game's menus do
             if (v == 2)
                 bag_sel = -2; // owner 11:00 PM Nov 30: Pockets opens on its first item (-2 = pick at publish)
@@ -1069,8 +1178,6 @@ bool Publisher::Action(const char* action, int64_t a) {
                 diy_sel = 0;
         }
         page = v;
-        ev_gate.Dismiss(); // EV: a tab tap closes the event sheet; only a new epoch shows again
-        ev_tap = 0;
         return true;
     }
     if (n ==
@@ -1091,6 +1198,10 @@ bool Publisher::Action(const char* action, int64_t a) {
         crit_filter = v == crit_filter ? 0 : std::clamp(v, 0, 2);
         crit_sel = 0;
         ++crit_list;
+        return true;
+    }
+    if (n == "flow_sel") {
+        flow_sp = std::clamp(v, 0, 7);
         return true;
     }
     if (n == "crit_sel") {

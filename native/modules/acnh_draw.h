@@ -27,6 +27,9 @@ Image Tint(const Image& img, Rgba black, Rgba white);
 Image TintVtx(const Image& img, Rgba black, Rgba white, const float vtx[4]);
 /// ^s mask shortcut: black = colour @ 0, white = colour @ (alpha < 0 ? colour.a : alpha).
 Image MaskTint(const Image& mask, Rgba colour, int alpha = -1);
+/// The same for a surface that holds texts or pictures: dark and AMOLED take its surface colour,
+/// where MaskTint (a mark or a glyph) takes the ink colour.
+Image MaskFill(const Image& mask, Rgba colour);
 
 Image Resize(const Image& img, int w, int h); ///< Lanczos-3, premultiplied
 Image ResizeNearest(const Image& img, int w, int h);

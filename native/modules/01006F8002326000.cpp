@@ -40,6 +40,7 @@
 #include "acnh_romfs.h"
 #include "acnh_tex.h"
 #include "acnh_types.h"
+#include "acnh_ui_theme.h"
 #include "acnh_ui_art.h"
 #include "core/mods/modules/dsmod_module_sdk.h"
 
@@ -218,6 +219,10 @@ public:
         } done{*this};
         acnh::Image img;
         bool ok;
+        if (acnh::theme::Sentinel(logical, img)) { // the manifest tells the theme it shows
+            sink(receiver, 1, 1, img.rgba.data(), img.rgba.size());
+            return true;
+        }
         // runtime 17 paged font (the package's font_atlas "module:acnh/font/<spec>?p={p}"): page
         // <n> of the same atlas the key without "?p=" names
         int font_page = -1;
