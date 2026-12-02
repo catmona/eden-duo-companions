@@ -8,6 +8,10 @@
 //                            sky = 1: on a disc of that sky, the symbol 3/4 of it
 //   ui/day/sun?s&c, moon?s&c the bare symbol in one colour
 //   ui/day/cake?s            a birthday cake
+//   ui/day/bday?w&h&on       the birthday strip: a pink plate with a garland along its top edge;
+//                            on = 1 gold, on the day itself
+//   ui/day/page?s            a calendar page (the passport's registration date)
+//   ui/day/note?s            a notepad with a pencil (the to-dos)
 //   ui/day/open?d            the empty ring of an item that is still open
 //   ui/day/plate?w&cw&h&c    a capsule w wide, left in a canvas cw wide: the header plate hugs its
 //                            measured text while its widget keeps one rect
@@ -168,6 +172,57 @@ void Cake(double s, Image& out) {
     });
     Shape(out, k, C(255, 206, 60), [](double x, double y) { return Circle(x, y, 50, 24, 12); });
 }
+
+void Birthday(double w, double h, bool on, Image& out) {
+    out = Image(static_cast<int>(w), static_cast<int>(h));
+    const double r = 22;
+    const auto plate = [=](double x, double y, double in) {
+        return Box(x, y, in, in, w - in, h - in, r - in);
+    };
+    Shape(out, 1, on ? C(236, 172, 44) : C(240, 178, 166), [&](double x, double y) { return plate(x, y, 0); });
+    Shape(out, 1, on ? C(255, 226, 132) : C(253, 224, 214), [&](double x, double y) { return plate(x, y, 2); });
+    static constexpr Rgba Flag[5] = {C(240, 106, 96), C(255, 206, 60), C(92, 178, 120), C(98, 176, 226),
+                                     C(240, 140, 60)};
+    const int n = static_cast<int>((w - 2 * r) / 24);
+    const double step = (w - 2 * r) / n;
+    for (int c = 0; c < 5; ++c)
+        Shape(out, 1, Flag[c], [&](double x, double y) {
+            const int i = static_cast<int>(std::floor((x - r) / step));
+            if (i < 0 || i >= n || i % 5 != c)
+                return 1.0;
+            const double u = std::abs(x - r - (i + 0.5) * step), v = y - 2;
+            return std::max({-v, v - 10, u - 6.5 * (1 - v / 11)});
+        });
+}
+
+void Page(double s, Image& out) {
+    out = Image(static_cast<int>(s), static_cast<int>(s));
+    const double k = s / 100;
+    Shape(out, k, C(148, 120, 78), [](double x, double y) { return Box(x, y, 8, 14, 92, 94, 14); });
+    Shape(out, k, C(255, 252, 238), [](double x, double y) { return Box(x, y, 15, 34, 85, 87, 8); });
+    Shape(out, k, C(226, 84, 70),
+          [](double x, double y) { return std::max(Box(x, y, 8, 14, 92, 94, 14), y - 36); });
+    Shape(out, k, C(92, 70, 42), [](double x, double y) {
+        return std::min(Seg(x, y, 32, 10, 32, 24, 5), Seg(x, y, 68, 10, 68, 24, 5));
+    });
+    Shape(out, k, C(94, 170, 96), [](double x, double y) {
+        return std::min(Seg(x, y, 36, 62, 46, 72, 5.5), Seg(x, y, 46, 72, 65, 50, 5.5));
+    });
+}
+
+void Note(double s, Image& out) {
+    out = Image(static_cast<int>(s), static_cast<int>(s));
+    const double k = s / 100;
+    Shape(out, k, C(92, 142, 112), [](double x, double y) { return Box(x, y, 16, 8, 78, 94, 10); });
+    Shape(out, k, C(255, 252, 238), [](double x, double y) { return Box(x, y, 22, 20, 72, 88, 5); });
+    Shape(out, k, C(176, 160, 122), [](double x, double y) {
+        return std::min({Seg(x, y, 32, 36, 62, 36, 2.8), Seg(x, y, 32, 52, 62, 52, 2.8),
+                         Seg(x, y, 32, 68, 50, 68, 2.8)});
+    });
+    Shape(out, k, C(255, 250, 232), [](double x, double y) { return Seg(x, y, 58, 80, 88, 42, 11); });
+    Shape(out, k, C(242, 170, 40), [](double x, double y) { return Seg(x, y, 62, 75, 88, 42, 7.5); });
+    Shape(out, k, C(70, 52, 34), [](double x, double y) { return Seg(x, y, 56, 82, 59, 79, 4); });
+}
 } // namespace
 
 bool BuildDayArt(const ArtKey& key, const std::string& piece, Image& out) {
@@ -197,6 +252,14 @@ bool BuildDayArt(const ArtKey& key, const std::string& piece, Image& out) {
     }
     if (piece == "cake") {
         Cake(key.Num("s", 28), out);
+        return true;
+    }
+    if (piece == "bday") {
+        Birthday(key.Num("w", 556), key.Num("h", 66), key.Flag("on"), out);
+        return true;
+    }
+    if (piece == "page" || piece == "note") {
+        (piece == "page" ? Page : Note)(key.Num("s", 34), out);
         return true;
     }
     const double d = key.Num("d", 32), r = d / 2;

@@ -4,6 +4,8 @@
 // ui/map/<piece>: the Map page's own pictures (push36), after the game's Map app:
 //   respanel?w=&h=        the residents panel: saturated teal with a wavy edge and a faint pattern
 //   restab?w=&h=          its title tab, a darker bulged plate on the panel's top edge
+//   rescard?w=&h=&f=&on=  one entry's card (a list of up to 6): a cream plate with a disc behind the
+//                         face, f px wide; on = the selected one, orange with the game's stripes
 //   resel?w=&h=           the orange house with a cream rim behind the selected face
 //   zoomframe?w=&h=&b=    the window frame over a zoomed map: a cream border b px wide whose inner
 //                         edge is rounded, with a soft shadow on the map inside it
@@ -113,6 +115,28 @@ bool ResHouse(Image& out) {
     return true;
 }
 
+bool ResCard(const ArtKey& key, Image& out) {
+    const double w = out.w, h = out.h - 4, r = std::min(30.0, h / 4), f = key.Num("f", 112);
+    const double cx = 6 + f / 2, disc = std::min(f / 2 + 2, h / 2 - 7);
+    const auto plate = [=](double x, double y, double in) {
+        return Box(x, y, in, in, w - in, h - in, r - in);
+    };
+    const auto behind = [=](double x, double y) { return disc - std::hypot(x - cx, y - h / 2) + 0.5; };
+    Paint(out, C(7, 66, 60, 150), [&](double x, double y) { return 0.5 - plate(x, y - 4, 0); });
+    Paint(out, C(255, 248, 227), [&](double x, double y) { return 0.5 - plate(x, y, 0); });
+    if (!key.Flag("on")) {
+        Paint(out, C(205, 232, 214), behind);
+        return true;
+    }
+    Paint(out, C(236, 130, 26), [&](double x, double y) { return 0.5 - plate(x, y, 5); });
+    Paint(out, C(245, 149, 50), [&](double x, double y) {
+        const double u = std::fmod(x + y, 34.0);
+        return std::min({0.5 - plate(x, y, 5), u, 17.0 - u});
+    });
+    Paint(out, C(255, 246, 216), behind);
+    return true;
+}
+
 bool ZoomFrame(const ArtKey& key, Image& out) {
     const double w = out.w, h = out.h, b = std::clamp(key.Int("b", 6), 2, 40);
     const auto hole = [=](double x, double y) { return Box(x, y, b, b, w - b, h - b, 24); };
@@ -135,6 +159,8 @@ bool BuildMapArt(const ArtKey& key, const std::string& piece, Image& out) {
         return ResPanel(out);
     if (piece == "restab")
         return ResTab(out);
+    if (piece == "rescard")
+        return ResCard(key, out);
     if (piece == "resel")
         return ResHouse(out);
     if (piece == "zoomframe")

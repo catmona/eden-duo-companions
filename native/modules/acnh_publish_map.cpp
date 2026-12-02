@@ -980,16 +980,17 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
             const Entry& en = entries[e];
             const std::string p = "mres." + std::to_string(e) + ".";
             o_map.T(p + "name", en.name);
-            o_map.T(p + "icon", en.icon);
-            // exact-size copies for the denser layouts (the runtime samples nearest-neighbour, so
-            // ?s= must equal the drawn rect: 104 / 96 / 86 / 74 / 64 / 56)
-            for (const int sz : {104, 96, 74, 64, 56}) {
+            // the runtime samples nearest-neighbour, so ?s= must equal the drawn rect: .icon is the
+            // one-column cards' face (up to 6 entries), the others are the two-column layouts'
+            const auto sized = [&](int sz) {
                 std::string ic = en.icon;
-                const size_t at = ic.rfind("s=86");
-                if (at != std::string::npos)
+                if (const size_t at = ic.rfind("s=86"); at != std::string::npos)
                     ic.replace(at, 4, "s=" + std::to_string(sz));
-                o_map.T(p + "icon" + std::to_string(sz), ic);
-            }
+                return ic;
+            };
+            o_map.T(p + "icon", sized(112));
+            for (const int sz : {74, 64, 56})
+                o_map.T(p + "icon" + std::to_string(sz), sized(sz));
             // T9d: the plot under the house, acre row letter (A = top) + column number; acres are
             // world 160..1280 x 160..1120 (acnh_map.h). mres.<e>.hp = 1 while a plot reads (a
             // houseless player, framed on Resident Services, has none)

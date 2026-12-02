@@ -104,10 +104,10 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         const std::string md =
             "?m=" + std::to_string(s.birth_m) + "&d=" + std::to_string(s.birth_d);
         o_today.T("pass.card", std::string{Key} + "ui/today/passport" + md + "&w=588&h=238"); // T9d grid card
-        o_today.T("pass.sign", std::string{Key} + "ui/today/sign" + md + "&s=38");
+        o_today.T("pass.sign", std::string{Key} + "ui/today/sign" + md + "&s=34");
         std::snprintf(lab, sizeof lab, "%03d", s.birth_m);
         std::string born = DateMsg("LayoutMsg/MenuProfile", "0201", 0, s.birth_m, s.birth_d);
-        // the line holds 315 px at text_scale 4: a longer one ("Geburtstag: 20. Dezember") keeps the
+        // the line holds 314 px at text_scale 4: a longer one ("Geburtstag: 20. Dezember") keeps the
         // date alone, the birthday sign stands in front of it
         if (const size_t c = born.find(": "); c != std::string::npos && widths.Measure(born) * 2 / 5 > 296)
             born.erase(0, c + 2);
@@ -116,13 +116,21 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     }
     if (s.fruit != 0xFFFE)
         o_today.T("pass.fruit",
-                  std::string{Key} + "ui/today/fruit/" + std::to_string(s.fruit) + "?s=30");
+                  std::string{Key} + "ui/today/fruit/" + std::to_string(s.fruit) + "?s=34");
     if (s.reg_m >= 1 && s.reg_m <= 12) {
         std::string reg = DateMsg("LayoutMsg/MenuProfile", "0401", s.reg_y, s.reg_m, s.reg_d);
-        // German: the line holds 354 px at text_scale 4, so "Reg. 24. November 2026"
+        // the line holds 314 px at text_scale 4: German drops its words ("Reg. 24. November 2026"), and a
+        // line still too wide takes the short month ("Reg. Nov. 24th, 2026")
         if (reg.rfind("Ausgestellt", 0) == 0 || reg.rfind("Reg. am ", 0) == 0)
             if (const size_t c = reg.find_first_of("0123456789"); c != std::string::npos)
                 reg = "Reg. " + reg.substr(c);
+        if (widths.Measure(reg) * 2 / 5 > 296) {
+            std::snprintf(lab, sizeof lab, "%04d", 200 + s.reg_m);
+            const std::string sh = Msg("LayoutMsg/MenuBookDetail", lab, std::string{MonthShort[s.reg_m - 1]} + ".");
+            const size_t at = reg.find(sh.substr(0, sh.find('.')));
+            if (const size_t end = reg.find_first_of(" ,", at); at != std::string::npos && end != std::string::npos)
+                reg.replace(at, end - at, sh);
+        }
         o_today.T("pass.reg.txt", reg);
     }
     if (s.miles >= 0) { // T9d: .w = the icon sits 8 px left of the number (x_bind)
@@ -283,13 +291,12 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     if (own_bd)
         bd.emplace_back(s.birth_d, "");
     std::sort(bd.begin(), bd.end());
-    // today's and the coming ones first, the ones of this month that are over after them
-    std::stable_partition(bd.begin(), bd.end(), [&](const auto& b) { return b.first >= s.d; });
+    // today's and the coming ones; those of this month that are over are no news any more
+    std::erase_if(bd, [&](const auto& b) { return b.first < s.d; });
     if (bd.size() > 3)
         bd.resize(3);
     // critters arriving this month (not in last month) and leaving after it (not in next month),
     // island hemisphere; uncaught first, at most 5 each: mon.{in,out}.n / .{j}.icon / .{j}.got
-    int crit_in = 0, crit_out = 0;
     if (s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12) {
         const int prev = s.mo == 1 ? 12 : s.mo - 1, next = s.mo == 12 ? 1 : s.mo + 1;
         struct Hit {
@@ -317,33 +324,32 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
             for (size_t j = 0; j < n; ++j) {
                 const std::string p = std::string{"mon."} + tag + "." + std::to_string(j) + ".";
                 o_today.T(p + "icon", std::string{Key} + "icon/crit/" + std::to_string(v[j].kind) +
-                                          "/" + std::to_string(v[j].uid) + "?s=64");
+                                          "/" + std::to_string(v[j].uid) + "?s=70");
                 o_today.I(p + "got", v[j].got);
             }
             o_today.I(std::string{"mon."} + tag + ".n", static_cast<int64_t>(n));
-            return static_cast<int>(n);
         };
-        crit_in = emit(in, "in");
-        crit_out = emit(out, "out");
+        emit(in, "in");
+        emit(out, "out");
     }
-    o_today.I("mon.empty", bd.empty() && crit_in == 0 && crit_out == 0);
     o_today.I("bday.n", static_cast<int64_t>(bd.size()));
-    if (s.clock_ok)
-        o_today.T("bday.icon", std::string{Key} + "ui/today/sign?m=" + std::to_string(s.mo) +
-                                   "&d=" + std::to_string(s.d) + "&s=34&c=c54a23");
+    const auto month = [&](int mo) {
+        std::snprintf(lab, sizeof lab, "%04d", 200 + mo);
+        return Msg("LayoutMsg/MenuBookDetail", lab, std::string{MonthShort[mo - 1]} + ".");
+    };
+    if (s.clock_ok && s.mo >= 1 && s.mo <= 12)
+        o_today.T("mon.name", month(s.mo));
     for (size_t j = 0; j < bd.size(); ++j) {
         const std::string p = "bday." + std::to_string(j) + ".";
         if (bd[j].second.empty()) { // the player: their birthday sign and island name
             o_today.T(p + "icon", std::string{Key} + "ui/today/sign?m=" + std::to_string(s.mo) +
-                                      "&d=" + std::to_string(bd[j].first) + "&s=40");
+                                      "&d=" + std::to_string(bd[j].first) + "&s=52");
             o_today.T(p + "name", Utf16ToUtf8(s.player_name));
         } else {
-            o_today.T(p + "icon", std::string{Key} + "icon/npc/" + bd[j].second + "?s=40");
+            o_today.T(p + "icon", std::string{Key} + "icon/npc/" + bd[j].second + "?s=52");
             o_today.T(p + "name", cat->VillagerName(l, bd[j].second));
         }
-        std::snprintf(lab, sizeof lab, "%04d", 200 + s.mo);
-        const std::string mon =
-            Msg("LayoutMsg/MenuBookDetail", lab, std::string{MonthShort[s.mo - 1]} + ".");
+        const std::string mon = month(s.mo);
         const std::string day = std::to_string(bd[j].first);
         // day and month in the order of date.short (acnh_publish.cpp)
         const std::string folder = std::string{LangFolder(l)};
