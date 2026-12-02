@@ -64,6 +64,21 @@ public:
         uint16_t uid = 0;
         std::string label;
         uint8_t birth_month = 0, birth_day = 0;
+        /// NmlNpcParam Hobby (u32 cell 0x9eea1288 = CRC32 of the word): 0 unknown, 1 Nature,
+        /// 2 Fitness, 3 Play, 4 Music, 5 Education, 6 Fashion. Shown nowhere in the game.
+        uint8_t hobby = 0;
+        /// Liked clothing styles (cells 0x5ef86f1f, 0x195815cf): 1 Simple, 2 Gorgeous, 3 Cool,
+        /// 4 Cute, 5 Active, 6 Elegant; 0 unknown. style2 may equal style1.
+        uint8_t style1 = 0, style2 = 0;
+        /// Personality (cell 0x04f52f6a = CRC32 of the word) in the save's order: 0 Lazy, 1 Jock,
+        /// 2 Cranky, 3 Smug, 4 Normal, 5 Peppy, 6 Snooty, 7 Sisterly; 255 unknown.
+        uint8_t personality = 255;
+        int16_t photo = -1, poster = -1; ///< BromideItemID / PosterItemID item ids, -1 none
+    };
+    /// SpNpcParam row (Label "hgc"): the special NPC's photo and poster items, -1 none.
+    struct SpecialNpc {
+        std::string label;
+        int16_t photo = -1, poster = -1;
     };
     struct Recipe {
         uint16_t uid = 0, item = 0;
@@ -88,6 +103,8 @@ public:
     const Critter* FindCritter(int kind, uint16_t uid);
     const std::vector<Villager>& Villagers();
     const Villager* FindVillager(std::string_view label);
+    /// Special NPC by SpNpcParam label ("hgc", "rco"); null when unknown or the table is missing.
+    const SpecialNpc* FindSpecialNpc(std::string_view label);
     const std::vector<Recipe>& Recipes();
     /// Any other table, parsed once (Bcsv/<name>.bcsv).
     const Bcsv* Table(std::string_view name);
@@ -125,6 +142,7 @@ private:
     std::unordered_map<uint16_t, size_t> item_index;
     std::array<std::vector<Critter>, 3> critters;
     std::vector<Villager> villagers;
+    std::vector<SpecialNpc> special_npcs; ///< optional table: empty when SpNpcParam is missing
     std::vector<Recipe> recipes;
     std::map<std::string, std::unique_ptr<Bcsv>, std::less<>> tables;
     std::map<std::string, std::shared_ptr<Group>, std::less<>> groups;

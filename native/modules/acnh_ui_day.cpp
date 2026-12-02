@@ -1,0 +1,244 @@
+// SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Today page and daily checklist: the small pictures the game has no sharp copy of, drawn with
+// analytic edge coverage (one sample per pixel) at the size the key asks for.
+//   ui/today/wx/<type>?s&n   weather now: 0 clear, 1 sunny, 2 cloudy, 3 rain clouds, 4 rain,
+//                            5 heavy rain (with a bolt), 6 snow, 7 heavy snow; n = 1 night (moon)
+//                            sky = 1: on a disc of that sky, the symbol 3/4 of it
+//   ui/day/sun?s&c, moon?s&c the bare symbol in one colour
+//   ui/day/cake?s            a birthday cake
+//   ui/day/open?d            the empty ring of an item that is still open
+//   ui/day/plate?w&cw&h&c    a capsule w wide, left in a canvas cw wide: the header plate hugs its
+//                            measured text while its widget keeps one rect
+//   ui/day/slot?w&h&c        the dashed outline of a free place, no fill
+//   ui/day/plus?d&c          a white disc with a plus in colour c
+#include "acnh_draw.h"
+#include "acnh_types.h"
+#include "acnh_ui_art.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <string>
+
+namespace acnh {
+
+namespace {
+constexpr Rgba C(int r, int g, int b) {
+    return {static_cast<uint8_t>(r), static_cast<uint8_t>(g), static_cast<uint8_t>(b), 255};
+}
+
+/// Source-over of colour c on every pixel, coverage from the signed distance `sd(x, y)` in units
+/// of `k` pixels (straight alpha).
+template <class F>
+void Shape(Image& dst, double k, Rgba c, F sd) {
+    for (int y = 0; y < dst.h; ++y)
+        for (int x = 0; x < dst.w; ++x) {
+            const double cov = std::clamp(0.5 - sd((x + 0.5) / k, (y + 0.5) / k) * k, 0.0, 1.0);
+            if (cov <= 0)
+                continue;
+            uint8_t* p = dst.At(x, y);
+            const double a = c.a / 255.0 * cov, b = p[3] / 255.0 * (1 - a), o = a + b;
+            p[0] = static_cast<uint8_t>(std::lround((c.r * a + p[0] * b) / o));
+            p[1] = static_cast<uint8_t>(std::lround((c.g * a + p[1] * b) / o));
+            p[2] = static_cast<uint8_t>(std::lround((c.b * a + p[2] * b) / o));
+            p[3] = static_cast<uint8_t>(std::lround(o * 255));
+        }
+}
+double Circle(double x, double y, double cx, double cy, double r) {
+    return std::hypot(x - cx, y - cy) - r;
+}
+double Box(double x, double y, double x0, double y0, double x1, double y1, double r) {
+    const double dx = std::max({x0 + r - x, x - x1 + r, 0.0}), dy = std::max({y0 + r - y, y - y1 + r, 0.0});
+    return std::hypot(dx, dy) - r;
+}
+double Seg(double x, double y, double ax, double ay, double bx, double by, double r) {
+    const double vx = bx - ax, vy = by - ay,
+                 t = std::clamp(((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy), 0.0, 1.0);
+    return std::hypot(x - ax - vx * t, y - ay - vy * t) - r;
+}
+
+constexpr Rgba SunC = C(255, 206, 60), MoonC = C(255, 232, 150), White = C(255, 255, 250), Grey = C(178, 192, 204),
+               GreyBack = C(138, 153, 168), Drop = C(134, 208, 248);
+
+void Sun(Image& o, double k, double cx, double cy, double r, Rgba c0 = SunC) {
+    Shape(o, k, c0, [&](double x, double y) {
+        double d = Circle(x, y, cx, cy, r);
+        for (int i = 0; i < 8; ++i) {
+            const double a = i * 0.78539816, c = std::cos(a), s = std::sin(a);
+            d = std::min(d, Seg(x, y, cx + c * r * 1.42, cy + s * r * 1.42, cx + c * r * 1.72, cy + s * r * 1.72,
+                                r * 0.16));
+        }
+        return d;
+    });
+}
+void Moon(Image& o, double k, double cx, double cy, double r, Rgba c0 = MoonC) {
+    Shape(o, k, c0, [&](double x, double y) {
+        return std::max(Circle(x, y, cx, cy, r), -Circle(x, y, cx + r * 0.52, cy - r * 0.36, r * 0.86));
+    });
+}
+void Star(Image& o, double k, double cx, double cy, double r) { // four points
+    Shape(o, k, MoonC, [&](double x, double y) {
+        return (std::sqrt(std::abs(x - cx) / r) + std::sqrt(std::abs(y - cy) / r) - 1) * r * 0.5;
+    });
+}
+/// A cloud 64 s units wide, its flat bottom at by.
+void Cloud(Image& o, double k, double cx, double by, double s, Rgba c) {
+    Shape(o, k, c, [&](double x, double y) {
+        const double u = (x - cx) / s, v = (y - by) / s;
+        return s * std::min({Circle(u, v, -18, -14, 14), Circle(u, v, 0, -25, 19), Circle(u, v, 18, -15, 15),
+                             Box(u, v, -32, -24, 33, 0, 12)});
+    });
+}
+
+bool Weather(int type, bool night, double s, Image& out) {
+    if (type < 0 || type > 7)
+        return false;
+    out = Image(static_cast<int>(std::lround(s)), static_cast<int>(std::lround(s)));
+    const double k = s / 100;
+    const auto light = [&](double cx, double cy, double r) {
+        if (night)
+            Moon(out, k, cx, cy, r * 1.35);
+        else
+            Sun(out, k, cx, cy, r);
+    };
+    if (type == 0) {
+        if (!night) {
+            Sun(out, k, 50, 50, 26);
+        } else {
+            Moon(out, k, 44, 54, 34);
+            Star(out, k, 74, 24, 13);
+            Star(out, k, 88, 50, 8);
+        }
+        return true;
+    }
+    if (type == 1) {
+        light(58, 40, 22);
+        Cloud(out, k, 36, 88, 0.92, White);
+        return true;
+    }
+    // under a closed sky a corner of the sun or moon shows; rain clouds, storm and blizzard hide it
+    const bool dark = type == 3 || type == 5 || type == 7;
+    const double by = type >= 4 ? 62 : 78;
+    if (dark)
+        Cloud(out, k, 64, by - 14, 0.95, GreyBack);
+    else
+        light(76, 26, 13);
+    Cloud(out, k, dark ? 42 : 45, by, 1.2, dark ? Grey : White);
+    if (type == 4 || type == 5) {
+        const int n = type == 4 ? 3 : 4;
+        for (int i = 0; i < n; ++i) {
+            if (type == 5 && i == 2)
+                continue; // the bolt's place
+            const double x0 = (type == 4 ? 26 : 18) + i * 22, y0 = i % 2 ? 77 : 71;
+            Shape(out, k, Drop, [&](double x, double y) { return Seg(x, y, x0, y0, x0 - 5, y0 + 16, 3.6); });
+        }
+        if (type == 5)
+            Shape(out, k, SunC, [](double x, double y) {
+                return std::min({Seg(x, y, 62, 56, 53, 75, 3.4), Seg(x, y, 53, 75, 65, 75, 3.0),
+                                 Seg(x, y, 65, 75, 56, 95, 3.0)});
+            });
+    } else if (type >= 6) {
+        const int n = type == 6 ? 3 : 5;
+        for (int i = 0; i < n; ++i) {
+            const double x0 = type == 6 ? 24 + i * 22 : 14 + i * 16, y0 = i % 2 ? 90 : 75;
+            Shape(out, k, White, [&](double x, double y) {
+                double d = 1e9;
+                for (int a = 0; a < 3; ++a) {
+                    const double c = std::cos(a * 1.0471976 + 0.5236), q = std::sin(a * 1.0471976 + 0.5236);
+                    d = std::min(d, Seg(x, y, x0 - c * 6.5, y0 - q * 6.5, x0 + c * 6.5, y0 + q * 6.5, 1.6));
+                }
+                return d;
+            });
+        }
+    }
+    return true;
+}
+
+void Cake(double s, Image& out) {
+    out = Image(static_cast<int>(std::lround(s)), static_cast<int>(std::lround(s)));
+    const double k = s / 100;
+    // a birthday present: red box, darker lid, yellow ribbon and bow, readable from 24 px
+    Shape(out, k, C(226, 84, 70), [](double x, double y) { return Box(x, y, 10, 52, 90, 97, 8); });
+    Shape(out, k, C(184, 52, 44), [](double x, double y) { return Box(x, y, 3, 32, 97, 57, 7); });
+    Shape(out, k, C(255, 206, 60), [](double x, double y) { return Box(x, y, 41, 32, 59, 97, 1); });
+    Shape(out, k, C(236, 160, 24), [](double x, double y) {
+        return std::min(Circle(x, y, 30, 18, 16), Circle(x, y, 70, 18, 16));
+    });
+    Shape(out, k, C(255, 206, 60), [](double x, double y) { return Circle(x, y, 50, 24, 12); });
+}
+} // namespace
+
+bool BuildDayArt(const ArtKey& key, const std::string& piece, Image& out) {
+    if (piece == "wx") {
+        const int type = key.parts.size() > 3 ? std::atoi(key.parts[3].c_str()) : -1;
+        const bool night = key.Flag("n");
+        const double s = key.Num("s", 110);
+        if (!key.Flag("sky"))
+            return Weather(type, night, s, out);
+        Image sym;
+        if (!Weather(type, night, std::round(s * 0.75), sym))
+            return false;
+        out = Image(static_cast<int>(s), static_cast<int>(s));
+        const Rgba sky = night ? C(62, 78, 126) : type <= 1 ? C(98, 186, 232) : type == 2 ? C(126, 182, 214) : C(112, 140, 164);
+        Shape(out, 1, sky, [&](double x, double y) { return Circle(x, y, s / 2, s / 2, s / 2); });
+        draw::Paste(out, sym, (out.w - sym.w) / 2, (out.h - sym.h) / 2);
+        return true;
+    }
+    if (piece == "sun" || piece == "moon") {
+        const double s = key.Num("s", 18);
+        out = Image(static_cast<int>(s), static_cast<int>(s));
+        if (piece == "sun")
+            Sun(out, s / 100, 50, 50, 27, key.Col("c", SunC));
+        else
+            Moon(out, s / 100, 48, 52, 44, key.Col("c", MoonC));
+        return true;
+    }
+    if (piece == "cake") {
+        Cake(key.Num("s", 28), out);
+        return true;
+    }
+    const double d = key.Num("d", 32), r = d / 2;
+    if (piece == "open") {
+        out = Image(static_cast<int>(d), static_cast<int>(d));
+        Shape(out, 1, C(164, 140, 84), [&](double x, double y) { return Circle(x, y, r, r, r); });
+        Shape(out, 1, C(255, 250, 232), [&](double x, double y) { return Circle(x, y, r, r, r * 0.8); });
+        return true;
+    }
+    if (piece == "plus") {
+        out = Image(static_cast<int>(d), static_cast<int>(d));
+        const double q = d * 0.22, t = d * 0.06;
+        Shape(out, 1, White, [&](double x, double y) { return Circle(x, y, r, r, r); });
+        Shape(out, 1, key.Col("c", C(200, 122, 30)), [&](double x, double y) {
+            return std::min(Seg(x, y, r - q, r, r + q, r, t), Seg(x, y, r, r - q, r, r + q, t));
+        });
+        return true;
+    }
+    if (piece == "slot") {
+        const double w = key.Num("w", 552), h = key.Num("h", 72), q = h / 2, arc = 3.14159265 * q;
+        const double run = w - h, dash = (2 * run + 2 * arc) / std::round((2 * run + 2 * arc) / 22);
+        out = Image(static_cast<int>(w), static_cast<int>(h));
+        Shape(out, 1, key.Col("c", C(196, 172, 120)), [&](double x, double y) {
+            const double line = std::abs(Box(x, y, 1.5, 1.5, w - 1.5, h - 1.5, q - 1.5)) - 1;
+            // the way along the outline, clockwise from the top left end of the straight part
+            double t = y < q ? x - q : 2 * run + arc - (x - q);
+            if (x > w - q)
+                t = run + q * std::atan2(x - (w - q), q - y);
+            else if (x < q)
+                t = 2 * run + arc + q * std::atan2(q - x, y - q);
+            return std::max(line, std::abs(std::fmod(t, dash) - dash / 2) - 6);
+        });
+        return true;
+    }
+    if (piece == "plate") {
+        const double w = key.Num("w", 200), h = key.Num("h", 44);
+        out = Image(static_cast<int>(std::max(w, key.Num("cw", w))), static_cast<int>(h));
+        Shape(out, 1, key.Col("c", C(228, 237, 210)),
+              [&](double x, double y) { return Box(x, y, 0, 0, w, h, h / 2); });
+        return true;
+    }
+    return false;
+}
+
+} // namespace acnh

@@ -8,6 +8,7 @@
 #include "acnh_publish_detail.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <chrono>
 #include <cmath>
@@ -87,23 +88,29 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     char lab[16];
     // weather now (WeatherNow = the game's GetWeatherType). The game shows no weather icon on its
     // HUD or phone; its weather symbols are the TV forecast programme's (sun, cloud, umbrella,
-    // snowman: acnh_ui_pages.cpp WeatherTv), keyed by the type (round 7). Without a type the
+    // snowman), 36 px sprites, too small for this disc: the symbol
+    // is drawn (acnh_ui_day.cpp), keyed by the type and day or night (6 AM to 7 PM). Without a type the
     // pattern's HHP time-editor icon stays the fallback.
     {
         const int wt = WeatherNow(s);
         if (wt >= 0)
-            o_today.T("wx.icon", std::string{Key} + "ui/today/wx/" + std::to_string(wt) + "?s=110");
+            o_today.T("wx.icon", std::string{Key} + "ui/today/wx/" + std::to_string(wt) + "?s=136&sky=1" +
+                                     (s.h < 6 || s.h >= 19 ? "&n=1" : ""));
         else if (s.weather_today >= 0)
             o_today.T("wx.icon", std::string{Key} + "ui/today/weather/" +
-                                     std::to_string(s.weather_today) + "?s=110");
+                                     std::to_string(s.weather_today) + "?s=136");
     }
     if (s.birth_m >= 1 && s.birth_m <= 12 && s.birth_d >= 1) {
         const std::string md =
             "?m=" + std::to_string(s.birth_m) + "&d=" + std::to_string(s.birth_d);
-        o_today.T("pass.card", std::string{Key} + "ui/today/passport" + md + "&w=594&h=244"); // T9d grid card
+        o_today.T("pass.card", std::string{Key} + "ui/today/passport" + md + "&w=588&h=238"); // T9d grid card
         o_today.T("pass.sign", std::string{Key} + "ui/today/sign" + md + "&s=38");
         std::snprintf(lab, sizeof lab, "%03d", s.birth_m);
-        const std::string born = DateMsg("LayoutMsg/MenuProfile", "0201", 0, s.birth_m, s.birth_d);
+        std::string born = DateMsg("LayoutMsg/MenuProfile", "0201", 0, s.birth_m, s.birth_d);
+        // the line holds 315 px at text_scale 4: a longer one ("Geburtstag: 20. Dezember") keeps the
+        // date alone, the birthday sign stands in front of it
+        if (const size_t c = born.find(": "); c != std::string::npos && widths.Measure(born) * 2 / 5 > 296)
+            born.erase(0, c + 2);
         o_today.T("pass.born.txt", born);
         o_today.I("pass.born.txt.w", widths.Measure(born));
     }
@@ -111,8 +118,12 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         o_today.T("pass.fruit",
                   std::string{Key} + "ui/today/fruit/" + std::to_string(s.fruit) + "?s=30");
     if (s.reg_m >= 1 && s.reg_m <= 12) {
-        o_today.T("pass.reg.txt",
-                  DateMsg("LayoutMsg/MenuProfile", "0401", s.reg_y, s.reg_m, s.reg_d));
+        std::string reg = DateMsg("LayoutMsg/MenuProfile", "0401", s.reg_y, s.reg_m, s.reg_d);
+        // German: the line holds 354 px at text_scale 4, so "Reg. 24. November 2026"
+        if (reg.rfind("Ausgestellt", 0) == 0 || reg.rfind("Reg. am ", 0) == 0)
+            if (const size_t c = reg.find_first_of("0123456789"); c != std::string::npos)
+                reg = "Reg. " + reg.substr(c);
+        o_today.T("pass.reg.txt", reg);
     }
     if (s.miles >= 0) { // T9d: .w = the icon sits 8 px left of the number (x_bind)
         o_today.T("miles.txt", Num(s.miles));
@@ -154,6 +165,19 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                 if (title.empty())
                     title = Msg("System/NookMilage/NookMilagePlus_Title", lab);
                 o_today.T(p + "title", title);
+                // two lines of 228 px at text_scale 4, else this title takes the smaller step
+                std::string line;
+                int lines = 1;
+                for (size_t a = 0; a < title.size();) {
+                    const size_t b = std::min(title.find(' ', a), title.size());
+                    const std::string word = title.substr(a, b - a);
+                    const std::string next = line.empty() ? word : line + " " + word;
+                    const bool over = !line.empty() && widths.Measure(next) * 0.4 > 228;
+                    lines += over;
+                    line = over ? word : next;
+                    a = b + 1;
+                }
+                o_today.I(p + "small", lines > 2);
                 const std::string prog_txt = Num(prog) + "/" + Num(goal);
                 o_today.T(p + "prog.txt", prog_txt);
                 // checklist judge fix 3: the count pill sizes from its text (text_scale 4 = 0.4 x
@@ -168,10 +192,16 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                 o_today.I(p + "dms", ChkAutoMs("nmp" + std::to_string(id), done));
                 o_today.T(p + "plus", "+" + Num(reward * (five ? 5 : bonus ? 2 : 1)));
                 nmp_done += done ? 1 : 0;
+                o_today.T(p + "pic", std::string{Key} + "ui/today/questpic/" + std::to_string(id) +
+                                         "?d=62"); // checklist badge picture
                 o_today.T(p + "card", std::string{Key} + "ui/today/quest/" + std::to_string(id) +
                                           "?w=220" + (done ? "&done=1" : "") +
                                           (bonus ? "&bonus=1" : "") + (five ? "&five=1" : "") +
-                                          "&pw=" + std::to_string(pill_w));
+                                          "&pw=" + std::to_string(pill_w) +
+                                          (done             ? "&p=20"
+                                           : !prog || !goal
+                                               ? ""
+                                               : "&p=" + std::to_string(prog * 20 / goal)));
                 ++n;
                 break;
             }
@@ -184,7 +214,9 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     // turnips: Sunday buy price + this week's half-days up to now (ShopKabuka[2..13] = Mon AM ..
     // Sat PM; index 0 = Sunday AM: LEAD); later half-days unknown (-1), no spoilers
     o_today.I("kabu.sun", s.kabu_sun);
-    const int now = s.clock_ok && s.wday >= 1 ? (s.wday - 1) * 2 + (s.h >= 12 ? 1 : 0) : -1;
+    // the game day runs from 5:00 AM: before that the half-day is still the evening before
+    const int gwd = s.h <= 4 ? (s.wday + 6) % 7 : s.wday;
+    const int now = s.clock_ok && gwd >= 1 ? (gwd - 1) * 2 + (s.h >= 12 || s.h <= 4 ? 1 : 0) : -1;
     o_today.I("kabu.now", now);
     double vmax = 1.25 * s.kabu_sun;
     for (int i = 0; i < 12; ++i)
@@ -192,7 +224,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
             vmax = std::max(vmax, 1.1 * s.kabu[i + 2]);
     if (vmax <= 0)
         vmax = 1;
-    constexpr double Chh = 100; // chart height (manifest bars: 100 tall at y 762, baseline 861)
+    constexpr double Chh = 108; // chart height (the manifest's bars are 108 tall)
     o_today.I("kabu.vmax", std::lround(vmax));
     o_today.I("kabu.line.bh", std::lround(s.kabu_sun / vmax * Chh));
     for (int i = 0; i < 12; ++i) {
@@ -205,7 +237,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     // package stores a manual tick as this number in a companion flag, so a tick from an earlier
     // game day reads as unticked without any write at 5:00 AM. chk.gw = the game day's weekday.
     {
-        const int64_t gd = s.clock_ok ? DaysFromCivil(s.y, s.mo, s.d) - (s.h <= 4 ? 1 : 0) : 0;
+        const int64_t gd = s.clock_ok ? pub::GameDay(s) : 0;
         const int gw = s.clock_ok ? static_cast<int>(((gd % 7) + 11) % 7) : -1; // 1970-01-01 Thu
         chk_day = gd;
         if (gd != chk_auto_day) { // a new game day: yesterday's flips never pop again
@@ -251,6 +283,8 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     if (own_bd)
         bd.emplace_back(s.birth_d, "");
     std::sort(bd.begin(), bd.end());
+    // today's and the coming ones first, the ones of this month that are over after them
+    std::stable_partition(bd.begin(), bd.end(), [&](const auto& b) { return b.first >= s.d; });
     if (bd.size() > 3)
         bd.resize(3);
     // critters arriving this month (not in last month) and leaving after it (not in next month),
@@ -308,9 +342,17 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
             o_today.T(p + "name", cat->VillagerName(l, bd[j].second));
         }
         std::snprintf(lab, sizeof lab, "%04d", 200 + s.mo);
-        o_today.T(p + "date",
-                  Msg("LayoutMsg/MenuBookDetail", lab, std::string{MonthShort[s.mo - 1]} + ".") +
-                      " " + std::to_string(bd[j].first));
+        const std::string mon =
+            Msg("LayoutMsg/MenuBookDetail", lab, std::string{MonthShort[s.mo - 1]} + ".");
+        const std::string day = std::to_string(bd[j].first);
+        // day and month in the order of date.short (acnh_publish.cpp)
+        const std::string folder = std::string{LangFolder(l)};
+        o_today.T(p + "date", folder == "USen" ? mon + " " + day
+                              : folder == "EUde"
+                                  ? day + Msg("LayoutMsg/MainScreen", "0310", ".") + " " + mon
+                              : folder == "JPja" || folder == "KRko" || folder == "CNzh" || folder == "TWzh"
+                                  ? mon + day + Msg("LayoutMsg/MainScreen", "0308")
+                                  : day + " " + mon);
         o_today.I(p + "today", bd[j].first == s.d);
     }
     // today's visitor as the game decides it (live ReadVisitor = TodayVisitor 0x27d6b0c): label
@@ -348,22 +390,39 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     }
     // checklist: Daisy Mae on the island today (the visitor list above; Sunday only)
     o_today.I("chk.boc", std::find(vis.begin(), vis.end(), "boc") != vis.end());
-    // checklist "talk to residents": the first 6 present residents' faces and names
+    // checklist "talk to residents": the present residents' faces and names, and where each stands in
+    // its card (the 80 px disc's offset): up to 5 in one row, up to 8 in two rows of 4, up to 10 in two
+    // rows of 5. chk.res.<j>.small: one name is wider than its slot, so all take the smaller step.
     int nres = 0;
+    std::array<double, 10> res_w{};
     for (const auto& r : s.residents) {
-        if (nres >= 6)
+        if (nres >= 10)
             break;
         if (!r.present || !race || r.species >= race->Rows())
             continue;
         char label[24];
         std::snprintf(label, sizeof label, "%s%02d",
                       race->Str(r.species, Bcsv::Key("Label", "string8")).c_str(), r.variant);
+        if (!cat->FindVillager(label))
+            continue; // an empty slot (every slot reads present: the catalog join decides, as Map)
         const std::string p = "chk.res." + std::to_string(nres) + ".";
         for (const int sz : {68, 46, 52})
             o_today.T(p + (sz == 68 ? "icon" : "icon" + std::to_string(sz)),
                       std::string{Key} + "icon/npc/" + label + "?s=" + std::to_string(sz));
-        o_today.T(p + "name", cat->VillagerName(l, label));
+        const std::string name = cat->VillagerName(l, label);
+        o_today.T(p + "name", name);
+        res_w[nres] = widths.Measure(name);
         ++nres;
+    }
+    const int rows = nres > 5 ? 2 : 1, cols = rows == 1 ? std::max(nres, 1) : nres <= 8 ? 4 : 5;
+    const double pitch = 568.0 / std::max(cols, 4);
+    const bool small = *std::max_element(res_w.begin(), res_w.end()) * 0.4 > pitch - 8;
+    for (int j = 0; j < nres; ++j) {
+        const int row = j / cols, in_row = row == 0 ? std::min(nres, cols) : nres - cols;
+        const std::string p = "chk.res." + std::to_string(j);
+        o_today.I(p + ".x", std::lround(254 + (j % cols - (in_row - 1) / 2.0) * pitch));
+        o_today.I(p + ".y", rows == 1 ? 94 : 62 + row * 113);
+        o_today.I(p + ".small", small);
     }
     o_today.I("chk.res.n", nres);
     o_today.T("visitor.note", "");

@@ -859,7 +859,7 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
     }
     if (gates)
         gate_ms = 0;
-    else if (!gate_ms)
+    else if (!gate_ms || DriveBusy()) // our own drive keeps the player busy: no card for its tail
         gate_ms = now;
     card_why = why;
     can_write = gates && !DriveBusy();
@@ -1057,6 +1057,11 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
 
     // ---- the empty-hands drive ----
     std::string press;
+    // what the page shows as held: while a drive runs, its result at once (one change, not one per
+    // game step); this sample's view is older than the drive's last write, so also in its last one
+    const bool pending = DriveBusy();
+    const Item8 shown_item = pending ? drive.item : v.p.tool;
+    const int shown_slot = pending ? drive.target : linked;
     if (DriveBusy()) {
         if (!drive.personal) {
             drive.personal = v.per;
@@ -1094,6 +1099,16 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
     T("bag.msg", msg);
     I("bag.card", CardCode(now));
     I("bag.card.ring", card_why == "ring open" ? 1 : 0);
+    // the held tool and the picker's gate on every page: a change made while Pockets is closed must
+    // be there when it opens again (the old check came back for a moment)
+    const bool held = view && !IsEmpty(shown_item);
+    I("equip.slot", held ? shown_slot : -1);
+    I("equip.has", held ? 1 : 0);
+    I("equip.can", can_equip ? 1 : 0);
+    I("equip.drive", can_drive ? 1 : 0);
+    T("equip.icon",
+      held ? "module:acnh/icon/item/" + std::to_string(ItemId(shown_item)) + "?s=62" : "");
+    I("ring.open", ring_open);
     if (page_open || DriveBusy()) {
         // bag.{i}.hok: the held-item circle takes slot i (the manifest puts any other item's icon
         // in a group the circle refuses, so a drop that would be refused never plays the drop
@@ -1109,13 +1124,6 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
           selected >= 0 && selected < 40 && slot_used[selected] && slot_hold[selected] == Hold::No
               ? 1
               : 0);
-        const bool held = view && !IsEmpty(v.p.tool);
-        I("equip.slot", held ? linked : -1);
-        I("equip.has", held ? 1 : 0);
-        I("equip.can", can_equip ? 1 : 0);
-        I("equip.drive", can_drive ? 1 : 0);
-        T("equip.icon",
-          held ? "module:acnh/icon/item/" + std::to_string(ItemId(v.p.tool)) + "?s=62" : "");
         // the tool ring: bag.{i}.fok = the star button for slot i (the menu's Favorite offer: item
         // rule, ItemRingEnable, scene bit 0x19); ring.{p}.* = the 8 positions (clockwise from the
         // top) with their current tool; ring.open / .slot / .cur / .icon = the picker for the
@@ -1129,14 +1137,13 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
         for (int p = 0; p < RingPositions; ++p) {
             const int o = own[p];
             I(pn.ring_slot[p].c_str(), o);
-            I(pn.ring_eq[p].c_str(), o >= 0 && o == linked && held ? 1 : 0);
+            I(pn.ring_eq[p].c_str(), o >= 0 && o == shown_slot && held ? 1 : 0);
             T(pn.ring_icon[p].c_str(),
               o >= 0 ? "module:acnh/icon/item/" + std::to_string(ItemId(slot_item[o])) + "?s=92"
                      : std::string{});
         }
         if (ring_selected >= 0 && own[ring_selected] < 0)
             ring_selected = -1;
-        I("ring.open", ring_open);
         I("ring.cur", ring_selected);
         I("ring.center", ring_center);
         T("ring.icon",

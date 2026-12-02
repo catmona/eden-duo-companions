@@ -10,6 +10,7 @@
 #include <charconv>
 #include <cmath>
 #include <cstring>
+#include <deque>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -969,6 +970,40 @@ void MapSubmitIsland(uint32_t rev, IslandInput in) {
     s.have = true;
 }
 
+// Finished map/icon pictures. The host keeps 64 MiB of pictures and drops the ones not drawn lately, so
+// the Map asks for its markers again after the other pages: from here they cost a copy, not an archive
+// read, a rotation and a resize each.
+struct IconMemo {
+    static constexpr size_t Budget = 6u << 20;
+    std::mutex mu;
+    std::unordered_map<std::string, Image> map;
+    std::deque<std::string> order; // oldest first
+    size_t bytes = 0;
+    bool Get(const std::string& k, Image& out) {
+        std::lock_guard lk{mu};
+        const auto it = map.find(k);
+        if (it == map.end())
+            return false;
+        out = it->second;
+        return true;
+    }
+    void Put(const std::string& k, const Image& img) {
+        if (img.rgba.size() > Budget / 8)
+            return;
+        std::lock_guard lk{mu};
+        if (!map.emplace(k, img).second)
+            return;
+        order.push_back(k);
+        bytes += img.rgba.size();
+        while (bytes > Budget) {
+            const auto it = map.find(order.front());
+            bytes -= it->second.rgba.size();
+            map.erase(it);
+            order.pop_front();
+        }
+    }
+};
+
 bool MapLoadImage(Romfs& rf, std::string_view key, Image& out) {
     if (key.starts_with("module:"))
         key.remove_prefix(7);
@@ -976,6 +1011,10 @@ bool MapLoadImage(Romfs& rf, std::string_view key, Image& out) {
         key.remove_prefix(5);
     if (key.starts_with("map/icon/")) {
         key.remove_prefix(9);
+        static IconMemo memo;
+        const std::string memo_key{key};
+        if (memo.Get(memo_key, out))
+            return true;
         // ?rot=90: odd-Angle bridges / inclines (StructureList Angle; the reference renderer's
         // PIL rotate(90) = counter-clockwise). ?s= / ?w=&h=: display size (draw::SizeTo, the
         // linear-light area average), applied after the rotation.
@@ -1005,6 +1044,7 @@ bool MapLoadImage(Romfs& rf, std::string_view key, Image& out) {
                                d.kind == MapIconKind::Hotel ? HotelTypeFrame(stage) : stage, out)) {
                     return false;
                 }
+                bool keep = true; // false: the picture depends on more than its key
                 // the hotel: &part=1 the icon alone (a zoom-band map marker), &part=2 the pier art
                 // alone (drawn into the island pictures at map scale), else the pier composite
                 if (d.kind == MapIconKind::Hotel && part != 1) {
@@ -1016,6 +1056,7 @@ bool MapLoadImage(Romfs& rf, std::string_view key, Image& out) {
                     // none -> no pier. The field deck models pair the same ids (StrcHotelA00Deck*).
                     int side = pier_side; // ?side= (the page's choice by map.hotel.side)
                     if (side < 0) {
+                        keep = false;
                         auto& sl = Slot();
                         std::lock_guard lk{sl.mu};
                         side = MapPierSide(sl.in.field_blocks);
@@ -1027,6 +1068,8 @@ bool MapLoadImage(Romfs& rf, std::string_view key, Image& out) {
                 for (int r = ((rot / 90) % 4 + 4) % 4; r > 0; --r)
                     out = draw::Rotate90(out);
                 out = draw::SizeTo(out, s, w, h);
+                if (keep && !out.Empty())
+                    memo.Put(memo_key, out);
                 return !out.Empty();
             }
         return false;

@@ -30,6 +30,10 @@
 #include <unordered_map>
 #include <unordered_set>
 
+#if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
+#include <sys/system_properties.h>
+#endif
+
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
 #include "acnh_lang.h"
@@ -58,12 +62,6 @@ Ymd CivilFromDays(int64_t z) { // inverse of DaysFromCivil
     const int m = static_cast<int>(mp < 10 ? mp + 3 : mp - 9);
     return {static_cast<int>(yoe + era * 400 + (m <= 2)), m, d};
 }
-/// The game day: the clock date, hours 0-4 belonging to the day before (the -86400 s adjustment
-/// of TodayVisitor 0x27d6b0c / IsSeasonal 0x2524e04 / the event manager wrappers).
-int64_t GameDay(const live::LiveSnapshot& s) {
-    return DaysFromCivil(s.y, s.mo, s.d) - (s.h <= 4 ? 1 : 0);
-}
-
 // ---- static texts: txt.<key> = (message path, label) or our own English word ----------------
 struct TxtDef {
     const char* key;
@@ -77,10 +75,9 @@ const TxtDef Txt[] = {
     {"ampm.0", "LayoutMsg/MenuDevice", "0501", "AM"},
     {"ampm.1", "LayoutMsg/MenuDevice", "0502", "PM"},
     {"bag.miles", "LayoutMsg/MenuDevice", "0012", "Nook Miles"},
-    {"bag.savings", "LayoutMsg/MenuMobileBank", "0021", "Savings Balance"},
-    {"crit.cat.0", "String/STR_CategoryName", "1001", "Insects"},
-    {"crit.cat.1", "String/STR_CategoryName", "1002", "Fish"},
-    {"crit.cat.2", "String/STR_CategoryName", "1003", "Sea Creatures"},
+    {"crit.cat.0", "String/STR_CategoryName", "1001", "Insects", true},
+    {"crit.cat.1", "String/STR_CategoryName", "1002", "Fish", true},
+    {"crit.cat.2", "String/STR_CategoryName", "1003", "Sea Creatures", true},
     {"crit.chip.0", "String/STR_CategoryName", "3101", "All", true},
     {"crit.hr.0", "LayoutMsg/MenuBookDetail", "0307", "12"},
     {"crit.hr.6", "LayoutMsg/MenuBookDetail", "0308", "6"},
@@ -104,7 +101,7 @@ const TxtDef Txt[] = {
     {"tab.map", "LayoutMsg/MenuDevice", "0006", "Map", true},
     {"tab.phone", "String/STR_Common", "900", "NookPhone", true},
     {"theme.title", "String/STR_CategoryName", "0021", "Wallpaper"},
-    {"today.nmp", "LayoutMsg/MenuPointTopBar", "0001", "Nook Miles+"},
+    {"today.nmp", "LayoutMsg/MenuPointTopBar", "0001", "Nook Miles+", true},
     // daily checklist (piece 2): NPC names from the game's own name table (DE included)
     {"chk.boc", "String/Npc/STR_SNpcName", "boc", "Daisy Mae", true},
     {"chk.skk", "String/Npc/STR_SNpcName", "skk", "Kicks", true},
@@ -120,8 +117,10 @@ struct OwnWord {
 };
 const OwnWord Own[] = {
     {"bag.wallet", "Bells", "Sternis"},
+    {"bag.savings", "Savings", "Erspartes"}, // the bank app's "Savings Balance" is too long
     {"bag.sell", "Sell price", "Verkaufspreis"},
     {"bag.museum", "Museum", "Museum"},
+    {"bag.choose", "Choose an item", "Wähle einen Gegenstand"}, // the card with nothing selected
     {"bag.recipe", "DIY recipe", "DIY-Anleitung"},
     {"bag.storage", "Storage", "Lager"},
     {"bag.turnip", "Turnips today", "Rüben heute"},
@@ -130,31 +129,61 @@ const OwnWord Own[] = {
     {"today.word", "Today", "Heute"},
     {"theme.panels", "Panels", "Felder"},
     {"theme.hint", "Hold a tab to change", "Tab halten zum Wechseln"},
+    // Map hold sheet: which badges the map shows (flags map.f.res / home / vis)
+    {"map.filters", "Show on the map", "Auf der Karte zeigen"},
+    {"map.fres", "Outdoors", "Draußen"},
+    {"map.fhome", "At home", "Zu Hause"},
+    {"map.fvis", "Visitors", "Besucher"},
     {"chk.entry", "Checklist", "Checkliste"},
     {"chk.title", "Daily checklist", "Tages-Checkliste"},
     {"chk.resets", "New day at 5:00 AM", "Neuer Tag um 5:00 Uhr"},
     {"chk.left", "left", "offen"},
     {"chk.turn", "Turnips", "Rüben"},
-    {"chk.dig", "Fossils, tree, bottle", "Fossilien & Co."},
+    {"chk.dig", "Fossils, tree, bottle", "Fossilien, Baum, Flasche"},
     {"chk.rocks", "Hit rocks", "Steine schlagen"},
     {"chk.talk", "Talk to residents", "Mit Bewohnern reden"},
     {"chk.extra", "Around the island", "Rund um die Insel"},
     {"chk.todo", "My to-dos", "Meine Aufgaben"},
     {"chk.done1", "All done for today!", "Alles erledigt!"},
     {"chk.done2", "See you at 5:00 AM.", "Bis morgen um 5:00 Uhr."},
+    {"chk.auto", "Ticks itself from the game", "Hakt sich von selbst ab"},
+    {"chk.none", "Nothing on your list yet", "Noch nichts auf der Liste"},
+    {"chk.nores", "No residents yet", "Noch keine Bewohner"},
+    {"chk.every2", "Every day - Hold to remove", "Jeden Tag - Halten zum Löschen"},
+    {"chk.once2", "Once - Hold to remove", "Einmal - Halten zum Löschen"},
     {"chk.back", "Back", "Zurück"},
+    {"crit.todo", "Not Caught", "Nicht gefangen"}, // Critters: the third filter chip
+    // badge captions (design checklist-R v2: every item is named under its badge)
+    {"chk.fos1", "1", "1"},
+    {"chk.fos2", "2", "2"},
+    {"chk.fos3", "3", "3"},
+    {"chk.fos4", "4", "4"},
+    {"chk.tree", "Tree", "Baum"},
+    {"chk.bottle", "Bottle", "Flasche"},
+    {"chk.rock1", "1", "1"},
+    {"chk.rock2", "2", "2"},
+    {"chk.rock3", "3", "3"},
+    {"chk.rock4", "4", "4"},
+    {"chk.rock5", "5", "5"},
+    {"chk.money", "Money", "Geld"},
+    {"chk.diy", "DIY", "Rezept"},
+    {"chk.balloon", "Balloon", "Ballon"},
+    {"chk.am", "AM", "Vorm."},
+    {"chk.pm", "PM", "Nachm."},
+    {"chk.pick", "Tap one to add it", "Zum Hinzufügen tippen"},
     // to-dos (companion-side only): the add sheet and the 12 preset to-dos
     {"chk.add", "Add a to-do", "Aufgabe hinzufügen"},
     {"chk.ok", "Add", "Hinzufügen"},
     {"chk.icon", "Pick one", "Auswählen"},
-    {"chk.repeat", "Repeats", "Wiederholen"},
+    {"chk.repeat", "How often", "Wie oft"},
     {"chk.every", "Every day", "Jeden Tag"},
     {"chk.once", "Once", "Einmal"},
-    {"chk.hold", "Hold to remove", "Halten zum Löschen"},
+    {"chk.hold", "Hold a to-do to remove it", "Aufgabe gedrückt halten zum Löschen"},
+    {"chk.full", "Up to 3 to-dos. Hold to remove.", "Höchstens 3. Halten zum Löschen."},
     {"chk.td.1", "Breed flowers", "Blumen züchten"},
     {"chk.td.2", "Shake the trees", "Bäume schütteln"},
     {"chk.td.3", "Buy a rug", "Teppich kaufen"},
-    {"chk.td.4", "Shooting stars", "Sternschnuppen"},
+    {"chk.td.4", "Shooting stars", "Sterne beobachten"},
     {"chk.td.5", "Water flowers", "Blumen gießen"},
     {"chk.td.6", "Plant and dig", "Pflanzen & graben"},
     {"chk.td.7", "Plant a tree", "Baum pflanzen"},
@@ -179,7 +208,7 @@ live::Need Publisher::WhatToRead() const {
     live::Need n;
     if (Prewarming()) { // every page's values (r9 pop): all of it is read once
         n.pockets = n.money = n.critters = n.recipes = n.chest = n.today = n.profile = true;
-        n.island = n.residents = n.scene = n.phone = true;
+        n.island = n.residents = n.scene = n.phone = n.villagers = true;
         return n;
     }
     n.pockets = page == 2 || page == 4;
@@ -194,6 +223,7 @@ live::Need Publisher::WhatToRead() const {
     n.kabu = page == 2;
     n.profile = page == 5 || page == 1 || page == 2;
     n.island = page == 1;
+    n.villagers = page == 1;
     n.residents = page == 1 || page == 5 || page == 2; // EV: birthdays (e-8) on pockets
     n.scene = true;
     n.phone = page == 4 || page == 6 || pdrv_target >= 0;
@@ -252,11 +282,12 @@ std::string Publisher::DateMsg(std::string_view path, std::string_view label, in
 
 std::string Publisher::Num(int64_t v) const {
     // Thousands grouping with ','; the native pocket / Nook Miles screens group the same way in
-    // English (other languages' separators: LEAD, not read from the game yet).
+    // English; German writes 2.200 (other languages' separators: LEAD, not read from the game yet).
+    const char sep = lang >= 0 && LangFolder(static_cast<Lang>(lang)) == "EUde" ? '.' : ',';
     std::string d = std::to_string(v < 0 ? -v : v), out;
     for (size_t i = 0; i < d.size(); ++i) {
         if (i && (d.size() - i) % 3 == 0)
-            out += ',';
+            out += sep;
         out += d[i];
     }
     return v < 0 ? "-" + out : out;
@@ -601,6 +632,25 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
         o_static.T(std::string{"txt."} + t.key, v);
         o_static.I(std::string{"txt."} + t.key + ".w", widths.Measure(v));
     }
+    // checklist: a card's header plate follows its text (text_scale 5) + 20 px a side, + 34 for the
+    // sprout of the cards that tick themselves; the page title's plate (56 high): + its icon
+    const auto plate = [&](const char* name, const std::string& v, int extra, int h, const char* col) {
+        const int w = static_cast<int>(widths.Measure(v)) / 2 + 40 + extra;
+        o_static.T(std::string{"chk.plate."} + name,
+                   std::string{Key} + "ui/day/plate?w=" + std::to_string(w) + "&cw=480&h=" + std::to_string(h) +
+                       "&c=" + col);
+    };
+    for (const auto& t : Own) {
+        const std::string k = t.key, v = de ? t.de : t.en;
+        for (const char* n : {"turn", "dig", "rocks", "talk", "extra", "todo"})
+            if (k == std::string{"chk."} + n)
+                plate(n, v, k == "chk.turn" ? 34 : 0, 44, "e4edd2");
+        if (k == "chk.title")
+            plate("title", v, 44, 56, "2d8260");
+    }
+    const std::string nmp = Msg("LayoutMsg/MenuPointTopBar", "0001", "Nook Miles+");
+    plate("nmp", nmp, 34, 44, "e4edd2");
+    o_static.I("chk.nmp.w", widths.Measure(nmp));
     for (int k = 0; k < 7; ++k) {
         char lab[8];
         std::snprintf(lab, sizeof lab, "%04d", 501 + k);
@@ -665,6 +715,18 @@ void Publisher::BuildClock(const live::LiveSnapshot& s) {
     o_clock.I("clock.hd", hd);
     o_clock.I("clock.hpad", hpad ? 1 : 0);
     o_clock.I("clock.h24", head || end ? 0 : 1);
+    // the hours scale of the Critters page: the book's own labels, with AM / PM on a 12 hour clock
+    for (int i = 0; i < 4; ++i) {
+        static const char* const Hr[] = {"txt.crit.hr.0", "txt.crit.hr.6", "txt.crit.hr.12", "txt.crit.hr.18"};
+        static const char* const Id[] = {"0307", "0308", "0309", "0310"};
+        static const char* const Fall[] = {"12", "6", "12", "6"};
+        std::string t = Msg("LayoutMsg/MenuBookDetail", Id[i], Fall[i]);
+        const std::string ap =
+            Msg("LayoutMsg/MenuBookDetail", i < 2 ? "0315" : "0316", i < 2 ? "AM" : "PM");
+        if (head || end)
+            t = head ? ap + ' ' + t : t + ' ' + ap;
+        o_clock.T(std::string{Hr[i]} + ".ap", t);
+    }
     o_clock.I("clock.ampm.pos", head  ? 2
                                 : end ? 1
                                       : 0); // 0 none, 1 after the minutes, 2 before the hour
@@ -727,6 +789,12 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         const Lang l = LangFromFolder(s.lang_folder, Lang::Count);
         lang = l == Lang::Count ? -1 : static_cast<int>(l);
     }
+#if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
+    // `adb shell setprop debug.acnh.lang de` shows every page in German ("" = the game's language)
+    if (char v[PROP_VALUE_MAX] = {}; __system_property_get("debug.acnh.lang", v) > 0 &&
+                                     std::string_view{v} == "de")
+        lang = static_cast<int>(Lang::EUde);
+#endif
     // Save data exists during the title attract scene. The current stage is read from the
     // game's SafeString, not inferred from save availability or the position of a title actor.
     const bool data_ready = s.save_ok && s.personal_ok;
@@ -814,7 +882,12 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     }
     // the map pin (world units: the map widget's player marker, x = X, y = Z; indoors the
     // building's icon: acnh_publish_map.cpp)
+    // 1: the map is zoomed in far enough for the large pins. The host has "@view_zoom:" only once the
+    // map was touched (runtime 22+), so a page must not read it: every pin waits for this value.
+    status.I("map.zoomed",
+             host.get_f64 && host.get_f64(host.userdata, "@view_zoom:acnh_map", 1.0) >= 1.5 ? 1 : 0);
     PublishPin(host, s);
+    PublishVillagers(host, s);
     Emit(host, status);
 #if EDEN_ACNH_DIAGNOSTICS
     BuildDiag(host, s, sample_us);
@@ -836,6 +909,9 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         conv_pill = {};
         Out off;
         off.I("scene.sheet", 0);
+        cc.phase = 0; // the card clock has no tick here: its binds go off at once
+        tc_on = 0;
+        off.I("tc.on", 0);
         for (const char* k : {"conv.kind", "conv.tl", "conv.fl", "conv.bl"})
             off.I(k, 0);
         Emit(host, off);
@@ -843,7 +919,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     }
     {
         live::ExtraReader::Need xn;
-        xn.book = page == 3 || warm;
+        xn.book = page == 3 || warm || conv_gate.open || tc_on != 0 || !ev_vis_lab.empty() ||
+                  !pv.who.empty(); // the talk card's owned row reads the collected bits
         xn.today = page == 5 || page == 1 || page == 2 || warm; // EV: sheets on map / pockets
         xn.map = page == 1 || warm;
         if (xn.book || xn.today || xn.map) {
@@ -876,16 +953,18 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
       // after the extras, which the event sheets read
         Out sc;
         BuildScene(s, ready && !warm, sc);
+        Emit(host, o_events); // before scene.sheet: a sheet never opens on the content before it
         Emit(host, sc);
-        Emit(host, o_events);
     }
     if (warm) { // every page, so the waiting page's hidden copies request every page's pictures
         BuildMap(s);
         Emit(host, o_map);
+        PublishVillagerFocus(host, s);
         BuildBag(s);
         Emit(host, o_bag);
         BuildCritters(s);
         Emit(host, o_crit);
+        PublishCritSlide(host);
         BuildDiy(s);
         Emit(host, o_diy);
         BuildToday(s);
@@ -901,6 +980,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     case 1:
         BuildMap(s);
         Emit(host, o_map);
+        PublishVillagerFocus(host, s);
         break;
     case 2:
         BuildBag(s);
@@ -909,6 +989,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     case 3:
         BuildCritters(s);
         Emit(host, o_crit);
+        PublishCritSlide(host);
         break;
     case 4:
         BuildDiy(s);
@@ -979,6 +1060,7 @@ bool Publisher::Action(const char* action, int64_t a) {
                 bag_sel = -2; // owner 11:00 PM Nov 30: Pockets opens on its first item (-2 = pick at publish)
             if (v == 3) { // A4: kind and filter reset too, as the game's Critterpedia opens
                 crit_kind = 0;
+                crit_quiet = true; // the page fade is the only motion
                 crit_filter = 0;
                 crit_sel = 0;
                 ++crit_list;
@@ -1005,7 +1087,8 @@ bool Publisher::Action(const char* action, int64_t a) {
         return true;
     }
     if (n == "crit_filter") {
-        crit_filter = std::clamp(v, 0, 2);
+        // a tap on the filter that is on turns it off
+        crit_filter = v == crit_filter ? 0 : std::clamp(v, 0, 2);
         crit_sel = 0;
         ++crit_list;
         return true;

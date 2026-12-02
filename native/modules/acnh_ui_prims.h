@@ -41,4 +41,16 @@ Image PanelSea(Art& art, int w, int h);
 Image PanelBook(Art& art, int w, int h);
 Image PanelPaper(Art& art, int w, int h);
 
+// DIY page (acnh_ui_diy.cpp)
+/// A tile whose opposite edges meet: an eighth of it goes into the blend (w and h shrink by it).
+Image Seamless(const Image& tile);
+/// Shadow of a rounded rect, fading over `blur` px to both sides of its edge, composited on dst.
+void SoftShadow(Image& dst, double x, double y, double w, double h, double r, double blur, Rgba c);
+/// The docked recipe panel: cream card with its rim and shadow, 12 px of room on every side.
+Image DiyPanel(Art& art, double w, double h);
+/// A red tag around `text`, tilted 7 degrees.
+Image NewTag(const Image& text);
+/// The 4 px dark ring around the selected card (x, y, w, h: the card, `r` its corner).
+void SelRing(Image& out, double x, double y, double w, double h, double r);
+
 } // namespace acnh::ui

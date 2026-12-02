@@ -17,6 +17,10 @@ constexpr uint32_t ColItemMenu = 0x348d7b06;   // ItemParam "ItemMenu"
 constexpr uint32_t ColItemUi = 0x28297660;     // ItemParam "ItemUICategory"
 constexpr uint32_t ColPrice = 0x718b024d;      // ItemParam "Price s32" (net 400, cap 980)
 constexpr uint32_t ColRecipeType = 0xffe9b35b; // RecipeCraftParam "RecipeDataType" (u32 enum cell)
+constexpr uint32_t ColPersonality = 0x04f52f6a; // NmlNpcParam personality (u32 enum cell, CRC32 word)
+constexpr uint32_t ColHobby = 0x9eea1288;      // NmlNpcParam "Hobby" (u32 enum cell, CRC32 word)
+constexpr uint32_t ColStyle1 = 0x5ef86f1f;     // NmlNpcParam liked clothing style 1 (1..6)
+constexpr uint32_t ColStyle2 = 0x195815cf;     // NmlNpcParam liked clothing style 2 (1..6)
 
 uint32_t K(std::string_view name, std::string_view type) {
     return Bcsv::Key(name, type);
@@ -167,7 +171,38 @@ bool Catalog::LoadLocked() {
             v.label = t->Str(r, K("Label", "string8"));
             v.birth_month = static_cast<uint8_t>(t->U(r, K("BirthMonth", "u8")));
             v.birth_day = static_cast<uint8_t>(t->U(r, K("BirthMDay", "u8")));
+            static const uint32_t hobbies[] = {Crc32("Nature"), Crc32("Fitness"), Crc32("Play"),
+                                               Crc32("Music"),  Crc32("Education"),
+                                               Crc32("Fashion")};
+            const uint32_t hobby = t->U(r, ColHobby);
+            for (size_t i = 0; i < std::size(hobbies); ++i)
+                if (hobby == hobbies[i])
+                    v.hobby = static_cast<uint8_t>(i + 1);
+            const auto style = [&](uint32_t col) {
+                const uint32_t x = t->Has(col) ? t->U(r, col) : 0;
+                return static_cast<uint8_t>(x <= 6 ? x : 0);
+            };
+            static constexpr uint32_t kinds_of[] = {0x0cda2b3c, 0x6641bfda, 0xd825e1e1, 0x612d6c9e,
+                                                    0xa5cd9c84, 0xcf560862, 0x733c0a0d, 0x70706744};
+            if (t->Has(ColPersonality))
+                for (size_t i = 0; i < std::size(kinds_of); ++i)
+                    if (t->U(r, ColPersonality) == kinds_of[i])
+                        v.personality = static_cast<uint8_t>(i);
+            v.style1 = style(ColStyle1);
+            v.style2 = style(ColStyle2);
+            v.photo = static_cast<int16_t>(t->S(r, K("BromideItemID", "s16")));
+            v.poster = static_cast<int16_t>(t->S(r, K("PosterItemID", "s16")));
             villagers.push_back(std::move(v));
+        }
+    // optional: special NPC photos and posters (the talk card), never a reason to fail the load
+    if (const Bcsv* t = Table("SpNpcParam"))
+        for (size_t r = 0; r < t->Rows(); ++r) {
+            SpecialNpc n;
+            n.label = t->Str(r, K("Label", "string8"));
+            n.photo = static_cast<int16_t>(t->S(r, K("BromideItemID", "s16")));
+            n.poster = static_cast<int16_t>(t->S(r, K("PosterItemID", "s16")));
+            if (!n.label.empty())
+                special_npcs.push_back(std::move(n));
         }
     if (const Bcsv* t = recipe)
         for (size_t r = 0; r < t->Rows(); ++r) {
@@ -249,6 +284,15 @@ const Catalog::Villager* Catalog::FindVillager(std::string_view label) {
     for (const auto& v : Villagers())
         if (v.label == label)
             return &v;
+    return nullptr;
+}
+
+const Catalog::SpecialNpc* Catalog::FindSpecialNpc(std::string_view label) {
+    Villagers(); // loads the catalog (special_npcs fills with it)
+    std::scoped_lock lock{mutex};
+    for (const auto& n : special_npcs)
+        if (n.label == label)
+            return &n;
     return nullptr;
 }
 

@@ -14,8 +14,11 @@
 #include <cstring>
 #include <initializer_list>
 #include <limits>
+#include <map>
 #include <mutex>
 #include <string_view>
+#include <tuple>
+#include <vector>
 
 #include "acnh_bag.h"
 #include "acnh_config.h"
@@ -560,7 +563,8 @@ uint64_t Reader::FindCamera(const Guest& g, uint64_t actor) const {
 std::string Reader::FindTalkPartner(const Guest& g, uint64_t player, std::string* probe) const {
     // No pointer links the talking player and the NPC (LIVE t1/t2, Dec 1: player 0x800 bytes, its
     // components and one deref, the NPC's 0x800 bytes and every other actor were scanned). The
-    // partner is the nearest visible NpcActor: actors keep their world position at +0x160 (3
+    // partner is the visible NpcActor in a talk state (cReaction, see below), else the nearest
+    // visible NpcActor: actors keep a world position at +0x160 (3
     // floats; the player's matches the position record, LIVE t2) and an NpcActor its label inline
     // at +0x3f4 ("dod" Orville, "doc" Wilbur, "seo" a hidden one at the origin). Hidden NPCs
     // (state cInvisible) and ones past TalkReach are skipped, so a talk-state door prompt names
@@ -574,10 +578,24 @@ std::string Reader::FindTalkPartner(const Guest& g, uint64_t player, std::string
         !g.Get(mgr + 0x20, count) || !g.Get(mgr + 0x24, nodeoff) || count < 0 || count > 512 ||
         nodeoff < 0 || nodeoff > 0x1000)
         return {};
+    // +0x160 is where the actor was placed (scene load, a stall), not where it is now: outdoors the
+    // player's stayed at the arrival point while it walked to the plaza, and a walking villager's
+    // did not change for 15 s (LIVE r11, Dec 1). The player's live position is the position record.
+    if (live_ok)
+        pp[0] = live_xz[0], pp[2] = live_xz[1];
+    // A villager's live position: 3 floats at *(npc + 0x108) + 0x16c (LIVE npcpos, Dec 1: moves while it
+    // walks, holds while it waits, same for 3 villagers). +0x160 is the walk's goal; it is the fallback.
+    const auto live_pos = [&](uint64_t npc, float (&q)[3]) {
+        uint64_t p = 0;
+        if (g.Get(npc + 0x108, p) && IsHeapPtr(p) && g.Read(p + 0x16c, q, sizeof q) &&
+            q[0] > -1000.f && q[0] < 3000.f && q[2] > -1000.f && q[2] < 3000.f)
+            return true;
+        return g.Read(npc + 0x160, q, sizeof q);
+    };
     const uint64_t want_vt = PinData(g, PinActorListComp, 0, 1);
     std::vector<std::pair<float, std::string>> seen; // probe only
-    std::string best;
-    float best_d = TalkReach;
+    std::string best, talk;
+    float best_d = TalkReach, talk_d = 1e9f;
     for (int k = 0; k <= count && IsHeapPtr(node); ++k) {
         const uint64_t obj = node - nodeoff, comp = obj - 0x290;
         uint64_t vt = 0, back = 0, npc = 0, avt = 0, name_fn = 0, holder = 0, next = 0;
@@ -589,7 +607,7 @@ std::string Reader::FindTalkPartner(const Guest& g, uint64_t player, std::string
             g.InMain(avt, 0x18) && g.Get(avt + 0x10, name_fn) &&
             name_fn == roots.npc_actor_name && g.Get(npc + 0x70, holder) && IsHeapPtr(holder) &&
             StateOf(g, holder + 0x278, sm) && sm.name != "cInvisible" &&
-            g.Read(npc + 0x160, q, sizeof q) && g.Read(npc + 0x3f4, lab, 8)) {
+            live_pos(npc, q) && g.Read(npc + 0x3f4, lab, 8)) {
             const float dx = q[0] - pp[0], dz = q[2] - pp[2];
             const float d = std::sqrt(dx * dx + dz * dz);
             const size_t n = strnlen(lab, 8);
@@ -597,13 +615,29 @@ std::string Reader::FindTalkPartner(const Guest& g, uint64_t player, std::string
                                   return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
                                          (c >= '0' && c <= '9');
                               });
+            // an NPC in a talk state of its own is the partner at any distance (the nearest such
+            // if several): Mabel at her plaza stall and the villager Mira (rbt19) both go to
+            // cReaction for the whole talk (LIVE r11/r13, Dec 1), and a walking villager's old +0x160
+            // read was its walk goal, not its position (Mira read 203 while face to face). cConversationTalk, cGreetTalk and the like are the AI's talk states.
+            const bool talky = sm.name == "cReaction" || sm.name.find("Talk") != std::string::npos ||
+                               sm.name.find("Conversation") != std::string::npos;
+            if (word && talky && d < talk_d) {
+                talk_d = d;
+                talk.assign(lab, n);
+            }
             if (word && d < best_d) {
                 best_d = d;
                 best.assign(lab, n);
             }
+            if (probe && d < 120.f) {
+                char buf[96];
+                std::snprintf(buf, sizeof buf, "%s d=%.1f ok st=%s", word ? std::string(lab, n).c_str() : "?",
+                              d, sm.name.c_str());
+                seen.emplace_back(d, buf);
+            }
         }
         else if (probe && vt == want_vt && back == obj && IsHeapPtr(npc) &&
-                 g.Read(npc + 0x160, q, sizeof q)) {
+                 live_pos(npc, q)) {
             // the probe: an actor-list NPC entry that failed a check above (class, state, label)
             const float dx = q[0] - pp[0], dz = q[2] - pp[2];
             const float d = std::sqrt(dx * dx + dz * dz);
@@ -632,11 +666,298 @@ std::string Reader::FindTalkPartner(const Guest& g, uint64_t player, std::string
         probe->clear();
         for (size_t i = 0; i < seen.size() && i < 5; ++i)
             *probe += (i ? "; " : "") + seen[i].second;
-        if (!best.empty())
+        if (!talk.empty())
+            *probe = "talk " + talk + (probe->empty() ? "" : "; ") + *probe;
+        else if (!best.empty())
             *probe = "best " + best + " d=" + std::to_string(best_d) + (probe->empty() ? "" : "; ") + *probe;
     }
-    return best;
+    return talk.empty() ? best : talk;
 }
+
+void Reader::ReadVillagers(const Guest& g, LiveSnapshot& out) const {
+    // Same actor-list walk as FindTalkPartner. A villager's live position is 3 floats at
+    // *(npc + 0x108) + 0x16c (LIVE npcpos, Dec 1: follows a walking villager, holds while it waits,
+    // three villagers). +0x160 is the walk's goal, so there is no fallback: a missing or implausible
+    // pointer hides the villager. Read fresh every sample, never cached (the object is rebuilt with
+    // the scene).
+    out.villagers.clear();
+    uint64_t mgr = 0, node = 0;
+    int32_t count = 0, nodeoff = 0;
+    if (!roots.npc_actor_name || !roots.actor_list || !g.Get(roots.actor_list, mgr) ||
+        !IsHeapPtr(mgr) || !g.Get(mgr + 0x10, node) || !g.Get(mgr + 0x20, count) ||
+        !g.Get(mgr + 0x24, nodeoff) || count < 0 || count > 512 || nodeoff < 0 || nodeoff > 0x1000)
+        return;
+    const uint64_t want_vt = PinData(g, PinActorListComp, 0, 1);
+    out.villagers_ok = want_vt != 0;
+    for (int k = 0; k <= count && IsHeapPtr(node) && out.villagers.size() < 24; ++k) {
+        const uint64_t obj = node - nodeoff, comp = obj - 0x290;
+        uint64_t vt = 0, back = 0, npc = 0, avt = 0, name_fn = 0, holder = 0, next = 0, p = 0;
+        StateName sm;
+        float q[3] = {};
+        char lab[9] = {};
+        if (g.Get(comp, vt) && vt == want_vt && g.Get(comp + 0x278, back) && back == obj &&
+            g.Get(comp + 0x48, npc) && IsHeapPtr(npc) && g.Get(npc, avt) && g.InMain(avt, 0x18) &&
+            g.Get(avt + 0x10, name_fn) && name_fn == roots.npc_actor_name &&
+            g.Get(npc + 0x70, holder) && IsHeapPtr(holder) && StateOf(g, holder + 0x278, sm) &&
+            sm.name != "cInvisible" && g.Get(npc + 0x108, p) && IsHeapPtr(p) &&
+            g.Read(p + 0x16c, q, sizeof q) && q[0] > -1000.f && q[0] < 3000.f && q[2] > -1000.f &&
+            q[2] < 3000.f && g.Read(npc + 0x3f4, lab, 8)) {
+            const size_t n = strnlen(lab, 8);
+            const bool word = n >= 3 && n < 8 && std::all_of(lab, lab + n, [](char c) {
+                                  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                                         (c >= '0' && c <= '9');
+                              });
+            if (word) {
+                LiveSnapshot::Villager v;
+                std::memcpy(v.label, lab, n);
+                v.x = q[0], v.z = q[2];
+                out.villagers.push_back(v);
+            }
+        }
+        if (!g.Get(node, next)) {
+            out.villagers_ok = false; // the walk stopped early: the list is partial
+            break;
+        }
+        node = next;
+    }
+    if (out.villagers.size() >= 24)
+        out.villagers_ok = false;
+    // one log line when the visible set changes and every 5 s (not per sample), so a device round can see it
+    uint64_t sig = out.villagers.size() + 1;
+    for (const auto& v : out.villagers)
+        sig = sig * 1099511628211ull + std::hash<std::string_view>{}(v.label);
+    const uint64_t log_now = NowMs();
+    if ((sig != villager_sig || log_now - villager_log_ms >= 5000) && g.host.log) {
+        villager_sig = sig, villager_log_ms = log_now;
+        std::string l = "ACNH villagers: " + std::to_string(out.villagers.size()) + " of " +
+                        std::to_string(count) + " actors:";
+        for (const auto& v : out.villagers) {
+            char b[48];
+            std::snprintf(b, sizeof b, " %s(%.0f,%.0f)", v.label, v.x, v.z);
+            l += b;
+        }
+        g.host.log(g.host.userdata, EDEN_DSMOD_LOG_INFO, l.c_str());
+    }
+}
+
+#if EDEN_ACNH_DIAGNOSTICS
+namespace {
+// The class name a vtable's slot 2 returns when that slot is "adrp x0; add x0, x0; ret".
+std::string ClassName(const Guest& g, uint64_t vt) {
+    uint64_t fn = 0;
+    uint32_t w[3] = {};
+    if (!g.InMain(vt, 0x18) || !g.Get(vt + 0x10, fn) || !g.InMain(fn, 12) || !g.Read(fn, w, 12) ||
+        (w[0] & 0x9F00001F) != 0x90000000 || (w[1] & 0xFFC003FF) != 0x91000000 ||
+        w[2] != 0xd65f03c0)
+        return "?";
+    const int64_t imm = ((int64_t(((w[0] >> 5) & 0x7FFFF) << 2 | ((w[0] >> 29) & 3)) << 43) >> 43)
+                        << 12;
+    const uint64_t at = (fn & ~uint64_t{0xFFF}) + imm + ((w[1] >> 10) & 0xFFF);
+    char buf[48] = {};
+    if (!g.Read(at, buf, sizeof buf - 1))
+        return "?";
+    return std::string(buf, strnlen(buf, sizeof buf - 1));
+}
+
+std::string Printable(const char* p, size_t n) {
+    std::string s(p, strnlen(p, n));
+    for (char& c : s)
+        if (c < 0x21 || c > 0x7e)
+            c = '?';
+    return s;
+}
+
+// Every aligned qword in [lo, hi) equal to one of `want`, as (address, index into want).
+void ScanRange(const Guest& g, uint64_t lo, uint64_t hi, const std::vector<uint64_t>& want,
+               std::vector<std::pair<uint64_t, size_t>>& hits, size_t cap) {
+    constexpr size_t Chunk = 1 << 20, Sub = 1 << 14;
+    std::vector<uint64_t> buf(Chunk / 8);
+    const auto scan = [&](uint64_t at, size_t n) {
+        for (size_t i = 0; i < n / 8 && hits.size() < cap; ++i)
+            for (size_t k = 0; k < want.size(); ++k)
+                if (buf[i] == want[k])
+                    hits.emplace_back(at + i * 8, k);
+    };
+    for (uint64_t a = lo & ~uint64_t{7}; a < hi && hits.size() < cap; a += Chunk) {
+        const size_t n = static_cast<size_t>(std::min<uint64_t>(Chunk, hi - a)) & ~size_t{7};
+        if (g.Read(a, buf.data(), n)) {
+            scan(a, n);
+            continue;
+        }
+        for (uint64_t s = a; s < a + n && hits.size() < cap; s += Sub) {
+            const size_t m = static_cast<size_t>(std::min<uint64_t>(Sub, a + n - s));
+            if (g.Read(s, buf.data(), m))
+                scan(s, m);
+        }
+    }
+}
+} // namespace
+
+void Reader::TalkScan(const Guest& g, uint64_t player, const char* why) const {
+    // Diagnostics only (LIVE r10): who the player talks to when the actor list has no NpcActor
+    // near them (Mabel at her plaza stall, villagers outdoors). Logs "ACNH talkscan:" lines:
+    // (1) every actor-list entry's component and owner class, those within 200 in full;
+    // (2) every heap object whose vtable is NpcActor's or an Npc* class seen in (1): label +0x3f4,
+    //     distance, state; (3) for the nearest three of them, every heap / main qword pointing at
+    //     the object, with the nearest main vtable below that qword (the container's class).
+    if (!g.host.log)
+        return;
+    const auto log = [&](const std::string& s) {
+        g.host.log(g.host.userdata, EDEN_DSMOD_LOG_INFO, ("ACNH talkscan: " + s).c_str());
+    };
+    const auto t0 = std::chrono::steady_clock::now();
+    float pp[3] = {};
+    g.Read(player + 0x160, pp, sizeof pp);
+    const float placed[2] = {pp[0], pp[2]};
+    if (live_ok)
+        pp[0] = live_xz[0], pp[2] = live_xz[1];
+    const auto dist = [&](uint64_t obj) {
+        float q[3] = {};
+        if (!g.Read(obj + 0x160, q, sizeof q))
+            return -1.f;
+        const float dx = q[0] - pp[0], dz = q[2] - pp[2];
+        return std::sqrt(dx * dx + dz * dz);
+    };
+    const auto state = [&](uint64_t obj) {
+        uint64_t holder = 0;
+        StateName s;
+        return g.Get(obj + 0x70, holder) && IsHeapPtr(holder) && StateOf(g, holder + 0x278, s)
+                   ? s.name
+                   : std::string{"?"};
+    };
+    const auto label = [&](uint64_t obj) {
+        char l[9] = {};
+        g.Read(obj + 0x3f4, l, 8);
+        return Printable(l, 8);
+    };
+    const uint64_t b = main_base;
+    char line[256];
+    std::snprintf(line, sizeof line, "begin %s player 0x%llx pos %.1f %.1f %.1f (%s; placed %.1f %.1f) st %s",
+                  why, (unsigned long long)player, pp[0], pp[1], pp[2], live_ok ? "live" : "no live",
+                  placed[0], placed[1], state(player).c_str());
+    log(line);
+
+    // (1) the actor list, every entry
+    uint64_t mgr = 0, node = 0;
+    int32_t count = 0, nodeoff = 0;
+    std::map<std::string, int> classes;
+    std::vector<uint64_t> npc_vts;
+    const uint64_t npc_vt = b + 0x495d200 + g.DataDelta();
+    uint64_t chk = 0;
+    if (g.Get(npc_vt + 0x10, chk) && chk == roots.npc_actor_name)
+        npc_vts.push_back(npc_vt);
+    else
+        log("NpcActor vtable not at main+0x495d200");
+    std::string near;
+    if (roots.actor_list && g.Get(roots.actor_list, mgr) && IsHeapPtr(mgr) &&
+        g.Get(mgr + 0x10, node) && g.Get(mgr + 0x20, count) && g.Get(mgr + 0x24, nodeoff)) {
+        for (int k = 0; k <= count + 8 && IsHeapPtr(node); ++k) {
+            const uint64_t obj = node - nodeoff, comp = obj - 0x290;
+            uint64_t cvt = 0, actor = 0, avt = 0, next = 0;
+            g.Get(comp, cvt);
+            std::string cls = "-";
+            if (g.Get(comp + 0x48, actor) && IsHeapPtr(actor) && g.Get(actor, avt) &&
+                g.InMain(avt, 0x18)) {
+                cls = ClassName(g, avt);
+                if (cls.find("Npc") != std::string::npos &&
+                    std::find(npc_vts.begin(), npc_vts.end(), avt) == npc_vts.end() &&
+                    npc_vts.size() < 8)
+                    npc_vts.push_back(avt);
+                const float d = dist(actor);
+                if (d >= 0 && d < 200 && near.size() < 1500) {
+                    std::snprintf(line, sizeof line, "%s %s d=%.1f st=%s; ", cls.c_str(),
+                                  label(actor).c_str(), d, state(actor).c_str());
+                    near += line;
+                }
+            }
+            std::snprintf(line, sizeof line, "%s/c%llx", cls.c_str(),
+                          (unsigned long long)(g.InMain(cvt, 8) ? cvt - b : 0));
+            ++classes[line];
+            if (!g.Get(node, next))
+                break;
+            node = next;
+        }
+    }
+    std::string hist = "list n=" + std::to_string(count) + ":";
+    for (const auto& [k, v] : classes)
+        hist += " " + k + "x" + std::to_string(v);
+    for (size_t i = 0; i < hist.size(); i += 900)
+        log(hist.substr(i, 900));
+    log("near: " + (near.empty() ? std::string{"-"} : near));
+
+    // (2) every object with an Npc vtable
+    std::string vts = "npc vtables:";
+    for (const uint64_t v : npc_vts) {
+        std::snprintf(line, sizeof line, " %s@+0x%llx", ClassName(g, v).c_str(),
+                      (unsigned long long)(v - b));
+        vts += line;
+    }
+    log(vts);
+    std::vector<std::pair<uint64_t, size_t>> hits;
+    const uint64_t hlo = g.HeapBegin(), hhi = g.HeapEnd();
+    ScanRange(g, hlo, hhi, npc_vts, hits, 512);
+    std::vector<std::tuple<float, uint64_t, size_t>> objs;
+    for (const auto& [at, k] : hits) {
+        const float d = dist(at);
+        objs.emplace_back(d < 0 ? 1e9f : d, at, k);
+    }
+    std::sort(objs.begin(), objs.end());
+    std::snprintf(line, sizeof line, "npc objects %zu (heap 0x%llx..0x%llx)", objs.size(),
+                  (unsigned long long)hlo, (unsigned long long)hhi);
+    log(line);
+    std::string list;
+    for (size_t i = 0; i < objs.size() && i < 40; ++i) {
+        const auto& [d, at, k] = objs[i];
+        std::snprintf(line, sizeof line, "v%zu 0x%llx %s d=%.1f st=%s; ", k,
+                      (unsigned long long)at, label(at).c_str(), d, state(at).c_str());
+        list += line;
+        if (list.size() > 800) {
+            log(list);
+            list.clear();
+        }
+    }
+    if (!list.empty())
+        log(list);
+
+    // (3) who points at the nearest three
+    std::vector<uint64_t> targets;
+    for (size_t i = 0; i < objs.size() && targets.size() < 3; ++i)
+        if (std::get<0>(objs[i]) < 80.f)
+            targets.push_back(std::get<1>(objs[i]));
+    if (!targets.empty()) {
+        std::vector<std::pair<uint64_t, size_t>> refs;
+        ScanRange(g, b, b + main_size, targets, refs, 64);
+        ScanRange(g, hlo, hhi, targets, refs, 192);
+        std::string r;
+        for (const auto& [at, k] : refs) {
+            // the nearest qword below that is a main vtable (its slot 0 points into main)
+            std::string owner = "?";
+            for (uint64_t p = at & ~uint64_t{7}, n = 0; n < 0x800 / 8; ++n, p -= 8) {
+                uint64_t v = 0, f = 0;
+                if (g.Get(p, v) && g.InMain(v, 0x18) && g.Get(v, f) && g.InMain(f, 4)) {
+                    std::snprintf(line, sizeof line, "%s@+0x%llx+0x%llx", ClassName(g, v).c_str(),
+                                  (unsigned long long)(v - b), (unsigned long long)(at - p));
+                    owner = line;
+                    break;
+                }
+            }
+            std::snprintf(line, sizeof line, "t%zu <- %s0x%llx %s; ", k,
+                          g.InMain(at, 8) ? "main+" : "",
+                          (unsigned long long)(g.InMain(at, 8) ? at - b : at), owner.c_str());
+            r += line;
+            if (r.size() > 800) {
+                log("refs " + r);
+                r.clear();
+            }
+        }
+        log("refs " + (r.empty() ? std::string{"-"} : r));
+    }
+    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::steady_clock::now() - t0)
+                        .count();
+    log("end " + std::to_string(ms) + " ms");
+}
+#endif
 
 void Reader::ReadScene(const Guest& g, LiveSnapshot& out) {
     // NookPhone: device manager [g], sequence machine at +0x440 (pin reads +0x448 = its +8).
@@ -659,12 +980,35 @@ void Reader::ReadScene(const Guest& g, LiveSnapshot& out) {
             const uint64_t cam = FindCamera(g, actor);
             out.camera_ok = cam && StateOf(g, cam + 0x408, out.camera);
         }
+        live_ok = out.pos_ok, live_xz[0] = out.px, live_xz[1] = out.pz;
         if (actor && out.player_ok && out.player.name.find("Talk") != std::string::npos)
             out.talk_label = FindTalkPartner(g, actor);
 #if EDEN_ACNH_DIAGNOSTICS
         out.talk_probe.clear();
         if (actor)
             (void)FindTalkPartner(g, actor, &out.talk_probe);
+        // talk scan (LIVE r10): at the start of every talk, again 6 s into it, and once on the
+        // first free sample (a baseline away from any talk)
+        {
+            const bool talking = actor && out.player_ok &&
+                                 out.player.name.find("Talk") != std::string::npos;
+            const uint64_t now = NowMs();
+            if (talking && !scan_talking) {
+                scan_talking = true, scan_ms = now, scan_again = true;
+                TalkScan(g, actor, "talk start");
+            }
+            else if (talking && scan_again && now - scan_ms >= 6000) {
+                scan_again = false;
+                TalkScan(g, actor, "talk +6s");
+            }
+            else if (!talking) {
+                scan_talking = false;
+                if (!scan_baseline && actor && out.player_ok && out.player.name == "cWait") {
+                    scan_baseline = true;
+                    TalkScan(g, actor, "baseline");
+                }
+            }
+        }
 #endif
     }
     const auto is = [](const StateName& s, std::initializer_list<std::string_view> names) {
@@ -867,6 +1211,10 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
 
     if (need.scene)
         ReadScene(g, out);
+    out.villagers.clear();
+    out.villagers_ok = false;
+    if (need.villagers && out.stage_name == "MainField" && !(dead_domains & DPlayer))
+        ReadVillagers(g, out);
     if (need.pockets && need.scene)
         ReadPocketCursor(g, out);
     if (need.phone)

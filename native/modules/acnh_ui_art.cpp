@@ -152,12 +152,34 @@ bool PlayerFace(Art& art, const std::array<uint8_t, LookParts>& look, Image& out
         tex = draw::TintVtx(tex, black, white, vtx);
         if (alpha < 255)
             tex = draw::Fade(tex, std::clamp(alpha, 0.0f, 255.0f) / 255.0);
-        draw::Composite(canvas, tex, 0, 0);
+        if (mat.blend_op == 3 && mat.blend_dst == 1) {
+            // reverse subtract (P_Cheek_00): canvas - colour x src alpha. The cheek colours are
+            // (0,46,41) / (0,51,65), so skin minus them reads pink; painted normally they were
+            // the black blush (owner 12-01)
+            for (size_t p = 0; p + 3 < canvas.rgba.size() && p + 3 < tex.rgba.size(); p += 4) {
+                const int a = mat.blend_src == 4 ? tex.rgba[p + 3] : 255;
+                for (int c = 0; c < 3; ++c)
+                    canvas.rgba[p + c] = static_cast<uint8_t>(
+                        std::max(0, canvas.rgba[p + c] - tex.rgba[p + c] * a / 255));
+            }
+        } else {
+            draw::Composite(canvas, tex, 0, 0);
+        }
         face = face || part->second == -1;
     }
     if (!face)
         return false;
-    out = std::move(canvas);
+    // the pane is 150 x 128 with an empty margin, the villagers' Layout_NpcIcon 128 square, so in
+    // the same icon box the player's face drew smaller (owner 12-01, Residents column: 31 px vs
+    // 31-39 at half scale). Crop to the face and centre it in a square 8% larger than its long side.
+    const Image tight = draw::CropAlpha(canvas, 8);
+    if (tight.Empty()) {
+        out = std::move(canvas);
+        return true;
+    }
+    const int side = static_cast<int>(std::lround(std::max(tight.w, tight.h) * 1.08));
+    out = Image{side, side};
+    draw::Composite(out, tight, (side - tight.w) / 2, (side - tight.h) / 2);
     return true;
 }
 } // namespace
@@ -342,6 +364,15 @@ std::vector<std::string> Art::Keys() {
                                   "ui/crit/cell?w=141&h=120",
                                   "ui/crit/focus?w=149&h=128",
                                   "ui/crit/caption?w=300&h=80",
+                                  "ui/crit/rule?w=142&h=112",
+                                  "ui/crit/inv/0?s=72&a=62",
+                                  "ui/crit/sheet?w=1142&h=566",
+                                  "ui/crit/sel?w=142&h=112",
+                                  "ui/crit/pic/1/24?w=128&h=102",
+                                  "ui/crit/plate?w=300&cw=760&h=56",
+                                  "ui/crit/ring?w=91&h=44",
+                                  "ui/crit/hours?m=ffffff&w=1056&h=28",
+                                  "ui/crit/now?w=10&h=40",
                                   "ui/diy/cloud?w=1138&h=104",
                                   "ui/diy/card/6?w=120&made=1&fav=1&new=1&can=1",
                                   "ui/diy/canmake?d=96&both=1",
@@ -349,17 +380,17 @@ std::vector<std::string> Art::Keys() {
                                   "ui/diy/star?d=72&on=1",
                                   "ui/diy/star?d=72",
                                   "ui/diy/dotline?w=400",
-                                  "ui/today/clockcard?w=594&h=244",
+                                  "ui/today/clockcard?w=588&h=238",
                                   "ui/today/colon?s=18",
                                   "ui/today/weekpill?w=120&h=58",
                                   "ui/today/weather/6?s=110",
                                   "ui/today/weather/12?s=110",
-                                  "ui/today/wx/0?s=110",
-                                  "ui/today/wx/2?s=110",
-                                  "ui/today/wx/4?s=110",
-                                  "ui/today/wx/6?s=110",
+                                  "ui/today/wx/0?s=136&sky=1",
+                                  "ui/today/wx/2?s=136&sky=1",
+                                  "ui/today/wx/4?s=136&sky=1",
+                                  "ui/today/wx/6?s=136&sky=1",
                                   "ui/today/five?w=220",
-                                  "ui/today/passport?w=594&h=244&m=9&d=25",
+                                  "ui/today/passport?w=588&h=238&m=9&d=25",
                                   "ui/today/sign?m=9&d=25&s=38",
                                   "ui/today/photoframe?d=166",
                                   "ui/today/fruit/2286?s=38",
@@ -660,6 +691,38 @@ bool Art::Build(const ArtKey& key, Image& out) {
         } else
             out = (w == t.w && h == t.h) ? t : draw::Resize(t, w, h);
         return !out.Empty();
+    }
+    if (family == "ui" && p.size() == 3 && p[1] == "map" && p[2] == "ring")
+        return BuildMapRing(key, out);
+    if (family == "ui" && p.size() == 3 && p[1] == "map" && p[2] == "marker") {
+        // ?npc=<label> or ?player=<look hex> (the player's face as icon/player/<hex> builds it)
+        Image face;
+        if (const std::string npc = key.Str("npc"); !npc.empty()) {
+            face = ModelIcon("Layout_NpcIcon_" + npc);
+        } else if (const std::string pl = key.Str("player"); !pl.empty()) {
+            std::array<uint8_t, LookParts> look{};
+            if (ParseLook(pl, look))
+                PlayerFace(*this, look, face);
+        }
+        return BuildMapMarker(face, key, out);
+    }
+    if (family == "ui" && p.size() == 2 &&
+        (p[1] == "tboard" || p[1] == "tposter" || p[1] == "tpin" || p[1] == "tribbon" || p[1] == "tfact"))
+        return BuildTalkCard(*this, key, std::string{p[1]}, out);
+    if (family == "ui" && p.size() == 3 && p[1] == "map")
+        return BuildMapArt(key, std::string{p[2]}, out);
+    if (family == "ui" && p.size() == 3 && p[1] == "day")
+        return BuildDayArt(key, std::string{p[2]}, out);
+    if (family == "ui" && p.size() == 3 && p[1] == "pockets")
+        return BuildPocketsArt(key, std::string{p[2]}, out);
+    if (family == "ui" && p.size() == 3 && p[1] == "sheet")
+        return BuildSheetArt(key, std::string{p[2]}, out);
+    if (family == "ui" && p.size() == 2 && p[1] == "solid") {
+        // one white texel: the talk card's scrim stretches it over the canvas and tint_bind picks
+        // its colour and alpha (the rect type has no tint_bind)
+        out = Image(1, 1);
+        out.rgba.assign(4, 255);
+        return true;
     }
     if (family == "ui")
         return BuildUi(*this, key, out);

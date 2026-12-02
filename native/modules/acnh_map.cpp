@@ -857,7 +857,9 @@ MapView ZoomTileView(int z, int t) {
 
 // The acre grid under the island (the page's MapLineDot-style dashes, cream #f5f1d8 alpha 0xb0:
 // 2 canvas px wide, 8 px on / 8 px off at zoom 1, on the inner acre lines X 320..1120 / Z 320..960
-// from the box edge), scaled with the view, composited UNDER the island (sea pixels show it).
+// from the box edge), scaled with the view, composited UNDER the island (sea pixels show it). Rivers
+// and ponds are see-through as well, so it stops where the land behind the beaches begins: two tiles
+// outside the inner acres, where the sea never reaches.
 void ZoomGridUnder(Image& im, const MapView& v) {
     const float half = 1.f / kZoomPpu, period = 16.f / kZoomPpu, on = 8.f / kZoomPpu;
     constexpr float kR = 0xf5, kG = 0xf1, kB = 0xd8, kA = 0xb0 / 255.f;
@@ -881,6 +883,8 @@ void ZoomGridUnder(Image& im, const MapView& v) {
         for (int x = 0; x < im.w; ++x) {
             const float wx = v.x0 + (static_cast<float>(x) + 0.5f) / v.px_per_unit;
             if (wx < kZoomX0 || wx >= kZoomX0 + kZoomW)
+                continue;
+            if (wx >= 288.f && wx < 1152.f && wz >= 288.f && wz < 992.f)
                 continue;
             const bool g =
                 (on_line(wx, 320.f, 6) && dash(wz, kZoomZ0)) || (hline && dash(wx, kZoomX0));

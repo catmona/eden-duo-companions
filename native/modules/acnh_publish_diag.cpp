@@ -9,6 +9,9 @@
 
 #include "acnh_config.h"
 #include "acnh_publish.h"
+#include "acnh_ui_art.h"
+#include "acnh_tex.h"
+#include "acnh_romfs.h"
 #include "acnh_publish_detail.h"
 
 #include <cinttypes>
@@ -16,6 +19,10 @@
 #include <cstdio>
 #include <string>
 #include <vector>
+
+#if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
+#include <sys/system_properties.h>
+#endif
 
 namespace acnh {
 #if EDEN_ACNH_DIAGNOSTICS
@@ -54,6 +61,66 @@ bool Publisher::DiagAction(std::string_view action) {
     }
     return true;
 }
+
+#if EDEN_ACNH_DIAGNOSTICS
+namespace {
+/// `adb shell setprop debug.acnh.tex <Model archive>`: one line per texture in it, once per value;
+/// the largest one goes as raw RGBA into the app's external files directory (adb pull).
+void TexTrace(Romfs* romfs, std::string& last, std::string& log) {
+#ifdef __ANDROID__
+    char v[PROP_VALUE_MAX] = {};
+    __system_property_get("debug.acnh.tex", v);
+    if (last == v || !romfs)
+        return;
+    last = v;
+    if (last.empty())
+        return;
+    const auto arc = romfs->Model(last);
+    if (!arc) {
+        log += "tex: " + last + " missing\n";
+        return;
+    }
+    const std::vector<uint8_t>* from = nullptr;
+    TexInfo best;
+    for (const auto& [mn, bytes] : arc->members) {
+        const auto list = BntxList(bytes);
+        if (list.empty())
+            log += "tex: " + last + " " + mn + " no textures\n";
+        for (const TexInfo& t : list) {
+            char b[64];
+            std::snprintf(b, sizeof b, " %dx%d fmt %x\n", t.w, t.h, t.format);
+            log += "tex: " + last + " " + mn + " " + t.name + b;
+            if (t.w * t.h > best.w * best.h)
+                best = t, from = &bytes;
+        }
+    }
+    Image img;
+    if (!from || !BfresBntxDecode(*from, best.name, img) || img.Empty()) {
+        log += "tex: " + last + " not decoded\n";
+        return;
+    }
+    char pkg[256] = {};
+    if (std::FILE* f = std::fopen("/proc/self/cmdline", "rb")) {
+        if (std::fread(pkg, 1, sizeof pkg - 1, f) == 0)
+            pkg[0] = 0;
+        std::fclose(f);
+    }
+    pkg[std::string_view{pkg}.find_first_of(":") == std::string_view::npos
+            ? sizeof pkg - 1
+            : std::string_view{pkg}.find(':')] = 0;
+    const std::string path = "/sdcard/Android/data/" + std::string{pkg} + "/files/acnh-tex-" +
+                             std::to_string(img.w) + "x" + std::to_string(img.h) + ".rgba";
+    std::FILE* f = std::fopen(path.c_str(), "wb");
+    const bool ok = f && std::fwrite(img.rgba.data(), 1, img.rgba.size(), f) == img.rgba.size();
+    if (f)
+        std::fclose(f);
+    log += "tex: " + best.name + (ok ? " written " : " could not write ") + path + "\n";
+#else
+    (void)romfs, (void)last, (void)log;
+#endif
+}
+} // namespace
+#endif
 
 void Publisher::BuildDiag(const EdenDsmodHostApi& host, const live::LiveSnapshot& s,
                           int64_t sample_us) {
@@ -98,6 +165,28 @@ void Publisher::BuildDiag(const EdenDsmodHostApi& host, const live::LiveSnapshot
         for (const auto& x : l)
             line += " | " + x;
         host.log(host.userdata, EDEN_DSMOD_LOG_INFO, line.c_str());
+    }
+    if (!talk_trace.empty() && host.log) { // BuildScene's per-change talk lines (last sample)
+        for (size_t i = 0, j; i < talk_trace.size(); i = j + 1) {
+            j = talk_trace.find('\n', i);
+            if (j == std::string::npos)
+                j = talk_trace.size();
+            host.log(host.userdata, EDEN_DSMOD_LOG_INFO,
+                     ("ACNH talk: " + talk_trace.substr(i, j - i)).c_str());
+        }
+        talk_trace.clear();
+    }
+    TexTrace(services.romfs, tex_prop, card_trace);
+    card_trace += TakeTalkCardLog();
+    if (!card_trace.empty() && host.log) { // CardAnim's clock lines, picture builds, TexTrace's lines
+        for (size_t i = 0, j; i < card_trace.size(); i = j + 1) {
+            j = card_trace.find('\n', i);
+            if (j == std::string::npos)
+                j = card_trace.size();
+            host.log(host.userdata, EDEN_DSMOD_LOG_INFO,
+                     ("ACNH card: " + card_trace.substr(i, j - i)).c_str());
+        }
+        card_trace.clear();
     }
     l.push_back(Fmt("sample %" PRId64 " us  #%" PRIu64, sample_us, s.serial));
     if (!diag_on) { // the overlay's gate, every sample like every other published value

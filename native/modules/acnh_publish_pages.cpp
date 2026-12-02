@@ -234,7 +234,7 @@ void Publisher::BuildBag(const live::LiveSnapshot& s) {
         if (count > 0)
             ++used;
         o_bag.T(p + "icon", count > 0
-                                ? std::string{Key} + "icon/item/" + std::to_string(it.id) + "?s=70&trim=1"
+                                ? std::string{Key} + "icon/item/" + std::to_string(it.id) + "?s=96&trim=1"
                                 : "");
         // the pocket balloon: LayoutMsg/MainScreen 0101 ("{50:3}{item}": "Golden shovel"); a stack
         // shows the plural form (LIVE: 50 x iron fence = "Iron fencing"; LEAD: the tag's count
@@ -243,7 +243,7 @@ void Publisher::BuildBag(const live::LiveSnapshot& s) {
         names[i] = count > 0 ? GameCase(s, "LayoutMsg/MainScreen", "0101", nm) : "";
         o_bag.T(p + "name", names[i]);
         o_bag.T(p + "num", count >= 2
-                               ? std::string{Key} + "num/outline/" + std::to_string(count) + "?h=25"
+                               ? std::string{Key} + "num/outline/" + std::to_string(count) + "?h=33"
                                : "");
     }
     o_bag.I("bag.slots", slots);
@@ -330,6 +330,12 @@ void Publisher::BagRows(const live::LiveSnapshot& s, Catalog& cat) {
                  : bit(rec->uid) ? (de ? "Gelernt" : "Learned") : (de ? "Nicht gelernt" : "Not learned"));
     }
     o_bag.I("bag.d.n", nd);
+    // the selected stack's count for the card: the hand covers it in the grid
+    const int dc = bag_sel >= 0 ? StackCount(cat, s.pockets[bag_sel]) : 0;
+    o_bag.I("bag.d.count", dc);
+    o_bag.T("bag.d.num",
+            dc >= 2 ? std::string{Key} + "num/outline/" + std::to_string(dc) + "?h=33" : "");
+    o_bag.I("bag.de", de ? 1 : 0); // the ring's labels are pictures: they get the pages' language
     if (s.wallet >= 0)
         row("s", ns, "wallet", Num(s.wallet));
     if (s.bank >= 0)
@@ -365,7 +371,7 @@ void Publisher::BagRows(const live::LiveSnapshot& s, Catalog& cat) {
             CanCraft(r, have_p, have_s, storage))
             ++n;
     o_bag.I("bag.craft.n", n);
-    o_bag.T("bag.craft.txt", std::to_string(n) + (de ? " herstellbar" : " craftable now"));
+    o_bag.T("bag.craft.txt", std::to_string(n) + (de ? " bastelbar" : " craftable"));
 }
 
 // The game's "can craft" (BuildDiy notes): the pockets (+ storage when the app's storage flag is
@@ -382,6 +388,24 @@ bool Publisher::CanCraft(const Catalog::Recipe& r, std::unordered_map<uint16_t, 
 }
 
 // ---- critters page ---------------------------------------------------------------------------
+// 120 ms ease-out to 0, every tick and outside o_crit, whose facts stay as they are meanwhile. A
+// second tap starts it again for the newer list, so it always ends at 0.
+void Publisher::PublishCritSlide(const EdenDsmodHostApi& host) {
+    constexpr uint64_t SlideMs = 120;
+    int64_t x = 0;
+    if (crit_slide_ms) {
+        const uint64_t gone = live::NowMs() - crit_slide_ms;
+        if (gone < SlideMs) {
+            const double left = 1.0 - static_cast<double>(gone) / SlideMs;
+            x = std::lround(crit_slide_from * left * left * left);
+        } else {
+            crit_slide_ms = 0;
+        }
+    }
+    if (host.publish_i64)
+        host.publish_i64(host.userdata, "crit.slide", x);
+}
+
 void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     // the companion's Critterpedia keeps its own tab / filter / selection (owner 2026-10-02: it
@@ -395,6 +419,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     key = MixBytes(key, xs.collect_bits.data(), xs.collect_bits.size());
     key = MixBytes(key, s.donated.data(), s.donated.size() * 2);
     key = Mix(key, static_cast<uint64_t>(crit_sel + 1));
+    key = Mix(key, static_cast<uint64_t>(crit_list));
     key = Mix(key, (uint64_t(s.mo) << 8) | uint64_t(s.hemi + 1));
     key = Mix(key, s.order_ok);
     key = Mix(key, s.case_table != nullptr);
@@ -532,6 +557,18 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     o_crit.I("crit.caught", n_caught);
     o_crit.I("crit.donated", n_donated);
     o_crit.I("crit.n", static_cast<int64_t>(crit_rows.size()));
+    // the sheet is ruled to the end of its last row and never shorter than the five rows shown; an
+    // empty one has no lines and says why
+    o_crit.I("crit.cells",
+             crit_rows.empty()
+                 ? 0
+                 : std::max<int64_t>(40, (static_cast<int64_t>(crit_rows.size()) + 7) / 8 * 8));
+    const bool de = lang == static_cast<int>(Lang::EUde);
+    o_crit.T("crit.don.txt", std::to_string(n_donated) + (de ? " gespendet" : " donated"));
+    o_crit.T("crit.empty.txt", !crit_rows.empty() ? ""
+                               : crit_filter == 2 ? (de ? "Du hast alle gefangen!" : "You caught them all!")
+                               : de               ? "Diesen Monat gibt es nichts zu fangen"
+                                                  : "Nothing to catch this month");
     o_crit.I("crit.list", crit_list);
     char lab[8];
     std::snprintf(lab, sizeof lab, "%04d", 1001 + k);
@@ -543,8 +580,9 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
                           : caught.contains(c.item)                           ? 1
                                                                               : 0;
         o_crit.I(p + "state", state);
-        o_crit.T(p + "icon", std::string{Key} + "icon/crit/" + std::to_string(k) + "/" +
-                                 std::to_string(c.uid) + "?s=101");
+        o_crit.T(p + "icon", std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" +
+                                 std::to_string(c.uid) +
+                                 (state == 2 ? "?w=116&h=102" : "?w=128&h=102")); // room for the owl
     }
     // the Critterpedia always has a cursor: entry 0 by default (-1 only for an empty list)
     if (crit_sel < 0 || crit_sel >= static_cast<int>(crit_rows.size()))
@@ -556,6 +594,18 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
         crit_par_list = crit_list;
     }
     o_crit.I("crit.sel.par", crit_par);
+    const bool moves = !crit_quiet && crit_was_n && !crit_rows.empty();
+    if (k != crit_was_kind) {
+        crit_slide_from = k > crit_was_kind ? 284 : -284; // two cells
+        crit_slide_ms = moves ? live::NowMs() : 0;
+    } else if (crit_filter != crit_was_filter && moves) {
+        crit_flt_par ^= 1;
+    }
+    crit_was_kind = k;
+    crit_was_filter = crit_filter;
+    crit_was_n = crit_rows.size();
+    crit_quiet = false;
+    o_crit.I("crit.flt.par", crit_flt_par);
     // "Current Active Hours" of the selected entry, as its detail page draws them: this month's
     // appear-table slots (island hemisphere row) as hour pieces of a 0-24 bar. Slot -> hours = the
     // detail layout's own bar panes (romfs Layout/LBookDetail W_InsectBar_* / W_FishBar_* and their
@@ -568,7 +618,13 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
             hours = ActiveHours(*cat, k, all[crit_rows[crit_sel]].item, s.mo, s.hemi);
         for (int h = 0; h < 24; ++h)
             o_crit.I("crit.sel.hr." + std::to_string(h), (hours >> h) & 1);
+        // the mask goes as hex text: ArtKey reads numbers only up to 1 << 20, so a decimal mask with
+        // any hour from 20:00 on came out as 0 (an empty bar)
+        char mask[8];
+        std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(hours & 0xffffff));
+        o_crit.T("crit.sel.bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=1056&h=28");
         o_crit.I("crit.now.h", s.clock_ok ? s.h : -1);
+        o_crit.I("crit.now.mo", s.clock_ok ? s.mo : 0);
         // T2 (Critterpedia a1): the selected entry's months (any slot in that month, island
         // hemisphere) under the game's own short month names (MenuBookDetail 0201..0212)
         static const char* const MoEn[] = {"Jan.", "Feb.", "Mar.", "Apr.", "May", "June",
@@ -586,6 +642,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     if (crit_sel < 0) {
         o_crit.T("crit.sel.name", "");
         o_crit.I("crit.sel.name.w", 0);
+        o_crit.T("crit.sel.plate", "");
     } else {
         const auto& c = all[crit_rows[crit_sel]];
         // the caption plate: LEAD = the name window part's rule (Parts/PARTS_NameWindow 001
@@ -593,9 +650,14 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
         const std::string name =
             caught.contains(c.item)
                 ? GameCase(s, "LayoutMsg/Parts/PARTS_NameWindow", "001", cat->ItemName(l, c.item))
-                : std::string{}; // not caught: no "???" placeholder (no silhouette route), name left empty
+                : std::string{"???"};
         o_crit.T("crit.sel.name", name);
-        o_crit.I("crit.sel.name.w", widths.Measure(name));
+        const int name_w = widths.Measure(name);
+        o_crit.I("crit.sel.name.w", name_w);
+        // the plate hugs the name (text scale 6; the device font runs up to 6 % wider)
+        o_crit.T("crit.sel.plate", std::string{Key} + "ui/crit/plate?w=" +
+                                       std::to_string(std::clamp(name_w * 64 / 100 + 72, 180, 760)) +
+                                       "&cw=760&h=56");
     }
 }
 
@@ -753,22 +815,54 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             continue;
         diy_rows.push_back(i);
     }
-    o_diy.I("diy.known", static_cast<int64_t>(known.size()));
-    o_diy.I("diy.total", static_cast<int64_t>(recipes.size()));
+    // the header's count is the open category's: known recipes of all the game's
+    const auto cat_known = count(cdef);
+    const auto cat_total =
+        std::count_if(recipes.begin(), recipes.end(), [&](const auto& r) { return in_cat(cdef, r); });
+    o_diy.I("diy.known", static_cast<int64_t>(cat_known));
+    o_diy.I("diy.total", static_cast<int64_t>(cat_total));
+    o_diy.I("diy.known.w",
+            widths.Measure(std::to_string(cat_known) + "/" + std::to_string(cat_total)));
     o_diy.I("diy.n", static_cast<int64_t>(diy_rows.size()));
     o_diy.I("diy.list", diy_list);
     o_diy.I("diy.cat", diy_cat);
     o_diy.I("diy.cat.n", static_cast<int64_t>(diy_cats.size()));
     for (size_t c = 0; c < diy_cats.size(); ++c)
         o_diy.I("diy.cat." + std::to_string(c) + ".id", DiyCats[diy_cats[c]].icon);
+    // more than fit: the header shows 7 of them and moves on only when the open one is outside, never past the last
+    constexpr int StripMax = 7;
+    const int strip_end = std::max(0, static_cast<int>(diy_cats.size()) - StripMax);
+    if (diy_cat >= diy_strip + StripMax)
+        diy_strip = diy_cat;
+    else if (diy_cat < diy_strip)
+        diy_strip = diy_cat - (StripMax - 1);
+    diy_strip = std::clamp(diy_strip, 0, strip_end);
+    o_diy.I("diy.strip.first", diy_strip);
+    o_diy.I("diy.strip.prev", std::max(0, diy_strip - 1));
+    o_diy.I("diy.strip.next", std::min(diy_strip + StripMax, static_cast<int>(diy_cats.size()) - 1));
+    o_diy.I("diy.strip.sel", diy_cat - diy_strip);
+    for (int k = 0; k < StripMax; ++k) {
+        const int c = std::min(diy_strip + k, static_cast<int>(diy_cats.size()) - 1);
+        o_diy.I("diy.strip." + std::to_string(k) + ".c", c);
+        o_diy.I("diy.strip." + std::to_string(k) + ".id", DiyCats[diy_cats[c]].icon);
+    }
     // an empty list shows the app's own message (MenuRecipe 0901 favourites, 0902 craftable,
     // 0905 seasonal, 0904 any other category)
-    const char* empty = cdef.rule == DiyRule::Favorites ? "0901"
-                        : cdef.rule == DiyRule::Craftable || cdef.rule == DiyRule::CraftableBoth
+    // the category has recipes, the filter chip left none (0905 already says "can craft")
+    const bool chip = cat_known > 0 && cdef.rule != DiyRule::Seasonal;
+    const char* empty = cdef.rule == DiyRule::Favorites || (chip && diy_filter == 2) ? "0901"
+                        : cdef.rule == DiyRule::Craftable || cdef.rule == DiyRule::CraftableBoth ||
+                                (chip && diy_filter == 1)
                             ? "0902"
                         : cdef.rule == DiyRule::Seasonal ? "0905"
                                                          : "0904";
     o_diy.T("diy.empty.txt", diy_rows.empty() ? Msg("LayoutMsg/MenuRecipe", empty) : "");
+    o_diy.T("diy.empty.icon",
+            !diy_rows.empty() ? ""
+                              : std::string{Key} + "ui/diy/" +
+                                    (chip && diy_filter == 2   ? "star?d=132"
+                                     : chip && diy_filter == 1 ? "canmake?d=132"
+                                                               : "cat/" + std::to_string(cdef.icon) + "?s=132"));
     const std::string cname = Msg("String/STR_CategoryName", cdef.label);
     o_diy.T("diy.cat.sel.name", cname);
     o_diy.I("diy.cat.sel.w", widths.Measure(cname));
@@ -794,13 +888,16 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             card += "&pocket=1";
         else if (have_s.contains(r.item))
             card += "&stor=1";
-        if (bit(s.recipe_new, r.uid))
-            card += "&new=1";
+        if (bit(s.recipe_new, r.uid)) // the tag's word is drawn into the picture: name its language
+            card += "&new=1&l=" + std::to_string(lang);
         if (static_cast<int>(j) == diy_sel)
             card += "&sel=1";
         o_diy.T("diy." + std::to_string(j) + ".card", card);
     }
-    if (diy_sel < 0) {
+    // an empty list keeps the last recipe's details: the panel fades out with them, not as a blank card
+    if (diy_sel >= 0)
+        diy_shown = diy_rows[diy_sel];
+    if (diy_shown < 0) {
         o_diy.I("diy.sel.fav", 0);
         o_diy.I("diy.sel.favarg", -1);
         o_diy.I("diy.sel.n", 0);
@@ -820,13 +917,13 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             o_diy.I(p + "stor", 0);
         }
     } else {
-        const auto& r = recipes[diy_rows[diy_sel]];
+        const auto& r = recipes[diy_shown];
         const int n = static_cast<int>(r.materials.size());
         // the detail pane's star (r9): the recipe's RecipeFavoriteBit; a tap sends diy_fav with
         // uid * 2 + the wanted state (the bag writer re-reads the bit and writes one byte)
         const bool fav = bit(s.recipe_fav, r.uid);
         o_diy.I("diy.sel.fav", fav ? 1 : 0);
-        o_diy.I("diy.sel.favarg", static_cast<int64_t>(r.uid) * 2 + (fav ? 0 : 1));
+        o_diy.I("diy.sel.favarg", diy_sel < 0 ? -1 : static_cast<int64_t>(r.uid) * 2 + (fav ? 0 : 1));
         const auto* item = cat->FindItem(r.item);
         const auto units = [](int v) { return std::to_string(v / 2) + (v % 2 ? ".5" : ""); };
         const bool sized = item && item->width2 > 0 && item->height2 > 0;
@@ -840,7 +937,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         o_diy.I("diy.sel.cat", std::max(0, cat_of(r)));
         o_diy.I("diy.sel.craft", can(r, false) ? 1 : can(r, true) ? 2 : 0);
         o_diy.T("diy.sel.icon", std::string{Key} + "icon/itemart/" + std::to_string(r.item) +
-                                    (n <= 3 ? "?s=190" : "?s=120"));
+                                    "?s=150");
         o_diy.T("diy.sel.name",
                 GameCase(s, "LayoutMsg/MenuRecipe", "0201", cat->ItemName(l, r.item)));
         for (int j = n; j < 6; ++j) {
@@ -854,8 +951,10 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         for (int j = 0; j < n && j < 6; ++j) {
             const auto [m, need] = r.materials[j];
             const std::string p = "diy.sel.m" + std::to_string(j) + ".";
-            o_diy.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(m) + "?s=46");
-            o_diy.T(p + "name", GameCase(s, "LayoutMsg/MenuRecipe", "1201", cat->ItemName(l, m)));
+            o_diy.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(m) +
+                                (n <= 3 ? "?s=70" : "?s=56"));
+            // 0201, not the app's own 1201: capitalised like the panel's title
+            o_diy.T(p + "name", GameCase(s, "LayoutMsg/MenuRecipe", "0201", cat->ItemName(l, m)));
             o_diy.I(p + "have", have_p.contains(m) ? have_p[m] : 0);
             o_diy.I(p + "need", need);
             o_diy.I(p + "stor", storage && have_s.contains(m) ? have_s[m] : 0);

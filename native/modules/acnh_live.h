@@ -206,6 +206,17 @@ struct LiveSnapshot {
     /// The NPC the player is talking to, as its label ("dod" Orville, "cat07" a villager), read
     /// while the player's state is a talk (cDemoTalk); empty for none or unknown (FindTalkPartner).
     std::string talk_label;
+    /// Map page (need.villagers): each visible, non-hidden villager NpcActor on the island scene:
+    /// its label ("flg10") and live world position (x, z), read at *(npc + 0x108) + 0x16c
+    /// (ReadVillagers). Empty off the island or when the pointer is missing.
+    struct Villager {
+        char label[9] = {};
+        float x = 0, z = 0;
+    };
+    std::vector<Villager> villagers;
+    /// the actor list was read this sample (villagers is complete: a resident missing from it is
+    /// indoors, not unread)
+    bool villagers_ok = false;
     /// diagnostics build only: every NpcActor-list entry within 120 of the player, nearest first
     /// ("label d=.. fn=y|n st=state"), read whatever the player's state (FindTalkPartner probe)
     std::string talk_probe;
@@ -217,7 +228,7 @@ struct LiveSnapshot {
 struct Need {
     bool pockets = true, money = true, critters = false, recipes = false, today = false,
          island = true, residents = true, scene = true, profile = false, chest = false,
-         phone = false, kabu = false; ///< kabu: the turnip prices alone (T9d Pockets stats)
+         phone = false, kabu = false, villagers = false; ///< kabu: the turnip prices alone (T9d Pockets stats)
 };
 
 /// Guest memory over the host API (bounded, fail-closed reads).
@@ -299,6 +310,15 @@ private:
     uint64_t FindPlayerActor(const Guest& g, std::string& why) const;
     uint64_t FindCamera(const Guest& g, uint64_t actor) const;
     std::string FindTalkPartner(const Guest& g, uint64_t player, std::string* probe = nullptr) const;
+    /// Map page: every visible villager NpcActor's label and live position (LiveSnapshot::villagers)
+    void ReadVillagers(const Guest& g, LiveSnapshot& out) const;
+    mutable uint64_t villager_sig = 0, villager_log_ms = 0; ///< ReadVillagers: the visible set last logged
+    /// diagnostics build only: logs who the player may be talking to ("ACNH talkscan:" lines)
+    void TalkScan(const Guest& g, uint64_t player, const char* why) const;
+    bool scan_talking = false, scan_again = false, scan_baseline = false; ///< TalkScan triggers
+    uint64_t scan_ms = 0;
+    bool live_ok = false;      ///< this sample's position record read (ReadPosition)
+    float live_xz[2] = {};     ///< the player's live x, z from the position record
     void ReadIsland(const Guest& g, uint64_t main_dat, LiveSnapshot& out);
     void ReadPhone(const Guest& g, LiveSnapshot& out);
     void ReadVisitor(const Guest& g, LiveSnapshot& out) const;

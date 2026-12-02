@@ -60,4 +60,10 @@ inline int64_t DaysFromCivil(int y, int m, int d) { // days since 1970-01-01 (pr
     return era * 146097 + doe - 719468;
 }
 
+/// The game day: the clock date, hours 0-4 belonging to the day before (the -86400 s adjustment
+/// of TodayVisitor 0x27d6b0c / IsSeasonal 0x2524e04 / the event manager wrappers).
+inline int64_t GameDay(const live::LiveSnapshot& s) {
+    return DaysFromCivil(s.y, s.mo, s.d) - (s.h <= 4 ? 1 : 0);
+}
+
 } // namespace acnh::pub
