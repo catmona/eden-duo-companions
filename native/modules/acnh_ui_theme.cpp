@@ -66,6 +66,7 @@ constexpr Pair Surfaces[] = {
     {0xffe284, 0x6a5420, 0x33270a}, {0xecac2c, 0xc79a3a, 0xa37a22}, // ... today
     {0xd45b26, 0xaa491f, 0x903e1a}, {0xf5d35c, 0xf5d35c, 0xf5d35c}, // the chosen orange and yellow
     {0xeee2c0, 0x141d24, 0x0c0c0b}, {0xcdb688, 0x3f5462, 0x3c382c},                                 // dock
+    {0xb8a56c, 0x8a9fa8, 0x686868},                                 // stitched seam of a section box (3:1 on its ground)
 };
 
 struct Stop {

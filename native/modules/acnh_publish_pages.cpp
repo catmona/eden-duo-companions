@@ -269,7 +269,7 @@ void Publisher::BuildBag(const live::LiveSnapshot& s) {
     const int name_w = bag_sel >= 0 ? widths.Measure(names[bag_sel]) : 0; // at text_scale 10, shown at 5
     const int slot = std::max(bag_sel, 0), col = slot % 10;
     constexpr std::array hand_y{206, 186, 172, 163, 159, 159, 163, 172, 186, 206};
-    const int body = std::clamp((name_w / 2 + 40 + 7) / 8 * 8, 120, 324), middle = 152 + 104 * col;
+    const int body = std::clamp((name_w / 2 + 40 + 7 + 7) / 8 * 8, 120, 324), middle = 152 + 104 * col;
     const int left = std::clamp(middle - body / 2, 104, 1136 - body);
     o_bag.I("bag.sel.x", left + body / 2 - 170);
     o_bag.I("bag.sel.y", std::max(hand_y[col] - 160, 8) + slot / 10 * 106);
