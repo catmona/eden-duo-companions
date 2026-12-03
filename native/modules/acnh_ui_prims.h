@@ -5,10 +5,14 @@
 // acnh_ui_pages.cpp and acnh_ui_bg.cpp. Internal to the core lane.
 #pragma once
 
+#include <algorithm>
+#include <cmath>
 #include <string_view>
+#include <vector>
 
 #include "acnh_draw.h"
 #include "acnh_ui_art.h"
+#include "acnh_ui_theme.h"
 
 namespace acnh::ui {
 
@@ -41,16 +45,97 @@ Image PanelSea(Art& art, int w, int h);
 Image PanelBook(Art& art, int w, int h);
 Image PanelPaper(Art& art, int w, int h);
 
+/// The game's name plate (MsgWin#MsgWinNameBase^s: its end, the middle stretched, the end mirrored) as a
+/// white w x h mask; empty without the picture.
+inline Image NamePlateMask(Art& art, int w, int h) {
+    const Image t = art.Tex("MsgWin", "MsgWinNameBase^s");
+    if (t.Empty() || w < 1 || h < 1)
+        return {};
+    const Image ink = draw::CropAlpha(t);
+    const Image end = draw::Resize(ink, ink.w * h / ink.h, h);
+    Image mask(w, h);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            uint8_t* o = mask.At(x, y);
+            o[0] = o[1] = o[2] = 255;
+            o[3] = end.At(std::min({x, w - 1 - x, end.w - 1}), y)[3];
+        }
+    return mask;
+}
+
+/// The name plate in `c` (the look's own colour), (w+16) x (h+16) with the plate at 8,8 over one soft
+/// shadow (6b5426, 70 of 255, 3 px down, 2 px soft; none on AMOLED); exactly w x h without the shadow.
+inline Image NamePlate(Art& art, int w, int h, Rgba c, bool shadow) {
+    Image mask = NamePlateMask(art, w, h);
+    if (mask.Empty()) { // a capsule without the game's picture
+        mask = Image(w, h);
+        const double r = h / 2.0;
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                const double dx = std::max({r - (x + .5), (x + .5) - (w - r), 0.0}), dy = (y + .5) - r;
+                uint8_t* o = mask.At(x, y);
+                o[0] = o[1] = o[2] = 255;
+                o[3] = static_cast<uint8_t>(std::lround(255 * std::clamp(r + .5 - std::hypot(dx, dy), 0.0, 1.0)));
+            }
+    }
+    const bool soft = theme::Mode() != 2; // AMOLED: the same size, no shadow
+    const theme::Scope raw{0};
+    if (!shadow)
+        return draw::MaskTint(mask, c);
+    Image out(w + 16, h + 16);
+    if (!soft) {
+        draw::Paste(out, draw::MaskTint(mask, c), 8, 8);
+        return out;
+    }
+    std::vector<int> a(out.w * out.h, 0), b(a.size());
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+            a[(y + 11) * out.w + x + 8] = mask.At(x, y)[3];
+    for (int pass = 0; pass < 6; ++pass) { // three box blurs each way, about 2 px soft
+        const bool across = pass % 2 == 0;
+        for (int y = 0; y < out.h; ++y)
+            for (int x = 0; x < out.w; ++x) {
+                int s = 0;
+                for (int i = -1; i <= 1; ++i) {
+                    const int u = across ? x + i : x, v = across ? y : y + i;
+                    if (u >= 0 && v >= 0 && u < out.w && v < out.h)
+                        s += a[v * out.w + u];
+                }
+                b[y * out.w + x] = s / 3;
+            }
+        a.swap(b);
+    }
+    for (int y = 0; y < out.h; ++y)
+        for (int x = 0; x < out.w; ++x) {
+            uint8_t* o = out.At(x, y);
+            o[0] = 0x6b, o[1] = 0x54, o[2] = 0x26, o[3] = static_cast<uint8_t>(a[y * out.w + x] * 70 / 255);
+        }
+    draw::Composite(out, draw::MaskTint(mask, c), 8, 8);
+    return out;
+}
+
+// Paper (acnh_ui_paper.cpp)
+/// The game's paper grain (LBookDetail#TexPaper^r) over what is drawn; nothing when it is missing.
+void PaperGrain(Art& art, Image& out);
+/// The game's own button stripe, tone on tone, for every key with stripe=1 (the pictures under a tap).
+void ButtonStripe(Art& art, Image& out);
+/// The Critterpedia's dashed ring for a critter not caught yet, `s` px.
+Image NotCaught(Art& art, int s);
+/// ui/paper/<card | band | dots | panel | balloon>.
+bool BuildPaper(Art& art, const ArtKey& key, std::string_view n, Image& out);
+
 // DIY page (acnh_ui_diy.cpp)
 /// A tile whose opposite edges meet: an eighth of it goes into the blend (w and h shrink by it).
 Image Seamless(const Image& tile);
 /// Shadow of a rounded rect, fading over `blur` px to both sides of its edge, composited on dst.
-void SoftShadow(Image& dst, double x, double y, double w, double h, double r, double blur, Rgba c);
+void SoftShadow(Art& art, Image& dst, double x, double y, double w, double h, double r, double blur, Rgba c);
+/// The one soft card shadow colour (6b5426 at 29%), clear on AMOLED.
+Rgba CardShadowInk();
 /// The docked recipe panel: cream card with its rim and shadow, 12 px of room on every side.
 Image DiyPanel(Art& art, double w, double h);
-/// A red tag around `text`, tilted 7 degrees.
-Image NewTag(const Image& text);
+/// The workbench's "New" flag around `text`, tilted 7 degrees.
+Image NewTag(Art& art, const Image& text);
 /// The 4 px dark ring around the selected card (x, y, w, h: the card, `r` its corner).
-void SelRing(Image& out, double x, double y, double w, double h, double r);
+void SelRing(Art& art, Image& out, double x, double y, double w, double h, double r);
 
 } // namespace acnh::ui

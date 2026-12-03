@@ -25,9 +25,13 @@ struct Place {
     double x, y, w, h;
 };
 
-/// Where the picture itself is drawn inside its w x h place; a painting leaves room for its frame.
+/// The white photo frame round every picture (ui/coll/pic): its width outside the picture.
+inline constexpr double Frame = 15;
+
+/// Where the picture itself is drawn inside its w x h place: room for the frame and its shadow.
 inline Place FitIn(const Artwork& a, int w, int h) {
-    const double m = a.statue ? 0 : 10;
+    const double m = Frame + 6;
+    (void)a.statue;
     const double k = std::min((w - 2 * m) / a.w, (h - 2 * m) / a.h);
     const double pw = std::round(a.w * k), ph = std::round(a.h * k);
     return {std::round((w - pw) / 2), std::round((h - ph) / 2), pw, ph};
@@ -37,7 +41,7 @@ class ArtPage {
 public:
     static constexpr int N = static_cast<int>(Artworks.size());
     static constexpr int Cols = 9, CellW = 129, CellH = 88;
-    static constexpr int PicW = 242, PicH = 302, OneW = 510, RingBox = 80, Steps = 12, Badge = 56;
+    static constexpr int PicW = 264, PicH = 302, OneW = 528, RingBox = 80, Steps = 12, Badge = 62;
 
     std::vector<std::pair<std::string, int64_t>> ints;
     std::vector<std::pair<std::string, std::string>> texts;
@@ -197,14 +201,14 @@ private:
             const std::string s = side ? "r" : "g";
             const int place = two ? PicW : OneW;
             const Place b = FitIn(a, place, PicH);
-            const double edge = a.statue ? 0 : 10;
             i64("art." + s + ".badge", two || !side ? 1000 * Spring(gone, two ? start + 200 : 260, 300) : 0);
-            i64("art." + s + ".bx", std::min(b.x + b.w + edge - 34, place - 40.0));
+            // inside the top right corner of the frame, as a sticker
+            i64("art." + s + ".bx", b.x + b.w - 28 - Badge / 2.0);
             // at the top right, or below when a spot of either picture is there
             bool low = false;
             for (const Spot& p : {a.spot[0], a.spot[1], a.spot_fake[0], a.spot_fake[1]})
                 low |= two && p.r > 0 && p.x > 0.6 && p.y < 0.3;
-            i64("art." + s + ".by", low ? std::min(b.y + b.h + edge - 40, PicH - 40.0) : std::max(b.y - edge - 8, -8.0));
+            i64("art." + s + ".by", low ? b.y + b.h - 25 - Badge / 2.0 : b.y + 22 - Badge / 2.0);
             for (int n = 0; n < 2; ++n) {
                 const Spot& p = (side ? a.spot_fake : a.spot)[n];
                 const std::string r = "art." + s + std::to_string(n) + ".";

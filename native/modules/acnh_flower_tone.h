@@ -12,7 +12,7 @@
 
 namespace acnh::flowers {
 
-/// `fade`: the island does not have it, pale and nearly grey. On the night themes the greys move together and up, so a
+/// `fade`: the island does not have it, pale and nearly grey (on the night themes 75 % opaque: 4.2:1 on black, was 42 %, 2.6:1). On the night themes the greys move together and up, so a
 /// black flower is as faint as a white one; and a flower in colour gets a thin light rim, the same for every colour.
 inline void Tone(uint8_t* px, int w, int h, bool fade, bool night) {
     if (fade) {
@@ -22,7 +22,7 @@ inline void Tone(uint8_t* px, int w, int h, bool fade, bool night) {
                 const double v = p[i] * 0.25 + grey * 0.75;
                 p[i] = static_cast<uint8_t>(std::lround(night ? 150 + v * 0.3 : v));
             }
-            p[3] = static_cast<uint8_t>(p[3] * (night ? 0.42 : 0.3));
+            p[3] = static_cast<uint8_t>(p[3] * (night ? 0.75 : 0.3));
         }
         return;
     }

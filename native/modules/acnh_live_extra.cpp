@@ -240,6 +240,14 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
                                ? v
                                : -1;
         }
+        for (size_t i = 0; i < out.place.size(); ++i) {
+            uint16_t v = 0;
+            const int uid = land_place[i];
+            out.place[i] = s.save_ok && s.main_dat && uid >= 0 && uid < 640 &&
+                                   g.Get(s.main_dat + 0x22ED00 + static_cast<uint64_t>(uid) * 2, v)
+                               ? v
+                               : -1;
+        }
         // villager memory: 10 x 0x13230 from main.dat 0x120, 8 records of 0x5F0 from +4 = the player
         // it is about (PlayerId, as personal 0xC248), then one byte per EventFlagsNpcMemoryParam id
         constexpr size_t IdSize = 0x38;

@@ -110,6 +110,9 @@ struct ExtraSnapshot {
     int recipes = -1;
     /// DIY recipes this player knows (the bits the DIY page reads)
     int learned = -1;
+    /// Land.EventFlag: the Roost is open, Kapp'n sails, Katrina has moved in, the tailor is built
+    enum Place { Roost, Pier, Katrina, Tailor, PlaceCount };
+    std::array<int, PlaceCount> place = {-1, -1, -1, -1};
 };
 
 class ExtraReader {
@@ -134,6 +137,7 @@ public:
         land_market_c2 = -1;             ///< land OfficeConstruction1 / MarketConstruction2
     int land_museum_c[3] = {-1, -1, -1}; ///< land MuseumConstruction1/2/3
     std::array<int, ExtraSnapshot::DailyCount> flag_daily = {-1, -1, -1, -1, -1, -1, -1};
+    std::array<int, ExtraSnapshot::PlaceCount> land_place = {-1, -1, -1, -1};
 
 private:
     bool Resolve(const Guest& g);

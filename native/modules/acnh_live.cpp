@@ -1228,7 +1228,8 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
         ReadScene(g, out);
     out.villagers.clear();
     out.villagers_ok = false;
-    if (need.villagers && out.stage_name == "MainField" && !(dead_domains & DPlayer))
+    if (((need.villagers && out.stage_name == "MainField") || out.stage_name == "Title") &&
+        !(dead_domains & DPlayer))
         ReadVillagers(g, out);
     if (need.pockets && need.scene)
         ReadPocketCursor(g, out);

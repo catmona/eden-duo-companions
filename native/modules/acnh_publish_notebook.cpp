@@ -66,6 +66,7 @@ bool Publisher::NoteAction(std::string_view n, int64_t v) {
         if (page != 5)
             return false;
         note_open = true, note_closed = false;
+        cal_view.closed = false; // the page comes from one door only
         ++ui_nav;
         note_page.Open(note, ms);
         return true;
@@ -94,13 +95,13 @@ void Publisher::BuildNotebook(const EdenDsmodHostApi& host) {
         note_page.SetLang(note_lang);
         note_page.SetWords(OwnWords[WNew].by[l], OwnWords[WFull].by[l]);
     }
-    if (note_open && note.Ready() && note.Open() < 0) // the kept words came in after the page was opened
+    if (note_open && note.Ready() && note.Count() > 0 && note.Open() < 0) // the kept words came in after the page was opened
         note_page.Open(note, ms);
-    if (!note_page.Facts(note, ms))
-        return;
-    o_note.ints = note_page.ints;
-    o_note.texts = note_page.texts;
-    Emit(host, o_note);
+    if (note_page.Facts(note, ms)) {
+        o_note.ints = note_page.ints;
+        o_note.texts = note_page.texts;
+    }
+    Emit(host, o_note); // every tick: the runtime forgets all values between two
 }
 
 } // namespace acnh

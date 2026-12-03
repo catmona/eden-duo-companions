@@ -21,6 +21,7 @@
 
 #include "acnh_catalog.h"
 #include "acnh_font.h"
+#include "acnh_game_icons.h"
 #include "acnh_lyt.h"
 #include "acnh_romfs.h"
 #include "acnh_tex.h"
@@ -59,8 +60,20 @@ Image Capsule(Art& art, double w, double h, Rgba colour) {
 Image Disc(Art& art, double d, Rgba colour) {
     const int n = static_cast<int>(std::nearbyint(d));
     colour = theme::Fill(colour);
+    const int mode = theme::Mode();
     const theme::Scope raw{0};
-    return draw::MaskTint(draw::Resize(art.Tex("LPocketBtn", "Maru128_00^s"), n, n), colour);
+    const Image disc = draw::Resize(art.Tex("LPocketBtn", "Maru128_00^s"), n, n);
+    // a big disc (100 px: the tool row, the tool ring) that turns as dark as the page (the tool row's buttons) gets a light ring, the
+    // palette's lightest ramp stop: 3 px, 4.2:1 on the dark page, 5.4:1 on AMOLED black
+    if (mode && n >= 96 && colour.a >= 200 && colour.r + colour.g + colour.b < 200) {
+        const Rgba ring = mode == 2 ? Rgba{0x8a, 0x81, 0x64, colour.a} : Rgba{0x7a, 0x8f, 0x98, colour.a};
+        Image out = draw::MaskTint(disc, ring);
+        const int in = std::max(n - 6, 4);
+        draw::PasteC(out, draw::MaskTint(draw::Resize(art.Tex("LPocketBtn", "Maru128_00^s"), in, in), colour),
+                     out.w / 2.0, out.h / 2.0);
+        return out;
+    }
+    return draw::MaskTint(disc, colour);
 }
 
 Image Chevron(Art& art, Rgba colour, double h, bool right) {
@@ -120,17 +133,21 @@ Image PanelSea(Art& art, int w, int h) {
     return sea;
 }
 
-// page_critters: W_BaseMatrix_00 = MenuBook#BookBg^w paper in a rounded card.
+// page_critters: a rounded card in the colour of MenuBook#BookBg^w; that picture's stains read as dirt on a whole page.
 Image PanelBook(Art& art, int w, int h) {
-    return draw::Masked(draw::Resize(art.Tex("MenuBook", "BookBg^w"), w, h),
-                        Card(art, w, h, C("ffffff"), 46));
+    Image out = Card(art, w, h, C("f1ebc7"), 46);
+    PaperGrain(art, out);
+    return out;
 }
 
 // page_diy: MenuRecipe P_Tex_00 = TexPaper^r (#eaeef1 -> #ffffff) tiled, rounded card.
 Image PanelPaper(Art& art, int w, int h) {
     const Image paper = draw::Tint(draw::Tile(w, h, Seamless(art.Tex("MenuRecipe", "TexPaper^r"))),
                                    C("eaeef1ff"), C("ffffffff"));
-    return draw::Masked(paper, Card(art, w, h, C("ffffff"), 46));
+    // Top corners r46, bottom r34 (pg-diy: the tray is cut above the recipe card).
+    Image mask = Card(art, w, h, C("ffffff"), 46);
+    draw::Paste(mask, draw::Crop(Card(art, w, h, C("ffffff"), 34), 0, h / 2, w, h), 0, h / 2);
+    return draw::Masked(paper, mask);
 }
 
 } // namespace ui
@@ -365,13 +382,13 @@ bool RecipeCard(Art& art, const ArtKey& key, uint16_t uid, Image& out) {
     const double ox = 8, oy = 8;
     out = Image{static_cast<int>(w) + 16, static_cast<int>(h) + 20};
     // W_Frame_00 #f2e6c7 (WorkBenchCardCornerR12^s) on one soft shadow
-    ui::SoftShadow(out, ox, oy + 4, w, h, 14 * k, 7, C("41322370"));
+    ui::SoftShadow(art, out, ox, oy + 4, w, h, 14 * k, 4, ui::CardShadowInk());
     const int cr = std::max(2, R(14 * k));
     if (key.Flag("sel"))
-        ui::SelRing(out, ox, oy, w, h, cr);
+        ui::SelRing(art, out, ox, oy, w, h, cr);
     draw::Paste(out,
                 draw::Win(draw::Resize(art.Tex("LRecipeBtn", "WorkBenchCardCornerR12^s"), cr, cr),
-                          w, h, C(key.Flag("sel") ? "fff6b2" : "f2e6c7")),
+                          w, h, C(key.Flag("sel") ? "fdf6ba" : "f2e6c7")), // sel per pg-diy
                 ox, oy);
     const double fw = 200 * k, fh = 304 * k, fx = ox + 10 * k, fy = oy + 10 * k;
     Image face;
@@ -476,7 +493,7 @@ bool RecipeCard(Art& art, const ArtKey& key, uint16_t uid, Image& out) {
                                        "LayoutMsg/MenuRecipe", "0401");
         if (t.empty())
             t = "New!";
-        draw::Paste(out, ui::NewTag(TextImg(art, t, 42 * k, C("fffbe8"))), 0, 0);
+        draw::Paste(out, ui::NewTag(art, TextImg(art, t, 42 * k, C("fffbe8"))), 0, 0);
     }
     return true;
 }
@@ -660,14 +677,14 @@ bool PassportCard(Art& art, const ArtKey& key, Image& out) {
         pcol = C(night == 2 ? "9fb7a6" : "a9c9b8");
     out = Blank(pw, ph + 6);
     if (!night)
-        draw::FillRoundRect(out, 0, 6, pw, ph + 6, 30, C("2e2b1c50"));
+        draw::Paste(out, ui::Card(art, pw, ph, C("2e2b1c50"), 30), 0, 6);
     // a plain rounded plate: the game's card has bracket corners, which at this size read as boxes
     // that stick out of it (owner Dec 1), so they go
     Image base = Blank(pw, ph);
     if (night)
         NotchedPlate(base, R(pw), R(ph), C(night == 2 ? "000000" : "2d463f"), C(night == 2 ? "3b5a4b" : "4f7467"));
     else
-        draw::FillRoundRect(base, 0, 0, pw, ph, 30, C("f8f8d1"));
+        base = ui::Card(art, pw, ph, C("f8f8d1"), 30);
     draw::Paste(out, base, 0, 0);
     const Image pat =
         draw::Tint(draw::Tile(R(pw), R(ph),
@@ -685,8 +702,8 @@ bool PassportCard(Art& art, const ArtKey& key, Image& out) {
         for (const int side : {-1, 1}) {
             const double x0 = pw / 2 + side * (tw / 2 + 16);
             const theme::Scope raw{0}; // pc is the theme's own already
-            draw::FillRoundRect(out, std::min(x0, x0 + side * 150), 27,
-                                std::max(x0, x0 + side * 150), 33, 3, pc);
+            const Image end = draw::CropAlpha(art.Tex("LProfileBtn", "ProfileLine^s"), 128);
+            draw::Paste(out, draw::MaskTint(draw::Pill(end, 150, 6), pc), std::min(x0, x0 + side * 150), 27);
         }
     }
     return true;
@@ -806,6 +823,8 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
                    key.Num("r", 44));
         return true;
     }
+    if (g == "paper")
+        return ui::BuildPaper(art, key, n, out);
     if (g == "capsule") {
         out = Capsule(art, key.Num("w", 200), key.Num("h", 52), key.Col("c", C("f5f7e0")));
         return true;
@@ -835,11 +854,60 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         out = Gear(art, key.Num("d", 96), key.Flag("pressed"));
         return true;
     }
-    if (g == "close") { // ParkExt U+E14C on a #c8bd94 disc
-        const double d = key.Num("d", 70);
-        out = Disc(art, d, key.Col("c", C("c8bd94")));
-        draw::PasteC(out, draw::Fit(Glyph(art, 0xE14C, 60, C("ffffff")), d * 34 / 70, d * 34 / 70),
-                     d / 2, d / 2);
+    if (g == "close") { // one look everywhere: ui/pockets/close (cream disc, cross, shadow) at d, striped
+        const int d = std::clamp(key.Int("d", 70), 24, 256);
+        ArtKey big;
+        ArtKey::Parse("ui/pockets/close?d=" + std::to_string(d * 84 / 70), big);
+        Image disc;
+        if (!gameicons::Build(gameicons::From(art), big, "pockets", "close", disc))
+            return false;
+        out = draw::Resize(disc, d, d);
+        if (!key.params.contains("stripe")) // stripe=1 lets the art builder lay it on instead
+            ui::ButtonStripe(art, out);
+        return true;
+    }
+    if (g == "nameplate") { // the game's name plate in c: (w+16) x (h+16) with its shadow, w x h with sh=0
+        const int w = std::clamp(key.Int("w", 300), 8, 1240), h = std::clamp(key.Int("h", 76), 8, 400);
+        out = ui::NamePlate(art, w, h, theme::Fill(key.Col("c", C("2f7a5e"))), key.Int("sh", 1) != 0);
+        return true;
+    }
+    if (g == "seam") { // the talk card's stitched seam 16 px inside a w x h sheet with corner r, nothing else
+        // ui/seam/band?tall=H: the same w x H seam cut into a thin atlas (w and h are the atlas size):
+        // rows 0..B top band, B..2B bottom band, then the left and right runs turned 90 deg, 8 rows each
+        const bool band = n == "band";
+        const int w = std::clamp(key.Int("w", 600), 48, 1240);
+        const int h = std::clamp(key.Int(band ? "tall" : "h", 400), 48, 1080);
+        const double r = std::max(key.Num("r", 36) - 16, 12.0);
+        Image full(w, h);
+        {
+            const theme::Scope light{0}; // drawn in the light colour, then mapped like the talk card's board
+            if (!gameicons::Stitch(gameicons::From(art), full, 16, 16, w - 16, h - 16, r, 4, 18, 12,
+                                   key.Col("c", C("98bfa5"))))
+                return false;
+        }
+        if (theme::Mode())
+            theme::MapSurface(full, false);
+        if (!band) {
+            out = std::move(full);
+            return true;
+        }
+        const int b = static_cast<int>(std::ceil(r)) + 8, len = h - 24 - 2 * b;
+        if (len < 1)
+            return false;
+        out = Image(std::max(w, len), 2 * b + 17); // one clear row last, so no src_rect ends at 1.0
+        const auto put = [&](int ax, int ay, int fx, int fy) {
+            std::memcpy(out.At(ax, ay), full.At(fx, fy), 4);
+        };
+        for (int y = 0; y < b; ++y)
+            for (int x = 0; x < w; ++x) {
+                put(x, y, x, 12 + y);
+                put(x, b + y, x, h - 12 - b + y);
+            }
+        for (int j = 0; j < 8; ++j)
+            for (int i = 0; i < len; ++i) {
+                put(i, 2 * b + j, 19 - j, 12 + b + i);
+                put(i, 2 * b + 8 + j, w - 13 - j, 12 + b + i);
+            }
         return true;
     }
     if (g == "check") { // selected swatch: BtnOpt_Root#IconCatCheck_64^s cream on a #f38500 disc,
@@ -913,9 +981,18 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             out = ui::PanelSea(art, w, h);
         else if (n == "critters")
             out = ui::PanelBook(art, w, h);
-        else if (n == "diy")
+        else if (n == "diy") {
             out = ui::PanelPaper(art, w, h);
-        else
+            // below=N: N px under the tray for its own soft shadow, 3 px down.
+            if (const int below = key.Int("below", 0); below > 0) {
+                Image o{w, h + below};
+                // a Surface is built in light then mapped: no shadow when the key is AMOLED
+                if (key.Int("th", 0) != 2)
+                    ui::SoftShadow(art, o, 0, 3, w, h, 34, 2, ui::CardShadowInk());
+                draw::Paste(o, out, 0, 0);
+                out = o;
+            }
+        } else
             return false;
         return true;
     }
@@ -968,7 +1045,9 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             return true;
         }
         if (n == "empty") { // P_BaseInvBlue_00 #d9c095 dot
-            out = Disc(art, key.Num("d", 34), C("d9c095a0"));
+            // dark looks: the dot in the palette's lightest ramp stop (Paper() would sink it into the page)
+            out = Disc(art, key.Num("d", 34),
+                       C(theme::Mode() == 2 ? "8a8164c7" : theme::Mode() == 1 ? "7a8f98c7" : "d9c095a0"));
             return true;
         }
         if (n ==
@@ -1169,12 +1248,12 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             return true;
         }
         if (n ==
-            "cat") { // LRecipeCategory#IconCat*^s #413223, selected #e55000 (pairing to names LEAD)
+            "cat") { // LRecipeCategory#IconCat*^s #413223, selected ink #32261a (pairing to names LEAD)
             const int k = num(3, -1);
             if (k < 0 || k >= static_cast<int>(std::size(RecipeCatIcons)))
                 return false;
             out = draw::Fit(draw::MaskTint(art.Tex("LRecipeCategory", RecipeCatIcons[k]),
-                                           C(key.Flag("on") ? "e55000" : "413223")),
+                                           key.Flag("on") ? C("32261a") : C("413223")),
                             key.Num("s", 62), key.Num("s", 62));
             return !out.Empty();
         }
@@ -1504,12 +1583,16 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             // pad=N: the balloon (7 px inside its picture) ends N px beside the text, whatever the
             // language, centred in the w x h picture
             const double pad = key.Num("pad", 0), side = pad > 0 ? pad + 7 : h * 0.35;
-            Image ti = TextImg(art, txt, key.Num("px", h * 0.5), key.Col("tc", C("fff5ab")));
+            Image ti = TextImg(art, txt, key.Num("px", h * 0.5), key.Col("tc", C(t == "clear" ? "fffbe9" : "fff5ab")));
             if (ti.w > w - 2 * side)
                 ti = draw::Fit(ti, w - 2 * side, ti.h);
             const double bw = pad > 0 ? ti.w + 2 * side : w;
-            Image base = draw::MaskFill(draw::Pill(art.Tex("MsgWin", "MsgWinNameBase^s"), bw, h),
-                                        key.Col("c", C("45b6a6")));
+            // "Tool Ring" the green name plate; "Clear" a striped brown capsule (it is a button; the one brown
+            // c87a1e, its stripe gives c0751d / d07f1f as on pg-dial)
+            Image base = t == "clear" ? Capsule(art, bw, h, key.Col("c", C("c87a1e")))
+                                      : ui::NamePlate(art, R(bw), R(h), theme::Fill(key.Col("c", C("2f7a5e"))), false);
+            if (t == "clear")
+                ui::ButtonStripe(art, base);
             draw::PasteC(base, ti, base.w / 2.0, base.h / 2.0);
             if (pad > 0) {
                 out = Image(R(w), R(h));
@@ -1616,7 +1699,16 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
     // ---------------- WAITING / WRONG VERSION
     if (g == "wait" && n == "loadicon") { // MenuMapFull P_LoadIcon_01 (b #130f0a w #e7dfbf) +
                                           // P_LoadIcon_00 (#ff3708)
-        // ?w= scales the whole 300 x 200 composition (default 300; h follows)
+        // ?w= scales the whole 300 x 200 composition (default 300; h follows); ?part= map or pin: one
+        // of the two alone, cropped, ?c= its colour (the start screen, where the pin hops)
+        if (const std::string part = key.Str("part", ""); !part.empty()) {
+            const bool pin = part == "pin";
+            const int w = std::clamp(key.Int("w", pin ? 120 : 240), 16, 600);
+            out = draw::Resize(draw::Tint(art.Tex("MenuMapFull", pin ? "MapLoadIcon00^t" : "MapLoadIcon01^t"),
+                                          C("00000000"), key.Col("c", C(pin ? "ff3708" : "c4ac78"))),
+                               w, static_cast<int>(std::lround(w * (pin ? 107.0 / 150 : 105.0 / 300))));
+            return !out.Empty();
+        }
         const double k = std::clamp(key.Num("w", 300), 30.0, 1200.0) / 300.0;
         const auto px = [k](double v) { return static_cast<int>(std::lround(v * k)); };
         out = Blank(px(300), px(200));

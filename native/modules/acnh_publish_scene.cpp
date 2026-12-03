@@ -50,24 +50,24 @@ constexpr CardRole CardRoles[] = {
      "8 - 22 Uhr"},
     {"rco", 3, "Resident Services", "Bürgerservice", 5, "Home loans and island plans",
      "Hauskredite und Inselpläne", 0, "", ""},
-    {"sza", 3, "Resident Services", "Bürgerservice", 5, "Island rating and tune",
+    {"sza", 3, "Resident Services", "Bürgerservice", 24, "Island rating and tune",
      "Inselbewertung und Inselmelodie", 0, "", ""},
-    {"doc", 3, "Airport", "Flughafen", 4, "Flights and mail", "Flüge und Post", 0, "", ""},
-    {"hgh", 2, "Able Sisters", "Schneiderei", 2, "Clothes and accessories",
+    {"doc", 3, "Airport", "Flughafen", 22, "Flights and mail", "Flüge und Post", 0, "", ""},
+    {"hgh", 2, "Able Sisters", "Schneiderei", 17, "Clothes and accessories",
      "Kleidung und Accessoires", 3, "9 AM - 9 PM", "9 - 21 Uhr"},
-    {"hgs", 2, "Able Sisters", "Schneiderei", 2, "Custom designs", "Eigene Designs", 0, "", ""},
-    {"hgc", 2, "Able Sisters", "Schneiderei", 2, "Fashion challenges", "Mode-Aufgaben", 0, "", ""},
-    {"pge", 2, "The Roost", "Café", 4, "Coffee in the museum", "Kaffee im Museum", 0, "", ""},
-    {"tkkA", 3, "Concert", "Konzert", 4, "Plays in the plaza", "Spielt auf dem Platz", 3,
+    {"hgs", 2, "Able Sisters", "Schneiderei", 19, "Custom designs", "Eigene Designs", 0, "", ""},
+    {"hgc", 2, "Able Sisters", "Schneiderei", 9, "Fashion challenges", "Mode-Aufgaben", 0, "", ""},
+    {"pge", 2, "The Roost", "Café", 23, "Coffee in the museum", "Kaffee im Museum", 0, "", ""},
+    {"tkkA", 3, "Concert", "Konzert", 15, "Plays in the plaza", "Spielt auf dem Platz", 3,
      "Saturdays from 6 PM", "Samstags ab 18 Uhr"},
-    {"kpp", 3, "Boat tours", "Bootstouren", 4, "Trips to mystery islands", "Fahrten zu Geheiminseln",
+    {"kpp", 3, "Boat tours", "Bootstouren", 24, "Trips to mystery islands", "Fahrten zu Geheiminseln",
      0, "", ""},
-    {"tap", 3, "Dreams", "Träume", 6, "Dream islands while you sleep", "Trauminseln im Schlaf", 0,
+    {"tap", 3, "Dreams", "Träume", 26, "Dream islands while you sleep", "Trauminseln im Schlaf", 0,
      "", ""},
-    {"spn", 3, "Photopia", "Fotopia", 4, "Photo shoots on his island",
+    {"spn", 3, "Photopia", "Fotopia", 25, "Photo shoots on his island",
      "Fotoshootings auf seiner Insel", 0, "", ""},
-    {"alp", 2, "Remakes", "Umgestalten", 2, "Customizes furniture", "Gestaltet Möbel um", 0, "", ""},
-    {"alw", 2, "Remakes", "Umgestalten", 2, "Customizes furniture", "Gestaltet Möbel um", 0, "", ""},
+    {"alp", 2, "Remakes", "Umgestalten", 20, "Customizes furniture", "Gestaltet Möbel um", 0, "", ""},
+    {"alw", 2, "Remakes", "Umgestalten", 20, "Customizes furniture", "Gestaltet Möbel um", 0, "", ""},
 };
 // Label colours per kind (the pictures' palette is in acnh_ui_tcard.cpp): accent, ribbon text.
 constexpr uint32_t CardRib[] = {0, 0xFFFBE8, 0x5C4928, 0x5C4928, 0xFFFBE8};
@@ -103,7 +103,7 @@ constexpr CardPiece CardPieces[] = {
 };
 static_assert(std::size(CardPieces) == PcCount && PcCount == Publisher::CardPieceCount);
 constexpr int CardX = 620, CardY = 482; // the card's centre on the screen
-constexpr int CardAlphaSteps = 64, CardOutMs = 160;
+constexpr int CardAlphaSteps = 64, CardOutMs = motion::CardOutMs;
 constexpr float CardOutScale = 0.92f;
 constexpr int CardInMs = [] { // the last piece's delay + dur
     int ms = 0;
@@ -112,13 +112,11 @@ constexpr int CardInMs = [] { // the last piece's delay + dur
     return ms;
 }();
 static_assert(CardInMs == 560);
-float BackOut(float p, float s) {
-    const float q = p - 1;
-    return 1 + (s + 1) * q * q * q + s * q * q;
+float BackOut(float p, float s) { // acnh_motion.h: the one easing family
+    return static_cast<float>(motion::BackOut(p, s));
 }
 float EaseOut(float p) {
-    const float q = 1 - p;
-    return 1 - q * q * q;
+    return static_cast<float>(motion::EaseOut(p));
 }
 } // namespace
 
@@ -146,13 +144,17 @@ void Publisher::BuildScene(const live::LiveSnapshot& s, bool ready, Out& o) {
     uint64_t key = pub::MixStr(pub::MixStr(static_cast<uint64_t>(talk.phase) + 1, s.player.name), talk.who);
     key = pub::MixStr(pub::MixStr(key, s.talk_label), s.talk_near);
     key = pub::Mix(key, (talk.rises << 8) | (talk.dismissed << 4) | (s.free << 3) | (s.loading << 2) | (s.phone_open << 1) | (tc_on != 0));
+    const int pk = static_cast<int>(std::count_if(s.pockets.begin(), s.pockets.end(), [](const auto& i) { return !i.Empty(); }));
+    if (talk.who == "owl") // when a donation shows in the save: the list, the pockets, what is left to give
+        key = pub::Mix(key, (s.donated.size() << 16) | (pk << 8) | mus_give.size());
     if (key != talk_trace_key) {
         talk_trace_key = key;
         char b[420];
-        std::snprintf(b, sizeof b, "%llu ps=%s talk=%d who=%s host=%d free=%d load=%d phone=%d bag=%d cam=%s lab=%s near=%s rises=%u to_rise=%u dis=%d tc=%d npcs=",
+        std::snprintf(b, sizeof b, "%llu ps=%s talk=%d who=%s host=%d free=%d load=%d phone=%d bag=%d cam=%s lab=%s near=%s rises=%u to_rise=%u dis=%d tc=%d don=%d pk=%d give=%d npcs=",
                       (unsigned long long)(now % 1000000), s.player.name.c_str(), static_cast<int>(talk.phase), talk.who.c_str(),
                       talk.by_host, s.free, s.loading, s.phone_open, s.bag_open, s.camera.name.c_str(), s.talk_label.c_str(),
-                      s.talk_near.c_str(), static_cast<unsigned>(talk.rises), static_cast<unsigned>(talk.to_rise), talk.dismissed, tc_on);
+                      s.talk_near.c_str(), static_cast<unsigned>(talk.rises), static_cast<unsigned>(talk.to_rise), talk.dismissed, tc_on,
+                      s.donated_ok ? static_cast<int>(s.donated.size()) : -1, s.pockets_ok ? pk : -1, static_cast<int>(mus_give.size()));
         talk_trace += b + s.talk_probe.substr(0, 220) + "\n";
     }
 #endif
@@ -292,7 +294,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 rows.push_back(r);
                 if (!mus_known) {
                 } else if (mus_give.empty()) {
-                    text_row(2, L("Nothing new in your pockets", "Nichts Neues in den Taschen"));
+                    text_row(18, L("Nothing new in your pockets", "Nichts Neues in den Taschen"));
                 } else {
                     r.type = 5;
                     r.a = L("In your pockets", "In deinen Taschen");
@@ -450,10 +452,8 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             const int bw = 26 + aw + 20 + ColW + 40, bh = ah + 52;
             const int ax = CardX - bw / 2 + 26, ay = CardY - (bh + 8) / 2 + 26;
             const int px = ax + 22, py = ay + 30 + (ah - ph - 112) / 2, colx = ax + aw + 20;
-            // the ribbon with its tails: 96 % of the art area; a long name takes from the tails
-            const int span = (aw * 96 + 50) / 100;
-            const int tail = std::clamp((span - (widths.Measure(name) * 7 + 9) / 10 - 56) / 2, 14, 54);
-            const int band = span - 2 * tail;
+            // the name plate fits the name, inside 96 % of the art area
+            const int plate = std::clamp((widths.Measure(name) * 7 + 9) / 10 + 108, 220, std::max(220, std::min(508, aw * 96 / 100)));
 
             Out& t = tc_out;
             t.Clear();
@@ -464,7 +464,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             t.T("tc.board", pre + "tboard" + k_ + num("&w=", bw) + num("&h=", bh) + num("&aw=", aw) + (who == "owl" ? "&m=1" : ""));
             t.T("tc.poster", pre + "tposter" + k_ + num("&w=", pw) + num("&h=", ph) + "&who=" + who);
             t.T("tc.pin", pre + "tpin" + k_);
-            t.T("tc.ribbon", pre + "tribbon" + k_ + num("&w=", band) + num("&t=", tail));
+            t.T("tc.ribbon", pre + "tribbon" + k_ + num("&w=", plate));
             tc_base = {};
             tc_base[PcBoard] = {CardX - 550, CardY - 404}; // the board's fixed 1100 x 808 canvas
             tc_base[PcPoster] = {px, py};
@@ -532,7 +532,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                         own_txt[0] = num("+", more), own_x[0] = colx + 402, own_y = y + 86, own_piece = piece;
                     label(f + ".a", r.a, CardInk, piece, colx + 20, y + 18, 6);
                 } else if (r.type == 6) {
-                    static const char* const menu[] = {"Rose7", "MoneyBag010", "Pear", "Present"};
+                    static const char* const menu[] = {"Axe", "MoneyBag010", "Pear", "Present"};
                     src += std::string{"&m="} + menu[k];
                     const auto word = [&](const char* part) {
                         for (const auto& w : fortune::Words)
@@ -552,10 +552,12 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     for (int w = 0; w < 5; ++w) {
                         const int all = static_cast<int>(wings[w].items.size()), got = wing_shown[w], plus = got - wing_from[w];
                         panel += num("&p", w) + num("=", all ? got * 100 / all : 0) + num("&u", w) + "=";
-                        if (w < 3)
-                            panel += services.catalog->Critters(w).empty() ? "" : std::to_string(services.catalog->Critters(w).front().uid);
-                        else
-                            panel += std::to_string(all ? wings[w].items.front() : 0);
+                        if (w < 3) {
+                            const auto& crit = services.catalog->Critters(w);
+                            const auto c = std::find_if(crit.begin(), crit.end(), [&](const auto& e) { return all && e.item == wings[w].items.front(); });
+                            panel += c == crit.end() ? "" : std::to_string(c->uid);
+                        } else
+                            panel += all ? std::to_string(wings[w].items.front()) : "";
                         wn[w] = {L(en[w], dt[w]), CardInk, piece, colx + 92, y + 22 + 80 * w};
                         wv[w] = {!mus_known ? std::string{} : (plus > 0 ? num("+", plus) + "   " : std::string{}) + std::to_string(got) + " / " + std::to_string(all),
                                  CardAccText[kind], piece, colx + 452, y + 22 + 80 * w};

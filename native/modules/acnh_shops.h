@@ -19,7 +19,7 @@ inline constexpr Ordinance kOrdinance = Ordinance::None;
 struct Hours {
     int open, close; ///< hours from midnight of the game day, 5..29
 };
-/// Nook's Cranny, Able Sisters, Kicks, Saharah, Cyrus and Reese, Leif, Tortimer, Redd (until 1 AM: Nookipedia, Harv's Island)
+/// Nook's Cranny, Able Sisters, Kicks, Saharah, Cyrus & Reese, Leif, Tortimer, Redd (until 1 AM: Nookipedia, Harv's Island)
 inline constexpr std::array<Hours, 8> kHours{
     {{8, 22}, {9, 21}, {5, 24}, {5, 24}, {5, 24}, {5, 23}, {5, 23}, {5, 25}}};
 

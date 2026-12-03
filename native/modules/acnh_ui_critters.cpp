@@ -22,6 +22,7 @@
 #include "acnh_shape.h"
 #include "acnh_types.h"
 #include "acnh_ui_art.h"
+#include "acnh_ui_prims.h"
 
 #include <algorithm>
 #include <cmath>
@@ -139,12 +140,19 @@ bool BuildCritterArt(Art& art, const ArtKey& key, const std::string& piece, Imag
     };
     const int w = key.Int("w", 142), h = key.Int("h", 112);
     if (piece == "pic") {
-        if (!Pic(art, num(3), num(4), w, h, key.Int("icon", 131), out))
+        const int shade = key.Int("shade", 0);
+        const double in = shade == 2 ? .62 : 1; // room for the ring
+        if (!Pic(art, num(3), num(4), std::lround(w * in), std::lround(h * in), key.Int("icon", 131), out))
             return false;
-        if (const int shade = key.Int("shade", 0); shade)
+        if (shade)
             Shade(out, theme::Mode()  ? Rgba{159, 178, 186, static_cast<uint8_t>(shade == 1 ? 120 : 190)}
                        : shade == 1 ? Rgba{112, 106, 88, 88}
                                     : Rgba{107, 107, 107, 158});
+        if (shade == 2) { // the book's dashed ring round the shadow
+            Image ring = ui::NotCaught(art, std::min(w, h));
+            draw::PasteC(ring, out, ring.w / 2.0, ring.h / 2.0);
+            out = std::move(ring);
+        }
         return true;
     }
     if (piece == "card") {

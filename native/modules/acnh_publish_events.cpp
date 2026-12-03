@@ -29,21 +29,7 @@ namespace {
 // K.K. plays 6 PM to midnight (owner: show 6 PM, not KkDay's 20:00 internal start)
 constexpr int kk_start_h = 18;
 
-struct Ymd {
-    int y, m, d;
-};
-Ymd CivilFromDays(int64_t z) { // days since 1970-01-01 -> date (H. Hinnant)
-    z += 719468;
-    const int64_t era = (z >= 0 ? z : z - 146096) / 146097;
-    const unsigned doe = static_cast<unsigned>(z - era * 146097);
-    const unsigned yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    const int64_t y = static_cast<int64_t>(yoe) + era * 400;
-    const unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    const unsigned mp = (5 * doy + 2) / 153;
-    const unsigned d = doy - (153 * mp + 2) / 5 + 1;
-    const unsigned m = mp < 10 ? mp + 3 : mp - 9;
-    return {static_cast<int>(y + (m <= 2)), static_cast<int>(m), static_cast<int>(d)};
-}
+// Ymd and CivilFromDays: acnh_publish_detail.h (one home for the game date)
 int WeekdayOf(int64_t day) { // 0 = Sunday (1970-01-01 was a Thursday)
     return static_cast<int>(((day % 7) + 11) % 7);
 }
@@ -361,9 +347,10 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         case 5: lab = npc("tkkA"); ic = face("tkkA", 48); break;
         case 6:
             lab = !de ? season_en[season] : season == 4 ? "Erntedank" : season_de[season];
-            ic = std::string{Key} + "ui/diy/star?d=48&on=1";
+            ic = season == 5 ? std::string{Key} + "icon/menu/PlaneTicket?s=48" // the pictures the calendar uses
+                             : face(season == 1 ? "rei" : season == 2 ? "rco" : season == 3 ? "pkn" : "tuk", 48);
             break;
-        case 7: lab = L("Museum", "Museum"); ic = std::string{Key} + "ui/icon/owl?s=48"; break;
+        case 7: lab = L("Museum", "Museum"); ic = face("owl", 48); break;
         case 10: lab = kat.empty() ? "Katrina" : npc(kat); ic = kat.empty() ? std::string{} : face(kat, 48); break;
         case 8: lab = L("Airport", "Flughafen"); ic = face("dod", 48); break;
         case 9:
@@ -383,18 +370,23 @@ void Publisher::UpdateMuseum(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     if (!cat)
         return;
-    if (wings[0].items.empty())
+    if (wings[0].items.empty()) {
+        LoadBook();
         for (int k = 0; k < 5; ++k) {
             auto& items = wings[k].items;
+            if (k < 3 && !cat->Critters(k).empty())
+                items = book_items[k];
             if (k < 3) {
-                for (const auto& c : cat->Critters(k))
-                    items.push_back(static_cast<uint16_t>(c.item));
+                if (items.empty())
+                    for (const auto& c : cat->Critters(k))
+                        items.push_back(static_cast<uint16_t>(c.item));
                 continue;
             }
             for (const auto& it : cat->Items())
                 if (k == 3 ? it.kind == Crc32("Fossil") : it.kind == Crc32("Picture") || it.kind == Crc32("Sculpture"))
                     items.push_back(static_cast<uint16_t>(it.id));
         }
+    }
     if (s.stage_name == "Title") { // the next save has its own museum
         mus_known = false;
         mus_key = 0;
@@ -452,12 +444,12 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
         kick = ev.tourney == 1 ? L("Fishing Tourney", "Angelturnier") : L("Bug-Off", "Insektenturnier");
         if (ev.tour_state == 2) {
             add(7, L("The tourney is over", "Das Turnier ist vorbei"));
-            add(2, L("Trade your points for prizes", "Tausch Punkte gegen Preise"));
+            add(21, L("Trade your points for prizes", "Tausch Punkte gegen Preise"));
             add(4, L("In the plaza until 8 PM", "Bis 20 Uhr auf dem Platz"));
         } else {
             add(3, L("Today until 6 PM", "Heute bis 18 Uhr"));
             if (ev.tourney == 1)
-                add(7, L("1 a fish, +2 for 3 or more", "1 je Fisch, +2 ab 3 Fischen"));
+                add(28, L("1 a fish, +2 for 3 or more", "1 je Fisch, +2 ab 3 Fischen"));
             add(11, L("Trophies 100 · 200 · 300", "Pokale 100 · 200 · 300"));
         }
         return true;
@@ -467,7 +459,7 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
         add(3, L("Visiting until 4 AM", "Zu Besuch bis 4 Uhr"));
         add(4, L("Walking around the island", "Läuft über die Insel"));
         if (ev.wish >= 0)
-            add(6, L("Wishes tonight ", "Wünsche heute ") + std::to_string(ev.wish) + " / 20", true);
+            add(27, L("Wishes tonight ", "Wünsche heute ") + std::to_string(ev.wish) + " / 20", true);
         return true;
     }
     if (who.rfind("tkk", 0) == 0 && ev.kk_state >= 2) {
@@ -503,7 +495,7 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
         for (int i = 0; i < std::min<int>(s.pocket_slots, 40); ++i)
             if (nmt >= 0 && s.pockets[i].id == nmt)
                 n += StackCount(*cat, s.pockets[i]);
-        add(4, n == 0 ? L("No tickets in your pockets", "Keine Tickets in den Taschen")
+        add(30, n == 0 ? L("No tickets in your pockets", "Keine Tickets in den Taschen")
                       : std::to_string(n) + " " +
                             cat->ItemName(static_cast<Lang>(std::max(lang, 0)), static_cast<uint16_t>(nmt), n != 1));
         return true;
@@ -521,7 +513,7 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
             add(7, ev.season_in == 1 ? L("Tomorrow", "Morgen")
                                      : (de ? "In " + std::to_string(ev.season_in) + " Tagen"
                                            : "In " + std::to_string(ev.season_in) + " days"));
-        add(3, DateTxt(ev.gd + ev.season_in, ev.gd, s.h, de));
+        add(29, DateTxt(ev.gd + ev.season_in, ev.gd, s.h, de));
         add(4, L(what_en[ev.season], what_de[ev.season]));
         return true;
     }

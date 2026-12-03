@@ -77,7 +77,7 @@ bool Publisher::CollAction(std::string_view n, int64_t v) {
 }
 
 /// Have it = the museum has it, or the genuine one is in the pockets. An unread museum keeps the last values.
-void Publisher::BuildCollection(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
+void Publisher::BuildCollection(const live::LiveSnapshot& s) {
     constexpr int N = coll::ArtPage::N;
     const int64_t ms = static_cast<int64_t>(live::NowMs());
     if (s.stage_name == "Title") {
@@ -101,7 +101,6 @@ void Publisher::BuildCollection(const EdenDsmodHostApi& host, const live::LiveSn
     if (art_page.Facts(ms)) {
         o_coll.ints = art_page.ints;
         o_coll.texts = art_page.texts;
-        Emit(host, o_coll);
     }
     const coll::Artwork& a = art_page.Sel();
     const uint64_t key = Mix(Mix(a.id, static_cast<uint64_t>(lang)), static_cast<bool>(s.case_table));
@@ -122,7 +121,6 @@ void Publisher::BuildCollection(const EdenDsmodHostApi& host, const live::LiveSn
     o_art.T("art.real", hint[0]);
     o_art.T("art.fake", hint[1]);
     o_art.I("art.long", !t[1].empty());
-    Emit(host, o_art);
 }
 
 } // namespace acnh

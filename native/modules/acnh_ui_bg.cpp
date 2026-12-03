@@ -318,8 +318,13 @@ bool BuildBackground(Art& art, const ArtKey& key, Image& out) {
         panel(ui::PanelSea(art, cw, ch), C("04554f50"));
     else if (page == "critters")
         panel(ui::PanelBook(art, cw, ch), C("4132233c"));
-    else if (page == "diy")
-        panel(ui::PanelPaper(art, cw, ch), C("4132233c"));
+    else if (page == "diy") {
+        // the same tray as ui/panel/diy?w=1202&h=628&below=8 at 19,19 (ends at y 647)
+        Image o{1202, 636};
+        ui::SoftShadow(art, o, 0, 3, 1202, 628, 34, 2, ui::CardShadowInk());
+        draw::Paste(o, ui::PanelPaper(art, 1202, 628), 0, 0);
+        draw::Paste(out, o, 19, 19);
+    }
     return !out.Empty();
 }
 

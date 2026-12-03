@@ -28,6 +28,8 @@
 #include "acnh_field.h"
 #include "acnh_field_watch.h"
 #include "acnh_flowers.h"
+#include "acnh_tabs.h"
+#include "acnh_motion.h"
 #include "acnh_kept.h"
 #include "acnh_turnip_page.h"
 #include "acnh_catalog.h"
@@ -105,7 +107,7 @@ private:
     void BuildClock(const live::LiveSnapshot& s);
     void BuildMap(const live::LiveSnapshot& s);
     // the Map page's Shops panel (acnh_publish_shops.cpp, hours in acnh_shops.h)
-    bool map_shops = false; ///< the panel beside the map: false residents, true shops
+    bool map_shops = false; ///< the board beside the map: false residents, true shops
     Out o_shops;
     void BuildShops(const live::LiveSnapshot& s);
     std::unordered_map<std::string, std::string> npc_labels;
@@ -130,9 +132,17 @@ private:
     /// special NPCs: where each label was first seen today, and the ones seen walking (roamers)
     std::map<std::string, std::pair<float, float>, std::less<>> sp_first;
     std::set<std::string, std::less<>> sp_roam;
-    std::set<std::string, std::less<>> villager_home; ///< residents whose at-home badge is up
-    /// the at-home badge (owner pick pending: "a" roof, "b" house chip)
-    static constexpr const char* MapHouseStyle = "a";
+    std::map<std::string, std::pair<float, float>, std::less<>> villager_shown; ///< where each badge stands
+public:
+    /// the badges' order from left to right and how far each stands beside its spot (SideBySide)
+    struct NpcRow {
+        std::vector<std::string> order;
+        std::map<std::string, float, std::less<>> shift;
+        uint64_t ms = 0;
+    };
+
+private:
+    NpcRow npc_row;
     void BuildBag(const live::LiveSnapshot& s);
     void BagRows(const live::LiveSnapshot& s, Catalog& cat);
     static bool CanCraft(const Catalog::Recipe& r, std::unordered_map<uint16_t, int>& have_p,
@@ -192,6 +202,8 @@ private:
     std::string Num(int64_t v) const; ///< thousands grouping
     /// Player event flag value by EventFlagsPlayerParam key (-1 = unknown).
     int PlayerFlag(const live::LiveSnapshot& s, std::string_view name);
+    /// one bit per row of DropFlags (acnh_publish_today.cpp): that visit is done today
+    uint32_t DropMask(const live::LiveSnapshot& s);
     /// UniqueID of an EventFlags<table> key ("EventFlagsPlayerParam" / "EventFlagsLandParam"), -1.
     int FlagUid(std::string_view table, std::string_view name);
     /// SeasonCalendar column `name` (_N/_S by hemisphere) of the game day (hours 0-4 = the day
@@ -222,6 +234,30 @@ private:
 
     // UI state (module actions)
     int page = 1; ///< 1 map .. 6 phone
+    int page_at = 0, tab_at = 0; ///< shown last tick; page_ms: when that changed (the chk.ms clock)
+    int64_t page_ms = 0;
+    /// the page's paper (manifest pg.cover.<page>) lifts on the change itself when nothing has loaded
+    /// since this page was last seen whole (cover_warm) or since the prewarm ended (cover_all), after
+    /// motion::CoverQuietMs when no picture was asked for since the change or all it asked for has landed,
+    /// at motion::CoverHoldMs at the latest
+    static constexpr int64_t PageCoverMs = motion::CoverMaxMs;
+    uint64_t cover_act = 0;     ///< services.image_activity_ms at the page change
+    uint64_t cover_all = 0;     ///< ... when the prewarm ended (every page's pictures loaded then)
+    std::map<int, uint64_t> cover_warm; ///< page_seen id -> image_activity_ms when it was last quiet on screen
+    // sliding tabs (acnh_tabs.h): a tab tap from a main layer to another one slides, every other change of
+    // the layer (landing from a sub page, the first arrival) snaps. TabSyncMs: tunable lead of the sim
+    tabs::Sim tab_sim;
+    bool tab_slide = false;
+    static constexpr double TabSyncMs = 0.0;
+    static constexpr double TabTailMs = motion::TabTailMs;      ///< how long a tab stays sent after it left the sim's screen
+    std::array<double, 3> tab_seen{-1e9, -1e9, -1e9}; ///< Map, Pockets, Today: last on the screen (the sim's clock)
+    std::array<bool, 3> tab_leaves{};                 ///< moving out right now: sent as it stood
+    int page_seen = 0; ///< the page or Collection tab whose paper may fade (PageCoverMs after it came)
+    bool today_on = false, td_pics = false; ///< tab.t as sent; Today's pictures shown (td.pics, latched)
+    int64_t td_ms = -1;                     ///< when Today came on the screen before td_pics (chk.ms clock)
+    bool cover_capped = false; ///< the cover lifted at CoverHoldMs, not because the pictures were in
+    int pics_at = 0;           ///< the page pg.pics belongs to
+    bool pics_in = true;       ///< pg.pics: DIY's or Critterpedia's pictures shown (latched per open)
     // checklist: ui.nav counts ui_open calls (from 1), so a checklist opened under one count closes
     // when any tab is tapped; chk_day mirrors chk.day for chk.stamp (day * 1e8 + ms clock)
     int64_t ui_nav = 1;
@@ -256,6 +292,12 @@ private:
     // to and from "waiting". The published value changes only once the raw one has held the new
     // state for ReadyDownMs (to not-ready) or ReadyUpMs (back to ready).
     static constexpr uint64_t ReadyDownMs = 400, ReadyUpMs = 150;
+    static constexpr uint64_t TitleIntroMs = 4600, TitleMaxMs = 25000; ///< scene open to "Press A"; no villager walks
+    uint64_t title_ms = 0, title_open_ms = 0, been_ms = 0; ///< the title's stage and scene; the first page shown
+    struct TitleWalk {
+        float x, z, walked;
+    };
+    std::unordered_map<std::string, TitleWalk> title_at; ///< the title's villagers
     bool ready_shown = false;
     uint64_t ready_edge_ms = 0;
     bool Prewarming() const {
@@ -312,7 +354,7 @@ private:
     bool coll_by_tab = false, coll_closed = false;
     void CollStatus(Out& o);
     bool CollAction(std::string_view action, int64_t a);
-    void BuildCollection(const EdenDsmodHostApi& host, const live::LiveSnapshot& s);
+    void BuildCollection(const live::LiveSnapshot& s);
 
     // the calendar page (acnh_publish_calendar.cpp, dates in acnh_calendar.h)
     cal::View cal_view;
@@ -401,6 +443,7 @@ private:
     std::array<std::vector<uint16_t>, 3>
         book_items; ///< Critterpedia lists (PictureBook BYML item ids)
     bool book_tried = false;
+    void LoadBook();
     std::array<std::vector<int>, 3>
         book_art;              ///< critters with book art (the list without the BYML)
     std::vector<int> diy_rows; ///< recipe indices shown

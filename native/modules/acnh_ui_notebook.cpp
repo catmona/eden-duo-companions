@@ -13,29 +13,6 @@ namespace acnh {
 
 using namespace shape;
 
-namespace {
-
-/// The sheet that turns and the cover are drawn small and stretched, so their corners are ellipses of the same place
-/// on the screen: a distance in screen pixels, with the picture's own scale in x and y.
-template <class F>
-void Screen(Image& out, double kx, double ky, Rgba c, F sd) {
-    c = theme::Draw(c);
-    for (int y = 0; y < out.h; ++y)
-        for (int x = 0; x < out.w; ++x) {
-            const double cov = std::clamp(0.5 - sd((x + 0.5) / kx, (y + 0.5) / ky) * std::min(kx, ky), 0.0, 1.0);
-            if (cov <= 0)
-                continue;
-            uint8_t* p = out.At(x, y);
-            const double a = c.a / 255.0 * cov, b = p[3] / 255.0 * (1 - a), o = a + b;
-            p[0] = static_cast<uint8_t>(std::lround((c.r * a + p[0] * b) / o));
-            p[1] = static_cast<uint8_t>(std::lround((c.g * a + p[1] * b) / o));
-            p[2] = static_cast<uint8_t>(std::lround((c.b * a + p[2] * b) / o));
-            p[3] = static_cast<uint8_t>(std::lround(o * 255));
-        }
-}
-
-} // namespace
-
 bool BuildNotebookArt(const ArtKey& key, const std::string& piece, Image& out) {
     const int w = std::clamp(static_cast<int>(key.Num("w", 113)), 8, 1240);
     const int h = std::clamp(static_cast<int>(key.Num("h", 85)), 8, 900);
@@ -51,15 +28,6 @@ bool BuildNotebookArt(const ArtKey& key, const std::string& piece, Image& out) {
     if (piece == "down") { // the same key pressed: lower by 4 px, no lip
         out = Image(w, h);
         Shape(out, 1, col, [&](double x, double y) { return Box(x, y, 0, 4, w, h, key.Num("r", 18)); });
-        return true;
-    }
-    if (piece == "hole") { // punched: the page's ground with the paper's shadow in it
-        out = Image(s, s);
-        const double k = s / 34.0;
-        Shape(out, k, C(214, 199, 152), [](double x, double y) { return Circle(x, y, 17, 17, 16.5); });
-        Shape(out, k, C(239, 229, 190), [](double x, double y) {
-            return std::max(Circle(x, y, 17, 20, 16), Circle(x, y, 17, 17, 16.2));
-        });
         return true;
     }
     if (piece == "book") { // the notebook itself, for the door and the title
@@ -126,52 +94,6 @@ bool BuildNotebookArt(const ArtKey& key, const std::string& piece, Image& out) {
             const double v = down ? 40 - y : y;
             return std::min(Seg(x, v, 12, 23.5, 20, 15.5, 2.4), Seg(x, v, 28, 23.5, 20, 15.5, 2.4));
         });
-        return true;
-    }
-    if (piece == "sheet" || piece == "cover") { // 844 x 842 on the page, hinged at its left edge and squashed as it turns
-        const double kx = w / 844.0, ky = h / 842.0;
-        out = Image(w, h);
-        const auto paper = [](double x, double y) { return Box(x, y, 0, 0, 844, 842, 26); };
-        if (piece == "sheet") {
-            Screen(out, kx, ky, C(250, 244, 222), paper);
-            for (int i = 1; i < 11; ++i)
-                Screen(out, kx, ky, C(201, 217, 226), [&](double x, double y) { return Box(x, y, 4, 74 * i - 3, 840, 74 * i, 0); });
-            Screen(out, kx, ky, C(233, 163, 154), [](double x, double y) { return Box(x, y, 92, 2, 96, 840, 0); });
-        } else {
-            Screen(out, kx, ky, C(176, 88, 30), paper);
-            Screen(out, kx, ky, C(224, 122, 48), [](double x, double y) { return Box(x, y, 0, 0, 840, 836, 26); });
-            Screen(out, kx, ky, C(196, 100, 36), [](double x, double y) { return Box(x, y, 0, 0, 84, 836, 26); });
-            Screen(out, kx, ky, C(255, 251, 233), [](double x, double y) { return Box(x, y, 240, 190, 700, 420, 30); });
-            Screen(out, kx, ky, C(224, 122, 48), [](double x, double y) {
-                return std::abs(Box(x, y, 258, 208, 682, 402, 18)) - 3;
-            });
-            for (int i = 0; i < 2; ++i)
-                Screen(out, kx, ky, C(217, 201, 154), [&](double x, double y) { return Seg(x, y, 320, 278 + 60 * i, 620, 278 + 60 * i, 4); });
-        }
-        // it bends: light in the middle, darker towards the free edge
-        for (int y = 0; y < out.h; ++y)
-            for (int x = 0; x < out.w; ++x) {
-                const double u = (x + 0.5) / out.w, d = 1 - 0.16 * std::pow(u, 3) - 0.07 * std::exp(-u * 9);
-                uint8_t* p = out.At(x, y);
-                for (int c = 0; c < 3; ++c)
-                    p[c] = static_cast<uint8_t>(std::lround(p[c] * d));
-            }
-        return true;
-    }
-    if (piece == "shade") { // the shadow the turning sheet throws on the one under it, dark at its left edge
-        out = Image(w, h);
-        for (int y = 0; y < out.h; ++y)
-            for (int x = 0; x < out.w; ++x) {
-                const double u = 1 - (x + 0.5) / out.w;
-                uint8_t* p = out.At(x, y);
-                p[0] = 60, p[1] = 44, p[2] = 20;
-                p[3] = static_cast<uint8_t>(std::lround(84 * u * u));
-            }
-        return true;
-    }
-    if (piece == "tail") { // the point under the accent popup
-        out = Image(s, s / 2);
-        Shape(out, s / 40.0, col, [](double x, double y) { return Tri(x, y, 2, -1, 38, -1, 20, 18); });
         return true;
     }
     return false;

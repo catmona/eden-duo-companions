@@ -264,8 +264,19 @@ void Publisher::BuildBag(const live::LiveSnapshot& s) {
     if (bag_sel >= slots || bag_sel < 0 || s.pockets[bag_sel].Empty())
         bag_sel = -1;
     o_bag.I("bag.sel", bag_sel);
-    // the name balloon is sized to the name (bag lane): runtime width at text_scale 10
-    o_bag.I("bag.sel.name.w", bag_sel >= 0 ? widths.Measure(names[bag_sel]) : 0);
+    // the name balloon (ui/paper/balloon, 340 wide, its body centred) is sized to the name and stays on
+    // the page, the beak points at the item; the manifest adds the row's own shift to y
+    const int name_w = bag_sel >= 0 ? widths.Measure(names[bag_sel]) : 0; // at text_scale 10, shown at 5
+    const int slot = std::max(bag_sel, 0), col = slot % 10;
+    constexpr std::array hand_y{206, 186, 172, 163, 159, 159, 163, 172, 186, 206};
+    const int body = std::clamp((name_w / 2 + 40 + 7) / 8 * 8, 120, 324), middle = 152 + 104 * col;
+    const int left = std::clamp(middle - body / 2, 104, 1136 - body);
+    o_bag.I("bag.sel.x", left + body / 2 - 170);
+    o_bag.I("bag.sel.y", std::max(hand_y[col] - 160, 8) + slot / 10 * 106);
+    o_bag.T("bag.sel.name", bag_sel >= 0 ? names[bag_sel] : "");
+    o_bag.T("bag.sel.img", bag_sel >= 0 ? std::string{Key} + "ui/paper/balloon?w=" + std::to_string(body) +
+                                              "&h=66&tip=" + std::to_string(middle - left)
+                                        : "");
     if (s.miles >= 0)
         o_bag.T("miles.txt", Num(s.miles));
     if (s.bank >= 0)
@@ -372,7 +383,7 @@ void Publisher::BagRows(const live::LiveSnapshot& s, Catalog& cat) {
             CanCraft(r, have_p, have_s, storage))
             ++n;
     o_bag.I("bag.craft.n", n);
-    o_bag.T("bag.craft.txt", std::to_string(n) + (de ? " bastelbar" : " craftable"));
+    o_bag.T("bag.craft.txt", Msg("String/STR_Common", "999", "DIY") + " " + std::to_string(n));
 }
 
 // The game's "can craft" (BuildDiy notes): the pockets (+ storage when the app's storage flag is
@@ -428,6 +439,20 @@ void Publisher::PublishCritSlide(const EdenDsmodHostApi& host) {
     host.publish_i64(host.userdata, "crit.pop.tile", std::lround(tile * 1000));
 }
 
+/// The Critterpedia's own lists, read once. The StatusParam tables also hold creatures the game does not use.
+void Publisher::LoadBook() {
+    if (book_tried || !services.romfs)
+        return;
+    book_tried = true;
+    std::vector<uint8_t> pack, byml;
+    static const char* const Files[] = {"ItemInsectBookData", "ItemFishBookData", "ItemSeafoodBookData"};
+    if (services.romfs->Read("Pack/StaticParam.pack", pack))
+        for (int i = 0; i < 3; ++i)
+            if (!Romfs::SarcFind(pack, std::string{"Param/Item/PictureBook/"} + Files[i] + ".byml", byml) ||
+                !BookByml(byml, book_items[i]))
+                book_items[i].clear();
+}
+
 void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     // the companion's Critterpedia keeps its own tab / filter / selection (owner 2026-10-02: it
@@ -469,18 +494,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     // the Critterpedia's own list and order (PictureBook BYML, see the header); fallback when the
     // book code is not the pinned one or the file is unreadable: rows with a book illustration in
     // table order (crit.src 0)
-    if (!book_tried && services.romfs) {
-        book_tried = true;
-        std::vector<uint8_t> pack, byml;
-        static const char* const Files[] = {"ItemInsectBookData", "ItemFishBookData",
-                                            "ItemSeafoodBookData"};
-        if (services.romfs->Read("Pack/StaticParam.pack", pack))
-            for (int i = 0; i < 3; ++i)
-                if (!Romfs::SarcFind(
-                        pack, std::string{"Param/Item/PictureBook/"} + Files[i] + ".byml", byml) ||
-                    !BookByml(byml, book_items[i]))
-                    book_items[i].clear();
-    }
+    LoadBook();
     std::vector<int> book;
     bool from_game = s.order_ok && !book_items[k].empty();
     if (from_game) {

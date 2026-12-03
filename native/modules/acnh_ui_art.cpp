@@ -6,6 +6,7 @@
 // in acnh_ui_bg.cpp.
 
 #include "acnh_ui_art.h"
+#include "acnh_ui_prims.h"
 #include "acnh_ui_theme.h"
 
 #include <algorithm>
@@ -21,6 +22,7 @@
 #include "acnh_catalog.h"
 #include "acnh_draw.h"
 #include "acnh_font.h"
+#include "acnh_game_icons.h"
 #include "acnh_lyt.h"
 #include "acnh_photo.h"
 #include "acnh_romfs.h"
@@ -28,8 +30,8 @@
 
 namespace acnh {
 namespace {
-// The host keeps its own copy of every delivered image, so this cache only saves rebuilding a
-// key asked for again (a page re-opened after the host dropped it): keep it small.
+// The host keeps its own copy of every delivered image and the module a packed one (acnh_pack.h), so
+// this cache only saves rebuilding a full page that is asked for in pieces: keep it small.
 constexpr size_t CacheBudget = 24u << 20;
 // The host takes module images up to 4096 x 4096 and 16 MiB of RGBA.
 constexpr int MaxSide = 4096;
@@ -455,8 +457,8 @@ std::vector<std::string> Art::Keys() {
     for (int f = 1; f <= 20; ++f)
         keys.push_back("icon/app/" + std::to_string(f));
     for (const char* piece : {"cell?k=0&w=108&h=149", "box?w=56&h=56&r=24&c=fdfbeb&e=e2d3a6&t=2",
-                              "plate?k=1&w=322&h=196", "x?s=40", "party?s=76", "bells?s=76", "fossil?s=76",
-                              "calm?s=152"})
+                              "plate?k=1&w=322&h=144", "x?s=40", "party?s=76", "bells?s=76", "fossil?s=76",
+                              "calm?s=124", "page?s=38", "bday?s=124"})
         keys.push_back(std::string{"ui/cal/"} + piece);
     for (const char* piece : {"bar?w=40&h=24&c=4ba482", "range?w=75&h=52", "cap?w=75&h=12", "back?w=100&h=36&p=60",
                               "dots?w=1092&h=3", "dash?w=1092&h=4&c=c9713a", "pat?w=110&h=72&k=0&c=4ba482", "sw?w=72&h=40&on=1"})
@@ -548,9 +550,36 @@ bool Art::Build(const ArtKey& key, Image& out) {
             return false;
         const theme::Scope surface{night};
         theme::MapSurface(out, key.parts.size() > 2 && key.parts[1] == "nav" && key.parts[2] == "sheet");
+        // the theme sheet's Panels swatches turn black on black in AMOLED: a 3 px lighter ring (8a8164,
+        // 5.4:1 on black) inside each small tile tells them apart
+        if (night == 2 && key.parts.size() > 2 && key.parts[1] == "nav" && key.parts[2] == "panel" && out.h <= 200) {
+            const Image src = out;
+            for (int y = 0; y < out.h; ++y)
+                for (int x = 0; x < out.w; ++x) {
+                    if (src.At(x, y)[3] < 128)
+                        continue;
+                    bool edge = false;
+                    for (int dy = -3; dy <= 3 && !edge; ++dy)
+                        for (int dx = -3; dx <= 3 && !edge; ++dx) {
+                            const int qx = x + dx, qy = y + dy;
+                            edge = dx * dx + dy * dy <= 10 &&
+                                   (qx < 0 || qy < 0 || qx >= out.w || qy >= out.h || src.At(qx, qy)[3] < 128);
+                        }
+                    if (edge) {
+                        uint8_t* q = out.At(x, y);
+                        q[0] = 0x8a, q[1] = 0x81, q[2] = 0x64;
+                    }
+                }
+        }
+        if (key.Flag("stripe"))
+            ui::ButtonStripe(*this, out);
         return true;
     }
-    return BuildKey(key, out);
+    if (!BuildKey(key, out))
+        return false;
+    if (key.Flag("stripe"))
+        ui::ButtonStripe(*this, out);
+    return true;
 }
 
 bool Art::BuildKey(const ArtKey& key, Image& out) {
@@ -739,16 +768,24 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
     if (family == "ui" && p.size() == 2 &&
         (p[1] == "tboard" || p[1] == "tposter" || p[1] == "tpin" || p[1] == "tribbon" || p[1] == "tfact"))
         return BuildTalkCard(*this, key, std::string{p[1]}, out);
+    if (family == "ui" && p.size() == 3 && p[1] == "board")
+        return BuildBoard(*this, key, std::string{p[2]}, out);
+    if (family == "ui" && (p.size() >= 3 || (p.size() == 2 && p[1] == "arrow"))) { // the game's own pictures first, the drawn pieces stand in
+        if (gameicons::Build(gameicons::From(*this), key, std::string{p[1]}, p.size() > 2 ? std::string{p[2]} : std::string{}, out))
+            return true;
+    }
     if (family == "ui" && p.size() == 3 && p[1] == "map")
         return BuildMapArt(key, std::string{p[2]}, out);
+    if (family == "ui" && p.size() == 3 && p[1] == "sec")
+        return BuildSectionArt(*this, key, std::string{p[2]}, out);
     if (family == "ui" && p.size() == 3 && p[1] == "day")
         return BuildDayArt(key, std::string{p[2]}, out);
     if (family == "ui" && p.size() == 3 && p[1] == "cal")
-        return BuildCalendarArt(key, std::string{p[2]}, out);
+        return BuildCalendarArt(*this, key, std::string{p[2]}, out);
     if (family == "ui" && (p.size() == 3 || p.size() == 4) && p[1] == "coll")
         return BuildCollectionArt(*this, key, std::string{p[2]}, p.size() == 4 ? std::string{p[3]} : "", out);
     if (family == "ui" && p.size() == 3 && p[1] == "turn")
-        return BuildTurnipArt(key, std::string{p[2]}, out);
+        return BuildTurnipArt(*this, key, std::string{p[2]}, out);
     if (family == "ui" && p.size() == 3 && p[1] == "note")
         return BuildNotebookArt(key, std::string{p[2]}, out);
     if (family == "ui" && (p.size() == 3 || p.size() == 4) && p[1] == "flow")
@@ -767,6 +804,16 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
     if (family == "ui")
         return BuildUi(*this, key, out);
     return false;
+}
+
+gameicons::Source gameicons::From(Art& art) {
+    return {[&art](const char* l, const char* t) { return art.Tex(l, t); },
+            [&art](const char* n) { return art.ModelIcon(n); },
+            [&art](const char* face, const std::string& t, double px, Rgba c) {
+                Image i;
+                art.Font().Text(face, t, px, c, i);
+                return i;
+            }};
 }
 
 } // namespace acnh

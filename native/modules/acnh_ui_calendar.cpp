@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // ui/cal/<piece>: the calendar page's own pieces.
-//   cell?k&w&h   a day cell (k 0 weekday, 1 Sunday, 2 Saturday)
+//   cell?k&w&h   a day cell, 102 x 148, no edge of its own (k 0 weekday, 1 Sunday, 2 Saturday)
 //   box?w&h&r&c&e&t   a flat rounded box, edge colour e, t px thick
-//   plate?k&w&h  the side panel's picture field (k 1 = birthday, with the garland)
-//   dash?w       dashed line, 3 px high
-//   x?s          remove button      party, bells, fossil, calm ?s   small pictures
+//   plate?k&w&h  the side panel's picture field (k 1 = birthday, pink)
+//   dash?w       the game's dashed line (KitchenInfo WorkBenchDotLineBold^s), 3 px high
+//   x?s          remove button: the striped cream disc with a cross of ui/pockets/close
+//   party, bells, fossil, calm ?s   small pictures
 
+#include "acnh_game_icons.h"
 #include "acnh_shape.h"
 #include "acnh_ui_art.h"
 
@@ -27,17 +29,6 @@ void Frame(Image& out, double w, double h, double r, double t, Rgba edge, Rgba f
     if (t > 0)
         Shape(out, 1, edge, [&](double x, double y) { return Box(x, y, 0, 0, w, h, r); });
     Shape(out, 1, fill, [&](double x, double y) { return Box(x, y, t, t, w - t, h - t, std::max(r - t, 0.0)); });
-}
-
-void Garland(Image& out, double w) {
-    constexpr Rgba col[] = {C(247, 180, 44), C(79, 159, 224), C(230, 91, 75), C(75, 164, 130)};
-    Shape(out, 1, C(203, 185, 140), [&](double x, double y) { return Box(x, y, 14, 10, w - 14, 12, 0.5); });
-    const int n = static_cast<int>((w - 28) / 23);
-    const double x0 = (w - n * 23) / 2 + 2.5;
-    for (int i = 0; i < n; ++i) {
-        const double a = x0 + i * 23;
-        Shape(out, 1, col[i % 4], [&](double x, double y) { return Tri(x, y, a, 11, a + 18, 11, a + 9, 27); });
-    }
 }
 
 void Party(Image& out, double k) { // a popper with confetti
@@ -105,15 +96,15 @@ void Calm(Image& out, double k) { // a warm cup
 
 } // namespace
 
-bool BuildCalendarArt(const ArtKey& key, const std::string& piece, Image& out) {
-    const double w = key.Num("w", 108), h = key.Num("h", 149);
+bool BuildCalendarArt(Art& art, const ArtKey& key, const std::string& piece, Image& out) {
+    const double w = key.Num("w", 102), h = key.Num("h", 148);
     const int kind = static_cast<int>(key.Num("k", 0));
     if (piece == "cell") {
         out = Image(static_cast<int>(w), static_cast<int>(h));
-        Frame(out, w, h, 16, 2, C(226, 211, 166),
-              kind == 1   ? C(251, 238, 224)
+        Frame(out, w, h, 16, 0, Ink,
+              kind == 1   ? C(249, 238, 225)
               : kind == 2 ? C(234, 240, 243)
-                          : C(246, 236, 210));
+                          : C(244, 236, 213));
         return true;
     }
     if (piece == "box") {
@@ -126,19 +117,25 @@ bool BuildCalendarArt(const ArtKey& key, const std::string& piece, Image& out) {
                                  C(235, 223, 199)};
         out = Image(static_cast<int>(w), static_cast<int>(h));
         Frame(out, w, h, 26, 0, Ink, fill[std::clamp(kind, 0, 4)]);
-        if (kind == 1)
-            Garland(out, w);
         return true;
     }
-    if (piece == "dash") { // a dashed line: 6 px on, 4 px off
-        out = Image(static_cast<int>(w), 3);
-        for (double at = 0; at + 6 <= w; at += 10)
-            Shape(out, 1, C(203, 185, 140), [&](double x, double y) { return Box(x, y, at, 0, at + 6, 3, 0.5); });
+    if (piece == "dash") { // the game's dashes; drawn when the picture is missing
+        out = gameicons::Dashes(gameicons::From(art), static_cast<int>(w), 3, 25, theme::Draw(C(184, 165, 108)));
+        if (out.Empty()) {
+            out = Image(static_cast<int>(w), 3);
+            for (double at = 0; at + 13 <= w; at += 25)
+                Shape(out, 1, C(184, 165, 108), [&](double x, double y) { return Box(x, y, at, 0, at + 13, 3, 1.5); });
+        }
         return true;
     }
     const double s = key.Num("s", 72), k = s / 100;
     out = Image(static_cast<int>(s), static_cast<int>(s));
     if (piece == "x") {
+        ArtKey close;
+        if (ArtKey::Parse("ui/pockets/close?d=" + std::to_string(static_cast<int>(s)), close) &&
+            gameicons::Build(gameicons::From(art), close, "pockets", "close", out) && !out.Empty())
+            return true;
+        out = Image(static_cast<int>(s), static_cast<int>(s));
         Shape(out, k, C(228, 213, 178), [](double x, double y) { return Circle(x, y, 50, 50, 49); });
         Shape(out, k, C(122, 106, 80), [](double x, double y) {
             return std::min(Seg(x, y, 33, 33, 67, 67, 6), Seg(x, y, 67, 33, 33, 67, 6));

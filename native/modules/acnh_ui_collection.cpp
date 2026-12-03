@@ -6,15 +6,21 @@
 #include "acnh_catalog.h"
 #include "acnh_collection.h"
 #include "acnh_draw.h"
+#include "acnh_game_icons.h"
+#include "acnh_msbt.h"
 #include "acnh_romfs.h"
 #include "acnh_shape.h"
 #include "acnh_tex.h"
 #include "acnh_ui_art.h"
+#include "acnh_ui_prims.h"
+#include "acnh_ui_theme.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 #include <string>
+#include <vector>
 
 namespace acnh {
 
@@ -22,6 +28,8 @@ using namespace draw;
 using namespace shape;
 
 namespace {
+
+constexpr double Pi6 = std::numbers::pi / 6;
 
 const coll::Artwork* Find(int id) {
     for (const auto& a : coll::Artworks)
@@ -61,48 +69,138 @@ Image Flat(Art& art, const coll::Artwork& a, const char* res) {
     return out;
 }
 
+/// Alpha of `a` grown by `r` px (a round max filter): the light casing of a mark.
+std::vector<uint8_t> Grow(const std::vector<uint8_t>& a, int w, int h, int r) {
+    std::vector<uint8_t> o(a.size());
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            int m = 0;
+            for (int dy = -r; dy <= r && m < 255; ++dy)
+                for (int dx = -r; dx <= r; ++dx) {
+                    const int u = x + dx, v = y + dy;
+                    if (u < 0 || v < 0 || u >= w || v >= h || dx * dx + dy * dy > r * r + r)
+                        continue;
+                    m = std::max<int>(m, a[static_cast<size_t>(v * w + u)]);
+                }
+            o[static_cast<size_t>(y * w + x)] = static_cast<uint8_t>(m);
+        }
+    return o;
+}
+
+/// The picture in a white photo frame with a cream mat and the one soft shadow (none on AMOLED).
 bool BuildPic(Art& art, const coll::Artwork& a, bool fake, Image& out) {
     const coll::Place b = coll::FitIn(a, out.w, out.h);
     const int x = static_cast<int>(b.x), y = static_cast<int>(b.y), w = static_cast<int>(b.w), h = static_cast<int>(b.h);
-    if (!a.statue) {
+    const double e = coll::Frame;
+    Image pic;
+    if (!a.statue)
         if (Image flat = Flat(art, a, fake ? a.res_fake : a.res); !flat.Empty()) {
-            Shape(out, 1, C(107, 69, 38), [&](double px, double py) { return Box(px, py, x - 10, y - 10, x + w + 10, y + h + 10, 6); });
-            Shape(out, 1, C(138, 95, 60), [&](double px, double py) { return Box(px, py, x - 7, y - 7, x + w + 7, y + h + 7, 4); });
             for (size_t i = 3; i < flat.rgba.size(); i += 4)
                 flat.rgba[i] = 255;
-            Composite(out, ResizeArea(flat, w, h), x, y);
-            return true;
+            pic = ResizeArea(flat, w, h);
         }
+    if (pic.Empty()) { // the item icon: the spots of a statue are parts of it
+        const Image icon = Icon(art, fake ? a.fake : a.id);
+        if (icon.Empty())
+            return false;
+        pic = a.statue ? Resize(icon, w, h) : Fit(CropAlpha(icon), w + 8, h + 8);
     }
-    const Image icon = Icon(art, fake ? a.fake : a.id);
-    if (icon.Empty())
-        return false;
-    if (a.statue) // the spots are parts of the whole icon
-        Composite(out, Resize(icon, w, h), x, y);
-    else // the icon shows the painting with its own frame, nearly from the front
-        Composite(out, Resize(CropAlpha(icon), w + 20, h + 20), x - 10, y - 10);
+    if (theme::Mode() != 2)
+        ui::SoftShadow(art, out, x - e, y - e + 4, w + 2 * e, h + 2 * e, 8, 4, WithAlpha(C(107, 84, 38), 90));
+    Shape(out, 1, C(255, 255, 255), [&](double px, double py) { return Box(px, py, x - e, y - e, x + w + e, y + h + e, 8); });
+    Shape(out, 1, C(241, 234, 210), [&](double px, double py) { return Box(px, py, x - e + 10, y - e + 10, x + w + e - 10, y + h + e - 10, 3); });
+    Composite(out, pic, x + (w - pic.w) / 2, y + (h - pic.h) / 2);
     return true;
 }
 
-/// A ring that closes clockwise from the top: `k` of 12 parts, in a place of 80 x 80.
-void BuildRing(const ArtKey& key, Image& out) {
-    constexpr double Pi = std::numbers::pi, Rx = 27, Ry = 30;
-    constexpr int S = coll::ArtPage::RingBox;
+/// A ring that closes clockwise from the top: `k` of 12 parts, in a place of 80 x 80. The game gauge
+/// (LPointGauge CircleGaugeBase^s, its top left quarter) at 60 px with a light casing of 4 px.
+void BuildRing(Art& art, const ArtKey& key, Image& out) {
+    constexpr double Pi = std::numbers::pi;
+    constexpr int S = coll::ArtPage::RingBox, D = 60, Case = 4;
     out = Image(S, S);
     const double end = std::clamp(key.Num("k", 12), 0.0, 12.0) / 12 * 2 * Pi;
-    const auto line = [&](double half) {
-        return [=](double x, double y) {
-            const double dx = x - S / 2.0, dy = y - S / 2.0;
-            double at = std::atan2(dx / Rx, -dy / Ry);
+    const Rgba col = theme::Draw(key.Col("c", C(63, 154, 90))), rim = theme::Draw(C(255, 255, 249));
+    const Image q = art.Tex("LPointGauge", "CircleGaugeBase^s");
+    if (q.Empty()) { // drawn
+        constexpr double R = 27;
+        const auto line = [&](double half) {
+            return [=](double x, double y) {
+                const double dx = x - S / 2.0, dy = y - S / 2.0;
+                double at = std::atan2(dx, -dy);
+                if (at < 0)
+                    at += 2 * Pi;
+                if (at > end)
+                    return std::min(std::hypot(dx, dy + R), std::hypot(dx - R * std::sin(end), dy + R * std::cos(end))) - half;
+                return std::abs(std::hypot(dx, dy) - R) - half;
+            };
+        };
+        Shape(out, 1, C(255, 255, 249), line(7));
+        Shape(out, 1, key.Col("c", C(63, 154, 90)), line(3));
+        return;
+    }
+    const Image ring = ResizeArea(CropAlpha(Mirror4(q)), D, D);
+    std::vector<uint8_t> a(static_cast<size_t>(S * S));
+    const int o = (S - D) / 2;
+    for (int y = 0; y < D; ++y)
+        for (int x = 0; x < D; ++x) {
+            const double dx = x + 0.5 - D / 2.0, dy = y + 0.5 - D / 2.0;
+            double at = std::atan2(dx, -dy);
             if (at < 0)
                 at += 2 * Pi;
-            if (at > end) // the nearer of the two round ends
-                return std::min(std::hypot(dx, dy + Ry), std::hypot(dx - Rx * std::sin(end), dy + Ry * std::cos(end))) - half;
-            return std::abs(Ellipse(x, y, S / 2.0, S / 2.0, Rx, Ry)) - half;
-        };
-    };
-    Shape(out, 1, C(255, 255, 249), line(6));
-    Shape(out, 1, key.Col("c", C(63, 154, 90)), line(3));
+            const double cut = std::clamp((end - at) * D / 2 + 0.5, 0.0, 1.0); // soft end of an open ring
+            a[static_cast<size_t>((y + o) * S + x + o)] =
+                static_cast<uint8_t>(std::lround(ring.rgba[static_cast<size_t>(y * D + x) * 4 + 3] * cut));
+        }
+    const auto casing = Grow(a, S, S, Case);
+    for (size_t i = 0; i < a.size(); ++i) {
+        const double k = a[i] / 255.0, c = casing[i] / 255.0, al = k + c * (1 - k);
+        if (al <= 0)
+            continue;
+        uint8_t* p = &out.rgba[i * 4];
+        p[0] = static_cast<uint8_t>(std::lround((col.r * k + rim.r * c * (1 - k)) / al));
+        p[1] = static_cast<uint8_t>(std::lround((col.g * k + rim.g * c * (1 - k)) / al));
+        p[2] = static_cast<uint8_t>(std::lround((col.b * k + rim.b * c * (1 - k)) / al));
+        p[3] = static_cast<uint8_t>(std::lround(al * 255));
+    }
+}
+
+/// Genuine or fake: a cream disc, green or red inside, the game tick (BtnOpt_Root) or cross (ParkExt E14C).
+void BuildBadge(Art& art, const ArtKey& key, Image& out) {
+    const int s = std::clamp(key.Int("s", 56), 8, 120);
+    const bool no = key.Flag("no");
+    out = Image(s, s);
+    const double k = s / 56.0;
+    Shape(out, k, C(255, 251, 233), [](double x, double y) { return Circle(x, y, 28, 28, 27.5); });
+    Shape(out, k, no ? C(216, 54, 42) : C(63, 154, 90), [](double x, double y) { return Circle(x, y, 28, 28, 23.5); });
+    const Rgba white = C(255, 255, 255);
+    if (!no) {
+        const Image t = art.Tex("BtnOpt_Root", "IconCatCheck_64^s");
+        if (!t.Empty()) {
+            const theme::Scope raw{0}; // the marks stay white in every look
+            PasteC(out, Fit(CropAlpha(MaskTint(t, white)), 0.5 * s, 0.5 * s), s / 2.0, s / 2.0);
+            return;
+        }
+    } else {
+        const auto src = gameicons::From(art);
+        std::string g;
+        AppendUtf8(g, 0xE14C);
+        bool ok = static_cast<bool>(src.text);
+        const theme::Scope raw{0};
+        for (int i = 0; i < 12 && ok; ++i) { // bold: the sign 2 units round its place
+            const Image t = src.text("parkext", g, std::max(8.0, 21 * k * 1.3), white);
+            ok = !t.Empty();
+            if (ok)
+                PasteC(out, Fit(CropAlpha(t), 21 * k, 21 * k), s / 2.0 + 2 * k * std::cos(i * Pi6), s / 2.0 + 2 * k * std::sin(i * Pi6));
+        }
+        if (ok)
+            return;
+    }
+    const theme::Scope raw{0};
+    Shape(out, k, white, [&](double x, double y) { // drawn, without the game pictures
+        return no ? std::min(Seg(x, y, 20, 20, 36, 36, 3.4), Seg(x, y, 36, 20, 20, 36, 3.4))
+                  : std::min(Seg(x, y, 17.5, 29, 25, 36, 3.4), Seg(x, y, 25, 36, 38, 21, 3.4));
+    });
 }
 
 void BuildTab(const std::string& name, Image& out) {
@@ -147,20 +245,11 @@ bool BuildCollectionArt(Art& art, const ArtKey& key, const std::string& piece, c
         return true;
     }
     if (piece == "ring") {
-        BuildRing(key, out);
+        BuildRing(art, key, out);
         return true;
     }
-    if (piece == "badge") { // genuine / fake
-        const int s = std::clamp(key.Int("s", 56), 8, 120);
-        const bool no = key.Flag("no");
-        out = Image(s, s);
-        const double k = s / 56.0;
-        Shape(out, k, C(255, 251, 233), [](double x, double y) { return Circle(x, y, 28, 28, 27.5); });
-        Shape(out, k, no ? C(216, 54, 42) : C(63, 154, 90), [](double x, double y) { return Circle(x, y, 28, 28, 23.5); });
-        Shape(out, k, C(255, 255, 255), [&](double x, double y) {
-            return no ? std::min(Seg(x, y, 20, 20, 36, 36, 3.4), Seg(x, y, 36, 20, 20, 36, 3.4))
-                      : std::min(Seg(x, y, 17.5, 29, 25, 36, 3.4), Seg(x, y, 25, 36, 38, 21, 3.4));
-        });
+    if (piece == "badge") {
+        BuildBadge(art, key, out);
         return true;
     }
     const coll::Artwork* a = Find(key.Int("id", 0));
@@ -182,6 +271,14 @@ bool BuildCollectionArt(Art& art, const ArtKey& key, const std::string& piece, c
                     i.rgba[p + c] = static_cast<uint8_t>(std::lround(i.rgba[p + c] * 0.25 + g * 0.75));
             }
             i = Fade(i, 0.36);
+        }
+        else if (theme::Mode()) { // the night looks: the dark paintings and statues lifted (gamma 0.55: 40-60 % -> 60-75 %)
+            std::array<uint8_t, 256> lift{};
+            for (int v = 0; v < 256; ++v)
+                lift[static_cast<size_t>(v)] = static_cast<uint8_t>(std::lround(255 * std::pow(v / 255.0, 0.55)));
+            for (size_t p = 0; p + 3 < i.rgba.size(); p += 4)
+                for (int c = 0; c < 3; ++c)
+                    i.rgba[p + c] = lift[i.rgba[p + c]];
         }
         Composite(out, i, (w - i.w) / 2, (h - i.h) / 2);
         return true;

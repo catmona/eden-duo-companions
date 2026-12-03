@@ -209,8 +209,7 @@ void Page::AutoShift(const Notebook& b) { // a capital where a line or the title
 }
 
 void Page::Open(Notebook& b, int64_t ms) {
-    if (b.Ready() && b.Count() == 0)
-        b.New();
+    // an empty notebook stays empty: one "New note" pill and a bare sheet, the first note is made by that pill
     if (b.Open() < 0 && b.Count() > 0)
         b.OpenNote(0);
     kb_ = false, signs_ = 0, shift_ = 0, latin_ = false, accent_slot_ = -1, ask_note_ = -1, top_ = 0, fresh_ = -1;
@@ -283,9 +282,7 @@ bool Page::Do(Notebook& b, std::string_view n, int64_t v, int64_t ms) {
     if (n == "note_bin") { // 0 asks, 1 deletes, 2 leaves it
         if (v == 1 && ask_note_ == open) {
             b.Delete(open);
-            if (b.Count() == 0)
-                b.New();
-            if (b.Open() < 0)
+            if (b.Open() < 0 && b.Count() > 0)
                 b.OpenNote(0);
             Board(false, ms);
             changed();
@@ -478,7 +475,7 @@ bool Page::Facts(Notebook& b, int64_t ms) {
     const int row = at.line < 0 ? 0 : at.line - top_ + 1; // on the paper, 0 = the title
     const bool seen = row >= 0 && row <= Visible() && (at.line < 0 || at.line >= top_);
     T("note.title", pop && at.line < 0 ? head : title);
-    T("note.titleph", title.empty() ? untitled_ : "");
+    T("note.titleph", open >= 0 && title.empty() ? untitled_ : "");
     const int ts = at.line < 0 ? 7 : 6, hx = Width(head, ts);
     const bool ink = !(at.line >= 0 && open >= 0 && b.Crossed(open, at.line));
     for (const int k : {7, 6}) { // the new letter and what stands after it, at the title's and at the lines' size
@@ -518,7 +515,7 @@ bool Page::Facts(Notebook& b, int64_t ms) {
     I("note.c.x", Width(b.BeforeCaret(), ts));
     I("note.c.y", 74 * row);
     I("note.ask", ask_note_ >= 0);
-    I("note.bin", ask_note_ < 0);
+    I("note.bin", open >= 0 && ask_note_ < 0);
 
     // a sheet turns about its left edge; the same when the book opens
     const auto leaf = [&](const char* name, int64_t from, int span) {

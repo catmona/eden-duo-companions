@@ -123,10 +123,12 @@ private:
 bool BuildUi(Art& art, const ArtKey& key, Image& out);
 /// ui/today/wx (`piece` wx) and ui/day/<piece>: weather, cake, ring, plus, plate (acnh_ui_day.cpp).
 bool BuildDayArt(const ArtKey& key, const std::string& piece, Image& out);
+/// ui/sec/<piece>: the checklist's panels and their title plates (acnh_ui_section.cpp).
+bool BuildSectionArt(Art& art, const ArtKey& key, const std::string& piece, Image& out);
 
 /// ui/cal/<piece>: the calendar page (acnh_ui_calendar.cpp).
-bool BuildCalendarArt(const ArtKey& key, const std::string& piece, Image& out);
-bool BuildTurnipArt(const ArtKey& key, const std::string& piece, Image& out); // ui/turn/*
+bool BuildCalendarArt(Art& art, const ArtKey& key, const std::string& piece, Image& out);
+bool BuildTurnipArt(Art& art, const ArtKey& key, const std::string& piece, Image& out); // ui/turn/*
 bool BuildNotebookArt(const ArtKey& key, const std::string& piece, Image& out); // ui/note/*
 /// ui/coll/<piece>, ui/coll/tab/<name>: the Collection (acnh_ui_collection.cpp).
 bool BuildCollectionArt(Art& art, const ArtKey& key, const std::string& piece, const std::string& name, Image& out);
@@ -148,7 +150,9 @@ std::string TakeTalkCardLog();
 /// ui/map/marker: the Map badge around `face` (acnh_ui_marker.cpp).
 /// ui/map/ring?w=&h=: the ground ring under a selected villager (acnh_ui_marker.cpp).
 bool BuildMapRing(const ArtKey& key, Image& out);
-/// acnh_ui_map.cpp: ui/map/<piece>, the Map page's panel, tab, face frame and zoom frame.
+/// acnh_ui_board.cpp: ui/board/a?k=&c= the Map page's board at an angle, ui/board/ring?w=&h= the mark of a picked resident.
+bool BuildBoard(Art& art, const ArtKey& key, const std::string& piece, Image& out);
+/// acnh_ui_map.cpp: ui/map/<piece>, the Map page's zoom frame.
 bool BuildMapArt(const ArtKey& key, const std::string& piece, Image& out);
 bool BuildMapMarker(const Image& face, const ArtKey& key, Image& out);
 bool BuildBackground(Art& art, const ArtKey& key, Image& out);

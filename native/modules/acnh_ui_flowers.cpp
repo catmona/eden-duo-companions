@@ -10,7 +10,9 @@
 
 #include "acnh_flower_tone.h"
 #include "acnh_shape.h"
+#include "acnh_game_icons.h"
 #include "acnh_ui_art.h"
+#include "acnh_ui_prims.h"
 #include "acnh_ui_theme.h"
 #include "acnh_draw.h"
 #include "acnh_catalog.h"
@@ -25,30 +27,24 @@ using namespace shape;
 
 namespace {
 
-void Card(Image& out, bool on) { // 912 x 146, the places are the drawing's
-    const double w = out.w, h = out.h;
-    const auto see = [&](int r, int g, int b) { // not possible yet: the card steps back
-        Rgba c = C(r, g, b);
-        c.a = on ? 255 : 204;
-        return c;
-    };
-    Shape(out, 1, see(226, 211, 166), [&](double x, double y) { return Box(x, y, 0, 0, w, h, 26); });
-    Image in(out.w, out.h);
-    Shape(in, 1, see(253, 251, 235), [&](double x, double y) { return Box(x, y, 2, 2, w - 2, h - 2, 24); });
-    for (int y = 2; y < out.h - 2; ++y) // the card replaces the edge colour under it, so both stay equally pale
-        for (int x = 2; x < out.w - 2; ++x)
-            if (in.At(x, y)[3] >= (on ? 255 : 204))
-                std::copy_n(in.At(x, y), 4, out.At(x, y));
-    for (const double cx : {85.0, 269.0, 557.0}) {
-        Shape(out, 1, C(226, 211, 166), [&](double x, double y) { return Circle(x, y, cx, 73, 57); });
-        Shape(out, 1, C(246, 236, 210), [&](double x, double y) { return Circle(x, y, cx, 73, 55); });
+void Card(Art& art, Image& out, bool on) { // 864 x 146, the places are the drawing's
+    draw::Paste(out, ui::Card(art, out.w, out.h, C(226, 211, 166), 26), 0, 0);
+    draw::Paste(out, ui::Card(art, out.w - 4, out.h - 4, C(253, 251, 235), 24), 2, 2);
+    for (size_t i = 3; !on && i < out.rgba.size(); i += 4) // not possible yet: the card steps back
+        out.rgba[i] = static_cast<uint8_t>(out.rgba[i] * 204 / 255);
+    const Image disc = draw::CropAlpha(art.Tex("LPocketBtn", "Maru128_00^s"), 128);
+    for (const double cx : {85.0, 269.0, 509.0}) {
+        draw::PasteC(out, draw::MaskTint(draw::Resize(disc, 114, 114), C(226, 211, 166)), cx, 73);
+        draw::PasteC(out, draw::MaskTint(draw::Resize(disc, 110, 110), C(246, 236, 210)), cx, 73);
     }
-    Shape(out, 1, theme::Mode() ? C(64, 54, 40) : C(122, 106, 80), [](double x, double y) { // dark ink turns light at night
-        return std::min(Seg(x, y, 166, 73, 188, 73, 2.8), Seg(x, y, 177, 62, 177, 84, 2.8));
-    });
-    Shape(out, 1, C(189, 127, 54), [](double x, double y) {
-        return std::min({Seg(x, y, 362, 73, 449, 73, 4), Seg(x, y, 430, 57, 452, 73, 4), Seg(x, y, 452, 73, 430, 89, 4)});
-    });
+    // the game's plus sign and the long arrow of its bank; dark ink turns light at night
+    const bool night = theme::Mode() != 0;
+    const Rgba ink = night ? C(214, 206, 180) : C(122, 106, 80), gold = night ? C(214, 154, 82) : C(189, 127, 54);
+    const theme::Scope raw{0};
+    if (const Image plus = gameicons::From(art).text("parkext", "", 38, ink); !plus.Empty())
+        draw::PasteC(out, draw::Fit(plus, 30, 30), 177, 73);
+    if (const Image arrow = draw::CropAlpha(art.Tex("SwkbdTextAreaInputBankPoki", "MenuMobileBankPokiArrowLong^s")); !arrow.Empty())
+        draw::PasteC(out, draw::MaskTint(draw::Fit(arrow, 78, 40), gold), 389, 73);
 }
 
 void Bag(Image& out, double k) { // in a field of 46
@@ -102,8 +98,8 @@ double Digit(int n, double x, double y, double r) { // in a field of 10 x 16
 bool BuildFlowerArt(Art& art, const ArtKey& key, const std::string& piece, int id, Image& out) {
     const int s = std::clamp(static_cast<int>(key.Num("s", 46)), 8, 200);
     if (piece == "card") {
-        out = Image(912, 146);
-        Card(out, key.Num("on", 1) > 0);
+        out = Image(864, 146);
+        Card(art, out, key.Num("on", 1) > 0);
         return true;
     }
     if (piece == "pic" || piece == "fade") {

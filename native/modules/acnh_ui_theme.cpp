@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "acnh_game_icons.h"
 #include "acnh_ui_art.h"
 #include "core/mods/dsmod_module_abi.h"
 
@@ -62,7 +63,8 @@ constexpr Pair Surfaces[] = {
     {0xbd7f36, 0x9a6426, 0x7a4d1c}, {0x4154df, 0x4150c9, 0x1a2273}, {0x3d49d6, 0x4150c9, 0x1a2273},
     {0xfde0d6, 0x5a3440, 0x24090f}, {0xfbdcd8, 0x5a3440, 0x24090f}, {0xf0b2a6, 0xb06a78, 0xa5485c}, // birthday
     {0x4ba482, 0x4ba482, 0x3f8f70},                                 // the green of bars and marks
-    {0xffe284, 0x6a5420, 0x33270a}, {0xecac2c, 0xc79a3a, 0xa37a22},                                 // ... today
+    {0xffe284, 0x6a5420, 0x33270a}, {0xecac2c, 0xc79a3a, 0xa37a22}, // ... today
+    {0xd45b26, 0xaa491f, 0x903e1a}, {0xf5d35c, 0xf5d35c, 0xf5d35c}, // the chosen orange and yellow
     {0xeee2c0, 0x141d24, 0x0c0c0b}, {0xcdb688, 0x3f5462, 0x3c382c},                                 // dock
 };
 
@@ -160,7 +162,7 @@ Rgba Lighten(Rgba c) {
     else if (c.g >= c.r && ch >= 40)
         o = H(0x8fd6b8);
     else
-        o = y < 78 ? H(am ? 0xf7efd2 : 0xfbf3d5) : H(am ? 0xb0a88e : 0xb3bfb4);
+        o = y < 78 ? H(am ? 0xf7efd2 : 0xfbf3d5) : H(am ? 0xd4cbad : 0xc9d3c8);
     o.a = c.a;
     return o;
 }
@@ -281,12 +283,14 @@ Kind KindOf(const ArtKey& key) {
     if (g == "panel" || (g == "nav" && OneOf(n, {"sheet", "panel"})) || (g == "diy" && n == "panel") ||
         (g == "sheet" && n == "board") || g == "tboard")
         return Kind::Surface;
+    if (gameicons::IsPicture(g, n))
+        return Kind::Picture;
     if (OneOf(g, {"swatch", "title", "tpin", "tabicon", "cursor", "sparkle", "tex"}) ||
-        (g == "map" && !OneOf(n, {"rescard", "zoomframe", "fortune", "fortunerow"})) ||
-        (g == "day" && OneOf(n, {"wx", "sun", "moon", "cake", "page", "note", "tick"})) ||
+        (g == "map" && !OneOf(n, {"zoomframe", "fortune", "fortunerow"})) ||
+        (g == "day" && OneOf(n, {"wx", "sun", "moon", "cake", "note", "tick"})) ||
         (g == "cal" && OneOf(n, {"party", "bells", "fossil", "calm"})) ||
         (g == "flow" && OneOf(n, {"bag", "step", "tick"})) ||
-        (g == "note" && OneOf(n, {"back", "bin", "book", "cover", "enter", "shift"})) ||
+        (g == "note" && OneOf(n, {"back", "bin", "book", "enter", "shift"})) ||
         (g == "crit" && OneOf(n, {"pin", "no"})) || (g == "icon" && OneOf(n, {"bell", "owl", "turnip", "daisy"})) ||
         (g == "today" && OneOf(n, {"fruit", "questpic", "five", "sign", "wx", "photoframe"})))
         return Kind::Picture;

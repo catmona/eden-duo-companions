@@ -110,7 +110,7 @@ constexpr EventInfo Events[] = {
     {"LunarNewYear", "Lunar New Year", "Mondneujahr", "ui/cal/party", false},
     {"MayDay", "May Day", "Maifeiertag", "icon/menu/PlaneTicket", true},
     {"EarthDay", "Nature Day", "Tag der Natur", "icon/npc/slo", true},
-    {"InternationalMuseum", "Museum Day", "Museumstag", "ui/icon/owl", true},
+    {"InternationalMuseum", "Museum Day", "Museumstag", "icon/npc/owl", true},
     {"JuneBride", "Wedding Season", "Hochzeitssaison", "icon/npc/alp", true},
 };
 
@@ -527,9 +527,7 @@ Say Tell(const Entry& e, int64_t day, const Names& n, int s) {
     case Kind::Birthday:
         return {Pic("icon/npc/" + e.who, s), n.villager(e.who), L("Birthday", "Geburtstag"), 1};
     case Kind::MyBirthday:
-        return {"module:acnh/ui/today/sign?m=" + std::to_string(e.id / 100) + "&d=" +
-                    std::to_string(e.id % 100) + "&s=" + std::to_string(s),
-                n.me(), L("Your birthday", "Dein Geburtstag"), 1};
+        return {Pic("ui/cal/bday", s), n.me(), L("Your birthday", "Dein Geburtstag"), 1};
     case Kind::Kk:
         return {Pic("icon/npc/tkkA", s), n.npc("tkkA"), L("Concert", "Konzert"), 3};
     case Kind::Daisy:
@@ -568,7 +566,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         const bool now = in && first + d - 1 == today;
         const std::string num = in ? std::to_string(d) : "";
         o.T(p + "bg", in ? "module:acnh/ui/cal/cell?k=" + std::to_string(w == 0 ? 1 : w == 6 ? 2 : 0) +
-                               "&w=108&h=" + std::to_string(pitch - 8)
+                               "&w=102&h=" + std::to_string(pitch - 8)
                          : "");
         o.T(p + "n", !now && w > 0 && w < 6 ? num : "");
         o.T(p + "ns", !now && w == 0 ? num : "");
@@ -595,7 +593,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         o.I(p + "cake", cake);
     }
     const int cell = mo.lead + v.sel - 1;
-    o.I("cal.sel.x", cell % 7 * 116);
+    o.I("cal.sel.x", cell % 7 * 116); // the manifest: cal.sel.sx = cal.sel.x * 111 / 116 (pitch 111)
     o.I("cal.sel.y", cell / 7 * pitch);
 
     // the panel: the day's first entry on the plate, then what else is on, then the seasons
@@ -607,7 +605,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     v.row_slot.fill(-1);
     size_t next = 0;
     if (!list.empty() && list[0].kind != Kind::Season) {
-        top = Tell(list[0], day, n, 152);
+        top = Tell(list[0], day, n, 124);
         v.plate_slot = list[0].slot;
         next = 1;
     } else if (day == today && wx.now >= 0) {
@@ -616,7 +614,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         static constexpr const char* dt[] = {"Klar",  "Sonnig",     "Wolkig", "Bedeckt",
                                              "Regen", "Starkregen", "Schnee", "Starker Schnee"};
         const auto word = [&](int t) { return L(en[std::clamp(t, 0, 7)], dt[std::clamp(t, 0, 7)]); };
-        top.pic = "module:acnh/ui/today/wx/" + std::to_string(wx.now) + "?s=152&sky=1";
+        top.pic = "module:acnh/ui/today/wx/" + std::to_string(wx.now) + "?s=124&sky=1";
         top.name = word(wx.now);
         if (wx.next >= 0) {
             const int h = wx.hour % 24;
@@ -625,13 +623,13 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
                           : std::to_string(h % 12 == 0 ? 12 : h % 12) + (h < 12 ? " AM" : " PM"));
         }
     } else if (!list.empty()) { // a season starts
-        top = Tell(list[0], day, n, 152);
+        top = Tell(list[0], day, n, 124);
         next = 1;
     } else {
-        top = {"module:acnh/ui/cal/calm?s=152", L("A quiet day", "Ein ruhiger Tag"),
+        top = {"module:acnh/ui/cal/calm?s=124", L("A quiet day", "Ein ruhiger Tag"),
                L("Nothing planned", "Nichts geplant"), 0};
     }
-    o.T("cal.p.bg", "module:acnh/ui/cal/plate?w=322&h=196&k=" + std::to_string(top.look));
+    o.T("cal.p.bg", "module:acnh/ui/cal/plate?w=322&h=144&k=" + std::to_string(top.look));
     o.T("cal.p.pic", top.pic);
     o.T("cal.p.name", top.name);
     o.T("cal.p.sub", top.sub);

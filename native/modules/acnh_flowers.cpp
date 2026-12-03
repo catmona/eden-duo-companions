@@ -209,7 +209,7 @@ void Page::Facts(int64_t ms) {
         const std::string c = "c." + std::to_string(i) + ".";
         const int have = island.colour[species][ColourAt(s.order[i])];
         const double x = bump[i] ? static_cast<double>(ms - bump[i]) / Pop : 1;
-        I(c + "x", 288 + 912 * (2 * i + 1) / (2 * n));
+        I(c + "x", 336 + 864 * (2 * i + 1) / (2 * n));
         T(c + "pic", Pic(species, s.order[i], !ok || have, 76, 76));
         T(c + "n", ok && have ? std::to_string(have) : "");
         T(c + "no", ok && !have ? "-" : "");
@@ -229,7 +229,7 @@ void Page::Facts(int64_t ms) {
         const int row = std::min(i, 6); // what is below the screen comes with the last one
         const double in = static_cast<double>(ms - start - First - Each * row);
         I(c + "x", std::lround(Out * (1 - Settle(in / Slide))));
-        T(c + "card", std::string{Key} + "ui/flow/card?w=912&h=146&on=" + (a && b ? "1" : "0"));
+        T(c + "card", std::string{Key} + "ui/flow/card?w=864&h=146&on=" + (a && b ? "1" : "0"));
         T(c + "a", Pic(species, r.a.colour, a, 84, 84));
         T(c + "b", Pic(species, r.b.colour, b, 84, 84));
         T(c + "am", MarkPic(Mark(st, i, r.a)));

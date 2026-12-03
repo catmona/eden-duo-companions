@@ -66,4 +66,23 @@ inline int64_t GameDay(const live::LiveSnapshot& s) {
     return DaysFromCivil(s.y, s.mo, s.d) - (s.h <= 4 ? 1 : 0);
 }
 
+struct Ymd {
+    int y = 0, m = 0, d = 0;
+};
+inline Ymd CivilFromDays(int64_t z) { // inverse of DaysFromCivil
+    z += 719468;
+    const int64_t era = (z >= 0 ? z : z - 146096) / 146097;
+    const int64_t doe = z - era * 146097;
+    const int64_t yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    const int64_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    const int64_t mp = (5 * doy + 2) / 153;
+    const int d = static_cast<int>(doy - (153 * mp + 2) / 5 + 1);
+    const int m = static_cast<int>(mp < 10 ? mp + 3 : mp - 9);
+    return {static_cast<int>(yoe + era * 400 + (m <= 2)), m, d};
+}
+/// The game's date (turns at 5 AM): every date, weekday and month shown or compared uses this.
+inline Ymd GameDate(const live::LiveSnapshot& s) {
+    return CivilFromDays(GameDay(s));
+}
+
 } // namespace acnh::pub

@@ -4,6 +4,7 @@
 // ACNH companion publishing: the Map page (acnh_publish.h). Island raster submission, structure
 // icons and their zoom bands, residents in the Map app's order, facility selection.
 
+#include "acnh_board.h"
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -98,10 +99,8 @@ void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapsho
     host.publish_f64(host.userdata, "player.z", at[1]);
 }
 
-// Live map badges (owner issue 7, "map doesnt have villager locations"; 12-01: "if a villager is
-// home ... a special house icon thing", "visitors, event people (like the ghost and other npcs)
-// also showed up on the map ... diff colored ones"). One slot per badge, label order, so a face
-// never swaps with its neighbour:
+// Live map badges (owner issue 7, "map doesnt have villager locations"; "visitors, event people (like the ghost and other npcs)
+// also showed up on the map ... diff colored ones"). One slot per badge, label order:
 //   npc.<i>.cat 1: a resident outdoors (live spot, live::Reader::ReadVillagers)
 //               2: a resident without a known live spot, so the badge sits on their house: they are
 //                  indoors, or the player started in a building and nobody was seen yet (no save
@@ -112,352 +111,76 @@ void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapsho
 //   npc.<i>.e: the mres entry (-1: none), for the manifest's highlight gate;
 //   npc.<i>.x / .z: the tail tip (off the map with no badge).
 //   npc.<i>.zkey / .zhkey: both at the zoomed map's size (1.4x, like the houses grow there);
-// Badges whose heads would cover each other fan out above the spots (the head moves, the tail
-// still points at the spot), see Fan. The module sees neither the zoom nor the filter chips, so
-// each size fans for the widest zoom it shows at and counts badges a chip hides.
+// Outdoors a round pin; badges that would cover each other stand side by side (SideBySide, owner 12-02:
+// "the icons going diagonal ... doesnt look good"). Indoors a small bare face at the house's corner
+// (owner 12-02: "a more minimal way"). Badges a filter chip hides still take their place.
 namespace {
 // Special NPCs that walk the island (Nookipedia, Dec 1 2026: Wisp and Celeste "wandering around
-// the island"; Daisy Mae, C.J., Flick, Harvey walk it while visiting) show at once; the stall
-// keepers, the beach and boat visitors and the building staff stay put and never show. Anyone
-// else (event hosts, Saharah, ...) shows once they walk more than RoamUnits from where they were
+// the island"; Daisy Mae, C.J., Flick, Harvey walk it while visiting) show at once; the plaza's
+// stall keepers and the building staff stay put and never show. Gulliver and Redd are somewhere to be
+// found, so they show (owner 12-02: "gullliver didnt show up on the map"). Anyone else (event hosts)
+// shows once they walk more than RoamUnits from where they were
 // first seen (owner 12-01: "roaming ones like the ghost at night i do. probably not mabel though
 // since she stays still").
 constexpr float RoamUnits = 24.f;
 int SpecialKind(std::string_view label) { // 1 roams, -1 stays, 0 watch it
     const std::string_view b = label.substr(0, 3);
-    for (const char* r : {"gst", "ows", "boc", "bey", "chy", "spn"})
+    for (const char* r : {"gst", "ows", "boc", "bey", "chy", "spn", "gul", "fox", "cml", "hgc"})
         if (b == r)
             return 1;
-    for (const char* st : {"hgh", "skk", "slo", "tkk", "gul", "seg", "fox", "seo", "owl", "dod",
+    for (const char* st : {"hgh", "skk", "slo", "tkk", "seg", "seo", "owl", "dod",
                            "doc", "pge", "sza", "rcn", "rci", "rco", "lrc", "lrn", "rcm", "rct",
                            "kpp", "wip", "xct", "otg", "hgs", "mol", "mob"})
         if (b == st)
             return -1;
     return 0;
 }
-/// One badge size: head px, picture canvas, the room a head takes (px), canvas px per world unit
-/// at the widest zoom it shows at, and how far a head may move off its spot.
-struct FanSize {
-    int head, canvas, step;
-    double ppu;
-    int max_dx, max_dy;
-};
-constexpr FanSize FanSmall{50, 288, 64, kZoomPpu, 104, 192};
-constexpr FanSize FanBig{70, 400, 88, 1.5 * kZoomPpu, 144, 264};
-struct FanSpot {
-    int dx = 0, dy = 0;
-};
-
-struct FanP {
-    double x = 0, y = 0;
-    bool operator==(const FanP&) const = default;
-};
+/// Badges that would cover each other stand side by side: each moves sideways just far enough, its
+/// head `gap` from the next (world units). Who stands left is kept until one has clearly walked past
+/// the other, and a change of place glides, so nobody flips back and forth.
 template <class B>
-std::vector<FanP> FanAt(const std::vector<B>& b, const FanSize& f) {
-    std::vector<FanP> r;
-    for (const B& x : b)
-        r.push_back({x.x * f.ppu, x.z * f.ppu});
-    return r;
-}
-/// In steps of 8 px, so that a short walk does not shuffle the heads.
-template <class B>
-std::vector<FanP> FanSpots(const std::vector<B>& b, const FanSize& f) {
-    std::vector<FanP> r;
-    for (const B& x : b)
-        r.push_back({std::round(x.x * f.ppu / 8) * 8, std::round(x.z * f.ppu / 8) * 8});
-    return r;
-}
-
-/// Do the lines h - s and g - t cross?
-inline bool FanCross(FanP h, FanP s, FanP g, FanP t) {
-    const auto side = [](FanP p, FanP a, FanP c) {
-        return (c.x - a.x) * (p.y - a.y) - (c.y - a.y) * (p.x - a.x) > 0;
+void SideBySide(Publisher::NpcRow& r, std::vector<B>& b, float gap, uint64_t now) {
+    std::vector<B*> p;
+    for (const std::string& l : r.order)
+        for (B& x : b)
+            if (x.label == l && x.cat != 2)
+                p.push_back(&x);
+    for (B& x : b)
+        if (x.cat != 2 && std::find(p.begin(), p.end(), &x) == p.end())
+            p.push_back(&x);
+    const auto passed = [&](const B& l, const B& n) {
+        return l.x - n.x > (std::abs(l.z - n.z) < gap ? 0.6f * gap : 0.f);
     };
-    return side(h, g, t) != side(s, g, t) && side(g, h, s) != side(t, h, s);
-}
-/// Where a head's middle lies for a spot and its offset.
-inline FanP FanHead(const FanSize& f, FanP s, FanSpot o) {
-    return {s.x + o.dx, s.y + o.dy - f.head / 2.0 - 9 * f.head / 50.0};
-}
-/// How far a head at `h` reaches past the map's edge, px: it costs, so that a moved head stays on it.
-inline double FanOff(const FanSize& f, FanP h) {
-    const double r = f.head / 2.0;
-    return std::max({0.0, kZoomX0 * f.ppu - (h.x - r), h.x + r - (kZoomX0 + kZoomW) * f.ppu,
-                     kZoomZ0 * f.ppu - (h.y - r), h.y + r - (kZoomZ0 + kZoomH) * f.ppu});
-}
-/// No two stems cross, whatever the search left or a walk did since: two badges whose stems cross trade
-/// heads, which always makes the two stems shorter together. Where a head would leave its picture, one
-/// of them takes the free place nearest to it.
-inline void FanUntangle(const std::vector<FanP>& s, const FanSize& f, std::vector<FanSpot>& at) {
-    const size_t n = s.size();
-    std::vector<FanP> h;
-    for (size_t i = 0; i < n; ++i)
-        h.push_back(FanHead(f, s[i], at[i]));
-    const auto set = [&](size_t i, FanSpot o) {
-        at[i] = o;
-        h[i] = FanHead(f, s[i], o);
-    };
-    const auto crosses = [&](size_t i) {
-        for (size_t j = 0; j < n; ++j)
-            if (j != i && FanCross(h[i], s[i], h[j], s[j]))
-                return true;
-        return false;
-    };
-    const auto trade = [&](size_t i, size_t j) {
-        const FanSpot a = at[i], c = at[j];
-        const int x = static_cast<int>(std::lround(s[j].x - s[i].x)), y = static_cast<int>(std::lround(s[j].y - s[i].y));
-        const auto fit = [&](FanSpot o) { // up to 8 px outside are pushed back in
-            return FanSpot{std::clamp(o.dx, -f.max_dx, f.max_dx), std::clamp(o.dy, -f.max_dy, 0)};
-        };
-        const FanSpot wa{c.dx + x, c.dy + y}, wc{a.dx - x, a.dy - y}, na = fit(wa), nc = fit(wc);
-        if (std::max({std::abs(na.dx - wa.dx), std::abs(na.dy - wa.dy), std::abs(nc.dx - wc.dx), std::abs(nc.dy - wc.dy)}) > 8)
-            return false;
-        set(i, na);
-        set(j, nc);
-        if (!FanCross(h[i], s[i], h[j], s[j]))
-            return true;
-        set(i, a);
-        set(j, c);
-        return false;
-    };
-    const auto reseat = [&](size_t i) {
-        const FanSpot was = at[i];
-        FanSpot to = was;
-        double best = 1e30;
-        for (int dy = 0; dy >= -f.max_dy; dy -= 16)
-            for (int dx = -f.max_dx; dx <= f.max_dx; dx += 16) {
-                set(i, {dx, dy});
-                double c = std::abs(dx - was.dx) + std::abs(dy - was.dy);
-                if (const double off = FanOff(f, h[i]); off > 0)
-                    c += 1000 + 40 * off;
-                for (size_t j = 0; j < n && c < best; ++j) {
-                    const double vx = h[i].x - h[j].x, vy = h[i].y - h[j].y;
-                    const double apart = std::sqrt(vx * vx + vy * vy);
-                    if (j != i && apart < f.step)
-                        c += 2000 + 20 * (f.step - apart) * (f.step - apart);
-                }
-                if (c < best && !crosses(i)) {
-                    best = c;
-                    to = {dx, dy};
-                }
+    for (size_t k = 0; k < p.size(); ++k)
+        for (size_t i = 0; i + 1 < p.size(); ++i)
+            if (passed(*p[i], *p[i + 1]))
+                std::swap(p[i], p[i + 1]);
+    std::vector<float> at;
+    for (const B* x : p)
+        at.push_back(x->x);
+    for (int pass = 0; pass < 60; ++pass)
+        for (size_t i = 0; i < p.size(); ++i)
+            for (size_t j = i + 1; j < p.size(); ++j) {
+                const float dz = p[i]->z - p[j]->z;
+                if (std::abs(dz) >= gap)
+                    continue;
+                const float lack = std::sqrt(gap * gap - dz * dz) - (at[j] - at[i]);
+                if (lack > 0)
+                    at[i] -= lack / 2, at[j] += lack / 2;
             }
-        set(i, to);
-        return best < 1e30;
-    };
-    int seats = 0;
-    for (int round = 0; round < 40; ++round) {
-        bool any = false;
-        for (size_t i = 0; i < n; ++i)
-            for (size_t j = i + 1; j < n; ++j)
-                if (FanCross(h[i], s[i], h[j], s[j])) {
-                    any = true;
-                    if (!trade(i, j) && seats < 12) {
-                        ++seats;
-                        if (!reseat(i))
-                            reseat(j);
-                    }
-                }
-        if (!any)
-            return;
+    const float k = now - r.ms > 500 ? 1.f : 1.f - std::exp(-static_cast<float>(now - r.ms) / 90.f);
+    r.ms = now;
+    r.order.clear();
+    std::map<std::string, float, std::less<>> shift;
+    for (size_t i = 0; i < p.size(); ++i) {
+        const float to = at[i] - p[i]->x;
+        const auto was = r.shift.find(p[i]->label);
+        const float s = was == r.shift.end() ? to : was->second + (to - was->second) * k;
+        r.order.push_back(p[i]->label);
+        shift[p[i]->label] = s;
+        p[i]->x = static_cast<float>(PinOnMap(p[i]->x + s, p[i]->z, kPinBadge)[0]);
     }
-    // Still a pair: both stand straight over their spots, where stems are parallel. Each pass adds one at least.
-    for (bool any = true; any;) {
-        any = false;
-        for (size_t i = 0; i < n; ++i)
-            for (size_t j = i + 1; j < n; ++j)
-                if (FanCross(h[i], s[i], h[j], s[j]) && (at[i].dx || at[i].dy || at[j].dx || at[j].dy)) {
-                    set(i, {0, 0});
-                    set(j, {0, 0});
-                    any = true;
-                }
-    }
-}
-
-/// The search for the head offsets of every badge, in slices. A head stays straight above its spot
-/// while it has room there. Else each head in turn takes the cheapest place the others leave: heads
-/// must not touch, a stem must not run through a head or across another stem, spots stay free, and
-/// stems are short.
-struct FanJob {
-    FanSize f{};
-    std::vector<FanP> spot;
-    std::vector<FanSpot> at;
-    int pass = 0;
-    size_t i = 0, j = 0;             ///< the head in turn, the partner to trade with
-    int dx = 0, dy = 0;              ///< the next place to try for it
-    double best = -1;                ///< its cheapest cost so far, below 0 = not started
-    bool trade = false, moved = false;
-    long work = 0; ///< pairs of badges compared
-
-    void Start(std::vector<FanP> spots, const FanSize& size) {
-        *this = FanJob{};
-        f = size;
-        spot = std::move(spots);
-        at.resize(spot.size());
-    }
-    static double Far(double x, double y) { return std::sqrt(x * x + y * y); }
-    /// What a head at o costs; stops counting at `limit`.
-    double Cost(size_t me, FanSpot o, double limit) {
-        const double lift = f.head / 2.0 + 9 * f.head / 50.0; // the head's middle above its tip
-        const double room = f.head / 2.0 + 7;
-        // how far a head at p reaches into the stem a - c
-        const auto into = [&](FanP p, FanP a, FanP c) {
-            const double vx = c.x - a.x, vy = c.y - a.y;
-            const double t = std::clamp(((p.x - a.x) * vx + (p.y - a.y) * vy) / (vx * vx + vy * vy), 0.0, 1.0);
-            return room - Far(p.x - a.x - vx * t, p.y - a.y - vy * t);
-        };
-        const FanP s = spot[me], h{s.x + o.dx, s.y + o.dy - lift};
-        const double len = Far(o.dx, o.dy);
-        double sum = len + len * len / f.head;
-        if (const double off = FanOff(f, h); off > 0)
-            sum += 1000 + 40 * off;
-        ++work;
-        for (size_t k = 0; k < spot.size() && sum < limit; ++k) {
-            const FanP t = spot[k], g{t.x + at[k].dx, t.y + at[k].dy - lift};
-            if (k == me || std::abs(t.x - s.x) > 2 * f.max_dx + f.step ||
-                std::abs(t.y - s.y) > f.max_dy + 2 * f.step)
-                continue;
-            ++work;
-            const double apart = Far(h.x - g.x, h.y - g.y);
-            if (apart < f.step) // the square shares a crowd out evenly
-                sum += 2000 + 20 * (f.step - apart) * (f.step - apart);
-            if (sum >= limit)
-                break;
-            for (const double d : {into(g, h, s), into(h, g, t)})
-                sum += d > 0 ? 200 + 4 * d * d : 0;
-            if (FanCross(h, s, g, t))
-                sum += 4000;
-            for (const double d : {room - Far(h.x - t.x, h.y - t.y), room - Far(g.x - s.x, g.y - s.y)})
-                sum += d > 0 ? 500 + 12 * d : 0;
-        }
-        return sum;
-    }
-    /// The cheapest place for head i; false when the slice ended first.
-    bool Place(long end) {
-        if (best < 0) {
-            best = Cost(i, at[i], 1e30);
-            dx = -f.max_dx;
-            dy = 0;
-        }
-        for (; best >= 1 && dy >= -f.max_dy; dy -= 16, dx = -f.max_dx)
-            for (; dx <= f.max_dx; dx += 8) {
-                if (work >= end)
-                    return false;
-                const double c = Cost(i, {dx, dy}, best - 0.5);
-                if (c < best - 0.5) {
-                    best = c;
-                    at[i] = {dx, dy};
-                    moved = true;
-                }
-            }
-        best = -1;
-        return true;
-    }
-    /// Two heads may also trade places, which uncrosses their stems.
-    bool Trade(long end) {
-        for (j = std::max(j, i + 1); j < spot.size(); ++j) {
-            if (work >= end)
-                return false;
-            const int x = static_cast<int>(spot[j].x - spot[i].x), y = static_cast<int>(spot[j].y - spot[i].y);
-            const FanSpot a = at[i], c = at[j], na{c.dx + x, c.dy + y}, nc{a.dx - x, a.dy - y};
-            if (std::max(std::abs(na.dx), std::abs(nc.dx)) > f.max_dx || std::max(na.dy, nc.dy) > 0 ||
-                std::min(na.dy, nc.dy) < -f.max_dy)
-                continue;
-            const double was = Cost(i, a, 1e30) + Cost(j, c, 1e30) - 0.5;
-            at[i] = na;
-            at[j] = nc;
-            const double now = Cost(i, na, was);
-            if (now < was && now + Cost(j, nc, was - now) < was) {
-                moved = true;
-            } else {
-                at[i] = a;
-                at[j] = c;
-            }
-        }
-        j = 0;
-        return true;
-    }
-    /// Goes on for about `budget` pairs; true when the offsets are final.
-    bool Step(long budget) {
-        for (const long end = work + budget; work < end;) {
-            if (i >= spot.size()) {
-                i = 0;
-                if (trade && (!moved || ++pass >= 10))
-                    return true;
-                if (trade)
-                    moved = false;
-                trade = !trade;
-            }
-            if (spot.empty())
-                return true;
-            if (trade ? Trade(end) : Place(end))
-                ++i;
-            ++work;
-        }
-        return false;
-    }
-};
-template <class B>
-std::vector<FanSpot> Fan(const std::vector<B>& b, const FanSize& f) {
-    FanJob j;
-    j.Start(FanSpots(b, f), f);
-    while (!j.Step(1000000)) {
-    }
-    FanUntangle(FanAt(b, f), f, j.at);
-    return j.at;
-}
-
-/// The offsets to show now. A search starts when someone came, went or left their 8 px step, at most
-/// 4 times a second and with the Map page up (`run`), and takes a slice per call; until it is done
-/// every badge keeps its last offset.
-constexpr long FanSlice = 15000;
-constexpr uint64_t FanEveryMs = 250;
-template <class B>
-std::vector<FanSpot> FanKept(const std::vector<B>& b, const FanSize& f, bool run, uint64_t now) {
-    struct Kept {
-        std::vector<std::string> label, job_label;
-        std::vector<FanP> spot;
-        std::vector<FanSpot> at;
-        FanJob job;
-        bool busy = false;
-        uint64_t started = 0;
-    };
-    static Kept both[2];
-    Kept& k = both[f.head == FanBig.head];
-    if (run && !k.busy && (k.started == 0 || now - k.started >= FanEveryMs)) {
-        std::vector<FanP> spot = FanSpots(b, f);
-        const bool same = std::equal(b.begin(), b.end(), k.label.begin(), k.label.end(),
-                                     [](const B& x, const std::string& l) { return x.label == l; });
-        if (!same || spot != k.spot) {
-            k.job_label.clear();
-            for (const B& x : b)
-                k.job_label.push_back(x.label);
-            k.job.Start(std::move(spot), f);
-            k.busy = true;
-            k.started = now;
-        }
-    }
-    if (run && k.busy && k.job.Step(FanSlice)) {
-        k.busy = false;
-        k.label = k.job_label;
-        k.spot = k.job.spot;
-        k.at = k.job.at;
-    }
-    std::vector<FanSpot> r(b.size());
-    for (size_t i = 0; i < b.size(); ++i)
-        for (size_t j = 0; j < k.label.size(); ++j)
-            if (k.label[j] == b[i].label) {
-                r[i] = k.at[j];
-                break;
-            }
-    FanUntangle(FanAt(b, f), f, r);
-    // kept, so that a walk changes a place once and not at every call
-    for (size_t i = 0; i < b.size(); ++i)
-        for (size_t j = 0; j < k.label.size(); ++j)
-            if (k.label[j] == b[i].label) {
-                k.at[j] = r[i];
-                break;
-            }
-    return r;
+    r.shift = std::move(shift);
 }
 
 /// The ring round a selected spot, f = the icon size at this zoom. A home (house = its half width
@@ -537,8 +260,12 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
     }
     if (!island)
         villager_last.clear();
-    else if (s.villagers_ok || !s.villagers.empty())
-        KeepLive(villager_last, s.villagers, s.villagers_ok);
+    else if (s.villagers_ok || !s.villagers.empty()) {
+        // right after the scene starts an actor stands at (0, 0): not a spot yet
+        auto placed = s.villagers;
+        std::erase_if(placed, [](const auto& v) { return v.x == 0.f && v.z == 0.f; });
+        KeepLive(villager_last, placed, s.villagers_ok && placed.size() == s.villagers.size());
+    }
     Catalog* cat = services.catalog;
     struct Badge {
         std::string label;
@@ -554,8 +281,6 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
     };
     std::set<std::string, std::less<>> out_now;
     for (const auto& n : villager_last) {
-        if (n.x == 0.f && n.z == 0.f)
-            continue;
         const std::string_view lab = n.label;
         if (cat && cat->FindVillager(lab)) {
             const int e = entry_of(lab);
@@ -579,15 +304,18 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
         const auto at = PinOnMap(x.x, x.z, kPinBadge);
         x.x = static_cast<float>(at[0]), x.z = static_cast<float>(at[1]);
     }
-    std::sort(b.begin(), b.end(), [](const Badge& l, const Badge& r) { return l.label < r.label; });
+    // who is indoors draws last: the small face is never under a badge at the door
+    std::sort(b.begin(), b.end(), [](const Badge& l, const Badge& r) {
+        return std::pair{l.cat == 2, std::string_view{l.label}} < std::pair{r.cat == 2, std::string_view{r.label}};
+    });
     if (b.size() > static_cast<size_t>(VillagerSlots))
         b.resize(VillagerSlots);
-    const std::vector<FanSpot> small = FanKept(b, FanSmall, page == 1 || Prewarming(), live::NowMs()),
-                               big = FanKept(b, FanBig, page == 1 || Prewarming(), live::NowMs());
+    // the zoom as drawn; the large badges stand from 1.5x on (ui.map.big)
+    const double ppw = std::max<double>(host.get_f64 ? host.get_f64(host.userdata, "@map_view_ppw:island", kZoomPpu) : kZoomPpu, 0.1);
+    SideBySide(npc_row, b, static_cast<float>((ppw >= 1.5 * kZoomPpu ? 66 : 47) / ppw), live::NowMs());
     std::string sig;
     for (size_t i = 0; i < b.size(); ++i)
-        sig += " " + b[i].label + "/" + std::to_string(b[i].cat) + "(" + std::to_string(small[i].dx) +
-               "," + std::to_string(small[i].dy) + ")";
+        sig += " " + b[i].label + "/" + std::to_string(b[i].cat);
     if (host.log && sig != villager_pub_sig) {
         villager_pub_sig = sig;
         const std::string l = "ACNH map badges: " + std::to_string(b.size()) + " of " +
@@ -598,39 +326,33 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
     for (int i = 0; i < VillagerSlots; ++i) {
         const std::string p = "npc." + std::to_string(i) + ".";
         const bool on = i < static_cast<int>(b.size());
-        const auto badge = [&](const FanSize& f, const std::vector<FanSpot>& at, const char* name,
-                               const char* ringed) {
+        // indoors: no pin, only a small face at the corner of their house
+        const auto badge = [&](int head, int canvas, const char* name, const char* ringed) {
             std::string key, hkey;
             if (on) {
                 const Badge& x = b[i];
-                const auto make = [&](int head, int dy, const char* look) {
-                    return std::string{Key} + "ui/map/marker?s=" + std::to_string(head) + "&c=" +
-                           std::to_string(f.canvas) + "&dx=" + std::to_string(at[i].dx) + "&dy=" +
-                           std::to_string(dy) +
-                           (x.cat == 2 ? "&house=" + std::string{MapHouseStyle} : std::string{}) + look +
+                const auto make = [&](int h, const char* look) {
+                    return std::string{Key} + "ui/map/marker?c=" + std::to_string(canvas) + "&s=" +
+                           std::to_string(x.cat == 2 ? h * 17 / 25 : h) +
+                           (x.cat == 2 ? "&in=" + std::to_string(head * 2 / 5) : std::string{}) + look +
                            "&npc=" + x.label;
                 };
-                key = make(f.head, at[i].dy, x.cat == 3 ? "&rim=f7cf46&fill=fff3c4" : "");
-                // the larger head keeps its middle, so it stays on the picture and over its own place
-                const int head = f.head * 6 / 5;
-                const int down = static_cast<int>(std::lround((head - f.head) * 0.68));
-                const bool moved = at[i].dx != 0 || at[i].dy != 0;
-                hkey = make(head, at[i].dy + (moved ? down : 0), "&ring=ed9a21&fill=ed9a21");
+                key = make(head, x.cat == 3 ? "&rim=f7cf46&fill=fff3c4" : "");
+                hkey = make(head * 6 / 5, "&ring=ed9a21&fill=ed9a21");
             }
             host.publish_text(host.userdata, (p + name).c_str(), key.c_str());
             host.publish_text(host.userdata, (p + ringed).c_str(), hkey.c_str());
         };
-        badge(FanSmall, small, "key", "hkey");
-        badge(FanBig, big, "zkey", "zhkey");
+        badge(50, 96, "key", "hkey");
+        badge(70, 128, "zkey", "zhkey");
         host.publish_f64(host.userdata, (p + "x").c_str(), on ? b[i].x : -9999.0);
         host.publish_f64(host.userdata, (p + "z").c_str(), on ? b[i].z : -9999.0);
         host.publish_f64(host.userdata, (p + "cat").c_str(), on ? b[i].cat : 0);
         host.publish_f64(host.userdata, (p + "e").c_str(), on ? b[i].e : -1);
     }
-    villager_home.clear();
+    villager_shown.clear();
     for (const auto& x : b)
-        if (x.cat == 2)
-            villager_home.emplace(x.label);
+        villager_shown[x.label] = {x.x, x.z};
     // the filter chips' pictures: two of the island's own residents (outdoors, at home) and Wisp
     // for the visitors, so each chip looks like the badges it hides
     std::vector<std::string_view> who;
@@ -641,7 +363,7 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
     const std::string_view r0 = who.empty() ? "gstB" : who[0], r1 = who.size() > 1 ? who[1] : r0;
     host.publish_text(host.userdata, "map.fchip.0", (chip + "&npc=" + std::string{r0}).c_str());
     host.publish_text(host.userdata, "map.fchip.1",
-                      (chip + "&house=" + MapHouseStyle + "&npc=" + std::string{r1}).c_str());
+                      (chip + "&in=0&npc=" + std::string{r1}).c_str());
     host.publish_text(host.userdata, "map.fchip.2", (chip + "&rim=f7cf46&fill=fff3c4&npc=gstA").c_str());
 }
 
@@ -656,23 +378,26 @@ void Publisher::PublishVillagerFocus(const EdenDsmodHostApi& host, const live::L
         if (mres_label[e].empty())
             continue;
         const auto it = std::find_if(villager_last.begin(), villager_last.end(), [&](const auto& v) {
-            return mres_label[e] == v.label && (v.x != 0.f || v.z != 0.f);
+            return mres_label[e] == v.label;
         });
         float x = 0, z = 0;
         if (it != villager_last.end())
             x = it->x, z = it->z;
-        else if (villager_home.contains(mres_label[e]) && e < mres_home.size())
+        else if (villager_shown.contains(mres_label[e]) && e < mres_home.size())
             x = mres_home[e].first, z = mres_home[e].second;
         else
             continue;
         const auto at = PinOnMap(x, z, kPinBadge); // under its badge
         x = static_cast<float>(at[0]), z = static_cast<float>(at[1]);
+        // the map frames their spot, the ring lies under their badge
+        const auto shown = villager_shown.find(mres_label[e]);
+        const float ringx = shown != villager_shown.end() ? shown->second.first : x;
         const std::string p = "mres." + std::to_string(e) + ".", q = "map.sel." + std::to_string(e) + ".";
         host.publish_i64(host.userdata, (p + "rx0").c_str(), std::lround(x - kZoomTile));
         host.publish_i64(host.userdata, (p + "rx1").c_str(), std::lround(x + kZoomTile));
         host.publish_i64(host.userdata, (p + "ry0").c_str(), -std::lround(z + kZoomH / 4.f));
         host.publish_i64(host.userdata, (p + "ry1").c_str(), -std::lround(z - kZoomH / 4.f));
-        host.publish_i64(host.userdata, (q + "x").c_str(), std::lround(x * 10.f));
+        host.publish_i64(host.userdata, (q + "x").c_str(), std::lround(ringx * 10.f));
         host.publish_i64(host.userdata, (q + "y").c_str(), std::lround(z * 10.f));
         host.publish_i64(host.userdata, (q + "py").c_str(), std::lround(z * 10.f));
         for (int bnd = 0; bnd < kIconBands; ++bnd)
@@ -988,41 +713,29 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
             mres_home.emplace_back(en.house ? en.wx : NAN, en.house ? en.wz : NAN);
         }
         o_map.I("mres.n", static_cast<int64_t>(entries.size()));
-        // two columns: one name that is too wide at text scale 4 makes the whole list smaller
-        // (.w is measured at scale 10, a plate has 122 px)
-        o_map.I("mres.tight", std::any_of(entries.begin(), entries.end(), [&](const Entry& en) {
-                    return widths.Measure(en.name) * 4 > 122 * 10;
-                }) ? 1 : 0);
+        board::Side side; // the board's residents' side (acnh_board.h)
+        side.title = Msg("LayoutMsg/MenuMapFull", "0401", "Residents");
         for (size_t e = 0; e < entries.size(); ++e) {
             const Entry& en = entries[e];
             const std::string p = "mres." + std::to_string(e) + ".";
             o_map.T(p + "name", en.name);
-            // the runtime samples nearest-neighbour, so ?s= must equal the drawn rect: .icon is the
-            // one-column cards' face (up to 6 entries), the others are the two-column layouts'
-            const auto sized = [&](int sz) {
-                std::string ic = en.icon;
-                if (const size_t at = ic.rfind("s=86"); at != std::string::npos)
-                    ic.replace(at, 4, "s=" + std::to_string(sz));
-                return ic;
-            };
-            o_map.T(p + "icon", sized(112));
-            for (const int sz : {74, 64, 56})
-                o_map.T(p + "icon" + std::to_string(sz), sized(sz));
+            board::Row row{.name = en.name, .icon = en.icon.substr(std::string_view{Key}.size())};
+            if (const size_t at = row.icon.rfind("s=86"); at != std::string::npos)
+                row.icon.resize(at);
+            else
+                row.icon += '&';
             // T9d: the plot under the house, acre row letter (A = top) + column number; acres are
-            // world 160..1280 x 160..1120 (acnh_map.h). mres.<e>.hp = 1 while a plot reads (a
+            // world 160..1280 x 160..1120 (acnh_map.h). None for a
             // houseless player, framed on Resident Services, has none)
             const bool plot = en.house && en.fac_head.empty();
-            o_map.I(p + "hp", plot ? 1 : 0);
-            if (!plot)
-                o_map.T(p + "plot", "");
+            if (plot) {
+                const int line = std::clamp(static_cast<int>(std::floor((en.wz - 160.f) / 160.f)), 0, 5);
+                const int col = std::clamp(static_cast<int>(std::floor((en.wx - 160.f) / 160.f)), 0, 6);
+                row.line = std::string(1, static_cast<char>('A' + line)) + "-" + std::to_string(col + 1);
+            }
+            side.rows.push_back(std::move(row));
             if (!en.house)
                 continue;
-            if (plot) {
-                const int row = std::clamp(static_cast<int>(std::floor((en.wz - 160.f) / 160.f)), 0, 5);
-                const int col = std::clamp(static_cast<int>(std::floor((en.wx - 160.f) / 160.f)), 0, 6);
-                o_map.T(p + "plot", std::string(1, static_cast<char>('A' + row)) + "-" +
-                                        std::to_string(col + 1));
-            }
             const std::string q = "map.sel." + std::to_string(e) + ".";
             o_map.I(q + "x", std::lround(en.wx * 10.f));
             o_map.I(q + "y", std::lround(en.wz * 10.f));
@@ -1052,6 +765,8 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
             o_map.I(p + "ry0", -std::lround(en.wz + kZoomH / 4.f));
             o_map.I(p + "ry1", -std::lround(en.wz - kZoomH / 4.f));
         }
+        board::res_count = static_cast<int>(side.rows.size());
+        board::res_content = board::Put(side);
         // facilities in the building column's order (static table 0x55bb048: Resident Services,
         // RS tent, Nook's Cranny, Able Sisters, Museum, Campsite, Airport, Hotel), each present one
         // a tappable map spot (map.hit.*) and a selection picture with its STR_Common name by stage
