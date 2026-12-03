@@ -264,21 +264,22 @@ bool BuildCollectionArt(Art& art, const ArtKey& key, const std::string& piece, c
         if (i.Empty())
             return false;
         i = Fit(CropAlpha(i), w, h);
-        if (key.Flag("off")) { // missing: paler and nearly grey
-            for (size_t p = 0; p + 3 < i.rgba.size(); p += 4) {
-                const double g = 0.3 * i.rgba[p] + 0.59 * i.rgba[p + 1] + 0.11 * i.rgba[p + 2];
-                for (int c = 0; c < 3; ++c)
-                    i.rgba[p + c] = static_cast<uint8_t>(std::lround(i.rgba[p + c] * 0.25 + g * 0.75));
-            }
-            i = Fade(i, 0.36);
-        }
-        else if (theme::Mode()) { // the night looks: the dark paintings and statues lifted (gamma 0.55: 40-60 % -> 60-75 %)
+        if (theme::Mode()) { // the night looks: the dark paintings and statues lifted (gamma 0.55: 40-60 % -> 60-75 %); the
+                             // missing ones too (they are most of a new save's grid), so this comes before the fade below
             std::array<uint8_t, 256> lift{};
             for (int v = 0; v < 256; ++v)
                 lift[static_cast<size_t>(v)] = static_cast<uint8_t>(std::lround(255 * std::pow(v / 255.0, 0.55)));
             for (size_t p = 0; p + 3 < i.rgba.size(); p += 4)
                 for (int c = 0; c < 3; ++c)
                     i.rgba[p + c] = lift[i.rgba[p + c]];
+        }
+        if (key.Flag("off")) { // missing: paler and nearly grey (in the night looks a little less faded: the ground is dark)
+            for (size_t p = 0; p + 3 < i.rgba.size(); p += 4) {
+                const double g = 0.3 * i.rgba[p] + 0.59 * i.rgba[p + 1] + 0.11 * i.rgba[p + 2];
+                for (int c = 0; c < 3; ++c)
+                    i.rgba[p + c] = static_cast<uint8_t>(std::lround(i.rgba[p + c] * 0.25 + g * 0.75));
+            }
+            i = Fade(i, theme::Mode() ? 0.62 : 0.36);
         }
         Composite(out, i, (w - i.w) / 2, (h - i.h) / 2);
         return true;

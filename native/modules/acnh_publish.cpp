@@ -981,6 +981,22 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             }
         }
         status.I("td.pics", td_pics);
+        // the first main page after boot, whichever it is (the game boots into Map): its paper (manifest
+        // widget group first_veil, last on main) lies over it until nothing is loading, CoverHoldMs at
+        // most, then lifts with the fade of acnh_motion.h; once lifted it stays lifted
+        if (!first_in) {
+            if (warm || (shown != 1 && shown != 2 && shown != 5))
+                first_ms = -1;
+            else {
+                if (first_ms < 0)
+                    first_ms = ms, first_act = act;
+                // something was asked and has landed, nothing loading and none new for 100 ms (the boot page
+                // draws a moment after it shows, so "nothing asked yet" is not "all in"); PicsMaxMs at most
+                const bool in = !busy && act != first_act && live::NowMs() - act >= 100;
+                first_in = in || ms - first_ms >= motion::PicsMaxMs || ms < first_ms;
+            }
+        }
+        status.I("pg.first", first_in);
         // DIY's and Critterpedia's pictures (manifest group pg_pics; invisible copies ask for them): when the
         // cover lifted at CoverHoldMs with pictures still loading, they wait hidden until nothing loads,
         // PicsMaxMs at most, then fade in together; when it lifted on its own they are in, open at once

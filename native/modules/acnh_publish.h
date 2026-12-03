@@ -255,6 +255,9 @@ private:
     int page_seen = 0; ///< the page or Collection tab whose paper may fade (PageCoverMs after it came)
     bool today_on = false, td_pics = false; ///< tab.t as sent; Today's pictures shown (td.pics, latched)
     int64_t td_ms = -1;                     ///< when Today came on the screen before td_pics (chk.ms clock)
+    bool first_in = false;                  ///< pg.first: the first main page (Map, Pockets or Today, whichever shows first) is in (latched)
+    uint64_t first_act = 0;                 ///< image_activity_ms when it came
+    int64_t first_ms = -1;                  ///< when that page came on the screen before first_in (chk.ms clock)
     bool cover_capped = false; ///< the cover lifted at CoverHoldMs, not because the pictures were in
     int pics_at = 0;           ///< the page pg.pics belongs to
     bool pics_in = true;       ///< pg.pics: DIY's or Critterpedia's pictures shown (latched per open)

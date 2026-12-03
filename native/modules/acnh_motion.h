@@ -53,6 +53,7 @@ inline constexpr GroupTiming Groups[] = {
     {"theme", SheetMs, Easing::Out},
     {"cover", CoverMs, Easing::Out},
     {"td_pics", RevealMs, Easing::Out}, ///< Today's pictures on the first open, once they are in
+    {"first_veil", RevealMs, Easing::Out}, ///< the first main page after boot: its paper lifts once its pictures are in
     {"pg_pics", RevealMs, Easing::Out}, ///< DIY's and Critterpedia's pictures that came after the cover
     {"boot", BootMs, Easing::InOut},
     {"press", PressMs, Easing::Out},
