@@ -1165,7 +1165,7 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
             o.T(q + "name", nm);
             o.T(q + "sub", sub);
             o.T(q + "price", price);
-            o.I(q + "bell", price.empty() ? 0 : 1);
+            o.I(q + "bell", static_cast<int64_t>(price.size())); // the bell sits by the price: its length places it
             o.T(q + "size", size);
         }
     };
@@ -1221,14 +1221,14 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
         if (w.ok_fossils) {
             const int n = left(4, w.fossils);
             rows.push_back({"icon/menu/Fossil", de ? "Fossilien" : "Fossils",
-                            n ? (de ? "noch in der Erde, Eugen bestimmt sie" : "still in the ground, Blathers assesses them")
+                            n ? (de ? "noch in der Erde, für Eugen" : "still in the ground, for Blathers")
                               : (de ? "alle 4 ausgegraben" : "all 4 dug up today"),
                             num(n)});
             count = n;
         }
         if (w.ok_spot && w.spot == 0) {
             rows.push_back({"icon/menu/MoneyBag010", de ? "Leuchtende Stelle" : "Glowing spot",
-                            de ? "für einen Geldbaum Sternis vergraben" : "bury Bells there for a money tree",
+                            de ? "Sternis eingraben: ein Geldbaum" : "bury Bells there for a money tree",
                             Num(1000), true});
             count = std::max(count, 0) + 1;
         }
@@ -1310,7 +1310,7 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
         o.T(q + "name", r.name);
         o.T(q + "sub", r.sub);
         o.T(q + "price", r.val);
-        o.I(q + "bell", r.bell ? 1 : 0);
+        o.I(q + "bell", r.bell ? static_cast<int64_t>(r.val.size()) : 0);
         o.T(q + "size", "");
     }
 }
