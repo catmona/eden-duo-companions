@@ -9,10 +9,12 @@
 // shop) outranks a standing page (the own house, the hotel, Able Sisters, Resident Services, a villager's house, the
 // pockets resting); a forced/diagnostic page (the debug.acnh.* properties) outranks all and never yields.
 //
-// Two bugs of the same kind came from this being implied by the manifest's ui.pg chain plus ad-hoc checks (fix6: the
+// Two bugs of the same kind came from this order being implied by the manifest's ui.pg chain plus ad-hoc checks (fix6: the
 // own-house page hid the workbench craft list, the pockets page hid Customize). Each builder now says which Pg it is
-// and asks Yields(self, claims) against the pages that want the screen this tick; the manifest's ui.pg chain is
-// untouched (a page that yields publishes its .on as 0, so the chain never has two to choose from).
+// and asks Yields(self, claims) against the pages that want the screen this tick (a page that yields publishes its .on as
+// 0). THIS TABLE IS THE ONE ORDER: the manifest's ui.pg chain is not kept by hand, h/patch_v5prio2.py rebuilds its moment
+// and standing picks from the enum below on every build (which published value means which page lives in that patch's
+// PAGES table, a new Pg without an entry stops the build), and h/check_pages.py proves chain and table agree.
 //
 //   rank  Pg           the page                                         who yields to it (code)
 //   ----  -----------  -----------------------------------------------  ---------------------------------------
