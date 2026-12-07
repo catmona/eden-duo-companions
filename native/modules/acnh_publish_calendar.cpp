@@ -51,14 +51,15 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
         return;
     const int64_t today = GameDay(s);
     cal_today = today;
-    if (cal_view.ym == 0) { // the first frame of the page is ready before the first tap
-        const cal::Date g = cal::DateOf(today);
+    if (const cal::Date g = cal::DateOf(today); cal_view.ym != g.y * 12 + g.m - 1) {
+        // v5 (pilot 3 cal.png) shows this month only: no arrows, so a new month brings the grid along
         cal_view.ym = g.y * 12 + g.m - 1;
         cal_view.sel = g.d;
+        ++cal_view.change;
     }
 
     uint64_t key = Mix(cal_view.change, static_cast<uint64_t>(today));
-    for (const int v : {int(s.h), int(lang), int(s.hemi), int(s.weather_today), int(s.birth_m), int(s.birth_d)})
+    for (const int v : {int(s.h), int(s.mi), int(s.d), int(lang), int(s.hemi), int(s.weather_today), int(s.birth_m), int(s.birth_d)})
         key = Mix(key, static_cast<uint64_t>(v));
     key = MixStr(key, Utf16ToUtf8(s.player_name));
     for (const auto& r : s.residents)
@@ -175,7 +176,25 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     n.me = [&s] { return Utf16ToUtf8(s.player_name); };
 
     cal::Facts f;
-    cal::BuildFacts(cal_view, cal::Compute(in), today, wx, n, f);
+    const cal::Month mo = cal::Compute(in);
+    cal::BuildFacts(cal_view, mo, today, wx, n, f);
+    cal::Input after = in; // the next month, for the header's next mark
+    after.m = in.m % 12 + 1;
+    after.y = in.y + (in.m == 12);
+    after.reminders = {};
+    f.T("cal.v.next", cal::NextMark(mo, cal::Compute(after), today, n));
+    // the month card's note: "Sunday, Dec. 6, 9:10 AM", the game's own clock
+    if (s.mo >= 1 && s.mo <= 12) {
+        const int h12 = s.h % 12 == 0 ? 12 : s.h % 12;
+        char t[16];
+        if (n.de)
+            std::snprintf(t, sizeof t, "%d:%02d Uhr", s.h, s.mi);
+        else
+            std::snprintf(t, sizeof t, "%d:%02d %s", h12, s.mi, s.h < 12 ? "AM" : "PM");
+        f.T("cal.v.now", n.weekday(((s.wday % 7) + 7) % 7) + ", " + n.date(s.mo, s.d) + ", " + t);
+    } else {
+        f.T("cal.v.now", "");
+    }
     o_cal.ints = std::move(f.ints);
     o_cal.texts = std::move(f.texts);
 }

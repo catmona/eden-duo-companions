@@ -128,6 +128,9 @@ struct View {
 
 constexpr int Pitch5 = 157, Pitch6 = 130; // row height of the grid
 void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, const Names& n, Facts& out);
+/// v5 header (pilot 3 cal.png): "Next: Sterling's birthday, Dec. 11", the first labelled mark after today in this
+/// month or the next; empty when there is none.
+std::string NextMark(const Month& a, const Month& b, int64_t today, const Names& n);
 
 struct Motion { // thousandths / pixels, every tick
     int slide = 0, pop = 1000, plate = 1000, press = 1000, pick = 1000;

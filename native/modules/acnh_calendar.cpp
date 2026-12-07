@@ -4,6 +4,8 @@
 #include "acnh_calendar.h"
 
 #include <algorithm>
+#include <array>
+#include <string_view>
 #include <cmath>
 #include <iterator>
 
@@ -547,6 +549,54 @@ Say Tell(const Entry& e, int64_t day, const Names& n, int s) {
     }
 }
 
+// ---- v5 marks (pilot 3 cal.png) -----------------------------------------------------------------------
+// A labelled mark is a birthday, an event, a term or a season that starts; Daisy Mae and K.K. are faces
+// in their cells when nothing else is labelled, the companion's reminders stay on the To-dos page.
+bool Labelled(Kind k) {
+    return k == Kind::Event || k == Kind::Term || k == Kind::Birthday || k == Kind::MyBirthday || k == Kind::Season;
+}
+
+struct Mark {
+    std::string pic;    // the part behind module:acnh/, empty = no game icon (a tip in its place)
+    std::string sub;    // the cell's short name
+    std::string key;    // one legend row per key
+    std::string legend; // the legend's words
+    bool tip = false;
+    bool dated = false; // the legend says the day
+};
+
+Mark MarkOf(const Entry& e, const Names& n) {
+    const auto L = [&n](const char* a, const char* b) { return std::string{n.de ? b : a}; };
+    switch (e.kind) {
+    case Kind::Birthday:
+    case Kind::MyBirthday: // the game's menu cupcake (MenuIcon BdayCupcake)
+        return {"icon/menu/BdayCupcake", e.kind == Kind::Birthday ? n.villager(e.who) : L("You", "Du"), "bday",
+                L("A birthday", "Ein Geburtstag"), false, false};
+    case Kind::Event:
+    case Kind::Term: {
+        const EventInfo& i = Events[e.id];
+        const std::string_view lab = i.label;
+        const char* pic = lab == "XmasEve" ? "icon/menu/Present" : lab == "Countdown" ? "icon/menu/Cracker" : i.pic;
+        return {pic, L(i.en, i.de), std::string{"e:"} + i.en, L(i.en, i.de), false, true};
+    }
+    case Kind::Season: {
+        const SeasonInfo& i = Seasons[e.id];
+        const bool sign = i.item >= 5985 && i.item <= 5996; // the star signs: no game icon of their own
+        std::string pic = sign ? "" : i.item == 5730 ? "icon/menu/ChristmasOrnamentA" : "icon/item/" + std::to_string(i.item);
+        return {pic, L(i.en, i.de), std::string{"s:"} + i.en, L(i.en, i.de), sign, true};
+    }
+    default:
+        return {};
+    }
+}
+
+const Entry* FirstLabelled(const std::vector<Entry>& list) {
+    for (const Entry& e : list)
+        if (Labelled(e.kind))
+            return &e;
+    return nullptr;
+}
+
 } // namespace
 
 void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, const Names& n, Facts& o) {
@@ -680,6 +730,87 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     const bool room = v.Loaded() && v.FreeSlot(today) >= 0;
     o.I("cal.sh.ok", room);
     o.I("cal.sh.full", v.Loaded() && !room);
+
+    // ---- v5 (pilot 3 cal.png): 158 x 80 cells, a number, one labelled mark or a face, the legend
+    bool daisy = false, kk = false;
+    std::vector<std::pair<Mark, int>> legend; // with its first day
+    for (int i = 0; i < 42; ++i) {
+        const std::string p = "cal.v." + std::to_string(i) + ".";
+        const int d = i - mo.lead + 1, w = i % 7;
+        const bool in = d >= 1 && d <= mo.days;
+        const bool now = in && first + d - 1 == today;
+        o.I(p + "wk", in && w != 0);
+        o.I(p + "su", in && w == 0);
+        o.T(p + "n", in && !now ? std::to_string(d) : "");
+        o.I(p + "now", now);
+        Mark mk;
+        std::string face;
+        if (in) {
+            const auto& list = mo.day[static_cast<size_t>(d)];
+            if (const Entry* e = FirstLabelled(list)) {
+                mk = MarkOf(*e, n);
+                if (std::none_of(legend.begin(), legend.end(), [&](const auto& x) { return x.first.key == mk.key; }))
+                    legend.emplace_back(mk, d);
+            }
+            for (const Entry& e : list) {
+                daisy = daisy || e.kind == Kind::Daisy;
+                kk = kk || e.kind == Kind::Kk;
+                if (face.empty() && (e.kind == Kind::Daisy || e.kind == Kind::Kk) && mk.key.empty())
+                    face = Pic(e.kind == Kind::Daisy ? "icon/npc/boc" : "icon/npc/tkkA", 44);
+            }
+        }
+        o.T(p + "sub", mk.sub);
+        o.T(p + "pic", mk.pic.empty() ? "" : Pic(mk.pic, 36));
+        o.I(p + "tip", mk.tip);
+        o.T(p + "face", face);
+    }
+    // the legend: the faces first, then the birthday, then the rest by day; six rows at most
+    std::stable_sort(legend.begin(), legend.end(),
+                     [](const auto& a, const auto& b) { return (a.first.key == "bday") > (b.first.key == "bday"); });
+    std::vector<std::array<std::string, 2>> krows;
+    std::vector<bool> tips;
+    if (daisy) {
+        krows.push_back({Pic("icon/npc/boc", 40), n.npc("boc") + L(", Sun. AM", ", So. vormittags")});
+        tips.push_back(false);
+    }
+    if (kk) {
+        krows.push_back({Pic("icon/npc/tkkA", 40), n.npc("tkkA") + L(", Sat. night", ", Sa. abends")});
+        tips.push_back(false);
+    }
+    for (const auto& [mk, d] : legend) {
+        krows.push_back({mk.pic.empty() ? "" : Pic(mk.pic, 40), mk.dated ? mk.legend + ", " + n.date(mo.m, d) : mk.legend});
+        tips.push_back(mk.tip);
+    }
+    const size_t kn = std::min<size_t>(krows.size(), 6);
+    o.I("cal.k.n", static_cast<int64_t>(kn));
+    for (size_t j = 0; j < 6; ++j) {
+        const std::string p = "cal.k." + std::to_string(j) + ".";
+        o.T(p + "pic", j < kn ? krows[j][0] : "");
+        o.T(p + "t", j < kn ? krows[j][1] : "");
+        o.I(p + "tip", j < kn && tips[j]);
+    }
+}
+
+std::string NextMark(const Month& a, const Month& b, int64_t today, const Names& n) {
+    for (const Month* mo : {&a, &b}) {
+        const int64_t first = DayOf(mo->y, mo->m, 1);
+        for (int d = 1; d <= mo->days; ++d) {
+            if (first + d - 1 <= today)
+                continue;
+            const Entry* e = FirstLabelled(mo->day[static_cast<size_t>(d)]);
+            if (!e)
+                continue;
+            std::string what;
+            if (e->kind == Kind::Birthday)
+                what = n.de ? "Geburtstag von " + n.villager(e->who) : n.villager(e->who) + "'s birthday";
+            else if (e->kind == Kind::MyBirthday)
+                what = n.de ? "Dein Geburtstag" : "Your birthday";
+            else
+                what = MarkOf(*e, n).legend;
+            return (n.de ? "Als N\u00e4chstes: " : "Next: ") + what + ", " + n.date(mo->m, d);
+        }
+    }
+    return "";
 }
 
 } // namespace acnh::cal
