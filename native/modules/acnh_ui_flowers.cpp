@@ -7,6 +7,7 @@
 //   fade/<id>?w&h  a picked flower the island does not have: pale and nearly grey
 //   bag, step      marks of a flower with hidden genes: from a seed bag, from the step whose number stands on it
 //   tick           already bred
+//   arrow?w        the bank's long arrow alone (v5 pairs to try)
 
 #include "acnh_flower_tone.h"
 #include "acnh_shape.h"
@@ -112,6 +113,17 @@ bool BuildFlowerArt(Art& art, const ArtKey& key, const std::string& piece, int i
             return false;
         out = draw::SizeTo(out, 0, key.Num("w", 84), key.Num("h", 84));
         flowers::Tone(out.rgba.data(), out.w, out.h, piece == "fade", theme::Mode() > 0);
+        return true;
+    }
+    if (piece == "arrow") { // v5 pairs: the bank's long arrow alone, w wide, in the page's second ink
+        const Image arrow = draw::CropAlpha(art.Tex("SwkbdTextAreaInputBankPoki", "MenuMobileBankPokiArrowLong^s"));
+        if (arrow.Empty())
+            return false;
+        const int w = std::clamp(static_cast<int>(key.Num("w", 40)), 8, 200);
+        const int h = std::max(1, static_cast<int>(std::lround(static_cast<double>(w) * arrow.h / arrow.w)));
+        const Rgba ink = theme::Mode() != 0 ? C(214, 206, 180) : C(107, 90, 62);
+        const theme::Scope raw{0};
+        out = draw::MaskTint(draw::Resize(arrow, w, h), ink);
         return true;
     }
     if (piece == "bag") {

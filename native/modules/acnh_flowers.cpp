@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 
 namespace acnh::flowers {
 
@@ -16,6 +17,19 @@ constexpr char Key[] = "module:acnh/";
 constexpr char Letters[] = "rwypoukbgd";
 constexpr const char* ColourKey[] = {"red",    "white", "yellow", "pink",  "orange",
                                      "purple", "black", "blue",   "green", "gold"};
+/// The v5 page's colour words, by place in "rwypoukbgd": English, its plural, German.
+struct Word {
+    const char *en, *ens, *de;
+};
+constexpr Word Words[] = {{"red", "reds", "Rot"},          {"white", "whites", "Weiß"},   {"yellow", "yellows", "Gelb"},
+                          {"pink", "pinks", "Rosa"},       {"orange", "oranges", "Orange"}, {"purple", "purples", "Lila"},
+                          {"black", "blacks", "Schwarz"},  {"blue", "blues", "Blau"},     {"green", "greens", "Grün"},
+                          {"gold", "golds", "Gold"}};
+std::string Upper(std::string s) {
+    if (!s.empty() && s[0] >= 'a' && s[0] <= 'z')
+        s[0] = static_cast<char>(s[0] - 'a' + 'A');
+    return s;
+}
 constexpr int64_t First = 120, Each = 140, Slide = 620, Pop = 600; // ms
 constexpr int Out = 960;                                          // a card waits right of the screen
 
@@ -246,6 +260,78 @@ void Page::Facts(int64_t ms) {
         I(c + "tick", Milli(!done       ? 0
                             : ticked[i] ? Spring(static_cast<double>(ms - ticked[i]) / Pop)
                                         : Spring((in - 420) / Pop)));
+    }
+
+    // v5 page (context/mocks/p3/flowers.png): grown colours, the next three pairs to try, the next goal
+    int grown = 0;
+    for (int i = 0; i < n; ++i) {
+        const std::string c = "c." + std::to_string(i) + ".";
+        const bool have = ok && island.colour[species][ColourAt(s.order[i])] > 0;
+        grown += have;
+        I(c + "on", have);
+        T(c + "name", ColourKey[ColourAt(s.order[i])]); // the publisher puts the word in
+        T(c + "v5", Pic(species, s.order[i], !ok || have, 72, 72));
+    }
+    I("v5.grown", ok ? grown : -1);
+    // the tiles are laid out for 6, 7 and 9 colours: L<count>.<i> = 0 another layout, 1 grown, 2 not grown (yet)
+    for (const int l : {6, 7, 9})
+        for (int i = 0; i < l; ++i)
+            I("L" + std::to_string(l) + "." + std::to_string(i),
+              l != n ? 0 : (ok && island.colour[species][ColourAt(s.order[i])] > 0) || !ok ? 1 : 2);
+    const auto word = [&](char colour, bool plural) -> std::string {
+        const Word& w = Words[ColourAt(colour)];
+        return comma ? w.de : plural ? w.ens : w.en;
+    };
+    const auto seed = [&](const data::Parent& p) {
+        const char* at = std::strchr(s.order, p.colour);
+        return at && *at && s.seed[at - s.order] == p.gene;
+    };
+    int shown = 0, goal = -1;
+    for (int i = 0; i < st.n && shown < 3; ++i) {
+        const data::StepRow& r = st.p[i];
+        if (ok && Done(r, island))
+            continue;
+        if (goal < 0)
+            goal = i;
+        const std::string c = "p." + std::to_string(shown++) + ".";
+        const auto [a, b] = ok ? Here(r, island) : std::pair{true, true};
+        I(c + "on", 1);
+        T(c + "a", Pic(species, r.a.colour, a, 56, 56));
+        T(c + "b", Pic(species, r.b.colour, b, 56, 56));
+        T(c + "c", Pic(species, r.colour, true, 56, 56));
+        const double pct = Percent(r);
+        const long in = pct > 0 ? std::max(1L, std::lround(100 / pct)) : 0;
+        std::string pair;
+        if (r.a.colour == r.b.colour)
+            pair = comma ? "Zwei " + word(r.a.colour, false) : "Two " + word(r.a.colour, true);
+        else
+            pair = Upper(word(r.a.colour, false)) + " + " + word(r.b.colour, false);
+        T(c + "line", pair + ": " + (comma ? "1 von " : "1 in ") + std::to_string(in) + " " + word(r.colour, false));
+        const bool sa = seed(r.a), sb = seed(r.b);
+        std::string note;
+        if (sa && sb)
+            note = comma ? "Samen-Eltern" : r.a.colour == r.b.colour ? "seed-bag " + word(r.a.colour, true) : "seed-bag parents";
+        else if (sa || sb)
+            note = (comma ? "Samen: " : "seed-bag ") + word(sa ? r.a.colour : r.b.colour, false);
+        else
+            note = comma ? "gezüchtete Eltern" : "bred parents";
+        T(c + "note", note);
+    }
+    for (int j = shown; j < 3; ++j)
+        I("p." + std::to_string(j) + ".on", 0);
+    I("v5.goal", goal >= 0 ? 1 : 0);
+    if (goal >= 0) {
+        const data::StepRow& r = st.p[goal];
+        T("v5.goal.pic", Pic(species, r.colour, true, 56, 56));
+        const int ha = island.colour[species][ColourAt(r.a.colour)], hb = island.colour[species][ColourAt(r.b.colour)];
+        const int pairs = r.a.colour == r.b.colour ? ha / 2 : std::min(ha, hb);
+        const std::string what = Upper(word(r.colour, false)) + ": ";
+        T("v5.goal.line", !ok ? what + (comma ? "Insel noch nicht gelesen" : "island not read yet")
+                          : what + std::to_string(pairs) + (comma ? (pairs == 1 ? " Paar bereit" : " Paare bereit")
+                                                                  : (pairs == 1 ? " pair ready" : " pairs ready")));
+    } else {
+        T("v5.goal.pic", Pic(species, s.order[n - 1], true, 56, 56));
+        T("v5.goal.line", comma ? "Alle Farben gezüchtet" : "Every color grown");
     }
 }
 

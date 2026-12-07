@@ -7,6 +7,7 @@
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
+#include <algorithm>
 #include <string>
 #include <string_view>
 
@@ -24,6 +25,9 @@ constexpr Word Colours[] = {{"red", "Red", "Rot"},          {"white", "White", "
                             {"pink", "Pink", "Rosa"},       {"orange", "Orange", "Orange"}, {"purple", "Purple", "Lila"},
                             {"black", "Black", "Schwarz"},  {"blue", "Blue", "Blau"},      {"green", "Green", "Grün"},
                             {"gold", "Gold", "Gold"}};
+constexpr const char* SpeciesEn[] = {"Roses", "Tulips", "Pansies", "Cosmos", "Lilies", "Hyacinths", "Windflowers", "Mums"};
+constexpr const char* SpeciesDe[] = {"Rosen", "Tulpen", "Stiefmütterchen", "Kosmeen", "Lilien", "Hyazinthen", "Anemonen",
+                                     "Chrysanthemen"};
 } // namespace
 
 void Publisher::BuildFlowers() {
@@ -47,6 +51,22 @@ void Publisher::BuildFlowers() {
     flow_page.Facts(ms);
     o_flow.ints = flow_page.ints;
     o_flow.texts = flow_page.texts;
+    // v5 subtitle: "Hyacinths: 3 of 7 colors grown" (counted from the island scan; absent before the first read)
+    int64_t grown = -1, count = 0;
+    for (const auto& [name, value] : o_flow.ints) {
+        if (name == "flow.v5.grown")
+            grown = value;
+        if (name == "flow.cn")
+            count = value;
+    }
+    const int sp = std::clamp(flow_sp, 0, 7);
+    std::string sub = std::string{de ? SpeciesDe[sp] : SpeciesEn[sp]} + ": ";
+    if (grown < 0)
+        sub += de ? "Insel noch nicht gelesen" : "island not read yet";
+    else
+        sub += std::to_string(grown) + (de ? " von " : " of ") + std::to_string(count) +
+               (de ? " Farben gezüchtet" : " colors grown");
+    o_flow.texts.emplace_back("flow.v5.sub", std::move(sub));
     for (auto& [name, value] : o_flow.texts)
         if (std::string_view{name}.ends_with(".name"))
             for (const Word& w : Colours)
