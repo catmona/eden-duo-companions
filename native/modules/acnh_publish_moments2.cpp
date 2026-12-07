@@ -138,11 +138,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     const std::string bell34 = ui + "icon/bellc?s=34", bell44 = ui + "icon/bellc?s=44", bell26 = ui + "icon/bellc?s=26";
     // the Nook Miles ticket of the shop list (LBtnListShopBtn Icon_Mile_S^t, mocks/home.py), not the pale menu mark
     const std::string mile34 = ui + "icon/miles?s=34", mile44 = ui + "icon/miles?s=44";
-    // nook-office: the short look card (a small photo, the card closed up to the kicker and the name) and the
-    // sections moved up by what it saves (m2.dy); section 2 then grows by the same (m2.p2s, m2.w1s)
-    bool short_look = false, band_face = false; // band_face: the band icon in a round white disc (music, K.K.)
-    std::string photo_s, kicon40;
-    constexpr int kShortDy = -160, kShortDx = -160;
+    // the look card keeps its size round the hero picture (nook-office's Tom Nook at 256): a not-read band or
+    // facts line drops out, the card stays. kicon40: a 40 px kicker icon (nook-office's house)
+    bool band_face = false; // band_face: the band icon in a round white disc (music, K.K.)
+    std::string kicon40;
 
     // the frame: the plate as wide as the title, the subtitle after it
     const auto title = [&](const std::string& t, const std::string& sub) {
@@ -158,7 +157,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         o.T("m2.photo", photo);
         o.T("m2.kicon", kicon);
         // a 40 px kicker icon (kicon40, nook-office's house) moves the words 48 px, the 30 px one 40
-        o.I("m2.kx", (short_look ? kShortDx : 0) + (!kicon40.empty() ? 48 : kicon.empty() ? 0 : 40));
+        o.I("m2.kx", !kicon40.empty() ? 48 : kicon.empty() ? 0 : 40);
         o.T("m2.kind", kind);
         o.T("m2.name", name);
     };
@@ -177,14 +176,17 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         for (int k = 1; k <= 3; ++k)
             o.I("m2.bk" + std::to_string(k), on && type == k ? 1 : 0);
     };
+    // gap: a value with no game source (p3_home2.py has one): the label and icon stay, the value is absent and the
+    // next fact starts 48 px after them (FIX-home2-r3 airport); a fact with no gap mark and no value drops out
     struct Fact {
         std::string l, i, v;
+        bool gap = false;
     };
     const auto facts = [&](std::vector<Fact> fs) {
         int x = 0;
         for (size_t k = 0; k < 2; ++k) {
             const std::string p = "m2.f" + std::to_string(k) + ".";
-            const Fact f = k < fs.size() && !fs[k].v.empty() ? fs[k] : Fact{};
+            const Fact f = k < fs.size() && (!fs[k].v.empty() || fs[k].gap) ? fs[k] : Fact{};
             o.T(p + "l", f.l);
             o.I(p + "lx", x);
             const int lw = f.l.empty() ? 0 : w34(f.l) + 10;
@@ -195,17 +197,22 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             o.I(p + "vx", x + lw + iw);
             if (!f.v.empty())
                 x += lw + iw + w34(f.v) + 36;
+            else if (f.gap) // the label's end (or the 30 px icon's) and 48 px
+                x += (f.i.empty() ? lw - 10 : lw + 30) + 48;
         }
     };
+    bool p2_on = false;
+    int list_n = 0;
     const auto pill = [&](const char* n, const std::string& t, const std::string& note) {
         const std::string p = std::string{"m2."} + n;
         o.T(p, t.empty() ? std::string{} : ui + "nameplate?w=" + std::to_string(std::clamp(w34(t) + 48, 120, 700)) +
                                                "&h=56&c=" + kGreen + "&cw=700");
         o.T(p + "t", t);
         o.T(p + "n", note);
-        const bool tall = short_look && p == "m2.p2"; // section 2 grown by the short look card
-        o.I(p + "on", t.empty() || tall ? 0 : 1);
-        o.I(p + "s", !t.empty() && tall ? 1 : 0);
+        if (p == "m2.p1")
+            o.I(p + "on", t.empty() ? 0 : 1);
+        else // section 2's card height is picked by what it shows, after the switch (m2.p2on / p2w / p2l)
+            p2_on = !t.empty();
     };
     struct Tile {
         std::string lab, i, v, s;
@@ -229,6 +236,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     // cur: the row with the gold focus ring (-1 none)
     const auto list = [&](int cols, std::vector<Row> rs, const std::string& empty, int cur = -1) {
         const int n = std::min<int>(6, static_cast<int>(rs.size()));
+        list_n = n;
         o.I("m2.g2", cols == 2 ? 1 : 0);
         o.I("m2.g3", cols == 3 ? 1 : 0);
         o.T("m2.p2e", n == 0 ? empty : std::string{});
@@ -490,7 +498,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         band(tk ? 1 : 0, "",
              t > 0 ? "You have " + Num(t) + ": a trip to a mystery island each" : "No tickets in your pockets");
         const int64_t tsell = tk ? sell_of(tk) : 0;
-        facts({{"Nook's buys", bell34, tsell > 0 ? Num(tsell) : ""}}); // the Nook Stop price is not in a game table
+        // p3_home2.py airport: the Nook Stop price (miles) is not in a game table, so its label and the miles icon
+        // stay with the value absent (gap rule), Nook's buys after them
+        facts({{"Nook Stop", mile34, "", true}, {"Nook's buys", bell34, tsell > 0 ? Num(tsell) : ""}});
         pill("p1", t > 0 ? "If you fly now" : "Your Nook Miles", "");
         if (t > 0)
             tiles({{"Tickets after", icon(tk, 44), Num(t - 1), t - 1 > 0 ? "in your pockets" : "none left"},
@@ -504,14 +514,13 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     }
     case 6: { // Tom Nook's desk: the bank, the wallet, the Miles and what storage holds (the loan is not read)
         title(kTitles[6], "Tom Nook's desk");
-        // the loan band and the upgrades line are not read: the short look card (a 96 px photo) closes up to the
-        // kicker (the map's player house before it, 40 px) and the name, and the sections move up
-        short_look = true;
-        photo_s = ui + "npcphoto?who=rco&s=96";
-        kicon40 = std::string{Key} + "map/icon/playerhouse?s=40";
-        look("", "", "", "Home loan  \xC2\xB7  with Tom Nook", "Your house");
-        band(0, "", ""); // the loan and the house upgrades are not read
-        facts({});
+        // Tom Nook's photo at its 256 px, the card ends under it (p3_home2.py office). The loan band is not read
+        // (it drops out); the house upgrades keep their label with the count absent (gap rule). The kicker's house:
+        // the map's FullMapIconPlyHs02 (p3_home2.py hs_, 40 px), not the pink plot icon
+        kicon40 = ui + "icon/plyhs?s=40";
+        look("", ui + "npcphoto?who=rco", "", "Home loan  \xC2\xB7  with Tom Nook", "Your house");
+        band(0, "", "");
+        facts({{"House upgrades", "", "", true}});
         pill("p1", "Your money", "");
         tiles({{"In the bank", bell44, s.bank >= 0 ? Num(s.bank) : "", "at the ATM"},
                {"In your wallet", bell44, wallet, "bank it at the ATM"},
@@ -587,10 +596,11 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const uint16_t part = by_label("JohnnyQuest1"); // ItemParam 2381, the communicator part
         const int parts = part ? std::min(5, in_pockets(part)) : 0;
         look("", ui + "npcphoto?who=gul", "", "Visitor  \xC2\xB7  washed up on your beach", "Gulliver");
+        // the parts found are a gap (what he was given or stored is not read; the pockets show only a lower
+        // bound): no count in the band unless all 5 are in the pockets, and the discs unmarked
         band(1, part ? icon(part, 40) : "",
              parts >= 5 ? "You have all 5 communicator parts: give them to him"
-                        : "Dig up " + Num(5 - parts) + " more communicator " + (5 - parts == 1 ? "part" : "parts") +
-                              " for him");
+                        : "Dig up his communicator parts for him");
         const int64_t sell = part ? sell_of(part) : 0;
         facts({{"Nook's buys a part", bell34, sell > 0 ? Num(sell) : ""}});
         pill("p1", "Before he leaves", "");
@@ -599,7 +609,6 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             const int now = s.h * 60 + s.mi, m = ((5 * 60 - now) % 1440 + 1440) % 1440;
             left = std::to_string(m / 60) + " h " + std::to_string(m % 60) + " min";
         }
-        // the parts found are the parts in the pockets (what he was given or stored is not read)
         // "Parts found": what he was given or stored is not read, so the value stays absent (gap rule)
         tiles({{"Parts found", part ? icon(part, 44) : "", "", "dug up on your beach"},
                {"Time left", "", left, "he sails away at 5 AM"}});
@@ -607,23 +616,20 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         list(3, {}, "");
         if (part)
             for (int k = 0; k < 5; ++k)
-                slot_row.push_back({icon(part, 64), k < parts ? "found" : "not yet", k < parts});
+                slot_row.push_back({icon(part, 64), parts >= 5 ? "found" : "", true});
         break;
     }
     default:
         break;
     }
-    o.I("m2.short", short_look ? 1 : 0);
-    o.T("m2.photos", photo_s);
     o.T("m2.kicon40", kicon40);
-    o.I("m2.lx", short_look ? kShortDx : 0);
-    o.I("m2.dy", short_look ? kShortDy : 0);
-    // the wide tile's content centred in it (p3_home2.py tval): the tall tile is 160 px taller, so 80 px lower
-    // inside a tile that starts 160 px higher
-    o.I("m2.wy", short_look ? kShortDy / 2 : 0);
-    o.I("m2.w1", wide.v.empty() || short_look ? 0 : 1);
-    o.I("m2.w1s", !wide.v.empty() && short_look ? 1 : 0);
-    o.I("m2.w1a", wide.v.empty() ? 0 : 1);
+    // section 2 ends under what it shows: the list or the slots take the rest of the page, one wide tile 280 px,
+    // the one line of an empty or not-read list 170 (patch_v5home2set.py LINE_H)
+    const bool full2 = p2_on && (list_n > 0 || !slot_row.empty()) && wide.v.empty();
+    o.I("m2.p2on", full2 ? 1 : 0);
+    o.I("m2.p2w", p2_on && !wide.v.empty() ? 1 : 0);
+    o.I("m2.p2l", p2_on && !full2 && wide.v.empty() ? 1 : 0);
+    o.I("m2.w1", wide.v.empty() ? 0 : 1);
     o.T("m2.w.lab", wide.lab);
     o.T("m2.w.i", wide.i);
     o.T("m2.w.v", wide.v);

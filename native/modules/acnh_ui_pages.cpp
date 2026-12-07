@@ -1193,6 +1193,10 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             out = draw::CropAlpha(art.Tex("LPostBtn", "Icon_Box^w"));
         else if (n == "timer") // the stopwatch before a Home bar countdown (FIX-online-r2, mock TIMER)
             out = draw::CropAlpha(art.Tex("LTimer", "IconTimer^w"));
+        // the map's player house as the full map draws it (LMapIconPlayerHouse FullMapIconPlyHs02, black with its
+        // white outline; p3_home2.py office kicker), cropped to the house
+        else if (n == "plyhs")
+            out = draw::CropAlpha(art.Tex("LMapIconPlayerHouse", "FullMapIconPlyHs02^t"));
         else if (n == "house")
             out = draw::CropAlpha(
                 draw::MaskTint(art.Tex("LCustomHomeCatBtn", "IconCatHome^s"), key.Col("c", C("9a7a4a"))));
