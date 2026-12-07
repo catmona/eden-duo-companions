@@ -291,7 +291,8 @@ void Publisher::BuildTailor(const live::LiveSnapshot& s) {
         o_tailor.I(p + "n", k3);
         o_tailor.T(p + "plus", plus ? "+" + std::to_string(plus) : "");
         o_tailor.I(p + "plus.on", plus ? 1 : 0);
-        o_tailor.I(p + "plusx", (CellW - cols * Slot) / 2 + 3 * Slot + Slot / 2);
+        const int sl = cols >= 4 ? Slot : 176; // r2: rows of 2-3 at 176, 132 only for rows of 4
+        o_tailor.I(p + "plusx", (CellW - cols * sl) / 2 + 3 * sl + sl / 2);
         for (int k = 0; k < 4; ++k) {
             const std::string q = p + "f" + std::to_string(k) + ".";
             if (k >= k3) {
@@ -302,7 +303,7 @@ void Publisher::BuildTailor(const live::LiveSnapshot& s) {
             }
             const Res* r = w[static_cast<size_t>(k)];
             o_tailor.I(q + "on", 1);
-            o_tailor.I(q + "x", (CellW - cols * Slot) / 2 + k * Slot + Slot / 2);
+            o_tailor.I(q + "x", (CellW - cols * sl) / 2 + k * sl + sl / 2);
             o_tailor.T(q + "face", "module:acnh/icon/npc/" + r->label + "?s=80");
             o_tailor.T(q + "name", r->name);
         }
