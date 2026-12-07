@@ -653,6 +653,10 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
             out = ModelIcon("Layout_BookFishIcon_" + std::string{p[2]});
             return !out.Empty();
         }
+        if (kind == "ftr") { // a furniture picture by texture name (covers4: the Art cover's Famous painting)
+            out = ModelIcon("Layout_FtrIcon_" + std::string{p[2]});
+            return !out.Empty();
+        }
         if (kind == "npc") {
             out = ModelIcon("Layout_NpcIcon_" + std::string{p[2]});
             return !out.Empty();

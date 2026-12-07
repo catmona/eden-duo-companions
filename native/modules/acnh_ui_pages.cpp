@@ -370,13 +370,26 @@ bool IEquals(std::string_view a, std::string_view b) {
 // ---- DIY recipe card (acnh_mock.recipe_card) ----------------------------------------------------
 bool RecipeCard(Art& art, const ArtKey& key, uint16_t uid, Image& out) {
     const Catalog::Recipe* rc = nullptr;
-    for (const auto& r : art.Cat().Recipes())
-        if (r.uid == uid)
-            rc = &r;
+    // res=<item label>: the card of the recipe whose made item has that label in the game's own item table
+    // (the covers' Stone axe), never a typed uid; without the table the label itself names the card art
+    const std::string res{key.Str("res", "")};
+    if (!res.empty()) {
+        for (const auto& r : art.Cat().Recipes()) {
+            const auto* it = art.Cat().FindItem(r.item);
+            if (it && it->label == res) {
+                rc = &r;
+                break;
+            }
+        }
+    } else {
+        for (const auto& r : art.Cat().Recipes())
+            if (r.uid == uid)
+                rc = &r;
+    }
     const auto l = art.Lyt("LRecipeBtn");
     // the recipe row gives the board and the result item; a key may name them (it=, b=) for a recipe
     // the table does not hold
-    if ((!rc && !key.params.count("it")) || !l)
+    if ((!rc && !key.params.count("it") && res.empty()) || !l)
         return false;
     const double w = key.Num("w", 120);
     const double k = w / 220, h = 324 * k;
@@ -430,7 +443,9 @@ bool RecipeCard(Art& art, const ArtKey& key, uint16_t uid, Image& out) {
     // with column 0xad0c787a set (variant 0_0 here: LEAD); P_Icon_00 = 256 x 256 at (0, +8)
     const Catalog::Item* item = art.Cat().FindItem(result);
     std::vector<std::string> names;
-    if (item && !item->label.empty()) {
+    if (!res.empty() && !rc) {
+        names.push_back("Layout_DIYRecipeIcon_" + res);
+    } else if (item && !item->label.empty()) {
         const bool cooking = rc && rc->data_type == Crc32("Cooking");
         const std::string fam = cooking ? "CookingIcon" : "DIYRecipeIcon";
         if (rc && rc->remake_art)
