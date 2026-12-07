@@ -37,6 +37,7 @@
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
+#include "acnh_held.h"
 #include "acnh_lang.h"
 #include "acnh_lang_grammar.h"
 #include "acnh_map.h"
@@ -1201,6 +1202,42 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     // map was touched (runtime 22+), so a page must not read it: every pin waits for this value.
     status.I("map.zoomed",
              host.get_f64 && host.get_f64(host.userdata, "@view_zoom:acnh_map", 1.0) >= 1.5 ? 1 : 0);
+    // the held tool (acnh_held.h): the personal save's ToolPack item, classed by its ItemParam.ItemKind label
+    // in the game's own ItemKind table. hold.tool 0 none, 1 rod, 2 net, 3 shovel, 4 axe, 5 can, 6 other.
+    // `setprop debug.acnh.tool N` (diagnostic builds) forces hold.tool N for the screens.
+    {
+        static std::unordered_map<uint32_t, std::string> kind_label; // CRC32 of the label -> label
+        static std::unordered_map<uint16_t, int> tool_of;            // item id -> class (the table is fixed)
+        int tool = held::None;
+        const uint16_t hid = s.tool_ok ? (s.tool_id == 0xFFFE ? uint16_t{0} : s.tool_id) : uint16_t{0};
+        if (hid) {
+            if (const auto f = tool_of.find(hid); f != tool_of.end())
+                tool = f->second;
+            else if (services.catalog) {
+                if (kind_label.empty())
+                    if (const Bcsv* ik = services.catalog->Table("ItemKind"))
+                        for (size_t r = 0; r < ik->Rows(); ++r) {
+                            std::string l = ik->Str(r, Bcsv::Key("Label", "string32"));
+                            kind_label.emplace(Crc32(l), std::move(l));
+                        }
+                if (const auto* ci = services.catalog->FindItem(hid); ci && !kind_label.empty()) {
+                    const auto k = kind_label.find(ci->kind);
+                    tool = held::ToolClass(hid, [&](uint16_t) -> std::string_view {
+                        return k == kind_label.end() ? std::string_view{} : std::string_view{k->second};
+                    });
+                    tool_of.emplace(hid, tool);
+                } else
+                    tool = held::Other; // held, class not known yet (table unread): try again next tick
+            } else
+                tool = held::Other;
+        }
+#if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
+        if (char v[PROP_VALUE_MAX] = {}; __system_property_get("debug.acnh.tool", v) > 0 && v[0] >= '0' && v[0] <= '6')
+            tool = v[0] - '0';
+#endif
+        status.I("hold.item", hid);
+        status.I("hold.tool", tool);
+    }
     PublishPin(host, s);
     PublishVillagers(host, s);
     Emit(host, status);

@@ -64,6 +64,7 @@ inline constexpr uint32_t MilesNow = 0x12718, MilesTotal = 0x12720;
 // CharaMake look u8[12] (Smmh field e93442c6 at the head of the CharaMake struct): hair style, hair
 // colour, eye type, eye colour, nose, mouth, cheek type, cheek colour, skin colour, as the
 // LPlayerIcon loader 0x301f5c0 and its colour setter 0x301ff40 read them (bytes 9-11 unused there).
+inline constexpr uint32_t ToolItem = 0x12C0; // ToolPack.Tool.ItemName (8 B): the held tool (acnh_bag.h's ToolItem)
 inline constexpr uint32_t Look = 0x1E28, LookSize = 12;
 inline constexpr uint32_t JpegSize = 0x13550, Jpeg = 0x13554, JpegMax = 0x23000;
 inline constexpr uint32_t ProfileBirthday = 0x36598, ProfileFruit = 0x3659C, ProfileStamp = 0x3660C;
@@ -142,6 +143,8 @@ struct LiveSnapshot {
     std::array<Item, 40> pockets{};
     int pocket_slots = 0; ///< 20 / 30 / 40 (ExpandBaggage)
     int bag_cursor = -1;  ///< the game's pocket menu cursor slot while it is open, else -1
+    uint16_t tool_id = 0xFFFE; ///< the held tool's item id (personal+0x12C0), 0xFFFE none
+    bool tool_ok = false;      ///< the 8 bytes were read this sample
     int64_t wallet = -1, miles = -1, bank = -1;
     std::vector<Item> chest; ///< storage (ItemChest, read only while the DIY page needs it)
     uint64_t chest_hash = 0;

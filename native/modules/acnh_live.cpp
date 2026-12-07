@@ -1163,7 +1163,7 @@ void Reader::ReadIsland(const Guest& g, uint64_t main_dat, LiveSnapshot& out) {
 void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     ++out.serial;
     out.diag.clear();
-    out.donated_ok = out.pockets_ok = false;
+    out.donated_ok = out.pockets_ok = out.tool_ok = false;
     out.wish = -1;
     if (!resolved || g.host.main_base != main_base || g.host.main_size != main_size) {
         if (!Resolve(g, out.diag)) {
@@ -1321,6 +1321,12 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
         uint8_t id[0x38];
         if (g.Read(per + P::PlayerId, id, sizeof id))
             out.player_name = Utf16(id + 0x20, 10);
+    }
+    {
+        // the held tool: ToolPack.Tool.ItemName, 8 bytes, read twice (torn) like the pockets
+        uint8_t a[8], b2[8];
+        out.tool_ok = g.Read(per + P::ToolItem, a, 8) && g.Read(per + P::ToolItem, b2, 8) && std::memcmp(a, b2, 8) == 0;
+        out.tool_id = out.tool_ok ? static_cast<uint16_t>(a[0] | a[1] << 8) : uint16_t{0xFFFE};
     }
     if (need.pockets || need.money || need.recipes) {
         // ItemBag (+count), ItemPocket (+count), wallet, expand: one read, torn-checked
