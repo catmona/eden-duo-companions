@@ -417,6 +417,12 @@ private:
     int64_t nd_day = -1;
     int nd_visit = 0;
     bool nd_on = false;
+    // the new-day card's scale-in (MOTION-SPEC.md MsgWinNotice_In): nd.s / nd.ds, every tick
+    Out o_ndm;
+    void NewDayMotion();
+    bool nd_show = false, nd_was = false; ///< nd.on this tick / last tick
+    int nd_mvisit = 0, nd_rows = 0;
+    uint64_t nd_t0 = 0;
     bool ev3_live = false; ///< the event page could show (WhatToRead reads its recipes and storage)
     // the ABD moment (acnh_publish_abd.cpp): savings, wallet, interest day and Miles in Resident Services
     Out o_abd;

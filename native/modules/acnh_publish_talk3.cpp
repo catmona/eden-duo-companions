@@ -221,10 +221,11 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
     std::stable_sort(mats.begin(), mats.end(), [](uint16_t a, uint16_t b) {
         return IsOrnament(a) != IsOrnament(b) ? IsOrnament(a) : a < b;
     });
-    if (mats.size() > 6)
-        mats.resize(6);
+    // every material of the shown recipes, the ones held at 0 too (p3_talk.py event(): 8 tiles at most fit)
+    if (mats.size() > 8)
+        mats.resize(8);
     o.I("ev3.hn", static_cast<int64_t>(mats.size()));
-    for (size_t j = 0; j < 6; ++j) {
+    for (size_t j = 0; j < 8; ++j) {
         const std::string p = "ev3.h" + std::to_string(j) + ".";
         if (j >= mats.size()) {
             o.I(p + "ink", -1);
@@ -254,6 +255,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
         nd_day = today;
     }
     const bool on = clk && (nd_on || force == '2');
+    nd_show = on;
     if (force == '2' && nd_visit == 0)
         nd_visit = 1;
     uint64_t key = Mix(0x5ad7, static_cast<uint64_t>(lang + 2));
@@ -366,6 +368,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     if (rows.size() > 6)
         rows.resize(6);
     o.I("nd.n", static_cast<int64_t>(rows.size()));
+    nd_rows = static_cast<int>(rows.size());
     for (size_t k = 0; k < 6; ++k) {
         const std::string p = "nd.r" + std::to_string(k) + ".";
         o.I(p + "on", k < rows.size() ? 1 : 0);
@@ -375,6 +378,25 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
         o.T("txt." + p + "l1", rows[k].l1);
         o.T("txt." + p + "l2", rows[k].l2);
     }
+}
+
+// The new-day card's scale-in: MOTION-SPEC.md:143 MsgWinNotice_In, 18 frames of 1/30 s (600 ms): the scale from 0.714
+// to 1 over f0-f8 (p3_talk.py's gif: smoothstep), 1.01 over f9-f13, then 1. The images scale about the sheet's centre
+// (scale_bind nd.s, x 1000), the labels move by nd.ds = nd.s - 1000 times their distance from it (x_bind / y_bind).
+// The page's own fade (add_page) brings the alpha. A card of 5 or 6 rows is over 60 % of the screen, so it does not
+// scale (MOTION-LIMITS.md: a partial redraw needs a dirty box of 60 % or less); its rows still fade in one by one.
+void Publisher::NewDayMotion() {
+    static constexpr int16_t Scale[18] = {714, 726, 759, 804, 857, 910, 955, 988, 1000,
+                                          1010, 1010, 1010, 1010, 1010, 1000, 1000, 1000, 1000};
+    const uint64_t now = live::NowMs();
+    if (nd_show && (!nd_was || nd_visit != nd_mvisit))
+        nd_t0 = now, nd_mvisit = nd_visit;
+    nd_was = nd_show;
+    const uint64_t f = nd_show ? (now - nd_t0) * 30 / 1000 : 18;
+    const int sc = f < 18 && nd_rows <= 4 ? Scale[f] : 1000;
+    o_ndm.Clear();
+    o_ndm.I("nd.s", sc);
+    o_ndm.I("nd.ds", sc - 1000);
 }
 
 } // namespace acnh

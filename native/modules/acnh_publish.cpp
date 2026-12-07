@@ -1374,6 +1374,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_ev3);
     BuildNewDay(s);
     Emit(host, o_nd);
+    NewDayMotion(); // the card's scale-in, nd.s / nd.ds
+    Emit(host, o_ndm);
     BuildMoments2(s); // every tick: the home2set moments (a talk with Orville, Tom Nook, K.K., Gulliver)
     Emit(host, o_m2);
     BuildShops2(s); // every tick: it opens while the player talks to one who sells
