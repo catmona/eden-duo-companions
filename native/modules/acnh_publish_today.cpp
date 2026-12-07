@@ -294,8 +294,9 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                 o_today.I(p + "x2", (bonus || five) ? 1 : 0);
                 // v5 Home (pilot3 home.py miles5): the count under the miles, "37 %" for goals of 100 and more,
                 // else "3 / 5"; bar = which of the 4 bar widgets draws (x2 tab: shorter; done: 9a8a5a)
-                o_today.T(p + "cnt", goal >= 100 ? std::to_string(int64_t(prog) * 100 / goal) + " %"
-                                                 : std::to_string(prog) + " / " + std::to_string(goal));
+                const std::string o_today_cnt = goal >= 100 ? std::to_string(int64_t(prog) * 100 / goal) + " %"
+                                                            : std::to_string(prog) + " / " + std::to_string(goal);
+                o_today.T(p + "cnt", o_today_cnt);
                 // FIX-home 2 (titles in full, never shrunk): a title wider than its room up to the miles (26 px =
                 // 0.4 x the scale-10 width; the ticket and gaps 38, the label's 244 cap) runs on to a second line in
                 // place of the bar (bar + 4); words split greedily, line 1 up to the miles
@@ -327,7 +328,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                         a = joined ? b : b + 1;
                     }
                 };
-                bool small_step = false;
+                bool small_step = false, wide = false;
                 if (two_lines) {
                     std::string l1, rest;
                     split(0.4, false, l1, rest);
@@ -343,11 +344,44 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                             }
                         }
                     }
+                    // ans3 (owner 17, Dec 7): a second line that is still too wide at the small step runs on into the
+                    // count's room: the room up to the card edge less the count's own width (20 px, 0.3 x) and 8,
+                    // less the x2 tab's 50 when it is there; the count stays at the edge, so nothing overlaps. Line 1
+                    // takes the same 10 px of soft overrun the hyphen break already had (its box is 260 wide).
+                    if (small_step && widths.Measure(rest) * 0.3 > room2) {
+                        const double cw = widths.Measure(o_today_cnt) * 0.3;
+                        const double room2w = 316.0 - (cw > 48.0 ? cw : 48.0) - 4.0 - ((bonus || five) ? 50.0 : 0.0);  // patch_v5home.py wide l2 wrap
+                        std::string w1, w2;
+                        const double r1 = room1;
+                        for (const double slack : {0.0, 10.0}) {
+                            // greedy words at 0.3 up to room1 + slack
+                            w1.clear();
+                            w2.clear();
+                            for (size_t a = 0; a < title.size();) {
+                                const size_t b = std::min(title.find(' ', a), title.size());
+                                const std::string word = title.substr(a, b - a);
+                                const std::string nx = w1.empty() ? word : w1 + " " + word;
+                                if (w2.empty() && (w1.empty() || widths.Measure(nx) * 0.3 <= r1 + slack))
+                                    w1 = nx;
+                                else
+                                    w2 += (w2.empty() ? "" : " ") + word;
+                                a = b + 1;
+                            }
+                            if (widths.Measure(w2) * 0.3 <= room2w)
+                                break;
+                        }
+                        if (widths.Measure(w2) * 0.3 <= room2w ||
+                            widths.Measure(w2) < widths.Measure(rest)) {
+                            l1 = w1;
+                            rest = w2;
+                            wide = widths.Measure(rest) * 0.3 > room2;
+                        }
+                    }
                     o_today.T(p + "l1", l1);
                     o_today.T(p + "l2", rest);
                 }
-                o_today.I(p + "bar", ((bonus || five) ? 2 : 0) + (prog >= goal ? 1 : 0) + (two_lines ? 4 : 0) +
-                                         (small_step ? 8 : 0));
+                o_today.I(p + "bar", ((bonus || five) ? 2 : 0) + (prog >= goal ? 1 : 0) +
+                                         (wide ? 16 : (two_lines ? 4 : 0) + (small_step ? 8 : 0)));
                 // checklist judge fix 3: the count pill sizes from its text (text_scale 4 = 0.4 x
                 // the scale-10 width) with 16 px each side, never under the T9d 110 nor past the
                 // 220 card's 10 px rims ("5000/5000")

@@ -141,6 +141,7 @@ const OwnWord Own[] = {
     {"turn.say1", "Sell from Monday on", "Verkauf ab Montag"},
     {"turn.say2", "No price yet", "Noch kein Preis"},
     {"turn.say3", "No turnips with you", "Keine Rüben dabei"},
+    {"look.wp", "Wrapping paper", "Geschenkpapier"}, // ans3 (owner 20): the Home look hint, short form
     {"flow.sp.0", "Roses", "Rosen"},
     {"flow.sp.1", "Tulips", "Tulpen"},
     {"flow.sp.2", "Pansies", "Stiefmütterchen"},
@@ -751,6 +752,14 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
             o_static.I(std::string{"txt."} + t.key + ".w", widths.Measure(v));
     }
     const bool de = lang == static_cast<int>(Lang::EUde);
+    // ans3 (owner 19): the Flowers chips come in two static layouts (one row / wrapped to two); the package carries
+    // the species names in English and German only, so the layout follows the language the same way
+    o_static.I("flow.de", de ? 1 : 0);
+    o_static.I("flow.en", de ? 0 : 1);
+    // Flowers, ans3: two rows of chips add 48 px; the three gaps below give up 16 each (patch_v5pagesC.py)
+    o_static.I("flow.dy1", de ? 32 : 0);
+    o_static.I("flow.dy2", de ? 16 : 0);
+    o_static.I("flow.dy3", 0);
     for (const auto& t : Own) {
         const std::string v = de ? t.de : t.en;
         o_static.T(std::string{"txt."} + t.key, v);
