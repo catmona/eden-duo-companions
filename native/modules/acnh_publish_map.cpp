@@ -364,7 +364,9 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
     });
     if (b.size() > static_cast<size_t>(VillagerSlots))
         b.resize(VillagerSlots);
-    SideBySide(npc_row, b, static_cast<float>((ppw >= 1.5 * kZoomPpu ? 66 : 47) / ppw), live::NowMs());
+    // every badge at least 84 px from the next centre to centre (118 with the large badges), so no pin
+    // hides behind another (judge-map round 3, pin.png)
+    SideBySide(npc_row, b, static_cast<float>((ppw >= 1.5 * kZoomPpu ? 118 : 84) / ppw), live::NowMs());
     std::string sig;
     for (size_t i = 0; i < b.size(); ++i)
         sig += " " + b[i].label + "/" + std::to_string(b[i].cat);

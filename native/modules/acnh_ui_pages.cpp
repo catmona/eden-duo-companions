@@ -932,11 +932,16 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         // ui/v5/x2?h=40: Home's Nook Miles+ bonus tab, the card's x2 badge alone (LPointBtn PointBonusBase00^s
         // mirrored, #ff7414, the game's multiplier sign + "2" in #ffe6cc) on a (1.25 h + 6) x (h + 6) canvas
         const double h = std::clamp(key.Num("h", 40), 16.0, 200.0), k = h / 88;
+        // dark and AMOLED: the theme rule turned the cream "x2" dark on the deepened orange (1.6:1); the tab
+        // takes the night looks' chosen orange (aa491f / 903e1a, as d45b26 maps) under the same cream: 4.7 / 6.0:1
+        const int mode = theme::Mode();
+        const theme::Scope plain{0};
+        const char* tab = mode == 2 ? "903e1a" : mode == 1 ? "aa491f" : "ff7414";
         out = Image{R(110 * k) + 6, R(h) + 6};
         draw::PasteC(out,
                      draw::MaskTint(draw::Resize(draw::Mirror4(art.Tex("LPointBtn", "PointBonusBase00^s")),
                                                  R(110 * k), R(h)),
-                                    C("ff7414")),
+                                    C(tab)),
                      out.w / 2 - 2, out.h / 2 - 2, C("00000030"), 3);
         std::string x = art.Cat().Text(art.Language(), "LayoutMsg/MenuPointTopQuest", "0002");
         if (x.empty())
