@@ -1191,6 +1191,8 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             out = draw::CropAlpha(draw::MaskTint(art.Tex("LMuseumStamp", t), key.Col("c", C("4f8f3a"))));
         } else if (n == "box")
             out = draw::CropAlpha(art.Tex("LPostBtn", "Icon_Box^w"));
+        else if (n == "timer") // the stopwatch before a Home bar countdown (FIX-online-r2, mock TIMER)
+            out = draw::CropAlpha(art.Tex("LTimer", "IconTimer^w"));
         else if (n == "house")
             out = draw::CropAlpha(
                 draw::MaskTint(art.Tex("LCustomHomeCatBtn", "IconCatHome^s"), key.Col("c", C("9a7a4a"))));

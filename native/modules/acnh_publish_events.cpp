@@ -446,6 +446,8 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         o.I("ev.live.0.label.w", widths.Measure(place_bar_lab));
         o.T("ev.live.0.icon", place_bar_ic);
         o.T("ev.live.0.left", "");
+        o.I("ev.live.0.left.w", 0);
+        o.T("ev.live.0.timer", "");
     }
     if (!cat)
         return;
@@ -564,9 +566,13 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         // the time left, on a line that ends within 6 h (mock pilot3 home.py BAR: "2 h 50 min left");
         // "left" only for things ending (map-BRIEF)
         const int left = ends(i) - now_m;
-        if (!no_left && s.clock_ok && left > 0 && left <= 6 * 60)
+        const bool timed = !no_left && s.clock_ok && left > 0 && left <= 6 * 60;
+        if (timed)
             right = de ? "noch " + hm_text(left) : hm_text(left) + " left";
         o.T(p + "left", right);
+        // a countdown has the game's stopwatch just before it (mock bar_line4 TIMER, FIX-online-r2)
+        o.I(p + "left.w", widths.Measure(right));
+        o.T(p + "timer", timed ? std::string{Key} + "ui/icon/timer?s=28" : std::string{});
     }
 }
 
