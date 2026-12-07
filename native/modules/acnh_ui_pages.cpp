@@ -891,6 +891,23 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         draw::Composite(out, Card(art, w, 88, c, 12), fx, 0);
         return true;
     }
+    if (g == "v5" && n == "x2") {
+        // ui/v5/x2?h=40: Home's Nook Miles+ bonus tab, the card's x2 badge alone (LPointBtn PointBonusBase00^s
+        // mirrored, #ff7414, the game's multiplier sign + "2" in #ffe6cc) on a (1.25 h + 6) x (h + 6) canvas
+        const double h = std::clamp(key.Num("h", 40), 16.0, 200.0), k = h / 88;
+        out = Image{R(110 * k) + 6, R(h) + 6};
+        draw::PasteC(out,
+                     draw::MaskTint(draw::Resize(draw::Mirror4(art.Tex("LPointBtn", "PointBonusBase00^s")),
+                                                 R(110 * k), R(h)),
+                                    C("ff7414")),
+                     out.w / 2 - 2, out.h / 2 - 2, C("00000030"), 3);
+        std::string x = art.Cat().Text(art.Language(), "LayoutMsg/MenuPointTopQuest", "0002");
+        if (x.empty())
+            x = "\xC3\x97";
+        draw::PasteC(out, TextImg(art, x + "2", static_cast<int>(44 * k), C("ffe6cc")), out.w / 2 - 2,
+                     out.h / 2 - 1);
+        return true;
+    }
     if (g == "v5" && n == "btn") {
         // ui/v5/btn?w=192&h=88&c=965c16&app=5: the v5 page frame's wooden button (mock r3-r2-page.py
         // game_button4) on a (w+24) x (h+24) canvas, the button at 12,12: soft shadow, the 8 px lip in

@@ -163,6 +163,17 @@ const OwnWord Own[] = {
     {"chk.once2", "Once - Hold to remove", "Einmal - Halten zum Löschen"},
     {"chk.back", "Back", "Zurück"},
     {"v5.island", "Island", "Insel"}, // v5 page frame: the button back to Home
+    {"v5.pages", "Pages", "Seiten"},  // v5 Home: the Pages button and chooser
+    {"v5.daily", "Daily", "Täglich"},
+    {"v5.around", "Around the island", "Auf der Insel"},
+    {"v5.notes", "To-dos and notes", "Aufgaben und Notizen"},
+    {"v5.cal", "Calendar", "Kalender"},
+    {"v5.turn", "Turnips", "Rüben"},
+    {"v5.crit", "Critterpedia", "Tierlexikon"},
+    {"v5.coll", "Art and Flowers", "Kunst und Blumen"},
+    {"v5.diy", "DIY", "Heimwerken"},
+    {"v5.bag", "Pockets", "Taschen"},
+    {"v5.look", "Look", "Aussehen"},
     {"map.shops", "Shops", "Läden"},
     {"crit.todo", "Not Caught", "Nicht gefangen"}, // Critters: the third filter chip
     // badge captions (design checklist-R v2: every item is named under its badge)
