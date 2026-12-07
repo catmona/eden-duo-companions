@@ -194,7 +194,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         tb = "Redd's art";
         {
             const std::string fox = NpcLabel("Redd");
-            b = {{fox.empty() ? std::string{} : Face(fox, 44), "Art for sale", "real or fake: not read yet", "", "", 0,
+            b = {{fox.empty() ? std::string{} : Face(fox, 44), "Art for sale", "stock not read yet", "", "", 0,
                   0, 1}};
         }
         break;
@@ -288,6 +288,11 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             o_place.T(p + "sub", r.sub);
             // the sub (26 px, wrap 302: card x 890 to 1192) takes a second line when its drawn width passes the wrap
             o_place.I(p + "sw", DrawnW(widths, r.sub, 26) > 302 ? 1 : 0);
+            // the name is 302 px wide (card x 890 to 1192) when the row has no value or icon on its right, 182 when it has one
+            // (patch_v5dayfix2.py: two name labels, one shown by nw, the other by nn)
+            const bool lone = r.v.empty() && r.vpic.empty(), live = i < static_cast<int>(v.size());
+            o_place.I(p + "nw", live && lone ? 1 : 0);
+            o_place.I(p + "nn", live && !lone ? 1 : 0);
             o_place.T(p + "v", r.v);
             o_place.I(p + "v.w", widths.Measure(r.v));
             o_place.T(p + "vpic", r.vpic);

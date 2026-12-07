@@ -257,7 +257,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         // the bar ticks every 3 hours (the key's default), as the design p3/cpedia.png
         o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24");
         const double step = (BarW - 24) / 24.0;
-        o_crit.I(p + "now.x", BarX + 12 + static_cast<int>((s.h + s.mi / 60.0) * step) - 5);
+        o_crit.I(p + "now.x", 12 + static_cast<int>((s.h + s.mi / 60.0) * step) - 5);
     }
     for (int j = 0; j < 3; ++j) {
         const std::string p = "crit.t." + std::to_string(j) + ".";
@@ -346,7 +346,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         // the bar ticks every 3 hours (the key's default), as the design p3/cpedia.png
         o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24");
         const double step = (BarW - 24) / 24.0;
-        o_crit.I(p + "now.x", BarX + 12 + static_cast<int>((s.h + s.mi / 60.0) * step) - 5);
+        o_crit.I(p + "now.x", 12 + static_cast<int>((s.h + s.mi / 60.0) * step) - 5);
     }
     // the card of a tapped row (mocks/p3/critter-card.png): price, where, shadow, museum, hours and the
     // months it is out, all from the same row facts as the list
