@@ -141,7 +141,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         o.T("m2.pic", pic);
         o.T("m2.photo", photo);
         o.T("m2.kicon", kicon);
-        o.I("m2.kx", kicon.empty() ? 0 : 31);
+        o.I("m2.kx", kicon.empty() ? 0 : 40);
         o.T("m2.kind", kind);
         o.T("m2.name", name);
     };
@@ -310,7 +310,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     case 2: { // cooking: the apple recipes and the apples in the pockets
         title(kTitles[2], "At your kitchen");
         static const uint32_t kCooking = Crc32("Cooking");
-        static const uint32_t kFruit = Crc32("Kind_Fruit");
+        static const uint32_t kFruit = Crc32("Fruit"); // ItemParam.ItemKind holds the CRC32 of the bare kind name
         const auto& recipes = cat->Recipes();
         uint16_t apple = 0;
         const Catalog::Recipe* tart = nullptr;
@@ -427,17 +427,17 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     }
     case 7: { // K.K.: the records in the game and in the pockets
         title(kTitles[7], "Plays on Saturday");
-        static const uint32_t kMusic = Crc32("Kind_Music");
+        static const uint32_t kMusic = Crc32("Music");
         int songs = 0;
         for (const auto& it : cat->Items())
             songs += it.kind == kMusic ? 1 : 0;
         look("", ui + "npcphoto?who=tkkA", "", "Singer \xC2\xB7 at the plaza", "K.K. Slider");
         const bool sat = s.clock_ok && s.wday == 6;
         band(sat ? 3 : 1, "", sat ? "He plays tonight from 6 PM" : "He plays on Saturday from 6 PM");
-        facts({{"Songs in the game", "", songs > 0 ? Num(songs) : ""}});
+        facts({{"Records in the game", "", songs > 0 ? Num(songs) : ""}});
         pill("p1", "Songs", "");
         const int days = s.clock_ok ? (6 - s.wday + 7) % 7 : -1;
-        tiles({{"Songs in the game", "", songs > 0 ? Num(songs) : "", "records"},
+        tiles({{"Records in the game", "", songs > 0 ? Num(songs) : "", "K.K. songs and more"},
                {"K.K.'s next show", "", days < 0 ? "" : days == 0 ? "Tonight" : days == 1 ? "Tomorrow" : "Saturday",
                 days > 1 ? "in " + Num(days) + " days" : ""}});
         pill("p2", "Records in your pockets", "Nook's buys");
@@ -456,7 +456,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     }
     case 8: { // Gulliver on the beach: the communicator parts
         title(kTitles[8], "On your beach");
-        const uint16_t part = by_label("JohnyParts");
+        const uint16_t part = by_label("JohnnyQuest1"); // ItemParam 2381, the communicator part
         const int parts = part ? in_pockets(part) : 0;
         look("", ui + "npcphoto?who=gul", "", "Visitor \xC2\xB7 on your beach", "Gulliver");
         band(1, part ? icon(part, 36) : "", "Dig up his communicator parts on the beach");
