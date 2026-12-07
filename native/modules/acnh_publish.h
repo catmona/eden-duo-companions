@@ -107,6 +107,7 @@ private:
 
     void BuildStatic(const live::LiveSnapshot& s); ///< txt.* in the game language
     void BuildClock(const live::LiveSnapshot& s);
+    std::string clock_last; ///< the clock's time at its last good read (v5 bar-states: the stale clock)
     void BuildMap(const live::LiveSnapshot& s);
     // the Map page's Shops panel (acnh_publish_shops.cpp, hours in acnh_shops.h)
     bool map_shops = false; ///< the board beside the map: false residents, true shops

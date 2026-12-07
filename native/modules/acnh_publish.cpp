@@ -763,8 +763,15 @@ void Publisher::BuildClock(const live::LiveSnapshot& s) {
     o_clock.Clear();
     o_clock.key = key;
     o_clock.I("hemi", s.hemi);
-    if (!s.clock_ok)
+    if (!s.clock_ok) {
+        // v5 bar-states: the bar's clock dims and says when it was last read (map-BRIEF
+        // "last read 9:10 AM"); nothing before the first good read
+        if (!clock_last.empty()) {
+            o_clock.I("clock.stale", 1);
+            o_clock.T("clock.last.txt", "last read " + clock_last);
+        }
         return;
+    }
     o_clock.I("clock.min", s.mi);
     // the date follows the game's day (it turns at 5 AM, as the calendar and the checklist do); the time is the clock's own
     const Ymd g = CivilFromDays(GameDay(s));
@@ -851,6 +858,7 @@ void Publisher::BuildClock(const live::LiveSnapshot& s) {
     }
     const bool wk_after = cjk || folder == "USen" || folder == "USes";
     o_clock.T("clock.time.txt", time);
+    clock_last = time;
     o_clock.T("clock.txt",
               (wk_after ? date_short + " " + wk : wk + " " + date_short) + "  " + time);
     o_clock.T("clock.date.txt", date);
