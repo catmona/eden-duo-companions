@@ -351,13 +351,13 @@ Kind KindOf(const ArtKey& key) {
         return Kind::Surface;
     if (gameicons::IsPicture(g, n))
         return Kind::Picture;
-    if (OneOf(g, {"swatch", "title", "tpin", "tabicon", "cursor", "sparkle", "tex", "ribbon"}) ||
+    if (OneOf(g, {"swatch", "title", "tpin", "tabicon", "cursor", "sparkle", "tex", "ribbon", "close"}) ||
         (g == "map" && !OneOf(n, {"zoomframe", "fortune", "fortunerow"})) ||
         (g == "day" && OneOf(n, {"wx", "sun", "moon", "cake", "note", "tick"})) ||
         (g == "cal" && OneOf(n, {"party", "bells", "fossil", "calm"})) ||
         (g == "flow" && OneOf(n, {"bag", "step", "tick"})) ||
         (g == "note" && OneOf(n, {"back", "bin", "book", "enter", "shift"})) ||
-        (g == "crit" && OneOf(n, {"pin", "no"})) || (g == "icon" && OneOf(n, {"bell", "owl", "turnip", "daisy"})) ||
+        (g == "crit" && OneOf(n, {"pin", "no"})) || (g == "icon" && OneOf(n, {"bell", "turnip", "daisy"})) ||
         (g == "today" && OneOf(n, {"fruit", "questpic", "five", "sign", "wx", "photoframe"})))
         return Kind::Picture;
     return Kind::Parts;
