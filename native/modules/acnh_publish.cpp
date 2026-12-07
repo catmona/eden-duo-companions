@@ -792,7 +792,11 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
     for (int d = 0; d < 7; ++d) {
         char lab[8];
         std::snprintf(lab, sizeof lab, "%03d", (d + 6) % 7 + 1); // STR_Week 001 = Monday
-        o_static.T("txt.week." + std::to_string(d), Msg("String/STR_Week", lab, WeekEn[d]));
+        const std::string w = Msg("String/STR_Week", lab, WeekEn[d]);
+        o_static.T("txt.week." + std::to_string(d), w);
+        std::string s = w; // the calendar's weekday heads: the same word without its full stop (FIX-cal 5)
+        while (!s.empty() && (s.back() == '.' || s.back() == ' ')) s.pop_back();
+        o_static.T("txt.week.s." + std::to_string(d), s);
     }
 }
 

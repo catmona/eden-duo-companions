@@ -772,7 +772,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             }
         }
         o.T(p + "sub", mk.sub);
-        o.T(p + "pic", mk.pic.empty() ? "" : Pic(mk.pic, 36));
+        o.T(p + "pic", mk.pic.empty() ? "" : Pic(mk.pic, 44) + "&trim=1"); // 44 px, its empty margin dropped (FIX-cal 1)
         o.I(p + "tip", mk.tip);
         o.T(p + "face", face);
     }

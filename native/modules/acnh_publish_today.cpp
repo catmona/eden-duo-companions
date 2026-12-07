@@ -687,7 +687,7 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
         const std::string p = "td.v." + std::to_string(i) + ".";
         o_today.T(p + "t", rows[i].t);
         o_today.T(p + "s", rows[i].sub);
-        o_today.T(p + "pic", std::string{Key} + rows[i].pic + "?s=48");
+        o_today.T(p + "pic", std::string{Key} + rows[i].pic + "?s=48&trim=1"); // the icon fills its 48 px (FIX-todo 1)
         o_today.I(p + "done", rows[i].done);
         done += rows[i].done;
     }
@@ -728,7 +728,7 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
         const std::string p = "td.o." + std::to_string(j) + ".";
         o_today.T(p + "t", own[j].t);
         o_today.T(p + "s", own[j].sub);
-        o_today.T(p + "pic", std::string{Key} + own[j].pic + "?s=48");
+        o_today.T(p + "pic", std::string{Key} + own[j].pic + "?s=48&trim=1");
         o_today.I(p + "done", own[j].done);
     }
     o_today.I("td.o.n", static_cast<int64_t>(own.size()));
