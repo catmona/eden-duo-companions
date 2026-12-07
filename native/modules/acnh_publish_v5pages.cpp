@@ -75,9 +75,9 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     const int left = static_cast<int>(todo.size());
     o_crit.T("crit.v5.left", de ? "Noch " + std::to_string(left) + " " + KindDe[k] + " zu fangen"
                                 : std::to_string(left) + " " + KindEn[k] + " still to catch");
-    // the "?" after the subtitle (FIX-crit 4): its centre, the label at x 393 plus its width
+    // the "?" after the subtitle (FIX-crit 4): its centre, the label at x 393 plus its width (the table runs about 26% short of the drawn font)
     o_crit.I("crit.v5.tipx", 393 + tw(de ? "Noch " + std::to_string(left) + " " + KindDe[k] + " zu fangen"
-                                         : std::to_string(left) + " " + KindEn[k] + " still to catch", 4) + 12 + 23);
+                                         : std::to_string(left) + " " + KindEn[k] + " still to catch", 4) * 126 / 100 + 12 + 23);
     o_crit.I("crit.v5.ok", s.clock_ok && s.hemi >= 0 ? 1 : 0);
     static const char* const MoEn[] = {"Jan.", "Feb.", "Mar.", "Apr.", "May", "June",
                                        "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."};
