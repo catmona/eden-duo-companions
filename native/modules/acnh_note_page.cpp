@@ -681,6 +681,8 @@ bool Page::Facts(Notebook& b, int64_t ms) {
                 ++k;
             }
         I("note.v.n", k);
+        for (int i = 0; i < 5; ++i) // the rule goes between lines, not after the last one
+            I("note.v." + std::to_string(i) + ".d", i + 1 < k);
         // v5 writing view (notebook.png): the list card and the line being written
         const std::vector<int> l = ov_ ? std::vector<int>{} : Listed(b);
         const int total = static_cast<int>(l.size()), top = std::min(list_top_, std::max(0, total - 1));
@@ -697,7 +699,7 @@ bool Page::Facts(Notebook& b, int64_t ms) {
         T("note.w.moret", rest > 0 ? std::to_string(rest) + (rest == 1 ? " more note" : " more notes") : top > 0 ? "Back to the first notes" : "");
         T("note.w.head", ov_ ? "" : std::to_string(total) + (total == 1 ? " note" : " notes"));
         T("note.e.t", ov_ || at.line < 0 || open < 0 ? "" : b.LineText(open, at.line));
-        I("note.e.cx", Width(b.BeforeCaret(), 6));
+        I("note.e.cx", Width(b.BeforeCaret(), 5)); // the editor line is drawn at the ROW size (scale 5)
         I("note.e.c", caret && !ov_ && at.line >= 0);
         I("note.v.none", k == 0);
         T("note.v.title", b.Ready() && vn < b.Count() ? b.Title(vn) : "");

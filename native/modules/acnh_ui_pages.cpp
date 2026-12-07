@@ -1346,7 +1346,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             const int s = key.Int("s", 72);
             const Image icon =
                 draw::CropAlpha(draw::MaskTint(art.Tex("LBookCatBtnS_00", CritCatIcons[k]),
-                                               C(key.Flag("on") ? "fffbe7" : "8a7b67")));
+                                               key.Col("c", C(key.Flag("on") ? "fffbe7" : "8a7b67"))));
             if (icon.Empty())
                 return false;
             out = Image(s, s);

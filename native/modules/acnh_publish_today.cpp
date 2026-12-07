@@ -673,7 +673,7 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
             const bool daisy = here("boc");
             rows.push_back({de ? "Rüben kaufen" : "Buy turnips",
                             daisy ? Msg("String/Npc/STR_SNpcName", "boc", "boc") + (de ? " ist bis Mittag da" : " is here till noon") : "",
-                            "icon/npc/boc", talked("boc")});
+                            "icon/item/7734", talked("boc")}); // the turnip bundle, as on the price row (not Daisy Mae's face)
         } else {
             const int am = (gw - 1) * 2;
             const bool pm_time = s.h >= 12 || s.h <= 4;

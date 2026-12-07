@@ -565,6 +565,15 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
             const Image t = p.Mask("LMyDesignExchSearchSwkbdBtn", "SwkbdTextAreaUnderLine^s", key.Col("c", C(122, 106, 80)));
             if (t.Empty() || w < 12 || h < 1)
                 return false;
+            if (const int step = key.Int("step", 0); step > 0 && w >= step) { // dotted rule: short ticks `step` apart (the to-do editor)
+                const int on = key.Int("on", 22), lead = (step - on) / 2;
+                const Image cap = draw::Crop(draw::CropAlpha(t), 0, 0, draw::CropAlpha(t).w / 2, draw::CropAlpha(t).h);
+                const Image tick = draw::Pill(cap, on, h);
+                p.out = Image(w, h);
+                for (int x0 = lead; x0 + on <= w; x0 += step)
+                    draw::Paste(p.out, tick, x0, 0);
+                return true;
+            }
             p.out = draw::Pill(draw::Crop(draw::CropAlpha(t), 0, 0, draw::CropAlpha(t).w / 2, draw::CropAlpha(t).h), w, h);
             return true;
         }
@@ -586,8 +595,12 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
             if (on == 2)
                 p.Sign(Dash, 20, 37, 18, col);
         } else { // more lines above (d=0) or below (d=1)
-            p.Disc(20, 20, 38, key.Col("g", C(200, 122, 30)));
-            p.Bold(key.Num("d", 0) > 0 ? ChevDown : ChevUp, 20, 20, 18, 1.2, Cream);
+            if (key.Int("bare", 0)) { // the dark "v" alone, no disc (the "more notes" line)
+                p.Bold(key.Num("d", 0) > 0 ? ChevDown : ChevUp, 20, 20, 26, 1.6, col);
+            } else {
+                p.Disc(20, 20, 38, key.Col("g", C(200, 122, 30)));
+                p.Bold(key.Num("d", 0) > 0 ? ChevDown : ChevUp, 20, 20, 18, 1.2, Cream);
+            }
         }
         return true;
     }
