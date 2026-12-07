@@ -8,7 +8,7 @@
 //   sold.total                 "10,300 Bells": the wallet's rise at the sale
 //   sold.wallet                the wallet now
 //   sold.n, sold.r<j>.*        up to four rows of what left the pockets (on, icon, name, k "x2", kx, v)
-//   sold.more                  "and 3 more" when more than four kinds left
+//   sold.more                  "and 3 more" when more than four kinds left (sold.more.on / .off)
 // The sale is read from the game's own numbers: between two good reads in the shop the wallet rose and items left
 // the pockets (nothing else takes items in the shop but the counter; eating fruit there is told apart by the
 // wallet: it does not rise). A row's value is Nook's price for that item (fruit, turnips at today's price).
@@ -47,7 +47,7 @@ using namespace pub;
 namespace {
 
 constexpr const char* StyleWord[] = {"", "Simple", "Gorgeous", "Cool", "Cute", "Active", "Elegant"};
-constexpr int CellW = 566, Slot = 176; // the tailor grid cell and its face slot (mock p3_pmo_clothes.py tailor_idle2)
+constexpr int CellW = 566, Slot = 132; // the tailor grid cell and its face slot (mock p3_pmo_clothes.py tailor_idle2)
 
 // Diagnostics only: `adb shell setprop debug.acnh.tailor 1` acts as if the player stood in Able Sisters (shots), and
 // `debug.acnh.sold <bells>` shows the sale sheet with that total against the pockets as they are (shots).
@@ -185,7 +185,7 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
     }
     std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.v > b.v; });
     const int nr = static_cast<int>(rows.size());
-    const int shown = nr > 4 ? 3 : nr; // five or more kinds: three rows and "and N more"
+    const int shown = nr > 4 ? 4 : nr; // five or more kinds: four rows and an "and N more" row
     o_sold.I("sold.on", 1);
     o_sold.T("sold.total", Num(sold_total) + " Bells");
     o_sold.T("sold.wallet", s.wallet >= 0 ? Num(s.wallet) : "");
@@ -219,6 +219,7 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
     const int rest = nr - shown;
     o_sold.T("sold.more", rest ? "and " + std::to_string(rest) + " more" : "");
     o_sold.I("sold.more.on", rest ? 1 : 0);
+    o_sold.I("sold.more.off", rest ? 0 : 1);
     o_sold.I("sold.none", shown == 0 ? 1 : 0);
 }
 
@@ -285,9 +286,13 @@ void Publisher::BuildTailor(const live::LiveSnapshot& s) {
         o_tailor.I(p + "cx", static_cast<int64_t>(widths.Measure(StyleWord[sx])) * 4 / 10 + 16);
         o_tailor.I(p + "none", n == 0 && !res.empty() ? 1 : 0);
         o_tailor.T(p + "nonetxt", n == 0 ? std::string{"Nobody here wears "} + StyleWord[sx] : "");
-        const int k3 = std::min(n, 3);
+        // up to four faces; five or more: three and a "+N" chip in the fourth slot
+        const int k3 = n > 4 ? 3 : n, plus = n > 4 ? n - 3 : 0, cols = k3 + (plus ? 1 : 0);
         o_tailor.I(p + "n", k3);
-        for (int k = 0; k < 3; ++k) {
+        o_tailor.T(p + "plus", plus ? "+" + std::to_string(plus) : "");
+        o_tailor.I(p + "plus.on", plus ? 1 : 0);
+        o_tailor.I(p + "plusx", (CellW - cols * Slot) / 2 + 3 * Slot + Slot / 2);
+        for (int k = 0; k < 4; ++k) {
             const std::string q = p + "f" + std::to_string(k) + ".";
             if (k >= k3) {
                 o_tailor.I(q + "on", 0);
@@ -297,7 +302,7 @@ void Publisher::BuildTailor(const live::LiveSnapshot& s) {
             }
             const Res* r = w[static_cast<size_t>(k)];
             o_tailor.I(q + "on", 1);
-            o_tailor.I(q + "x", (CellW - k3 * Slot) / 2 + k * Slot + Slot / 2);
+            o_tailor.I(q + "x", (CellW - cols * Slot) / 2 + k * Slot + Slot / 2);
             o_tailor.T(q + "face", "module:acnh/icon/npc/" + r->label + "?s=80");
             o_tailor.T(q + "name", r->name);
         }
