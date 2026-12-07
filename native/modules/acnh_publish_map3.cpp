@@ -83,6 +83,32 @@ std::string WhenText(uint32_t hrs, int h, bool de, bool* now) {
     return {};
 }
 
+// map-visitors' "For you today": what each visitor offers you, which Home's bar (who, what, where) does not say
+std::string ForYou(const std::string& v, bool de) {
+    struct F {
+        const char *lab, *en, *dt;
+    };
+    static const F Fs[] = {
+        {"hgh", "Buy clothes she has today", "Kauf ihre Kleidung von heute"},
+        {"skk", "Buy shoes, bags and hats", "Kauf Schuhe, Taschen und Hüte"},
+        {"slo", "Buy shrub starts to plant", "Kauf Strauchsetzlinge zum Pflanzen"},
+        {"cml", "Buy a mystery rug or wall", "Kauf einen Wunderteppich oder eine Tapete"},
+        {"cmlB", "Buy a mystery rug or wall", "Kauf einen Wunderteppich oder eine Tapete"},
+        {"hgc", "Dress to her theme for a gift", "Zieh dich nach ihrem Thema an, für ein Geschenk"},
+        {"bey", "Sell him fish for 1.5 times the price", "Verkauf ihm Fische zum 1,5-fachen Preis"},
+        {"chy", "Sell him bugs for 1.5 times the price", "Verkauf ihm Insekten zum 1,5-fachen Preis"},
+        {"boc", "Buy turnips to sell this week", "Kauf Rüben für diese Woche"},
+        {"gul", "Dig up his 5 lost parts", "Grab seine 5 verlorenen Teile aus"},
+        {"gulB", "Dig up his 5 lost parts", "Grab seine 5 verlorenen Teile aus"},
+        {"gstA", "Catch his 5 pieces for a gift", "Fang seine 5 Teile, für ein Geschenk"},
+        {"gstB", "Catch his 5 pieces for a gift", "Fang seine 5 Teile, für ein Geschenk"},
+    };
+    for (const auto& f : Fs)
+        if (v == f.lab)
+            return de ? f.dt : f.en;
+    return {};
+}
+
 const char* KindWord(int k, bool de) {
     static const char* const En[] = {"Bug", "Fish", "Sea creature", "Fossil", "Art"};
     static const char* const De[] = {"Insekt", "Fisch", "Meerestier", "Fossil", "Kunst"};
@@ -157,7 +183,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     if (ok && !mus_give.empty())
         wk = std::max(wing_of(mus_give[0]), 0);
     const int all = ok ? static_cast<int>(wings[wk].items.size()) : 0;
-    o.T("mm.wing", ok ? KindWord(wk, de) + std::string{wk < 3 && !de ? (wk == 1 ? "" : "s") : ""} : "");
+    o.T("mm.wing", ok ? KindWord(wk, de) + std::string{wk < 4 && wk != 1 && !de ? "s" : ""} : "");
     o.T("mm.wing.n", ok ? std::to_string(wings[wk].got) + " / " + std::to_string(all) : "");
     o.I("mm.wing.pct", ok && all ? wings[wk].got * 1000 / all : 0);
     // pockets to donate
@@ -336,23 +362,24 @@ void Publisher::BuildVisitorsToday(const live::LiveSnapshot& s) {
     for (size_t i = 0; i < 4; ++i) {
         const std::string p = "vt." + std::to_string(i) + ".";
         if (i >= n) {
-            for (const char* f : {"icon", "name", "what", "where"})
+            for (const char* f : {"icon", "name", "what", "where", "for"})
                 o.T(p + f, "");
             continue;
         }
         const std::string& v = vis_today[i];
         o.T(p + "icon", std::string{Key} + "icon/npc/" + v + "?s=96");
         o.T(p + "name", Msg("String/Npc/STR_SNpcName", v, v));
-        std::string what = VisitWhat(v, de), where = VisitWhere(v, de);
+        std::string what = VisitWhat(v, de), where = VisitWhere(v, de), mine = ForYou(v, de);
         if (v == "boc" && s.kabu_sun > 0) {
             what = std::to_string(s.kabu_sun) + (de ? " Sternis pro Rübe" : " Bells a turnip");
             if (s.wallet >= 0) {
                 const int64_t buy = s.wallet / (int64_t(s.kabu_sun) * 10) * 10;
-                where = de ? "Dein Geld reicht für " + Num(buy) + " Rüben" : "Your Bells buy " + Num(buy) + " turnips";
+                mine = de ? "Dein Geld reicht für " + Num(buy) + " Rüben" : "Your Bells buy " + Num(buy) + " turnips";
             }
         }
         o.T(p + "what", what);
         o.T(p + "where", where);
+        o.T(p + "for", mine);
     }
 }
 
