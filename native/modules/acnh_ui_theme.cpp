@@ -286,7 +286,9 @@ bool C2Accent(Rgba c, Rgba& out) {
         {0x2f7a5e, 0x2f7a5e}, {0xffec4c, 0xffec4c}, {0x7a8f98, 0x7c78b4},
         // nightc4: the progress page's band colours (acnh_publish_progress2.cpp band(): total / done / alert); the alert
         // peach takes the plum of the night mocks (as the Ask K.K. peach), the done green the nightc3 green
-        {0xdcebd2, 0x2f6656}, {0xfbe3c6, 0x7a3a5c}};
+        {0xdcebd2, 0x2f6656}, {0xfbe3c6, 0x7a3a5c},
+        // nightc4 N2: the live sea of the map card and the tool maps (SeaLive, a near-miss of 7fdcc4)
+        {0x7fd8c1, 0x3a5a9a}};
     for (const auto& [day, night] : kAccent)
         if (Num(c) == day) {
             out = H(night);
