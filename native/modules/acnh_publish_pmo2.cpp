@@ -135,12 +135,21 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
         }
     }
     const int64_t forced = ForcedSold();
-    if (forced > 0 && good) {
-        sold_on = true;
-        sold_total = forced;
+    static int64_t forced_last = 0; // a new value opens the sheet again; its close disc shuts it for good
+    if (forced <= 0)
+        forced_last = 0;
+    else if (good) {
+        if (forced != forced_last) {
+            forced_last = forced;
+            sold_on = true;
+            sold_total = forced;
+        }
         if (sold_from.empty()) // the shot: every kind in the pockets as if it had gone
             for (const auto& [id, n] : cur)
-                sold_from[id] = n, cur[id] = 0;
+                sold_from[id] = n;
+        for (auto& [id, n] : cur)
+            if (sold_from.count(id))
+                n = 0;
     }
     if (!sold_on)
         return off();
