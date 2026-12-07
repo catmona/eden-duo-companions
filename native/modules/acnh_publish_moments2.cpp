@@ -136,7 +136,13 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         return ci && ci->price > 0 ? ci->price / 4 : 0;
     };
     const std::string bell34 = ui + "icon/bellc?s=34", bell44 = ui + "icon/bellc?s=44", bell26 = ui + "icon/bellc?s=26";
-    const std::string mile34 = ui + "icon/milepict?s=34", mile44 = ui + "icon/milepict?s=44";
+    // the Nook Miles ticket of the shop list (LBtnListShopBtn Icon_Mile_S^t, mocks/home.py), not the pale menu mark
+    const std::string mile34 = ui + "icon/miles?s=34", mile44 = ui + "icon/miles?s=44";
+    // nook-office: the short look card (a small photo, the card closed up to the kicker and the name) and the
+    // sections moved up by what it saves (m2.dy); section 2 then grows by the same (m2.p2s, m2.w1s)
+    bool short_look = false, band_face = false; // band_face: the band icon in a round white disc (music, K.K.)
+    std::string photo_s, kicon40;
+    constexpr int kShortDy = -160, kShortDx = -156;
 
     // the frame: the plate as wide as the title, the subtitle after it
     const auto title = [&](const std::string& t, const std::string& sub) {
@@ -151,7 +157,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         o.T("m2.pic", pic);
         o.T("m2.photo", photo);
         o.T("m2.kicon", kicon);
-        o.I("m2.kx", kicon.empty() ? 0 : 40);
+        // a 40 px kicker icon (kicon40, nook-office's house) moves the words 48 px, the 30 px one 40
+        o.I("m2.kx", (short_look ? kShortDx : 0) + (!kicon40.empty() ? 48 : kicon.empty() ? 0 : 40));
         o.T("m2.kind", kind);
         o.T("m2.name", name);
     };
@@ -163,7 +170,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         o.T("m2.band", on ? ui + "card?w=872&h=64&r=22&c=" + cols[type] : std::string{});
         o.T("m2.bicon", on ? bicon : std::string{});
         o.T("m2.btxt", on ? txt : std::string{});
-        o.I("m2.bx", bicon.empty() ? -38 : 0);
+        // p3_home2.py faces: a 46 px disc centred x+P+26, the words at x+P+68 (bx 12); the face moves 6 px with it
+        o.I("m2.bx", bicon.empty() ? -38 : band_face ? 12 : 0);
+        o.I("m2.bf", on && band_face && !bicon.empty() ? 1 : 0);
+        o.I("m2.bix", band_face ? 6 : 0);
         for (int k = 1; k <= 3; ++k)
             o.I("m2.bk" + std::to_string(k), on && type == k ? 1 : 0);
     };
@@ -193,7 +203,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                                                "&h=56&c=" + kGreen + "&cw=700");
         o.T(p + "t", t);
         o.T(p + "n", note);
-        o.I(p + "on", t.empty() ? 0 : 1);
+        const bool tall = short_look && p == "m2.p2"; // section 2 grown by the short look card
+        o.I(p + "on", t.empty() || tall ? 0 : 1);
+        o.I(p + "s", !t.empty() && tall ? 1 : 0);
     };
     struct Tile {
         std::string lab, i, v, s;
@@ -427,19 +439,42 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             if (const live::Item& it = s.pockets[i]; !it.Empty() && it.id != kit)
                 if (const auto* ci = cat->FindItem(it.id); ci && ci->remake >= 0)
                     it_id = it.id, it_free = it.free;
+        // ItemRemake (p3_home2.py): the kits one change takes (RemakeKitNum) and the colours (ReBodyPatternNum is the
+        // last index, so +1); its row is the one whose ItemUniqueID is the item
+        int cost = 0, colours = 0;
+        if (it_id)
+            if (const Bcsv* rm = cat->Table("ItemRemake")) {
+                const uint32_t kId = Bcsv::Key("ItemUniqueID", "u16"), kKits = Bcsv::Key("RemakeKitNum", "u16"),
+                               kBody = Bcsv::Key("ReBodyPatternNum", "s8");
+                for (size_t r = 0; r < rm->Rows(); ++r)
+                    if (rm->U(r, kId) == it_id) {
+                        cost = static_cast<int>(rm->U(r, kKits));
+                        colours = rm->Has(kBody) ? rm->S(r, kBody) + 1 : 0;
+                        break;
+                    }
+            }
         const std::string kit_i = kit ? icon(kit, 40) : "";
         if (it_id) // no workbench probe: the item is the first in the pockets that can be customized
-            look(art(it_id, 190), "", "", "Can be customized \xC2\xB7 in your pockets", name_of(it_id, it_free));
+            look(art(it_id, 190), "", "", "Can be customized  \xC2\xB7  in your pockets", name_of(it_id, it_free));
         else
             look(kit ? icon(kit, 190) : "", "", "", "In your pockets",
                  kit ? name_of(kit) : "Customization kits are not read");
-        band(kit ? 1 : 0, kit_i, "You have " + Plural(kits, "kit", "kits") + " in your pockets");
+        band(kit ? 1 : 0, kit_i,
+             cost > 0 ? "You have " + Plural(kits, "kit", "kits") + ", enough for " +
+                            Plural(kits / cost, "change", "changes")
+                      : "You have " + Plural(kits, "kit", "kits") + " in your pockets");
         const int64_t sell = it_id ? sell_of(it_id) : kit ? sell_of(kit) : 0;
-        facts({{"Nook's buys", bell34, sell > 0 ? Num(sell) : ""}});
+        facts({{"Each colour takes", "", cost > 0 ? Num(cost) : ""}, {"Nook's buys", bell34, sell > 0 ? Num(sell) : ""}});
         pill("p1", it_id ? "If you customize it" : "", "");
+        // the colour made now and the colours made before are not read: "Colours not made yet" keeps its label with
+        // the value absent (gap rule), the line says how many colours there are
         if (it_id)
-            tiles({{"Kits in your pockets", kit ? icon(kit, 44) : "", Num(kits), kits > 0 ? "at your workbench" : "none yet"},
-                   {"Nook's buys it", bell44, sell > 0 ? Num(sell) : "", "the colour does not change it"}});
+            tiles({{"Kits in your pockets", kit ? icon(kit, 44) : "",
+                    cost > 0 && kits >= cost ? Num(kits - cost) : Num(kits),
+                    cost > 0 && kits >= cost ? "after this change"
+                    : cost > 0               ? "a new colour takes " + Num(cost)
+                                             : "at your workbench"},
+                   {"Colours not made yet", "", "", colours > 0 ? "of the " + Num(colours) : ""}});
         else
             tiles({});
         pill("p2", it_id ? "Colours" : "", "");
@@ -450,7 +485,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         title(kTitles[5], "Orville at the desk");
         const uint16_t tk = by_label("MilePlaneTicket");
         const int t = tk ? in_pockets(tk) : 0;
-        look(tk ? icon(tk, 190) : "", "", "", "Ticket \xC2\xB7 in your pockets",
+        look(tk ? icon(tk, 190) : "", "", "", "Ticket  \xC2\xB7  in your pockets",
              tk ? name_of(tk) : "Nook Miles Tickets are not read");
         band(tk ? 1 : 0, "",
              t > 0 ? "You have " + Num(t) + ": a trip to a mystery island each" : "No tickets in your pockets");
@@ -469,7 +504,12 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     }
     case 6: { // Tom Nook's desk: the bank, the wallet, the Miles and what storage holds (the loan is not read)
         title(kTitles[6], "Tom Nook's desk");
-        look("", ui + "npcphoto?who=rco", "", "Home loan \xC2\xB7 with Tom Nook", "Your house");
+        // the loan band and the upgrades line are not read: the short look card (a 96 px photo) closes up to the
+        // kicker (the map's player house before it, 40 px) and the name, and the sections move up
+        short_look = true;
+        photo_s = ui + "npcphoto?who=rco&s=96";
+        kicon40 = std::string{Key} + "map/icon/playerhouse?s=40";
+        look("", "", "", "Home loan  \xC2\xB7  with Tom Nook", "Your house");
         band(0, "", ""); // the loan and the house upgrades are not read
         facts({});
         pill("p1", "Your money", "");
@@ -482,7 +522,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         pill("p2", s.chest.empty() ? "" : "Your storage", "");
         list(2, {}, "");
         if (!s.chest.empty())
-            wide = {"Items stored at home", ui + "icon/storage?s=44",
+            wide = {"Items stored at home", ui + "icon/box?s=44", // the pale tan cardboard box (LPostBtn Icon_Box)
                     Num(stored) + " of " + Num(static_cast<int64_t>(s.chest.size())),
                     s.chest.size() >= 9000 ? "the biggest storage Tom Nook builds" : "in your house"};
         break;
@@ -494,15 +534,18 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         for (const auto& it : cat->Items())
             if (it.kind == kMusic)
                 kk.push_back(&it);
-        int songs = 0;
-        for (const auto& it : cat->Items())
-            songs += it.kind == kMusic ? 1 : 0;
-        look("", ui + "npcphoto?who=tkkA", "", "Singer \xC2\xB7 at the plaza", "K.K. Slider");
+        const int songs = static_cast<int>(kk.size());
+        // the songs to ask for turn with the day; the hero features the focused one (the grid's first). The songs
+        // you own are not read, so the kicker says no more than what it is
+        const size_t off = kk.empty() || !s.clock_ok ? 0 : static_cast<size_t>(s.d * 6) % kk.size();
+        const Catalog::Item* rec = kk.empty() ? nullptr : kk[off];
+        look(rec ? art(rec->id, 190) : "", "", "", "Song  \xC2\xB7  a K.K. record",
+             rec ? name_of(rec->id) : "K.K.'s songs are not read");
         const bool sat = s.clock_ok && s.wday == 6;
+        band_face = true; // p3_home2.py: K.K.'s face in a round white disc, the words after it
         band(3, std::string{Key} + "icon/npc/tkkA?s=40",
-             sat ? "Ask K.K. for a song at his show tonight" : "Ask K.K. for a song at his show");
-        const Catalog::Item* rec = kk.empty() ? nullptr : kk.front();
-        facts({{"Nook's Cranny sells a record", bell34, rec && rec->price > 0 ? Num(rec->price) : ""}});
+             sat ? "Ask K.K. for it at his show tonight" : "Ask K.K. for it at his show");
+        facts({{"Nook's Cranny sells it", bell34, rec && rec->price > 0 ? Num(rec->price) : ""}});
         pill("p1", "Your music", "");
         const int days = s.clock_ok ? (6 - s.wday + 7) % 7 : -1;
         std::string when;
@@ -524,14 +567,14 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             }
         }
         const std::string note = rec && !rec->menu_icon.empty() && rec->menu_icon.rfind("Layout_MenuIcon_", 0) == 0
-                                     ? std::string{Key} + "icon/menu/" + rec->menu_icon.substr(16)
+                                     ? std::string{Key} + "icon/menu/" + rec->menu_icon.substr(16) + "?s=44&trim=1"
                                      : std::string{};
-        tiles({{"Songs in the game", note, songs > 0 ? Num(songs) : "", "K.K. plays every one"},
+        // "Songs you have": the songs you own are not read, so the value stays absent (gap rule)
+        tiles({{"Songs you have", note, "", songs > 0 ? "of " + Num(songs) : ""},
                {"K.K.'s next show", "", when,
                 days < 0 ? "" : days == 0 ? "tonight from 6 PM" : days == 1 ? "tomorrow" : "in " + Num(days) + " days"}});
         pill("p2", "Songs you could ask for", "");
         std::vector<Row> rs;
-        const size_t off = kk.empty() || !s.clock_ok ? 0 : static_cast<size_t>(s.d * 6) % kk.size();
         for (size_t k = 0; k < kk.size() && k < 6; ++k) {
             const auto* it = kk[(off + k) % kk.size()];
             rs.push_back({art(it->id, 52), "", "", "", "", name_of(it->id)});
@@ -543,7 +586,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         title(kTitles[8], "On your beach");
         const uint16_t part = by_label("JohnnyQuest1"); // ItemParam 2381, the communicator part
         const int parts = part ? std::min(5, in_pockets(part)) : 0;
-        look("", ui + "npcphoto?who=gul", "", "Visitor \xC2\xB7 washed up on your beach", "Gulliver");
+        look("", ui + "npcphoto?who=gul", "", "Visitor  \xC2\xB7  washed up on your beach", "Gulliver");
         band(1, part ? icon(part, 40) : "",
              parts >= 5 ? "You have all 5 communicator parts: give them to him"
                         : "Dig up " + Num(5 - parts) + " more communicator " + (5 - parts == 1 ? "part" : "parts") +
@@ -557,8 +600,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             left = std::to_string(m / 60) + " h " + std::to_string(m % 60) + " min";
         }
         // the parts found are the parts in the pockets (what he was given or stored is not read)
-        tiles({{"Parts in your pockets", part ? icon(part, 44) : "", part ? Num(parts) + " of 5" : "",
-                "dug up on your beach"},
+        // "Parts found": what he was given or stored is not read, so the value stays absent (gap rule)
+        tiles({{"Parts found", part ? icon(part, 44) : "", "", "dug up on your beach"},
                {"Time left", "", left, "he sails away at 5 AM"}});
         pill("p2", part ? "Communicator parts" : "", "");
         list(3, {}, "");
@@ -570,7 +613,17 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     default:
         break;
     }
-    o.I("m2.w1", wide.v.empty() ? 0 : 1);
+    o.I("m2.short", short_look ? 1 : 0);
+    o.T("m2.photos", photo_s);
+    o.T("m2.kicon40", kicon40);
+    o.I("m2.lx", short_look ? kShortDx : 0);
+    o.I("m2.dy", short_look ? kShortDy : 0);
+    // the wide tile's content centred in it (p3_home2.py tval): the tall tile is 160 px taller, so 80 px lower
+    // inside a tile that starts 160 px higher
+    o.I("m2.wy", short_look ? kShortDy / 2 : 0);
+    o.I("m2.w1", wide.v.empty() || short_look ? 0 : 1);
+    o.I("m2.w1s", !wide.v.empty() && short_look ? 1 : 0);
+    o.I("m2.w1a", wide.v.empty() ? 0 : 1);
     o.T("m2.w.lab", wide.lab);
     o.T("m2.w.i", wide.i);
     o.T("m2.w.v", wide.v);

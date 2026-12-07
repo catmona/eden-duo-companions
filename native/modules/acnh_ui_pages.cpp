@@ -906,6 +906,9 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         if (who[0] >= 'a' && who[0] <= 'z')
             who[0] = static_cast<char>(who[0] - 'a' + 'A');
         out = art.ModelIcon("Layout_NpcBromide_NpcSp" + who);
+        // s: fitted into an s x s box (v5 home2set nook-office's short look card, 96 px)
+        if (const double s = key.Num("s", 0); s > 0 && !out.Empty())
+            out = draw::Fit(out, s, s);
         return !out.Empty();
     }
     if (g == "nameplate") { // the game's name plate in c: (w+16) x (h+16) with its shadow, w x h with sh=0
