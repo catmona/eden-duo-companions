@@ -38,7 +38,7 @@ bool EventOn(const Bcsv& t, size_t row, int64_t day, int hemi);
 
 constexpr int Slots = 16;
 constexpr int Todos = 12;
-enum Repeat { Once, Weekly, Monthly };
+enum Repeat { Once, Weekly, Monthly, Yearly }; // the sheet offers Once, Weekly, Yearly (Monthly: older saves)
 constexpr int64_t Pack(int64_t day, int rep, int todo) {
     return (day * 10 + rep) * 100 + todo;
 }

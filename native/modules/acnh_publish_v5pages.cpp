@@ -305,16 +305,17 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     }
     o_crit.T("crit.c.leave", pill);
     o_crit.I("crit.c.leave.on", pill.empty() ? 0 : 1);
-    const int pw = tw(pill, 6) + 32, px = 522 + tw(hrs, 6) + 18;
+    const int pw = tw(pill, 4) + 28, px = 522 + tw(hrs, 4) + 16; // the 26 px rows
     o_crit.I("crit.c.leave.x", px);
     o_crit.I("crit.c.leave.w", pill.empty() ? 0 : pw);
     o_crit.I("crit.c.leave.cx", px + pw / 2);
     for (int mo = 1; mo <= 12; ++mo) {
         o_crit.I("crit.c.mo." + std::to_string(mo), CritterHours(*cat, k, all[cr->i].item, mo, s.hemi) ? 1 : 0);
-        std::string t = mon(mo);
-        if (!t.empty() && t.back() == '.')
-            t.pop_back();
-        o_crit.T("crit.c.mn." + std::to_string(mo), t);
+        static const char* const En3[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+        static const char* const De3[12] = {"Jan", "Feb", "Mär", "Apr", "Mai", "Jun",
+                                            "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"};
+        o_crit.T("crit.c.mn." + std::to_string(mo), (de ? De3 : En3)[mo - 1]); // the mock's three letters
     }
 }
 

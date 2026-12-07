@@ -242,6 +242,10 @@ bool ReminderOn(int64_t packed, int64_t day) {
         const Date a = DateOf(at), g = DateOf(day);
         return g.d == std::min(a.d, MonthDays(g.y, g.m));
     }
+    if (rep == Yearly) { // 29 February falls on the 28th in other years
+        const Date a = DateOf(at), g = DateOf(day);
+        return g.m == a.m && g.d == std::min(a.d, MonthDays(g.y, g.m));
+    }
     return day == at;
 }
 
@@ -408,7 +412,7 @@ bool View::Do(std::string_view n, int64_t a, int64_t today, int64_t now) {
             return false;
         if (!(loaded >> i & 1u)) {
             const int64_t t = a % 100, r = a / 100 % 10;
-            slot[static_cast<size_t>(i)] = a > 0 && t >= 1 && t <= Todos && r <= Monthly ? a : 0;
+            slot[static_cast<size_t>(i)] = a > 0 && t >= 1 && t <= Todos && r <= Yearly ? a : 0;
             loaded |= 1u << i;
         }
         return true;
@@ -461,7 +465,7 @@ bool View::Do(std::string_view n, int64_t a, int64_t today, int64_t now) {
     } else if (n == "date") {
         date = std::max(today, date + (a > 0 ? 1 : -1));
     } else if (n == "rep") {
-        rep = static_cast<int>(std::clamp<int64_t>(a, Once, Monthly));
+        rep = static_cast<int>(std::clamp<int64_t>(a, Once, Yearly));
     } else if (n == "add") {
         const int at = FreeSlot(today);
         const int64_t p = Pack(date, rep, pick);
@@ -539,8 +543,8 @@ Say Tell(const Entry& e, int64_t day, const Names& n, int s) {
         return {Pic("icon/item/" + std::to_string(i.item), s), L(i.en, i.de), window(), 0};
     }
     case Kind::Reminder: {
-        static constexpr const char* en[] = {"Once", "Every week", "Every month"};
-        static constexpr const char* dt[] = {"Einmal", "Jede Woche", "Jeden Monat"};
+        static constexpr const char* en[] = {"Once", "Every week", "Every month", "Every year"};
+        static constexpr const char* dt[] = {"Einmal", "Jede Woche", "Jeden Monat", "Jedes Jahr"};
         const Todo& t = TodoList[e.id];
         return {Pic(t.pic, s), L(t.en, t.de), L(en[e.from], dt[e.from]), 4};
     }
@@ -724,7 +728,15 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     o.I("cal.sh.px", (v.pick - 1) % 6 * 197);
     o.I("cal.sh.py", (v.pick - 1) / 6 * 190);
     o.I("cal.sh.rep", v.rep);
-    o.T("cal.sh.date", n.weekday(WeekdayOf(at)) + ", " + n.date(g.m, g.d) +
+    // pilot 3 cal-add: "Mon. Dec. 7" (the weekday's first three letters, two in German)
+    std::string wd = n.weekday(WeekdayOf(at));
+    size_t cut = 0;
+    for (int k = 0; k < (de ? 2 : 3) && cut < wd.size(); ++k) // whole UTF-8 characters
+        for (++cut; cut < wd.size() && (static_cast<unsigned char>(wd[cut]) & 0xC0) == 0x80;)
+            ++cut;
+    if (cut < wd.size())
+        wd = wd.substr(0, cut) + ".";
+    o.T("cal.sh.date", wd + " " + n.date(g.m, g.d) +
                            (g.y != n.year ? " " + std::to_string(g.y) : ""));
     o.I("cal.sh.back", at > today);
     const bool room = v.Loaded() && v.FreeSlot(today) >= 0;
