@@ -72,7 +72,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     // hours: the game day's clock against the fixed Nook's Cranny row
     if (s.clock_ok) {
         const auto at = shops::At(shops::HoursOf(0, shops::kOrdinance), s.h, s.mi);
-        o_shop.T("shop.hours", at.open ? "Open until " + Clock(at.hour) : "Closed \xC2\xB7 opens " + Clock(at.hour));
+        o_shop.T("shop.hours", at.open ? "Open until " + Clock(at.hour) : "Closed  \xC2\xB7  opens " + Clock(at.hour));
     } else {
         o_shop.T("shop.hours", "");
     }
@@ -180,7 +180,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         const int64_t each = k >= 0 ? unit(it.id) : 0;
         static const char* const kinds[] = {"Bug", "Fish", "Fruit"};
         o_shop.T("shop.look.icon", std::string{Key} + "icon/item/" + std::to_string(it.id) + "?s=190&trim=1");
-        o_shop.T("shop.look.kind", k >= 0 ? std::string{kinds[k]} + " \xC2\xB7 in your pockets" : "In your pockets");
+        o_shop.T("shop.look.kind", k >= 0 ? std::string{kinds[k]} + "  \xC2\xB7  in your pockets" : "In your pockets");
         o_shop.T("shop.look.name", GameCase(s, "LayoutMsg/MainScreen", "0101",
                                             cat->PocketItemName(l, it.id, it.free, false)));
         o_shop.T("shop.look.price", each > 0 ? Num(each) : "");
