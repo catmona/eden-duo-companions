@@ -296,6 +296,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                 const int pill_w = std::clamp(
                     static_cast<int>(std::lround(widths.Measure(prog_txt) * 0.4)) + 32, 110, 200);
                 o_today.I(p + "miles", reward);
+                o_today.T(p + "miles.txt", Num(reward)); // v5 Home: the row's reward at its right
                 o_today.I(p + "x5", five);
                 o_today.I(p + "done", done); // checklist auto tick (piece 2)
                 // slice 4: the auto-tick pop and the "+150" that rises over the badge

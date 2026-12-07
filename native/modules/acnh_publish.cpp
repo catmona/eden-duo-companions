@@ -166,6 +166,7 @@ const OwnWord Own[] = {
     {"v5.pages", "Pages", "Seiten"},  // v5 Home: the Pages button and chooser
     {"v5.daily", "Daily", "Täglich"},
     {"v5.around", "Around the island", "Auf der Insel"},
+    {"v5.res", "Residents", "Bewohner"},
     {"v5.notes", "To-dos and notes", "Aufgaben und Notizen"},
     {"v5.cal", "Calendar", "Kalender"},
     {"v5.turn", "Turnips", "Rüben"},
@@ -899,6 +900,26 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     status.I("ui.page", warm ? 0 : page);
     status.I("ui.prewarm", warm ? 1 : 0);
     status.I("ui.nav", ui_nav);
+    { // v5 Home: the Clock's press (MOTION-SPEC LCmnDecideBtnPlus_Decide: scale 1, 0.9, 0.962, 1 at f0..3 of
+      // 33 ms), the face down on its lip while it runs, then the Calendar opens as the tap's own action did
+        int sc = 1000, down = 0;
+        if (clock_press_ms) {
+            const uint64_t t = live::NowMs() - clock_press_ms;
+            static constexpr int dip[] = {1000, 900, 962, 1000};
+            const double f = static_cast<double>(t) / 33.333;
+            if (f < 3) {
+                const int i = static_cast<int>(f);
+                sc = static_cast<int>(std::lround(dip[i] + (dip[i + 1] - dip[i]) * (f - i)));
+            }
+            down = t < 133 ? 1 : 0;
+            if (t >= 133 || t > 5000) {
+                clock_press_ms = 0;
+                CalAction("cal_open", 0);
+            }
+        }
+        status.I("v5.clock.press", sc);
+        status.I("v5.clock.down", down);
+    }
     { // sliding tabs: the gates and the piece's x, in the same publish (tenths of px for x_bind scale 0.1)
         const double now = std::chrono::duration<double, std::milli>(
                                std::chrono::steady_clock::now().time_since_epoch()).count() + TabSyncMs;
@@ -1360,6 +1381,12 @@ bool Publisher::Action(const char* action, int64_t a) {
         if (i < 0 || i >= static_cast<int64_t>(ev_live_who.size()) || ev_live_who[i].empty())
             return false;
         talk.Tap(ev_live_who[i], live::NowMs());
+        return true;
+    }
+    if (n == "v5_clock") { // v5 Home's Clock: its press first (the publish opens the Calendar after the dip)
+        if (cal_today == 0)
+            return false;
+        clock_press_ms = live::NowMs();
         return true;
     }
     if (n == "ev_close") { // a tap beside the card: closed until the next talk

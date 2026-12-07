@@ -265,6 +265,7 @@ private:
     // checklist: ui.nav counts ui_open calls (from 1), so a checklist opened under one count closes
     // when any tab is tapped; chk_day mirrors chk.day for chk.stamp (day * 1e8 + ms clock)
     int64_t ui_nav = 1;
+    uint64_t clock_press_ms = 0; ///< v5 Home: the Clock's press dip runs, then the Calendar opens (0 = none)
     int64_t chk_day = 0;
     // checklist slice 4: when an auto item (Nook Miles+ task, turnip slot) turned done, in the
     // chk.ms clock (mod 1e8), so the page pops its check once; first sight = no pop (NoPopMs)

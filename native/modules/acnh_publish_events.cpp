@@ -263,6 +263,31 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         live.push_back(10);
     if (!vis.empty() && vis != kat)
         live.push_back(2);
+    // v5 Home's bar (PLAN section 2): the soonest to end first. Each line's end in minutes of the game day
+    // (5 AM = 0 h is the day's start, so after midnight is still today): Daisy Mae leaves at noon, the
+    // tourney at 6 PM (its host at 8 PM), K.K., the visitor, a birthday and Katrina at the day's end,
+    // Celeste at 4 AM, a coming season event at its day's end; the museum and the airport have no end.
+    // Ties keep the plan's order: K.K., visitor, Katrina, birthday, tourney, Celeste, season, airport, museum.
+    const int now_m = s.clock_ok ? s.h * 60 + s.mi + (s.h < 5 ? 1440 : 0) : 0;
+    const auto ends = [&](int sh) -> int {
+        switch (sh) {
+        case 2: return vis == "boc" ? 12 * 60 : 1440 + 5 * 60;
+        case 3: return tour_state == 2 ? 20 * 60 : 18 * 60;
+        case 4: return 1440 + 4 * 60;
+        case 5: return 1440;
+        case 6: return (std::max(season_in, 0) + 1) * 1440 + 5 * 60;
+        case 9: case 10: return 1440 + 5 * 60;
+        default: return 1 << 28; // museum, airport: no end
+        }
+    };
+    const auto rank = [&](int sh) {
+        static constexpr int plan[] = {9, 9, 1, 4, 5, 0, 6, 8, 7, 3, 2}; // by sheet id 0..10
+        return sh == 2 && vis == "boc" ? -1 : sh >= 0 && sh <= 10 ? plan[sh] : 9;
+    };
+    std::stable_sort(live.begin(), live.end(), [&](int a, int b) {
+        const int ea = ends(a), eb = ends(b);
+        return ea != eb ? ea < eb : rank(a) < rank(b);
+    });
     const auto who_of = [&](int sh) -> std::string { // whose card tells about event `sh`
         switch (sh) {
         case 2: return vis;
@@ -307,6 +332,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     key = MixStr(key, vis);
     key = MixStr(key, kat);
     key = Mix(key, (static_cast<uint64_t>(tourney) << 8) | static_cast<uint64_t>(season)); // Today line labels
+    key = Mix(key, (static_cast<uint64_t>(s.kabu_sun) << 20) | static_cast<uint64_t>(now_m)); // the bar's time left
     for (const auto& r : res)
         key = MixStr(key, r.label);
     key = MixStr(key, ev.bday);
@@ -338,7 +364,13 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     for (size_t i = 0; i < live.size(); ++i) {
         std::string lab, ic;
         switch (live[i]) {
-        case 2: lab = npc(vis); ic = face(vis, 48); break;
+        case 2:
+            lab = npc(vis);
+            ic = face(vis, 48);
+            if (vis == "boc") // Daisy Mae: her price today (the module's kabu_sun read), else when she leaves
+                lab += s.kabu_sun ? ": " + std::to_string(s.kabu_sun) + L(" a turnip", " pro Rü" "be")
+                                  : L(": leaves at noon", ": bis 12 Uhr");
+            break;
         case 3:
             lab = tourney == 1 ? L("Tourney", "Turnier") : L("Bug-Off", "Turnier");
             ic = std::string{Key} + "icon/item/" + (tourney == 1 ? "2377" : "2376") + "?s=48";
@@ -363,6 +395,15 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         o.T(p + "label", lab);
         o.I(p + "label.w", widths.Measure(lab));
         o.T(p + "icon", ic);
+        // the time left, on a line that ends within 6 h (mock pilot3 home.py BAR: "2 h 50 min left")
+        const int left = ends(live[i]) - now_m;
+        std::string lt;
+        if (s.clock_ok && left > 0 && left <= 6 * 60) {
+            const int hh = left / 60, mm = left % 60;
+            lt = de ? "noch " + (hh ? std::to_string(hh) + " Std. " : std::string{}) + std::to_string(mm) + " Min."
+                    : (hh ? std::to_string(hh) + " h " : std::string{}) + std::to_string(mm) + " min left";
+        }
+        o.T(p + "left", lt);
     }
 }
 

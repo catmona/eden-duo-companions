@@ -916,6 +916,10 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         const int w = std::clamp(key.Int("w", 192), 64, 1240), h = std::clamp(key.Int("h", 88), 40, 400);
         constexpr int M = 12, Lip = 8;
         const int fh = h - Lip;
+        // press=1: the pressed face (mock r3-clock-press.png, r3-r2-map.py clock_button4 pressed): the face sinks
+        // Lip - 2 px onto its lip, the shadow tightens, no sheen
+        const bool press = key.Int("press", 0) != 0;
+        const int dy = press ? Lip - 2 : 0;
         const Rgba light = key.Col("c", C("965c16"));
         const auto shade = [](Rgba c, double f) {
             return Rgba{static_cast<uint8_t>(c.r * f), static_cast<uint8_t>(c.g * f),
@@ -923,24 +927,25 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         };
         out = Image{w + 2 * M, h + 2 * M};
         if (theme::Mode() != 2)
-            ui::SoftShadow(art, out, M, M + 4, w, h, 24, 4, C("6b54265a"));
+            ui::SoftShadow(art, out, M, M + 4 - (press ? 6 : 0), w, h, 24, press ? 2 : 4, C("6b54265a"));
         draw::Composite(out, Card(art, w, fh, shade(light, 0.72), 24), M, M + Lip);
         Image face = Card(art, w, fh, light, 24);
         ui::ButtonStripe(art, face);
-        {
+        if (!press) {
             Image sheen{w, fh};
             draw::FillRoundRect(sheen, 3, 2, w - 1, 2 + fh / 2, 21, C("ffffff0a"));
             draw::Composite(face, draw::Masked(sheen, face), 0, 0);
         }
-        draw::Composite(out, face, M, M);
+        draw::Composite(out, face, M, M + dy);
         Image tile;
         if (key.Int("app", 5) >= 0 && BuildAppButton(art, key.Int("app", 5), tile) && !tile.Empty())
-            draw::Composite(out, draw::Resize(tile, 42, 42), M + 10, M + (fh - 42) / 2);
+            draw::Composite(out, draw::Resize(tile, 42, 42), M + 10, M + dy + (fh - 42) / 2);
         if (key.Int("chev", 1)) {
             const Rgba ink = C("fffbe9");
+            // the mock's chevron box: 14 x 26 at x + w - 24 (its own room, 10 px in from the face's right edge)
             const Image ch = ui::Chevron(art, ink, 26, true);
             const Image sh = ui::Chevron(art, draw::WithAlpha(shade(theme::Fill(light), 0.45), 150), 26, true);
-            const double cx = M + w - 10 - 7, cy = M + fh / 2.0;
+            const double cx = M + w - 24 + 7, cy = M + dy + fh / 2.0;
             draw::PasteC(out, sh, cx, cy + 2);
             draw::PasteC(out, ch, cx - 1, cy);
             draw::PasteC(out, ch, cx + 1, cy); // drawn twice 2 px apart: the mock's thickened chevron
@@ -1837,11 +1842,17 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             return !out.Empty();
         }
         // ui/nav/sheet?tab=0..2&tex: the page sheet (0..964, r28) plus the current tab hanging from
-        // it to y 1068 in its 394 px slot (x 14 + 409 tab), with 12 px concave fillets at the joins
-        constexpr int W = 1240, H = 1068, SY1 = 964, FIL = 12;
-        const int tab = key.Int("tab", -1);
+        // it to y 1068 in its 394 px slot (x 14 + 409 tab), with 12 px concave fillets at the joins.
+        // full=1 (v5, no tab row): the paper fills the whole 1240 x 1080 page, square, no tab
+        const bool full = key.Int("full", 0) != 0;
+        constexpr int W = 1240, SY1 = 964, FIL = 12;
+        const int H = full ? 1080 : 1068;
+        const int tab = full ? -1 : key.Int("tab", -1);
         Image mask{W, H};
-        draw::FillRoundRect(mask, 0, 0, W, SY1, 28, white);
+        if (full)
+            draw::FillRect(mask, 0, 0, W, H, white);
+        else
+            draw::FillRoundRect(mask, 0, 0, W, SY1, 28, white);
         if (tab >= 0 && tab <= 2) {
             const int x0 = 14 + 409 * tab, x1 = x0 + 394;
             draw::FillRoundRect(mask, x0, SY1 - 60, x1, H, 44, white);
