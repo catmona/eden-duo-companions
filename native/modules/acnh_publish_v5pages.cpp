@@ -185,6 +185,14 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     const std::string sep = "  \xc2\xb7  ";
     // row geometry of the manifest (patch_v5pagesB.py): name x 228, line 2 text x 262, right edge 1180
     constexpr int TextX = 262, Right = 1180, BarX = 564, BarW = 436;
+    // the hour axis over the bars (mocks/p3/cpedia.png): shown when any row draws a bar
+    int axis = 0;
+    for (int r = 0; r < std::min(nh, 4); ++r)
+        axis |= (now[r].hours & 0xffffff) != 0xffffff;
+    o_crit.I("crit.ax.on", axis);
+    o_crit.T("crit.ax.a", de ? "0 Uhr" : "12 AM");
+    o_crit.T("crit.ax.n", de ? "12 Uhr" : "noon");
+    o_crit.T("crit.ax.b", de ? "24 Uhr" : "12 AM");
     for (int r = 0; r < 4; ++r) {
         const std::string p = "crit.h." + std::to_string(r) + ".";
         if (r >= nh) {
@@ -233,7 +241,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.I(p + "bar.on", bar ? 1 : 0);
         char mask[8];
         std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(row.hours & 0xffffff));
-        o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24");
+        o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24&every=2");
         const double step = (BarW - 24) / 24.0;
         o_crit.I(p + "now.x", BarX + 12 + static_cast<int>((s.h + s.mi / 60.0) * step) - 5);
     }
