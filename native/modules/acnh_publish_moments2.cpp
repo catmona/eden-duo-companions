@@ -98,6 +98,16 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     const auto icon = [&](uint16_t id, int px) {
         return std::string{Key} + "icon/item/" + std::to_string(id) + "?s=" + std::to_string(px) + "&trim=1";
     };
+    // the item's own big art first (Layout_FtrIcon_ / Layout_CookingIcon_ <res>), else its pocket icon
+    const auto art = [&](uint16_t id, int px) {
+        return std::string{Key} + "icon/itemart/" + std::to_string(id) + "?s=" + std::to_string(px) + "&trim=1";
+    };
+    const auto lower = [](std::string t) {
+        for (char& c : t)
+            if (c >= 'A' && c <= 'Z')
+                c = static_cast<char>(c - 'A' + 'a');
+        return t;
+    };
     const auto name_of = [&](uint16_t id, uint32_t free = 0) {
         return GameCase(s, "LayoutMsg/MainScreen", "0101", cat->PocketItemName(l, id, free, false));
     };
@@ -146,12 +156,16 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         o.T("m2.name", name);
     };
     // band: 0 none, 1 total, 2 done, 3 alert
+    // r3-p-mo.py BANDS day fills (total, done, alert), radius 22; m2.bk<type> picks the words' colour
     const auto band = [&](int type, const std::string& bicon, const std::string& txt) {
-        static const char* const cols[] = {"", "f6efd8", "dcebd2", "fbe3c6"};
-        o.T("m2.band", type > 0 && !txt.empty() ? ui + "card?w=872&h=64&r=18&c=" + cols[type] : std::string{});
-        o.T("m2.bicon", type > 0 && !txt.empty() ? bicon : std::string{});
-        o.T("m2.btxt", type > 0 ? txt : std::string{});
+        static const char* const cols[] = {"", "fbe9b8", "dcefd9", "fbe3d2"};
+        const bool on = type > 0 && type < 4 && !txt.empty();
+        o.T("m2.band", on ? ui + "card?w=872&h=64&r=22&c=" + cols[type] : std::string{});
+        o.T("m2.bicon", on ? bicon : std::string{});
+        o.T("m2.btxt", on ? txt : std::string{});
         o.I("m2.bx", bicon.empty() ? -38 : 0);
+        for (int k = 1; k <= 3; ++k)
+            o.I("m2.bk" + std::to_string(k), on && type == k ? 1 : 0);
     };
     struct Fact {
         std::string l, i, v;
@@ -198,9 +212,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         }
     };
     struct Row {
-        std::string i, n, b, v, q;
+        std::string i, n, b, v, q, nc;
     };
-    const auto list = [&](int cols, std::vector<Row> rs, const std::string& empty) {
+    // cur: the row with the gold focus ring (-1 none)
+    const auto list = [&](int cols, std::vector<Row> rs, const std::string& empty, int cur = -1) {
         const int n = std::min<int>(6, static_cast<int>(rs.size()));
         o.I("m2.g2", cols == 2 ? 1 : 0);
         o.I("m2.g3", cols == 3 ? 1 : 0);
@@ -217,8 +232,18 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             o.T(p + "v", r.v);
             o.I(p + "vx", r.b.empty() ? -34 : 0);
             o.T(p + "q", r.q);
+            o.T(p + "nc", r.nc);
+            o.I("m2.r2." + std::to_string(j), cols == 2 && j < n && j < 4 && j == cur ? 1 : 0);
+            o.I("m2.r3." + std::to_string(j), cols == 3 && j < n && j == cur ? 1 : 0);
         }
     };
+    // section 2 as one wide tile (nook-office) or five slots (Gulliver); published once after the switch
+    Tile wide{};
+    struct Slot {
+        std::string i, w;
+        bool found = false;
+    };
+    std::vector<Slot> slot_row;
 
     const auto Plural = [&](int64_t n, const char* one, const char* many) {
         return Num(n) + " " + (n == 1 ? one : many);
@@ -277,7 +302,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             const int mx = ci ? ci->stack_max : 0;
             const std::string nm = name_of(h.id, h.free);
             look(icon(h.id, 190), "", ui + "icon/storage?s=30", "In your storage at home", nm);
-            band(1, ui + "icon/pocket?s=36",
+            band(1, "",
                  chest_read ? "You have " + Num(h.pockets + h.home) + ": " + Num(h.pockets) + " in your pockets, " +
                                   Num(h.home) + " at home"
                             : "You have " + Num(h.pockets) + " in your pockets");
@@ -291,9 +316,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             const int after = h.pockets + take;
             const int stacks = mx > 0 ? (after + mx - 1) / mx : 0;
             const int room_after = stacks * mx - after;
-            tiles({{"Your pocket stack", "", Num(after) + " of " + Num(stacks * mx),
+            tiles({{"Your pocket stack", icon(h.id, 44), Num(after) + " of " + Num(stacks * mx),
                     room_after == 0 ? "a full stack" : "room for " + Num(room_after) + " more"},
-                   {"Left at home", "", chest_read ? Num(h.home - take) : "",
+                   {"Left at home", ui + "icon/storage?s=44", chest_read ? Num(h.home - take) : "",
                     !chest_read ? "" : h.home - take > 0 ? "in your storage" : "none left"}});
         }
         pill("p2", "Stacks with room", "what you can take from home");
@@ -304,7 +329,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                 rs.push_back({icon(h.id, 52), name_of(h.id, h.free) + " x" + Num(h.pockets), "",
                               (k == h.home ? "take all " : "take ") + Num(k), ""});
             }
-        list(3, rs, chest_read ? "No stack in your pockets has room for more from home" : "Storage is not read yet");
+        list(3, rs, chest_read ? "No stack in your pockets has room for more from home" : "Storage is not read yet", 0);
         break;
     }
     case 2: { // cooking: the apple recipes and the apples in the pockets
@@ -343,17 +368,19 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             if (m == apple)
                 need = std::max<int>(1, n);
         const int n_tart = can(*tart);
-        look(icon(tart->item, 190), "", "", "Dish \xC2\xB7 from your apple recipes", name_of(tart->item));
-        band(1, icon(apple, 36),
+        look(art(tart->item, 190), "", "", "Dish \xC2\xB7 from your apple recipes", name_of(tart->item));
+        band(1, icon(apple, 40),
              "Takes " + Num(need) + " " + (need == 1 ? "apple" : "apples") + ": you have " + Num(apples) +
                  ", enough for " + Num(apples / need));
         const int64_t sell = sell_of(tart->item);
-        facts({{"Nook's buys", bell34, sell > 0 ? Num(sell) : ""}});
+        facts({{"Nook's buys one", bell34, sell > 0 ? Num(sell) : ""}});
         pill("p1", n_tart > 0 ? "If you cook all " + Num(n_tart) : "If you cook one", "");
         const int64_t asell = sell_of(apple);
-        tiles({{"Apples used", "", Num(std::max(1, n_tart) * need), "of " + Num(apples) + " in your pockets"},
+        const int used = std::max(1, n_tart) * need;
+        tiles({{"Apples used", icon(apple, 44), Num(used),
+                apples >= used ? Num(apples - used) + " left over" : "of " + Num(apples) + " in your pockets"},
                {"Nook's buys them all", sell > 0 ? bell44 : "", sell > 0 ? Num(sell * std::max(1, n_tart)) : "",
-                asell > 0 ? "the apples: " + Num(asell * apples) : ""}});
+                asell > 0 ? "the apples alone " + Num(asell * used) : ""}});
         std::vector<Row> rs;
         for (const auto& r : recipes) {
             if (r.data_type != kCooking)
@@ -361,31 +388,62 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             if (std::none_of(r.materials.begin(), r.materials.end(), [&](const auto& m) { return m.first == apple; }))
                 continue;
             const int c = can(r);
+            // one line at one size (p3 cooking: "needs flour, sugar"): the missing materials in lower case, as many
+            // as fit the row
             std::string needs;
             if (c == 0)
                 for (const auto& [m, n] : r.materials)
-                    if (in_pockets(m) < n)
-                        needs += (needs.empty() ? "needs " : ", ") + name_of(m);
-            rs.push_back({icon(r.item, 52), name_of(r.item), "", c > 0 ? "cook " + Num(c) : "", c > 0 ? "" : needs});
+                    if (in_pockets(m) < n) {
+                        const std::string t = needs + (needs.empty() ? "needs " : ", ") + lower(name_of(m));
+                        if (w26(t) > 280)
+                            break;
+                        needs = t;
+                    }
+            rs.push_back({art(r.item, 52), name_of(r.item), "", "", c > 0 ? "cook " + Num(c) : needs});
+            if (r.item == tart->item)
+                rs.back().b = "*"; // marks the current dish; cleared below
         }
-        std::stable_sort(rs.begin(), rs.end(), [](const Row& a, const Row& b) { return !a.v.empty() && b.v.empty(); });
+        std::stable_sort(rs.begin(), rs.end(),
+                         [](const Row& a, const Row& b) { return a.q.rfind("cook", 0) == 0 && b.q.rfind("cook", 0) != 0; });
+        int cur = -1;
+        for (size_t k = 0; k < rs.size(); ++k)
+            if (rs[k].b == "*") {
+                rs[k].b.clear();
+                if (k < 6)
+                    cur = static_cast<int>(k);
+            }
         pill("p2", "Apple recipes",
              rs.size() > 6 ? "6 of the game's " + Num(static_cast<int64_t>(rs.size())) : "every one the game has");
-        list(3, rs, "No apple recipes");
+        list(3, rs, "No apple recipes", cur);
         break;
     }
-    case 3: { // the workbench: customization kits in the pockets
+    case 3: { // the workbench: customization kits and the first item in the pockets that can be customized
         title(kTitles[3], "At your workbench");
         const uint16_t kit = by_label("RemakeKit");
         const int kits = kit ? in_pockets(kit) : 0;
-        look(kit ? icon(kit, 190) : "", "", "", "In your pockets", kit ? name_of(kit) : "Customization kits are not read");
-        band(kit ? 1 : 0, ui + "icon/pocket?s=36", "You have " + Plural(kits, "kit", "kits") + " in your pockets");
-        const int64_t sell = kit ? sell_of(kit) : 0;
+        uint16_t it_id = 0;
+        uint32_t it_free = 0;
+        for (int i = 0; i < slots && !it_id; ++i)
+            if (const live::Item& it = s.pockets[i]; !it.Empty() && it.id != kit)
+                if (const auto* ci = cat->FindItem(it.id); ci && ci->remake >= 0)
+                    it_id = it.id, it_free = it.free;
+        const std::string kit_i = kit ? icon(kit, 40) : "";
+        if (it_id) // no workbench probe: the item is the first in the pockets that can be customized
+            look(art(it_id, 190), "", "", "Can be customized \xC2\xB7 in your pockets", name_of(it_id, it_free));
+        else
+            look(kit ? icon(kit, 190) : "", "", "", "In your pockets",
+                 kit ? name_of(kit) : "Customization kits are not read");
+        band(kit ? 1 : 0, kit_i, "You have " + Plural(kits, "kit", "kits") + " in your pockets");
+        const int64_t sell = it_id ? sell_of(it_id) : kit ? sell_of(kit) : 0;
         facts({{"Nook's buys", bell34, sell > 0 ? Num(sell) : ""}});
-        pill("p1", "", "");
-        tiles({});
-        pill("p2", "", "");
-        list(2, {}, "");
+        pill("p1", it_id ? "If you customize it" : "", "");
+        if (it_id)
+            tiles({{"Kits in your pockets", kit ? icon(kit, 44) : "", Num(kits), kits > 0 ? "at your workbench" : "none yet"},
+                   {"Nook's buys it", bell44, sell > 0 ? Num(sell) : "", "the colour does not change it"}});
+        else
+            tiles({});
+        pill("p2", it_id ? "Colours" : "", "");
+        list(2, {}, "Its colours are not read yet");
         break;
     }
     case 5: { // Orville at the desk: the Nook Miles Tickets in the pockets
@@ -394,84 +452,137 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const int t = tk ? in_pockets(tk) : 0;
         look(tk ? icon(tk, 190) : "", "", "", "Ticket \xC2\xB7 in your pockets",
              tk ? name_of(tk) : "Nook Miles Tickets are not read");
-        band(tk ? 1 : 0, ui + "icon/pocket?s=36",
+        band(tk ? 1 : 0, "",
              t > 0 ? "You have " + Num(t) + ": a trip to a mystery island each" : "No tickets in your pockets");
-        facts({{"Nook Miles", mile34, miles}});
+        const int64_t tsell = tk ? sell_of(tk) : 0;
+        facts({{"Nook's buys", bell34, tsell > 0 ? Num(tsell) : ""}}); // the Nook Stop price is not in a game table
         pill("p1", t > 0 ? "If you fly now" : "Your Nook Miles", "");
         if (t > 0)
-            tiles({{"Tickets after", "", Num(t - 1), t - 1 > 0 ? "in your pockets" : "none left"},
+            tiles({{"Tickets after", icon(tk, 44), Num(t - 1), t - 1 > 0 ? "in your pockets" : "none left"},
                    {"Your Nook Miles", mile44, miles, "for more at the Nook Stop"}});
         else
-            tiles({{"Tickets", "", "0", "get one at the Nook Stop"}, {"Your Nook Miles", mile44, miles, ""}});
-        pill("p2", "", "");
-        list(3, {}, "");
+            tiles({{"Tickets", tk ? icon(tk, 44) : "", "0", "get one at the Nook Stop"},
+                   {"Your Nook Miles", mile44, miles, ""}});
+        pill("p2", "The island you may find", "");
+        list(3, {}, "The mystery islands are not read yet");
         break;
     }
-    case 6: { // Tom Nook's desk: the bank, the wallet, the Miles and what storage holds
+    case 6: { // Tom Nook's desk: the bank, the wallet, the Miles and what storage holds (the loan is not read)
         title(kTitles[6], "Tom Nook's desk");
-        look("", ui + "npcphoto?who=rco", "", "With Tom Nook", "Your money");
-        band(0, "", "");
-        facts({{"In the bank", bell34, s.bank >= 0 ? Num(s.bank) : ""}});
-        pill("p1", "What you have", "");
+        look("", ui + "npcphoto?who=rco", "", "Home loan \xC2\xB7 with Tom Nook", "Your house");
+        band(0, "", ""); // the loan and the house upgrades are not read
+        facts({});
+        pill("p1", "Your money", "");
         tiles({{"In the bank", bell44, s.bank >= 0 ? Num(s.bank) : "", "at the ATM"},
                {"In your wallet", bell44, wallet, "bank it at the ATM"},
                {"Nook Miles", mile44, miles, "for the Nook Stop"}});
         int stored = 0;
         for (const live::Item& it : s.chest)
             stored += it.Empty() ? 0 : 1;
-        pill("p2", s.chest.empty() ? "" : "Items stored at home", "");
-        std::vector<Row> rs;
+        pill("p2", s.chest.empty() ? "" : "Your storage", "");
+        list(2, {}, "");
         if (!s.chest.empty())
-            rs.push_back({ui + "icon/storage?s=52", "In your storage", "", Num(stored) + " of " + Num(static_cast<int64_t>(s.chest.size())), ""});
-        list(2, rs, "");
+            wide = {"Items stored at home", ui + "icon/storage?s=44",
+                    Num(stored) + " of " + Num(static_cast<int64_t>(s.chest.size())),
+                    s.chest.size() >= 9000 ? "the biggest storage Tom Nook builds" : "in your house"};
         break;
     }
-    case 7: { // K.K.: the records in the game and in the pockets
+    case 7: { // K.K.: his show, a record's price and the songs to ask for (the songs you own are not read)
         title(kTitles[7], "Plays on Saturday");
         static const uint32_t kMusic = Crc32("Music");
+        std::vector<const Catalog::Item*> kk;
+        for (const auto& it : cat->Items())
+            if (it.kind == kMusic)
+                kk.push_back(&it);
         int songs = 0;
         for (const auto& it : cat->Items())
             songs += it.kind == kMusic ? 1 : 0;
         look("", ui + "npcphoto?who=tkkA", "", "Singer \xC2\xB7 at the plaza", "K.K. Slider");
         const bool sat = s.clock_ok && s.wday == 6;
-        band(sat ? 3 : 1, "", sat ? "He plays tonight from 6 PM" : "He plays on Saturday from 6 PM");
-        facts({{"Records in the game", "", songs > 0 ? Num(songs) : ""}});
-        pill("p1", "Songs", "");
+        band(3, std::string{Key} + "icon/npc/tkk",
+             sat ? "Ask K.K. for a song at his show tonight" : "Ask K.K. for a song at his show");
+        const Catalog::Item* rec = kk.empty() ? nullptr : kk.front();
+        facts({{"Nook's Cranny sells a record", bell34, rec && rec->price > 0 ? Num(rec->price) : ""}});
+        pill("p1", "Your music", "");
         const int days = s.clock_ok ? (6 - s.wday + 7) % 7 : -1;
-        tiles({{"Records in the game", "", songs > 0 ? Num(songs) : "", "K.K. songs and more"},
-               {"K.K.'s next show", "", days < 0 ? "" : days == 0 ? "Tonight" : days == 1 ? "Tomorrow" : "Saturday",
-                days > 1 ? "in " + Num(days) + " days" : ""}});
-        pill("p2", "Records in your pockets", "Nook's buys");
-        std::vector<Row> rs;
-        for (int i = 0; i < slots; ++i) {
-            const live::Item& it = s.pockets[i];
-            const auto* ci = it.Empty() ? nullptr : cat->FindItem(it.id);
-            if (!ci || ci->kind != kMusic)
-                continue;
-            const int64_t sell = sell_of(it.id);
-            rs.push_back({icon(it.id, 52), name_of(it.id, it.free), sell > 0 ? bell26 : "", sell > 0 ? Num(sell) : "",
-                          sell > 0 ? "" : "cannot be sold"});
+        std::string when;
+        if (days >= 0) { // the show's day and date, "Sat. Dec. 12"
+            static const char* const mon[] = {"Jan.", "Feb.", "Mar.", "Apr.", "May", "June",
+                                              "July", "Aug.", "Sep.", "Oct.", "Nov.", "Dec."};
+            int y = s.y, mo = s.mo, d = s.d + days;
+            const auto dim = [](int yy, int mm) {
+                static const int n[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+                return mm == 2 && (yy % 4 == 0 && (yy % 100 != 0 || yy % 400 == 0)) ? 29 : n[(mm - 1) % 12];
+            };
+            if (mo >= 1 && mo <= 12) {
+                while (d > dim(y, mo)) {
+                    d -= dim(y, mo);
+                    if (++mo > 12)
+                        mo = 1, ++y;
+                }
+                when = "Sat. " + std::string{mon[mo - 1]} + " " + std::to_string(d);
+            }
         }
-        list(3, rs, "No records in your pockets");
+        const std::string note = rec && !rec->menu_icon.empty() && rec->menu_icon.rfind("Layout_MenuIcon_", 0) == 0
+                                     ? std::string{Key} + "icon/menu/" + rec->menu_icon.substr(16)
+                                     : std::string{};
+        tiles({{"Songs in the game", note, songs > 0 ? Num(songs) : "", "K.K. plays every one"},
+               {"K.K.'s next show", "", when,
+                days < 0 ? "" : days == 0 ? "tonight from 6 PM" : days == 1 ? "tomorrow" : "in " + Num(days) + " days"}});
+        pill("p2", "Songs you could ask for", "");
+        std::vector<Row> rs;
+        const size_t off = kk.empty() || !s.clock_ok ? 0 : static_cast<size_t>(s.d * 6) % kk.size();
+        for (size_t k = 0; k < kk.size() && k < 6; ++k) {
+            const auto* it = kk[(off + k) % kk.size()];
+            rs.push_back({art(it->id, 52), "", "", "", "", name_of(it->id)});
+        }
+        list(3, rs, "", 0);
         break;
     }
     case 8: { // Gulliver on the beach: the communicator parts
         title(kTitles[8], "On your beach");
         const uint16_t part = by_label("JohnnyQuest1"); // ItemParam 2381, the communicator part
-        const int parts = part ? in_pockets(part) : 0;
-        look("", ui + "npcphoto?who=gul", "", "Visitor \xC2\xB7 on your beach", "Gulliver");
-        band(1, part ? icon(part, 36) : "", "Dig up his communicator parts on the beach");
+        const int parts = part ? std::min(5, in_pockets(part)) : 0;
+        look("", ui + "npcphoto?who=gul", "", "Visitor \xC2\xB7 washed up on your beach", "Gulliver");
+        band(1, part ? icon(part, 40) : "",
+             parts >= 5 ? "You have all 5 communicator parts: give them to him"
+                        : "Dig up " + Num(5 - parts) + " more communicator " + (5 - parts == 1 ? "part" : "parts") +
+                              " for him");
         const int64_t sell = part ? sell_of(part) : 0;
         facts({{"Nook's buys a part", bell34, sell > 0 ? Num(sell) : ""}});
-        pill("p1", "His parts", "");
-        tiles({{"Parts in your pockets", part ? icon(part, 44) : "", part ? Num(parts) : "", "give them to him"},
-               {"Time left", "", "Today", "he leaves when the day ends at 5 AM"}});
-        pill("p2", "", "");
+        pill("p1", "Before he leaves", "");
+        std::string left;
+        if (s.clock_ok) {
+            const int now = s.h * 60 + s.mi, m = ((5 * 60 - now) % 1440 + 1440) % 1440;
+            left = std::to_string(m / 60) + " h " + std::to_string(m % 60) + " min";
+        }
+        // the parts found are the parts in the pockets (what he was given or stored is not read)
+        tiles({{"Parts in your pockets", part ? icon(part, 44) : "", part ? Num(parts) + " of 5" : "",
+                "dug up on your beach"},
+               {"Time left", "", left, "he sails away at 5 AM"}});
+        pill("p2", part ? "Communicator parts" : "", "");
         list(3, {}, "");
+        if (part)
+            for (int k = 0; k < 5; ++k)
+                slot_row.push_back({icon(part, 64), k < parts ? "found" : "not yet", k < parts});
         break;
     }
     default:
         break;
+    }
+    o.I("m2.w1", wide.v.empty() ? 0 : 1);
+    o.T("m2.w.lab", wide.lab);
+    o.T("m2.w.i", wide.i);
+    o.T("m2.w.v", wide.v);
+    o.T("m2.w.s", wide.s);
+    o.I("m2.sl", slot_row.empty() ? 0 : 1);
+    for (size_t k = 0; k < 5; ++k) {
+        const std::string p = "m2.s" + std::to_string(k) + ".";
+        const Slot sl = k < slot_row.size() ? slot_row[k] : Slot{};
+        o.T(p + "i", sl.i);
+        o.T(p + "w", sl.w);
+        o.I(p + "f", k < slot_row.size() && sl.found ? 1 : 0);
+        o.I(p + "nf", k < slot_row.size() && !sl.found ? 1 : 0);
     }
 }
 
