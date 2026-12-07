@@ -73,12 +73,13 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     static const char* const KindEn[] = {"insects", "fish", "sea creatures"};
     static const char* const KindDe[] = {"Insekten", "Fische", "Meerestiere"};
     const int left = static_cast<int>(todo.size());
-    o_crit.T("crit.v5.left", de ? "Noch " + std::to_string(left) + " " + KindDe[k] + " zu fangen"
-                                : std::to_string(left) + " " + KindEn[k] + " still to catch");
-    // the "?" after the subtitle (FIX-crit 4): its centre, the label at x 393 plus its drawn width at scale 4 (tw is the
-    // runtime's own MeasureText, so no factor: pages1r2 took out the 126/100 that made up for the Python table)
-    o_crit.I("crit.v5.tipx", 393 + tw(de ? "Noch " + std::to_string(left) + " " + KindDe[k] + " zu fangen"
-                                         : std::to_string(left) + " " + KindEn[k] + " still to catch", 4) + 12 + 23);
+    const std::string sub = de ? "Noch " + std::to_string(left) + " " + KindDe[k] + " zu fangen"
+                               : std::to_string(left) + " " + KindEn[k] + " still to catch";
+    o_crit.T("crit.v5.left", sub);
+    // the "?" after the subtitle (FIX-crit 4, FIX-mofix4 1): the 46 px disc's centre 10 px after the subtitle's drawn
+    // ink (the label at x 393, 26 px); an empty or unmeasured subtitle puts it where the subtitle starts, never at x 0
+    const int subw = sub.empty() ? 0 : DrawnW(widths, sub, 26);
+    o_crit.I("crit.v5.tipx", 393 + (subw > 0 ? subw + 10 : 0) + 23);
     o_crit.I("crit.v5.ok", s.clock_ok && s.hemi >= 0 ? 1 : 0);
     static const char* const MoEn[] = {"Jan.", "Feb.", "Mar.", "Apr.", "May", "June",
                                        "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."};

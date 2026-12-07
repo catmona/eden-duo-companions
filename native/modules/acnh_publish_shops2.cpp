@@ -32,6 +32,7 @@
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
 #include "acnh_collection_data.h"
+#include "acnh_critters.h"
 #include "acnh_field.h"
 #include "acnh_lang.h"
 #include "acnh_shops.h"
@@ -175,7 +176,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         return at.open ? "until " + Clock(at.hour) : "closed, opens " + Clock(at.hour);
     };
 
-    std::string fact, kind, name, look_icon, band_txt, band_icon, band_face;
+    std::string fact, kind, name, look_icon, look_bg, band_txt, band_icon, band_face;
     std::string kicon; // the kind line's glyph (the game's menu icon), drawn before its words
     std::string nr; // not read: the looking-at card shows the page-states pair (title + this line), never an error title
     std::string nrt = "Not read yet"; // the pair's title (34)
@@ -354,6 +355,13 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             });
         if (lk) {
             look_icon = icon(lk->id, 190);
+            if (id == 3) { // the design's water behind the fish (the game has no habitat texture: the catch card's water)
+                const std::string pl = FindCritterInfo(*cat, 1, lk->id).place[0];
+                const int wt = pl.find("Pond") != std::string::npos                                        ? 1
+                               : pl.find("Sea") != std::string::npos || pl.find("Pier") != std::string::npos ? 2
+                                                                                                        : 0;
+                look_bg = std::string{Key} + "ui/crit/wpic/1/0?w=260&h=260&bare=1&water=" + std::to_string(wt);
+            }
             kind = std::string{id == 3 ? "Fish" : "Bug"} + kDot + "in your pockets";
             kicon = std::string{Key} + (id == 3 ? "icon/menu/Fishingrod?s=34" : "icon/menu/Net?s=34");
             name = name_of(lk->id, lk->free);
@@ -424,6 +432,10 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         kind = id == 6 ? "Plants" : id == 7 ? "Shoes and bags" : "Rug";
         kind += std::string{kDot} + kTitles[id] + (id == 8 ? "'s carpet" : "'s stall");
         nr = "The stall's stock is not read from the game";
+        if (id == 8) { // the design's price line keeps its "Price" label (her price is not read), as Redd's does
+            segs.push_back({0, "Price", true});
+            segs.push_back({2, "", false});
+        }
         wallet_segs();
         s1 = 5;
         t1.push_back(wallet_tile);
@@ -486,6 +498,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.T("s2.fact", fact);
     // looking at
     o_s2.I("s2.look.on", look_icon.empty() ? 0 : 1);
+    o_s2.I("s2.look.wt", look_bg.empty() ? 0 : 1);
+    o_s2.T("s2.look.bg", look_bg);
     o_s2.T("s2.look.icon", look_icon);
     o_s2.T("s2.look.kind", kind);
     o_s2.I("s2.look.kic", kicon.empty() ? 0 : 1);
@@ -591,8 +605,11 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         o_s2.I(p + "on", 1);
         o_s2.T(p + "icon", icon(g.id, 96));
         o_s2.T(p + "name", nm);
-        o_s2.I(p + "cx", std::min<int64_t>(static_cast<int64_t>(widths.Measure(nm)) * 4 / 10 + 10, 230));
-        o_s2.T(p + "count", g.count > 1 ? "x" + std::to_string(g.count) : "");
+        // "x2" 10 px after the name's drawn ink (26 px), capped to the cell; an unmeasured name leaves the count out
+        const int nmw = DrawnW(widths, nm, 26);
+        const bool cnt = g.count > 1 && nmw > 0;
+        o_s2.I(p + "cx", cnt ? std::min<int64_t>(nmw + 10, 230) : 0);
+        o_s2.T(p + "count", cnt ? "x" + std::to_string(g.count) : "");
         o_s2.T(p + "txt", Num(g.each * g.count));
     }
     const bool m_on = !grid_on && u.empty() && !msg.empty();

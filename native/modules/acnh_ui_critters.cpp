@@ -18,7 +18,7 @@
 //   ui/crit/hours?m&w&h       the 0 - 24 bar; bit n of m (hex) = active from n to n + 1
 //   ui/crit/now?w&h           the marker of the current time
 //   ui/crit/wpic/<k>/<uid>?w&h&water  v5: the critter's flat sand shape on its water (0 river, 1 pond,
-//                             2 sea, 3 land), the light above and a wave line below
+//                             2 sea, 3 land), the light above and a wave line below; bare=1 the water alone
 //   ui/crit/oval?w&h&ew&eh    v5: a shadow's size, one flat ellipse ew x eh centred on w x h
 #include "acnh_catalog.h"
 #include "acnh_draw.h"
@@ -239,6 +239,8 @@ bool BuildCritterArt(Art& art, const ArtKey& key, const std::string& piece, Imag
                     out.At(x, y)[0] = d.r, out.At(x, y)[1] = d.g, out.At(x, y)[2] = d.b;
                 }
             }
+        if (key.Int("bare", 0)) // bare=1: the water alone, a backdrop for an item picture drawn over it (shops2)
+            return true;
         Image sil;
         // the mock's shape (mocks/p3/cpedia.png): about 58 x 35 in a 180 x 70 tile, the water showing round it; at
         // w - 20 x h - 12 it filled the tile and the rows read as blank sand tiles (shots1, Dec 7). full=1 (the catch

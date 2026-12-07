@@ -210,7 +210,9 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
         o_sold.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(r.id) + "?s=96&trim=1");
         o_sold.T(p + "name", nm);
         o_sold.T(p + "k", r.k >= 2 ? "x" + std::to_string(r.k) : "");
-        o_sold.I(p + "kx", static_cast<int64_t>(widths.Measure(nm)) * 4 / 10 + 12);
+        // the count after the name's drawn ink (26 px); an unmeasured name gives 0, which the manifest hides (v5anchor)
+        const int nmw = DrawnW(widths, nm, 26);
+        o_sold.I(p + "kx", nmw > 0 ? nmw + 12 : 0);
         o_sold.T(p + "v", r.v > 0 ? Num(r.v) : "");
         o_sold.I(p + "vb", r.v > 0 ? 1 : 0);
         // the bell sits left of the value: its width at scale 4 (Measure is scale 10)
@@ -283,7 +285,8 @@ void Publisher::BuildTailor(const live::LiveSnapshot& s) {
         const int n = static_cast<int>(w.size());
         o_tailor.T(p + "name", StyleWord[sx]);
         o_tailor.T(p + "cnt", n >= 2 ? std::to_string(n) + " residents" : "");
-        o_tailor.I(p + "cx", static_cast<int64_t>(widths.Measure(StyleWord[sx])) * 4 / 10 + 16);
+        const int stw = DrawnW(widths, StyleWord[sx], 26); // 0 (unmeasured): hidden by the manifest (v5anchor)
+        o_tailor.I(p + "cx", stw > 0 ? stw + 16 : 0);
         o_tailor.I(p + "none", n == 0 && !res.empty() ? 1 : 0);
         o_tailor.T(p + "nonetxt", n == 0 ? std::string{"Nobody here wears "} + StyleWord[sx] : "");
         // up to four faces; five or more: three and a "+N" chip in the fourth slot

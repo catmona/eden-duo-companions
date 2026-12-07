@@ -200,9 +200,12 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         o_shop.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(g.id) + "?s=96&trim=1");
         const std::string nm = GameCase(s, "LayoutMsg/MainScreen", "0101", cat->PocketItemName(l, g.id, g.free, false));
         o_shop.T(p + "name", nm);
-        // "x2" follows the name: its width at text_scale 4 (Measure is scale 10) + 10, capped to the slot
-        o_shop.I(p + "cx", std::min<int64_t>(static_cast<int64_t>(widths.Measure(nm)) * 4 / 10 + 10, 230));
-        o_shop.T(p + "count", "x" + std::to_string(g.count));
+        // "x2" follows the name: its drawn width at the 26 px size + 10, capped to the slot. The design hides the count
+        // of 1; an unmeasured name (width 0) leaves it out too, so it is never drawn over the name at the line start
+        const int64_t nw = DrawnW(widths, nm, 26);
+        const bool cnt = g.count > 1 && nw > 0;
+        o_shop.I(p + "cx", cnt ? std::min<int64_t>(nw + 10, 230) : 0);
+        o_shop.T(p + "count", cnt ? "x" + std::to_string(g.count) : "");
         o_shop.T(p + "txt", Num(g.each * g.count));
     }
 
