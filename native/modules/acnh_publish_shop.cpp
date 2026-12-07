@@ -131,6 +131,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
                      [](const Group& a, const Group& b) { return a.each * a.count > b.each * b.count; });
     const int nb = std::min<int>(6, static_cast<int>(groups.size()));
     o_shop.I("shop.b.n", nb);
+    o_shop.I("shop.b.none", nb == 0 ? 1 : 0);
     for (int i = 0; i < 6; ++i) {
         const std::string p = "shop.b." + std::to_string(i) + ".";
         if (i >= nb) {
