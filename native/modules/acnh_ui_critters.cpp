@@ -17,6 +17,9 @@
 //   ui/crit/ring?w&h&c        an open capsule (the current month)
 //   ui/crit/hours?m&w&h       the 0 - 24 bar; bit n of m (hex) = active from n to n + 1
 //   ui/crit/now?w&h           the marker of the current time
+//   ui/crit/wpic/<k>/<uid>?w&h&water  v5: the critter's flat sand shape on its water (0 river, 1 pond,
+//                             2 sea, 3 land), the light above and a wave line below
+//   ui/crit/oval?w&h          v5: a shadow's size, one flat ellipse
 #include "acnh_catalog.h"
 #include "acnh_draw.h"
 #include "acnh_shape.h"
@@ -211,6 +214,43 @@ bool BuildCritterArt(Art& art, const ArtKey& key, const std::string& piece, Imag
         for (int y = 0; y < h; ++y)
             for (int x = 0; x < w; ++x)
                 out.At(x, y)[3] = static_cast<uint8_t>(out.At(x, y)[3] * (255 - in.At(x, y)[3]) / 255);
+        return true;
+    }
+    if (piece == "wpic") {
+        static constexpr Rgba Water[] = {{207, 227, 240, 255}, {213, 231, 198, 255}, {201, 210, 236, 255},
+                                         {226, 235, 207, 255}};
+        const int wt = std::clamp(key.Int("water", 0), 0, 3);
+        const Rgba c = Water[wt];
+        const auto dim = [&](double f) {
+            return Rgba{static_cast<uint8_t>(c.r * f), static_cast<uint8_t>(c.g * f), static_cast<uint8_t>(c.b * f), 255};
+        };
+        out = Image(w, h);
+        const double line = h * 0.52;
+        draw::FillRoundRect(out, 0, 0, w, h, 14, dim(0.86));
+        Image top(w, h);
+        draw::FillRoundRect(top, 0, 0, w, h, 14, c);
+        for (int y = 0; y < h; ++y) // the light above the wave line
+            for (int x = 0; x < w; ++x) {
+                const double wave = line + 2.5 * std::sin(x / 9.0);
+                if (y < wave)
+                    std::copy(top.At(x, y), top.At(x, y) + 4, out.At(x, y));
+                else if (y < wave + 2 && out.At(x, y)[3]) { // the wave line
+                    const Rgba d = dim(0.72);
+                    out.At(x, y)[0] = d.r, out.At(x, y)[1] = d.g, out.At(x, y)[2] = d.b;
+                }
+            }
+        Image sil;
+        const int sw = std::max(8, w - 20), sh = std::max(8, h - 12);
+        if (Pic(art, num(3), num(4), sw, sh, 512, sil)) {
+            Shade(sil, theme::Mode() ? Rgba{190, 182, 160, 255} : Rgba{214, 200, 162, 255});
+            draw::PasteC(out, sil, w / 2.0, h / 2.0);
+        }
+        return true;
+    }
+    if (piece == "oval") {
+        out = Image(w, h);
+        shape::Shape(out, 1, theme::Mode() ? shape::C(207, 211, 242) : shape::C(95, 107, 120),
+                     [&](double x, double y) { return shape::Ellipse(x, y, w / 2.0, h / 2.0, w / 2.0, h / 2.0); });
         return true;
     }
     if (piece == "now") {

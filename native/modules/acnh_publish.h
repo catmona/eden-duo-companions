@@ -154,6 +154,8 @@ private:
     static bool CanCraft(const Catalog::Recipe& r, std::unordered_map<uint16_t, int>& have_p,
                          std::unordered_map<uint16_t, int>& have_s, bool storage);
     void BuildCritters(const live::LiveSnapshot& s);
+    /// the v5 Critterpedia's values (acnh_publish_v5pages.cpp): `todo` = rows of Critters(k) not caught, book order
+    void CritV5(const live::LiveSnapshot& s, int k, const std::vector<int>& todo);
     void BuildDiy(const live::LiveSnapshot& s);
     void BuildToday(const live::LiveSnapshot& s);
     void TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,

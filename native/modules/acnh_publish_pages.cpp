@@ -714,6 +714,11 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
                  info.flowers[i] ? std::string{Key} + "icon/item/" + std::to_string(info.flowers[i]) + "?s=58"
                                  : std::string{});
     }
+    std::vector<int> todo;
+    for (const int i : book)
+        if (!caught.contains(all[i].item))
+            todo.push_back(i);
+    CritV5(s, k, todo);
 }
 
 // ---- DIY page --------------------------------------------------------------------------------
