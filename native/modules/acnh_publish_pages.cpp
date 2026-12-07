@@ -1030,6 +1030,94 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         o_diy.I("diy.sel.pockets.txt.w", widths.Measure(pk));
         o_diy.I("diy.sel.storage.txt.w", widths.Measure(st));
     }
+    // v5 page (context/mocks/p3/diy.png): chips with their counts in the open category, the
+    // subtitle, the recipe card and its material lines in words
+    const bool de = lang == static_cast<int>(Lang::EUde);
+    const auto num = [](int64_t v) { return std::to_string(v); };
+    for (int f = 0; f < 3; ++f) {
+        const int64_t n = std::count_if(known.begin(), known.end(), [&](int i) {
+            const auto& r = recipes[i];
+            return in_cat(cdef, r) && (f != 1 || can(r, true)) && (f != 2 || bit(s.recipe_fav, r.uid));
+        });
+        static const char* const lab[] = {"3101", "0902", "0903"};
+        static const char* const fb[] = {"All", "Craftable", "Favorites"};
+        o_diy.T("diy.v5.c" + num(f), Msg("String/STR_CategoryName", lab[f], fb[f]) + " " + num(n));
+    }
+    o_diy.T("diy.v5.sec", Msg("String/STR_CategoryName", diy_filter == 1   ? "0902"
+                                                         : diy_filter == 2 ? "0903"
+                                                                           : "3101",
+                              diy_filter == 1 ? "Craftable" : diy_filter == 2 ? "Favorites" : "All"));
+    o_diy.T("diy.v5.sub", de ? num(cat_known) + " von " + num(cat_total) + " Rezepten bekannt"
+                             : num(cat_known) + " of " + num(cat_total) + " recipes known");
+    int64_t mats = 0;
+    if (diy_shown >= 0) {
+        const auto& r = recipes[diy_shown];
+        std::string card = std::string{Key} + "ui/diy/card/" + std::to_string(r.uid) + "?w=198";
+        if (bit(s.recipe_fav, r.uid))
+            card += "&fav=1";
+        if (bit(s.recipe_made, r.uid))
+            card += "&made=1";
+        if (can(r, true))
+            card += "&can=1";
+        if (have_p.contains(r.item))
+            card += "&pocket=1";
+        else if (have_s.contains(r.item))
+            card += "&stor=1";
+        if (bit(s.recipe_new, r.uid))
+            card += "&new=1&l=" + std::to_string(lang);
+        o_diy.T("diy.v5.big", card);
+        // the category's own name (the first app category with the recipe's icon)
+        const int c = cat_of(r);
+        std::string cn;
+        for (const auto& d : DiyCats)
+            if ((d.rule == DiyRule::Ui || d.rule == DiyRule::Cooking || d.rule == DiyRule::Other) &&
+                d.icon == c) {
+                cn = Msg("String/STR_CategoryName", d.label);
+                break;
+            }
+        o_diy.T("diy.v5.cat", cn);
+        // how many can be made from pockets (+ storage when the game counts it)
+        int64_t most = r.materials.empty() ? 0 : INT64_MAX;
+        for (const auto& [m, need] : r.materials) {
+            const int64_t have = (have_p.contains(m) ? have_p[m] : 0) +
+                                 (storage && have_s.contains(m) ? have_s[m] : 0);
+            most = std::min<int64_t>(most, need > 0 ? have / need : 0);
+        }
+        o_diy.T("diy.v5.make", most > 0 ? (de ? "Du kannst " + num(most) + " machen"
+                                              : "You can make " + num(most) + " now")
+                                        : (de ? "Gerade nicht genug Material" : "Not enough to make it now"));
+        o_diy.T("diy.v5.from", storage ? (de ? "aus Taschen und Lager" : "from your pockets and storage")
+                                       : (de ? "aus den Taschen" : "from your pockets"));
+        mats = static_cast<int64_t>(std::min<size_t>(r.materials.size(), 6));
+        for (int j = 0; j < mats; ++j) {
+            const auto [m, need] = r.materials[j];
+            const std::string p = "diy.v5.m" + num(j) + ".";
+            o_diy.I(p + "on", mats > 4 ? 2 : 1);
+            o_diy.T(p + "icon", std::string{Key} + "icon/item/" + num(m) + (mats > 4 ? "?s=40" : "?s=48"));
+            o_diy.T(p + "line", GameCase(s, "LayoutMsg/MenuRecipe", "0201", cat->ItemName(l, m)) +
+                                    (de ? " · braucht " : " · needs ") + num(need));
+            const int64_t hp = have_p.contains(m) ? have_p[m] : 0;
+            const int64_t hs = have_s.contains(m) ? have_s[m] : 0;
+            o_diy.T(p + "have", storage ? num(hp) + (de ? " in den Taschen · " : " in pockets · ") + num(hs) +
+                                              (de ? " im Lager" : " in storage")
+                                        : num(hp) + (de ? " in den Taschen" : " in pockets"));
+        }
+    } else {
+        for (const char* k : {"diy.v5.big", "diy.v5.cat", "diy.v5.make", "diy.v5.from"})
+            o_diy.T(k, "");
+    }
+    for (int j = static_cast<int>(mats); j < 6; ++j) {
+        const std::string p = "diy.v5.m" + num(j) + ".";
+        o_diy.I(p + "on", 0);
+        o_diy.T(p + "icon", "");
+        o_diy.T(p + "line", "");
+        o_diy.T(p + "have", "");
+    }
+    o_diy.I("diy.v5.mn", mats);
+    o_diy.I("diy.v5.on", diy_shown >= 0);
+    // rows 88 apart up to four materials (the marks key under them up to two), 64 apart beyond
+    o_diy.I("diy.v5.dense", mats > 4);
+    o_diy.I("diy.v5.keyon", diy_shown >= 0 && mats <= 2);
 }
 
 

@@ -1349,6 +1349,32 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             return uid >= 0 && uid < 0x10000 &&
                    RecipeCard(art, key, static_cast<uint16_t>(uid), out);
         }
+        if (n == "mark") { // v5 DIY key: one of the card's own marks on a small card-face tile
+            const double d = key.Num("s", 48);
+            const std::string k = key.Str("k", "made");
+            out = Card(art, d, d, C("e9dcb2"), d * 0.22);
+            Image mk;
+            if (k == "can") {
+                mk = draw::Resize(draw::MaskTint(art.Tex("LRecipeBtn", "WorkBenchCardNewBase^s"),
+                                                 C("ffa100f0")),
+                                  R(d * 0.86), R(d * 0.86));
+                draw::PasteC(mk, draw::Fit(draw::MaskTint(art.Tex("LRecipeBtn", "IconCatCanMake_64^s"),
+                                                          C("281f0b")),
+                                           d * 0.48, d * 0.48),
+                             mk.w / 2.0, mk.h / 2.0);
+            } else {
+                const char* t = k == "pocket"   ? "WorkBenchPocketMark^t"
+                                : k == "stor"   ? "WorkBenchCardStorage^t"
+                                : k == "custom" ? "WorkBenchCardRemakeMark^t"
+                                                : "WorkBenchCardCheckMark^t";
+                mk = draw::Fit(draw::Tint(art.Tex("LRecipeBtn", t), C("bdbdbd00"), C("252525ff")),
+                               d * 0.8, d * 0.8);
+            }
+            if (mk.Empty())
+                return false;
+            draw::PasteC(out, mk, out.w / 2.0, out.h / 2.0);
+            return true;
+        }
         if (n == "canmake") { // N_CanMake_00: WorkBenchCardNewBase^s #ffa100 + IconCatCanMake_64^s
                               // / ...Both^s #281f0b
             const double d = key.Num("d", 96);
