@@ -1371,7 +1371,7 @@ bool Publisher::Action(const char* action, int64_t a) {
     if (n == "shop_close") { // the moment's Island button: closed until the player leaves the shop
         shop_dismissed = true;
         o_shop.key = ~uint64_t{0};
-        return true;
+        return Action("ui_open", 25); // and Home, as every page's Island button (v5.home)
     }
     if (n == "bag_sel") { // r9 (owner): an item tap selects it; -1 (a tap on anything else) = none
         bag_sel = v < 0 ? -1 : v;
