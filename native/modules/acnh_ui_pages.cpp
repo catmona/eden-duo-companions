@@ -980,17 +980,26 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         }
         draw::Composite(out, face, M, M + dy);
         Image tile;
-        if (key.Int("app", 5) >= 0 && BuildAppButton(art, key.Int("app", 5), tile) && !tile.Empty())
+        // tile=w (FIX-island-button): the design's NookPhone app tile (r3-pilot.py app_tile): the fffbe9 squircle
+        // with the map-and-pin icon at 74 %, not the green phone button
+        const Image map_icon = key.Int("tile", 0) ? art.Tex("LMenuDeviceBtn", "DeviceIconMap^x") : Image{};
+        if (!map_icon.Empty()) {
+            Image sq = Card(art, 42, 42, C("fffbe9"), 13);
+            draw::PasteC(sq, draw::Fit(draw::CropAlpha(map_icon), 31, 31), 21, 21);
+            draw::Composite(out, sq, M + 10, M + dy + (fh - 42) / 2);
+        } else if (key.Int("app", 5) >= 0 && BuildAppButton(art, key.Int("app", 5), tile) && !tile.Empty())
             draw::Composite(out, draw::Resize(tile, 42, 42), M + 10, M + dy + (fh - 42) / 2);
         if (key.Int("chev", 1)) {
             const Rgba ink = C("fffbe9");
-            // the mock's chevron box: 14 x 26 at x + w - 24 (its own room, 10 px in from the face's right edge)
+            // the mock's chevron box: 14 x 26 at x + w - 24 (its own room, 10 px in from the face's right edge);
+            // chx=<px from the button's left> centres it after the word instead (FIX-island-button: 8 px after it)
             const Image ch = ui::Chevron(art, ink, 26, true);
             const Image sh = ui::Chevron(art, draw::WithAlpha(shade(theme::Fill(light), 0.45), 150), 26, true);
-            const double cx = M + w - 24 + 7, cy = M + dy + fh / 2.0;
+            const double cx = M + std::clamp(key.Num("chx", w - 24 + 7), 20.0, w - 10.0), cy = M + dy + fh / 2.0;
             draw::PasteC(out, sh, cx, cy + 2);
-            draw::PasteC(out, ch, cx - 1, cy);
-            draw::PasteC(out, ch, cx + 1, cy); // drawn twice 2 px apart: the mock's thickened chevron
+            // drawn five times 1 px apart: the mock's bold chevron (bold_chevron: the stroke thickened, in the word's ink)
+            for (int k = -2; k <= 2; ++k)
+                draw::PasteC(out, ch, cx + k, cy);
         }
         return true;
     }

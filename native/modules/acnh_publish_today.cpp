@@ -295,7 +295,27 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                 // else "3 / 5"; bar = which of the 4 bar widgets draws (x2 tab: shorter; done: 9a8a5a)
                 o_today.T(p + "cnt", goal >= 100 ? std::to_string(int64_t(prog) * 100 / goal) + " %"
                                                  : std::to_string(prog) + " / " + std::to_string(goal));
-                o_today.I(p + "bar", ((bonus || five) ? 2 : 0) + (prog >= goal ? 1 : 0));
+                // FIX-home 2 (titles in full, never shrunk): a title wider than its room up to the miles (26 px =
+                // 0.4 x the scale-10 width; the ticket and gaps 38, the label's 244 cap) runs on to a second line in
+                // place of the bar (bar + 4); words split greedily, line 1 up to the miles
+                const double room1 = std::min(244.0, 316.0 - widths.Measure(Num(reward)) * 0.4 - 38.0);
+                const bool two_lines = widths.Measure(title) * 0.4 > room1;
+                if (two_lines) {
+                    std::string l1, rest;
+                    for (size_t a = 0; a < title.size();) {
+                        const size_t b = std::min(title.find(' ', a), title.size());
+                        const std::string word = title.substr(a, b - a);
+                        const std::string next = l1.empty() ? word : l1 + " " + word;
+                        if (rest.empty() && (l1.empty() || widths.Measure(next) * 0.4 <= room1))
+                            l1 = next;
+                        else
+                            rest += (rest.empty() ? "" : " ") + word;
+                        a = b + 1;
+                    }
+                    o_today.T(p + "l1", l1);
+                    o_today.T(p + "l2", rest);
+                }
+                o_today.I(p + "bar", ((bonus || five) ? 2 : 0) + (prog >= goal ? 1 : 0) + (two_lines ? 4 : 0));
                 // checklist judge fix 3: the count pill sizes from its text (text_scale 4 = 0.4 x
                 // the scale-10 width) with 16 px each side, never under the T9d 110 nor past the
                 // 220 card's 10 px rims ("5000/5000")
