@@ -272,6 +272,13 @@ private:
     /// (snapshot case_table; Dutch "ij" -> "IJ"), else unchanged.
     std::string GameCase(const live::LiveSnapshot& s, std::string_view path, std::string_view label,
                          std::string text);
+    /// THE display name of an item (every page's title, row and list name): the game's name
+    /// (PocketItemName: a recipe card or a wrapped item as the pockets name it; the plural form
+    /// for a stack) as its item-name balloon writes it, LayoutMsg/MainScreen 0101 "{50:3}{item}"
+    /// (GameCase: "sea bass" -> "Sea bass"). Before the case table is read the first ASCII
+    /// letter is raised, so no page shows a lower-case name. Mid-sentence names ("3 Nook Miles
+    /// Tickets", the grammar messages) keep the raw Catalog::ItemName.
+    std::string ItemTitle(const live::LiveSnapshot& s, uint16_t id, uint32_t contents = 0, bool plural = false);
 
     const Services services;
     TextWidth widths;

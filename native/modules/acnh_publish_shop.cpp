@@ -198,7 +198,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         const Group& g = groups[static_cast<size_t>(i)];
         o_shop.I(p + "on", 1);
         o_shop.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(g.id) + "?s=96&trim=1");
-        const std::string nm = GameCase(s, "LayoutMsg/MainScreen", "0101", cat->PocketItemName(l, g.id, g.free, false));
+        const std::string nm = ItemTitle(s, g.id, g.free, false);
         o_shop.T(p + "name", nm);
         // "x2" follows the name: its drawn width at the 26 px size + 10, capped to the slot. The design hides the count
         // of 1; an unmeasured name (width 0) leaves it out too, so it is never drawn over the name at the line start

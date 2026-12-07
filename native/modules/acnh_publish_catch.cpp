@@ -117,7 +117,7 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
     const auto& c = cat->Critters(k)[idx];
     const bool de = lang == static_cast<int>(Lang::EUde);
     const Lang l = static_cast<Lang>(std::max(lang, 0));
-    std::string nm = GameCase(s, "LayoutMsg/Parts/PARTS_NameWindow", "001", cat->ItemName(l, c.item));
+    std::string nm = ItemTitle(s, c.item);
     if (!nm.empty() && nm[0] >= 'a' && nm[0] <= 'z')
         nm[0] = static_cast<char>(nm[0] - 'a' + 'A');
     o_catch.T("catch.kind", std::string{Key} + "ui/crit/cat/" + std::to_string(k) + "?s=34");

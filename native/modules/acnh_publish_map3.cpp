@@ -170,7 +170,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     o.I("mm.ok", ok ? 1 : 0);
     const bool de = lang == static_cast<int>(Lang::EUde);
     const Lang l = static_cast<Lang>(std::max(lang, 0));
-    const auto name = [&](uint16_t id) { return Cap(cat->ItemName(l, id)); };
+    const auto name = [&](uint16_t id) { return ItemTitle(s, id); };
     std::unordered_set<uint16_t> donated(s.donated.begin(), s.donated.end());
     const auto wing_of = [&](uint16_t id) {
         for (int k = 0; k < 5; ++k)
@@ -432,7 +432,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
                            : "");
         std::string names;
         for (size_t i = 0; i < rows.size() && i < 3; ++i)
-            names += (i ? ", " : "") + Cap(cat->ItemName(l, rows[i].item));
+            names += (i ? ", " : "") + ItemTitle(s, rows[i].item);
         if (rows.size() > 3)
             names += de ? " ..." : ", ...";
         o.T(p + "names", names);

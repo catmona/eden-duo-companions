@@ -145,7 +145,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         return std::string{Key} + "icon/item/" + std::to_string(it) + "?s=" + std::to_string(px) + "&trim=1";
     };
     const auto name_of = [&](uint16_t it, uint32_t free) {
-        return GameCase(s, "LayoutMsg/MainScreen", "0101", cat->PocketItemName(l, it, free, false));
+        return ItemTitle(s, it, free, false);
     };
     const auto find_label = [&](std::string_view lab) -> uint16_t {
         for (const auto& it : cat->Items())
@@ -240,7 +240,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         const uint16_t kabu = 2632; // field::Turnips: a bunch of 10
         look_icon = icon(kabu, 190);
         kind = std::string{"Stalk market"} + kDot + "bunches of 10";
-        name = GameCase(s, "LayoutMsg/MainScreen", "0101", cat->ItemName(l, kabu, false));
+        name = ItemTitle(s, kabu);
         // the game names the bunch ("10 turnips"); the design's title is the kind: drop the count, capitalise
         {
             size_t i = 0;
@@ -355,14 +355,21 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             });
         if (lk) {
             look_icon = icon(lk->id, 190);
+            const CritterInfo ci = FindCritterInfo(*cat, ck, lk->id);
             if (id == 3) { // the design's water behind the fish (the game has no habitat texture: the catch card's water)
-                const std::string pl = FindCritterInfo(*cat, 1, lk->id).place[0];
+                const std::string pl = ci.place[0];
                 const int wt = pl.find("Pond") != std::string::npos                                        ? 1
                                : pl.find("Sea") != std::string::npos || pl.find("Pier") != std::string::npos ? 2
                                                                                                         : 0;
                 look_bg = std::string{Key} + "ui/crit/wpic/1/0?w=260&h=260&bare=1&water=" + std::to_string(wt);
             }
-            kind = std::string{id == 3 ? "Fish" : "Bug"} + kDot + "in your pockets";
+            // the kicker "<kind> · <place>" (FIX-shops-r6 3, the design's "Fish · river"): the place from the
+            // critter's status table (acnh_critters.cpp places), mid-line so English starts lower case
+            const bool de = l == Lang::EUde;
+            std::string place = ci.place[de ? 1 : 0];
+            if (!de && !place.empty() && place[0] >= 'A' && place[0] <= 'Z')
+                place[0] = static_cast<char>(place[0] - 'A' + 'a');
+            kind = std::string{id == 3 ? (de ? "Fisch" : "Fish") : (de ? "Insekt" : "Bug")} + (place.empty() ? "" : kDot + place);
             kicon = std::string{Key} + (id == 3 ? "icon/menu/Fishingrod?s=34" : "icon/menu/Net?s=34");
             name = name_of(lk->id, lk->free);
             if (s.donated_ok) {
@@ -508,8 +515,10 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.I("s2.look.nr", nr.empty() ? 0 : 1);
     o_s2.T("s2.look.nrt", nr.empty() ? "" : nrt);
     o_s2.T("s2.look.nrs", nr);
-    // the band moves down under the not-read line while it shows (the page's header rows: BAND 108, BAND_NR 136)
-    o_s2.I("s2.band.dy", nr.empty() ? 0 : 28);
+    // the not-read pair: two lines (title slot, note row) where no band shows; with a band the band keeps its
+    // fixed row (header() BAND) and the note alone takes the title slot in one line (FIX-shops-r6 4, Saharah)
+    o_s2.I("s2.look.nr2", !nr.empty() && band < 0 ? 1 : 0);
+    o_s2.I("s2.look.nr1", !nr.empty() && band >= 0 ? 1 : 0);
     o_s2.T("s2.nrt", "Not read yet"); // the not-read look's words in a tile's absent value
     for (int k = 0; k < 3; ++k)
         o_s2.I("s2.band.k" + std::to_string(k), band == k ? 1 : 0);

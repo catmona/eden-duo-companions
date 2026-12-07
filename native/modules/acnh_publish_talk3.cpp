@@ -192,7 +192,7 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
             continue;
         const auto* r = set[k];
         craft += CanCraft(*r, have_p, have_s, storage) ? 1 : 0;
-        o.T("txt." + p + "name", cat->ItemName(l, r->item));
+        o.T("txt." + p + "name", ItemTitle(s, r->item));
         int mx = 24 + 18 + static_cast<int>(k % 2) * (cw + 24) + 92;
         for (size_t j = 0; j < 3; ++j) {
             const std::string q = p + "m" + std::to_string(j) + ".";

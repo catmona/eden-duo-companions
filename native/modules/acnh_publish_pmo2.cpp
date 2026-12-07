@@ -205,7 +205,7 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
         const Row& r = rows[static_cast<size_t>(j)];
         const auto fr = free_of.find(r.id);
         const std::string nm =
-            GameCase(s, "LayoutMsg/MainScreen", "0101", cat->PocketItemName(l, r.id, fr == free_of.end() ? 0 : fr->second, false));
+            ItemTitle(s, r.id, fr == free_of.end() ? 0 : fr->second, false);
         o_sold.I(p + "on", 1);
         o_sold.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(r.id) + "?s=96&trim=1");
         o_sold.T(p + "name", nm);

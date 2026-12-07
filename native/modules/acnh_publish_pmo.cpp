@@ -167,8 +167,7 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         o_pmo.I("pmo.kicon.on", 1);
         o_pmo.I("pmo.kicon.off", 0);
         o_pmo.T("txt.pmo.kind", kind);
-        o_pmo.T("txt.pmo.name", GameCase(s, "LayoutMsg/MainScreen", "0101",
-                                         cat->PocketItemName(l, it.id, it.free, false)));
+        o_pmo.T("txt.pmo.name", ItemTitle(s, it.id, it.free, false));
         // the status pill: a museum piece (critters, fossils, art) donated or not once the museum is read; any other
         // item, or the museum unread, a plain tinted pill that says so (FIX-pmo-bag 4)
         const bool museum = k >= 0 || kl == "Fossil" || kl == "Picture" || kl == "Sculpture";
@@ -243,8 +242,7 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         const Group& g = groups[static_cast<size_t>(j)];
         o_pmo.I(p + "on", 1);
         o_pmo.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(g.id) + "?s=96&trim=1");
-        o_pmo.T("txt." + p + "name", GameCase(s, "LayoutMsg/MainScreen", "0101",
-                                              cat->PocketItemName(l, g.id, g.free, g.n > 1)));
+        o_pmo.T("txt." + p + "name", ItemTitle(s, g.id, g.free, g.n > 1));
         o_pmo.T("txt." + p + "v", Num(g.v));
     }
 }

@@ -240,8 +240,7 @@ void Publisher::BuildBag(const live::LiveSnapshot& s) {
         // the pocket balloon: LayoutMsg/MainScreen 0101 ("{50:3}{item}": "Golden shovel"); a stack
         // shows the plural form (LIVE: 50 x iron fence = "Iron fencing"; LEAD: the tag's count
         // rule)
-        const std::string nm = count > 0 ? cat->PocketItemName(l, it.id, it.free, count > 1) : "";
-        names[i] = count > 0 ? GameCase(s, "LayoutMsg/MainScreen", "0101", nm) : "";
+        names[i] = count > 0 ? ItemTitle(s, it.id, it.free, count > 1) : "";
         o_bag.T(p + "name", names[i]);
         o_bag.T(p + "num", count >= 2
                                ? std::string{Key} + "num/outline/" + std::to_string(count) + "?h=33"
@@ -696,7 +695,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
         info = FindCritterInfo(*cat, k, c.item);
         // LEAD = the name window part's rule (Parts/PARTS_NameWindow 001 "{50:3}{item}"); live English
         // shows "Common butterfly", "Flea"
-        name = GameCase(s, "LayoutMsg/Parts/PARTS_NameWindow", "001", cat->ItemName(l, c.item));
+        name = ItemTitle(s, c.item);
         pic = std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" + std::to_string(c.uid) +
               "?w=148&h=148&icon=176" + (caught.contains(c.item) ? "" : "&shade=2");
         if (const auto* it = cat->FindItem(c.item); it && it->price > 0)
@@ -1002,7 +1001,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         o_diy.T("diy.sel.icon", std::string{Key} + "icon/itemart/" + std::to_string(r.item) +
                                     "?s=150");
         o_diy.T("diy.sel.name",
-                GameCase(s, "LayoutMsg/MenuRecipe", "0201", cat->ItemName(l, r.item)));
+                ItemTitle(s, r.item));
         for (int j = n; j < 6; ++j) {
             const std::string p = "diy.sel.m" + std::to_string(j) + ".";
             o_diy.T(p + "icon", "");
@@ -1017,7 +1016,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             o_diy.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(m) +
                                 (n <= 3 ? "?s=70" : "?s=56"));
             // 0201, not the app's own 1201: capitalised like the panel's title
-            o_diy.T(p + "name", GameCase(s, "LayoutMsg/MenuRecipe", "0201", cat->ItemName(l, m)));
+            o_diy.T(p + "name", ItemTitle(s, m));
             o_diy.I(p + "have", have_p.contains(m) ? have_p[m] : 0);
             o_diy.I(p + "need", need);
             o_diy.I(p + "stor", storage && have_s.contains(m) ? have_s[m] : 0);
@@ -1103,7 +1102,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             const std::string p = "diy.v5.m" + num(j) + ".";
             o_diy.I(p + "on", mats > 4 ? 2 : 1);
             o_diy.T(p + "icon", std::string{Key} + "icon/item/" + num(m) + (mats > 4 ? "?s=40" : "?s=48"));
-            o_diy.T(p + "line", GameCase(s, "LayoutMsg/MenuRecipe", "0201", cat->ItemName(l, m)) +
+            o_diy.T(p + "line", ItemTitle(s, m) +
                                     (de ? " · braucht " : " · needs ") + num(need));
             const int64_t hp = have_p.contains(m) ? have_p[m] : 0;
             const int64_t hs = have_s.contains(m) ? have_s[m] : 0;
@@ -1147,8 +1146,7 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     if (on) {
         const live::Item& it = s.pockets[bag_sel];
         o_bag.T("pk.v.pic", std::string{Key} + "icon/item/" + std::to_string(it.id) + "?s=190&trim=1");
-        o_bag.T("pk.v.name", GameCase(s, "LayoutMsg/MainScreen", "0101",
-                                      cat.PocketItemName(l, it.id, it.free, false)));
+        o_bag.T("pk.v.name", ItemTitle(s, it.id, it.free, false));
         // the kind line: a critter's book (bug, fish, sea creature), else nothing
         int kind = -1;
         for (int k = 0; k < 3 && kind < 0; ++k)
@@ -1215,11 +1213,7 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     const int n = std::min<int>(6, static_cast<int>(top.size()));
     for (int j = 0; j < n; ++j) {
         const std::string p = "pk.st." + std::to_string(j) + ".";
-        // sentence case (FIX-pockets 2): the game's name with its first letter capitalised
-        std::string t = cat.PocketItemName(l, top[j].second, false, top[j].first > 1);
-        if (!t.empty() && t[0] >= 'a' && t[0] <= 'z')
-            t[0] = static_cast<char>(t[0] - 'a' + 'A');
-        o_bag.T(p + "t", t);
+        o_bag.T(p + "t", ItemTitle(s, top[j].second, 0, top[j].first > 1));
         o_bag.T(p + "v", Num(top[j].first));
         o_bag.T(p + "pic", std::string{Key} + "icon/item/" + std::to_string(top[j].second) + "?s=40&trim=1");
     }

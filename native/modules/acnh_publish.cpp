@@ -423,6 +423,17 @@ std::string Publisher::GameCase(const live::LiveSnapshot& s, std::string_view pa
     return out + rest;
 }
 
+std::string Publisher::ItemTitle(const live::LiveSnapshot& s, uint16_t id, uint32_t contents, bool plural) {
+    if (!services.catalog)
+        return {};
+    const Lang l = static_cast<Lang>(std::max(lang, 0));
+    std::string t = GameCase(s, "LayoutMsg/MainScreen", "0101",
+                             services.catalog->PocketItemName(l, id, contents, plural));
+    if (!s.case_table && !t.empty() && t[0] >= 'a' && t[0] <= 'z')
+        t[0] = static_cast<char>(t[0] - 'a' + 'A');
+    return t;
+}
+
 int Publisher::FlagUid(std::string_view table, std::string_view name) {
     if (!services.catalog)
         return -1;

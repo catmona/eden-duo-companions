@@ -126,7 +126,7 @@ void Publisher::BuildCollection(const live::LiveSnapshot& s) {
     if (t[0].empty())
         t = {a.title, "", a.artist};
     const auto& hint = a.hint[std::clamp<int>(lang, 0, 13)];
-    o_art.T("art.name", GameCase(s, "LayoutMsg/MenuRecipe", "0201", services.catalog->ItemName(static_cast<Lang>(lang), a.id)));
+    o_art.T("art.name", ItemTitle(s, a.id));
     o_art.T("art.title", t[0]);
     o_art.T("art.title2", t[1]);
     o_art.T("art.artist", t[2]);
@@ -166,7 +166,7 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
     const bool de = lang == static_cast<int>(Lang::EUde);
     const auto num = [](int64_t v) { return std::to_string(v); };
     const auto name = [&](uint16_t id) {
-        return GameCase(s, "LayoutMsg/MenuRecipe", "0201", services.catalog->ItemName(static_cast<Lang>(lang), id));
+        return ItemTitle(s, id);
     };
     const auto join = [](const std::vector<std::string>& v) {
         std::string o;

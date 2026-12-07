@@ -84,7 +84,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         return std::string{Key} + "icon/item/" + std::to_string(id) + "?s=" + std::to_string(px) + "&trim=1";
     };
     const auto name_of = [&](uint16_t id, uint32_t free = 0) {
-        return GameCase(s, "LayoutMsg/MainScreen", "0101", cat->PocketItemName(l, id, free, false));
+        return ItemTitle(s, id, free, false);
     };
     const auto w30 = [&](const std::string& t) { return static_cast<int>(widths.Measure(t)) * 5 / 10; };
     const auto w44 = [&](const std::string& t) { return static_cast<int>(widths.Measure(t)) * 7 / 10; };

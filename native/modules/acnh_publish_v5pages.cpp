@@ -159,7 +159,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         return it && it->price > 0 ? Num(it->price / 4) : std::string{};
     };
     const auto name = [&](int i) {
-        return GameCase(s, "LayoutMsg/Parts/PARTS_NameWindow", "001", cat->ItemName(l, all[i].item));
+        return ItemTitle(s, all[i].item);
     };
     const auto months = [&](int i) {
         int m = 0;

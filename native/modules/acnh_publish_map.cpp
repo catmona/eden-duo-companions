@@ -962,12 +962,7 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     o.I("fw.n", static_cast<int64_t>(rows.size()));
     o.T("fw.count", ok ? std::to_string(rows.size()) : "");
     const Lang l = static_cast<Lang>(std::max(lang, 0));
-    const auto name = [&](uint16_t item) {
-        std::string nm = cat->ItemName(l, item);
-        if (!nm.empty() && nm[0] >= 'a' && nm[0] <= 'z')
-            nm[0] = static_cast<char>(nm[0] - 'a' + 'A');
-        return nm;
-    };
+    const auto name = [&](uint16_t item) { return ItemTitle(s, item); };
     static const char* const ShEn[] = {"tiny", "small", "medium", "large", "very large", "huge", "long", "fin"};
     static const char* const ShDe[] = {"winzig", "klein", "mittel", "groß", "sehr groß", "riesig", "lang", "Flosse"};
     const size_t shown = rows.size() > static_cast<size_t>(rows_max) ? static_cast<size_t>(rows_max) : rows.size();
@@ -1090,12 +1085,7 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
         std::stable_sort(later.begin(), later.end(), dear);
     }
     const Lang l = static_cast<Lang>(std::max(lang, 0));
-    const auto name = [&](uint16_t item) {
-        std::string nm = cat->ItemName(l, item);
-        if (!nm.empty() && nm[0] >= 'a' && nm[0] <= 'z')
-            nm[0] = static_cast<char>(nm[0] - 'a' + 'A');
-        return nm;
-    };
+    const auto name = [&](uint16_t item) { return ItemTitle(s, item); };
     const auto hour = [&](int h) {
         const int h12 = h % 12 == 0 ? 12 : h % 12;
         return de ? std::to_string(h) + " Uhr" : std::to_string(h12) + (h < 12 ? " AM" : " PM");

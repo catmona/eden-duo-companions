@@ -121,7 +121,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     // the piece
     const Catalog::Item* item = cat->FindItem(id);
     o_ward.T("ward.pic", "module:acnh/icon/itemart/" + std::to_string(id) + "?s=252");
-    o_ward.T("txt.ward.name", cat->ItemName(lg, id));
+    o_ward.T("txt.ward.name", ItemTitle(s, id));
     std::string kind;
     if (item && item->label.size() > 0) {
         // the ItemKind label the item's row names (Kind_Tops, Kind_OnePiece, ...), as the game's wardrobe tabs group them

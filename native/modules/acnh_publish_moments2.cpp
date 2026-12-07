@@ -109,7 +109,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         return t;
     };
     const auto name_of = [&](uint16_t id, uint32_t free = 0) {
-        return GameCase(s, "LayoutMsg/MainScreen", "0101", cat->PocketItemName(l, id, free, false));
+        return ItemTitle(s, id, free, false);
     };
     const auto w26 = [&](const std::string& t) { return DrawnW(widths, t, 26); }; // the type table scale
     const auto w34 = [&](const std::string& t) { return DrawnW(widths, t, 34); }; // the type table scale
