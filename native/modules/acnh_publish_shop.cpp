@@ -120,6 +120,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     if (price >= 10000)
         price = 0;
     o_shop.I("shop.turn.on", price > 0 ? 1 : 0);
+    o_shop.I("shop.turn.off", price > 0 ? 0 : 1); // the two-tile layout
     o_shop.T("shop.turn.txt", price > 0 ? Num(price * turnips) : "");
     o_shop.T("shop.turn.sub", price > 0 ? (turnips > 0 ? Num(turnips) + " turnips at " + Num(price)
                                                        : "None with you \xC2\xB7 " + Num(price) + " each")
@@ -138,12 +139,16 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
             o_shop.T(p + "name", "");
             o_shop.T(p + "count", "");
             o_shop.T(p + "txt", "");
+            o_shop.I(p + "cx", 0);
             continue;
         }
         const Group& g = groups[static_cast<size_t>(i)];
         o_shop.I(p + "on", 1);
         o_shop.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(g.id) + "?s=96&trim=1");
-        o_shop.T(p + "name", GameCase(s, "LayoutMsg/MainScreen", "0101", cat->PocketItemName(l, g.id, g.free, false)));
+        const std::string nm = GameCase(s, "LayoutMsg/MainScreen", "0101", cat->PocketItemName(l, g.id, g.free, false));
+        o_shop.T(p + "name", nm);
+        // "x2" follows the name: its width at text_scale 4 (Measure is scale 10) + 10, capped to the slot
+        o_shop.I(p + "cx", std::min<int64_t>(static_cast<int64_t>(widths.Measure(nm)) * 4 / 10 + 10, 230));
         o_shop.T(p + "count", "x" + std::to_string(g.count));
         o_shop.T(p + "txt", Num(g.each * g.count));
     }
@@ -158,7 +163,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         const int k = kind_of(it.id);
         const int64_t each = k >= 0 ? unit(it.id) : 0;
         static const char* const kinds[] = {"Bug", "Fish", "Fruit"};
-        o_shop.T("shop.look.icon", std::string{Key} + "icon/item/" + std::to_string(it.id) + "?s=96&trim=1");
+        o_shop.T("shop.look.icon", std::string{Key} + "icon/item/" + std::to_string(it.id) + "?s=190&trim=1");
         o_shop.T("shop.look.kind", k >= 0 ? std::string{kinds[k]} + " \xC2\xB7 in your pockets" : "In your pockets");
         o_shop.T("shop.look.name", GameCase(s, "LayoutMsg/MainScreen", "0101",
                                             cat->PocketItemName(l, it.id, it.free, false)));
