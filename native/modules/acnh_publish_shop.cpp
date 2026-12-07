@@ -10,8 +10,8 @@
 //   shop.drop                  the drop-off box: 80% of the counter price, paid the next day
 //   shop.turn.on/.txt/.sub     the turnips with you at today's price (Monday to Saturday, a price known)
 //   shop.b.n, shop.b.<i>.*     the six best sellers, grouped per item: on, icon, name, count ("x2"), txt
-//   shop.look.*                the pockets item under the game's cursor: on, icon, kind, name, price
-// Nothing tells which shelf item the player looks at, so the looking-at card shows the pockets cursor item.
+//   shop.look.*                the shelf item card: on 0, kind is the shelf line, the item values absent
+// Nothing tells which shelf item the player looks at: the looking-at card keeps its labels, the item values absent.
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -206,29 +206,15 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         o_shop.T(p + "txt", Num(g.each * g.count));
     }
 
-    // looking at: the pockets item under the game's cursor while the pocket menu is open
-    int look = -1;
-    if (s.bag_cursor >= 0 && s.bag_cursor < slots && !s.pockets[s.bag_cursor].Empty())
-        look = s.bag_cursor;
-    o_shop.I("shop.look.on", look >= 0 ? 1 : 0);
-    if (look >= 0) {
-        const live::Item& it = s.pockets[look];
-        const int k = kind_of(it.id);
-        const int64_t each = k >= 0 ? unit(it.id) : 0;
-        static const char* const kinds[] = {"Bug", "Fish", "Fruit"};
-        o_shop.T("shop.look.icon", std::string{Key} + "icon/item/" + std::to_string(it.id) + "?s=190&trim=1");
-        o_shop.T("shop.look.kind", k >= 0 ? std::string{kinds[k]} + "  \xC2\xB7  in your pockets" : "In your pockets");
-        o_shop.T("shop.look.name", GameCase(s, "LayoutMsg/MainScreen", "0101",
-                                            cat->PocketItemName(l, it.id, it.free, false)));
-        o_shop.T("shop.look.price", each > 0 ? Num(each) : "");
-        o_shop.I("shop.look.sell", each > 0 ? 1 : 0);
-    } else {
-        o_shop.T("shop.look.icon", "");
-        o_shop.T("shop.look.kind", "");
-        o_shop.T("shop.look.name", "Open your pockets in the game");
-        o_shop.T("shop.look.price", "");
-        o_shop.I("shop.look.sell", 0);
-    }
+    // looking at: the Cranny's shelf item. Nothing reads which shelf item the player looks at, so the card keeps its
+    // labels (the shelf line, the price's Bells bag, the wallet) with the item's values absent; it never shows another
+    // item in its place (FIX-shop-stale 1: the pockets cursor item there was wrong)
+    o_shop.I("shop.look.on", 0);
+    o_shop.T("shop.look.icon", "");
+    o_shop.T("shop.look.kind", "On the Cranny's shelf");
+    o_shop.T("shop.look.name", "");
+    o_shop.T("shop.look.price", "");
+    o_shop.I("shop.look.sell", 1);
     o_shop_good = o_shop;
 }
 
