@@ -106,10 +106,9 @@ struct ExtraSnapshot {
     /// per villager slot: did this player talk to them today (their memory of this player:
     /// TalkCountToday and its three places)
     std::array<int, 10> talked = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
-    /// residents whose memory says this player got a recipe or material from them
+    /// residents whose memory says this player got a recipe or material from them today
+    /// (GotRecipeorMaterial, a day flag)
     int recipes = -1;
-    /// DIY recipes this player knows (the bits the DIY page reads)
-    int learned = -1;
     /// Land.EventFlag: the Roost is open, Kapp'n sails, Katrina has moved in, the tailor is built
     enum Place { Roost, Pier, Katrina, Tailor, PlaceCount };
     std::array<int, PlaceCount> place = {-1, -1, -1, -1};

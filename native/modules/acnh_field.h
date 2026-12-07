@@ -41,19 +41,6 @@ private:
     int gone = 0;
 };
 
-/// Done when a number the game only counts up is higher than the lowest one seen on this game day.
-/// -1 = not read: changes nothing. Another save or a new day starts over.
-class Rise {
-public:
-    bool Update(int64_t game_day, uint64_t save, int value);
-
-private:
-    int64_t day = 0;
-    uint64_t of = 0;
-    int low = -1;
-    bool done = false;
-};
-
 /// All flowers have their water: counted on the plants, or it rained since 5 AM.
 constexpr bool Watered(bool read_ok, const Count& c, bool rained) {
     return read_ok && c.flowers > 0 && (rained || c.watered >= c.flowers);

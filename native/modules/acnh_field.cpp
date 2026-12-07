@@ -76,21 +76,4 @@ bool Bottle::Update(int64_t game_day, uint64_t save, bool read_ok, int bottles) 
     return done;
 }
 
-bool Rise::Update(int64_t game_day, uint64_t save, int value) {
-    if (game_day <= 0 || !save)
-        return false;
-    if (game_day != day || save != of) {
-        day = game_day;
-        of = save;
-        low = -1;
-        done = false;
-    }
-    if (value < 0)
-        return done;
-    if (low < 0 || value < low)
-        low = value;
-    done = done || value > low;
-    return done;
-}
-
 } // namespace acnh::field

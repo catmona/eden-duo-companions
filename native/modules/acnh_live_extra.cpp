@@ -274,12 +274,6 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
             }
         }
         out.recipes = all ? got : -1;
-        std::array<uint8_t, 0x100> book{};
-        int known = 0;
-        if (id_ok && g.Read(s.personal_at + P::RecipeCollect, book.data(), book.size()))
-            for (const uint8_t b : book)
-                known += std::popcount(b);
-        out.learned = known ? known : -1;
     }
 
     // ---- special visitors (main.dat through the code's own save handles) ----

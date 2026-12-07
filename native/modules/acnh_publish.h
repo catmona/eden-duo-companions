@@ -333,7 +333,6 @@ private:
     field::Count chk_field;
     uint32_t chk_field_rev = 0;
     field::Bottle chk_gyro;
-    field::Rise chk_recipe, chk_learned;
     void UpdateDaily(const live::LiveSnapshot& s);
     // r9 pop, picture prewarm: from the first sample with the island read (acnh.ready) every
     // page's values are published while ui.page stays 0, so the waiting page (whose hidden copies

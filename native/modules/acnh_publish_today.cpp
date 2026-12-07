@@ -97,8 +97,6 @@ void Publisher::UpdateDaily(const live::LiveSnapshot& s) {
         field::Scan(xs.field.data(), xs.field.size(), true, chk_field);
     }
     const bool gyro = chk_gyro.Update(gd, save, fresh, chk_field.gyroids);
-    // a resident gave something (recipe or material) and the player knows more recipes than before
-    const bool gave = chk_recipe.Update(gd, save, xs.recipes), more = chk_learned.Update(gd, save, xs.learned);
     chk_rows.clear();
     const auto add = [&](const std::string& k, bool on) { chk_rows.emplace_back(k, gd > 0 && on); };
     const auto run = [&](const char* k, int n, bool ok, int done) {
@@ -115,7 +113,10 @@ void Publisher::UpdateDaily(const live::LiveSnapshot& s) {
     run("furn", 2, w.ok_trees, w.trees);
     run("nest", 5, w.ok_nests, w.nests);
     add("bottle", xs.daily[D::BottleGot] > 0);
-    add("diy", gave && more);
+    // a crafting resident gave this player its recipe (or material) today: the game's own flag in
+    // that resident's memory (EventFlagsNpcMemoryParam 60 GotRecipeorMaterial, cleared at the day
+    // roll), never inferred from the recipe count, which bottles and balloons raise too
+    add("diy", xs.recipes > 0);
     add("balloon", xs.daily[D::Balloon] > 0);
     add("gul", PlayerFlag(s, "JohnnyQuestFinishFlag") > 0); // v5 Home's Around the island: Gulliver helped
     add("react", xs.daily[D::React] > 0);
