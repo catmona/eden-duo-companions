@@ -210,6 +210,16 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             }
     if (vis == "fox")
         vis.clear(); // owner: no Redd
+    // v5 bar (map2): every visitor on the island today gets its own line (mock pilot3 BAR: Daisy Mae and
+    // Leif on a Sunday), the read visitor first, then the special-visitor list in its order
+    std::vector<std::string> vis_all;
+    if (!vis.empty())
+        vis_all.push_back(vis);
+    if (xs.visitors_ok)
+        for (const auto& v : xs.visitors)
+            if (v != "ows" && v != "fox" && !(kk > 0 && v == "spn") &&
+                std::find(vis_all.begin(), vis_all.end(), v) == vis_all.end())
+                vis_all.push_back(v);
     // Katrina's fortune guide: she is today's visitor, or the player talks to her (Harv's plaza)
     const std::string kat = NpcLabel("Katrina");
     bool katrina = fortune::Here(kat, vis, talk.phase == TalkSession::Phase::Talk ? talk.who : std::string{});
@@ -261,17 +271,49 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         live.push_back(7);
     if (katrina)
         live.push_back(10);
-    if (!vis.empty() && vis != kat)
-        live.push_back(2);
+    // visitors: sheet 2 per visitor (live_vis[i] names which), weather: sheet 11 (bar only, no card)
+    std::vector<std::string> live_vis(live.size());
+    for (const auto& v : vis_all)
+        if (v != kat) {
+            live.push_back(2);
+            live_vis.push_back(v);
+        }
+    // the weather line (mock pilot3 BAR "Rain from 3 PM"): rain or snow coming later this game day, or
+    // falling now with a clear spell to come (WeatherHours, as the Calendar's plate reads it)
+    int wx_now = -1, wx_to = -1, wx_h = -1;
+    if (cat && s.clock_ok && s.weather_today >= 0) {
+        wx_now = WeatherNow(s);
+        const auto hours = cat->WeatherHours(s.weather_today);
+        const bool snow = SeasonColumn(s, "Snow") >= 1;
+        const auto wet = [](int t) { return t >= 4; };
+        const int end = s.h <= 4 ? 5 : 24;
+        if (wx_now >= 0)
+            for (int h = s.h + 1; h < end && h < static_cast<int>(hours.size()); ++h) {
+                int t = hours[static_cast<size_t>(h)];
+                if (snow && (t == 4 || t == 5))
+                    t += 2;
+                if (wet(t) != wet(wx_now)) {
+                    wx_to = t, wx_h = h;
+                    break;
+                }
+            }
+        if (wx_h >= 0 || wet(wx_now)) {
+            live.push_back(11);
+            live_vis.emplace_back();
+        }
+    }
     // v5 Home's bar (PLAN section 2): the soonest to end first. Each line's end in minutes of the game day
     // (5 AM = 0 h is the day's start, so after midnight is still today): Daisy Mae leaves at noon, the
     // tourney at 6 PM (its host at 8 PM), K.K., the visitor, a birthday and Katrina at the day's end,
     // Celeste at 4 AM, a coming season event at its day's end; the museum and the airport have no end.
     // Ties keep the plan's order: K.K., visitor, Katrina, birthday, tourney, Celeste, season, airport, museum.
     const int now_m = s.clock_ok ? s.h * 60 + s.mi + (s.h < 5 ? 1440 : 0) : 0;
-    const auto ends = [&](int sh) -> int {
+    // the weather line ranks at its change (rain from 3 PM: 3 PM); rain all day at the day's end
+    const int wx_m = wx_h >= 0 ? wx_h * 60 + (wx_h < 5 ? 1440 : 0) : 1440 + 5 * 60;
+    const auto ends_v = [&](int sh, const std::string& who) -> int {
         switch (sh) {
-        case 2: return vis == "boc" ? 12 * 60 : 1440 + 5 * 60;
+        case 2: return who == "boc" ? 12 * 60 : 1440 + 5 * 60;
+        case 11: return wx_m;
         case 3: return tour_state == 2 ? 20 * 60 : 18 * 60;
         case 4: return 1440 + 4 * 60;
         case 5: return 1440;
@@ -280,17 +322,29 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         default: return 1 << 28; // museum, airport: no end
         }
     };
-    const auto rank = [&](int sh) {
-        static constexpr int plan[] = {9, 9, 1, 4, 5, 0, 6, 8, 7, 3, 2}; // by sheet id 0..10
-        return sh == 2 && vis == "boc" ? -1 : sh >= 0 && sh <= 10 ? plan[sh] : 9;
+    const auto rank_v = [&](int sh, const std::string& who) {
+        static constexpr int plan[] = {9, 9, 1, 4, 5, 0, 6, 8, 7, 3, 2, 9}; // by sheet id 0..11
+        return sh == 2 && who == "boc" ? -1 : sh >= 0 && sh <= 11 ? plan[sh] : 9;
     };
-    std::stable_sort(live.begin(), live.end(), [&](int a, int b) {
-        const int ea = ends(a), eb = ends(b);
-        return ea != eb ? ea < eb : rank(a) < rank(b);
-    });
-    const auto who_of = [&](int sh) -> std::string { // whose card tells about event `sh`
+    {
+        std::vector<size_t> ord(live.size());
+        for (size_t i = 0; i < ord.size(); ++i)
+            ord[i] = i;
+        std::stable_sort(ord.begin(), ord.end(), [&](size_t a, size_t b) {
+            const int ea = ends_v(live[a], live_vis[a]), eb = ends_v(live[b], live_vis[b]);
+            return ea != eb ? ea < eb : rank_v(live[a], live_vis[a]) < rank_v(live[b], live_vis[b]);
+        });
+        std::vector<int> l2;
+        std::vector<std::string> v2;
+        for (const size_t i : ord)
+            l2.push_back(live[i]), v2.push_back(live_vis[i]);
+        live.swap(l2);
+        live_vis.swap(v2);
+    }
+    const auto ends = [&](size_t i) { return ends_v(live[i], live_vis[i]); };
+    const auto who_of_v = [&](int sh, const std::string& who) -> std::string { // whose card tells about event `sh`
         switch (sh) {
-        case 2: return vis;
+        case 2: return who;
         case 3: return tourney == 1 ? "bey" : "chy";
         case 4: return "ows";
         case 5: return "tkkA";
@@ -306,10 +360,11 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         default: return {};
         }
     };
+    const auto who_of = [&](int sh) { return who_of_v(sh, vis); };
     ev_live_list = live;
     ev_live_who.clear();
-    for (const int sh : live)
-        ev_live_who.push_back(who_of(sh));
+    for (size_t i = 0; i < live.size(); ++i)
+        ev_live_who.push_back(who_of_v(live[i], live_vis[i]));
     ev = {};
     if (bday >= 0)
         ev.bday = who_of(9);
@@ -330,6 +385,12 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     for (const int v : live)
         key = Mix(key, static_cast<uint64_t>(v));
     key = MixStr(key, vis);
+    for (const auto& v : live_vis)
+        key = MixStr(key, v);
+    key = Mix(key, (static_cast<uint64_t>(wx_now + 2) << 16) | (static_cast<uint64_t>(wx_to + 2) << 8) |
+                       static_cast<uint64_t>(wx_h + 2));
+    key = Mix(key, static_cast<uint64_t>(kk_state));
+    key = Mix(key, (static_cast<uint64_t>(s.clock_ok) << 1) | static_cast<uint64_t>(clock_last.empty()));
     key = MixStr(key, kat);
     key = Mix(key, (static_cast<uint64_t>(tourney) << 8) | static_cast<uint64_t>(season)); // Today line labels
     key = Mix(key, (static_cast<uint64_t>(s.kabu_sun) << 20) | static_cast<uint64_t>(now_m)); // the bar's time left
@@ -342,6 +403,8 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     o_events.key = key;
     Out& o = o_events;
     o.I("ev.live.n", static_cast<int64_t>(live.size())); // Today line: ev.live.<i> = sheet id
+    // bar-states 4: the clock is stale, the rows are last known: Home's bar fades (the veil's hide_bind)
+    o.I("v5.bar.fade", !s.clock_ok && !clock_last.empty() ? static_cast<int64_t>(live.size()) : 0);
     if (!live.empty())
         ev_live_n_held = static_cast<int>(live.size());
     o.I("ev.live.n_held", ev_live_n_held); // the chips' hide_bind (ev.live.n is their anim gate)
@@ -361,49 +424,111 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
                                             "May Day"};
     static const char* const season_de[] = {"", "Heiligabend", "Silvester", "Halloween",
                                             "Erntedankfest", "Maifeiertag"};
+    // where a visitor stands, short, for the bar's one fact a line (mock pilot3 BAR "Leif: by the shops")
+    const auto where = [&](const std::string& v) -> std::string {
+        const std::string b = v.substr(0, 3);
+        if (b == "slo") return L(": by the shops", ": bei den Läden");
+        if (b == "hgh" || b == "skk" || b == "cml" || b == "hgc") return L(": in the plaza", ": auf dem Platz");
+        if (b == "bey" || b == "chy") return L(": around the island", ": auf der Insel");
+        if (b == "gul") return L(": on the beach", ": am Strand");
+        if (b == "gst") return s.clock_ok && (s.h >= 19 || s.h < 5) ? L(": out tonight", ": heute Nacht da")
+                                                                    : L(": from 7 PM", ": ab 19 Uhr");
+        if (b == "kpp" || b == "spn") return L(": in the plaza", ": auf dem Platz");
+        return {};
+    };
+    const auto hm_text = [&](int m) {
+        const int hh = m / 60, mm = m % 60;
+        return de ? (hh ? std::to_string(hh) + " Std. " : std::string{}) + std::to_string(mm) + " Min."
+                  : (hh ? std::to_string(hh) + " h " : std::string{}) + std::to_string(mm) + " min";
+    };
+    const auto clock_text = [&](int h) {
+        h %= 24;
+        return de ? std::to_string(h) + " Uhr"
+                  : std::to_string(h % 12 == 0 ? 12 : h % 12) + (h < 12 ? " AM" : " PM");
+    };
+    static constexpr const char* wx_en[] = {"Clear", "Sunny", "Cloudy", "Overcast", "Rain", "Heavy rain", "Snow",
+                                            "Heavy snow"};
+    static constexpr const char* wx_de[] = {"Klar", "Sonnig", "Wolkig", "Bedeckt", "Regen", "Starkregen", "Schnee",
+                                            "Starker Schnee"};
+    const auto wx_word = [&](int t) { return L(wx_en[std::clamp(t, 0, 7)], wx_de[std::clamp(t, 0, 7)]); };
     for (size_t i = 0; i < live.size(); ++i) {
-        std::string lab, ic;
+        std::string lab, ic, right;
+        bool no_left = false; // the label already says when (weather), or "until" is said (Gulliver)
         switch (live[i]) {
-        case 2:
-            lab = npc(vis);
-            ic = face(vis, 48);
-            if (vis == "boc") // Daisy Mae: her price today (the module's kabu_sun read), else when she leaves
+        case 2: {
+            const std::string& v = live_vis[i];
+            lab = npc(v);
+            ic = face(v, 48);
+            if (v == "boc") // Daisy Mae: her price today (the module's kabu_sun read), else when she leaves
                 lab += s.kabu_sun ? ": " + std::to_string(s.kabu_sun) + L(" a turnip", " pro Rü" "be")
                                   : L(": leaves at noon", ": bis 12 Uhr");
+            else
+                lab += where(v);
+            if (v.rfind("gul", 0) == 0)
+                right = L("until 5 AM", "bis 5 Uhr"), no_left = true;
             break;
+        }
         case 3:
             lab = tourney == 1 ? L("Tourney", "Turnier") : L("Bug-Off", "Turnier");
             ic = std::string{Key} + "icon/item/" + (tourney == 1 ? "2377" : "2376") + "?s=48";
             break;
         case 4: lab = npc("ows"); ic = face("ows", 48); break;
-        case 5: lab = npc("tkkA"); ic = face("tkkA", 48); break;
+        case 5: {
+            lab = npc("tkkA") + L(": in the plaza", ": auf dem Platz");
+            ic = face("tkkA", 48);
+            // judge 1.2: a show that has not started is "in 1 h 50 min", never "left"
+            const int to = kk_start_h * 60 - now_m;
+            if (kk_state == 2) {
+                no_left = true;
+                if (s.clock_ok && to > 0 && to <= 6 * 60)
+                    right = L("in ", "in ") + hm_text(to);
+            }
+            break;
+        }
         case 6:
             lab = !de ? season_en[season] : season == 4 ? "Erntedank" : season_de[season];
             ic = season == 5 ? std::string{Key} + "icon/menu/PlaneTicket?s=48" // the pictures the calendar uses
                              : face(season == 1 ? "rei" : season == 2 ? "rco" : season == 3 ? "pkn" : "tuk", 48);
             break;
-        case 7: lab = L("Museum", "Museum"); ic = face("owl", 48); break;
+        case 7: {
+            // focus mock: "Museum: 4 things in pockets to donate" (the same pockets as map-museum)
+            const size_t n = mus_give.size();
+            lab = L("Museum", "Museum");
+            if (n)
+                lab += de ? ": " + std::to_string(n) + " zum Spenden"
+                          : ": " + std::to_string(n) + (n == 1 ? " thing" : " things") + " to donate";
+            ic = face("owl", 48);
+            break;
+        }
         case 10: lab = kat.empty() ? "Katrina" : npc(kat); ic = kat.empty() ? std::string{} : face(kat, 48); break;
         case 8: lab = L("Airport", "Flughafen"); ic = face("dod", 48); break;
         case 9:
-            lab = cat->VillagerName(l, res[bday].label);
+            lab = cat->VillagerName(l, res[bday].label) + L(": birthday today", ": hat heute Geburtstag");
             ic = face(res[bday].label, 48);
             break;
+        case 11: {
+            // "Rain from 3 PM" (coming), "Rain till 5 PM" (falling now, clears), "Rain all day"
+            const bool now_wet = wx_now >= 4;
+            const int t = now_wet ? wx_now : wx_to;
+            lab = wx_word(t) + (wx_h < 0 ? L(" all day", " den ganzen Tag")
+                                         : (now_wet ? L(" till ", " bis ") : L(" from ", " ab ")) + clock_text(wx_h));
+            ic = std::string{Key} + "ui/today/wx/" + std::to_string(t) + "?s=48&sky=1" +
+                 (s.h < 6 || s.h >= 19 ? "&n=1" : "");
+            no_left = true;
+            break;
+        }
         default: break;
         }
         const std::string p = "ev.live." + std::to_string(i) + ".";
         o.T(p + "label", lab);
         o.I(p + "label.w", widths.Measure(lab));
         o.T(p + "icon", ic);
-        // the time left, on a line that ends within 6 h (mock pilot3 home.py BAR: "2 h 50 min left")
-        const int left = ends(live[i]) - now_m;
-        std::string lt;
-        if (s.clock_ok && left > 0 && left <= 6 * 60) {
-            const int hh = left / 60, mm = left % 60;
-            lt = de ? "noch " + (hh ? std::to_string(hh) + " Std. " : std::string{}) + std::to_string(mm) + " Min."
-                    : (hh ? std::to_string(hh) + " h " : std::string{}) + std::to_string(mm) + " min left";
-        }
-        o.T(p + "left", lt);
+        // the time left, on a line that ends within 6 h (mock pilot3 home.py BAR: "2 h 50 min left");
+        // "left" only for things ending (map-BRIEF)
+        const int left = ends(i) - now_m;
+        if (!no_left && s.clock_ok && left > 0 && left <= 6 * 60)
+            right = de ? "noch " + hm_text(left) : hm_text(left) + " left";
+        o.T(p + "left", right);
     }
 }
 
