@@ -207,7 +207,7 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
     o_artv5.T("art.v5.pic", "module:acnh/ui/coll/pic?id=" + num(sel.id) + "&w=150&h=236");
     o_artv5.T("art.v5.state", d ? (de ? "Im Museum" : "In the museum")
                               : held(sel.id) ? (de ? "Du hast ein echtes" : "You have a real one")
-                                             : (de ? "Fehlt dem Museum noch" : "The museum still needs it"));
+                                             : (de ? "Noch nicht gespendet" : "Not donated yet")); // whole in the column (FIX-pages2-r4 Art 6)
     o_artv5.I("art.v5.two", sel.fake != 0);
     o_artv5.T("art.v5.nofake", de ? "Davon gibt es keine Fälschung" : "There is no fake of this one");
     // facts

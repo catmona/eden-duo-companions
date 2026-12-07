@@ -1449,11 +1449,19 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         if (n == "mark") { // v5 DIY key: one of the card's own marks (ui::ItemBadge) on a small card-face tile
             const double d = key.Num("s", 48);
             const std::string k = key.Str("k", "made");
-            const Image mk = ui::ItemBadge(art, k, d * (k == "can" || k == "both" ? 0.86 : 0.8));
+            // the glyph fills its tile as the design's 40 px card-corner crop does: about 30 px seen on a 40 px tile
+            // (the textures keep a rim of air; FIX-pages2-r4 DIY 1)
+            const Image mk = ui::ItemBadge(art, k, d * (k == "can" || k == "both" ? 0.98 : 0.95));
             if (mk.Empty())
                 return false;
             out = Card(art, d, d, C("e9dcb2"), d * 0.22);
             draw::PasteC(out, mk, out.w / 2.0, out.h / 2.0);
+            return true;
+        }
+        if (n == "ring") { // the one focus look: DIY's gold ring (ui::SelRing), 4 px outside a w x h tile of corner r
+            const double w = key.Num("w", 121), h = key.Num("h", 84);
+            out = Image{static_cast<int>(w) + 8, static_cast<int>(h) + 8};
+            ui::SelRing(art, out, 4, 4, w, h, key.Num("r", 14));
             return true;
         }
         if (n == "badge") { // v5 Art: the round marks (ui::ItemBadge): donated, yours, a character's face disc

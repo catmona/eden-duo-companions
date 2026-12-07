@@ -216,6 +216,7 @@ const OwnWord Own[] = {
     {"diy.v5.k.custom", "Can customize", "Anpassbar"},
     {"diy.v5.k.pocket", "All in pockets", "Alles in Taschen"},
     {"diy.v5.k.stor", "Needs storage", "Braucht Lager"},
+    {"diy.v5.k.fav", "Favorite", "Favorit"}, // the orange star on a card (FIX-pages2-r4 DIY 3)
     {"art.v5.rf", "Real or fake", "Echt oder gefälscht"},
     {"art.v5.note", "in color: donated · gray: still missing", "farbig: gespendet · grau: fehlt noch"},
     {"art.v5.k.done", "Donated", "Gespendet"},
@@ -783,6 +784,10 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
             o_static.T("flow.plate", std::string{Key} + "ui/day/plate?w=" +
                                          std::to_string(static_cast<int>(widths.Measure(v)) / 2 + 40) +
                                          "&cw=366&h=36&c=e5edd5");
+        if (k == "art.v5.rf") // Art's "Real or fake" pill hugs its words (text_scale 5) + 24 px a side (FIX-pages2-r4 Art 5)
+            o_static.T("art.v5.rf.plate", std::string{Key} + "ui/nameplate?w=" +
+                                              std::to_string(std::min(static_cast<int>(widths.Measure(v)) / 2 + 48, 394)) +
+                                              "&cw=394&h=56&c=2f7a5e");
     }
     const std::string nmp = Msg("LayoutMsg/MenuPointTopBar", "0001", "Nook Miles+");
     plate("nmp", nmp, 0, 44, "e4edd2");

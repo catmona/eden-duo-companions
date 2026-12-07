@@ -97,6 +97,17 @@ std::string TakeGapLog() {
 
 Image ItemBadge(Art& art, std::string_view kind, double d) {
     const int n = std::max(2, static_cast<int>(std::lround(d)));
+    // ui::Disc's mask (Maru128_00^s) keeps 16 of 128 px of air each side: drawn at 4/3 and cut to n, the disc seen is d
+    // across, the design's size (FIX-pages2-r4 Art 1, 2: You own 28, Redd 44)
+    const auto seen = [&](double dd, Rgba c) {
+        const Image big = Disc(art, dd * 4 / 3, c);
+        const int m = std::max(2, static_cast<int>(std::lround(dd)));
+        if (big.Empty())
+            return big;
+        Image o{m, m};
+        draw::Paste(o, big, (m - big.w) / 2, (m - big.h) / 2);
+        return o;
+    };
     const auto mark = [&](const char* tex, Rgba lo, Rgba hi) {
         return draw::Resize(draw::Tint(art.Tex("LRecipeBtn", tex), lo, hi), n, n);
     };
@@ -121,8 +132,17 @@ Image ItemBadge(Art& art, std::string_view kind, double d) {
                      out.h / 2.0);
         return out;
     }
-    if (kind == "done" || kind == "own") { // Art: a filled orange disc, white face (check: donated, bag: yours)
-        Image out = draw::Resize(draw::MaskTint(art.Tex("LRecipeBtn", "WorkBenchCardNewBase^s"), C("e8862aff")), n, n);
+    if (kind == "own") { // Art "You own" (p3_page.py:254): the round disc a85d16, the game's bag (IconCatBag^s) in fffbe9 at 18 of 28
+        const Image bag = art.Tex("LCatalogShoppingBCatBtn", "IconCatBag^s");
+        if (!bag.Empty()) {
+            Image out = seen(d, C("a85d16"));
+            draw::PasteC(out, draw::Fit(draw::MaskTint(bag, C("fffbe9")), d * 18 / 28, d * 18 / 28), out.w / 2.0,
+                         out.h / 2.0);
+            return out;
+        }
+    }
+    if (kind == "done" || kind == "own") { // a filled round disc (ui::Disc), white face (check: donated, bag: yours)
+        Image out = seen(d, C(kind == "own" ? "a85d16" : "e8862a"));
         // the card's own pocket mark: its dark outline in white, its white fill left clear (as one white shape it read as
         // a blob; IconCatBag^s is a disc with the bag cut out and read as a ring)
         const auto outline = [](Image t) {
@@ -146,8 +166,8 @@ Image ItemBadge(Art& art, std::string_view kind, double d) {
         const Image face = art.ModelIcon("Layout_NpcIcon_" + std::string{kind.substr(4)});
         if (face.Empty())
             return {};
-        Image out = Disc(art, d, C("c4ac78"));
-        draw::PasteC(out, Disc(art, d - 4, C("fdf8e6")), out.w / 2.0, out.h / 2.0);
+        Image out = seen(d, C("c4ac78"));
+        draw::PasteC(out, seen(d - 4, C("fdf8e6")), out.w / 2.0, out.h / 2.0);
         draw::PasteC(out, draw::Fit(face, d - 10, d - 10), out.w / 2.0, out.h / 2.0);
         return out;
     }
