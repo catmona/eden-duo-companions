@@ -32,7 +32,7 @@ public:
     void SetWords(std::string untitled, std::string full) { untitled_ = std::move(untitled), full_ = std::move(full), dirty_ = true; }
     void Open(Notebook& b, int64_t ms);      ///< the page opens
     void Close(Notebook& b);
-    /// note_tap, note_hole, note_pick, note_new, note_icon, note_bin, note_key, note_hold, note_fn, note_accent, note_scroll
+    /// note_write (the overview gives way to the notebook), note_list (back to the overview), note_tap, note_hole, note_pick, note_new, note_icon, note_bin, note_key, note_hold, note_fn, note_accent, note_scroll
     bool Do(Notebook& b, std::string_view action, int64_t arg, int64_t ms);
     /// Writes ints and texts; false = nothing changed since the last call.
     bool Facts(Notebook& b, int64_t ms);
@@ -64,6 +64,7 @@ private:
     int lang_ = 0;
 
     int top_ = 0, scroll_dir_ = 0;
+    bool ov_ = true;                         ///< v5: the To-dos overview lies over the notebook
     bool kb_ = false, latin_ = false, kata_ = false;
     int signs_ = 0, shift_ = 0;              ///< signs 0 letters, 1, 2; shift 0 off, 1 once, 2 held
     int group_ = 0;                          ///< 0 ten columns, 1 twelve (Russian), 2 kana

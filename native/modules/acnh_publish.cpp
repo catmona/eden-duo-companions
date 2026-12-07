@@ -169,6 +169,7 @@ const OwnWord Own[] = {
     {"v5.res", "Residents", "Bewohner"},
     {"v5.notes", "To-dos and notes", "Aufgaben und Notizen"},
     {"v5.cal", "Calendar", "Kalender"},
+    {"v5.todo", "To-dos", "Aufgaben"},
     {"v5.turn", "Turnips", "Rüben"},
     {"v5.crit", "Critterpedia", "Tierlexikon"},
     {"v5.coll", "Art and Flowers", "Kunst und Blumen"},

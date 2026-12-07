@@ -212,6 +212,7 @@ void Page::Open(Notebook& b, int64_t ms) {
     // an empty notebook stays empty: one "New note" pill and a bare sheet, the first note is made by that pill
     if (b.Open() < 0 && b.Count() > 0)
         b.OpenNote(0);
+    ov_ = true;
     kb_ = false, signs_ = 0, shift_ = 0, latin_ = false, accent_slot_ = -1, ask_note_ = -1, top_ = 0, fresh_ = -1;
     kb_ms_ = turn_ms_ = cross_ms_ = pop_ms_ = press_ms_ = fn_ms_ = scroll_ms_ = -10000;
     cover_ms_ = ms + 190; // while the page grows out of its door the book is still shut
@@ -243,6 +244,20 @@ bool Page::Type(Notebook& b, char32_t c, int64_t ms) {
 }
 
 bool Page::Do(Notebook& b, std::string_view n, int64_t v, int64_t ms) {
+    if (n == "note_write" || n == "note_list") {
+        const bool ov = n == "note_list";
+        if (ov == ov_)
+            return false;
+        ov_ = ov;
+        if (ov)
+            kb_ = false, kb_ms_ = -10000;
+        if (!ov && b.Ready() && b.Open() < 0 && b.Count() > 0)
+            b.OpenNote(v >= 0 && v < b.Count() ? static_cast<int>(v) : 0);
+        else if (!ov && b.Ready() && v >= 0 && v < b.Count() && v != b.Open())
+            b.OpenNote(static_cast<int>(v));
+        Moves(ms, 200);
+        return true;
+    }
     if (!b.Ready())
         return false;
     const int open = b.Open();
@@ -591,6 +606,24 @@ bool Page::Facts(Notebook& b, int64_t ms) {
         I("note.atx", k.x + k.w / 2);
         for (int i = 0; i < 8; ++i)
             T("note.a." + std::to_string(i), i < n ? utf8(accents_[static_cast<size_t>(i)]) : "");
+    }
+    // v5 To-dos overview: the open note (else the first) as up to five lines, crossed ones marked
+    I("note.ov", ov_);
+    {
+        const int vn = b.Open() >= 0 ? b.Open() : 0;
+        int k = 0;
+        if (b.Ready() && vn < b.Count())
+            for (int line = 0; line < b.LineCount(vn) && k < 5; ++line) {
+                const std::string t = b.LineText(vn, line);
+                if (t.empty())
+                    continue;
+                T("note.v." + std::to_string(k) + ".t", t);
+                I("note.v." + std::to_string(k) + ".x", b.Crossed(vn, line));
+                ++k;
+            }
+        I("note.v.n", k);
+        I("note.v.none", k == 0);
+        T("note.v.title", b.Ready() && vn < b.Count() ? b.Title(vn) : "");
     }
     return true;
 }

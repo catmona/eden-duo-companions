@@ -155,6 +155,9 @@ private:
     void BuildCritters(const live::LiveSnapshot& s);
     void BuildDiy(const live::LiveSnapshot& s);
     void BuildToday(const live::LiveSnapshot& s);
+    void TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
+                   const std::vector<std::pair<int, std::string>>& bd, const std::vector<std::string>& vis,
+                   uint32_t drop_mask);
     void BuildEvents(const live::LiveSnapshot& s);
     // the day's events (acnh_publish_events.cpp): the Today chips and what each speaker's card says
     Out o_events;
