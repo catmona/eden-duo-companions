@@ -417,6 +417,17 @@ private:
     bool pmo_dismissed = false; ///< the Island button closed it until the pockets close
     bool pmo_bag = false, pmo_shown = false;
     void BuildPmo(const live::LiveSnapshot& s);
+    // the clothes set leftovers (acnh_publish_pmo2.cpp): the sale sheet over the shop, the Able Sisters page
+    Out o_sold;
+    bool sold_on = false, sold_base_ok = false;
+    std::unordered_map<uint16_t, int> sold_base, sold_from; ///< pockets counts before the last wallet change, before the sale
+    std::vector<std::pair<uint16_t, int>> sold_rows;
+    int64_t sold_wallet = 0, sold_total = 0;
+    uint64_t sold_at = 0, sold_drop_at = 0;
+    void BuildSold(const live::LiveSnapshot& s);
+    Out o_tailor;
+    bool tailor_in = false, tailor_dismissed = false;
+    void BuildTailor(const live::LiveSnapshot& s);
 
     int coll_tab = 14, coll_open = 0; ///< the Collection: last tab (14 art, 15 flowers), open or not
     // the flowers page of the Collection (acnh_publish_flowers.cpp, its values and motion in acnh_flowers.h)

@@ -1,0 +1,299 @@
+// SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The clothes set leftovers (v5 slice pmo2, mocks/p3/pmo-sold.png, pmo-tailor-idle.png):
+//
+// The sale in Nook's Cranny: a sheet over the shop page right after the player sells at the counter.
+//   sold.on                    1 from the sale until its close disc, leaving the shop or the next sale
+//   sold.total                 "10,300 Bells": the wallet's rise at the sale
+//   sold.wallet                the wallet now
+//   sold.n, sold.r<j>.*        up to four rows of what left the pockets (on, icon, name, k "x2", kx, v)
+//   sold.more                  "and 3 more" when more than four kinds left
+// The sale is read from the game's own numbers: between two good reads in the shop the wallet rose and items left
+// the pockets (nothing else takes items in the shop but the counter; eating fruit there is told apart by the
+// wallet: it does not rise). A row's value is Nook's price for that item (fruit, turnips at today's price).
+// Not read: the best sale before (no such record in the save) and Timmy and Tommy's faces (no picture source).
+//
+// Able Sisters (SceneStructure 24, IdrTailor): the styles the residents wear.
+//   tailor.on                  1 inside Able Sisters, the pockets shut, not sent away with the Island button
+//   tailor.wallet              the pockets wallet
+//   tailor.c<j>.*              six style cells, most worn first: name, cnt ("3 residents", 2 or more), cx, none,
+//                              nonetxt, n, f<k>.on/face/name/x (three faces at most, centred in the cell)
+// Not read: the shelf item the player points at in the shop (pmo-tailor).
+#include "acnh_publish.h"
+#include "acnh_publish_detail.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "acnh_bcsv.h"
+#include "acnh_catalog.h"
+#include "acnh_field.h"
+#include "acnh_lang.h"
+#include "acnh_live.h"
+
+#if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
+#include <sys/system_properties.h>
+#endif
+
+namespace acnh {
+
+using namespace pub;
+
+namespace {
+
+constexpr const char* StyleWord[] = {"", "Simple", "Gorgeous", "Cool", "Cute", "Active", "Elegant"};
+constexpr int CellW = 566, Slot = 176; // the tailor grid cell and its face slot (mock p3_pmo_clothes.py tailor_idle2)
+
+// Diagnostics only: `adb shell setprop debug.acnh.tailor 1` acts as if the player stood in Able Sisters (shots), and
+// `debug.acnh.sold <bells>` shows the sale sheet with that total against the pockets as they are (shots).
+bool ForcedTailor() {
+#if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
+    char b[PROP_VALUE_MAX] = {};
+    return __system_property_get("debug.acnh.tailor", b) > 0 && b[0] == '1';
+#else
+    return false;
+#endif
+}
+
+int64_t ForcedSold() {
+#if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
+    char b[PROP_VALUE_MAX] = {};
+    if (__system_property_get("debug.acnh.sold", b) > 0)
+        return std::atoll(b);
+#endif
+    return 0;
+}
+
+} // namespace
+
+void Publisher::BuildSold(const live::LiveSnapshot& s) {
+    Catalog* cat = services.catalog;
+    o_sold.Clear();
+    const auto off = [&] {
+        o_sold.I("sold.on", 0);
+        o_sold.I("sold.n", 0);
+    };
+    if (!shop_in || !cat || lang < 0) { // leaving the shop ends the sale and its baseline
+        sold_on = false;
+        sold_base_ok = false;
+        return off();
+    }
+    const bool good = s.pockets_ok && s.wallet >= 0 && !StaleForced();
+    const uint64_t now = live::NowMs();
+    std::unordered_map<uint16_t, int> cur;
+    std::unordered_map<uint16_t, uint32_t> free_of;
+    const int slots = std::clamp(s.pocket_slots, 0, static_cast<int>(s.pockets.size()));
+    if (good)
+        for (int i = 0; i < slots; ++i) {
+            const live::Item& it = s.pockets[i];
+            if (it.Empty())
+                continue;
+            const int tn = field::Turnips(it.id); // a turnip stack counts its turnips
+            cur[it.id] += tn > 0 ? tn : std::max(1, StackCount(*cat, it));
+            free_of.emplace(it.id, it.free);
+        }
+    const auto drops = [&](const std::unordered_map<uint16_t, int>& base) {
+        std::vector<std::pair<uint16_t, int>> d;
+        for (const auto& [id, n] : base) {
+            const auto f = cur.find(id);
+            const int left = f == cur.end() ? 0 : f->second;
+            if (left < n)
+                d.push_back({id, n - left});
+        }
+        return d;
+    };
+    if (good) {
+        if (!sold_base_ok) {
+            sold_base = cur;
+            sold_wallet = s.wallet;
+            sold_base_ok = true;
+            sold_drop_at = 0;
+        } else if (s.wallet > sold_wallet) { // a sale: the wallet rose
+            sold_from = sold_base;
+            sold_total = s.wallet - sold_wallet;
+            sold_on = true;
+            sold_at = now;
+            sold_wallet = s.wallet;
+            sold_base = cur;
+            sold_drop_at = 0;
+        } else {
+            if (s.wallet < sold_wallet) // bought something: a new baseline
+                sold_wallet = s.wallet;
+            // items that left with no rise yet wait for the wallet (up to 5 s); a rise just now takes late drops
+            const bool pending = !drops(sold_base).empty();
+            if (pending && sold_drop_at == 0)
+                sold_drop_at = now;
+            if (!pending || now - sold_at < 3000 || (sold_drop_at && now - sold_drop_at > 5000)) {
+                sold_base = cur;
+                sold_drop_at = 0;
+            }
+        }
+    }
+    const int64_t forced = ForcedSold();
+    if (forced > 0 && good) {
+        sold_on = true;
+        sold_total = forced;
+        if (sold_from.empty()) // the shot: every kind in the pockets as if it had gone
+            for (const auto& [id, n] : cur)
+                sold_from[id] = n, cur[id] = 0;
+    }
+    if (!sold_on)
+        return off();
+
+    // the rows: what left the pockets since the read before the sale, Nook's price for each
+    if (good)
+        sold_rows = drops(sold_from);
+    if (forced > 0 && good) {
+        sold_rows.clear();
+        for (const auto& [id, n] : sold_from)
+            sold_rows.push_back({id, n});
+    }
+    const Lang l = static_cast<Lang>(lang);
+    int64_t kabu = 0;
+    if (s.clock_ok && s.kabu_ok && s.wday >= 1 && s.wday <= 6)
+        kabu = s.kabu[2 + (s.wday - 1) * 2 + (s.h >= 12 ? 1 : 0)];
+    const auto unit = [&](uint16_t id) -> int64_t {
+        if (field::Turnips(id) > 0)
+            return kabu > 0 && kabu < 10000 ? kabu : 0;
+        const auto* ci = cat->FindItem(id);
+        if (!ci || ci->price <= 0)
+            return 0;
+        return id == s.fruit ? ci->price / 20 : ci->price / 4;
+    };
+    struct Row {
+        uint16_t id;
+        int k;
+        int64_t v;
+    };
+    std::vector<Row> rows;
+    for (const auto& [id, k] : sold_rows) {
+        rows.push_back({id, k, unit(id) * k});
+    }
+    std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.v > b.v; });
+    const int nr = static_cast<int>(rows.size());
+    const int shown = nr > 4 ? 3 : nr; // five or more kinds: three rows and "and N more"
+    o_sold.I("sold.on", 1);
+    o_sold.T("sold.total", Num(sold_total) + " Bells");
+    o_sold.T("sold.wallet", s.wallet >= 0 ? Num(s.wallet) : "");
+    o_sold.I("sold.wallet.on", s.wallet >= 0 ? 1 : 0);
+    o_sold.I("sold.n", shown);
+    for (int j = 0; j < 4; ++j) {
+        const std::string p = "sold.r" + std::to_string(j) + ".";
+        if (j >= shown) {
+            o_sold.I(p + "on", 0);
+            o_sold.T(p + "icon", "");
+            o_sold.T(p + "name", "");
+            o_sold.T(p + "k", "");
+            o_sold.T(p + "v", "");
+            o_sold.I(p + "vb", 0);
+            continue;
+        }
+        const Row& r = rows[static_cast<size_t>(j)];
+        const auto fr = free_of.find(r.id);
+        const std::string nm =
+            GameCase(s, "LayoutMsg/MainScreen", "0101", cat->PocketItemName(l, r.id, fr == free_of.end() ? 0 : fr->second, false));
+        o_sold.I(p + "on", 1);
+        o_sold.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(r.id) + "?s=96&trim=1");
+        o_sold.T(p + "name", nm);
+        o_sold.T(p + "k", r.k >= 2 ? "x" + std::to_string(r.k) : "");
+        o_sold.I(p + "kx", static_cast<int64_t>(widths.Measure(nm)) * 4 / 10 + 12);
+        o_sold.T(p + "v", r.v > 0 ? Num(r.v) : "");
+        o_sold.I(p + "vb", r.v > 0 ? 1 : 0);
+        // the bell sits left of the value: its width at scale 4 (Measure is scale 10)
+        o_sold.I(p + "bx", -(static_cast<int64_t>(widths.Measure(Num(r.v))) * 4 / 10));
+    }
+    const int rest = nr - shown;
+    o_sold.T("sold.more", rest ? "and " + std::to_string(rest) + " more" : "");
+    o_sold.I("sold.more.on", rest ? 1 : 0);
+    o_sold.I("sold.none", shown == 0 ? 1 : 0);
+}
+
+void Publisher::BuildTailor(const live::LiveSnapshot& s) {
+    const int st = live::SceneStructure(s.stage_name);
+    const bool inside = ForcedTailor() || st == 24;
+    if (!inside)
+        tailor_dismissed = false; // a new visit opens it again
+    tailor_in = inside;
+    Catalog* cat = services.catalog;
+    const bool on = inside && !tailor_dismissed && !s.bag_open && cat && lang >= 0;
+    o_tailor.Clear();
+    o_tailor.I("tailor.on", on ? 1 : 0);
+    if (!inside || !cat || lang < 0)
+        return;
+    o_tailor.T("tailor.wallet", s.wallet >= 0 ? Num(s.wallet) : "");
+    o_tailor.I("tailor.wallet.on", s.wallet >= 0 ? 1 : 0);
+    const Lang lg = static_cast<Lang>(lang);
+
+    // the residents and their two styles (the Wardrobe's join)
+    struct Res {
+        std::string label, name;
+        int st[2] = {0, 0};
+    };
+    std::vector<Res> res;
+    uint64_t key = Mix(0x7a11, static_cast<uint64_t>(lang));
+    if (const Bcsv* race = cat->Table("NmlNpcRaceParam"))
+        for (const auto& r : s.residents) {
+            if (!r.present || r.species >= race->Rows())
+                continue;
+            char label[24];
+            std::snprintf(label, sizeof label, "%s%02d", race->Str(r.species, Bcsv::Key("Label", "string8")).c_str(),
+                          r.variant);
+            const auto* v = cat->FindVillager(label);
+            if (!v)
+                continue;
+            Res e{label, cat->VillagerName(lg, label), {v->style1, v->style2}};
+            if (e.st[1] == e.st[0])
+                e.st[1] = 0;
+            key = MixBytes(key, label, std::strlen(label));
+            res.push_back(std::move(e));
+        }
+    o_tailor.I("tailor.res.on", res.empty() ? 0 : 1);
+    o_tailor.I("tailor.res.none", res.empty() ? 1 : 0);
+    // the six styles, most worn first, then by name (the mock's order)
+    std::vector<int> idx = {1, 2, 3, 4, 5, 6};
+    std::vector<std::vector<const Res*>> who(7);
+    for (const auto& r : res)
+        for (const int x : r.st)
+            if (x >= 1 && x <= 6)
+                who[static_cast<size_t>(x)].push_back(&r);
+    std::stable_sort(idx.begin(), idx.end(), [&](int a, int b) {
+        if (who[a].size() != who[b].size())
+            return who[a].size() > who[b].size();
+        return std::strcmp(StyleWord[a], StyleWord[b]) < 0;
+    });
+    for (int j = 0; j < 6; ++j) {
+        const int sx = idx[static_cast<size_t>(j)];
+        const auto& w = who[static_cast<size_t>(sx)];
+        const std::string p = "tailor.c" + std::to_string(j) + ".";
+        const int n = static_cast<int>(w.size());
+        o_tailor.T(p + "name", StyleWord[sx]);
+        o_tailor.T(p + "cnt", n >= 2 ? std::to_string(n) + " residents" : "");
+        o_tailor.I(p + "cx", static_cast<int64_t>(widths.Measure(StyleWord[sx])) * 4 / 10 + 16);
+        o_tailor.I(p + "none", n == 0 && !res.empty() ? 1 : 0);
+        o_tailor.T(p + "nonetxt", n == 0 ? std::string{"Nobody here wears "} + StyleWord[sx] : "");
+        const int k3 = std::min(n, 3);
+        o_tailor.I(p + "n", k3);
+        for (int k = 0; k < 3; ++k) {
+            const std::string q = p + "f" + std::to_string(k) + ".";
+            if (k >= k3) {
+                o_tailor.I(q + "on", 0);
+                o_tailor.T(q + "face", "");
+                o_tailor.T(q + "name", "");
+                continue;
+            }
+            const Res* r = w[static_cast<size_t>(k)];
+            o_tailor.I(q + "on", 1);
+            o_tailor.I(q + "x", (CellW - k3 * Slot) / 2 + k * Slot + Slot / 2);
+            o_tailor.T(q + "face", "module:acnh/icon/npc/" + r->label + "?s=80");
+            o_tailor.T(q + "name", r->name);
+        }
+    }
+    o_tailor.key = key;
+}
+
+} // namespace acnh

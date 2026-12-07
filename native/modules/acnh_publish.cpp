@@ -312,6 +312,8 @@ live::Need Publisher::WhatToRead() const {
         n.pockets = n.money = n.museum = n.chest = n.phone = n.island = n.residents = true;
     if (ward_bag) // the Wardrobe: the cursor's piece, storage, the residents' styles
         n.pockets = n.chest = n.residents = true;
+    if (tailor_in) // Able Sisters: the wallet, the residents' styles
+        n.money = n.residents = n.villagers = true;
     if (pmo_bag) // the Pockets moment: the museum band
         n.museum = true;
     return n;
@@ -1282,6 +1284,10 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     }
     BuildShopMoment(s); // every tick: it opens on its own inside the shop
     Emit(host, o_shop);
+    BuildSold(s); // the sale sheet over the shop page
+    Emit(host, o_sold);
+    BuildTailor(s); // Able Sisters
+    Emit(host, o_tailor);
     BuildCatch(s); // every tick: a first catch comes up over Home
     Emit(host, o_catch);
     BuildAbd(s); // every tick: it opens on its own in Resident Services
@@ -1565,6 +1571,14 @@ bool Publisher::Action(const char* action, int64_t a) {
         shop_dismissed = true;
         o_shop.key = ~uint64_t{0};
         return Action("ui_open", 25); // and Home, as every page's Island button (v5.home)
+    }
+    if (n == "sold_close") { // the sale sheet's close disc: the shop page again
+        sold_on = false;
+        return true;
+    }
+    if (n == "tailor_close") { // the Able Sisters Island button: closed until the player leaves
+        tailor_dismissed = true;
+        return Action("ui_open", 25);
     }
     if (n == "pg2_close") { // a progress2 screen's Island button: closed until the screen changes
         pg2_dismissed = true;
