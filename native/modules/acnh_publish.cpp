@@ -1121,9 +1121,6 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     status.I("fw.wait", !fw_loaded);
     status.I("fw.mem", fw_loaded ? fw.Save() : 0);
     PublishRibbonPick(status);
-    seen.See(s.save_ok && s.personal_ok);
-    status.I("boot.kwait", !seen.loaded); // the first-boot page waits for the kept number
-    status.I("boot.ever", seen.Ever() ? 1 : 0);
     TurnipBook(s, status);
     // checklist pops: a 60 Hz ms clock (mod 1e8, about 27.7 h) and the tick stamp a manual tick stores
     {
@@ -1565,10 +1562,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
 }
 
 /// One kept flag came in. Slots: 1 the day's island counts, 2 to 17 the calendar, 18-353 the notebook, 354 the ribbon,
-/// 355-362 the turnip book, 363 "a save was ever read" (the same numbers as in keptflags.py and the patches).
+/// 355-362 the turnip book (the same numbers as in keptflags.py and the patches).
 int Publisher::KeptIn(int slot, int64_t v) {
-    if (slot == seen::Slot) // the last one: a save was ever read
-        return seen.Load(v);
     if (slot == 1) {
         if (!fw_loaded)
             fw.Load(v);
@@ -1580,10 +1575,8 @@ int Publisher::KeptIn(int slot, int64_t v) {
         rib.Load(v);
         return turnips::Book::FirstSlot;
     }
-    if (slot >= turnips::Book::FirstSlot) { // the turnip book (355-362), then "a save was ever read" (363)
-        const int next = book.Load(slot, v);
-        return next == 0 ? seen::Slot : next;
-    }
+    if (slot >= turnips::Book::FirstSlot) // the turnip book, last (355-362)
+        return book.Load(slot, v);
     int next = 0;
     if (slot > cal::Slots + 1) // the notebook: 18 and on (keptflags.py NB)
         next = note.LoadIn(slot, v);
