@@ -1185,8 +1185,16 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         // the coloured Nook Miles mark (LSonkatsu IconMileColor^w, p3_mo.py MILEC: the ABD Miles row)
         else if (n == "milec")
             out = draw::CropAlpha(art.Tex("LSonkatsu", "IconMileColor^w"));
-        else if (n == "plyhs")
+        else if (n == "plyhs") {
             out = draw::CropAlpha(art.Tex("LMapIconPlayerHouse", "FullMapIconPlyHs02^t"));
+            if (theme::Look() == 3) // C2 (FIX-night-c2 item 5): the black house turns C2's ink, its white outline the wall
+                for (int y = 0; y < out.h; ++y)
+                    for (int x = 0; x < out.w; ++x) {
+                        uint8_t* q = out.At(x, y);
+                        const bool dark = q[0] + q[1] + q[2] < 384;
+                        q[0] = dark ? 0xff : 0x1c, q[1] = dark ? 0xf6 : 0x21, q[2] = dark ? 0xdc : 0x48;
+                    }
+        }
         else if (n == "house")
             out = draw::CropAlpha(
                 draw::MaskTint(art.Tex("LCustomHomeCatBtn", "IconCatHome^s"), key.Col("c", C("9a7a4a"))));

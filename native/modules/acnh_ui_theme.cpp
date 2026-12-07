@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 #include "acnh_game_icons.h"
 #include "acnh_ui_art.h"
@@ -271,10 +272,26 @@ Scope::~Scope() {
     t_c2 = before == 3;
 }
 
+/// C2's night column for the hard-coded day accents (FIX-night-c2 item 5; the manifest side's twin is
+/// h/type_table.py C2_ACCENT): the map card's sea frame, the peach band, the brown "?" badge.
+bool C2Accent(Rgba c, Rgba& out) {
+    if (!t_c2)
+        return false;
+    static constexpr std::pair<uint32_t, uint32_t> kAccent[] = {
+        {0x94d6c2, 0x3a5a9a}, {0x7fdcc4, 0x3a5a9a}, {0xfbe3d2, 0x7a3a5e}, {0x7a6444, 0xc8c4f0}};
+    for (const auto& [day, night] : kAccent)
+        if (Num(c) == day) {
+            out = H(night);
+            out.a = c.a;
+            return true;
+        }
+    return false;
+}
+
 Rgba Fill(Rgba c) {
     if (!t_mode || !c.a)
         return c;
-    if (Rgba o; Find(c, o))
+    if (Rgba o; C2Accent(c, o) || Find(c, o))
         return o;
     if (IsPaper(c))
         return Paper(c);
@@ -294,7 +311,7 @@ Rgba IconPlate(Rgba light) {
 Rgba Draw(Rgba c) {
     if (!t_mode || !c.a)
         return c;
-    if (Rgba o; Find(c, o))
+    if (Rgba o; C2Accent(c, o) || Find(c, o))
         return o;
     if (IsPaper(c))
         return Paper(c);
