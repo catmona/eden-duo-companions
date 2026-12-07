@@ -75,9 +75,10 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     const int left = static_cast<int>(todo.size());
     o_crit.T("crit.v5.left", de ? "Noch " + std::to_string(left) + " " + KindDe[k] + " zu fangen"
                                 : std::to_string(left) + " " + KindEn[k] + " still to catch");
-    // the "?" after the subtitle (FIX-crit 4): its centre, the label at x 393 plus its width (the table runs about 26% short of the drawn font)
+    // the "?" after the subtitle (FIX-crit 4): its centre, the label at x 393 plus its drawn width at scale 4 (tw is the
+    // runtime's own MeasureText, so no factor: pages1r2 took out the 126/100 that made up for the Python table)
     o_crit.I("crit.v5.tipx", 393 + tw(de ? "Noch " + std::to_string(left) + " " + KindDe[k] + " zu fangen"
-                                         : std::to_string(left) + " " + KindEn[k] + " still to catch", 4) * 126 / 100 + 12 + 23);
+                                         : std::to_string(left) + " " + KindEn[k] + " still to catch", 4) + 12 + 23);
     o_crit.I("crit.v5.ok", s.clock_ok && s.hemi >= 0 ? 1 : 0);
     static const char* const MoEn[] = {"Jan.", "Feb.", "Mar.", "Apr.", "May", "June",
                                        "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."};
@@ -244,6 +245,8 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         if (!word.empty()) {
             const int ew = Oval[sh][0], eh = Oval[sh][1];
             o_crit.T(p + "oval", std::string{Key} + "ui/crit/oval?w=60&h=18&ew=" + std::to_string(ew) + "&eh=" + std::to_string(eh));
+            // FIX-pages1-r2 2: the word right-aligned at the price's edge, its 60 px oval 12 px before it
+            o_crit.I(p + "ovx", Right - tw(word, 4) - 12 - 60);
         }
         // the bar only for set hours: an all-day critter says "All day" alone
         const bool bar = (row.hours & 0xffffff) != 0xffffff;
