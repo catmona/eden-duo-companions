@@ -25,6 +25,10 @@
 #include "acnh_lang.h"
 #include "acnh_shops.h"
 
+#if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
+#include <sys/system_properties.h>
+#endif
+
 namespace acnh {
 
 using namespace pub;
@@ -36,15 +40,26 @@ std::string Clock(int h) {
     return std::to_string(c) + (h < 12 || h == 24 ? " AM" : " PM");
 }
 
+// Diagnostics only: `adb shell setprop debug.acnh.shop 1` acts as if the player stood in the shop (shots while it is
+// closed), "" ends it.
+bool ForcedShop() {
+#if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
+    char b[PROP_VALUE_MAX] = {};
+    return __system_property_get("debug.acnh.shop", b) > 0 && b[0] == '1';
+#else
+    return false;
+#endif
+}
+
 } // namespace
 
 bool Publisher::ShopInside(const live::LiveSnapshot& s) {
-    return live::SceneStructure(s.stage_name) == 19 && s.stage_name.rfind("IdrMarket", 0) == 0;
+    return ForcedShop() || (live::SceneStructure(s.stage_name) == 19 && s.stage_name.rfind("IdrMarket", 0) == 0);
 }
 
 void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     const int st = live::SceneStructure(s.stage_name);
-    if (st != 19)
+    if (st != 19 && !ForcedShop())
         shop_dismissed = false; // a new visit opens it again
     shop_in = ShopInside(s);
     Catalog* cat = services.catalog;
