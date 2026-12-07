@@ -47,6 +47,8 @@ bool Publisher::CollAction(std::string_view n, int64_t v) {
         if (home && !Action("ui_open", 22))
             return false;
         coll_home = home;
+        if (v != 0 && std::find(coll::Tabs.begin(), coll::Tabs.end(), v) != coll::Tabs.end())
+            coll_tab = static_cast<int>(v); // the Pages chooser's Art and Flowers tiles name their tab
         coll_open = 1;
         coll_by_tab = false;
         art_page.Open(ms + 180); // when the page has grown

@@ -301,22 +301,53 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                 // place of the bar (bar + 4); words split greedily, line 1 up to the miles
                 const double room1 = std::min(244.0, 316.0 - widths.Measure(Num(reward)) * 0.4 - 38.0);
                 const bool two_lines = widths.Measure(title) * 0.4 > room1;
-                if (two_lines) {
-                    std::string l1, rest;
+                // ans1 (owner 16): line 2 sits in the bar's place, up to the count (190 px with the x2 tab, else 240).
+                // A title whose second line is wider than that at 26 px (scale 4, factor 0.4) drops ONE text step to
+                // 20 px (scale 3, factor 0.3) and still takes two lines: bar + 8 draws l1 / l2 at the small size
+                const double room2 = (bonus || five) ? 190.0 : 240.0;
+                // hyphens = true also breaks after a '-' ("Group-" / "Stretching"), only for the small step
+                auto split = [&](double f, bool hyphens, std::string& l1, std::string& rest) {
+                    l1.clear();
+                    rest.clear();
                     for (size_t a = 0; a < title.size();) {
-                        const size_t b = std::min(title.find(' ', a), title.size());
+                        size_t b = std::min(title.find(' ', a), title.size());
+                        bool joined = false; // this piece follows a '-' with no space
+                        size_t hy = hyphens ? title.find('-', a) : std::string::npos;
+                        if (hy != std::string::npos && hy + 1 < b)
+                            b = hy + 1, joined = true;
                         const std::string word = title.substr(a, b - a);
-                        const std::string next = l1.empty() ? word : l1 + " " + word;
-                        if (rest.empty() && (l1.empty() || widths.Measure(next) * 0.4 <= room1))
+                        const bool glue = hyphens && a > 0 && title[a - 1] == '-';
+                        const std::string& cur = rest.empty() ? l1 : rest;
+                        const std::string sep = (cur.empty() || glue) ? "" : " ";
+                        const std::string next = l1 + sep + word;
+                        if (rest.empty() && (l1.empty() || widths.Measure(next) * f <= room1))
                             l1 = next;
                         else
-                            rest += (rest.empty() ? "" : " ") + word;
-                        a = b + 1;
+                            rest += sep + word;
+                        a = joined ? b : b + 1;
+                    }
+                };
+                bool small_step = false;
+                if (two_lines) {
+                    std::string l1, rest;
+                    split(0.4, false, l1, rest);
+                    if (widths.Measure(rest) * 0.4 > room2) {
+                        small_step = true;
+                        split(0.3, false, l1, rest);
+                        if (widths.Measure(rest) * 0.3 > room2) {
+                            std::string h1, h2;
+                            split(0.3, true, h1, h2); // a hyphen break may balance the two lines
+                            if (widths.Measure(h2) * 0.3 < widths.Measure(rest) * 0.3) {
+                                l1 = h1;
+                                rest = h2;
+                            }
+                        }
                     }
                     o_today.T(p + "l1", l1);
                     o_today.T(p + "l2", rest);
                 }
-                o_today.I(p + "bar", ((bonus || five) ? 2 : 0) + (prog >= goal ? 1 : 0) + (two_lines ? 4 : 0));
+                o_today.I(p + "bar", ((bonus || five) ? 2 : 0) + (prog >= goal ? 1 : 0) + (two_lines ? 4 : 0) +
+                                         (small_step ? 8 : 0));
                 // checklist judge fix 3: the count pill sizes from its text (text_scale 4 = 0.4 x
                 // the scale-10 width) with 16 px each side, never under the T9d 110 nor past the
                 // 220 card's 10 px rims ("5000/5000")
