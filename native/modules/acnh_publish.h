@@ -32,6 +32,7 @@
 #include "acnh_tabs.h"
 #include "acnh_motion.h"
 #include "acnh_kept.h"
+#include "acnh_seen.h"
 #include "acnh_ribbon.h"
 #include "acnh_turnip_book.h"
 #include "acnh_turnip_page.h"
@@ -539,6 +540,7 @@ private:
     field_watch::Watch fw;
     bool fw_loaded = false; ///< the companion handed over the number it kept
     KeptFlags kept;         ///< the way the kept numbers come in
+    seen::Seen seen;        ///< "a save was ever read", kept in slot seen::Slot (acnh_seen.h)
     note::Notebook note;    ///< the notebook (N1: text and keeping; the page reads and calls it)
     // its page (acnh_publish_notebook.cpp, acnh_note_page.h)
     acnh::note::Page note_page;
