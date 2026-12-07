@@ -18,6 +18,8 @@
 #include <cinttypes>
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -120,6 +122,133 @@ void TexTrace(Romfs* romfs, std::string& last, std::string& log) {
     (void)romfs, (void)last, (void)log;
 #endif
 }
+
+/// The app's external files directory (adb pull), from /proc/self/cmdline.
+std::string FilesDir() {
+#ifdef __ANDROID__
+    char pkg[256] = {};
+    if (std::FILE* f = std::fopen("/proc/self/cmdline", "rb")) {
+        if (std::fread(pkg, 1, sizeof pkg - 1, f) == 0)
+            pkg[0] = 0;
+        std::fclose(f);
+    }
+    if (char* c = std::strchr(pkg, ':'))
+        *c = 0;
+    return "/sdcard/Android/data/" + std::string{pkg} + "/files/";
+#else
+    return "";
+#endif
+}
+
+std::string Prop(const char* name) {
+#ifdef __ANDROID__
+    char v[PROP_VALUE_MAX] = {};
+    __system_property_get(name, v);
+    return v;
+#else
+    (void)name;
+    return "";
+#endif
+}
+
+/// Memory hunt (probe2: the item the player looks at in a shop, the shop stocks):
+/// `setprop debug.acnh.find <hex u16>[,<n>]` keeps every 2-byte-aligned guest address in the heap and
+/// the main image holding that value (a fresh value starts over); `setprop debug.acnh.refind <hex
+/// u16>[,<n>]` keeps only the kept addresses that now hold it (change the selection in game first);
+/// `setprop debug.acnh.dump <hex main.dat offset>,<count>` logs <count> 8-byte item records there.
+/// Each step logs "ACNH probe:" lines (count, the first 48 hits with their 16 bytes) and writes the
+/// whole list to acnh-find.txt. The ",<n>" tail only makes a repeat value a new value.
+void MemProbe(const EdenDsmodHostApi& host, const live::LiveSnapshot& s, std::string& find_prop,
+              std::string& refind_prop, std::string& dump_prop, std::vector<uint64_t>& hits) {
+    const live::Guest g{host};
+    auto log = [&](const std::string& l) {
+        if (host.log)
+            host.log(host.userdata, EDEN_DSMOD_LOG_INFO, ("ACNH probe: " + l).c_str());
+    };
+    auto where = [&](uint64_t a) {
+        char b[96];
+        if (s.main_dat && a >= s.main_dat && a < s.main_dat + 0x1000000)
+            std::snprintf(b, sizeof b, "dat+0x%" PRIx64, a - s.main_dat);
+        else if (a >= s.main_base && a < s.main_base + s.main_size)
+            std::snprintf(b, sizeof b, "main+0x%" PRIx64, a - s.main_base);
+        else
+            std::snprintf(b, sizeof b, "heap+0x%" PRIx64, a - s.heap_lo);
+        return std::string{b};
+    };
+    auto report = [&](const char* what, unsigned id, uint64_t ms) {
+        log(Fmt("%s 0x%x: %zu hits in %" PRIu64 " ms", what, id, hits.size(), ms));
+        std::string all;
+        for (size_t i = 0; i < hits.size(); ++i) {
+            uint8_t b[16] = {};
+            g.Read(hits[i] & ~uint64_t{7}, b, sizeof b);
+            std::string hex;
+            for (uint8_t x : b)
+                hex += Fmt("%02x", x);
+            const std::string l = Fmt("0x%" PRIx64 " ", hits[i]) + where(hits[i]) + " " + hex;
+            if (i < 48)
+                log(l);
+            all += l + "\n";
+        }
+        const std::string path = FilesDir() + "acnh-find.txt";
+        if (std::FILE* f = std::fopen(path.c_str(), "wb")) {
+            std::fwrite(all.data(), 1, all.size(), f);
+            std::fclose(f);
+        }
+    };
+    const std::string fp = Prop("debug.acnh.find");
+    if (fp != find_prop) {
+        find_prop = fp;
+        if (!fp.empty()) {
+            const unsigned id = static_cast<unsigned>(std::strtoul(fp.c_str(), nullptr, 16));
+            const uint64_t t0 = live::NowMs();
+            hits.clear();
+            std::vector<uint8_t> buf(1 << 16);
+            const std::pair<uint64_t, uint64_t> ranges[] = {{s.main_base, s.main_base + s.main_size},
+                                                            {s.heap_lo, s.heap_hi}};
+            for (const auto& [lo, hi] : ranges)
+                for (uint64_t a = lo & ~uint64_t{0xffff}; a < hi && hits.size() < 2000000;
+                     a += buf.size()) {
+                    if (!g.Read(a, buf.data(), buf.size()))
+                        continue;
+                    for (size_t o = 0; o < buf.size(); o += 2)
+                        if ((buf[o] | (buf[o + 1] << 8)) == id)
+                            hits.push_back(a + o);
+                }
+            report("find", id, live::NowMs() - t0);
+        }
+    }
+    const std::string rp = Prop("debug.acnh.refind");
+    if (rp != refind_prop) {
+        refind_prop = rp;
+        if (!rp.empty()) {
+            const unsigned id = static_cast<unsigned>(std::strtoul(rp.c_str(), nullptr, 16));
+            const uint64_t t0 = live::NowMs();
+            std::vector<uint64_t> keep;
+            for (uint64_t a : hits) {
+                uint16_t v = 0;
+                if (g.Get(a, v) && v == id)
+                    keep.push_back(a);
+            }
+            hits.swap(keep);
+            report("refind", id, live::NowMs() - t0);
+        }
+    }
+    const std::string dp = Prop("debug.acnh.dump");
+    if (dp != dump_prop) {
+        dump_prop = dp;
+        char* end = nullptr;
+        const uint64_t off = std::strtoull(dp.c_str(), &end, 16);
+        const unsigned n = end && *end == ',' ? static_cast<unsigned>(std::strtoul(end + 1, nullptr, 10)) : 8;
+        if (!dp.empty() && s.main_dat)
+            for (unsigned i = 0; i < n && i < 64; ++i) {
+                uint8_t b[8] = {};
+                if (!g.Read(s.main_dat + off + 8 * i, b, 8))
+                    break;
+                log(Fmt("dump dat+0x%" PRIx64 " %02x%02x%02x%02x%02x%02x%02x%02x", off + 8 * i, b[0], b[1],
+                        b[2], b[3], b[4], b[5], b[6], b[7]));
+            }
+    }
+}
 } // namespace
 #endif
 
@@ -178,6 +307,7 @@ void Publisher::BuildDiag(const EdenDsmodHostApi& host, const live::LiveSnapshot
         talk_trace.clear();
     }
     TexTrace(services.romfs, tex_prop, card_trace);
+    MemProbe(host, s, find_prop, refind_prop, dump_prop, find_hits);
     card_trace += TakeTalkCardLog();
     card_trace += ui::TakeGapLog(); // pictures that were missing (drawn as nothing)
     if (!card_trace.empty() && host.log) { // CardAnim's clock lines, picture builds, TexTrace's lines

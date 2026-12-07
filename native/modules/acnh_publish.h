@@ -611,6 +611,8 @@ private:
     void PollCardPreview(uint64_t now);
     std::string tex_prop; ///< diagnostics: debug.acnh.tex as last handled (BuildDiag)
     std::string card_trace; ///< diagnostics: "ACNH card:" lines BuildDiag logs
+    std::string find_prop, refind_prop, dump_prop; ///< diagnostics: debug.acnh.find / refind / dump (MemProbe)
+    std::vector<uint64_t> find_hits; ///< diagnostics: guest addresses MemProbe kept
     /// A5: scene.title / scene.phone / scene.loading publish through the same debounce
     /// (2 samples on, 600 ms off), so one stray "Title" sample cannot flip ui.pg
     SheetGate g_title, g_phone, g_load; ///< debounced open / close: one epoch per talk (acnh_sheet_gate.h)
