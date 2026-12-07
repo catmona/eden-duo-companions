@@ -167,8 +167,8 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         o_ward.T(p + "disc", std::string{"module:acnh/ui/ward/"} + (have ? "disc" : "ring") + "?d=68&id=" + std::to_string(c));
         o_ward.T("txt." + p + "name", lab[i]);
         if (i == cur) {
-            o_ward.I("ward.cur.x", x + 4 - 6);
-            o_ward.T("ward.cur", "module:acnh/ui/ward/cur?w=" + std::to_string(sw - 8) + "&h=134");
+            o_ward.I("ward.cur.x", x + 4 - 6); // the ring is drawn 6 px into its picture
+            o_ward.T("ward.cur", "module:acnh/ui/ward/cur?w=" + std::to_string(sw - 8) + "&h=134&cw=400");
         }
         x += sw;
     }
@@ -196,8 +196,9 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         o_ward.T("txt." + p + "name", r->name);
         for (int j = 0; j < 2; ++j) {
             const int st = r->st[j];
-            o_ward.T("txt." + p + "s" + std::to_string(j), st ? StyleWord[st] : "");
-            o_ward.I(p + "m" + std::to_string(j), st && (st == st1 || st == st2) ? 1 : 0);
+            const bool m = st && (st == st1 || st == st2); // green when it is the piece's style
+            o_ward.T("txt." + p + "s" + std::to_string(j) + ".ok", m ? StyleWord[st] : "");
+            o_ward.T("txt." + p + "s" + std::to_string(j) + ".no", st && !m ? StyleWord[st] : "");
         }
         fx = tx + wmax + 40;
         ++nb;
@@ -210,7 +211,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     o_ward.I("ward.sep", sep);
     const int ns = std::min<int>(static_cast<int>(small.size()), MaxSmall);
     o_ward.I("ward.sn", ns);
-    o_ward.T("txt.ward.others", ns ? (nb ? "The others wear" : "Your residents wear") : "");
+    o_ward.T("txt.ward.others", ns && nb ? "The others wear" : "");
     const int share = ns ? (E - sep) / ns : 0;
     for (int k = 0; k < ns; ++k) {
         const Res* r = small[static_cast<size_t>(k)];

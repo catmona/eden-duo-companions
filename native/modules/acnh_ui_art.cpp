@@ -467,6 +467,8 @@ std::vector<std::string> Art::Keys() {
     for (const char* piece : {"bar?w=40&h=24&c=4ba482", "range?w=75&h=52", "cap?w=75&h=12", "back?w=100&h=36&p=60",
                               "dots?w=1092&h=3", "dash?w=1092&h=4&c=c9713a", "pat?w=110&h=72&k=0&c=4ba482", "sw?w=72&h=40&on=1"})
         keys.push_back(std::string{"ui/turn/"} + piece);
+    for (const char* piece : {"disc?d=68&id=2883", "ring?d=68&id=2883", "cur?w=140&h=134&cw=400", "face?d=116"})
+        keys.push_back(std::string{"ui/ward/"} + piece);
     for (const char* piece : {"card?on=1", "card?on=0", "bag?s=46", "step?s=42&n=2", "tick?s=46", "fade/2883?w=84&h=84"})
         keys.push_back(std::string{"ui/flow/"} + piece);
     static constexpr const char* pages[] = {"map",   "bag",   "critters", "diy",
@@ -792,6 +794,8 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
         return BuildCollectionArt(*this, key, std::string{p[2]}, p.size() == 4 ? std::string{p[3]} : "", out);
     if (family == "ui" && p.size() == 3 && p[1] == "turn")
         return BuildTurnipArt(*this, key, std::string{p[2]}, out);
+    if (family == "ui" && p.size() == 3 && p[1] == "ward")
+        return BuildWardrobeArt(*this, key, std::string{p[2]}, out);
     if (family == "ui" && p.size() == 3 && p[1] == "note")
         return BuildNotebookArt(key, std::string{p[2]}, out);
     if (family == "ui" && (p.size() == 3 || p.size() == 4) && p[1] == "flow")

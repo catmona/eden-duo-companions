@@ -129,6 +129,7 @@ bool BuildSectionArt(Art& art, const ArtKey& key, const std::string& piece, Imag
 /// ui/cal/<piece>: the calendar page (acnh_ui_calendar.cpp).
 bool BuildCalendarArt(Art& art, const ArtKey& key, const std::string& piece, Image& out);
 bool BuildTurnipArt(Art& art, const ArtKey& key, const std::string& piece, Image& out); // ui/turn/*
+bool BuildWardrobeArt(Art& art, const ArtKey& key, const std::string& piece, Image& out); // ui/ward/*
 bool BuildNotebookArt(const ArtKey& key, const std::string& piece, Image& out); // ui/note/*
 /// ui/coll/<piece>, ui/coll/tab/<name>: the Collection (acnh_ui_collection.cpp).
 bool BuildCollectionArt(Art& art, const ArtKey& key, const std::string& piece, const std::string& name, Image& out);
