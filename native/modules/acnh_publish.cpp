@@ -1364,7 +1364,7 @@ int Publisher::KeptIn(int slot, int64_t v) {
 void Publisher::PublishRibbonPick(Out& o) {
     // the colour Home's ribbon (PublishRibbon, published with the map) is drawn in
     const ribbon::Look look = ribbon::LookOf(services.romfs, rib.pick);
-    ribbon::SetColour(look.sampled ? look.body : Rgba{}, look.cream);
+    ribbon::SetColour(look.sampled ? look.body : ribbon::NoColour, look.cream);
     o.I("rib.k", rib.pick);
     o.I("rib.open", rib.open ? 1 : 0);
     o.I("rib.seq", rib.seq);

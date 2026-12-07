@@ -289,7 +289,7 @@ int Dip(uint64_t age_ms) {
 
 namespace {
 std::mutex colour_mu;
-Rgba colour{};
+Rgba colour = NoColour;
 bool colour_cream = false;
 } // namespace
 

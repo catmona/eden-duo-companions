@@ -94,6 +94,9 @@ bool SheetShown(uint64_t age_ms);
 /// LCmnDecideBtnPlus_Decide press dip, scale x1000: 1 at f0, .9 at f2, .962 at f4, 1 from f6.
 int Dip(uint64_t age_ms);
 
+/// "No picked colour": Default's yellow. Spelled out because acnh::Rgba{} is opaque black (a defaults to 255), which
+/// SetColour would take as a real colour (the black Default ribbon on the Thor, v5-ribbon2).
+inline constexpr Rgba NoColour{0, 0, 0, 0};
 /// The colour Home's ribbon takes (a = 0: the default yellow) and its name ink; set by the publisher every tick.
 void SetColour(Rgba body, bool cream);
 /// The colour and ink packed, for the map's cache key.
