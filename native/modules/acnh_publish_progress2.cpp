@@ -86,7 +86,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     const auto name_of = [&](uint16_t id, uint32_t free = 0) {
         return GameCase(s, "LayoutMsg/MainScreen", "0101", cat->PocketItemName(l, id, free, false));
     };
-    const auto w34 = [&](const std::string& t) { return static_cast<int>(widths.Measure(t)) * 6 / 10; };
+    const auto w30 = [&](const std::string& t) { return static_cast<int>(widths.Measure(t)) * 5 / 10; };
     const auto w44 = [&](const std::string& t) { return static_cast<int>(widths.Measure(t)) * 7 / 10; };
     const auto by_label = [&](std::string_view lab) -> uint16_t {
         static std::unordered_map<std::string, uint16_t> ids;
@@ -137,9 +137,9 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             const std::string p = "pg2.f" + std::to_string(k) + ".";
             const Fact f = k < fs.size() ? fs[k] : Fact{};
             o.T(p + "l", f.l);
-            o.T(p + "i", f.v.empty() ? std::string{} : f.i);
+            o.T(p + "i", f.i); // the design's icon before the value, read or not (FIX-p3-shared 7)
             o.T(p + "v", f.v.empty() ? std::string{"-"} : f.v);
-            o.I(p + "vx", f.i.empty() || f.v.empty() ? 0 : 44);
+            o.I(p + "vx", f.i.empty() ? 0 : 44);
             o.I(p + "on", f.l.empty() ? 0 : 1);
         }
     };
@@ -147,7 +147,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         const std::string p = std::string{"pg2.p"} + X;
         for (int k = 0; k <= 4; ++k) // the section's card, as tall as its rows (a static card for each count)
             o.I(std::string{"pg2."} + X + "h" + std::to_string(k), k == rows ? 1 : 0);
-        o.T(p, ui + "nameplate?w=" + std::to_string(std::clamp(w34(t) + 48, 120, 700)) + "&h=56&c=" + kGreen +
+        o.T(p, ui + "nameplate?w=" + std::to_string(std::clamp(w30(t) + 48, 120, 700)) + "&h=56&c=" + kGreen +
                    "&cw=700");
         o.T(p + "t", t);
         o.T(p + "n", note);
@@ -189,7 +189,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 if (const auto* ci = cat->FindItem(s.pockets[i].id); ci && ci->price > 0)
                     at = i;
         if (at < 0) {
-            look(ui + "icon/box?s=190", ui + "icon/pocket?s=30", "In your pockets", "Nothing to drop off");
+            look(ui + "icon/box?s=190", ui + "icon/pocket?s=30", "Nothing Â· in your pockets", "Nothing to drop off");
             band(0, "", "");
             facts({{"The box pays", bell34, ""}, {"Paid", "", ""}, {"The counter pays", bell34, ""}});
             section('A', 0, "Instead", "");
@@ -207,13 +207,37 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         const bool donated =
             s.donated_ok && std::find(s.donated.begin(), s.donated.end(), it.id) != s.donated.end();
         const bool wanted = museum && s.donated_ok && !donated;
-        look(icon(it.id, 190), ui + "icon/pocket?s=30", "In your pockets", name_of(it.id, it.free));
+        // the design's "<kind icon> Fossil Â· in your pockets" (FIX-dropoff 1): ItemParam.ItemKind in a word
+        static const std::pair<uint32_t, const char*> kKind[] = {
+            {Crc32("Fossil"), "Fossil"},     {Crc32("Insect"), "Bug"},        {Crc32("Fish"), "Fish"},
+            {Crc32("DiveFish"), "Sea creature"}, {Crc32("Picture"), "Art"}, {Crc32("Sculpture"), "Art"},
+            {Crc32("Axe"), "Tool"},          {Crc32("AxeStone"), "Tool"},     {Crc32("Net"), "Tool"},
+            {Crc32("FishingRod"), "Tool"},   {Crc32("Shovel"), "Tool"},       {Crc32("Slingshot"), "Tool"},
+            {Crc32("Ladder"), "Tool"},       {Crc32("Watering"), "Tool"},     {Crc32("Ftr"), "Furniture"},
+            {Crc32("Tops"), "Clothing"},     {Crc32("Bottoms"), "Clothing"}, {Crc32("Cap"), "Clothing"},
+            {Crc32("Shoes"), "Clothing"},    {Crc32("Socks"), "Clothing"},   {Crc32("Accessory"), "Clothing"},
+            {Crc32("Bag"), "Clothing"},      {Crc32("Umbrella"), "Clothing"}, {Crc32("Flower"), "Flower"},
+            {Crc32("Ore"), "Material"},      {Crc32("Turnip"), "Turnips"},   {Crc32("Vegetable"), "Crop"},
+            {Crc32("Rug"), "Rug"},           {Crc32("Music"), "Song"},       {Crc32("Poster"), "Poster"},
+            {Crc32("Fence"), "Fence"},       {Crc32("Gyroid"), "Gyroid"},    {Crc32("Money"), "Bells"}};
+        const char* word = "Item";
+        for (const auto& [k, w] : kKind)
+            if (ci && ci->kind == k)
+                word = w;
+        std::string kic = ui + "icon/pocket?s=30";
+        if (museum)
+            kic = std::string{Key} + "map/icon/museum?s=30";
+        else if (ci && ci->menu_icon.starts_with("Layout_MenuIcon_"))
+            kic = std::string{Key} + "icon/menu/" + ci->menu_icon.substr(16) + "?s=30";
+        look(icon(it.id, 190), kic, std::string{word} + " Â· in your pockets", name_of(it.id, it.free));
         if (wanted)
             band(3, ui + "icon/owl?s=36&c=a5471e", "Blathers still wants this one");
         else if (museum && donated)
             band(2, ui + "icon/owl?s=36&c=2f7a5e", "Blathers has this one");
+        else if (counter > 0) // no museum word for it: the box's terms (FIX-dropoff 2, no empty gap)
+            band(1, ui + "icon/bellc?s=36", "The box pays 80% of the counter, the next morning");
         else
-            band(0, "", "");
+            band(1, ui + "icon/pocket?s=36", "Nook's Cranny does not buy this one");
         facts({{"The box pays", bell34, counter > 0 ? Num(box) : ""},
                {"Paid", "", "Tomorrow"},
                {"The counter pays", bell34, counter > 0 ? Num(counter) : ""}});
@@ -228,7 +252,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     }
     case 2: { // own house: storage (the house stage and the loans are not read)
         title("At home", "Tom Nook's loans and your storage");
-        look(ui + "icon/house?s=190", ui + "icon/house?s=30", "House", "Your house");
+        look(std::string{Key} + "map/icon/playerhouse?s=190", std::string{Key} + "map/icon/playerhouse?s=30", "House",
+             "Your house");
         band(0, "", ""); // the loan is not read
         static const int kSteps[] = {2400, 3200, 4000, 5000, 7000, 9000};
         const int64_t cap = static_cast<int64_t>(s.chest.size());
@@ -238,7 +263,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         int64_t stored = 0;
         for (const live::Item& it : s.chest)
             stored += it.Empty() ? 0 : 1;
-        facts({{"House upgrades", "", ""},
+        facts({{"House upgrades", ui + "icon/house?s=34", ""}, // the house stage is not read
                {"Storage upgrades", "", cap > 0 ? of(ups, 6) : ""},
                {"Loans paid", bell34, ""}});
         section('A', cap > 0 ? 1 : 0, "Storage at home", "");
@@ -274,7 +299,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             bridges += uid == 26 ? 1 : 0;
             slopes += uid == 27 ? 1 : 0;
         }
-        section('A', read ? 2 : 0, "Built on your island", "each adds to your island rating");
+        section('A', read ? 2 : 0, "Built on your island", "each adds 15 points to your island rating");
         if (read)
             rows('A', 2, {{std::string{Key} + "icon/menu/Bridge?s=64", "Bridges", of(bridges, 8), permille(bridges, 8), true},
                           {std::string{Key} + "icon/menu/Slope?s=64", "Inclines", of(slopes, 8), permille(slopes, 8)}});
@@ -313,7 +338,11 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         const int64_t tickets_price = gi && gi->price > 0 ? gi->price / 100 : 0;
         look(globe ? std::string{Key} + "icon/itemart/" + std::to_string(globe) + "?s=190&trim=1" : ui + "icon/hotel?s=190", ui + "icon/ticket?s=30",
              "Souvenir", globe ? name_of(globe) : "");
-        band(0, "", ""); // the catalog list is not read
+        if (globe && xs.collect_ok) // PlayerOther.ItemCollectBit: the items the catalog lists
+            band(xs.Collected(globe) ? 2 : 3, ui + "icon/ticket?s=36",
+                 xs.Collected(globe) ? "In your catalog" : "Not in your catalog yet");
+        else
+            band(0, "", "");
         const uint16_t tid = by_label("HotelTicket");
         int64_t have = -1;
         if (tid && s.pockets_ok) {

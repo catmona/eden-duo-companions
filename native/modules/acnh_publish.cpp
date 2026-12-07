@@ -1209,7 +1209,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     {
         live::ExtraReader::Need xn;
         const bool card = !card_who.empty(); // a talk card: its owned row, today's visitors (WhatToRead)
-        xn.book = page == 3 || warm || card;
+        xn.book = page == 3 || warm || card || pg2_scr == 5; // pg2 hotel: the catalog bits
         xn.today = page == 5 || page == 1 || page == 2 || warm || card; // EV: sheets on map / pockets
         xn.map = page == 1 || page == 5 || warm; // v5 Home holds the map
         xn.daily = true; // the gyroid and the recipe are told from a change, so on every page
