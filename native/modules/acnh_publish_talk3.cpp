@@ -294,7 +294,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     const std::string npc = std::string{Key} + "icon/npc/";
     // Daisy Mae: the Sunday price (kabu_sun) until noon
     if (Weekday(today) == 0 && s.h < 12 && s.kabu_sun > 0)
-        rows.push_back({npc + "boc?s=80", Msg("String/Npc/STR_SNpcName", "boc", "Daisy Mae") + ": " +
+        rows.push_back({std::string{Key} + "icon/item/7734?s=80&trim=1", Msg("String/Npc/STR_SNpcName", "boc", "Daisy Mae") + ": " +
                                               std::to_string(s.kabu_sun) + " till noon",
                         "Turnips for the week, on the plaza"});
     // K.K.: the game's own rule (KkDay) on each of the next 7 game days

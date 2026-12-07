@@ -565,6 +565,18 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
             const Image t = p.Mask("LMyDesignExchSearchSwkbdBtn", "SwkbdTextAreaUnderLine^s", key.Col("c", C(122, 106, 80)));
             if (t.Empty() || w < 12 || h < 1)
                 return false;
+            if (const int step = key.Int("step", 0), tw = key.Int("tw", 0); step > 0 && tw > 0 && w >= step) { // ticks as the design draws them: tw wide, h tall, one every step px
+                p.out = Image(w, h);
+                // the design's pitch is 61.4 px (its ticks sit at 61 122 183 245 307 368 429 491 553 from the rule's left)
+                static constexpr int Extra[] = {0, 0, 0, 1, 2, 2, 2, 3, 4};
+                for (int k = 1; k <= 9; ++k) {
+                    const int x0 = k * step + Extra[k - 1];
+                    if (x0 + tw >= w)
+                        break;
+                    draw::FillRect(p.out, x0, 0, x0 + tw, h, key.Col("c", C(201, 180, 131)));
+                }
+                return true;
+            }
             if (const int step = key.Int("step", 0); step > 0 && w >= step) { // dotted rule: short ticks `step` apart (the to-do editor)
                 const int on = key.Int("on", 22), lead = (step - on) / 2;
                 const Image cap = draw::Crop(draw::CropAlpha(t), 0, 0, draw::CropAlpha(t).w / 2, draw::CropAlpha(t).h);
