@@ -185,6 +185,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
     // what to build: the card that is up, or before it the one of whoever stands in reach
     const std::string who = !pv.who.empty() ? pv.who : up ? talk.who : cc.phase != 0 ? std::string{} : s.talk_near;
     card_who = who; // WhatToRead reads for it
+    m2_who = up ? who : std::string{}; // the home2set moments of a talk (acnh_publish_moments2.cpp)
     if (!who.empty()) {
         const int64_t gd = s.clock_ok ? pub::GameDay(s) : 0;
         int item[2] = {-1, -1}; // photo, poster

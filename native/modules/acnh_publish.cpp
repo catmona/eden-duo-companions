@@ -284,6 +284,10 @@ live::Need Publisher::WhatToRead() const {
         n.money = true;
     if (shop_in) // the Nook's Cranny moment: pockets, wallet, turnip prices, the native fruit
         n.pockets = n.money = n.kabu = n.profile = true;
+    if (m2_scr > 0) // a home2set moment: pockets and money; storage for the chest and Tom Nook's desk
+        n.pockets = n.money = true;
+    if (m2_scr == 1 || m2_scr == 6)
+        n.chest = true;
     if (ward_bag) // the Wardrobe: the cursor's piece, storage, the residents' styles
         n.pockets = n.chest = n.residents = true;
     return n;
@@ -1246,6 +1250,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_catch);
     BuildAbd(s); // every tick: it opens on its own in Resident Services
     Emit(host, o_abd);
+    BuildMoments2(s); // every tick: the home2set moments (a talk with Orville, Tom Nook, K.K., Gulliver)
+    Emit(host, o_m2);
     if (warm) { // every page, so the waiting page's hidden copies request every page's pictures
         BuildMap(s);
         Emit(host, o_map);
@@ -1491,6 +1497,11 @@ bool Publisher::Action(const char* action, int64_t a) {
         shop_dismissed = true;
         o_shop.key = ~uint64_t{0};
         return Action("ui_open", 25); // and Home, as every page's Island button (v5.home)
+    }
+    if (n == "m2_close") { // a home2set moment's Island button: closed until the moment changes
+        m2_dismissed = true;
+        o_m2.key = ~uint64_t{0};
+        return Action("ui_open", 25);
     }
     if (n == "bag_sel") { // r9 (owner): an item tap selects it; -1 (a tap on anything else) = none
         bag_sel = v < 0 ? -1 : v;

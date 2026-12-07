@@ -883,9 +883,25 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             ui::ButtonStripe(art, out);
         return true;
     }
+    if (g == "npcphoto") { // a special NPC's photo (Layout_NpcBromide_NpcSp<Who>) at its own size, never enlarged
+        std::string who{key.Str("who")};
+        if (who.empty())
+            return false;
+        if (who[0] >= 'a' && who[0] <= 'z')
+            who[0] = static_cast<char>(who[0] - 'a' + 'A');
+        out = art.ModelIcon("Layout_NpcBromide_NpcSp" + who);
+        return !out.Empty();
+    }
     if (g == "nameplate") { // the game's name plate in c: (w+16) x (h+16) with its shadow, w x h with sh=0
         const int w = std::clamp(key.Int("w", 300), 8, 1240), h = std::clamp(key.Int("h", 76), 8, 400);
         out = ui::NamePlate(art, w, h, theme::Fill(key.Col("c", C("2f7a5e"))), key.Int("sh", 1) != 0);
+        // cw: the plate at the left of a wider clear canvas (cw + 16 wide), for a plate whose width the module picks
+        // inside a fixed rect (v5 home2set moments: the title plate of a villager's name)
+        if (const int cw = std::clamp(key.Int("cw", 0), 0, 1240); cw > w) {
+            Image wide(cw + (out.w - w), out.h);
+            draw::Composite(wide, out, 0, 0);
+            out = std::move(wide);
+        }
         return true;
     }
     if (g == "v5" && n == "ribbon") {

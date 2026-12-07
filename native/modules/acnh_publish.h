@@ -377,6 +377,13 @@ private:
     bool abd_in = false, abd_dismissed = false;
     int64_t abd_voucher = -1; ///< a Bell voucher's Nook's price (0 = not found)
     void BuildAbd(const live::LiveSnapshot& s);
+    // the v5 home2set moments (acnh_publish_moments2.cpp): page "home2", m2.*
+    Out o_m2;
+    bool m2_dismissed = false; ///< the Island button closed it until the moment changes
+    int m2_was = 0, m2_scr = 0; ///< the moment asked for last tick; the one up (WhatToRead reads for it)
+    std::string m2_who;        ///< the speaker of the talk that is up (BuildCard), "" none
+    int Moment2Of(const live::LiveSnapshot& s) const;
+    void BuildMoments2(const live::LiveSnapshot& s);
     // the Wardrobe page (acnh_publish_wardrobe.cpp): up while the pocket cursor rests on clothing
     Out o_ward;
     bool ward_dismissed = false; ///< the Island button closed it until the pockets close
