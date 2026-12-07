@@ -65,6 +65,19 @@ private:
     std::unique_ptr<Impl> impl;
 };
 
+/// The manifest's text_scale for each type size (the pipeline's type_table.py SCALE, checked equal at
+/// build time by patch_v5anchor.py): 20 -> 3, 26 -> 4, 34 -> 5, 44 -> 7; 0 = not a table size.
+constexpr int TypeScale(int px) {
+    return px == 20 ? 3 : px == 26 ? 4 : px == 34 ? 5 : px == 44 ? 7 : 0;
+}
+
+/// The one width rule for "label + icon + value" lines: `text`'s drawn width at type size `px`
+/// (the runtime's measure at text_scale 10, times the table scale). Icons after a label sit at
+/// label x + DrawnW + 10, so they follow the type table instead of a typed scale.
+inline int DrawnW(TextWidth& w, const std::string& text, int px) {
+    return w.Measure(text) * TypeScale(px) / 10;
+}
+
 class Publisher {
 public:
     static constexpr int CardPieceCount = 12; ///< rows of CardPieces (acnh_publish_scene.cpp)

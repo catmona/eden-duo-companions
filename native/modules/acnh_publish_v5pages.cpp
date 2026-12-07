@@ -215,7 +215,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.T(p + "price", pr);
         o_crit.I(p + "bellx", Right - tw(pr, 4) - 24 - 15);
         o_crit.I(p + "bellx5", Right - tw(pr, 5) - 12 - 30); // the cpedia moment's 34 px price, its 34 px bag
-        o_crit.I(p + "bellx6", Right - tw(pr, 6) - 12 - 34); // this page's row price at the ROW role (FIX-crit 4)
+        o_crit.I(p + "bellx6", Right - tw(pr, TypeScale(34)) - 12 - 34); // the row price at 34 px (FIX-crit 4; the type table scale)
         o_crit.T(p + "pic", pic(row.i, info, 150, 68));
         const std::string hrs = HoursText(row.hours, de);
         std::string line = std::string{info.place[de]} + sep + hrs;
@@ -356,9 +356,9 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     const CritterInfo info = FindCritterInfo(*cat, k, all[cr->i].item);
     const std::string nm_ = name(cr->i);
     o_crit.T("crit.c.name", nm_);
-    o_crit.T("crit.c.plate", std::string{Key} + "ui/nameplate?w=" + std::to_string(tw(nm_, 6) + 48) + "&h=56&c=2f7a5e");
-    o_crit.I("crit.c.name.cx", 98 + (tw(nm_, 6) + 48) / 2);
-    o_crit.I("crit.c.plate.w", tw(nm_, 6) + 48);
+    o_crit.T("crit.c.plate", std::string{Key} + "ui/nameplate?w=" + std::to_string(tw(nm_, TypeScale(34)) + 48) + "&h=56&c=2f7a5e");
+    o_crit.I("crit.c.name.cx", 98 + (tw(nm_, TypeScale(34)) + 48) / 2);
+    o_crit.I("crit.c.plate.w", tw(nm_, TypeScale(34)) + 48);
     o_crit.T("crit.c.pic", pic(cr->i, info, 360, 300));
     const std::string pr = price(cr->i);
     o_crit.T("crit.c.price", pr.empty() ? "" : de ? "Verkauf: " + pr : "Sells for " + pr);

@@ -111,9 +111,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     const auto name_of = [&](uint16_t id, uint32_t free = 0) {
         return GameCase(s, "LayoutMsg/MainScreen", "0101", cat->PocketItemName(l, id, free, false));
     };
-    const auto w26 = [&](const std::string& t) { return static_cast<int>(widths.Measure(t)) * 4 / 10; };
-    const auto w34 = [&](const std::string& t) { return static_cast<int>(widths.Measure(t)) * 6 / 10; };
-    const auto w44 = [&](const std::string& t) { return static_cast<int>(widths.Measure(t)) * 7 / 10; };
+    const auto w26 = [&](const std::string& t) { return DrawnW(widths, t, 26); }; // the type table scale
+    const auto w34 = [&](const std::string& t) { return DrawnW(widths, t, 34); }; // the type table scale
+    const auto w44 = [&](const std::string& t) { return DrawnW(widths, t, 44); }; // the type table scale
     const auto by_label = [&](std::string_view lab) -> uint16_t {
         static std::unordered_map<std::string, uint16_t> ids;
         if (ids.empty())
@@ -538,7 +538,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                     s.chest.size() >= 9000 ? "the biggest storage Tom Nook builds" : "in your house"};
         break;
     }
-    case 7: { // K.K.: his show, a record's price and the songs to ask for (the songs you own are not read)
+    case 7: { // K.K.: his show, a record's price and the songs to ask for (owned = PlayerOther.ItemCollectBit)
         title(kTitles[7], "Plays on Saturday");
         static const uint32_t kMusic = Crc32("Music");
         std::vector<const Catalog::Item*> kk;
@@ -546,12 +546,23 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             if (it.kind == kMusic)
                 kk.push_back(&it);
         const int songs = static_cast<int>(kk.size());
-        // the songs to ask for turn with the day; the hero features the focused one (the grid's first). The songs
-        // you own are not read, so the kicker says no more than what it is
-        const size_t off = kk.empty() || !s.clock_ok ? 0 : static_cast<size_t>(s.d * 6) % kk.size();
-        const Catalog::Item* rec = kk.empty() ? nullptr : kk[off];
-        look(rec ? art(rec->id, 190) : "", "", "", "Song  \xC2\xB7  a K.K. record",
-             rec ? name_of(rec->id) : "K.K.'s songs are not read");
+        // owned songs: the catalog's collect bits (PlayerOther.ItemCollectBit, the read the Critterpedia and the
+        // catalog bands use). Read: the songs to ask for are the ones not collected yet; not read: every song
+        const bool own_ok = xs.collect_ok;
+        int have = 0;
+        std::vector<const Catalog::Item*> ask;
+        for (const auto* it : kk) {
+            if (own_ok && xs.Collected(it->id))
+                ++have;
+            else
+                ask.push_back(it);
+        }
+        // the songs to ask for turn with the day; the hero features the focused one (the grid's first)
+        const size_t off = ask.empty() || !s.clock_ok ? 0 : static_cast<size_t>(s.d * 6) % ask.size();
+        const Catalog::Item* rec = ask.empty() ? nullptr : ask[off];
+        look(rec ? art(rec->id, 190) : "", "", "",
+             own_ok ? "Song  \xC2\xB7  not in your music yet" : "Song  \xC2\xB7  a K.K. record",
+             rec ? name_of(rec->id) : own_ok && songs > 0 ? "You have every K.K. song" : "K.K.'s songs are not read");
         const bool sat = s.clock_ok && s.wday == 6;
         band_face = true; // p3_home2.py: K.K.'s face in a round white disc, the words after it
         band(3, std::string{Key} + "icon/npc/tkkA?s=40",
@@ -580,14 +591,14 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const std::string note = rec && !rec->menu_icon.empty() && rec->menu_icon.rfind("Layout_MenuIcon_", 0) == 0
                                      ? std::string{Key} + "icon/menu/" + rec->menu_icon.substr(16) + "?s=44&trim=1"
                                      : std::string{};
-        // "Songs you have": the songs you own are not read, so the value stays absent (gap rule)
-        tiles({{"Songs you have", note, "", songs > 0 ? "of " + Num(songs) : ""},
+        // "Songs you have": the collected songs; absent when the collect bits are not read (gap rule)
+        tiles({{"Songs you have", note, own_ok ? Num(have) : "", songs > 0 ? "of " + Num(songs) : ""},
                {"K.K.'s next show", "", when,
                 days < 0 ? "" : days == 0 ? "tonight from 6 PM" : days == 1 ? "tomorrow" : "in " + Num(days) + " days"}});
         pill("p2", "Songs you could ask for", "");
         std::vector<Row> rs;
-        for (size_t k = 0; k < kk.size() && k < 6; ++k) {
-            const auto* it = kk[(off + k) % kk.size()];
+        for (size_t k = 0; k < ask.size() && k < 6; ++k) {
+            const auto* it = ask[(off + k) % ask.size()];
             rs.push_back({art(it->id, 52), "", "", "", "", name_of(it->id)});
         }
         list(3, rs, "", 0);

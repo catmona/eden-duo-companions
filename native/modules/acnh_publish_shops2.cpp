@@ -527,7 +527,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             o_s2.I(p + "sub", g.sub ? 1 : 0);
             o_s2.T(p + "txt", g.t);
             o_s2.I(p + "x", x);
-            x += static_cast<int64_t>(widths.Measure(g.t)) * 6 / 10 + 10;
+            x += DrawnW(widths, g.t, 34) + 10; // the facts words are 34 px (the type table scale)
         }
     }
     for (; nt < 6; ++nt) {
