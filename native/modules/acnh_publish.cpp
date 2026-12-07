@@ -277,6 +277,8 @@ live::Need Publisher::WhatToRead() const {
     // what a talk card draws from, on every page while one is up or its speaker is in reach
     if (!card_who.empty())
         n.pockets = n.museum = n.wish = n.today = n.residents = true;
+    if (abd_in) // the ABD moment: savings, wallet, Miles
+        n.money = true;
     if (shop_in) // the Nook's Cranny moment: pockets, wallet, turnip prices, the native fruit
         n.pockets = n.money = n.kabu = n.profile = true;
     if (ward_bag) // the Wardrobe: the cursor's piece, storage, the residents' styles
@@ -1236,6 +1238,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_shop);
     BuildCatch(s); // every tick: a first catch comes up over Home
     Emit(host, o_catch);
+    BuildAbd(s); // every tick: it opens on its own in Resident Services
+    Emit(host, o_abd);
     if (warm) { // every page, so the waiting page's hidden copies request every page's pictures
         BuildMap(s);
         Emit(host, o_map);
@@ -1470,6 +1474,11 @@ bool Publisher::Action(const char* action, int64_t a) {
     if (n == "catch_close") { // the catch card's close (and a tap beside it)
         catch_k = -1;
         return true;
+    }
+    if (n == "abd_close") { // the ABD moment's Island button: closed until the player leaves
+        abd_dismissed = true;
+        o_abd.key = ~uint64_t{0};
+        return Action("ui_open", 25);
     }
     if (n == "shop_close") { // the moment's Island button: closed until the player leaves the shop
         shop_dismissed = true;

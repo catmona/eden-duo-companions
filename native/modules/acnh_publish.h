@@ -372,6 +372,11 @@ private:
     uint16_t catch_item = 0;
     uint64_t catch_at = 0;
     void BuildCatch(const live::LiveSnapshot& s);
+    // the ABD moment (acnh_publish_abd.cpp): savings, wallet, interest day and Miles in Resident Services
+    Out o_abd;
+    bool abd_in = false, abd_dismissed = false;
+    int64_t abd_voucher = -1; ///< a Bell voucher's Nook's price (0 = not found)
+    void BuildAbd(const live::LiveSnapshot& s);
     // the Wardrobe page (acnh_publish_wardrobe.cpp): up while the pocket cursor rests on clothing
     Out o_ward;
     bool ward_dismissed = false; ///< the Island button closed it until the pockets close

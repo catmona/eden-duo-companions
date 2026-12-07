@@ -1,0 +1,96 @@
+// SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The ABD moment (mocks/p3/abd.png): while the player is inside Resident Services (SceneStructure 20, where the ABD
+// and the Nook Stop stand; nothing tells the machine apart from the building) the bottom screen shows the savings,
+// the wallet, the next interest day and the Nook Miles. Its values:
+//   abd.on                     1 inside Resident Services and not sent away with the Island button
+//   abd.save, abd.save.on      "12,345 Bells" (savings, "" when not read)
+//   abd.wallet, abd.wallet.on  the pockets wallet
+//   abd.next, abd.days         "on Jan. 1", "in 25 days" (interest is paid on the 1st; the rate is not shown)
+//   abd.miles, abd.worth       "12,450 Miles", "worth 72,000 Bells as Bell vouchers" (500 Miles a voucher)
+#include "acnh_publish.h"
+#include "acnh_publish_detail.h"
+
+#include <string>
+
+#include "acnh_catalog.h"
+#include "acnh_lang.h"
+
+#if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
+#include <sys/system_properties.h>
+#endif
+
+namespace acnh {
+
+using namespace pub;
+
+namespace {
+
+// Diagnostics only: `adb shell setprop debug.acnh.abd 1` acts as if the player stood in Resident Services.
+bool ForcedAbd() {
+#if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
+    char b[PROP_VALUE_MAX] = {};
+    return __system_property_get("debug.acnh.abd", b) > 0 && b[0] == '1';
+#else
+    return false;
+#endif
+}
+
+int MonthDays(int y, int m) {
+    static const int d[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    const bool leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    return m == 2 && leap ? 29 : d[(m - 1) % 12];
+}
+
+} // namespace
+
+void Publisher::BuildAbd(const live::LiveSnapshot& s) {
+    const bool inside = ForcedAbd() || live::SceneStructure(s.stage_name) == 20;
+    if (!inside)
+        abd_dismissed = false; // a new visit opens it again
+    abd_in = inside;
+    o_abd.Clear();
+    const bool on = inside && !abd_dismissed && lang >= 0;
+    o_abd.I("abd.on", on ? 1 : 0);
+    const bool de = lang == static_cast<int>(Lang::EUde);
+    const bool save = on && s.bank >= 0, wal = on && s.wallet >= 0, mil = on && s.miles >= 0;
+    o_abd.I("abd.save.on", save ? 1 : 0);
+    o_abd.T("abd.save", save ? Num(s.bank) + (de ? " Sternis" : " Bells") : "");
+    o_abd.I("abd.wallet.on", wal ? 1 : 0);
+    o_abd.T("abd.wallet", wal ? Num(s.wallet) : "");
+    const bool next = on && s.clock_ok && s.mo >= 1 && s.mo <= 12 && s.d >= 1;
+    o_abd.I("abd.next.on", next ? 1 : 0);
+    if (next) {
+        static const char* en[12] = {"Jan.", "Feb.", "Mar.", "Apr.", "May", "June",
+                                     "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."};
+        static const char* dm[12] = {"Januar", "Februar", "M\xC3\xA4rz", "April", "Mai", "Juni",
+                                     "Juli", "August", "September", "Oktober", "November", "Dezember"};
+        const int nm = s.mo % 12; // the next month, 0-based
+        const int days = MonthDays(s.y, s.mo) - s.d + 1;
+        o_abd.T("abd.next", de ? std::string{"am 1. "} + dm[nm] : std::string{"on "} + en[nm] + " 1");
+        o_abd.T("abd.days", de ? (days == 1 ? std::string{"morgen"} : "in " + std::to_string(days) + " Tagen")
+                               : (days == 1 ? std::string{"tomorrow"} : "in " + std::to_string(days) + " days"));
+    } else {
+        o_abd.T("abd.next", "");
+        o_abd.T("abd.days", "");
+    }
+    o_abd.I("abd.miles.on", mil ? 1 : 0);
+    o_abd.T("abd.miles", mil ? Num(s.miles) + (de ? " Meilen" : " Miles") : "");
+    // a Bell voucher (500 Miles at the Nook Stop) sells for a quarter of its ItemParam price
+    if (abd_voucher < 0 && services.catalog) {
+        abd_voucher = 0;
+        for (const auto& it : services.catalog->Items())
+            if (it.price > 0 && services.catalog->ItemName(Lang::USen, it.id) == "Bell voucher") {
+                abd_voucher = it.price / 4;
+                break;
+            }
+    }
+    const int64_t worth = mil && abd_voucher > 0 ? (s.miles / 500) * abd_voucher : 0;
+    o_abd.I("abd.worth.on", worth > 0 ? 1 : 0);
+    o_abd.T("abd.worth", worth > 0 ? (de ? "als Gutscheine " + Num(worth) + " Sternis wert"
+                                         : "worth " + Num(worth) + " Bells as Bell vouchers")
+                                   : "");
+}
+
+} // namespace acnh
