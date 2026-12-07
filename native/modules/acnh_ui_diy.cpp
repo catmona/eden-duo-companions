@@ -5,6 +5,9 @@
 // the paper tile without its seams, the soft shadow of cards and panel, the tilted "New!" flag.
 #include <algorithm>
 #include <cmath>
+#include <mutex>
+#include <string>
+#include <utility>
 
 #include "acnh_game_icons.h"
 #include "acnh_ui_prims.h"
@@ -73,6 +76,74 @@ Image NewTag(Art& art, const Image& text) {
     const double inv[6] = {c, s, fx - c * cx - s * cy, -s, c, fy + s * cx - c * cy};
     draw::AffineComposite(out, flat, inv);
     return out;
+}
+
+namespace {
+std::mutex gap_mutex;
+std::string gap_log;
+} // namespace
+
+void NoteGap(std::string_view what) {
+    std::scoped_lock lock{gap_mutex};
+    const std::string line = std::string{what} + "\n";
+    if (gap_log.size() < 2048 && gap_log.find(line) == std::string::npos)
+        gap_log += line;
+}
+
+std::string TakeGapLog() {
+    std::scoped_lock lock{gap_mutex};
+    return std::exchange(gap_log, {});
+}
+
+Image ItemBadge(Art& art, std::string_view kind, double d) {
+    const int n = std::max(2, static_cast<int>(std::lround(d)));
+    const auto mark = [&](const char* tex, Rgba lo, Rgba hi) {
+        return draw::Resize(draw::Tint(art.Tex("LRecipeBtn", tex), lo, hi), n, n);
+    };
+    // the card's corner marks, as LRecipeBtn draws them (#252525 on clear)
+    if (kind == "pocket")
+        return mark("WorkBenchPocketMark^t", C("bdbdbd00"), C("252525ff"));
+    if (kind == "stor")
+        return mark("WorkBenchCardStorage^t", C("bdbdbd00"), C("252525ff"));
+    if (kind == "made")
+        return mark("WorkBenchCardCheckMark^t", C("bdbdbd00"), C("252525ff"));
+    if (kind == "custom")
+        return mark("WorkBenchCardRemakeMark^t", C("bdbdbd00"), C("252525ff"));
+    if (kind == "fav")
+        return mark("PocketMenuFavoriteMark^t", C("6d3f0000"), C("ff9400ff"));
+    if (kind == "can" || kind == "both") { // N_CanMake_00: #ffa100 round base, the hammer 36 of 61 in #281f0b
+        Image out = draw::Resize(draw::MaskTint(art.Tex("LRecipeBtn", "WorkBenchCardNewBase^s"), C("ffa100f0")), n, n);
+        const Image g = kind == "can" ? art.Tex("LRecipeBtn", "IconCatCanMake_64^s")
+                                      : art.Tex("LRecipeCategory", "IconCatCanMakeBoth^s");
+        if (out.Empty() || g.Empty())
+            return {};
+        draw::PasteC(out, draw::Fit(draw::MaskTint(g, C("281f0b")), d * 36 / 61, d * 36 / 61), out.w / 2.0,
+                     out.h / 2.0);
+        return out;
+    }
+    if (kind == "done" || kind == "own") { // Art: a filled orange disc, white face (check: donated, bag: yours)
+        Image out = draw::Resize(draw::MaskTint(art.Tex("LRecipeBtn", "WorkBenchCardNewBase^s"), C("e8862aff")), n, n);
+        const Image mk =
+            kind == "done"
+                ? draw::Fit(draw::Tint(art.Tex("LRecipeBtn", "WorkBenchCardCheckMark^t"), C("ffffff00"), C("ffffffff")),
+                            d * 0.6, d * 0.6)
+                : draw::Fit(draw::MaskTint(art.Tex("LCatalogShoppingBCatBtn", "IconCatBag^s"), C("ffffffff")), d * 0.58,
+                            d * 0.58);
+        if (out.Empty() || mk.Empty())
+            return {};
+        draw::PasteC(out, mk, out.w / 2.0, out.h / 2.0);
+        return out;
+    }
+    if (kind.rfind("npc:", 0) == 0) { // a face on a cream disc in a thin ring (p3_talk.py disc: c4ac78 ring, fdf8e6 face)
+        const Image face = art.ModelIcon("Layout_NpcIcon_" + std::string{kind.substr(4)});
+        if (face.Empty())
+            return {};
+        Image out = Disc(art, d, C("c4ac78"));
+        draw::PasteC(out, Disc(art, d - 4, C("fdf8e6")), out.w / 2.0, out.h / 2.0);
+        draw::PasteC(out, draw::Fit(face, d - 10, d - 10), out.w / 2.0, out.h / 2.0);
+        return out;
+    }
+    return {};
 }
 
 } // namespace acnh::ui

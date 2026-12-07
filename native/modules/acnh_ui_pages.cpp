@@ -374,11 +374,14 @@ bool RecipeCard(Art& art, const ArtKey& key, uint16_t uid, Image& out) {
         if (r.uid == uid)
             rc = &r;
     const auto l = art.Lyt("LRecipeBtn");
-    if (!rc || !l)
+    // the recipe row gives the board and the result item; a key may name them (it=, b=) for a recipe
+    // the table does not hold
+    if ((!rc && !key.params.count("it")) || !l)
         return false;
     const double w = key.Num("w", 120);
     const double k = w / 220, h = 324 * k;
-    const float f = static_cast<float>(rc->board);
+    const uint16_t result = rc ? rc->item : static_cast<uint16_t>(key.Int("it", 0));
+    const float f = rc ? static_cast<float>(rc->board) : static_cast<float>(key.Num("b", 0));
     const char* A = "LRecipeBtn_BoardColor";
     // room around the card for its shadow and the "New!" tag: 8 px left, right and above, 12 below
     const double ox = 8, oy = 8;
@@ -425,17 +428,18 @@ bool RecipeCard(Art& art, const ArtKey& key, uint16_t uid, Image& out) {
     // card art (item icon resolver 0x19f6a60): "Layout_DIYRecipeIcon_<item label>" for a DIY
     // recipe, "Layout_CookingIcon_<label>" for cooking, "Layout_%s_%s_Remake_%d_%d" for the rows
     // with column 0xad0c787a set (variant 0_0 here: LEAD); P_Icon_00 = 256 x 256 at (0, +8)
-    const Catalog::Item* item = art.Cat().FindItem(rc->item);
+    const Catalog::Item* item = art.Cat().FindItem(result);
     std::vector<std::string> names;
     if (item && !item->label.empty()) {
-        const bool cooking = rc->data_type == Crc32("Cooking");
+        const bool cooking = rc && rc->data_type == Crc32("Cooking");
         const std::string fam = cooking ? "CookingIcon" : "DIYRecipeIcon";
-        if (rc->remake_art)
+        if (rc && rc->remake_art)
             names.push_back("Layout_" + fam + "_" + item->label + "_Remake_0_0");
         names.push_back("Layout_" + fam + "_" + item->label);
     }
-    for (const auto& n : art.Cat().ItemIcons(rc->item, true))
+    for (const auto& n : art.Cat().ItemIcons(result, true))
         names.push_back(n);
+    bool drawn = false;
     for (const auto& name : names) {
         const Image ic = art.ModelIcon(name);
         if (ic.Empty())
@@ -444,49 +448,31 @@ bool RecipeCard(Art& art, const ArtKey& key, uint16_t uid, Image& out) {
         const double s = std::min(256 * k, ic.w * (fw - 4) / draw::CropAlpha(ic).w);
         draw::PasteC(out, draw::Fit(ic, s, s), ox + w / 2, oy + h / 2 - 8 * k,
                      C("00000030"), std::max(2.0, 4 * k));
+        drawn = true;
         break;
     }
+    if (!drawn) // no picture of its own: the card stays empty, never another item's
+        ui::NoteGap("diy card " + std::to_string(uid) + ": no art for item " + std::to_string(result));
     // customise brush (LRecipeBtn anim "Remake" frame 0 when card +0xbd: the result item has a
     // ItemRemake row, i.e. ItemParam.RemakeID != -1): P_IconRemake_00 56 x 56 at (-73, +124)
     const bool craft = key.Flag("can") || key.Flag("both");
+    // the card's badges, drawn over its picture by the one helper (ui::ItemBadge) the DIY key and Art use
+    const auto badge = [&](std::string_view kind, double d, double dx, double dy) {
+        const Image b = ui::ItemBadge(art, kind, d * k);
+        if (!b.Empty())
+            draw::PasteC(out, b, ox + w / 2 + dx * k, oy + h / 2 + dy * k);
+    };
     if (item && item->remake >= 0) // below the "New!" tag when there is one
-        draw::PasteC(out,
-                     draw::Resize(draw::Tint(art.Tex("LRecipeBtn", "WorkBenchCardRemakeMark^t"),
-                                             C("bdbdbd00"), C("252525ff")),
-                                  R(56 * k), R(56 * k)),
-                     ox + w / 2 - 73 * k, oy + h / 2 - (key.Flag("new") ? 66 : 124) * k);
+        badge("custom", 56, -73, key.Flag("new") ? -66 : -124);
     if (key.Flag("fav"))
-        draw::PasteC(out,
-                     draw::Resize(draw::Tint(art.Tex("LRecipeBtn", "PocketMenuFavoriteMark^t"),
-                                             C("6d3f0000"), C("ff9400ff")),
-                                  R(66 * k), R(66 * k)),
-                     ox + w / 2 + 70 * k, oy + h / 2 - (craft ? 60 : 122) * k);
-    // N_Align_01 (56 x 56 at (-70, -124), #252525): the made item is in the pockets / storage
+        badge("fav", 66, 70, craft ? -60 : -122);
+    // N_Align_01 (56 x 56 at (-70, +124), #252525): the made item is in the pockets / storage
     if (key.Flag("pocket") || key.Flag("stor"))
-        draw::PasteC(out,
-                     draw::Resize(draw::Tint(art.Tex("LRecipeBtn", key.Flag("pocket")
-                                                                       ? "WorkBenchPocketMark^t"
-                                                                       : "WorkBenchCardStorage^t"),
-                                             C("bdbdbd00"), C("252525ff")),
-                                  R(56 * k), R(56 * k)),
-                     ox + w / 2 - 70 * k, oy + h / 2 + 124 * k);
+        badge(key.Flag("pocket") ? "pocket" : "stor", 56, -70, 124);
     if (key.Flag("made")) // N_State_01 / P_CheckState_00
-        draw::PasteC(out,
-                     draw::Resize(draw::Tint(art.Tex("LRecipeBtn", "WorkBenchCardCheckMark^t"),
-                                             C("bdbdbd00"), C("252525ff")),
-                                  R(56 * k), R(56 * k)),
-                     ox + w / 2 + 72 * k, oy + h / 2 + 124 * k);
-    if (craft) { // in the corner, so that it never covers the item
-        const Image g = key.Flag("can") ? art.Tex("LRecipeBtn", "IconCatCanMake_64^s")
-                                        : art.Tex("LRecipeCategory", "IconCatCanMakeBoth^s");
-        draw::PasteC(out,
-                     draw::Resize(draw::MaskTint(art.Tex("LRecipeBtn", "WorkBenchCardNewBase^s"),
-                                                 C("ffa100f0")),
-                                  R(61 * k), R(61 * k)),
-                     ox + w / 2 + 74 * k, oy + h / 2 - 126 * k);
-        draw::PasteC(out, draw::Fit(draw::MaskTint(g, C("281f0b")), 36 * k, 36 * k),
-                     ox + w / 2 + 74 * k, oy + h / 2 - 126 * k);
-    }
+        badge("made", 56, 72, 124);
+    if (craft) // in the corner, so that it never covers the item
+        badge(key.Flag("can") ? "can" : "both", 61, 74, -126);
     if (key.Flag("new")) { // MenuRecipe 0401 "New!" on a tag in the top left corner
         const int l = key.Int("l", -1); // the page's language; none = the game's
         std::string t = art.Cat().Text(l >= 0 && l < static_cast<int>(Lang::Count)
@@ -1452,58 +1438,19 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             return uid >= 0 && uid < 0x10000 &&
                    RecipeCard(art, key, static_cast<uint16_t>(uid), out);
         }
-        if (n == "mark") { // v5 DIY key: one of the card's own marks on a small card-face tile
+        if (n == "mark") { // v5 DIY key: one of the card's own marks (ui::ItemBadge) on a small card-face tile
             const double d = key.Num("s", 48);
             const std::string k = key.Str("k", "made");
-            out = Card(art, d, d, C("e9dcb2"), d * 0.22);
-            Image mk;
-            if (k == "can") {
-                mk = draw::Resize(draw::MaskTint(art.Tex("LRecipeBtn", "WorkBenchCardNewBase^s"),
-                                                 C("ffa100f0")),
-                                  R(d * 0.86), R(d * 0.86));
-                draw::PasteC(mk, draw::Fit(draw::MaskTint(art.Tex("LRecipeBtn", "IconCatCanMake_64^s"),
-                                                          C("281f0b")),
-                                           d * 0.48, d * 0.48),
-                             mk.w / 2.0, mk.h / 2.0);
-            } else {
-                const char* t = k == "pocket"   ? "WorkBenchPocketMark^t"
-                                : k == "stor"   ? "WorkBenchCardStorage^t"
-                                : k == "custom" ? "WorkBenchCardRemakeMark^t"
-                                                : "WorkBenchCardCheckMark^t";
-                mk = draw::Fit(draw::Tint(art.Tex("LRecipeBtn", t), C("bdbdbd00"), C("252525ff")),
-                               d * 0.8, d * 0.8);
-            }
+            const Image mk = ui::ItemBadge(art, k, d * (k == "can" || k == "both" ? 0.86 : 0.8));
             if (mk.Empty())
                 return false;
+            out = Card(art, d, d, C("e9dcb2"), d * 0.22);
             draw::PasteC(out, mk, out.w / 2.0, out.h / 2.0);
             return true;
         }
-        if (n == "badge") { // v5 Art grid: an orange disc with the card's check (donated) or pocket (yours) mark
-            const double d = key.Num("s", 34);
-            if (key.Str("k", "done") == "own") { // p3/art.png "You own": the game's round mask (LCmnDecideBtnPlus
-                // Maru32_00^s) in a85d16 with the catalog's bag (LCatalogShoppingBCatBtn IconCatBag^s) in cream, 18 of 28
-                Image disc = art.Tex("LCmnDecideBtnPlus", "Maru32_00^s");
-                if (disc.Empty())
-                    disc = art.Tex("LPocketBtn", "Maru128_00^s");
-                const Image bag = art.Tex("LCatalogShoppingBCatBtn", "IconCatBag^s");
-                if (disc.Empty() || bag.Empty())
-                    return false;
-                out = draw::Resize(draw::MaskTint(disc, C("a85d16ff")), R(d), R(d));
-                draw::PasteC(out, draw::Fit(draw::MaskTint(bag, C("fffbe9ff")), d * 18 / 28, d * 18 / 28), out.w / 2.0,
-                             out.h / 2.0);
-                return true;
-            }
-            out = draw::Resize(draw::MaskTint(art.Tex("LRecipeBtn", "WorkBenchCardNewBase^s"), C("e8862aff")), R(d),
-                               R(d));
-            const Image mk = draw::Fit(draw::Tint(art.Tex("LRecipeBtn", key.Str("k", "done") == "own"
-                                                                            ? "WorkBenchPocketMark^t"
-                                                                            : "WorkBenchCardCheckMark^t"),
-                                                  C("ffffff00"), C("ffffffff")),
-                                       d * 0.6, d * 0.6);
-            if (out.Empty() || mk.Empty())
-                return false;
-            draw::PasteC(out, mk, out.w / 2.0, out.h / 2.0);
-            return true;
+        if (n == "badge") { // v5 Art: the round marks (ui::ItemBadge): donated, yours, a character's face disc
+            out = ui::ItemBadge(art, key.Str("k", "done"), key.Num("s", 34));
+            return !out.Empty();
         }
         if (n == "canmake") { // N_CanMake_00: WorkBenchCardNewBase^s #ffa100 + IconCatCanMake_64^s
                               // / ...Both^s #281f0b

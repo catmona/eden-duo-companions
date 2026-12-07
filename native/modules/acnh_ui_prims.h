@@ -137,5 +137,12 @@ Image DiyPanel(Art& art, double w, double h);
 Image NewTag(Art& art, const Image& text);
 /// The 4 px dark ring around the selected card (x, y, w, h: the card, `r` its corner).
 void SelRing(Art& art, Image& out, double x, double y, double w, double h, double r);
+/// The one item badge, d px across, for DIY cards, the DIY key and Art tiles: can / both (hammer on the orange
+/// disc), pocket / stor / made / custom (the card's #252525 corner marks), fav, done / own (filled orange disc,
+/// white check or bag), npc:<label> (the face on a cream disc in a thin ring). Empty when a picture is missing.
+Image ItemBadge(Art& art, std::string_view kind, double d);
+/// A picture that is not there is drawn as nothing and noted here, one line each (the diag log reads it).
+void NoteGap(std::string_view what);
+std::string TakeGapLog();
 
 } // namespace acnh::ui

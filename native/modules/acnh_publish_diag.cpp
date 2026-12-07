@@ -10,6 +10,7 @@
 #include "acnh_config.h"
 #include "acnh_publish.h"
 #include "acnh_ui_art.h"
+#include "acnh_ui_prims.h"
 #include "acnh_tex.h"
 #include "acnh_romfs.h"
 #include "acnh_publish_detail.h"
@@ -178,6 +179,7 @@ void Publisher::BuildDiag(const EdenDsmodHostApi& host, const live::LiveSnapshot
     }
     TexTrace(services.romfs, tex_prop, card_trace);
     card_trace += TakeTalkCardLog();
+    card_trace += ui::TakeGapLog(); // pictures that were missing (drawn as nothing)
     if (!card_trace.empty() && host.log) { // CardAnim's clock lines, picture builds, TexTrace's lines
         for (size_t i = 0, j; i < card_trace.size(); i = j + 1) {
             j = card_trace.find('\n', i);

@@ -622,6 +622,8 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
                 if (!out.Empty())
                     return true;
             }
+            // no picture of its own: nothing is drawn (never another item's), and the gap is logged
+            ui::NoteGap(std::string{"icon/"} + std::string{kind} + "/" + std::to_string(*id));
             return false;
         }
         if ((kind == "crit" || kind == "critbook") && p.size() >= 4) {
