@@ -1157,6 +1157,24 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             out = draw::Tint(art.Tex("LRecipeBtn", n == "pocket" ? "WorkBenchPocketMark^t"
                                                                  : "WorkBenchCardStorage^t"),
                              C("d5c79c00"), key.Col("c", C("3e1c05ff")));
+        // v5 progress2 (acnh_publish_progress2.cpp): the hotel ticket in its own colours, the map's hotel disc
+        // (a grey mask, its dark part tinted), a museum stamp (w = i, f, o, a), the drop-off box, the house
+        else if (n == "ticket")
+            out = draw::CropAlpha(art.Tex("LHotelTicket", "HotelTicket^q"));
+        else if (n == "hotel") {
+            Rgba c = key.Col("c", C("3f8fa0ff"));
+            c.a = 0;
+            out = draw::CropAlpha(draw::Tint(art.Tex("LMapIconHotel", "FullMapIconHotel01^t"), c, C("ffffffff")));
+        } else if (n == "stamp") {
+            const std::string w = key.Str("w", "i");
+            const char* t = w == "f" ? "StampFishA^s" : w == "o" ? "StampFossilA^s" : w == "a" ? "StampArtA^s"
+                                                                                               : "StampIsectA^s";
+            out = draw::CropAlpha(draw::MaskTint(art.Tex("LMuseumStamp", t), key.Col("c", C("4f8f3a"))));
+        } else if (n == "box")
+            out = draw::CropAlpha(art.Tex("LPostBtn", "Icon_Box^w"));
+        else if (n == "house")
+            out = draw::CropAlpha(
+                draw::MaskTint(art.Tex("LCustomHomeCatBtn", "IconCatHome^s"), key.Col("c", C("9a7a4a"))));
         else
             return false;
         if (out.Empty())

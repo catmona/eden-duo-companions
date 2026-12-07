@@ -290,6 +290,8 @@ live::Need Publisher::WhatToRead() const {
         n.chest = true;
     if (s2_in) // the shops 2 moments: pockets, wallet, Daisy Mae's price, donations, tickets in storage
         n.pockets = n.money = n.kabu = n.today = n.museum = n.chest = true;
+    if (pg2_scr > 0) // a progress2 screen: pockets, money, the museum, storage, flags, the island's structures
+        n.pockets = n.money = n.museum = n.chest = n.phone = n.island = n.residents = true;
     if (ward_bag) // the Wardrobe: the cursor's piece, storage, the residents' styles
         n.pockets = n.chest = n.residents = true;
     return n;
@@ -1264,6 +1266,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_m2);
     BuildShops2(s); // every tick: it opens while the player talks to one who sells
     Emit(host, o_s2);
+    BuildProgress2(s); // every tick: the progress2 screens (own house, hotel; the rest by diagnostics)
+    Emit(host, o_pg2);
     if (warm) { // every page, so the waiting page's hidden copies request every page's pictures
         BuildMap(s);
         Emit(host, o_map);
@@ -1514,6 +1518,11 @@ bool Publisher::Action(const char* action, int64_t a) {
         shop_dismissed = true;
         o_shop.key = ~uint64_t{0};
         return Action("ui_open", 25); // and Home, as every page's Island button (v5.home)
+    }
+    if (n == "pg2_close") { // a progress2 screen's Island button: closed until the screen changes
+        pg2_dismissed = true;
+        o_pg2.key = ~uint64_t{0};
+        return Action("ui_open", 25);
     }
     if (n == "m2_close") { // a home2set moment's Island button: closed until the moment changes
         m2_dismissed = true;

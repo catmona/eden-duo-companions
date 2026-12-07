@@ -391,6 +391,12 @@ private:
     bool s2_dismissed = false; ///< the Island button sent it away until the talk ends
     bool s2_in = false;        ///< one of its screens is up (WhatToRead reads its values)
     void BuildShops2(const live::LiveSnapshot& s);
+    // the v5 progress2 screens (acnh_publish_progress2.cpp): page "pg2", pg2.*
+    Out o_pg2;
+    bool pg2_dismissed = false; ///< the Island button closed it until the screen changes
+    int pg2_was = 0, pg2_scr = 0;
+    int Pg2Of(const live::LiveSnapshot& s) const;
+    void BuildProgress2(const live::LiveSnapshot& s);
     // the Wardrobe page (acnh_publish_wardrobe.cpp): up while the pocket cursor rests on clothing
     Out o_ward;
     bool ward_dismissed = false; ///< the Island button closed it until the pockets close
