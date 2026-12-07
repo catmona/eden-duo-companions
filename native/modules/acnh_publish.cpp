@@ -190,7 +190,10 @@ const OwnWord Own[] = {
     {"v5.diy", "DIY", "Heimwerken"},
     {"v5.bag", "Pockets", "Taschen"},
     {"v5.look", "Look", "Aussehen"},
-    {"v5.fwant", "Wanted now", "Gesucht"},            // map-fishing (patch_v5map.py)
+    {"v5.fwant", "Wanted now", "Gesucht"}, // map-fishing (patch_v5map.py)
+    {"v5.later", "Later today", "Heute noch"}, // map-net, map-dive (patch_v5tools.py)
+    {"v5.nwant", "Bugs out now", "Insekten jetzt"},
+    {"v5.dwant", "Dive for now", "Jetzt tauchen"},
     {"v5.fnone", "Every fish out now is donated", "Alle Fische, die jetzt da sind, sind gespendet"},
     {"v5.fpk", "In pockets, not donated", "In den Taschen, nicht gespendet"},
     {"v5.fpk0", "Nothing to donate", "Nichts zu spenden"},
@@ -1305,6 +1308,10 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     }
     BuildFishWanted(s); // every tick: map-fishing over Home
     Emit(host, o_fw);
+    BuildToolWanted(s, 0, o_nw, "nw"); // every tick: map-net and map-dive over Home
+    Emit(host, o_nw);
+    BuildToolWanted(s, 2, o_dw, "dw");
+    Emit(host, o_dw);
     BuildMoments2(s); // every tick: the home2set moments (a talk with Orville, Tom Nook, K.K., Gulliver)
     Emit(host, o_m2);
     BuildShops2(s); // every tick: it opens while the player talks to one who sells

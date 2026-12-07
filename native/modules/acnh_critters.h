@@ -17,6 +17,7 @@ struct CritterInfo {
     int shadow = -1;                   ///< 0 - 5 tiny to huge, 6 long, 7 with a fin; -1 none
     int weather = -1;                  ///< bit 0 sun, 1 clouds, 2 rain and snow; -1 not known
     std::array<uint16_t, 3> flowers{}; ///< items of the flower colours it needs, 0 = none
+    int speed = -1;                    ///< sea creatures: CaptureLevel 1 (fastest) .. 5 (slowest), 0 never moves (ActionType Stop); -1 not known
 };
 
 /// kind: 0 insects, 1 fish, 2 sea creatures.

@@ -376,6 +376,9 @@ private:
     void BuildCatch(const live::LiveSnapshot& s);
     Out o_fw; ///< map-fishing (v5 map2): fw.* Wanted now and the pockets not donated
     void BuildFishWanted(const live::LiveSnapshot& s);
+    Out o_nw; ///< map-net (v5 tools): nw.* bugs Wanted now and Later today
+    Out o_dw; ///< map-dive (v5 tools): dw.* sea creatures Wanted now and Later today
+    void BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, const char* p);
     // the ABD moment (acnh_publish_abd.cpp): savings, wallet, interest day and Miles in Resident Services
     Out o_abd;
     bool abd_in = false, abd_dismissed = false;

@@ -8,6 +8,7 @@
 #include "acnh_critters.h"
 
 #include <iterator>
+#include <string>
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
@@ -17,7 +18,7 @@ namespace {
 
 // Columns of named values: CRC32 of "<column>.hshCstringRef".
 constexpr uint32_t ColShadow = 0xac0ebe24, ColFishPlace = 0x0de2a3be, ColInsectKind = 0x9b7aa0a0,
-                   ColInsectWeather = 0xa103c985;
+                   ColInsectWeather = 0xa103c985, ColCaptureLevel = 0xafeb1bf1, ColActionType = 0xfbace208;
 
 struct Place {
     const char *value, *en, *de;
@@ -142,6 +143,13 @@ CritterInfo FindCritterInfo(Catalog& cat, int kind, uint16_t item) {
     }
     o.shadow = Shadow(*t, row);
     if (kind == 2) {
+        // how it swims when you dive at it: CaptureLevel '1'..'5', ActionType Stop = it stays where it is
+        if (t->Has(ColActionType) && t->U(row, ColActionType) == Crc32("Stop"))
+            o.speed = 0;
+        else if (t->Has(ColCaptureLevel))
+            for (int lv = 1; lv <= 5; ++lv)
+                if (t->U(row, ColCaptureLevel) == Crc32(std::to_string(lv)))
+                    o.speed = lv;
         o.place[0] = "On the sea floor";
         o.place[1] = "Auf dem Meeresgrund";
     } else if (item == Coelacanth) {

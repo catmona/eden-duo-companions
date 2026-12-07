@@ -1036,4 +1036,141 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     o.I("fw.pk.n", mus_known ? pk : -1);
 }
 
+// map-net / map-dive (tools-BRIEF, mocks/p3/map-net.png, map-dive.png): the same rule as map-fishing for bugs
+// (kind 0) and sea creatures (kind 2): Wanted now = out at this hour and month in the island's hemisphere and not
+// donated, Nook's price highest first; Later today = out this month at a later hour today, also highest first.
+// Rows: icon, name, one line (bugs: where to look, FindCritterInfo; sea: how it swims, CaptureLevel 1 very fast ..
+// 5 very slow, Stop = stays still; later rows: "from 7 PM"), price, and for sea creatures the shadow word.
+// Layout (patch_v5tools.py, the same numbers): cards from y 128, card height 108 + 88 n, 24 between, so at most
+// 7 rows with both cards and 9 with one; a list cut short ends in an "N more" row. p.ly is the Later card's top.
+void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, const char* px) {
+    Catalog* cat = services.catalog;
+    const bool ok = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 && s.donated_ok;
+    uint64_t key = Mix(0x7001 + kind, static_cast<uint64_t>(lang + 2));
+    key = Mix(key, ok ? (uint64_t(s.mo) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
+    key = MixBytes(key, s.donated.data(), s.donated.size() * 2);
+    if (o.key == key)
+        return;
+    o.Clear();
+    o.key = key;
+    const std::string P = std::string{px} + ".";
+    o.I(P + "ok", ok ? 1 : 0);
+    const bool de = lang == static_cast<int>(Lang::EUde);
+    struct Row {
+        uint16_t uid, item;
+        int64_t price;
+        int from; // later: the first hour it is out
+    };
+    std::vector<Row> now, later;
+    if (ok) {
+        std::unordered_set<uint16_t> donated(s.donated.begin(), s.donated.end());
+        for (const auto& c : cat->Critters(kind)) {
+            if (donated.contains(c.item))
+                continue;
+            if (kind == 2) { // squid and sea butterfly are on map-fishing's list
+                const std::string en = cat->ItemName(Lang::USen, c.item);
+                if (en == "squid" || en == "sea butterfly")
+                    continue;
+            }
+            const uint32_t hrs = CritterHours(*cat, kind, c.item, s.mo, s.hemi);
+            const auto* it = cat->FindItem(c.item);
+            const int64_t price = it && it->price > 0 ? it->price / 4 : 0;
+            if (hrs & (1u << s.h)) {
+                now.push_back({c.uid, c.item, price, -1});
+                continue;
+            }
+            for (int h = s.h + 1; h < 24; ++h)
+                if (hrs & (1u << h)) {
+                    later.push_back({c.uid, c.item, price, h});
+                    break;
+                }
+        }
+        const auto dear = [](const Row& a, const Row& b) { return a.price > b.price; };
+        std::stable_sort(now.begin(), now.end(), dear);
+        std::stable_sort(later.begin(), later.end(), dear);
+    }
+    const Lang l = static_cast<Lang>(std::max(lang, 0));
+    const auto name = [&](uint16_t item) {
+        std::string nm = cat->ItemName(l, item);
+        if (!nm.empty() && nm[0] >= 'a' && nm[0] <= 'z')
+            nm[0] = static_cast<char>(nm[0] - 'a' + 'A');
+        return nm;
+    };
+    const auto hour = [&](int h) {
+        const int h12 = h % 12 == 0 ? 12 : h % 12;
+        return de ? std::to_string(h) + " Uhr" : std::to_string(h12) + (h < 12 ? " AM" : " PM");
+    };
+    static const char* const SpEn[] = {"stays still", "very fast", "fast", "medium speed", "slow", "very slow"};
+    static const char* const SpDe[] = {"bleibt still", "sehr schnell", "schnell", "mittel", "langsam", "sehr langsam"};
+    static const char* const ShEn[] = {"tiny", "small", "medium", "large", "very large", "huge", "long", "fin"};
+    static const char* const ShDe[] = {"winzig", "klein", "mittel", "groß", "sehr groß", "riesig", "lang", "Flosse"};
+    // rows per card: the Wanted card always shows (a "nothing" row when empty)
+    const int nw = static_cast<int>(now.size()), nl = static_cast<int>(later.size());
+    int a, b;
+    if (nl == 0) {
+        a = std::min(std::max(nw, 1), 9);
+        b = 0;
+    } else {
+        a = std::min(std::max(nw, 1), 7 - std::min(nl, 2));
+        b = std::min(nl, 7 - a);
+    }
+    o.I(P + "n0", ok ? a : 1); // not read: one row that says so
+    o.I(P + "n1", ok ? b : 0);
+    o.T(P + "c0", ok ? std::to_string(nw) : "");
+    o.T(P + "c1", ok && nl ? std::to_string(nl) : "");
+    o.I(P + "ly", 128 + 108 + 88 * (ok ? a : 1) + 24);
+    const auto put = [&](int card, int slots, int shown, const std::vector<Row>& rows) {
+        for (int i = 0; i < slots; ++i) {
+            const std::string q = P + std::to_string(card) + "." + std::to_string(i) + ".";
+            std::string icon, nm, sub, price, size;
+            const int total = static_cast<int>(rows.size());
+            if (!ok) {
+                if (card == 0 && i == 0) {
+                    nm = de ? "Noch nicht gelesen" : "Not read yet";
+                    sub = de ? "Uhr, Halbkugel oder Museum fehlen" : "the clock, hemisphere or museum is missing";
+                }
+            } else if (i >= shown) {
+            } else if (card == 0 && total == 0) {
+                nm = de ? "Gerade nichts" : "Nothing out now";
+                sub = kind == 0 ? (de ? "jedes Insekt jetzt ist gespendet" : "every bug out now is donated")
+                                : (de ? "jedes Meerestier jetzt ist gespendet" : "every sea creature out now is donated");
+            } else if (i == shown - 1 && total > shown) {
+                nm = std::to_string(total - i) + (de ? " weitere" : " more");
+                for (int j = i; j < total && j < i + 3; ++j)
+                    sub += (j > i ? ", " : "") + name(rows[j].item);
+                if (total - i > 3)
+                    sub += ", ...";
+            } else {
+                const Row& r = rows[i];
+                const CritterInfo info = FindCritterInfo(*cat, kind, r.item);
+                icon = std::string{Key} + "ui/crit/pic/" + std::to_string(kind) + "/" + std::to_string(r.uid) +
+                       "?w=64&h=64";
+                nm = name(r.item);
+                if (r.from >= 0)
+                    sub = (de ? "ab " : "from ") + hour(r.from);
+                else if (kind == 2)
+                    sub = info.speed >= 0 && info.speed <= 5 ? (de ? SpDe : SpEn)[info.speed] : "";
+                else {
+                    sub = info.place[de ? 1 : 0];
+                    if (!sub.empty() && sub[0] >= 'A' && sub[0] <= 'Z')
+                        sub[0] = static_cast<char>(sub[0] - 'A' + 'a');
+                    if (info.weather == 4)
+                        sub += de ? ", bei Regen" : ", in the rain";
+                }
+                price = r.price ? Num(r.price) : "";
+                if (kind == 2 && info.shadow >= 0 && info.shadow < 8)
+                    size = (de ? ShDe : ShEn)[info.shadow];
+            }
+            o.T(q + "icon", icon);
+            o.T(q + "name", nm);
+            o.T(q + "sub", sub);
+            o.T(q + "price", price);
+            o.I(q + "bell", price.empty() ? 0 : 1);
+            o.T(q + "size", size);
+        }
+    };
+    put(0, 9, a, now);
+    put(1, 6, b, later);
+}
+
 } // namespace acnh
