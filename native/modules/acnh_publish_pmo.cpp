@@ -1,0 +1,196 @@
+// SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Pockets moment (v5, mock context/mocks/p3/pmo-bag.png, r3-p-mo.py bag()): while the game's pocket menu is
+// open and its cursor rests on something that is not clothing (clothing opens the Wardrobe) and the player is not
+// in Nook's Cranny (the shop moment shows the pockets there), the bottom screen shows the item under the cursor,
+// the 40 pocket slots with the cursor's gold ring, and the three cheapest things to drop. Its values:
+//   pmo.on                       1 while the moment is up (the Island button sends it away until the pockets close)
+//   txt.pmo.sub                  "Bag full  ·  40 of 40" / "23 of 40"
+//   pmo.look.on, pmo.pic, pmo.kicon(.on), txt.pmo.kind, txt.pmo.name
+//   pmo.band.on, pmo.band.done / pmo.band.todo   the museum band for a fish, bug or sea creature
+//   txt.pmo.sell / held / stor   Nook's buys (each), how many in the pockets, how many in storage ("-" not read)
+//   pmo.<i>.icon / count / txt.pmo.<i>.n     the slots; pmo.cur.on / x / y the cursor ring
+//   pmo.m.n, pmo.m<j>.*          the three cheapest fish, bug or fruit groups (all of one item together)
+// Every value is the game's: the pockets, the cursor, storage, the museum, the catalog name and price.
+#include "acnh_publish.h"
+#include "acnh_publish_detail.h"
+
+#include <algorithm>
+#include <string>
+#include <vector>
+
+#include "acnh_bcsv.h"
+#include "acnh_catalog.h"
+#include "acnh_lang.h"
+
+namespace acnh {
+
+using namespace pub;
+
+namespace {
+// the mock's slot grid (r3-p-mo.py: CWs 108, CHs 96, GAPs 8, GRID_Y = 128 + 296 + 24, GRID_H 452)
+constexpr int SlotW = 108, SlotH = 96, Gap = 8, GridY = 128 + 296 + 24, GridH = 452;
+constexpr int GridX = 24 + (1192 - (10 * SlotW + 9 * Gap)) / 2;
+} // namespace
+
+void Publisher::BuildPmo(const live::LiveSnapshot& s) {
+    Catalog* cat = services.catalog;
+    pmo_bag = s.bag_open;
+    if (!s.bag_open)
+        pmo_dismissed = false; // closing the pockets lets the next one open the moment again
+    const int slots = std::clamp(s.pocket_slots, 0, std::min<int>(40, static_cast<int>(s.pockets.size())));
+    const int cur = s.bag_open && s.bag_cursor >= 0 && s.bag_cursor < slots ? s.bag_cursor : -1;
+    const uint16_t id = cur >= 0 ? s.pockets[static_cast<size_t>(cur)].id : 0xFFFE;
+    Catalog::Outfit of;
+    const bool cloth = cat && lang >= 0 && id != 0xFFFE && cat->OutfitOf(static_cast<Lang>(lang), id, of);
+    const bool on = s.bag_open && cat && lang >= 0 && slots > 0 && !cloth && !shop_in && !pmo_dismissed;
+    pmo_shown = on;
+    o_pmo.I("pmo.on", on ? 1 : 0);
+    if (!on)
+        return; // the last values stay under the fading page
+    const Lang l = static_cast<Lang>(lang);
+
+    uint64_t key = Mix(0x9a0, static_cast<uint64_t>(lang + 1));
+    key = MixItems(key, s.pockets);
+    key = Mix(key, static_cast<uint64_t>(slots));
+    key = Mix(key, static_cast<uint64_t>(cur + 2));
+    key = Mix(key, static_cast<uint64_t>(s.chest_hash) ^ (s.chest.empty() ? 0 : 1));
+    key = Mix(key, (uint64_t(s.donated.size()) << 32) | s.fruit);
+    key = Mix(key, s.case_table != nullptr);
+    if (key == o_pmo.key)
+        return;
+    o_pmo.key = key;
+
+    // a critter's book: 0 bug, 1 fish, 2 sea creature, -1 none
+    const auto book = [&](uint16_t item) {
+        for (int k = 0; k < 3; ++k)
+            for (const auto& c : cat->Critters(k))
+                if (c.item == item)
+                    return k;
+        return -1;
+    };
+    static const uint32_t kFruit = Crc32("Kind_Fruit");
+    const auto each = [&](uint16_t item) -> int64_t {
+        const auto* ci = cat->FindItem(item);
+        if (!ci || ci->price <= 0)
+            return 0;
+        return item == s.fruit ? ci->price / 20 : ci->price / 4;
+    };
+
+    // the slots
+    int used = 0;
+    for (int i = 0; i < 40; ++i) {
+        const std::string p = "pmo." + std::to_string(i) + ".";
+        const live::Item& it = s.pockets[static_cast<size_t>(i)];
+        const int n = i < slots && !it.Empty() ? StackCount(*cat, it) : 0;
+        used += n > 0;
+        o_pmo.I(p + "count", n);
+        o_pmo.I(p + "slot", i < slots ? 1 : 0);
+        o_pmo.T(p + "icon", n > 0 ? std::string{Key} + "icon/item/" + std::to_string(it.id) + "?s=96&trim=1" : "");
+        o_pmo.T("txt." + p + "n", n >= 2 ? "x" + std::to_string(n) : "");
+    }
+    o_pmo.T("txt.pmo.sub", (used >= slots ? "Bag full  \xC2\xB7  " : "") + std::to_string(used) + " of " +
+                               std::to_string(slots));
+    o_pmo.I("pmo.cur.on", cur >= 0 ? 1 : 0);
+    if (cur >= 0) {
+        const int r = cur / 10, c = cur % 10;
+        o_pmo.I("pmo.cur.x", GridX + c * (SlotW + Gap) - 4);
+        o_pmo.I("pmo.cur.y", GridY + (GridH - (4 * SlotH + 3 * Gap)) / 2 + r * (SlotH + Gap) - 4);
+    }
+
+    // the item under the cursor
+    const bool look = cur >= 0 && !s.pockets[static_cast<size_t>(cur)].Empty();
+    o_pmo.I("pmo.look.on", look ? 1 : 0);
+    o_pmo.I("pmo.look.off", look ? 0 : 1);
+    if (look) {
+        const live::Item& it = s.pockets[static_cast<size_t>(cur)];
+        const int k = book(it.id);
+        static constexpr const char* KindWord[3] = {"Bug", "Fish", "Sea creature"};
+        static constexpr const char* KindIcon[3] = {"IconCatInsect", "IconCatFish", "IconCatDiveFish"};
+        const auto* ci = cat->FindItem(it.id);
+        o_pmo.T("pmo.pic", std::string{Key} + "icon/item/" + std::to_string(it.id) + "?s=190&trim=1");
+        // the Critterpedia's own kind icon (LBookCatBtnS_00), in the card's muted ink as the mock draws it
+        o_pmo.T("pmo.kicon", k >= 0 ? std::string{Key} + "ui/tex/LBookCatBtnS_00/" + KindIcon[k] +
+                                          "^s?w=34&h=34&fill=fit&c=4f4029"
+                                    : "");
+        o_pmo.I("pmo.kicon.on", k >= 0 ? 1 : 0);
+        o_pmo.I("pmo.kicon.off", k >= 0 ? 0 : 1);
+        o_pmo.T("txt.pmo.kind", k >= 0                         ? KindWord[k]
+                                : ci && ci->kind == kFruit     ? "Fruit"
+                                                               : "In your pockets");
+        o_pmo.T("txt.pmo.name", GameCase(s, "LayoutMsg/MainScreen", "0101",
+                                         cat->PocketItemName(l, it.id, it.free, false)));
+        const bool donated = k >= 0 && std::find(s.donated.begin(), s.donated.end(), it.id) != s.donated.end();
+        o_pmo.I("pmo.band.on", k >= 0 ? 1 : 0);
+        o_pmo.I("pmo.band.done", donated ? 1 : 0);
+        o_pmo.I("pmo.band.todo", k >= 0 && !donated ? 1 : 0);
+        const int64_t e = each(it.id);
+        o_pmo.T("txt.pmo.sell", e > 0 ? Num(e) : "-");
+        o_pmo.I("pmo.sell.on", e > 0 ? 1 : 0);
+        int held = 0, stor = 0;
+        for (int i = 0; i < slots; ++i)
+            if (!s.pockets[static_cast<size_t>(i)].Empty() && s.pockets[static_cast<size_t>(i)].id == it.id)
+                held += StackCount(*cat, s.pockets[static_cast<size_t>(i)]);
+        for (const auto& c : s.chest)
+            if (!c.Empty() && c.id == it.id)
+                stor += StackCount(*cat, c);
+        o_pmo.T("txt.pmo.held", Num(held));
+        o_pmo.T("txt.pmo.stor", s.chest.empty() ? "-" : Num(stor));
+    } else {
+        o_pmo.I("pmo.kicon.on", 0);
+        o_pmo.I("pmo.kicon.off", 0);
+        o_pmo.I("pmo.band.on", 0);
+        o_pmo.I("pmo.band.done", 0);
+        o_pmo.I("pmo.band.todo", 0);
+        o_pmo.I("pmo.sell.on", 0);
+    }
+
+    // make room: the three cheapest fish, bug or fruit groups by what all of them fetch (tools and materials kept)
+    struct Group {
+        uint16_t id;
+        uint32_t free;
+        int n;
+        int64_t v;
+    };
+    std::vector<Group> groups;
+    for (int i = 0; i < slots; ++i) {
+        const live::Item& it = s.pockets[static_cast<size_t>(i)];
+        if (it.Empty())
+            continue;
+        const auto* ci = cat->FindItem(it.id);
+        if (book(it.id) < 0 && !(ci && ci->kind == kFruit))
+            continue;
+        const int64_t e = each(it.id);
+        const int n = StackCount(*cat, it);
+        if (e <= 0 || n <= 0)
+            continue;
+        auto g = std::find_if(groups.begin(), groups.end(), [&](const Group& x) { return x.id == it.id; });
+        if (g == groups.end())
+            groups.push_back({it.id, it.free, n, e * n});
+        else
+            g->n += n, g->v += e * n;
+    }
+    std::stable_sort(groups.begin(), groups.end(), [](const Group& a, const Group& b) { return a.v < b.v; });
+    const int nm = std::min<int>(3, static_cast<int>(groups.size()));
+    o_pmo.I("pmo.m.n", nm);
+    o_pmo.I("pmo.m.none", nm == 0 ? 1 : 0);
+    for (int j = 0; j < 3; ++j) {
+        const std::string p = "pmo.m" + std::to_string(j) + ".";
+        if (j >= nm) {
+            o_pmo.I(p + "on", 0);
+            o_pmo.T(p + "icon", "");
+            o_pmo.T("txt." + p + "name", "");
+            o_pmo.T("txt." + p + "v", "");
+            continue;
+        }
+        const Group& g = groups[static_cast<size_t>(j)];
+        o_pmo.I(p + "on", 1);
+        o_pmo.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(g.id) + "?s=96&trim=1");
+        o_pmo.T("txt." + p + "name", GameCase(s, "LayoutMsg/MainScreen", "0101",
+                                              cat->PocketItemName(l, g.id, g.free, g.n > 1)));
+        o_pmo.T("txt." + p + "v", Num(g.v));
+    }
+}
+
+} // namespace acnh

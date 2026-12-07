@@ -402,6 +402,11 @@ private:
     bool ward_dismissed = false; ///< the Island button closed it until the pockets close
     bool ward_bag = false, ward_shown = false;
     void BuildWardrobe(const live::LiveSnapshot& s);
+    // the Pockets moment (acnh_publish_pmo.cpp): up while the pocket cursor rests on anything else
+    Out o_pmo;
+    bool pmo_dismissed = false; ///< the Island button closed it until the pockets close
+    bool pmo_bag = false, pmo_shown = false;
+    void BuildPmo(const live::LiveSnapshot& s);
 
     int coll_tab = 14, coll_open = 0; ///< the Collection: last tab (14 art, 15 flowers), open or not
     // the flowers page of the Collection (acnh_publish_flowers.cpp, its values and motion in acnh_flowers.h)

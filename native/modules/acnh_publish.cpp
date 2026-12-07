@@ -294,6 +294,8 @@ live::Need Publisher::WhatToRead() const {
         n.pockets = n.money = n.museum = n.chest = n.phone = n.island = n.residents = true;
     if (ward_bag) // the Wardrobe: the cursor's piece, storage, the residents' styles
         n.pockets = n.chest = n.residents = true;
+    if (pmo_bag) // the Pockets moment: the museum band
+        n.museum = true;
     return n;
 }
 
@@ -1369,6 +1371,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     }
     BuildWardrobe(s);
     Emit(host, o_ward);
+    BuildPmo(s); // after the shop and the Wardrobe: either one wins over it
+    Emit(host, o_pmo);
     Out drive;
     DrivePhone(s, drive);
     Emit(host, drive);
@@ -1461,6 +1465,10 @@ bool Publisher::Action(const char* action, int64_t a) {
     }
     if (n == "ui_open" && talk.Shown())
         talk.Dismiss(); // so does a tab
+    if (n == "ui_open" && pmo_shown) {
+        pmo_dismissed = true; // the Pockets moment's Island button: Home until the pockets close
+        pmo_shown = false;
+    }
     if (n == "ui_open" && ward_shown) {
         ward_dismissed = true; // the Wardrobe's Island button: Home until the pockets close
         ward_shown = false;
