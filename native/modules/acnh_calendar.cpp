@@ -784,20 +784,22 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     // grid gets its row, FIX-pages1-r3 cal 1); cal.k.N.qa = a "?" tip after the words
     std::stable_sort(legend.begin(), legend.end(),
                      [](const auto& a, const auto& b) { return (a.first.key == "bday") > (b.first.key == "bday"); });
+    // every legend picture in one 36 px box, its empty margin dropped (FIX-pages1-r4 1: one size a row, not per icon)
+    const auto KeyPic = [](const std::string& k) { return Pic(k, 36) + "&trim=1"; };
     std::vector<std::array<std::string, 2>> krows;
     std::vector<bool> tips, after;
     if (daisy) {
-        krows.push_back({Pic("icon/npc/boc", 40), n.npc("boc") + L(", Sun. AM", ", So. vormittags")});
+        krows.push_back({KeyPic("icon/npc/boc"), n.npc("boc") + L(", Sun. AM", ", So. vormittags")});
         tips.push_back(false);
         after.push_back(false);
     }
     if (kk) {
-        krows.push_back({Pic("icon/npc/tkkA", 40), n.npc("tkkA") + L(", Sat. night", ", Sa. abends")});
+        krows.push_back({KeyPic("icon/npc/tkkA"), n.npc("tkkA") + L(", Sat. night", ", Sa. abends")});
         tips.push_back(false);
         after.push_back(true);
     }
     for (const auto& [mk, d] : legend) {
-        krows.push_back({mk.pic.empty() ? "" : Pic(mk.pic, 40), mk.dated ? mk.legend + ", " + n.date(mo.m, d) : mk.legend});
+        krows.push_back({mk.pic.empty() ? "" : KeyPic(mk.pic), mk.dated ? mk.legend + ", " + n.date(mo.m, d) : mk.legend});
         tips.push_back(mk.tip);
         after.push_back(mk.after);
     }

@@ -1164,7 +1164,10 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
         o_bag.I("pk.v.kindn", kind + 1);   // 1 bug, 2 fish, 3 sea creature: picks the kind icon (FIX-pockets 4)
         // the band: the museum for a critter, the item's DIY recipe otherwise
         std::string band;
-        if (kind >= 0) {
+        if (kind == 0) {
+            // a bug: the catalog band, the shop's cart and a "?" after the words (p3_page.py CAT_BUG; FIX-pages1-r4 3, 5)
+            band = de ? "Im Katalog - Tiere gibt es nie zu kaufen" : "In your catalog - critters are never for sale";
+        } else if (kind > 0) {
             const bool got = std::find(s.donated.begin(), s.donated.end(), it.id) != s.donated.end();
             band = got ? (de ? "Im Museum ausgestellt" : "Donated to the museum")
                        : (de ? "Noch nicht im Museum" : "Not in the museum yet");
@@ -1179,7 +1182,9 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
         }
         o_bag.T("pk.v.band", band);
         o_bag.I("pk.v.band.on", band.empty() ? 0 : 1);
-        o_bag.I("pk.v.bandk", band.empty() ? 0 : kind >= 0 ? 1 : 2);   // 1 museum, 2 DIY recipe: the band icon
+        o_bag.I("pk.v.bandk", band.empty() ? 0 : kind == 0 ? 3 : kind > 0 ? 1 : 2);   // 1 museum, 2 DIY recipe, 3 catalog cart
+        o_bag.I("pk.v.band.qa", kind == 0 ? 1 : 0);
+        o_bag.I("pk.v.band.qx", widths.Measure(band) * 4 / 10 + 28);   // the "?" centre past the words' left edge
         const auto* ci = cat.FindItem(it.id);
         const int64_t sell = ci && ci->price > 0 ? (it.id == s.fruit ? ci->price / 20 : ci->price / 4) : 0;
         o_bag.T("pk.v.sell", sell > 0 ? Num(sell) : "-");
