@@ -10,6 +10,7 @@
 #include <array>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #include "acnh_catalog.h"
 #include "acnh_lang.h"
@@ -71,6 +72,10 @@ bool Publisher::CollAction(std::string_view n, int64_t v) {
     }
     if (n == "art_sel")
         return art_page.Pick(v, ms);
+    if (n == "art_pick") { // v5 grid: every work in the game's order, never filtered
+        art_page.Filter(false, ms);
+        return art_page.Pick(v, ms);
+    }
     if (n == "art_filter")
         return art_page.Filter(v == 1, ms);
     return false;
@@ -102,6 +107,7 @@ void Publisher::BuildCollection(const live::LiveSnapshot& s) {
         o_coll.ints = art_page.ints;
         o_coll.texts = art_page.texts;
     }
+    BuildArtV5(s);
     const coll::Artwork& a = art_page.Sel();
     const uint64_t key = Mix(Mix(a.id, static_cast<uint64_t>(lang)), static_cast<bool>(s.case_table));
     if (key == o_art.key || lang < 0 || !services.catalog)
@@ -121,6 +127,102 @@ void Publisher::BuildCollection(const live::LiveSnapshot& s) {
     o_art.T("art.real", hint[0]);
     o_art.T("art.fake", hint[1]);
     o_art.I("art.long", !t[1].empty());
+}
+
+/// The v5 Art page (context/mocks/p3/art.png): the 43 works in the game's order, donated in colour and the ones in your
+/// pockets or storage marked, the chosen work's real and fake signs in words, and facts counted from the save.
+void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
+    if (lang < 0 || !services.catalog || !s.donated_ok || !s.pockets_ok)
+        return;
+    constexpr int N = coll::ArtPage::N;
+    const coll::Artwork& sel = art_page.Sel();
+    const int at = static_cast<int>(&sel - coll::Artworks.data());
+    const size_t slots = std::min(s.pockets.size(), static_cast<size_t>(std::max<int>(s.pocket_slots, 0)));
+    const auto held = [&](uint16_t id) {
+        for (size_t i = 0; id && i < slots; ++i)
+            if (!s.pockets[i].Empty() && s.pockets[i].id == id)
+                return true;
+        for (const auto& it : s.chest)
+            if (id && !it.Empty() && it.id == id)
+                return true;
+        return false;
+    };
+    uint64_t key = Mix(Mix(Mix(static_cast<uint64_t>(lang), static_cast<uint64_t>(at)), s.chest_hash), s.visitor_ok);
+    key = MixStr(key, s.visitor_label);
+    for (const auto d : s.donated)
+        key = Mix(key, d);
+    for (size_t i = 0; i < slots; ++i)
+        key = Mix(key, s.pockets[i].Empty() ? 0 : s.pockets[i].id);
+    if (key == o_artv5.key)
+        return;
+    o_artv5.Clear();
+    o_artv5.key = key;
+    const bool de = lang == static_cast<int>(Lang::EUde);
+    const auto num = [](int64_t v) { return std::to_string(v); };
+    const auto name = [&](uint16_t id) {
+        return GameCase(s, "LayoutMsg/MenuRecipe", "0201", services.catalog->ItemName(static_cast<Lang>(lang), id));
+    };
+    const auto join = [](const std::vector<std::string>& v) {
+        std::string o;
+        for (const auto& x : v)
+            o += (o.empty() ? "" : ", ") + x;
+        return o;
+    };
+    int done = 0, nofake = 0;
+    std::vector<std::string> own, fakes, missing;
+    for (int a = 0; a < N; ++a) {
+        const coll::Artwork& w = coll::Artworks[a];
+        const bool d = std::find(s.donated.begin(), s.donated.end(), w.id) != s.donated.end();
+        const bool h = held(w.id);
+        done += d;
+        nofake += w.fake == 0;
+        if (h)
+            own.push_back(name(w.id));
+        if (held(w.fake))
+            fakes.push_back(name(w.id));
+        if (!d)
+            missing.push_back(name(w.id));
+        const std::string p = "art.v5." + num(a) + ".";
+        o_artv5.I(p + "st", d ? 1 : h ? 2 : 0); // 0 still missing, 1 donated, 2 yours but not donated
+        o_artv5.T(p + "pic", "module:acnh/ui/coll/icon?id=" + num(w.id) + "&w=104&h=76" + (d ? "" : "&off=1"));
+    }
+    o_artv5.I("art.v5.n", N);
+    o_artv5.I("art.v5.sel", at);
+    o_artv5.I("art.v5.sel.x", at % 9 * 129);
+    o_artv5.I("art.v5.sel.y", at / 9 * 92);
+    o_artv5.T("art.v5.sub", de ? num(done) + " von " + num(N) + " gespendet" : num(done) + " of " + num(N) + " donated");
+    o_artv5.T("art.v5.h", de ? "Alle " + num(N) + " Werke" : "All " + num(N) + " works");
+    // the chosen work
+    const bool d = std::find(s.donated.begin(), s.donated.end(), sel.id) != s.donated.end();
+    o_artv5.T("art.v5.pic", "module:acnh/ui/coll/pic?id=" + num(sel.id) + "&w=150&h=236");
+    o_artv5.T("art.v5.state", d ? (de ? "Im Museum" : "In the museum")
+                              : held(sel.id) ? (de ? "Du hast ein echtes" : "You have a real one")
+                                             : (de ? "Fehlt dem Museum noch" : "The museum still needs it"));
+    o_artv5.I("art.v5.two", sel.fake != 0);
+    o_artv5.T("art.v5.nofake", de ? "Davon gibt es keine Fälschung" : "There is no fake of this one");
+    // facts
+    o_artv5.T("art.v5.f0", own.empty() && fakes.empty() ? (de ? "Du hast gerade keine Werke" : "You hold no works now")
+                           : de ? "Du hast " + num(static_cast<int64_t>(own.size() + fakes.size())) + " Werke"
+                                : "You hold " + num(static_cast<int64_t>(own.size() + fakes.size())) + " works");
+    std::string f0b = own.empty() && fakes.empty() ? (de ? "nichts in Taschen oder Lager" : "none in your pockets or storage") : "";
+    if (!own.empty())
+        f0b = (de ? "Echt: " : "Real: ") + join(own);
+    if (!fakes.empty())
+        f0b += (f0b.empty() ? "" : " · ") + std::string{de ? "Fälschung: " : "Fake: "} + join(fakes);
+    o_artv5.T("art.v5.f0b", f0b);
+    o_artv5.T("art.v5.f1", de ? num(nofake) + " Werke haben keine Fälschung" : num(nofake) + " works have no fake");
+    o_artv5.T("art.v5.f1b", de ? "Reiner verkauft sie immer echt" : "Redd always sells these real");
+    o_artv5.T("art.v5.f2", missing.empty() ? (de ? "Alles gespendet" : "All donated")
+                                           : de ? "Noch " + num(static_cast<int64_t>(missing.size())) + " zu spenden"
+                                                : num(static_cast<int64_t>(missing.size())) + " still to donate");
+    o_artv5.T("art.v5.f2b", join(missing));
+    const bool here = s.visitor_ok && s.visitor_label == "fox";
+    o_artv5.I("art.v5.redd", here);
+    o_artv5.T("art.v5.f3", !s.visitor_ok ? (de ? "Ob Reiner heute da ist: noch nicht bekannt" : "Redd today: not known yet")
+                           : here       ? (de ? "Reiner ist heute am Strand" : "Redd is on the beach today")
+                                        : (de ? "Reiner ist heute nicht da" : "Redd is not here today"));
+    o_artv5.T("art.v5.f3b", here ? (de ? "Seine Werke heute sind noch nicht gelesen" : "His works for sale are not read yet")
+                                 : (de ? "Er kommt an manchen Tagen" : "He comes on some days"));
 }
 
 } // namespace acnh

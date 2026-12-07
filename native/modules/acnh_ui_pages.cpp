@@ -1375,6 +1375,20 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             draw::PasteC(out, mk, out.w / 2.0, out.h / 2.0);
             return true;
         }
+        if (n == "badge") { // v5 Art grid: an orange disc with the card's check (donated) or pocket (yours) mark
+            const double d = key.Num("s", 34);
+            out = draw::Resize(draw::MaskTint(art.Tex("LRecipeBtn", "WorkBenchCardNewBase^s"), C("e8862aff")), R(d),
+                               R(d));
+            const Image mk = draw::Fit(draw::Tint(art.Tex("LRecipeBtn", key.Str("k", "done") == "own"
+                                                                            ? "WorkBenchPocketMark^t"
+                                                                            : "WorkBenchCardCheckMark^t"),
+                                                  C("ffffff00"), C("ffffffff")),
+                                       d * 0.6, d * 0.6);
+            if (out.Empty() || mk.Empty())
+                return false;
+            draw::PasteC(out, mk, out.w / 2.0, out.h / 2.0);
+            return true;
+        }
         if (n == "canmake") { // N_CanMake_00: WorkBenchCardNewBase^s #ffa100 + IconCatCanMake_64^s
                               // / ...Both^s #281f0b
             const double d = key.Num("d", 96);

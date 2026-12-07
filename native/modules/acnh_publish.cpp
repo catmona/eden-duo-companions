@@ -188,6 +188,12 @@ const OwnWord Own[] = {
     {"diy.v5.k.custom", "Can customize", "Anpassbar"},
     {"diy.v5.k.pocket", "One in your pockets", "Eins in den Taschen"},
     {"diy.v5.k.stor", "One in storage", "Eins im Lager"},
+    {"art.v5.rf", "Real or fake", "Echt oder gefälscht"},
+    {"art.v5.note", "in color: donated · gray: still missing", "farbig: gespendet · grau: fehlt noch"},
+    {"art.v5.k.done", "Donated", "Gespendet"},
+    {"art.v5.k.own", "You own", "Hast du"},
+    {"art.v5.real", "Real", "Echt"},
+    {"art.v5.fake", "Fake", "Fälschung"},
     // badge captions (design checklist-R v2: every item is named under its badge)
     {"chk.drop", "Drop by", "Besuchen"},
     {"chk.fos", "Fossils", "Fossilien"},
@@ -1291,6 +1297,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         // also while the page closes; a value not sent in a tick is gone for the runtime
         Emit(host, o_coll);
         Emit(host, o_art);
+        Emit(host, o_artv5);
         Emit(host, o_flow);
         break;
     case 3:
