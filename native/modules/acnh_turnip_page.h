@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -25,7 +26,16 @@ struct PageInput {
     std::array<int, 12> price{}; ///< the whole week as the save has it, 0 = not known
     bool de = false;
     std::string week; ///< "Week of Nov. 29"
+    int hour = 0;         ///< the game's hour, 0-23
+    std::string spoil;    ///< "Sun. Dec. 13, 5 AM": when the turnips bought this week spoil
+    /// width in px of a text at a text_scale (the runtime's measure); null = a guess
+    std::function<int(const std::string&, int)> width;
 };
+
+/// v5 chart heights (pilot3 turnips.png): before the first price and with prices out
+constexpr int ShortHigh = 150, TallHigh = 222;
+/// the odds bar: its width and the space a label needs around it
+constexpr int OddsW = 1092, OddsPad = 28;
 
 class Page {
 public:
@@ -45,9 +55,11 @@ private:
         double sell = 0, profit = 0, top = 600; ///< top: the chart's highest line
     };
     Values At(int64_t ms) const;
+    void V5(const Values& v); ///< the v5 page's facts: turn.wk, the odds bar turn.o.*, the fact cards turn.f.*
 
     PageInput in;
     Values from, to;
+    bool has_price = false; ///< a price of this week is out: the tall chart with bars and bands
     int64_t start = 0;
     int fresh = -1; ///< the bar that springs up
     bool moves = false;

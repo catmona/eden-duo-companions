@@ -34,12 +34,14 @@ void Publisher::BuildTurnips(const live::LiveSnapshot& s) {
     for (size_t i = 0; i < slots; ++i)
         in.owned += field::Turnips(s.pockets[i].id);
     in.de = static_cast<Lang>(lang) == Lang::EUde;
+    in.hour = s.h;
+    in.width = [this](const std::string& t, int scale) { return widths.Measure(t) * scale / 10; };
 
     const int64_t ms = static_cast<int64_t>(live::NowMs());
     const bool still = turn_seen == 0 || ms - turn_seen > 1500; // Today was not on the screen
     turn_seen = ms;
     uint64_t key = Mix(static_cast<uint64_t>(today), static_cast<uint64_t>(lang));
-    for (const int v : {in.now, in.buy, in.owned})
+    for (const int v : {in.now, in.buy, in.owned, in.hour >= 12 ? 1 : 0})
         key = Mix(key, static_cast<uint64_t>(v));
     key = MixBytes(key, in.price.data(), sizeof in.price);
     if (key != o_turn.key) {
@@ -48,6 +50,12 @@ void Publisher::BuildTurnips(const live::LiveSnapshot& s) {
         std::snprintf(lab, sizeof lab, "%04d", 200 + d.m);
         const std::string mon = Msg("LayoutMsg/MenuBookDetail", lab, std::string{MonthShort[d.m - 1]} + ".");
         in.week = in.de ? "Woche ab " + std::to_string(d.d) + ". " + mon : "Week of " + mon + " " + std::to_string(d.d);
+        // they spoil when the next week starts: next Sunday, 5 AM
+        const cal::Date sp = cal::DateOf(today - wday + 7);
+        std::snprintf(lab, sizeof lab, "%04d", 200 + sp.m);
+        const std::string sm = Msg("LayoutMsg/MenuBookDetail", lab, std::string{MonthShort[sp.m - 1]} + ".");
+        in.spoil = in.de ? "So. " + std::to_string(sp.d) + ". " + sm + ", 5 Uhr"
+                         : "Sun. " + sm + " " + std::to_string(sp.d) + ", 5 AM";
         turn_page.Set(in, ms, still);
         o_turn.key = key;
     } else if (!turn_moves) {
