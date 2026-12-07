@@ -217,7 +217,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.T(p + "price", pr);
         o_crit.I(p + "bellx", Right - tw(pr, 4) - 24 - 15);
         o_crit.I(p + "bellx5", Right - tw(pr, 5) - 12 - 30); // the cpedia moment's 34 px price, its 34 px bag
-        o_crit.I(p + "bellx6", Right - tw(pr, TypeScale(34)) - 12 - 34); // the row price at 34 px (FIX-crit 4; the type table scale)
+        o_crit.I(p + "bellx6", Right - tw(pr, TypeScale(34)) - 10 - 34); // the row price at 34 px (FIX-crit 4; the type table scale)
         o_crit.T(p + "pic", pic(row.i, info, 150, 68));
         const std::string hrs = HoursText(row.hours, de);
         std::string line = std::string{info.place[de]} + sep + hrs;

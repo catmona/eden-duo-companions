@@ -567,6 +567,7 @@ struct Mark {
     std::string legend; // the legend's words
     bool tip = false;
     bool dated = false; // the legend says the day
+    bool after = false; // a "?" tip after the legend's words (p3/cal.png: a season that runs for weeks)
 };
 
 Mark MarkOf(const Entry& e, const Names& n) {
@@ -587,7 +588,10 @@ Mark MarkOf(const Entry& e, const Names& n) {
         const SeasonInfo& i = Seasons[e.id];
         const bool sign = i.item >= 5985 && i.item <= 5996; // the star signs: no game icon of their own
         std::string pic = sign ? "" : i.item == 5730 ? "icon/menu/ChristmasOrnamentA" : "icon/item/" + std::to_string(i.item);
-        return {pic, L(i.en, i.de), std::string{"s:"} + i.en, L(i.en, i.de), sign, true};
+        // FIX-pages1-r3 cal 1: a season runs for weeks, so its legend row has no day and a "?" tip after its words;
+        // the ornaments season's row reads as the design's "Festive recipes"
+        const std::string leg = i.item == 5730 ? L("Festive recipes", "Festliche Bauanleitungen") : L(i.en, i.de);
+        return {pic, L(i.en, i.de), std::string{"s:"} + i.en, sign ? L(i.en, i.de) : leg, sign, sign, !sign};
     }
     default:
         return {};
@@ -776,30 +780,35 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         o.I(p + "tip", mk.tip);
         o.T(p + "face", face);
     }
-    // the legend: the faces first, then the birthday, then the rest by day; six rows at most
+    // the legend: the faces first, then the birthday, then the rest by day; eight rows at most (every mark in the
+    // grid gets its row, FIX-pages1-r3 cal 1); cal.k.N.qa = a "?" tip after the words
     std::stable_sort(legend.begin(), legend.end(),
                      [](const auto& a, const auto& b) { return (a.first.key == "bday") > (b.first.key == "bday"); });
     std::vector<std::array<std::string, 2>> krows;
-    std::vector<bool> tips;
+    std::vector<bool> tips, after;
     if (daisy) {
         krows.push_back({Pic("icon/npc/boc", 40), n.npc("boc") + L(", Sun. AM", ", So. vormittags")});
         tips.push_back(false);
+        after.push_back(false);
     }
     if (kk) {
         krows.push_back({Pic("icon/npc/tkkA", 40), n.npc("tkkA") + L(", Sat. night", ", Sa. abends")});
         tips.push_back(false);
+        after.push_back(true);
     }
     for (const auto& [mk, d] : legend) {
         krows.push_back({mk.pic.empty() ? "" : Pic(mk.pic, 40), mk.dated ? mk.legend + ", " + n.date(mo.m, d) : mk.legend});
         tips.push_back(mk.tip);
+        after.push_back(mk.after);
     }
-    const size_t kn = std::min<size_t>(krows.size(), 6);
+    const size_t kn = std::min<size_t>(krows.size(), 8);
     o.I("cal.k.n", static_cast<int64_t>(kn));
-    for (size_t j = 0; j < 6; ++j) {
+    for (size_t j = 0; j < 8; ++j) {
         const std::string p = "cal.k." + std::to_string(j) + ".";
         o.T(p + "pic", j < kn ? krows[j][0] : "");
         o.T(p + "t", j < kn ? krows[j][1] : "");
         o.I(p + "tip", j < kn && tips[j]);
+        o.I(p + "qa", j < kn && after[j]);
     }
 }
 

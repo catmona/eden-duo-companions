@@ -204,6 +204,11 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
             f.I("cal.sh.date.x", 492 - w / 2);
             break;
         }
+    // the legend's after-words "?" tip (FIX-pages1-r3 cal 1): cal.k.N.qx = its centre from the words' left edge,
+    // their width at text_scale 4 + 28 px
+    for (const auto& [k, v] : f.texts)
+        if (k.size() > 8 && k.compare(0, 6, "cal.k.") == 0 && k.compare(k.size() - 2, 2, ".t") == 0)
+            f.I(k.substr(0, k.size() - 1) + "qx", widths.Measure(v) * 4 / 10 + 28);
     o_cal.ints = std::move(f.ints);
     o_cal.texts = std::move(f.texts);
 }

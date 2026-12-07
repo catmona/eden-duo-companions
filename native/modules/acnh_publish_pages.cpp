@@ -1138,8 +1138,11 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     int used = 0;
     for (int i = 0; i < s.pocket_slots && i < 40; ++i)
         used += s.pockets[i].Empty() || StackCount(cat, s.pockets[i]) <= 0 ? 0 : 1;
-    o_bag.T("pk.v.head", std::to_string(used) + (de ? " von " : " of ") + std::to_string(s.pocket_slots) +
-                             (used >= s.pocket_slots && s.pocket_slots > 0 ? (de ? ", voll" : ", full") : ""));
+    const std::string head = std::to_string(used) + (de ? " von " : " of ") + std::to_string(s.pocket_slots) +
+                             (used >= s.pocket_slots && s.pocket_slots > 0 ? (de ? ", voll" : ", full") : "");
+    o_bag.T("pk.v.head", head);
+    // the tip disc's centre (FIX-pages1-r3 5): the words at text_scale 4 + 28 px from their left edge
+    o_bag.I("pk.v.head.qx", widths.Measure(head) * 4 / 10 + 28);
     const bool on = bag_sel >= 0 && bag_sel < 40;
     o_bag.I("pk.v.on", on ? 1 : 0);
     const bool chest = !s.chest.empty();
@@ -1203,7 +1206,11 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
             ++slots;
             pile[c.id] += StackCount(cat, c);
         }
-    o_bag.T("pk.st.head", chest ? Num(slots) + (de ? " Plätze belegt" : " spaces used") : "");
+    // FIX-pages1-r3 4: "N of 2,400" (storage holds 2,400 piles), with a tip disc 28 px past the words (text_scale 4)
+    const std::string sth = chest ? Num(slots) + (de ? " von 2.400" : " of 2,400") : "";
+    o_bag.T("pk.st.head", sth);
+    o_bag.I("pk.st.head.qx", widths.Measure(sth) * 4 / 10 + 28);
+    o_bag.I("pk.st.nr", chest ? 0 : 1);   // storage not read yet: the not-read line shows
     std::vector<std::pair<int, uint16_t>> top;
     for (const auto& [id, n] : pile)
         top.push_back({n, id});
