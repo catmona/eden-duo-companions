@@ -342,6 +342,13 @@ private:
     bool turn_moves = false;
     void BuildTurnips(const live::LiveSnapshot& s);
 
+    // the Nook's Cranny moment (acnh_publish_shop.cpp)
+    Out o_shop;
+    bool shop_dismissed = false; ///< the Island button sent it away until the next visit
+    bool shop_in = false;        ///< the player is inside Nook's Cranny (WhatToRead reads its values)
+    static bool ShopInside(const live::LiveSnapshot& s);
+    void BuildShopMoment(const live::LiveSnapshot& s);
+
     int coll_tab = 14, coll_open = 0; ///< the Collection: last tab (14 art, 15 flowers), open or not
     // the flowers page of the Collection (acnh_publish_flowers.cpp, its values and motion in acnh_flowers.h)
     flowers::Page flow_page;

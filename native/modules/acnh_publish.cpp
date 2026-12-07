@@ -259,6 +259,8 @@ live::Need Publisher::WhatToRead() const {
     // what a talk card draws from, on every page while one is up or its speaker is in reach
     if (!card_who.empty())
         n.pockets = n.museum = n.wish = n.today = n.residents = true;
+    if (shop_in) // the Nook's Cranny moment: pockets, wallet, turnip prices, the native fruit
+        n.pockets = n.money = n.kabu = n.profile = true;
     return n;
 }
 
@@ -1188,6 +1190,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         Emit(host, o_events); // before scene.sheet: a sheet never opens on the content before it
         Emit(host, sc);
     }
+    BuildShopMoment(s); // every tick: it opens on its own inside the shop
+    Emit(host, o_shop);
     if (warm) { // every page, so the waiting page's hidden copies request every page's pictures
         BuildMap(s);
         Emit(host, o_map);
@@ -1364,6 +1368,11 @@ bool Publisher::Action(const char* action, int64_t a) {
     if (n ==
         "res_sel") // still declared by the package; the resident pick is the runtime's @sel:res
         return true;
+    if (n == "shop_close") { // the moment's Island button: closed until the player leaves the shop
+        shop_dismissed = true;
+        o_shop.key = ~uint64_t{0};
+        return true;
+    }
     if (n == "bag_sel") { // r9 (owner): an item tap selects it; -1 (a tap on anything else) = none
         bag_sel = v < 0 ? -1 : v;
         return true;

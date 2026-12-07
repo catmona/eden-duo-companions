@@ -1,0 +1,176 @@
+// SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Nook's Cranny moment (mocks/pilot3/shop.png): while the player is inside the shop (SceneStructure 19,
+// a stage named IdrMarket*) the bottom screen shows what the pockets fetch at the counter. Its values:
+//   shop.on                    1 inside the shop and not sent away with the Island button
+//   shop.hours                 "Open until 10 PM" / "Closed · opens 8 AM" (the fixed table in acnh_shops.h)
+//   shop.wallet                the pockets wallet, "" when it is not read
+//   shop.sell / shop.after     fish, bugs and fruit in the pockets at Nook's price, and the wallet after selling
+//   shop.drop                  the drop-off box: 80% of the counter price, paid the next day
+//   shop.turn.on/.txt/.sub     the turnips with you at today's price (Monday to Saturday, a price known)
+//   shop.b.n, shop.b.<i>.*     the six best sellers, grouped per item: on, icon, name, count ("x2"), txt
+//   shop.look.*                the pockets item under the game's cursor: on, icon, kind, name, price
+// Nothing tells which shelf item the player looks at, so the looking-at card shows the pockets cursor item.
+#include "acnh_publish.h"
+#include "acnh_publish_detail.h"
+
+#include <algorithm>
+#include <string>
+#include <vector>
+
+#include "acnh_bcsv.h"
+#include "acnh_catalog.h"
+#include "acnh_field.h"
+#include "acnh_lang.h"
+#include "acnh_shops.h"
+
+namespace acnh {
+
+using namespace pub;
+
+namespace {
+
+std::string Clock(int h) {
+    const int c = h % 12 ? h % 12 : 12;
+    return std::to_string(c) + (h < 12 || h == 24 ? " AM" : " PM");
+}
+
+} // namespace
+
+bool Publisher::ShopInside(const live::LiveSnapshot& s) {
+    return live::SceneStructure(s.stage_name) == 19 && s.stage_name.rfind("IdrMarket", 0) == 0;
+}
+
+void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
+    const int st = live::SceneStructure(s.stage_name);
+    if (st != 19)
+        shop_dismissed = false; // a new visit opens it again
+    shop_in = ShopInside(s);
+    Catalog* cat = services.catalog;
+    o_shop.Clear();
+    o_shop.I("shop.on", shop_in && !shop_dismissed && cat && lang >= 0 ? 1 : 0);
+    if (!shop_in || !cat || lang < 0)
+        return;
+    const Lang l = static_cast<Lang>(lang);
+
+    // hours: the game day's clock against the fixed Nook's Cranny row
+    if (s.clock_ok) {
+        const auto at = shops::At(shops::HoursOf(0, shops::kOrdinance), s.h, s.mi);
+        o_shop.T("shop.hours", at.open ? "Open until " + Clock(at.hour) : "Closed \xC2\xB7 opens " + Clock(at.hour));
+    } else {
+        o_shop.T("shop.hours", "");
+    }
+    o_shop.T("shop.wallet", s.wallet >= 0 ? Num(s.wallet) : "");
+
+    // what one of an item fetches at the counter, 0 = not fish, bug or fruit
+    static const uint32_t kFruit = Crc32("Kind_Fruit");
+    const auto kind_of = [&](uint16_t id) -> int { // 0 bug, 1 fish, 2 fruit, -1 other
+        for (int k = 0; k < 2; ++k)
+            for (const auto& c : cat->Critters(k))
+                if (c.item == id)
+                    return k;
+        const auto* ci = cat->FindItem(id);
+        return ci && ci->kind == kFruit ? 2 : -1;
+    };
+    const auto unit = [&](uint16_t id) -> int64_t {
+        const auto* ci = cat->FindItem(id);
+        if (!ci || ci->price <= 0)
+            return 0;
+        return id == s.fruit ? ci->price / 20 : ci->price / 4;
+    };
+
+    struct Group {
+        uint16_t id;
+        int count;
+        int64_t each;
+        uint32_t free;
+    };
+    std::vector<Group> groups;
+    int64_t sell = 0;
+    int turnips = 0;
+    const int slots = std::clamp(s.pocket_slots, 0, static_cast<int>(s.pockets.size()));
+    for (int i = 0; i < slots; ++i) {
+        const live::Item& it = s.pockets[i];
+        if (it.Empty())
+            continue;
+        turnips += field::Turnips(it.id);
+        if (kind_of(it.id) < 0)
+            continue;
+        const int64_t each = unit(it.id);
+        const int n = StackCount(*cat, it);
+        if (each <= 0 || n <= 0)
+            continue;
+        sell += each * n;
+        auto g = std::find_if(groups.begin(), groups.end(), [&](const Group& x) { return x.id == it.id; });
+        if (g == groups.end())
+            groups.push_back({it.id, n, each, it.free});
+        else
+            g->count += n;
+    }
+    const bool pockets = slots > 0;
+    o_shop.T("shop.sell", pockets ? Num(sell) : "");
+    o_shop.T("shop.after", pockets && s.wallet >= 0 ? "Wallet after " + Num(s.wallet + sell) : "");
+    o_shop.T("shop.drop", pockets ? Num(sell * 4 / 5) : "");
+
+    // turnips: this half-day's price, Monday to Saturday
+    int64_t price = 0;
+    if (s.clock_ok && s.kabu_ok && s.wday >= 1 && s.wday <= 6)
+        price = s.kabu[2 + (s.wday - 1) * 2 + (s.h >= 12 ? 1 : 0)];
+    if (price >= 10000)
+        price = 0;
+    o_shop.I("shop.turn.on", price > 0 ? 1 : 0);
+    o_shop.T("shop.turn.txt", price > 0 ? Num(price * turnips) : "");
+    o_shop.T("shop.turn.sub", price > 0 ? (turnips > 0 ? Num(turnips) + " turnips at " + Num(price)
+                                                       : "None with you \xC2\xB7 " + Num(price) + " each")
+                                        : "");
+
+    // the six best: all of each item together, highest total first
+    std::stable_sort(groups.begin(), groups.end(),
+                     [](const Group& a, const Group& b) { return a.each * a.count > b.each * b.count; });
+    const int nb = std::min<int>(6, static_cast<int>(groups.size()));
+    o_shop.I("shop.b.n", nb);
+    for (int i = 0; i < 6; ++i) {
+        const std::string p = "shop.b." + std::to_string(i) + ".";
+        if (i >= nb) {
+            o_shop.I(p + "on", 0);
+            o_shop.T(p + "icon", "");
+            o_shop.T(p + "name", "");
+            o_shop.T(p + "count", "");
+            o_shop.T(p + "txt", "");
+            continue;
+        }
+        const Group& g = groups[static_cast<size_t>(i)];
+        o_shop.I(p + "on", 1);
+        o_shop.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(g.id) + "?s=96&trim=1");
+        o_shop.T(p + "name", GameCase(s, "LayoutMsg/MainScreen", "0101", cat->PocketItemName(l, g.id, g.free, false)));
+        o_shop.T(p + "count", "x" + std::to_string(g.count));
+        o_shop.T(p + "txt", Num(g.each * g.count));
+    }
+
+    // looking at: the pockets item under the game's cursor while the pocket menu is open
+    int look = -1;
+    if (s.bag_cursor >= 0 && s.bag_cursor < slots && !s.pockets[s.bag_cursor].Empty())
+        look = s.bag_cursor;
+    o_shop.I("shop.look.on", look >= 0 ? 1 : 0);
+    if (look >= 0) {
+        const live::Item& it = s.pockets[look];
+        const int k = kind_of(it.id);
+        const int64_t each = k >= 0 ? unit(it.id) : 0;
+        static const char* const kinds[] = {"Bug", "Fish", "Fruit"};
+        o_shop.T("shop.look.icon", std::string{Key} + "icon/item/" + std::to_string(it.id) + "?s=96&trim=1");
+        o_shop.T("shop.look.kind", k >= 0 ? std::string{kinds[k]} + " \xC2\xB7 in your pockets" : "In your pockets");
+        o_shop.T("shop.look.name", GameCase(s, "LayoutMsg/MainScreen", "0101",
+                                            cat->PocketItemName(l, it.id, it.free, false)));
+        o_shop.T("shop.look.price", each > 0 ? Num(each) : "");
+        o_shop.I("shop.look.sell", each > 0 ? 1 : 0);
+    } else {
+        o_shop.T("shop.look.icon", "");
+        o_shop.T("shop.look.kind", "");
+        o_shop.T("shop.look.name", "Open your pockets in the game");
+        o_shop.T("shop.look.price", "");
+        o_shop.I("shop.look.sell", 0);
+    }
+}
+
+} // namespace acnh
