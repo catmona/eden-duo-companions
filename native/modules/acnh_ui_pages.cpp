@@ -1479,6 +1479,19 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         }
         if (n == "badge") { // v5 Art grid: an orange disc with the card's check (donated) or pocket (yours) mark
             const double d = key.Num("s", 34);
+            if (key.Str("k", "done") == "own") { // p3/art.png "You own": the game's round mask (LCmnDecideBtnPlus
+                // Maru32_00^s) in a85d16 with the catalog's bag (LCatalogShoppingBCatBtn IconCatBag^s) in cream, 18 of 28
+                Image disc = art.Tex("LCmnDecideBtnPlus", "Maru32_00^s");
+                if (disc.Empty())
+                    disc = art.Tex("LPocketBtn", "Maru128_00^s");
+                const Image bag = art.Tex("LCatalogShoppingBCatBtn", "IconCatBag^s");
+                if (disc.Empty() || bag.Empty())
+                    return false;
+                out = draw::Resize(draw::MaskTint(disc, C("a85d16ff")), R(d), R(d));
+                draw::PasteC(out, draw::Fit(draw::MaskTint(bag, C("fffbe9ff")), d * 18 / 28, d * 18 / 28), out.w / 2.0,
+                             out.h / 2.0);
+                return true;
+            }
             out = draw::Resize(draw::MaskTint(art.Tex("LRecipeBtn", "WorkBenchCardNewBase^s"), C("e8862aff")), R(d),
                                R(d));
             const Image mk = draw::Fit(draw::Tint(art.Tex("LRecipeBtn", key.Str("k", "done") == "own"

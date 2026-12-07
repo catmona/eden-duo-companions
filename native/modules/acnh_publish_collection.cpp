@@ -174,8 +174,12 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
             o += (o.empty() ? "" : ", ") + x;
         return o;
     };
+    // the works whose fake changes at night (research/acnh-collection/art.json "haunted"; p3/art.png row 3), by real id
+    constexpr std::array<uint16_t, 5> Haunted{1337, 6, 12535, 66, 28};
+    // a list names each work by its first word, as the design does ("Real: Gallant, Familiar"), so a line never cuts
+    const auto first = [](const std::string& n) { return n.substr(0, n.find(' ')); };
     int done = 0, nofake = 0;
-    std::vector<std::string> own, fakes, missing;
+    std::vector<std::string> own, fakes, haunt;
     for (int a = 0; a < N; ++a) {
         const coll::Artwork& w = coll::Artworks[a];
         const bool d = std::find(s.donated.begin(), s.donated.end(), w.id) != s.donated.end();
@@ -183,11 +187,11 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
         done += d;
         nofake += w.fake == 0;
         if (h)
-            own.push_back(name(w.id));
+            own.push_back(first(name(w.id)));
         if (held(w.fake))
-            fakes.push_back(name(w.id));
-        if (!d)
-            missing.push_back(name(w.id));
+            fakes.push_back(first(name(w.id)));
+        if (std::find(Haunted.begin(), Haunted.end(), w.id) != Haunted.end())
+            haunt.push_back(first(name(w.id)));
         const std::string p = "art.v5." + num(a) + ".";
         o_artv5.I(p + "st", d ? 1 : h ? 2 : 0); // 0 still missing, 1 donated, 2 yours but not donated
         o_artv5.T(p + "pic", "module:acnh/ui/coll/icon?id=" + num(w.id) + "&w=104&h=76" + (d ? "" : "&off=1"));
@@ -218,10 +222,10 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
     o_artv5.T("art.v5.f0b", f0b);
     o_artv5.T("art.v5.f1", de ? num(nofake) + " Werke haben keine Fälschung" : num(nofake) + " works have no fake");
     o_artv5.T("art.v5.f1b", de ? "Reiner verkauft sie immer echt" : "Redd always sells these real");
-    o_artv5.T("art.v5.f2", missing.empty() ? (de ? "Alles gespendet" : "All donated")
-                                           : de ? "Noch " + num(static_cast<int64_t>(missing.size())) + " zu spenden"
-                                                : num(static_cast<int64_t>(missing.size())) + " still to donate");
-    o_artv5.T("art.v5.f2b", join(missing));
+    // row 3 (p3/art.png): the fakes that change at night, not the works still to donate (FIX-art 2)
+    o_artv5.T("art.v5.f2", de ? num(static_cast<int64_t>(haunt.size())) + " Fälschungen ändern sich nachts"
+                              : num(static_cast<int64_t>(haunt.size())) + " fakes change at night");
+    o_artv5.T("art.v5.f2b", join(haunt));
     const bool here = s.visitor_ok && s.visitor_label == "fox";
     o_artv5.I("art.v5.redd", here);
     o_artv5.T("art.v5.f3", !s.visitor_ok ? (de ? "Ob Reiner heute da ist: noch nicht bekannt" : "Redd today: not known yet")
