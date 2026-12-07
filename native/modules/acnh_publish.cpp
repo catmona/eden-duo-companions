@@ -322,6 +322,10 @@ live::Need Publisher::WhatToRead() const {
         n.pockets = n.chest = n.residents = true;
     if (tailor_in) // Able Sisters: the wallet, the residents' styles
         n.money = n.residents = n.villagers = true;
+    if (ev3_live) // talk3 event page: the festive DIYs learned, pockets and storage
+        n.pockets = n.chest = n.recipes = true;
+    if (nd_on) // talk3 new-day card: Daisy Mae, the forecast, the visitor
+        n.today = n.kabu = n.residents = true;
     if (pmo_bag) // the Pockets moment: the museum band
         n.museum = true;
     return n;
@@ -1366,6 +1370,10 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_vt);
     BuildMystery(s);
     Emit(host, o_mz);
+    BuildEvent3(s); // talk3: the event page (ev3.*) and the 5 AM new-day card (nd.*)
+    Emit(host, o_ev3);
+    BuildNewDay(s);
+    Emit(host, o_nd);
     BuildMoments2(s); // every tick: the home2set moments (a talk with Orville, Tom Nook, K.K., Gulliver)
     Emit(host, o_m2);
     BuildShops2(s); // every tick: it opens while the player talks to one who sells

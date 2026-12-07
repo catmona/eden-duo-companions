@@ -1,0 +1,378 @@
+// SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// ACNH companion publishing, v5 talk3 (context/mocks/p3/talk-event.png, talk-newday.png; p3_talk.py event(),
+// newday()): the event page (ev3.*) while the festive season is near, and the 5 AM new-day card (nd.*) once the
+// game day turns. Every fact is read from the game; what has no reader stays empty.
+
+#include "acnh_publish.h"
+#include "acnh_publish_detail.h"
+
+#include <algorithm>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "acnh_bcsv.h"
+#include "acnh_catalog.h"
+#include "acnh_lang.h"
+
+#if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
+#include <sys/system_properties.h>
+#endif
+
+namespace acnh {
+using namespace pub;
+
+namespace {
+
+/// debug.acnh.talk3: '1' forces the event page, '2' the new-day card (diagnostic builds only).
+char ForceTalk3() {
+#if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
+    char v[PROP_VALUE_MAX] = {};
+    return __system_property_get("debug.acnh.talk3", v) > 0 ? v[0] : 0;
+#else
+    return 0;
+#endif
+}
+
+constexpr const char* MonAp[] = {"Jan.", "Feb.", "March", "April", "May",  "June",
+                                 "July", "Aug.", "Sept.", "Oct.",  "Nov.", "Dec."};
+constexpr const char* MonFull[] = {"January", "February", "March",     "April",   "May",      "June",
+                                   "July",    "August",   "September", "October", "November", "December"};
+constexpr const char* WdAp[] = {"Sun.", "Mon.", "Tue.", "Wed.", "Thu.", "Fri.", "Sat."};
+constexpr const char* WdFull[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+
+int Weekday(int64_t day) { // 0 = Sunday; 1970-01-01 was a Thursday
+    return static_cast<int>(((day % 7) + 11) % 7);
+}
+
+std::string DLong(int64_t day) { // "Sun., Dec. 6"
+    const Ymd g = CivilFromDays(day);
+    return std::string{WdAp[Weekday(day)]} + ", " + MonAp[g.m - 1] + " " + std::to_string(g.d);
+}
+
+std::string InDays(int64_t n, bool cap) {
+    std::string s = n <= 0 ? "today" : n == 1 ? "tomorrow" : "in " + std::to_string(n) + " days";
+    if (cap)
+        s[0] = static_cast<char>(s[0] - 'a' + 'A');
+    return s;
+}
+
+std::string Hour12(int h) {
+    return std::to_string(h % 12 == 0 ? 12 : h % 12) + (h < 12 ? " AM" : " PM");
+}
+
+constexpr uint16_t Ornaments[] = {5730, 5731, 5732}; // ChristmasOrnamentA/B/C
+
+bool IsOrnament(uint16_t id) {
+    return std::find(std::begin(Ornaments), std::end(Ornaments), id) != std::end(Ornaments);
+}
+
+} // namespace
+
+// The festive run from the game's CalendarEventParam (RowOn): xe = the next XmasEve on or after the game day,
+// r2s..r2e = the XmasReady2 run before it (festive recipes); false when the table has no such rows.
+bool Publisher::FestiveDays(const live::LiveSnapshot& s, int64_t& xe, int64_t& r2s, int64_t& r2e) {
+    Catalog* cat = services.catalog;
+    if (!cat || !s.clock_ok || s.hemi < 0)
+        return false;
+    const Bcsv* t = cat->Table("CalendarEventParam");
+    if (!t)
+        return false;
+    const uint32_t klab = Bcsv::Key("LabelLong", "string64");
+    size_t eve = t->Rows(), rdy = t->Rows();
+    for (size_t r = 0; r < t->Rows(); ++r) {
+        const std::string lab = t->Str(r, klab);
+        if (lab == "XmasEve" && eve == t->Rows())
+            eve = r;
+        if (lab == "XmasReady2" && rdy == t->Rows())
+            rdy = r;
+    }
+    if (eve == t->Rows() || rdy == t->Rows())
+        return false;
+    const int64_t today = GameDay(s);
+    xe = -1;
+    for (int64_t d = today; d <= today + 400 && xe < 0; ++d)
+        if (RowOn(*t, eve, d, s.hemi))
+            xe = d;
+    if (xe < 0)
+        return false;
+    r2s = r2e = -1;
+    for (int64_t d = xe - 40; d <= xe; ++d) {
+        const bool on = RowOn(*t, rdy, d, s.hemi);
+        if (on && r2s < 0)
+            r2s = d;
+        if (on)
+            r2e = d + 1;
+    }
+    return r2s >= 0;
+}
+
+// event (p3_talk.py event()): from 14 days before the festive recipes start (the XmasReady1 run, the
+// ornaments' first day) until Toy Day: the day sheet, the 6 festive DIYs needing the fewest ornaments,
+// and what of their materials the pockets and storage hold.
+void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
+    Catalog* cat = services.catalog;
+    const char force = ForceTalk3();
+    int64_t xe = -1, r2s = -1, r2e = -1;
+    const bool days = cat && lang >= 0 && FestiveDays(s, xe, r2s, r2e);
+    const int64_t today = s.clock_ok ? GameDay(s) : 0;
+    const bool on = days && (force == '1' || (today >= r2s - 14 && today <= xe));
+    uint64_t key = Mix(0x7a13, static_cast<uint64_t>(lang + 2));
+    key = Mix(key, (uint64_t(on) << 40) | uint64_t(today & 0xFFFFFFFF));
+    if (on) {
+        key = MixItems(key, s.pockets);
+        key = MixItems(key, s.chest);
+        key = MixBytes(key, s.recipe_collect.data(), s.recipe_collect.size() * sizeof(s.recipe_collect[0]));
+    }
+    if (o_ev3.key == key)
+        return;
+    o_ev3.Clear();
+    o_ev3.key = key;
+    Out& o = o_ev3;
+    o.I("ev3.on", on ? 1 : 0);
+    ev3_live = on;
+    o.I("ev3.visit", today);
+    if (!on)
+        return;
+    const Lang l = static_cast<Lang>(std::max(lang, 0));
+    o.T("txt.ev3.sub", DLong(xe) + "  \xC2\xB7  " + InDays(xe - today, true));
+    o.T("txt.ev3.l1", today < r2s ? "Festive recipes from " + DLong(r2s) + ", " + InDays(r2s - today, false)
+                                  : "Festive recipes now, until " + DLong(r2e - 1));
+    o.T("txt.ev3.l2", "Ornaments drop from shaken trees until " + DLong(r2e));
+    // the festive set: RecipeCraftParam rows whose CraftUnlock (raw column 0x34a742ad) is
+    // SeasonChristmasOrnament, matched to the catalog's recipes by UniqueID
+    const Bcsv* rt = cat->Table("RecipeCraftParam");
+    std::vector<const Catalog::Recipe*> set;
+    if (rt && rt->Has(0x34a742ad)) {
+        const uint32_t want = Crc32("SeasonChristmasOrnament"), kuid = Bcsv::Key("UniqueID", "u16");
+        std::unordered_map<uint16_t, const Catalog::Recipe*> by_uid;
+        for (const auto& r : cat->Recipes())
+            by_uid[r.uid] = &r;
+        for (size_t r = 0; r < rt->Rows(); ++r)
+            if (rt->U(r, 0x34a742ad) == want)
+                if (auto it = by_uid.find(static_cast<uint16_t>(rt->U(r, kuid))); it != by_uid.end())
+                    set.push_back(it->second);
+    }
+    const auto orn = [](const Catalog::Recipe* r) {
+        int n = 0;
+        for (const auto& [m, a] : r->materials)
+            n += IsOrnament(m) ? a : 0;
+        return n;
+    };
+    int learned = 0;
+    for (const auto* r : set)
+        learned += r->uid < 2048 && (s.recipe_collect[r->uid >> 3] >> (r->uid & 7)) & 1;
+    std::stable_sort(set.begin(), set.end(), [&](const Catalog::Recipe* a, const Catalog::Recipe* b) {
+        return orn(a) != orn(b) ? orn(a) < orn(b) : a->serial < b->serial;
+    });
+    o.T("txt.ev3.note", std::to_string(learned) + " of " + std::to_string(set.size()) +
+                            " learned  \xC2\xB7  fewest ornaments first");
+    std::unordered_map<uint16_t, int> have_p, have_s;
+    for (int i = 0; i < s.pocket_slots && i < 40; ++i)
+        if (!s.pockets[i].Empty())
+            have_p[s.pockets[i].id] += StackCount(*cat, s.pockets[i]);
+    for (const auto& it : s.chest)
+        if (!it.Empty())
+            have_s[it.id] += StackCount(*cat, it);
+    const bool storage = PlayerFlag(s, "HasLookMyHouseExplain") > 0;
+    const size_t n = std::min<size_t>(set.size(), 6);
+    o.I("ev3.n", static_cast<int64_t>(n));
+    std::vector<uint16_t> mats;
+    int craft = 0;
+    // tile geometry (p3_talk.py): L 24, P 18, G 24, LW 1192, cw = (LW - 2P - G) / 2, name at x + 92
+    const int cw = (1192 - 36 - 24) / 2;
+    for (size_t k = 0; k < 6; ++k) {
+        const std::string p = "ev3.r" + std::to_string(k) + ".";
+        o.I(p + "on", k < n ? 1 : 0);
+        if (k >= n)
+            continue;
+        const auto* r = set[k];
+        craft += CanCraft(*r, have_p, have_s, storage) ? 1 : 0;
+        o.T("txt." + p + "name", cat->ItemName(l, r->item));
+        int mx = 24 + 18 + static_cast<int>(k % 2) * (cw + 24) + 92;
+        for (size_t j = 0; j < 3; ++j) {
+            const std::string q = p + "m" + std::to_string(j) + ".";
+            const bool mon = j < r->materials.size();
+            o.I(q + "on", mon ? 1 : 0);
+            if (!mon)
+                continue;
+            const auto [m, a] = r->materials[j];
+            if (std::find(mats.begin(), mats.end(), m) == mats.end())
+                mats.push_back(m);
+            const std::string c = std::to_string(a);
+            o.T(q + "icon", std::string{Key} + "icon/item/" + std::to_string(m) + "?s=36&trim=1");
+            o.T("txt." + q + "n", c);
+            o.I(q + "x", mx);
+            mx += 40 + widths.Measure(c) * 4 / 10 + 18;
+        }
+    }
+    int held_orn = 0;
+    for (const uint16_t m : Ornaments)
+        held_orn += (have_p.contains(m) ? have_p[m] : 0) + (have_s.contains(m) ? have_s[m] : 0);
+    o.I("ev3.alert", craft > 0 ? 2 : 1);
+    o.T("txt.ev3.alert", craft > 0 ? std::to_string(craft) + " of these can" +
+                                         " be crafted now"
+                         : held_orn == 0 ? "Nothing to craft yet: each needs ornaments, you hold none"
+                                         : "Nothing to craft yet: more ornaments needed");
+    std::stable_sort(mats.begin(), mats.end(), [](uint16_t a, uint16_t b) {
+        return IsOrnament(a) != IsOrnament(b) ? IsOrnament(a) : a < b;
+    });
+    if (mats.size() > 6)
+        mats.resize(6);
+    o.I("ev3.hn", static_cast<int64_t>(mats.size()));
+    for (size_t j = 0; j < 6; ++j) {
+        const std::string p = "ev3.h" + std::to_string(j) + ".";
+        if (j >= mats.size()) {
+            o.I(p + "ink", -1);
+            continue;
+        }
+        const uint16_t m = mats[j];
+        const int h = (have_p.contains(m) ? have_p[m] : 0) + (have_s.contains(m) ? have_s[m] : 0);
+        o.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(m) + "?s=56&trim=1");
+        o.T("txt." + p + "n", std::to_string(h));
+        o.I(p + "ink", h > 0 ? 1 : 0);
+    }
+}
+
+// newday (p3_talk.py newday()): Isabelle's morning card once the game day turns (5 AM) while the companion
+// runs; each row only where the module has its source: Daisy Mae's price (Sunday morning), K.K.'s next show
+// (KkDay over the coming week), today's visitor, the nearest resident birthday, the festive recipes, the rain.
+void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
+    Catalog* cat = services.catalog;
+    const char force = ForceTalk3();
+    const bool clk = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12;
+    const int64_t today = clk ? GameDay(s) : -1;
+    if (clk) {
+        if (nd_day >= 0 && today != nd_day) {
+            ++nd_visit;
+            nd_on = true;
+        }
+        nd_day = today;
+    }
+    const bool on = clk && (nd_on || force == '2');
+    if (force == '2' && nd_visit == 0)
+        nd_visit = 1;
+    uint64_t key = Mix(0x5ad7, static_cast<uint64_t>(lang + 2));
+    key = Mix(key, (uint64_t(on) << 40) | uint64_t(nd_visit) << 8 | uint64_t(s.h >= 12));
+    key = Mix(key, uint64_t(today & 0xFFFFFFFF));
+    if (on) {
+        key = Mix(key, (uint64_t(s.kabu_sun) << 20) ^ uint64_t(s.weather_today + 1) ^ (uint64_t(s.visitor_today) << 12));
+        key = MixStr(key, s.visitor_label);
+        key = Mix(key, xs.kk_ok ? MixBytes(1, xs.kk_land.data(), xs.kk_land.size() * sizeof(xs.kk_land[0])) : 0);
+        for (const auto& r : s.residents)
+            key = Mix(key, (uint64_t(r.present) << 16) | (uint64_t(r.species) << 8) | r.variant);
+    }
+    if (o_nd.key == key)
+        return;
+    o_nd.Clear();
+    o_nd.key = key;
+    Out& o = o_nd;
+    o.I("nd.on", on ? 1 : 0);
+    o.I("nd.visit", nd_visit);
+    if (!on)
+        return;
+    const bool de = lang == static_cast<int>(Lang::EUde);
+    const Lang l = static_cast<Lang>(std::max(lang, 0));
+    const Ymd g = CivilFromDays(today);
+    o.T("txt.nd.sub", DLong(today) + "  \xC2\xB7  5:00 AM");
+    o.T("txt.nd.hi", std::string{"Good morning! It's "} + WdFull[Weekday(today)] + ", " + MonFull[g.m - 1] + " " +
+                         std::to_string(g.d));
+    struct Row {
+        std::string icon, l1, l2;
+    };
+    std::vector<Row> rows;
+    const std::string npc = std::string{Key} + "icon/npc/";
+    // Daisy Mae: the Sunday price (kabu_sun) until noon
+    if (Weekday(today) == 0 && s.h < 12 && s.kabu_sun > 0)
+        rows.push_back({npc + "boc?s=80", Msg("String/Npc/STR_SNpcName", "boc", "Daisy Mae") + ": " +
+                                              std::to_string(s.kabu_sun) + " till noon",
+                        "Turnips for the week, on the plaza"});
+    // K.K.: the game's own rule (KkDay) on each of the next 7 game days
+    {
+        live::LiveSnapshot c = s;
+        for (int k = 0; k < 7; ++k) {
+            const Ymd d = CivilFromDays(today + k);
+            c.y = d.y, c.mo = d.m, c.d = d.d, c.h = 12;
+            const int kk = KkDay(c, xs);
+            if (kk < 0)
+                break;
+            if (kk > 0) {
+                rows.push_back({npc + "tkkA?s=80",
+                                Msg("String/Npc/STR_SNpcName", "tkkA", "K.K. Slider") + ": " + DLong(today + k),
+                                InDays(k, true) + ", on the plaza in the evening"});
+                break;
+            }
+        }
+    }
+    // today's visitor (TodayVisitor)
+    if (s.visitor_ok && s.visitor_today > 0 && !s.visitor_label.empty() && s.visitor_label != "boc")
+        rows.push_back({npc + s.visitor_label + "?s=80",
+                        Msg("String/Npc/STR_SNpcName", s.visitor_label, s.visitor_label) + " is on the plaza today",
+                        VisitWhat(s.visitor_label, de)});
+    // the nearest resident birthday in the next 30 days
+    if (const Bcsv* race = cat->Table("NmlNpcRaceParam")) {
+        int64_t best = 31;
+        std::string who;
+        for (const auto& r : s.residents) {
+            if (!r.present || r.species >= race->Rows())
+                continue;
+            char label[24];
+            std::snprintf(label, sizeof label, "%s%02d",
+                          race->Str(r.species, Bcsv::Key("Label", "string8")).c_str(), r.variant);
+            const auto* v = cat->FindVillager(label);
+            if (!v || v->birth_month < 1 || v->birth_month > 12 || v->birth_day < 1)
+                continue;
+            for (const int y : {g.y, g.y + 1}) {
+                const int64_t d = DaysFromCivil(y, v->birth_month, v->birth_day) - today;
+                if (d >= 0) {
+                    if (d < best)
+                        best = d, who = label;
+                    break;
+                }
+            }
+        }
+        if (!who.empty())
+            rows.push_back({npc + who + "?s=80", cat->VillagerName(l, who) + "'s birthday: " + DLong(today + best),
+                            InDays(best, true)});
+    }
+    // the festive recipes (the event page's run)
+    {
+        int64_t xe = -1, r2s = -1, r2e = -1;
+        if (FestiveDays(s, xe, r2s, r2e) && today >= r2s - 14 && today < r2s)
+            rows.push_back({std::string{Key} + "icon/menu/ChristmasOrnamentA?s=56",
+                            "Festive recipes from " + DLong(r2s),
+                            InDays(r2s - today, true) + "  \xC2\xB7  Toy Day is " + DLong(xe)});
+    }
+    // the weather: the first wet hour still ahead today (WeatherHours; snow on a snow day)
+    if (s.weather_today >= 0) {
+        const auto hours = cat->WeatherHours(s.weather_today);
+        if (hours.size() == 24) {
+            const bool snow = SeasonColumn(s, "Snow") >= 1;
+            const char* words[] = {"Clear", "Sunny", "Cloudy", "Overcast", "Rain", "Heavy rain", "Snow", "Heavy snow"};
+            int at = -1, t = 0;
+            for (int h = std::max(s.h, 5); h < 24 && at < 0; ++h)
+                if (hours[h] >= 4)
+                    at = h, t = hours[h] + (snow && hours[h] <= 5 ? 2 : 0);
+            if (at >= 0 && t <= 7)
+                rows.push_back({std::string{Key} + "ui/today/wx/" + std::to_string(t) + "?s=48&sky=1",
+                                std::string{words[t]} + (at <= std::max(s.h, 5) ? " this morning" : " from " + Hour12(at)),
+                                "Today's forecast"});
+        }
+    }
+    if (rows.size() > 6)
+        rows.resize(6);
+    o.I("nd.n", static_cast<int64_t>(rows.size()));
+    for (size_t k = 0; k < 6; ++k) {
+        const std::string p = "nd.r" + std::to_string(k) + ".";
+        o.I(p + "on", k < rows.size() ? 1 : 0);
+        if (k >= rows.size())
+            continue;
+        o.T(p + "icon", rows[k].icon);
+        o.T("txt." + p + "l1", rows[k].l1);
+        o.T("txt." + p + "l2", rows[k].l2);
+    }
+}
+
+} // namespace acnh

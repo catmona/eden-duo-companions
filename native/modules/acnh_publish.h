@@ -409,6 +409,15 @@ private:
     void BuildMystery(const live::LiveSnapshot& s);
     bool mz_was = false;
     int mz_visit = 0;
+    // talk3 (acnh_publish_talk3.cpp): the event page and the 5 AM new-day card
+    Out o_ev3, o_nd;
+    void BuildEvent3(const live::LiveSnapshot& s);
+    void BuildNewDay(const live::LiveSnapshot& s);
+    bool FestiveDays(const live::LiveSnapshot& s, int64_t& xe, int64_t& r2s, int64_t& r2e);
+    int64_t nd_day = -1;
+    int nd_visit = 0;
+    bool nd_on = false;
+    bool ev3_live = false; ///< the event page could show (WhatToRead reads its recipes and storage)
     // the ABD moment (acnh_publish_abd.cpp): savings, wallet, interest day and Miles in Resident Services
     Out o_abd;
     bool abd_in = false, abd_dismissed = false;
