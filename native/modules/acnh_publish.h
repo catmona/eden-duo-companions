@@ -31,6 +31,7 @@
 #include "acnh_tabs.h"
 #include "acnh_motion.h"
 #include "acnh_kept.h"
+#include "acnh_ribbon.h"
 #include "acnh_turnip_page.h"
 #include "acnh_catalog.h"
 #include "acnh_collection.h"
@@ -388,6 +389,10 @@ private:
     bool NoteAction(std::string_view action, int64_t v);
     void BuildNotebook(const EdenDsmodHostApi& host);
     int KeptIn(int slot, int64_t v);
+    // the island-name ribbon's colour on Home (acnh_ribbon.h): kept in slot ribbon::Slot
+    ribbon::State rib;
+    int64_t rib_name_w = 0; ///< island.name.w, for the band's width
+    void PublishRibbonPick(Out& o);
 
     // NookPhone drive (P5R pattern): one press per settled state toward app id `pdrv_target`
     int pdrv_target = -1; ///< app id (0..17), -1 = idle

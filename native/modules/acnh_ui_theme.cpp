@@ -286,7 +286,7 @@ Kind KindOf(const ArtKey& key) {
         return Kind::Surface;
     if (gameicons::IsPicture(g, n))
         return Kind::Picture;
-    if (OneOf(g, {"swatch", "title", "tpin", "tabicon", "cursor", "sparkle", "tex"}) ||
+    if (OneOf(g, {"swatch", "title", "tpin", "tabicon", "cursor", "sparkle", "tex", "ribbon"}) ||
         (g == "map" && !OneOf(n, {"zoomframe", "fortune", "fortunerow"})) ||
         (g == "day" && OneOf(n, {"wx", "sun", "moon", "cake", "note", "tick"})) ||
         (g == "cal" && OneOf(n, {"party", "bells", "fossil", "calm"})) ||

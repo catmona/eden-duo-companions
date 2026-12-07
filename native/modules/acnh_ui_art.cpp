@@ -25,6 +25,7 @@
 #include "acnh_game_icons.h"
 #include "acnh_lyt.h"
 #include "acnh_photo.h"
+#include "acnh_ribbon.h"
 #include "acnh_romfs.h"
 #include "acnh_tex.h"
 
@@ -414,6 +415,9 @@ std::vector<std::string> Art::Keys() {
                                   "ui/mapui/resbtn?on=1&w=99&h=82",
                                   "ui/mapui/bannerend?h=92",
                                   "ui/mapui/banner?w=400&h=76",
+                                  "ui/ribbon/band?k=blossom&w=376",
+                                  "ui/ribbon/paper?k=starry&s=76",
+                                  "ui/ribbon/ring?w=124&h=168",
                                   "ui/ring/slot?d=120",
                                   "ui/ring/slot?d=120&on=1",
                                   "ui/ring/empty?d=120",
@@ -770,6 +774,8 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
         return BuildTalkCard(*this, key, std::string{p[1]}, out);
     if (family == "ui" && p.size() == 3 && p[1] == "board")
         return BuildBoard(*this, key, std::string{p[2]}, out);
+    if (family == "ui" && p.size() == 3 && p[1] == "ribbon")
+        return ribbon::Build(*this, key, std::string{p[2]}, out);
     if (family == "ui" && (p.size() >= 3 || (p.size() == 2 && p[1] == "arrow"))) { // the game's own pictures first, the drawn pieces stand in
         if (gameicons::Build(gameicons::From(*this), key, std::string{p[1]}, p.size() > 2 ? std::string{p[2]} : std::string{}, out))
             return true;

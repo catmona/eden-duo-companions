@@ -949,6 +949,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     status.I("kf.done", kept.at == 0);
     status.I("fw.wait", !fw_loaded);
     status.I("fw.mem", fw_loaded ? fw.Save() : 0);
+    PublishRibbonPick(status);
     // checklist pops: a 60 Hz ms clock (mod 1e8, about 27.7 h) and the tick stamp a manual tick stores
     {
         const int64_t ms = static_cast<int64_t>(live::NowMs() % 100000000ULL);
@@ -1298,9 +1299,40 @@ int Publisher::KeptIn(int slot, int64_t v) {
     } else if (slot <= cal::Slots + 1) {
         CalAction("cal_load_" + std::to_string(slot - 2), v);
     }
+    if (slot == ribbon::Slot) { // the ribbon's colour, last
+        rib.Load(v);
+        return 0;
+    }
+    int next = 0;
     if (slot > cal::Slots + 1) // the notebook: 18 and on (keptflags.py NB)
-        return note.LoadIn(slot, v);
-    return slot <= cal::Slots ? slot + 1 : note.Begin();
+        next = note.LoadIn(slot, v);
+    else
+        next = slot <= cal::Slots ? slot + 1 : note.Begin();
+    return next == 0 ? ribbon::Slot : next;
+}
+
+/// The ribbon: its picture for the pick and the island name, the name's ink, the sheet, and the number to keep.
+void Publisher::PublishRibbonPick(Out& o) {
+    // the colour Home's ribbon (PublishRibbon, published with the map) is drawn in
+    const ribbon::Look look = ribbon::LookOf(services.romfs, rib.pick);
+    ribbon::SetColour(look.sampled ? look.body : Rgba{}, look.cream);
+    o.I("rib.k", rib.pick);
+    o.I("rib.open", rib.open ? 1 : 0);
+    o.I("rib.seq", rib.seq);
+    o.I("rib.wait", !rib.loaded);
+    o.I("rib.mem", rib.loaded ? rib.pick : 0);
+    // motion: the sheet's CmnDialog_In and the press dip, driven from here (the manifest has no keyframes)
+    const uint64_t now = live::NowMs();
+    if (rib.open && !rib.seen_open)
+        rib.open_ms = rib.dip_ms = now;
+    if (rib.seq != rib.seen_seq)
+        rib.dip_ms = now;
+    rib.seen_open = rib.open;
+    rib.seen_seq = rib.seq;
+    const uint64_t age = rib.open ? now - rib.open_ms : 0;
+    o.I("rib.show", rib.open && ribbon::SheetShown(age));
+    o.I("rib.sc", rib.open ? ribbon::SheetScale(age) : 1000);
+    o.I("rib.dip", rib.dip_ms ? ribbon::Dip(now - rib.dip_ms) : 1000);
 }
 
 bool Publisher::Action(const char* action, int64_t a) {
@@ -1312,6 +1344,8 @@ bool Publisher::Action(const char* action, int64_t a) {
         return CollAction(n, v);
     if (n.substr(0, 5) == "note_")
         return NoteAction(n, v);
+    if (n.substr(0, 4) == "rib_") // the ribbon's colour sheet
+        return rib.Action(n, a);
     if (n.substr(0, 3) == "kf_") // the kept flags, once after the start
         return kept.Action(n, a, [this](int slot, int64_t value) { return KeptIn(slot, value); });
     if (n == "shop_show") { // Map: the board beside it turns, 0 residents, 1 shops

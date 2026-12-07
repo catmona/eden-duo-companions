@@ -468,14 +468,16 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
     key = Mix(key, static_cast<uint64_t>(s.player_no + 1));
     key = MixStr(key, Utf16ToUtf8(s.island_name));
     key = MixStr(key, Utf16ToUtf8(s.player_name));
+    key = Mix(key, ribbon::ColourKey()); // the ribbon's picked colour (rib.src)
     // the player pin changes every frame: published outside the cache
     if (o_map.key != key) {
         o_map.Clear();
         o_map.key = key;
         const std::string island = Utf16ToUtf8(s.island_name);
         o_map.T("island.name", island);
-        o_map.I("island.name.w", widths.Measure(island));
-        PublishRibbon(island, widths.Measure(island),
+        rib_name_w = widths.Measure(island);
+        o_map.I("island.name.w", rib_name_w);
+        PublishRibbon(island, static_cast<int>(rib_name_w),
                       [&](const char* n, const std::string& v) { o_map.T(n, v); },
                       [&](const char* n, int64_t v) { o_map.I(n, v); });
         o_map.I("island.rev", island_rev_sent);
