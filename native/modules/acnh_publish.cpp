@@ -261,7 +261,7 @@ live::Need Publisher::WhatToRead() const {
     // T9d Pockets (page 2): the details / stats rows read what the other pages already read: the
     // museum (critter donations), recipes + flags (DIY craftable count), storage, turnip prices and
     // the profile's native fruit (sell price)
-    n.critters = page == 3 || page == 2;
+    n.critters = true; // the catch moment watches the caught lists on every page (a few hundred bytes)
     n.recipes = page == 4 || page == 2;
     n.chest = page == 4 || page == 2; // craftable counts storage too (throttled 2 s in the reader)
     n.today = page == 5 || page == 1 || page == 2; // EV: visitor (e-1) on map / pockets
@@ -1234,6 +1234,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     }
     BuildShopMoment(s); // every tick: it opens on its own inside the shop
     Emit(host, o_shop);
+    BuildCatch(s); // every tick: a first catch comes up over Home
+    Emit(host, o_catch);
     if (warm) { // every page, so the waiting page's hidden copies request every page's pictures
         BuildMap(s);
         Emit(host, o_map);
@@ -1465,6 +1467,10 @@ bool Publisher::Action(const char* action, int64_t a) {
     if (n ==
         "res_sel") // still declared by the package; the resident pick is the runtime's @sel:res
         return true;
+    if (n == "catch_close") { // the catch card's close (and a tap beside it)
+        catch_k = -1;
+        return true;
+    }
     if (n == "shop_close") { // the moment's Island button: closed until the player leaves the shop
         shop_dismissed = true;
         o_shop.key = ~uint64_t{0};

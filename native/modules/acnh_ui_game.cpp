@@ -368,7 +368,8 @@ bool Critter(Pen& p, const std::string& n) {
         if (ruler.Empty())
             return false;
         const Image line = draw::Crop(ruler, 126, 24, 129, 54); // one of its long lines
-        for (int i = 3; i < 24; i += 3)
+        const int every = std::clamp(key.Int("every", 3), 1, 12); // 2: twelve month cells (the catch card)
+        for (int i = every; i < 24; i += every)
             Stretch(p, line, std::lround(cap + i * step) - 1, 8, 2, h - 16);
         Image end = p.src.tex("LBookDetail", "BookTimeBarA^r"); // red is the shape
         if (end.Empty())
