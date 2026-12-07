@@ -5,6 +5,7 @@
 #include <cstdio>
 
 #include "acnh_seen.h"
+#include "acnh_turnip_book.h"
 
 using acnh::seen::Seen;
 
@@ -55,6 +56,22 @@ int main() {
     CHECK(!c.First() && c.Ever());
     Save(c);
     CHECK(flag == 1);
+    // the kept chain: the turnip book's last slot hands over to this one, and this one ends the chain
+    CHECK(acnh::turnips::Book::FirstSlot + acnh::turnips::Book::Flags == acnh::seen::Slot);
+    {
+        acnh::turnips::Book book;
+        int next = 0;
+        for (int slot = acnh::turnips::Book::FirstSlot; slot < acnh::seen::Slot; slot = next) {
+            next = book.Load(slot, 0);
+            if (next == 0)
+                next = acnh::seen::Slot; // Publisher::KeptIn
+        }
+        CHECK(next == acnh::seen::Slot);
+        Seen d; // slot 363 arrives with 0 (never seen) and with 1 (seen): the chain ends either way
+        CHECK(d.Load(0) == 0 && d.loaded && d.First());
+        Seen e;
+        CHECK(e.Load(1) == 0 && e.loaded && !e.First() && e.Ever());
+    }
     std::printf(fails ? "FAILED %d\n" : "PASS\n", fails);
     return fails != 0;
 }
