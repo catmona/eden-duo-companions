@@ -233,10 +233,11 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         else if (ci && ci->menu_icon.starts_with("Layout_MenuIcon_"))
             kic = std::string{Key} + "icon/menu/" + ci->menu_icon.substr(16) + "?s=30";
         look(icon(it.id, 190), kic, std::string{word} + " \xC2\xB7 in your pockets", name_of(it.id, it.free));
+        // nightc6 (FIX-night-c5 item 4): Blathers' face before the band words, as the design draws it (not the museum mark)
         if (wanted)
-            band(3, ui + "icon/owl?s=36&c=a5471e", "Blathers still wants this one");
+            band(3, std::string{Key} + "icon/npc/owl?s=36&trim=1", "Blathers still wants this one");
         else if (museum && donated)
-            band(2, ui + "icon/owl?s=36&c=2f7a5e", "Blathers has this one");
+            band(2, std::string{Key} + "icon/npc/owl?s=36&trim=1", "Blathers has this one");
         else if (counter > 0) // no museum word for it: the box's terms (FIX-dropoff 2, no empty gap)
             band(1, ui + "icon/bellc?s=36", "The box pays 80% of the counter, the next morning");
         else
