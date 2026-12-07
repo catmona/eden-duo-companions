@@ -283,7 +283,10 @@ bool C2Accent(Rgba c, Rgba& out) {
         // (2f7a5e), the island ribbon (ffec4c) and the dark yellow band (63502c) keep theirs at night, as in the mocks;
         // the slate frame (7a8f98) takes C2's plate slate (IconPlate)
         {0xdcefd9, 0x2f6656}, {0xfbe9b8, 0x63502c}, {0x63502c, 0x63502c}, {0x98bfa5, 0x98bfa5},
-        {0x2f7a5e, 0x2f7a5e}, {0xffec4c, 0xffec4c}, {0x7a8f98, 0x7c78b4}};
+        {0x2f7a5e, 0x2f7a5e}, {0xffec4c, 0xffec4c}, {0x7a8f98, 0x7c78b4},
+        // nightc4: the progress page's band colours (acnh_publish_progress2.cpp band(): total / done / alert); the alert
+        // peach takes the plum of the night mocks (as the Ask K.K. peach), the done green the nightc3 green
+        {0xdcebd2, 0x2f6656}, {0xfbe3c6, 0x7a3a5c}};
     for (const auto& [day, night] : kAccent)
         if (Num(c) == day) {
             out = H(night);
