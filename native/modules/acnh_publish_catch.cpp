@@ -36,7 +36,7 @@ namespace {
 
 constexpr uint64_t CatchShowMs = 90000;
 // the months strip of patch_v5mo.py: x, width and the hours ruler's end room (acnh_ui_game.cpp "hours")
-constexpr double StripX = 144, StripW = 284, StripCap = 12;
+constexpr double StripX = 144, StripW = 284;
 
 // Diagnostics only: `adb shell setprop debug.acnh.catch yellow_perch` (an English name, _ for spaces, or an item id)
 // shows the card for that critter as if just caught; "" or "0" ends it.
@@ -134,8 +134,10 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
                                                                                              : 0;
     }
     o_catch.T("catch.pic", std::string{Key} + "ui/crit/wpic/" + std::to_string(k) + "/" + std::to_string(c.uid) +
-                               "?w=332&h=332&water=" + std::to_string(water));
-    put("catch.band.on", s.donated_ok && std::find(s.donated.begin(), s.donated.end(), c.item) == s.donated.end());
+                               "?w=332&h=332&full=1&water=" + std::to_string(water));
+    // a first catch is never in the museum yet (the museum list is read for the forced diagnostics card only)
+    put("catch.band.on", catch_k >= 0 || !s.donated_ok ||
+                             std::find(s.donated.begin(), s.donated.end(), c.item) == s.donated.end());
     const auto* it = cat->FindItem(c.item);
     const int64_t nook = it && it->price > 0 ? it->price / 4 : 0;
     o_catch.T("catch.nook", nook ? Num(nook) : "");
@@ -158,8 +160,8 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
                                   std::to_string(static_cast<int>(StripW)) + "&h=26&every=2");
     const bool tick = s.clock_ok && s.mo >= 1 && s.mo <= 12;
     put("catch.tick.on", tick);
-    const double step = (StripW - 2 * StripCap) / 24;
-    o_catch.I("catch.tick.x", tick ? static_cast<int64_t>(StripX + StripCap + (2 * (s.mo - 1) + 1) * step - 5) : 0);
+    const double q = StripW / 12; // twelve equal cells (patch_v5mo.py), today's mark 8 wide over its month
+    o_catch.I("catch.tick.x", tick ? static_cast<int64_t>(StripX + (s.mo - 1 + 0.5) * q - 4) : 0);
 }
 
 } // namespace acnh

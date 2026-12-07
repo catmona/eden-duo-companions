@@ -17,6 +17,7 @@
 //   ui/day/plate?w&cw&h&c    a capsule w wide, left in a canvas cw wide: the header plate hugs its
 //                            measured text while its widget keeps one rect
 //   ui/day/slot?w&h&c        the dashed outline of a free place, no fill
+//   ui/day/seam?w&h&r&t&c  a dashed rounded outline (18 on, 12 off), the catch card's inset border
 //   ui/day/plus?d&c          a white disc with a plus in colour c
 #include "acnh_draw.h"
 #include "acnh_shape.h"
@@ -274,6 +275,38 @@ bool BuildDayArt(const ArtKey& key, const std::string& piece, Image& out) {
             else if (x < q)
                 t = 2 * run + arc + q * std::atan2(q - x, y - q);
             return std::max(line, std::abs(std::fmod(t, dash) - dash / 2) - 6);
+        });
+        return true;
+    }
+    if (piece == "seam") { // a dashed rounded outline (design/room.py seam: 18 on, 12 off, t px thick)
+        const double w = key.Num("w", 400), h = key.Num("h", 200), t = key.Num("t", 4);
+        const double r = std::clamp(key.Num("r", 20), t, std::min(w, h) / 2) - t / 2;
+        const double x0 = t / 2, y0 = t / 2, x1 = w - t / 2, y1 = h - t / 2;
+        const double a = x1 - x0 - 2 * r, b = y1 - y0 - 2 * r, pi = 3.14159265, len = 2 * a + 2 * b + 2 * pi * r;
+        const double per = len / std::max(1.0, std::round(len / 30)), on = per * 18 / 30;
+        out = Image(static_cast<int>(w), static_cast<int>(h));
+        Shape(out, 1, key.Col("c", C(152, 191, 165)), [&](double x, double y) {
+            const double line = std::abs(Box(x, y, x0, y0, x1, y1, r)) - t / 2;
+            const double dx = x < x0 + r ? x - (x0 + r) : x > x1 - r ? x - (x1 - r) : 0;
+            const double dy = y < y0 + r ? y - (y0 + r) : y > y1 - r ? y - (y1 - r) : 0;
+            double u = 0; // the way along the outline, clockwise from the top left end of the top edge
+            if (dy < 0 && dx == 0)
+                u = x - (x0 + r);
+            else if (dx > 0 && dy < 0)
+                u = a + r * std::atan2(dx, -dy);
+            else if (dx > 0 && dy == 0)
+                u = a + r * pi / 2 + (y - (y0 + r));
+            else if (dx > 0 && dy > 0)
+                u = a + r * pi / 2 + b + r * std::atan2(dy, dx);
+            else if (dy > 0 && dx == 0)
+                u = a + r * pi + b + ((x1 - r) - x);
+            else if (dx < 0 && dy > 0)
+                u = 2 * a + r * pi + b + r * std::atan2(-dx, dy);
+            else if (dx < 0 && dy == 0)
+                u = 2 * a + 1.5 * r * pi + b + ((y1 - r) - y);
+            else if (dx < 0 && dy < 0)
+                u = 2 * a + 1.5 * r * pi + 2 * b + r * std::atan2(-dy, -dx);
+            return std::max(line, std::abs(std::fmod(u + on / 2, per) - on / 2) - on / 2);
         });
         return true;
     }

@@ -242,7 +242,8 @@ bool BuildCritterArt(Art& art, const ArtKey& key, const std::string& piece, Imag
         Image sil;
         const int sw = std::max(8, w - 20), sh = std::max(8, h - 12);
         if (Pic(art, num(3), num(4), sw, sh, 512, sil)) {
-            Shade(sil, theme::Mode() ? Rgba{190, 182, 160, 255} : Rgba{214, 200, 162, 255});
+            if (!key.Int("full", 0)) // full=1: the critter in its own colours (the catch card)
+                Shade(sil, theme::Mode() ? Rgba{190, 182, 160, 255} : Rgba{214, 200, 162, 255});
             draw::PasteC(out, sil, w / 2.0, h / 2.0);
         }
         return true;

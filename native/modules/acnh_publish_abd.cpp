@@ -8,6 +8,8 @@
 //   abd.save, abd.save.on      "12,345 Bells" (savings, "" when not read)
 //   abd.wallet, abd.wallet.on  the pockets wallet
 //   abd.next, abd.days         "on Jan. 1", "in 25 days" (interest is paid on the 1st; the rate is not shown)
+//   abd.when                   "on Jan. 1, in 25 days" (the two above as the Interest row's one line)
+//   abd.int.on, abd.put.on     always 0: no read gives the interest amount or this month's deposits (gaps)
 //   abd.miles, abd.worth       "12,450 Miles", "worth 72,000 Bells as Bell vouchers" (500 Miles a voucher)
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
@@ -69,12 +71,17 @@ void Publisher::BuildAbd(const live::LiveSnapshot& s) {
         const int nm = s.mo % 12; // the next month, 0-based
         const int days = MonthDays(s.y, s.mo) - s.d + 1;
         o_abd.T("abd.next", de ? std::string{"am 1. "} + dm[nm] : std::string{"on "} + en[nm] + " 1");
-        o_abd.T("abd.days", de ? (days == 1 ? std::string{"morgen"} : "in " + std::to_string(days) + " Tagen")
-                               : (days == 1 ? std::string{"tomorrow"} : "in " + std::to_string(days) + " days"));
+        const std::string in = de ? (days == 1 ? std::string{"morgen"} : "in " + std::to_string(days) + " Tagen")
+                                  : (days == 1 ? std::string{"tomorrow"} : "in " + std::to_string(days) + " days");
+        o_abd.T("abd.days", in);
+        o_abd.T("abd.when", (de ? std::string{"am 1. "} + dm[nm] : std::string{"on "} + en[nm] + " 1") + ", " + in);
     } else {
         o_abd.T("abd.next", "");
         o_abd.T("abd.days", "");
+        o_abd.T("abd.when", "");
     }
+    o_abd.I("abd.int.on", 0);
+    o_abd.I("abd.put.on", 0);
     o_abd.I("abd.miles.on", mil ? 1 : 0);
     o_abd.T("abd.miles", mil ? Num(s.miles) + (de ? " Meilen" : " Miles") : "");
     // a Bell voucher (500 Miles at the Nook Stop) sells for a quarter of its ItemParam price
