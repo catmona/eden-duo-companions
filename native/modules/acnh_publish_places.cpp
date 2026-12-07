@@ -24,6 +24,10 @@
 
 #include "acnh_catalog.h"
 #include "acnh_live.h"
+#include "acnh_shops.h"
+
+#include <algorithm>
+#include <unordered_map>
 
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
 #include <sys/system_properties.h>
@@ -61,6 +65,29 @@ std::string Face(const std::string& lab, int px = 48) {
 
 bool StartsWith(const std::string& s, const char* p) {
     return s.rfind(p, 0) == 0;
+}
+
+// a clock hour 1..24 as the mock writes it: "11 PM", "midnight", "1 AM"
+std::string HourWord(int h) {
+    if (h == 24 || h == 0)
+        return "midnight";
+    if (h == 12)
+        return "noon";
+    return std::to_string(h % 12 ? h % 12 : 12) + (h < 12 ? " AM" : " PM");
+}
+
+// a shop's line at the clock (mocks/p3 online): "open until 10 PM", "N min left" / "N h M min left" in its last 3 h,
+// "opens at 8 AM" when shut
+std::string ShopLine(const shops::State& st) {
+    if (!st.open)
+        return "opens at " + HourWord(st.hour);
+    if (st.left > 180)
+        return "open until " + HourWord(st.hour);
+    const int h = st.left / 60, m = st.left % 60;
+    std::string t = h ? std::to_string(h) + " h" : std::string{};
+    if (m || !h)
+        t += (h ? " " : "") + std::to_string(m) + " min";
+    return t + " left";
 }
 
 } // namespace
@@ -124,18 +151,115 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
              {Menu("Net"), "Bugs to catch", "this month's bugs"},
              {Menu("Fishingrod"), "Sea fish to catch", "this month's sea fish"}};
         break;
-    case 4:
+    case 4: {
+        // Harv's plaza (PhotoStudioIsland): the stalls by closing time (acnh_shops.h, the game day's hours), a stall
+        // closed while its keeper is today's visitor on the player's island (the save's visitor of the day)
         rib = "Harv's island";
+        ta = "Open until";
+        struct Stall {
+            int shop;
+            const char* who;
+            const char* sub;
+        };
+        static constexpr Stall kStall[] = {{6, "Tortimer", "home storage"},     {2, "Kicks", "shoes and bags"},
+                                           {3, "Saharah", "rugs and wallpaper"}, {4, "Cyrus", "remakes, with Reese"},
+                                           {7, "Redd", "art and furniture"},     {5, "Leif", "plants and shrubs"}};
+        struct Sorted {
+            Row r;
+            int order;
+        };
+        std::vector<Sorted> rows;
+        for (const Stall& k : kStall) {
+            const std::string lab = NpcLabel(k.who);
+            Row r{lab.empty() ? std::string{} : Face(lab), Msg("String/Npc/STR_SNpcName", lab, k.who), k.sub};
+            r.face = 1;
+            int order = 0;
+            if (s.visitor_ok && s.visitor_today > 0 && !lab.empty() && s.visitor_label == lab) {
+                r.sub = "on your plaza today", r.v = "closed", r.dim = 1, order = 100000;
+            } else if (s.clock_ok) {
+                const auto st = shops::At(shops::HoursOf(k.shop, shops::kOrdinance), s.h, s.mi);
+                if (st.open)
+                    r.v = HourWord(st.hour), order = st.left;
+                else
+                    r.sub = "opens at " + HourWord(st.hour), r.v = "closed", r.dim = 1, order = 50000;
+            } else {
+                order = shops::kHours[static_cast<size_t>(k.shop)].close; // no clock: the closing order only
+            }
+            rows.push_back({std::move(r), order});
+        }
+        std::stable_sort(rows.begin(), rows.end(), [](const Sorted& x, const Sorted& y) { return x.order < y.order; });
+        for (auto& r : rows)
+            a.push_back(std::move(r.r));
+        // Redd's stall stock at Harv's is not read: the card says so (gap)
+        tb = "Redd's art";
+        {
+            const std::string fox = NpcLabel("Redd");
+            b = {{fox.empty() ? std::string{} : Face(fox, 44), "Paintings for sale", "real or fake: not read yet", "", "", 0,
+                  0, 1}};
+        }
         break;
-    case 5:
-        rib = "Paradise Planning";
+    }
+    case 5: {
+        // the hotel island: the tourists and the room designs are not read (gap); the Hotel Tickets in the pockets are
+        rib = "Hotel";
+        ta = "Tourists here";
+        a = {{std::string{Key} + "ui/icon/hotel?s=44", "Room guests", "who waits, not read yet", "", "", 0, 0, 1}};
+        tb = "Room designs";
+        int64_t have = -1;
+        if (Catalog* cat = services.catalog; cat && s.pockets_ok) {
+            static uint16_t tid = 0;
+            if (!tid)
+                for (const auto& it : cat->Items())
+                    if (it.label == "HotelTicket") {
+                        tid = it.id;
+                        break;
+                    }
+            if (tid) {
+                have = 0;
+                const int slots = std::clamp(s.pocket_slots, 0, static_cast<int>(s.pockets.size()));
+                for (int i = 0; i < slots; ++i)
+                    if (!s.pockets[static_cast<size_t>(i)].Empty() && s.pockets[static_cast<size_t>(i)].id == tid)
+                        have += StackCount(*cat, s.pockets[static_cast<size_t>(i)]);
+            }
+        }
+        b = {{std::string{Key} + "ui/icon/ticket?s=44", "Hotel tickets", "in your pockets", have >= 0 ? Num(have) : ""},
+             {Menu("PaperRecipe"), "Today", "two designs a day", "", "", 0, 0, 1},
+             {std::string{Key} + "ui/icon/hotel?s=44", "Rooms done", "rooms 101 to 108", "", "", 0, 0, 1}};
         break;
-    case 6:
-        place_bar_lab = "Visiting";
+    }
+    case 6: {
+        // visiting a friend (host or guest is not read: diagnostics only). Their shops keep the game's fixed hours at
+        // the clock the game shows; the friend's island name is not read (gap): the ribbon says whose it is
+        rib = "A friend's island";
+        ta = "Their shops";
+        static constexpr struct {
+            int shop;
+            const char* who;
+            const char* name;
+        } kShop[] = {{0, "Timmy", "Nook's Cranny"}, {1, "Mabel", "Able Sisters"}};
+        for (const auto& k : kShop) {
+            const std::string lab = NpcLabel(k.who);
+            Row r{lab.empty() ? std::string{} : Face(lab, 44), k.name};
+            if (s.clock_ok) {
+                const auto st = shops::At(shops::HoursOf(k.shop, shops::kOrdinance), s.h, s.mi);
+                r.sub = ShopLine(st);
+                if (!st.open)
+                    r.v = "closed", r.dim = 1;
+            }
+            a.push_back(std::move(r));
+        }
+        a.push_back({std::string{Key} + "ui/icon/bellc?s=44", "Your wallet", "bells to spend here",
+                     s.wallet >= 0 ? Num(s.wallet) : ""});
+        tb = "Home only";
+        const std::string isl = Utf16ToUtf8(s.island_name);
+        b = {{Menu("PlaneTicket"), "Your Checklist", isl.empty() ? "back when you land home" : "back when you land on " + isl}};
+        place_bar_lab = "Visiting a friend's island";
         place_bar_ic = Menu("PlaneTicket", 48);
         break;
+    }
     case 7:
-        place_bar_lab = "Visitors here";
+        // visitors on the player's island (xs.online): Home stays; the visitors' islands are not read (gap)
+        place_bar_lab = "Visitors on your island";
         place_bar_ic = Menu("PlaneTicket", 48);
         break;
     default: break;
