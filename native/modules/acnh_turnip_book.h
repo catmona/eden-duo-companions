@@ -9,6 +9,11 @@
 // Recorded from what the module reads, nothing typed: the buy price and the pattern from the save; "bought" = the
 // most turnips seen in the pockets that week; a sale = turnips leaving the pockets while the player is inside Nook's
 // Cranny on a day with a price, at that half-day's price. Profit = what those sales made over the buy price.
+//
+// The flags belong to the companion, not to a save: every week carries the island it was seen on (nine bits of the land
+// id, 1-511; A's bits 42-50). Island() tells the book which island is loaded; weeks of another island are dropped, and
+// weeks kept before this field existed (island 0) are taken over by the first island seen. Nothing is recorded before
+// the island is known, so a second save never mixes into the first one's book.
 #pragma once
 
 #include <algorithm>
@@ -26,16 +31,17 @@ struct BookWeek {
     int64_t count = 0;  ///< the most turnips seen in the pockets
     int64_t profit = 0; ///< sales minus their buy price
     int64_t sold = 0;   ///< turnips seen sold
+    int island = 0;     ///< the island it was seen on (1-511), 0 = kept before islands were told apart
 
     bool Empty() const { return week == 0; }
-    // A: week 14 bits | buy 10 | best 10 | half 4 | pattern + 1 3 = 41 bits.  B: count 20 | profit + 2^30 31 = 51 bits.
-    // (sold rides in A's last 10 bits as a yes / no: bit 41 = a sale was seen)
+    // A: week 14 bits | buy 10 | best 10 | half 4 | pattern + 1 3 = 41 bits, bit 41 = a sale was seen, island 9 bits
+    // (42-50, below 2^51).  B: count 20 | profit + 2^30 31 = 51 bits.
     int64_t PackA() const {
         if (week <= 0)
             return 0;
         return (week & 0x3FFF) | int64_t{std::clamp(buy, 0, 1023)} << 14 | int64_t{std::clamp(best, 0, 1023)} << 24 |
                int64_t{std::clamp(half, -1, 11) + 1} << 34 | int64_t{std::clamp(pattern, -1, 3) + 1} << 38 |
-               int64_t{sold > 0 ? 1 : 0} << 41;
+               int64_t{sold > 0 ? 1 : 0} << 41 | int64_t{std::clamp(island, 0, 511)} << 42;
     }
     int64_t PackB() const {
         if (week <= 0)
@@ -50,6 +56,7 @@ struct BookWeek {
         half = static_cast<int>(v >> 34 & 15) - 1;
         pattern = static_cast<int>(v >> 38 & 7) - 1;
         sold = v >> 41 & 1;
+        island = static_cast<int>(v >> 42 & 511);
     }
     void UnpackB(int64_t v) {
         if (v == 0) {
@@ -69,6 +76,32 @@ public:
     BookWeek cur;                       ///< this week, as far as seen
     std::array<BookWeek, Weeks> past{}; ///< the weeks before, newest first
     bool loaded = false;
+    int island = 0; ///< the island that is loaded (1-511), 0 = not told yet
+
+    /// The island of the save in the game: 1-511 from its land id, 0 = not known. Weeks seen on another island leave
+    /// the book (the flags keep one island's weeks); weeks without an island are this one's.
+    static int IslandOf(uint32_t land_id) { return land_id ? static_cast<int>(land_id % 511) + 1 : 0; }
+    void Island(int id) {
+        if (!loaded || id <= 0 || id == island)
+            return;
+        island = id;
+        const auto mine = [id](BookWeek& w) {
+            if (w.Empty())
+                return false;
+            if (w.island == 0)
+                w.island = id;
+            return w.island == id;
+        };
+        if (!mine(cur))
+            cur = {};
+        size_t n = 0;
+        for (size_t k = 0; k < past.size(); ++k)
+            if (mine(past[k]))
+                past[n++] = past[k];
+        for (; n < past.size(); ++n)
+            past[n] = {};
+        last_owned = -1;
+    }
 
     /// One kept flag came in (slot FirstSlot + i). Returns the next slot, 0 after the last.
     int Load(int slot, int64_t v) {
@@ -92,7 +125,7 @@ public:
     /// Every read with the clock and the turnip prices. `week` = the Sunday's game day / 7, `now` = the half-day
     /// (-1 Sunday), `owned` = turnips in the pockets (-1 = not read), `in_shop` = inside Nook's Cranny.
     void See(int64_t week, int now, int buy, const std::array<int, 12>& price, int pattern, int owned, bool in_shop) {
-        if (!loaded || week <= 0)
+        if (!loaded || week <= 0 || island <= 0)
             return;
         week &= 0x3FFF;
         if (cur.week != week) {
@@ -103,6 +136,7 @@ public:
             }
             cur = {};
             cur.week = week;
+            cur.island = island;
             last_owned = -1;
         }
         if (buy > 0)

@@ -94,6 +94,10 @@ void Publisher::BuildTurnips(const live::LiveSnapshot& s) {
 /// The turnip book sees every read with the turnip prices (the Nook's Cranny moment reads them with the pockets) and
 /// publishes its eight numbers to keep (tb.v0-7; tb.wait until the kept ones came in, patch_v5turnips.py saves them).
 void Publisher::TurnipBook(const live::LiveSnapshot& s, Out& o) {
+    // the weeks are kept per island: the field read says whose island is loaded (its own, field_ok), another save's
+    // weeks leave the book and nothing is recorded before the island is known
+    if (xs.field_ok)
+        book.Island(turnips::Book::IslandOf(xs.land_id));
     if (s.clock_ok && s.kabu_ok) {
         const int64_t today = GameDay(s);
         const int wday = static_cast<int>((today + 4) % 7);
