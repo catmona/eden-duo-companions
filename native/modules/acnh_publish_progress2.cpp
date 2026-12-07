@@ -15,6 +15,7 @@
 //   pg2.title / pg2.plate / pg2.subx / pg2.sub   the title plate and the subtitle after it
 //   pg2.pic, pg2.kicon/kx, pg2.kind, pg2.name     the look card
 //   pg2.band / pg2.bicon / pg2.btxt / pg2.bx      the band under the name
+//   pg2.bk1 / bk2 / bk3                            1 for the band type shown (the night ink copy keys on it)
 //   pg2.f<k>.l / .i / .v / .vx (k 0..2)           three facts: label, icon, value (moved past the icon)
 //   pg2.sA|sB|sC, pg2.pX / pX t / pX n            a section's card (its height), pill, title and note
 //   pg2.r<j>.i / .l / .v / .b, pg2.<X><j>b|n|t     gate rows: icon, label, value, bar (0..1000); on with or
