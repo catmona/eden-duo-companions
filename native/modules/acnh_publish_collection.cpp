@@ -43,8 +43,10 @@ void Publisher::CollStatus(Out& o) {
 bool Publisher::CollAction(std::string_view n, int64_t v) {
     const int64_t ms = static_cast<int64_t>(live::NowMs());
     if (n == "coll_open") {
-        if (page != 2)
+        const bool home = page != 2; // v5: Home's Pages chooser opens it too (over Pockets, as the game's)
+        if (home && !Action("ui_open", 22))
             return false;
+        coll_home = home;
         coll_open = 1;
         coll_by_tab = false;
         art_page.Open(ms + 180); // when the page has grown
@@ -52,6 +54,10 @@ bool Publisher::CollAction(std::string_view n, int64_t v) {
         return true;
     }
     if (n == "coll_close") {
+        if (coll_open && coll_home) { // opened from Home: back to Home
+            coll_home = false;
+            return Action("ui_open", 25);
+        }
         if (coll_open) {
             coll_open = 0;
             coll_closed = true;

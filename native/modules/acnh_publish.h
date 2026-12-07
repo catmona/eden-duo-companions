@@ -397,6 +397,7 @@ private:
     Out o_coll, o_art, o_artv5;
     void BuildArtV5(const live::LiveSnapshot& s); ///< the v5 Art page (acnh_publish_collection.cpp)
     bool coll_by_tab = false, coll_closed = false;
+    bool coll_home = false; ///< opened from Home's Pages chooser: its Island button goes back to Home
     void CollStatus(Out& o);
     bool CollAction(std::string_view action, int64_t a);
     void BuildCollection(const live::LiveSnapshot& s);

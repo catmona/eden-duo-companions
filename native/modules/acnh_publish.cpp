@@ -166,6 +166,9 @@ const OwnWord Own[] = {
     {"v5.pages", "Pages", "Seiten"},  // v5 Home: the Pages button and chooser
     {"v5.daily", "Daily", "Täglich"},
     {"v5.around", "Around the island", "Auf der Insel"},
+    {"v5.mrock", "Money rock", "Geldstein"},
+    {"v5.tdrop", "Tree drops", "Von Bäumen"},
+    {"v5.gul", "Gulliver", "Gulliver"},
     {"v5.res", "Residents", "Bewohner"},
     {"v5.notes", "To-dos and notes", "Aufgaben und Notizen"},
     {"v5.cal", "Calendar", "Kalender"},
@@ -847,6 +850,9 @@ void Publisher::BuildClock(const live::LiveSnapshot& s) {
     o_clock.T("clock.txt",
               (wk_after ? date_short + " " + wk : wk + " " + date_short) + "  " + time);
     o_clock.T("clock.date.txt", date);
+    // v5 Home's Clock button (r3-r2-map.py clock_button4 "Sun. Dec. 6"): weekday and the short date fit its 124 px at
+    // 20 (the full "December 7" did not)
+    o_clock.T("clock.day.txt", cjk ? date_short + " " + wk : wk + " " + date_short);
     o_clock.T("clock.wday.txt", wk);
     o_clock.T("clock.month.txt", cjk ? mon_full + Msg("LayoutMsg/MainScreen", "0307") : mon_full);
     // game text only (owner 2026-10-02): the "Today" tab is today's short date (the game has no
@@ -1448,6 +1454,7 @@ bool Publisher::Action(const char* action, int64_t a) {
         ++ui_nav;
         cal_view.open = cal_view.closed = cal_view.sheet = false;
         coll_open = 0;
+        coll_home = false;
         coll_closed = false;
         if (note_open)
             note_page.Close(note);

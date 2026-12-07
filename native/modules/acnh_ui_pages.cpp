@@ -1102,6 +1102,11 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         const double s = key.Num("s", 0);
         if (n == "mile")
             out = draw::CropAlpha(art.Tex("LMenuDeviceBtn", "DeviceIconMile^x"));
+        else if (n == "miles") { // the shop list's Nook Miles ticket (LBtnListShopBtn Icon_Mile_S^t), v5 Home's rows
+            out = draw::CropAlpha(art.Tex("LBtnListShopBtn", "Icon_Mile_S^t"));
+            if (out.w == 0)
+                out = draw::CropAlpha(art.Tex("LMenuDeviceBtn", "DeviceIconMile^x"));
+        }
         else if (n == "bell")
             out = art.Tex("LPocketMenuBellBtn", "IconBell^w");
         else if (n == "bellc") // the Bells bag of the game's counter (Nook's Cranny moment), cropped to the bag

@@ -117,6 +117,7 @@ void Publisher::UpdateDaily(const live::LiveSnapshot& s) {
     add("bottle", xs.daily[D::BottleGot] > 0);
     add("diy", gave && more);
     add("balloon", xs.daily[D::Balloon] > 0);
+    add("gul", PlayerFlag(s, "JohnnyQuestFinishFlag") > 0); // v5 Home's Around the island: Gulliver helped
     add("react", xs.daily[D::React] > 0);
     add("stop", xs.daily[D::Stop] > 0);
     add("kicks", xs.daily[D::KicksTalk] > 0 || xs.daily[D::KicksBuy] > 0);
@@ -290,6 +291,11 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                 // v5 Home's Nook Miles+ rows: the progress bar (0..1000) and the game's x2 bonus tab
                 o_today.I(p + "pct", goal ? int64_t(prog) * 1000 / goal : 0);
                 o_today.I(p + "x2", (bonus || five) ? 1 : 0);
+                // v5 Home (pilot3 home.py miles5): the count under the miles, "37 %" for goals of 100 and more,
+                // else "3 / 5"; bar = which of the 4 bar widgets draws (x2 tab: shorter; done: 9a8a5a)
+                o_today.T(p + "cnt", goal >= 100 ? std::to_string(int64_t(prog) * 100 / goal) + " %"
+                                                 : std::to_string(prog) + " / " + std::to_string(goal));
+                o_today.I(p + "bar", ((bonus || five) ? 2 : 0) + (prog >= goal ? 1 : 0));
                 // checklist judge fix 3: the count pill sizes from its text (text_scale 4 = 0.4 x
                 // the scale-10 width) with 16 px each side, never under the T9d 110 nor past the
                 // 220 card's 10 px rims ("5000/5000")
@@ -297,6 +303,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                     static_cast<int>(std::lround(widths.Measure(prog_txt) * 0.4)) + 32, 110, 200);
                 o_today.I(p + "miles", reward);
                 o_today.T(p + "miles.txt", Num(reward)); // v5 Home: the row's reward at its right
+                o_today.I(p + "miles.w", widths.Measure(Num(reward))); // its scale-10 width: the ticket sits left of it
                 o_today.I(p + "x5", five);
                 o_today.I(p + "done", done); // checklist auto tick (piece 2)
                 // slice 4: the auto-tick pop and the "+150" that rises over the badge
