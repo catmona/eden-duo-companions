@@ -354,7 +354,6 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         tiles({{"Apples used", "", Num(std::max(1, n_tart) * need), "of " + Num(apples) + " in your pockets"},
                {"Nook's buys them all", sell > 0 ? bell44 : "", sell > 0 ? Num(sell * std::max(1, n_tart)) : "",
                 asell > 0 ? "the apples: " + Num(asell * apples) : ""}});
-        pill("p2", "Apple recipes", "every one the game has");
         std::vector<Row> rs;
         for (const auto& r : recipes) {
             if (r.data_type != kCooking)
@@ -370,6 +369,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             rs.push_back({icon(r.item, 52), name_of(r.item), "", c > 0 ? "cook " + Num(c) : "", c > 0 ? "" : needs});
         }
         std::stable_sort(rs.begin(), rs.end(), [](const Row& a, const Row& b) { return !a.v.empty() && b.v.empty(); });
+        pill("p2", "Apple recipes",
+             rs.size() > 6 ? "6 of the game's " + Num(static_cast<int64_t>(rs.size())) : "every one the game has");
         list(3, rs, "No apple recipes");
         break;
     }
