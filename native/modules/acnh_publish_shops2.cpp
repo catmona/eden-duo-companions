@@ -176,6 +176,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     };
 
     std::string fact, kind, name, look_icon, band_txt, band_icon, band_face;
+    std::string kicon; // the kind line's glyph (the game's menu icon), drawn before its words
     std::string nr; // not read: the looking-at card shows the page-states pair (title + this line), never an error title
     int band = -1; // 0 done, 1 alert, 2 total
     std::vector<Seg> segs;
@@ -333,6 +334,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         if (lk) {
             look_icon = icon(lk->id, 190);
             kind = std::string{id == 3 ? "Fish" : "Bug"} + kDot + "in your pockets";
+            kicon = std::string{Key} + (id == 3 ? "icon/menu/Fishingrod?s=30" : "icon/menu/Net?s=30");
             name = name_of(lk->id, lk->free);
             if (s.donated_ok) {
                 band = donated(lk->id) ? 0 : 1;
@@ -445,6 +447,9 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.I("s2.look.on", look_icon.empty() ? 0 : 1);
     o_s2.T("s2.look.icon", look_icon);
     o_s2.T("s2.look.kind", kind);
+    o_s2.I("s2.look.kic", kicon.empty() ? 0 : 1);
+    o_s2.T("s2.look.kicon", kicon);
+    o_s2.I("s2.look.kx", kicon.empty() ? 0 : 40);
     o_s2.T("s2.look.name", nr.empty() ? name : "");
     o_s2.I("s2.look.nr", nr.empty() ? 0 : 1);
     o_s2.T("s2.look.nrt", nr.empty() ? "" : "Not read yet");
