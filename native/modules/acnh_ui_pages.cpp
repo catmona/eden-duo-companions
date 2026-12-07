@@ -925,7 +925,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
                         static_cast<uint8_t>(c0.b * 0.1), 0};
         const Image e0 = draw::CropAlpha(draw::Tint(art.Tex("MenuMapFull", "MapFullBase^t"), dark, ce));
         Image e = draw::Resize(e0, R(e0.w * 106.0 / e0.h), 106);
-        RibbonRecolour(e, c0, c);
+        RibbonRecolour(e, c0, theme::Look() == 3 ? theme::Fill(c) : c); // C2: the ends as the face (the night table)
         out = Image{720, 118};
         const int fx = (720 - w) / 2;
         draw::Composite(out, e, fx + 36 - e.w, 12);
@@ -1227,7 +1227,8 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         if (n == "empty") { // P_BaseInvBlue_00 #d9c095 dot
             // dark looks: the dot in the palette's lightest ramp stop (Paper() would sink it into the page)
             out = Disc(art, key.Num("d", 34),
-                       C(theme::Mode() == 2 ? "8a8164c7" : theme::Mode() == 1 ? "7a8f98c7" : "d9c095a0"));
+                       theme::Look() == 3 ? theme::Fill(C("7a8f98c7")) // C2: the slate through the night table
+                                          : C(theme::Mode() == 2 ? "8a8164c7" : theme::Mode() == 1 ? "7a8f98c7" : "d9c095a0"));
             return true;
         }
         if (n ==
