@@ -16,6 +16,7 @@
 #include "acnh_publish_detail.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -53,6 +54,25 @@ bool ForcedShop() {
 
 } // namespace
 
+// Diagnostics only: `adb shell setprop debug.acnh.stale 1` acts as if the pockets read failed (the stale shots).
+bool Publisher::StaleForced() {
+#if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
+    char b[PROP_VALUE_MAX] = {};
+    return __system_property_get("debug.acnh.stale", b) > 0 && b[0] == '1';
+#else
+    return false;
+#endif
+}
+
+std::string Publisher::LastRead(int hm) {
+    if (hm < 0)
+        return "Last read earlier";
+    const int h = hm / 60 % 24, m = hm % 60;
+    char b[40];
+    std::snprintf(b, sizeof b, "Last read at %d:%02d %s", h % 12 == 0 ? 12 : h % 12, m, h < 12 ? "AM" : "PM");
+    return b;
+}
+
 bool Publisher::ShopInside(const live::LiveSnapshot& s) {
     return ForcedShop() || (live::SceneStructure(s.stage_name) == 19 && s.stage_name.rfind("IdrMarket", 0) == 0);
 }
@@ -65,9 +85,21 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     o_shop.Clear();
     o_shop.I("shop.on", shop_in && !shop_dismissed && cat && lang >= 0 ? 1 : 0);
-    if (!shop_in || !cat || lang < 0)
+    if (!shop_in || !cat || lang < 0) {
+        shop_read_hm = -1;
         return;
+    }
     const Lang l = static_cast<Lang>(lang);
+    // stale: the pockets read failed after a good one this visit; the old values stay (faded), the header says when
+    const bool good = s.pockets_ok && !StaleForced();
+    if (good)
+        shop_read_hm = s.clock_ok ? s.h * 60 + s.mi : -2;
+    const bool stale = !good && shop_read_hm != -1;
+    o_shop.I("shop.stale", stale ? 1 : 0);
+    if (stale) {
+        o_shop.T("shop.hours", LastRead(shop_read_hm));
+        return;
+    }
 
     // hours: the game day's clock against the fixed Nook's Cranny row
     if (s.clock_ok) {
@@ -146,7 +178,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
                      [](const Group& a, const Group& b) { return a.each * a.count > b.each * b.count; });
     const int nb = std::min<int>(6, static_cast<int>(groups.size()));
     o_shop.I("shop.b.n", nb);
-    o_shop.I("shop.b.none", nb == 0 ? 1 : 0);
+    o_shop.I("shop.b.none", pockets && nb == 0 ? 1 : 0); // not read: no line, never a guess
     for (int i = 0; i < 6; ++i) {
         const std::string p = "shop.b." + std::to_string(i) + ".";
         if (i >= nb) {

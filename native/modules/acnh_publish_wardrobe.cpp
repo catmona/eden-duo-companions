@@ -43,11 +43,27 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         id = s.pockets[static_cast<size_t>(s.bag_cursor)].id;
     Catalog::Outfit of;
     const bool cloth = cat && lang >= 0 && id != 0xFFFE && cat->OutfitOf(static_cast<Lang>(lang), id, of);
-    const bool on = cloth && !ward_dismissed;
+    // stale: the pockets read failed after a good one while the page is up; the last piece stays (faded) and the
+    // header says when it was read
+    const bool good = s.pockets_ok && !StaleForced();
+    if (!s.bag_open)
+        ward_read_hm = -1;
+    const bool stale = s.bag_open && !good && ward_read_hm != -1 && ward_shown;
+    o_ward.Clear(); // the values are published once per change: the host keeps them
+    if (stale) {
+        o_ward.I("ward.on", 1);
+        o_ward.I("ward.stale", 1);
+        o_ward.T("txt.ward.sub", LastRead(ward_read_hm));
+        o_ward.key = ~uint64_t{0}; // the next good read publishes everything again
+        return;
+    }
+    o_ward.I("ward.stale", 0);
+    const bool on = cloth && !ward_dismissed && good;
     ward_shown = on;
     o_ward.I("ward.on", on ? 1 : 0);
-    if (!cloth)
+    if (!cloth || !good)
         return; // the last piece's values stay under the fading page
+    ward_read_hm = s.clock_ok ? s.h * 60 + s.mi : -2;
     const Lang lg = static_cast<Lang>(lang);
 
     // residents (the catalog join decides an empty slot, as the Map does)

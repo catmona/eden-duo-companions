@@ -46,6 +46,7 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     const bool cloth = cat && lang >= 0 && id != 0xFFFE && cat->OutfitOf(static_cast<Lang>(lang), id, of);
     const bool on = s.bag_open && cat && lang >= 0 && slots > 0 && !cloth && !shop_in && !pmo_dismissed;
     pmo_shown = on;
+    o_pmo.Clear(); // the values are published once per change: the host keeps them
     o_pmo.I("pmo.on", on ? 1 : 0);
     if (!on)
         return; // the last values stay under the fading page

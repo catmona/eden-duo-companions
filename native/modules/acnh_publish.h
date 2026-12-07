@@ -397,6 +397,12 @@ private:
     int pg2_was = 0, pg2_scr = 0;
     int Pg2Of(const live::LiveSnapshot& s) const;
     void BuildProgress2(const live::LiveSnapshot& s);
+    // the stale state of the shop and the Wardrobe: when a read fails after a good one, the old values stay on the
+    // page (faded by the package) and the header says when they were read. hm = h * 60 + min of the last good read,
+    // -2 read with no clock, -1 never read on this visit
+    int shop_read_hm = -1, ward_read_hm = -1;
+    static bool StaleForced(); ///< diagnostics: debug.acnh.stale 1 acts as if every pockets read failed
+    static std::string LastRead(int hm);
     // the Wardrobe page (acnh_publish_wardrobe.cpp): up while the pocket cursor rests on clothing
     Out o_ward;
     bool ward_dismissed = false; ///< the Island button closed it until the pockets close
