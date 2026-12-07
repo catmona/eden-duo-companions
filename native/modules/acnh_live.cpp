@@ -1235,6 +1235,10 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
         ReadPocketCursor(g, out);
     if (need.phone)
         ReadPhone(g, out);
+#if EDEN_ACNH_DIAGNOSTICS
+    if (need.scene)
+        Probe(g, out);
+#endif
 
     // ---- main.dat ----
     uint64_t main_dat = 0;

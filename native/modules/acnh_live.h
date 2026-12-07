@@ -33,6 +33,7 @@
 #include <string_view>
 #include <vector>
 
+#include "acnh_config.h"
 #include "core/mods/dsmod_module_abi.h"
 
 namespace acnh::live {
@@ -330,6 +331,13 @@ private:
     void TalkScan(const Guest& g, uint64_t player, const char* why) const;
     bool scan_talking = false, scan_again = false, scan_baseline = false; ///< TalkScan triggers
     uint64_t scan_ms = 0;
+#if EDEN_ACNH_DIAGNOSTICS
+    /// diagnostics build only (acnh_live_probe.cpp): "ACNH probe:" lines, every change of the
+    /// stage, the player / camera / NookPhone states, the UI root's children and of every state
+    /// machine in the heap (census), for the furniture / menu signal hunt
+    void Probe(const Guest& g, const LiveSnapshot& out);
+    std::shared_ptr<void> probe; ///< its state
+#endif
     bool live_ok = false;      ///< this sample's position record read (ReadPosition)
     float live_xz[2] = {};     ///< the player's live x, z from the position record
     void ReadIsland(const Guest& g, uint64_t main_dat, LiveSnapshot& out);
