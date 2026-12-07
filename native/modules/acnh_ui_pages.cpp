@@ -1147,6 +1147,13 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             out = art.Tex("LPocketMenuBellBtn", "IconBell^w");
         else if (n == "bellc") // the Bells bag of the game's counter (Nook's Cranny moment), cropped to the bag
             out = draw::CropAlpha(art.Tex("LBellCounterRT", "IconBell^w")); // as the mock: s = the bag's height
+        else if (n == "bellr") { // the same bag centred on a square canvas, the bag 80% of its side: a 64 row icon box stretches
+                                 // its picture to the box (dropoff "Sell it at the counter": mock bag 50 of 64)
+            const Image bag = draw::CropAlpha(art.Tex("LBellCounterRT", "IconBell^w"));
+            const int side = static_cast<int>(std::max(bag.w, bag.h) * 1.25 + 0.5);
+            const int x0 = -(side - bag.w) / 2, y0 = -(side - bag.h) / 2;
+            out = draw::Crop(bag, x0, y0, x0 + side, y0 + side);
+        }
         else if (n == "turnip")
             out = art.Tex("SwkbdTextAreaKaburiba", "IconKabu^w");
         else if (n == "daisy")

@@ -151,11 +151,11 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
             if (!pl.empty() && pl[0] >= 'A' && pl[0] <= 'Z')
                 pl[0] = static_cast<char>(pl[0] - 'A' + 'a');
             if (!pl.empty())
-                kind += "  Â·  " + pl;
+                kind += "  ·  " + pl;
         } else {
             for (const auto& [lab, w] : kTool)
                 if (kl == lab)
-                    kind = std::string{"Tool  Â·  "} + w;
+                    kind = std::string{"Tool  ·  "} + w;
             for (const auto& [lab, w] : kWord)
                 if (kind.empty() && kl == lab)
                     kind = w;

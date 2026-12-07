@@ -249,7 +249,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         if (wanted)
             rs.push_back({std::string{Key} + "map/icon/museum?s=60", "Give it to Blathers", "Donate it at the museum"}); // nightc7: the museum building, as the design
         if (counter > 0)
-            rs.push_back({ui + "icon/bellc?s=56", "Sell it at the counter", Num(counter - box) + " Bells more"});
+            rs.push_back({ui + "icon/bellr?s=64", "Sell it at the counter", Num(counter - box) + " Bells more"});
         section('A', static_cast<int>(rs.size()), "Instead", "");
         rows('A', 2, rs);
         break;
