@@ -117,8 +117,9 @@ Image LcmnBg(Art& art, int w, int h) {
 
 // page_map: content card = sea (LIVE colour) + MapBGPattern00^s wave rows (#12907050,
 // P_SeaPattern_*) in 30 px bands every 140 px (LAYOUT, like the live screen).
-Image PanelSea(Art& art, int w, int h) {
-    Image sea = Card(art, w, h, C(SeaLive), 46);
+// r: the corner radius (46 the map card; the Look page's ribbon tile passes r=2: p3_pages2.py look() rib_crop is a square crop of Home's sea)
+Image PanelSea(Art& art, int w, int h, double r) {
+    Image sea = Card(art, w, h, C(SeaLive), r);
     const Image waves =
         draw::Tile(sea.w, sea.h,
                    draw::MaskTint(draw::Resize(art.Tex("MenuMapFull", "MapBGPattern00^s"), 40, 28),
@@ -1129,7 +1130,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
     if (g == "panel") {
         const int w = key.Int("w", 1216), h = key.Int("h", 948);
         if (n == "map")
-            out = ui::PanelSea(art, w, h);
+            out = ui::PanelSea(art, w, h, key.Int("r", 46));
         else if (n == "critters")
             out = ui::PanelBook(art, w, h);
         else if (n == "diy") {

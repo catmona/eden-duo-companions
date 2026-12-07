@@ -41,7 +41,7 @@ Image Stripes(Art& art, const Image& shape, double period = 40);
 /// round-2 page background (LCmnBg): cream #fff1c3 + wash #bfa46738 + CmnBgDot^s #fff4c2 tiled.
 Image LcmnBg(Art& art, int w, int h);
 /// Full-content panels of the Map / Critters / DIY pages (w x h; no shadow).
-Image PanelSea(Art& art, int w, int h);
+Image PanelSea(Art& art, int w, int h, double r = 46);
 Image PanelBook(Art& art, int w, int h);
 Image PanelPaper(Art& art, int w, int h);
 
