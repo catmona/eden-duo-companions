@@ -194,6 +194,10 @@ const OwnWord Own[] = {
     {"v5.later", "Later today", "Heute noch"}, // map-net, map-dive (patch_v5tools.py)
     {"v5.nwant", "Bugs out now", "Insekten jetzt"},
     {"v5.dwant", "Dive for now", "Jetzt tauchen"},
+    {"v5.tdig", "Dig today", "Heute graben"},
+    {"v5.trocks", "Rocks left", "Steine übrig"},
+    {"v5.ttrees", "Trees left today", "Bäume heute"},
+    {"v5.twater", "Not watered", "Nicht gegossen"},
     {"v5.fnone", "Every fish out now is donated", "Alle Fische, die jetzt da sind, sind gespendet"},
     {"v5.fpk", "In pockets, not donated", "In den Taschen, nicht gespendet"},
     {"v5.fpk0", "Nothing to donate", "Nichts zu spenden"},
@@ -1312,6 +1316,11 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_nw);
     BuildToolWanted(s, 2, o_dw, "dw");
     Emit(host, o_dw);
+    for (int k = 0; k < 4; ++k) {
+        static const char* const Px[] = {"gd", "gr", "gt", "gw"};
+        BuildToolDaily(s, k, o_td[k], Px[k]);
+        Emit(host, o_td[k]);
+    }
     BuildMoments2(s); // every tick: the home2set moments (a talk with Orville, Tom Nook, K.K., Gulliver)
     Emit(host, o_m2);
     BuildShops2(s); // every tick: it opens while the player talks to one who sells

@@ -1173,4 +1173,146 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
     put(1, 6, b, later);
 }
 
+// map-dig, map-rocks, map-trees, map-water (tools-BRIEF, mocks/p3/map-dig.png ...): one card of what is left today,
+// from the day's counts (field_watch: fossils dug of 4, rocks hit of 5 and the money rock, furniture trees of 2,
+// wasp nests of 5, the glowing spot), the field scan (gyroid fragments in the ground, flowers and today's water bit)
+// and the day's weather (rain waters every flower). Same rows as BuildToolWanted under p (gd, gr, gt, gw); p.n1 0.
+// Not read here (no source yet): which rock is which and its hits, the bell tree, fossils to assess in pockets,
+// fossil sets, fruit prices, patches by place and breeding pairs.
+void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, const char* px) {
+    const auto& w = fw.Counts();
+    int rain_now = 0, rain_from = -1;
+    if (services.catalog && s.clock_ok && s.weather_today >= 0) {
+        const auto hours = services.catalog->WeatherHours(s.weather_today);
+        if (hours.size() == 24) {
+            for (int k = 0; k <= (s.h + 19) % 24; ++k) { // from 5 AM, the game day's start, to now
+                const int t = hours[static_cast<size_t>((5 + k) % 24)];
+                rain_now = rain_now || t == 4 || t == 5;
+            }
+            for (int h = s.h + 1; h < 24 && rain_from < 0; ++h)
+                if (hours[static_cast<size_t>(h)] == 4 || hours[static_cast<size_t>(h)] == 5)
+                    rain_from = h;
+        }
+    }
+    uint64_t key = Mix(0x7d00 + screen, static_cast<uint64_t>(lang + 2));
+    key = Mix(key, (uint64_t(w.fossils) << 40) | (uint64_t(w.spot) << 32) | (uint64_t(w.rocks) << 24) |
+                       (uint64_t(w.trees) << 16) | (uint64_t(w.nests) << 8) | uint64_t(w.money));
+    key = Mix(key, (uint64_t(w.ok_fossils) << 4) | (uint64_t(w.ok_spot) << 3) | (uint64_t(w.ok_rocks) << 2) |
+                       (uint64_t(w.ok_trees) << 1) | uint64_t(w.ok_nests));
+    key = Mix(key, (uint64_t(xs.field_ok) << 60) | (uint64_t(chk_field.gyroids) << 40) |
+                       (uint64_t(chk_field.flowers) << 20) | uint64_t(chk_field.watered));
+    key = Mix(key, (uint64_t(rain_now) << 8) | uint64_t(rain_from + 1) | (uint64_t(s.h) << 16));
+    if (o.key == key)
+        return;
+    o.Clear();
+    o.key = key;
+    const bool de = lang == static_cast<int>(Lang::EUde);
+    const std::string P = std::string{px} + ".";
+    struct Row {
+        std::string icon, name, sub, val;
+        bool bell = false;
+    };
+    std::vector<Row> rows;
+    int count = -1; // the header's number: things still to do; -1 none
+    const auto left = [](int of, int done) { return std::max(of - done, 0); };
+    const auto num = [](int n) { return std::to_string(n); };
+    switch (screen) {
+    case 0: { // dig
+        if (w.ok_fossils) {
+            const int n = left(4, w.fossils);
+            rows.push_back({"icon/menu/Fossil", de ? "Fossilien" : "Fossils",
+                            n ? (de ? "noch in der Erde, Eugen bestimmt sie" : "still in the ground, Blathers assesses them")
+                              : (de ? "alle 4 ausgegraben" : "all 4 dug up today"),
+                            num(n)});
+            count = n;
+        }
+        if (w.ok_spot && w.spot == 0) {
+            rows.push_back({"icon/menu/MoneyBag010", de ? "Leuchtende Stelle" : "Glowing spot",
+                            de ? "für einen Geldbaum Sternis vergraben" : "bury Bells there for a money tree",
+                            Num(1000), true});
+            count = std::max(count, 0) + 1;
+        }
+        if (xs.field_ok) {
+            const int g = chk_field.gyroids;
+            rows.push_back({"icon/menu/HaniwaPiece", de ? "Gyroid-Fragmente" : "Gyroid fragments",
+                            g ? (de ? "heute vergraben" : "buried today")
+                              : (de ? "kommen am Tag nach Regen" : "they come up the day after rain"),
+                            g ? num(g) : ""});
+            count = std::max(count, 0) + g;
+        }
+        break;
+    }
+    case 1: { // rocks
+        if (w.ok_rocks) {
+            const int hit = std::max(w.rocks - (w.money ? 1 : 0), 0), n = left(5, hit);
+            rows.push_back({"icon/menu/OreStone", de ? "Steine" : "Rocks",
+                            n ? (de ? num(hit) + " von 5 heute geschlagen" : num(hit) + " of 5 hit today")
+                              : (de ? "alle 5 geschlagen" : "all 5 hit today"),
+                            num(n)});
+            rows.push_back({"icon/menu/MoneyBag010", de ? "Geldstein" : "Money rock",
+                            w.money ? (de ? "heute geschlagen" : "hit today")
+                                    : (de ? "einer gibt Sternis statt Material" : "one rock a day gives Bells"),
+                            w.money ? "" : "1"});
+            count = n + (w.money ? 0 : 1);
+        }
+        break;
+    }
+    case 2: { // trees
+        if (w.ok_nests) {
+            const int n = left(5, w.nests);
+            rows.push_back({"icon/menu/InsHachi", de ? "Wespennester" : "Wasp nests",
+                            de ? "erst das Netz in die Hand" : "have the net out first", num(n)});
+            count = n;
+        }
+        if (w.ok_trees) {
+            const int n = left(2, w.trees);
+            rows.push_back({"icon/menu/Leaf", de ? "Möbelbäume" : "Furniture trees",
+                            de ? "je ein Möbelstück" : "a piece of furniture each", num(n)});
+            count = std::max(count, 0) + n;
+        }
+        break;
+    }
+    default: { // water
+        if (rain_now) {
+            rows.push_back({"icon/menu/Rose7", de ? "Es regnet" : "Raining",
+                            de ? "jede Blume ist gegossen" : "every flower is watered", ""});
+        } else if (xs.field_ok && chk_field.flowers > 0) {
+            const int n = left(chk_field.flowers, chk_field.watered);
+            rows.push_back({"icon/menu/Rose7", de ? "Blumen" : "Flowers",
+                            de ? num(chk_field.watered) + " von " + num(chk_field.flowers) + " gegossen"
+                               : num(chk_field.watered) + " of " + num(chk_field.flowers) + " watered",
+                            num(n)});
+            count = n;
+        }
+        if (!rain_now && rain_from >= 0) {
+            const int h12 = rain_from % 12 == 0 ? 12 : rain_from % 12;
+            rows.push_back({"icon/menu/Rose7", de ? "Regen ab " + num(rain_from) + " Uhr"
+                                                  : "Rain from " + num(h12) + (rain_from < 12 ? " AM" : " PM"),
+                            de ? "gießt jede Blume" : "it waters every flower", ""});
+        }
+        break;
+    }
+    }
+    if (rows.empty())
+        rows.push_back({"", de ? "Noch nicht gelesen" : "Not read yet",
+                        de ? "die Insel ist noch nicht gelesen" : "the island is not read yet", ""});
+    const int n = std::min<int>(static_cast<int>(rows.size()), 4);
+    o.I(P + "ok", 1);
+    o.I(P + "n0", n);
+    o.I(P + "n1", 0);
+    o.T(P + "c0", count >= 0 ? std::to_string(count) : "");
+    o.T(P + "c1", "");
+    o.I(P + "ly", 0);
+    for (int i = 0; i < 4; ++i) {
+        const std::string q = P + "0." + std::to_string(i) + ".";
+        const Row r = i < n ? rows[static_cast<size_t>(i)] : Row{};
+        o.T(q + "icon", r.icon.empty() ? "" : std::string{Key} + r.icon + "?s=64");
+        o.T(q + "name", r.name);
+        o.T(q + "sub", r.sub);
+        o.T(q + "price", r.val);
+        o.I(q + "bell", r.bell ? 1 : 0);
+        o.T(q + "size", "");
+    }
+}
+
 } // namespace acnh
