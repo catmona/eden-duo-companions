@@ -1321,6 +1321,12 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         BuildToolDaily(s, k, o_td[k], Px[k]);
         Emit(host, o_td[k]);
     }
+    BuildMuseumPage(s); // every tick: map-museum, map-visitors, map-mystery (v5 map3)
+    Emit(host, o_mm);
+    BuildVisitorsToday(s);
+    Emit(host, o_vt);
+    BuildMystery(s);
+    Emit(host, o_mz);
     BuildMoments2(s); // every tick: the home2set moments (a talk with Orville, Tom Nook, K.K., Gulliver)
     Emit(host, o_m2);
     BuildShops2(s); // every tick: it opens while the player talks to one who sells

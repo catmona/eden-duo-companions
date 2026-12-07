@@ -220,6 +220,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             if (v != "ows" && v != "fox" && !(kk > 0 && v == "spn") &&
                 std::find(vis_all.begin(), vis_all.end(), v) == vis_all.end())
                 vis_all.push_back(v);
+    vis_today = vis_all; // map-visitors (map3): the same list, in the bar's order
     // Katrina's fortune guide: she is today's visitor, or the player talks to her (Harv's plaza)
     const std::string kat = NpcLabel("Katrina");
     bool katrina = fortune::Here(kat, vis, talk.phase == TalkSession::Phase::Talk ? talk.who : std::string{});
@@ -413,6 +414,11 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
                 mr = static_cast<int64_t>(n * 10 + i + 1);
         o.I("v5.musrow", mr);
     }
+    { // map-visitors (map3): a visitor row of Home's bar opens For you today (n * 10 + row + 1, per row)
+        const size_t n = std::min<size_t>(live.size(), 3);
+        for (size_t i = 0; i < 3; ++i)
+            o.I("v5.visrow." + std::to_string(i), i < n && live[i] == 2 ? static_cast<int64_t>(n * 10 + i + 1) : 0);
+    }
     if (!live.empty())
         ev_live_n_held = static_cast<int>(live.size());
     o.I("ev.live.n_held", ev_live_n_held); // the chips' hide_bind (ev.live.n is their anim gate)
@@ -593,6 +599,13 @@ void Publisher::UpdateMuseum(const live::LiveSnapshot& s) {
                 break;
             }
     }
+}
+
+std::string Publisher::VisitWhere(const std::string& who, bool de) {
+    for (const auto& e : Visits)
+        if (who == e.lab)
+            return de ? e.where_de : e.where_en;
+    return {};
 }
 
 std::string Publisher::VisitWhat(const std::string& who, bool de) {

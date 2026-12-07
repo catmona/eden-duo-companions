@@ -198,6 +198,8 @@ private:
     };
     /// What today's visitors do, by label; empty: no such visitor
     static std::string VisitWhat(const std::string& who, bool de);
+    static std::string VisitWhere(const std::string& who, bool de);
+    std::vector<std::string> vis_today; ///< every visitor on the island today, the bar's order (map3 visitors)
     /// What the day adds to `who`'s talk card; false: nothing
     bool EventCard(const live::LiveSnapshot& s, const std::string& who, std::string& kick, std::vector<CardLine>& lines);
     // the museum (Blathers' card): per wing every item and how many are donated; what the pockets could add
@@ -399,6 +401,14 @@ private:
     void BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, const char* p);
     Out o_td[4]; ///< map-dig, map-rocks, map-trees, map-water (v5 tools): gd.*, gr.*, gt.*, gw.* what is left today
     void BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, const char* p);
+    Out o_mm; ///< map-museum (v5 map3): mm.* the wing, pockets to donate, out now, fossil sets, not caught yet
+    void BuildMuseumPage(const live::LiveSnapshot& s);
+    Out o_vt; ///< map-visitors (v5 map3): vt.* every visitor today, what they do and where
+    void BuildVisitorsToday(const live::LiveSnapshot& s);
+    Out o_mz; ///< map-mystery (v5 map3): mz.* on a mystery tour island, what is worth catching there
+    void BuildMystery(const live::LiveSnapshot& s);
+    bool mz_was = false;
+    int mz_visit = 0;
     // the ABD moment (acnh_publish_abd.cpp): savings, wallet, interest day and Miles in Resident Services
     Out o_abd;
     bool abd_in = false, abd_dismissed = false;
