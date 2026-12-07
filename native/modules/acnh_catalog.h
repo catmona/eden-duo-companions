@@ -54,6 +54,9 @@ public:
         int32_t price = -1;          ///< ItemParam.Price (the buy price; Nook's pays a quarter)
         std::string label, res_name;
         std::string menu_icon; ///< "Layout_MenuIcon_<res>" or empty
+        /// clothing styles (ItemNpcAiEquipTaste1 0x164a5f24, Taste2 0x9ba040c2): 1 Simple,
+        /// 2 Gorgeous, 3 Cool, 4 Cute, 5 Active, 6 Elegant; 0 none
+        uint8_t style1 = 0, style2 = 0;
     };
     struct Critter {
         uint16_t uid = 0, item = 0;
@@ -125,6 +128,15 @@ public:
     /// The same name with its control tags (UTF-16, STR_ItemName_* only; "" when unknown).
     std::u16string ItemNameRaw(Lang lang, uint16_t id, bool plural = false);
     std::string VillagerName(Lang lang, std::string_view label);
+    /// a piece of clothing's outfit group (String/Outfit/GroupColor/STR_OutfitGroupColor_<fam>):
+    /// its colour's name and every colour of the group (item ids ascending, with their names)
+    struct Outfit {
+        std::string fam, colour;
+        int group = -1;
+        std::vector<uint16_t> colours;
+        std::vector<std::string> colour_names;
+    };
+    bool OutfitOf(Lang lang, uint16_t id, Outfit& out);
     /// Every "<Group>/<file>" of a language (tests, tools).
     std::vector<std::string> MessagePaths(Lang lang, std::string_view group);
 

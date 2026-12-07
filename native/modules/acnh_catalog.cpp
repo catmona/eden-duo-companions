@@ -21,6 +21,8 @@ constexpr uint32_t ColPersonality = 0x04f52f6a; // NmlNpcParam personality (u32 
 constexpr uint32_t ColHobby = 0x9eea1288;      // NmlNpcParam "Hobby" (u32 enum cell, CRC32 word)
 constexpr uint32_t ColStyle1 = 0x5ef86f1f;     // NmlNpcParam liked clothing style 1 (1..6)
 constexpr uint32_t ColStyle2 = 0x195815cf;     // NmlNpcParam liked clothing style 2 (1..6)
+constexpr uint32_t ColTaste1 = 0x164a5f24;     // ItemParam ItemNpcAiEquipTaste1 (CRC32 of the word)
+constexpr uint32_t ColTaste2 = 0x9ba040c2;     // ItemParam ItemNpcAiEquipTaste2 (1..6)
 
 uint32_t K(std::string_view name, std::string_view type) {
     return Bcsv::Key(name, type);
@@ -50,6 +52,10 @@ struct Catalog::Names {
     std::unordered_map<uint16_t, std::string> singular, plural; ///< UTF-8, tags removed
     /// STR_ItemName_* strings with their control tags (the grammar composer, acnh_lang_grammar.h)
     std::unordered_map<uint16_t, std::u16string> raw_singular, raw_plural;
+    /// clothing: id -> (fam, group), its colour's name, (fam, group) -> ids ascending
+    std::unordered_map<uint16_t, std::pair<std::string, int>> outfit;
+    std::unordered_map<uint16_t, std::string> colour;
+    std::map<std::pair<std::string, int>, std::vector<uint16_t>> groups;
 };
 
 Catalog::Catalog(Romfs& r) : romfs{r} {}
@@ -128,6 +134,23 @@ bool Catalog::LoadLocked() {
         if (const auto f = dimensions.find(size); f != dimensions.end()) {
             it.width2 = f->second.first;
             it.height2 = f->second.second;
+        }
+        { // clothing styles: the cell holds the word's CRC32 or the number itself
+            static const uint32_t words[] = {Crc32("Simple"), Crc32("Gorgeous"), Crc32("Cool"),
+                                             Crc32("Cute"),   Crc32("Active"),   Crc32("Elegant")};
+            const auto taste = [&](uint32_t col) -> uint8_t {
+                if (!ip->Has(col))
+                    return 0;
+                const uint32_t x = ip->U(r, col);
+                if (x >= 1 && x <= 6)
+                    return static_cast<uint8_t>(x);
+                for (size_t i = 0; i < std::size(words); ++i)
+                    if (x == words[i])
+                        return static_cast<uint8_t>(i + 1);
+                return 0;
+            };
+            it.style1 = taste(ColTaste1);
+            it.style2 = taste(ColTaste2);
         }
         it.remake = static_cast<int16_t>(ip->S(r, K("RemakeID", "s16")));
         it.label = ip->Str(r, K("Label", "string50"));
@@ -529,13 +552,19 @@ std::shared_ptr<const Catalog::Names> Catalog::NamesFor(Lang lang) {
                 std::from_chars(label.data(), label.data() + u, g);
                 std::from_chars(label.data() + label.size() - 5, label.data() + label.size(), id);
                 outfit[static_cast<uint16_t>(id)] = {fam, g};
+                n->colour[static_cast<uint16_t>(id)] = Msbt::ToUtf8(raw);
             }
         }
     }
-    for (const auto& [id, fg] : outfit)
+    for (const auto& [id, fg] : outfit) {
         if (!n->singular.contains(id))
             if (const auto it = group_name.find(fg); it != group_name.end())
                 n->singular[id] = it->second;
+        n->groups[fg].push_back(id);
+    }
+    for (auto& [fg, ids] : n->groups)
+        std::sort(ids.begin(), ids.end());
+    n->outfit = std::move(outfit);
     std::scoped_lock lock{mutex};
     names[static_cast<int>(lang)] = n;
     return n;
@@ -572,6 +601,25 @@ std::u16string Catalog::ItemNameRaw(Lang lang, uint16_t id, bool plural) {
     const auto& map = plural ? n->raw_plural : n->raw_singular;
     const auto it = map.find(id);
     return it == map.end() ? std::u16string{} : it->second;
+}
+
+bool Catalog::OutfitOf(Lang lang, uint16_t id, Outfit& out) {
+    const auto n = NamesFor(lang);
+    const auto it = n->outfit.find(id);
+    if (it == n->outfit.end())
+        return false;
+    out = {};
+    out.fam = it->second.first;
+    out.group = it->second.second;
+    if (const auto c = n->colour.find(id); c != n->colour.end())
+        out.colour = c->second;
+    if (const auto g = n->groups.find(it->second); g != n->groups.end())
+        for (const uint16_t v : g->second) {
+            out.colours.push_back(v);
+            const auto c = n->colour.find(v);
+            out.colour_names.push_back(c == n->colour.end() ? std::string{} : c->second);
+        }
+    return true;
 }
 
 std::string Catalog::VillagerName(Lang lang, std::string_view label) {

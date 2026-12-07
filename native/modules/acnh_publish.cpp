@@ -262,6 +262,8 @@ live::Need Publisher::WhatToRead() const {
         n.pockets = n.museum = n.wish = n.today = n.residents = true;
     if (shop_in) // the Nook's Cranny moment: pockets, wallet, turnip prices, the native fruit
         n.pockets = n.money = n.kabu = n.profile = true;
+    if (ward_bag) // the Wardrobe: the cursor's piece, storage, the residents' styles
+        n.pockets = n.chest = n.residents = true;
     return n;
 }
 
@@ -1306,6 +1308,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         break;
     }
     }
+    BuildWardrobe(s);
+    Emit(host, o_ward);
     Out drive;
     DrivePhone(s, drive);
     Emit(host, drive);
@@ -1395,6 +1399,10 @@ bool Publisher::Action(const char* action, int64_t a) {
     }
     if (n == "ui_open" && talk.Shown())
         talk.Dismiss(); // so does a tab
+    if (n == "ui_open" && ward_shown) {
+        ward_dismissed = true; // the Wardrobe's Island button: Home until the pockets close
+        ward_shown = false;
+    }
     if (n == "ui_open") {
         const bool snap = v >= 21 && v <= 26; // 21 + page: from a sub page's tab row, no slide
         if (snap)

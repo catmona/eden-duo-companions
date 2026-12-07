@@ -354,6 +354,11 @@ private:
     bool shop_in = false;        ///< the player is inside Nook's Cranny (WhatToRead reads its values)
     static bool ShopInside(const live::LiveSnapshot& s);
     void BuildShopMoment(const live::LiveSnapshot& s);
+    // the Wardrobe page (acnh_publish_wardrobe.cpp): up while the pocket cursor rests on clothing
+    Out o_ward;
+    bool ward_dismissed = false; ///< the Island button closed it until the pockets close
+    bool ward_bag = false, ward_shown = false;
+    void BuildWardrobe(const live::LiveSnapshot& s);
 
     int coll_tab = 14, coll_open = 0; ///< the Collection: last tab (14 art, 15 flowers), open or not
     // the flowers page of the Collection (acnh_publish_flowers.cpp, its values and motion in acnh_flowers.h)

@@ -1,0 +1,228 @@
+// SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// ACNH companion publishing: the Wardrobe page (v5, mock context/mocks/pilot3/wardrobe.png). It opens
+// while the game's pocket menu cursor rests on a piece of clothing and shows that piece: its colours
+// in storage, the residents who wear its style, and (a gap: not read) the outfit the player wears.
+//
+// Every value comes from the game: the item's name, price and styles (ItemParam), its outfit group
+// and the colours' names (String/Outfit/GroupColor), storage (ItemChest), the residents and the
+// styles they wear (NmlNpcParam). The layout numbers are the mock's (wardrobe.py).
+
+#include "acnh_publish.h"
+#include "acnh_publish_detail.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "acnh_catalog.h"
+#include "acnh_lang.h"
+
+namespace acnh {
+
+using namespace pub;
+
+namespace {
+// the style words as the item and villager tables name them (ItemNpcAiEquipTaste / ColStyle)
+constexpr const char* StyleWord[] = {"", "Simple", "Gorgeous", "Cool", "Cute", "Active", "Elegant"};
+constexpr int X = 394, E = 1198; // the piece card's text column (mock wardrobe.py)
+constexpr int MaxCols = 8, MaxBig = 4, MaxSmall = 10;
+} // namespace
+
+void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
+    Catalog* cat = services.catalog;
+    ward_bag = s.bag_open;
+    if (!s.bag_open)
+        ward_dismissed = false; // closing the pockets lets the next one open the page again
+    uint16_t id = 0xFFFE;
+    if (s.bag_open && s.bag_cursor >= 0 && s.bag_cursor < static_cast<int>(s.pockets.size()))
+        id = s.pockets[static_cast<size_t>(s.bag_cursor)].id;
+    Catalog::Outfit of;
+    const bool cloth = cat && lang >= 0 && id != 0xFFFE && cat->OutfitOf(static_cast<Lang>(lang), id, of);
+    const bool on = cloth && !ward_dismissed;
+    ward_shown = on;
+    o_ward.I("ward.on", on ? 1 : 0);
+    if (!cloth)
+        return; // the last piece's values stay under the fading page
+    const Lang lg = static_cast<Lang>(lang);
+
+    // residents (the catalog join decides an empty slot, as the Map does)
+    struct Res {
+        std::string label, name;
+        int st[2] = {0, 0};
+    };
+    std::vector<Res> res;
+    uint64_t rkey = 0;
+    if (const Bcsv* race = cat->Table("NmlNpcRaceParam"))
+        for (const auto& r : s.residents) {
+            if (!r.present || r.species >= race->Rows())
+                continue;
+            char label[24];
+            std::snprintf(label, sizeof label, "%s%02d",
+                          race->Str(r.species, Bcsv::Key("Label", "string8")).c_str(), r.variant);
+            const auto* v = cat->FindVillager(label);
+            if (!v)
+                continue;
+            Res e{label, cat->VillagerName(lg, label), {v->style1, v->style2}};
+            if (e.st[1] == e.st[0])
+                e.st[1] = 0;
+            rkey = MixBytes(rkey, label, std::strlen(label));
+            res.push_back(std::move(e));
+        }
+    uint64_t key = Mix(Mix(id, static_cast<uint64_t>(lang)), s.chest_hash);
+    key = Mix(Mix(key, rkey), static_cast<uint64_t>(s.chest.size()));
+    if (key == o_ward.key)
+        return;
+    o_ward.key = key;
+    const auto W = [this](const std::string& t, int scale) { return widths.Measure(t) * scale / 10; };
+
+    // storage: every clothing item and this group's colours
+    std::unordered_map<uint16_t, int> held;
+    int total = 0;
+    Catalog::Outfit tmp;
+    std::unordered_map<uint16_t, bool> is_cloth;
+    for (const auto& it : s.chest) {
+        if (it.Empty())
+            continue;
+        auto f = is_cloth.find(it.id);
+        if (f == is_cloth.end())
+            f = is_cloth.emplace(it.id, cat->OutfitOf(lg, it.id, tmp)).first;
+        if (f->second) {
+            ++total;
+            ++held[it.id];
+        }
+    }
+    o_ward.T("txt.ward.sub", std::to_string(total) + (total == 1 ? " piece of clothing in storage" : " clothes in storage"));
+
+    // the piece
+    const Catalog::Item* item = cat->FindItem(id);
+    o_ward.T("ward.pic", "module:acnh/icon/itemart/" + std::to_string(id) + "?s=252");
+    o_ward.T("txt.ward.name", cat->ItemName(lg, id));
+    std::string kind;
+    if (item && item->label.size() > 0) {
+        // the ItemKind label the item's row names (Kind_Tops, Kind_OnePiece, ...), as the game's wardrobe tabs group them
+        if (const Bcsv* ik = cat->Table("ItemKind"))
+            for (size_t r = 0; r < ik->Rows(); ++r) {
+                const std::string l = ik->Str(r, Bcsv::Key("Label", "string32"));
+                if (Crc32(l) == item->kind) {
+                    kind = l.starts_with("Kind_") ? l.substr(5) : l;
+                    break;
+                }
+            }
+    }
+    if (kind == "OnePiece")
+        kind = "Dress";
+    else if (kind == "Cap" || kind == "Helmet")
+        kind = "Headwear";
+    o_ward.T("txt.ward.kind", kind.empty() ? of.colour : kind + " \xC2\xB7 " + of.colour);
+    const int st1 = item ? item->style1 : 0, st2 = item && item->style2 != item->style1 ? item->style2 : 0;
+    std::string style = st1 ? std::string{StyleWord[st1]} : std::string{};
+    if (st2)
+        style += style.empty() ? StyleWord[st2] : std::string{" / "} + StyleWord[st2];
+    const int price = item && item->price > 0 ? item->price / 4 : -1;
+    std::string facts = style.empty() ? std::string{} : style + " style";
+    if (price >= 0)
+        facts += facts.empty() ? "sells for" : " \xC2\xB7 sells for";
+    o_ward.T("txt.ward.facts", facts);
+    o_ward.I("ward.bell.x", W(facts, 4) + 8);
+    o_ward.I("ward.price.on", price >= 0 ? 1 : 0);
+    o_ward.T("txt.ward.price", price >= 0 ? std::to_string(price) : std::string{});
+    o_ward.I("ward.price.x", W(facts, 4) + 8 + 30 + 6);
+
+    // the colours: column width = its label + an equal share of the spare room (at least 30)
+    const int n = std::min<int>(static_cast<int>(of.colours.size()), MaxCols);
+    int stored = 0, cur = 0;
+    std::vector<std::string> lab(static_cast<size_t>(n));
+    std::vector<int> lw(static_cast<size_t>(n));
+    int sum = 0;
+    for (int i = 0; i < n; ++i) {
+        const uint16_t c = of.colours[static_cast<size_t>(i)];
+        const int k = held.contains(c) ? held[c] : 0;
+        stored += k > 0;
+        if (c == id)
+            cur = i;
+        lab[i] = of.colour_names[static_cast<size_t>(i)] + (k >= 2 ? " x" + std::to_string(k) : std::string{});
+        lw[i] = std::max(W(lab[i], 4), 68);
+        sum += lw[i];
+    }
+    const int spare = n ? std::max(30, (E - X - sum) / n) : 0;
+    o_ward.I("ward.n", n);
+    o_ward.T("txt.ward.nof", std::to_string(stored) + " of " + std::to_string(n));
+    int x = X;
+    for (int i = 0; i < MaxCols; ++i) {
+        const std::string p = "ward.c" + std::to_string(i) + ".";
+        if (i >= n) {
+            o_ward.T("txt." + p + "name", "");
+            continue;
+        }
+        const uint16_t c = of.colours[static_cast<size_t>(i)];
+        const int sw = lw[i] + spare, cx = x + sw / 2;
+        const bool have = held.contains(c);
+        o_ward.I(p + "cx", cx);
+        o_ward.I(p + "dx", cx - 34);
+        o_ward.T(p + "disc", std::string{"module:acnh/ui/ward/"} + (have ? "disc" : "ring") + "?d=68&id=" + std::to_string(c));
+        o_ward.T("txt." + p + "name", lab[i]);
+        if (i == cur) {
+            o_ward.I("ward.cur.x", x + 4 - 6);
+            o_ward.T("ward.cur", "module:acnh/ui/ward/cur?w=" + std::to_string(sw - 8) + "&h=134");
+        }
+        x += sw;
+    }
+
+    // the residents: who wears the piece's style (big), the others (small)
+    std::vector<const Res*> big, small;
+    for (const auto& r : res) {
+        const bool wears = (st1 && (r.st[0] == st1 || r.st[1] == st1)) || (st2 && (r.st[0] == st2 || r.st[1] == st2));
+        (wears ? big : small).push_back(&r);
+    }
+    int fx = 104 - 58; // the first big face's left edge (centre 104, disc 116)
+    int nb = 0;
+    for (const Res* r : big) {
+        const int tx = fx + 116 + 16;
+        int wmax = W(r->name, 4);
+        for (const int st : r->st)
+            if (st)
+                wmax = std::max(wmax, W(StyleWord[st], 4));
+        if (nb >= MaxBig || tx + wmax > 760)
+            break;
+        const std::string p = "ward.w" + std::to_string(nb) + ".";
+        o_ward.I(p + "fx", fx);
+        o_ward.I(p + "tx", tx);
+        o_ward.T(p + "face", "module:acnh/icon/npc/" + r->label + "?s=104");
+        o_ward.T("txt." + p + "name", r->name);
+        for (int j = 0; j < 2; ++j) {
+            const int st = r->st[j];
+            o_ward.T("txt." + p + "s" + std::to_string(j), st ? StyleWord[st] : "");
+            o_ward.I(p + "m" + std::to_string(j), st && (st == st1 || st == st2) ? 1 : 0);
+        }
+        fx = tx + wmax + 40;
+        ++nb;
+    }
+    for (size_t j = static_cast<size_t>(nb); j < big.size(); ++j)
+        small.insert(small.begin(), big[j]); // no room: drawn small (still listed)
+    o_ward.I("ward.wn", nb);
+    o_ward.T("txt.ward.wear", nb ? "Wear its style" : "Nobody here wears its style");
+    const int sep = nb ? fx - 20 : 48;
+    o_ward.I("ward.sep", sep);
+    const int ns = std::min<int>(static_cast<int>(small.size()), MaxSmall);
+    o_ward.I("ward.sn", ns);
+    o_ward.T("txt.ward.others", ns ? (nb ? "The others wear" : "Your residents wear") : "");
+    const int share = ns ? (E - sep) / ns : 0;
+    for (int k = 0; k < ns; ++k) {
+        const Res* r = small[static_cast<size_t>(k)];
+        const std::string p = "ward.o" + std::to_string(k) + ".";
+        const int cx = sep + share * k + share / 2;
+        o_ward.I(p + "cx", cx);
+        o_ward.I(p + "dx", cx - 36);
+        o_ward.T(p + "face", "module:acnh/icon/npc/" + r->label + "?s=64");
+        o_ward.T("txt." + p + "name", r->name);
+        for (int j = 0; j < 2; ++j)
+            o_ward.T("txt." + p + "s" + std::to_string(j), r->st[j] ? StyleWord[r->st[j]] : "");
+    }
+}
+
+} // namespace acnh
