@@ -265,6 +265,79 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.T(p + "price", price(row.i));
         o_crit.T(p + "pic", pic(row.i, info, 120, 114));
     }
+    // the cpedia moment's rows (mocks/p3/cpedia.png): Here now and Later today the same, each line 2 "River ·
+    // 9 AM - 4 PM · Dec. - Mar." with the design's short place ("River (clifftop)") and a leaving one's last day as
+    // plain text ("leaves Dec. 31"), the shadow as its size word alone
+    //   crit.h.<r>.mline / .msh             the Here now rows' line and word (r < 4)
+    //   crit.l.<r>.* (r < 2), crit.l.n      Later today: on, name, price, bellx5, pic, mline, msh, sh.on, oval,
+    //                                        bar, now.x
+    const auto short_place = [&](const CritterInfo& info) {
+        std::string p = info.place[de];
+        for (const char* cut : {", on the ", ", auf der "}) {
+            const size_t at = p.find(cut);
+            if (at != std::string::npos)
+                p = p.substr(0, at) + " (" + p.substr(at + std::string{cut}.size()) + ")";
+        }
+        return p;
+    };
+    const auto mline = [&](const Row& row, const CritterInfo& info) {
+        std::string line = short_place(info) + sep + HoursText(row.hours, de) + sep;
+        if (row.leaving) {
+            const int last = cal::MonthDays(s.y, s.mo);
+            line += de ? "bis " + std::to_string(last) + ". " + mon(s.mo) : "leaves " + mon(s.mo) + " " + std::to_string(last);
+        } else {
+            line += months(row.i);
+        }
+        return line;
+    };
+    const auto mshadow = [&](const CritterInfo& info) {
+        const int sh = k == 0 ? -1 : info.shadow;
+        return sh >= 0 && sh < 8 ? std::string{(de ? ShDe : ShEn)[sh]} : std::string{};
+    };
+    for (int r = 0; r < 4; ++r) {
+        const std::string p = "crit.h." + std::to_string(r) + ".";
+        if (r >= nh) {
+            o_crit.T(p + "mline", "");
+            o_crit.T(p + "msh", "");
+            continue;
+        }
+        const CritterInfo info = FindCritterInfo(*cat, k, all[now[r].i].item);
+        o_crit.T(p + "mline", mline(now[r], info));
+        o_crit.T(p + "msh", mshadow(info));
+    }
+    const int nl = std::min<int>(static_cast<int>(later.size()), 2);
+    o_crit.I("crit.l.n", nl);
+    for (int r = 0; r < 2; ++r) {
+        const std::string p = "crit.l." + std::to_string(r) + ".";
+        if (r >= nl) {
+            for (const char* q : {"on", "sh.on", "bar.on"})
+                o_crit.I(p + q, 0);
+            continue;
+        }
+        const Row& row = later[r];
+        const CritterInfo info = FindCritterInfo(*cat, k, all[row.i].item);
+        o_crit.I(p + "on", 1);
+        o_crit.T(p + "name", name(row.i));
+        const std::string pr = price(row.i);
+        o_crit.T(p + "price", pr);
+        o_crit.I(p + "bellx5", Right - tw(pr, 5) - 12 - 30);
+        o_crit.T(p + "pic", pic(row.i, info, 150, 68));
+        o_crit.T(p + "mline", mline(row, info));
+        const std::string word = mshadow(info);
+        o_crit.T(p + "msh", word);
+        o_crit.I(p + "sh.on", word.empty() ? 0 : 1);
+        if (!word.empty()) {
+            const int sh = info.shadow;
+            o_crit.T(p + "oval", std::string{Key} + "ui/crit/oval?w=60&h=18&ew=" + std::to_string(Oval[sh][0]) +
+                                     "&eh=" + std::to_string(Oval[sh][1]));
+        }
+        o_crit.I(p + "bar.on", 1);
+        char mask[8];
+        std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(row.hours & 0xffffff));
+        o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24&every=2");
+        const double step = (BarW - 24) / 24.0;
+        o_crit.I(p + "now.x", BarX + 12 + static_cast<int>((s.h + s.mi / 60.0) * step) - 5);
+    }
     // the card of a tapped row (mocks/p3/critter-card.png): price, where, shadow, museum, hours and the
     // months it is out, all from the same row facts as the list
     const int c = crit_card;
