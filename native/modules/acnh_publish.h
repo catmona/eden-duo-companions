@@ -386,6 +386,11 @@ private:
     std::string m2_who;        ///< the speaker of the talk that is up (BuildCard), "" none
     int Moment2Of(const live::LiveSnapshot& s) const;
     void BuildMoments2(const live::LiveSnapshot& s);
+    // the v5 shops 2 moments (acnh_publish_shops2.cpp): Daisy Mae, C.J., Flick, Redd, the visitors, Label
+    Out o_s2;
+    bool s2_dismissed = false; ///< the Island button sent it away until the talk ends
+    bool s2_in = false;        ///< one of its screens is up (WhatToRead reads its values)
+    void BuildShops2(const live::LiveSnapshot& s);
     // the Wardrobe page (acnh_publish_wardrobe.cpp): up while the pocket cursor rests on clothing
     Out o_ward;
     bool ward_dismissed = false; ///< the Island button closed it until the pockets close

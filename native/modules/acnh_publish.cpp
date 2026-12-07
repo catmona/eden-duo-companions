@@ -288,6 +288,8 @@ live::Need Publisher::WhatToRead() const {
         n.pockets = n.money = true;
     if (m2_scr == 1 || m2_scr == 6)
         n.chest = true;
+    if (s2_in) // the shops 2 moments: pockets, wallet, Daisy Mae's price, donations, tickets in storage
+        n.pockets = n.money = n.kabu = n.today = n.museum = n.chest = true;
     if (ward_bag) // the Wardrobe: the cursor's piece, storage, the residents' styles
         n.pockets = n.chest = n.residents = true;
     return n;
@@ -1260,6 +1262,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_abd);
     BuildMoments2(s); // every tick: the home2set moments (a talk with Orville, Tom Nook, K.K., Gulliver)
     Emit(host, o_m2);
+    BuildShops2(s); // every tick: it opens while the player talks to one who sells
+    Emit(host, o_s2);
     if (warm) { // every page, so the waiting page's hidden copies request every page's pictures
         BuildMap(s);
         Emit(host, o_map);
@@ -1499,6 +1503,11 @@ bool Publisher::Action(const char* action, int64_t a) {
     if (n == "abd_close") { // the ABD moment's Island button: closed until the player leaves
         abd_dismissed = true;
         o_abd.key = ~uint64_t{0};
+        return Action("ui_open", 25);
+    }
+    if (n == "s2_close") { // the shops 2 Island button: closed until the talk ends
+        s2_dismissed = true;
+        o_s2.key = ~uint64_t{0};
         return Action("ui_open", 25);
     }
     if (n == "shop_close") { // the moment's Island button: closed until the player leaves the shop

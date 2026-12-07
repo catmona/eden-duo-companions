@@ -1,0 +1,544 @@
+// SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The v5 shops 2 moments (mocks/p3 nookshopping, daisy, cjflick, redd, visitor-shop, label): one page ("shops2", ui.pg 40)
+// whose words and numbers come from here. It opens while the player talks to the one who sells (the talk session's
+// partner): Daisy Mae (boc), C.J. (chy), Flick (bey), Jolly Redd (fox), Leif (slo), Kicks (skk), Saharah (cml) and
+// Label (hgc); its Island button (s2.close) sends it away until that talk ends. Nothing tells that the Nook Shopping
+// catalog is open, so that screen only shows through the diagnostics property.
+//   s2.on, s2.id               up, and which screen (1 Nook Shopping, 2 Daisy, 3 C.J., 4 Flick, 5 Redd, 6 Leif,
+//                              7 Kicks, 8 Saharah, 9 Label); s2.is.<id> 1 for the one shown (the title plates)
+//   s2.fact                    the line beside the title
+//   s2.look.*                  the looking-at card: on, icon, kind, name; the band (k0 done, k1 alert, k2 total; txt,
+//                              ic/icon its picture, tx the text's offset, fon/face/fx the face); the fact line as text
+//                              runs s2.f.<i>.{ink,sub,txt,x} and bells s2.fb.<j>.{on,x}
+//   s2.s1.<k>, s2.t.*          the first section's title (SEC1 order) and its 2 or 3 tiles: lab, val, sub, ic (0 none,
+//                              1 bell, 2 picture), pic, vx (the value's offset)
+//   s2.s2.<k>, s2.note         the second section's title (SEC2 order) and its note; then one of: s2.g.on with the six
+//                              list slots s2.g.<i>.* (as shop.b.*), s2.u.on with two tiles s2.u.<i>.*, or s2.m.on with
+//                              one line s2.m.txt (what the module cannot read, said)
+// What the game holds that is not read yet (each one shown absent, never made up): what the catalog, Redd's boat and
+// the visitors' stalls show and cost, Nook Shopping's orders today, Daisy Mae's price last week, Redd's real or fake,
+// Label's theme and what the player wears.
+#include "acnh_publish.h"
+#include "acnh_publish_detail.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+#include "acnh_bcsv.h"
+#include "acnh_catalog.h"
+#include "acnh_collection_data.h"
+#include "acnh_field.h"
+#include "acnh_lang.h"
+#include "acnh_shops.h"
+
+#if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
+#include <sys/system_properties.h>
+#endif
+
+namespace acnh {
+
+using namespace pub;
+
+namespace {
+
+constexpr const char* kDot = " \xC2\xB7 ";
+
+std::string Clock(int h) {
+    if (h == 12)
+        return "noon";
+    const int c = h % 12 ? h % 12 : 12;
+    return std::to_string(c) + (h < 12 || h == 24 ? " AM" : " PM");
+}
+
+// Diagnostics only: `adb shell setprop debug.acnh.shops2 <id>` shows that screen (shots without the visitor), "" ends it.
+int ForcedId() {
+#if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
+    char b[PROP_VALUE_MAX] = {};
+    if (__system_property_get("debug.acnh.shops2", b) > 0)
+        return std::clamp(std::atoi(b), 0, 9);
+#endif
+    return 0;
+}
+
+int IdOf(std::string_view who) {
+    if (who == "boc")
+        return 2;
+    if (who == "chy")
+        return 3;
+    if (who == "bey")
+        return 4;
+    if (who == "fox")
+        return 5;
+    if (who == "slo")
+        return 6;
+    if (who == "skk")
+        return 7;
+    if (who == "cml")
+        return 8;
+    if (who == "hgc")
+        return 9;
+    return 0;
+}
+
+const char* const kTitles[] = {"", "Nook Shopping", "Daisy Mae", "C.J.", "Flick", "Jolly Redd",
+                               "Leif", "Kicks", "Saharah", "Label"};
+// the section titles, in the order of patch_v5shops2.py SEC1 / SEC2
+const char* const kSec1[] = {"If you order it", "If you buy now", "Next Sunday", "If you sell your fish to C.J.",
+                             "If you sell your bugs to Flick", "If you buy it", "Tickets and hours"};
+const char* const kSec2[] = {"Orders today", "Selling them", "Sells best to C.J.", "Sells best to Flick",
+                             "On the boat today", "Leif sells today", "Kicks sells today", "Saharah sells today",
+                             "What you wear today"};
+constexpr int kNS1 = sizeof(kSec1) / sizeof(kSec1[0]);
+constexpr int kNS2 = sizeof(kSec2) / sizeof(kSec2[0]);
+
+const char* const kWday[] = {"Sun.", "Mon.", "Tue.", "Wed.", "Thu.", "Fri.", "Sat."};
+std::string DayWord(int64_t day) { // "Sun. Dec. 13"
+    const Ymd d = CivilFromDays(day);
+    const int wd = static_cast<int>(((day % 7) + 11) % 7); // 1970-01-01 was a Thursday
+    std::string m = MonthShort[d.m - 1];
+    return std::string{kWday[wd]} + " " + m + (m == "May" ? " " : ". ") + std::to_string(d.d);
+}
+int Wday(int64_t day) {
+    return static_cast<int>(((day % 7) + 11) % 7);
+}
+
+struct Tile {
+    std::string lab, val, sub;
+    int ic = 1; ///< 0 none, 1 bell, 2 picture
+    std::string pic;
+};
+struct Seg {
+    int kind = 0; ///< 0 text, 1 bell, 2 gap
+    std::string t;
+    bool sub = false;
+};
+
+} // namespace
+
+void Publisher::BuildShops2(const live::LiveSnapshot& s) {
+    const int forced = ForcedId();
+    const bool talking = talk.phase == TalkSession::Phase::Talk;
+    const int id = forced ? forced : talking ? IdOf(talk.who) : 0;
+    if (id == 0)
+        s2_dismissed = false; // the talk is over: the next one opens it again
+    s2_in = id != 0;
+    Catalog* cat = services.catalog;
+    o_s2.Clear();
+    const bool on = id != 0 && !s2_dismissed && cat && lang >= 0;
+    o_s2.I("s2.on", on ? 1 : 0);
+    o_s2.I("s2.id", on ? id : 0);
+    for (int i = 1; i <= 9; ++i)
+        o_s2.I("s2.is." + std::to_string(i), on && id == i ? 1 : 0);
+    if (!on)
+        return;
+    const Lang l = static_cast<Lang>(lang);
+    const bool wallet_ok = s.wallet >= 0;
+    const int64_t wallet = s.wallet;
+    const int slots = std::clamp(s.pocket_slots, 0, static_cast<int>(s.pockets.size()));
+    const auto icon = [](uint16_t it, int px) {
+        return std::string{Key} + "icon/item/" + std::to_string(it) + "?s=" + std::to_string(px) + "&trim=1";
+    };
+    const auto name_of = [&](uint16_t it, uint32_t free) {
+        return GameCase(s, "LayoutMsg/MainScreen", "0101", cat->PocketItemName(l, it, free, false));
+    };
+    const auto find_label = [&](std::string_view lab) -> uint16_t {
+        for (const auto& it : cat->Items())
+            if (it.label == lab)
+                return it.id;
+        return 0;
+    };
+    const auto count_in = [&](uint16_t it, bool chest) {
+        int n = 0;
+        if (!it)
+            return 0;
+        if (!chest) {
+            for (int i = 0; i < slots; ++i)
+                if (!s.pockets[i].Empty() && s.pockets[i].id == it)
+                    n += StackCount(*cat, s.pockets[i]);
+        } else {
+            for (const auto& c : s.chest)
+                if (!c.Empty() && c.id == it)
+                    n += StackCount(*cat, c);
+        }
+        return n;
+    };
+    const int64_t today = s.clock_ok ? GameDay(s) : 0;
+    const auto hours = [&](int shop) -> std::string {
+        if (!s.clock_ok)
+            return "";
+        const auto at = shops::At(shops::HoursOf(shop, shops::kOrdinance), s.h, s.mi);
+        return at.open ? "until " + Clock(at.hour) : "closed, opens " + Clock(at.hour);
+    };
+
+    std::string fact, kind, name, look_icon, band_txt, band_icon, band_face;
+    int band = -1; // 0 done, 1 alert, 2 total
+    std::vector<Seg> segs;
+    int s1 = 0, s2 = 0;
+    std::vector<Tile> t1;
+    std::string note, msg;
+    std::vector<Tile> u;
+    struct Slot {
+        uint16_t id;
+        uint32_t free;
+        int count;
+        int64_t each;
+    };
+    std::vector<Slot> grid;
+    bool grid_on = false;
+
+    const auto wallet_segs = [&] {
+        if (wallet_ok) {
+            segs.push_back({0, "In your wallet", true});
+            segs.push_back({1, "", false});
+            segs.push_back({0, Num(wallet), false});
+        }
+    };
+    const Tile wallet_tile{"In your wallet", wallet_ok ? Num(wallet) : "", "its price is not read", 1, ""};
+
+    switch (id) {
+    case 1: { // Nook Shopping
+        fact = "";
+        kind = "In the Nook Shopping catalog";
+        name = "The catalog's item is not read";
+        wallet_segs();
+        s1 = 0;
+        t1.push_back(wallet_tile);
+        if (s.clock_ok)
+            t1.push_back({"Arrives", DayWord(today + 1), "in your mailbox", 0, ""});
+        s2 = 0;
+        if (s.clock_ok) {
+            const int left = 24 * 60 - shops::DayMinute(s.h, s.mi);
+            note = "new orders at 5 AM, in " + (left >= 60 ? std::to_string(left / 60) + " h " : std::string{}) +
+                   std::to_string(left % 60) + " min";
+        }
+        msg = "The orders sent today are not read yet";
+        break;
+    }
+    case 2: { // Daisy Mae
+        const int64_t price = s.kabu_sun > 0 && s.kabu_sun < 10000 ? s.kabu_sun : 0;
+        const bool here = s.clock_ok && Wday(today) == 0 && s.h >= 5 && s.h < 12;
+        const uint16_t kabu = 2632; // field::Turnips: a bunch of 10
+        look_icon = icon(kabu, 190);
+        kind = std::string{"Stalk market"} + kDot + "bunches of 10";
+        name = GameCase(s, "LayoutMsg/MainScreen", "0101", cat->ItemName(l, kabu, false));
+        if (name.empty())
+            name = "Turnips";
+        band_face = std::string{Key} + "icon/npc/boc";
+        int held = 0;
+        for (int i = 0; i < slots; ++i)
+            held += field::Turnips(s.pockets[i].id);
+        const int64_t n = price > 0 && wallet_ok ? wallet / (price * 10) * 10 : 0;
+        if (here) {
+            fact = "On the island till noon";
+            band = 2;
+            band_txt = price > 0 ? Num(price) + " a turnip today" : "Her price is not read";
+            if (price > 0) {
+                segs.push_back({1, "", false});
+                segs.push_back({0, Num(price * 10), false});
+                segs.push_back({0, "a bunch", true});
+                segs.push_back({2, "", false});
+            }
+            wallet_segs();
+            s1 = 1;
+            if (price > 0)
+                t1.push_back({"Most you can buy", Num(n), "costs " + Num(n * price), 2, icon(kabu, 44)});
+            t1.push_back({"Wallet after", price > 0 && wallet_ok ? Num(wallet - n * price) : "",
+                          wallet_ok ? "from " + Num(wallet) : "", 1, ""});
+        } else {
+            fact = "Sundays, 5 AM till noon";
+            band = 2;
+            band_txt = held > 0 ? Num(held) + " turnips in your pockets" : "None in your pockets";
+            if (price > 0) {
+                segs.push_back({0, "Her price this week", true});
+                segs.push_back({1, "", false});
+                segs.push_back({0, Num(price), false});
+                segs.push_back({0, "a turnip", true});
+            }
+            s1 = 2;
+            if (s.clock_ok) {
+                const int64_t nxt = today + (7 - Wday(today)) % 7 + (Wday(today) == 0 ? 7 : 0);
+                const int64_t d = nxt - today;
+                t1.push_back({"She comes back", DayWord(nxt), "in " + std::to_string(d) + (d == 1 ? " day" : " days"),
+                              0, ""});
+            }
+            if (price > 0)
+                t1.push_back({"You could buy", Num(n), "at this week's price", 2, icon(kabu, 44)});
+        }
+        s2 = 1;
+        u.push_back({"Nook's Cranny buys them", "Mon. to Sat.", "a new price at noon", 0, ""});
+        if (s.clock_ok) {
+            const int64_t sun = today - Wday(today) + 7; // the coming Sunday: this week's turnips spoil then
+            u.push_back({"They spoil", DayWord(here ? sun : sun + 7),
+                         here ? "5 AM, a week from Sunday" : "5 AM, a week after you buy", 0, ""});
+        }
+        break;
+    }
+    case 3:
+    case 4: { // C.J. (fish) and Flick (bugs): 1.5 times Nook's price, one kept for the museum while not donated
+        const int ck = id == 3 ? 1 : 0;
+        const char* who = id == 3 ? "C.J." : "Flick";
+        const char* what = id == 3 ? "fish" : "bugs";
+        fact = std::string{"Here today"} + kDot + "pays 1.5x for " + what;
+        const auto is_kind = [&](uint16_t it) {
+            for (const auto& c : cat->Critters(ck))
+                if (c.item == it)
+                    return true;
+            return false;
+        };
+        const auto donated = [&](uint16_t it) {
+            return std::find(s.donated.begin(), s.donated.end(), it) != s.donated.end();
+        };
+        std::vector<Slot> held;
+        for (int i = 0; i < slots; ++i) {
+            const live::Item& it = s.pockets[i];
+            if (it.Empty() || !is_kind(it.id))
+                continue;
+            const auto* ci = cat->FindItem(it.id);
+            const int64_t each = ci && ci->price > 0 ? ci->price / 4 : 0;
+            const int n = StackCount(*cat, it);
+            auto g = std::find_if(held.begin(), held.end(), [&](const Slot& x) { return x.id == it.id; });
+            if (g == held.end())
+                held.push_back({it.id, it.free, n, each});
+            else
+                g->count += n;
+        }
+        int64_t tot = 0, nk = 0;
+        int nf = 0;
+        for (auto& g : held) {
+            const int keep = s.donated_ok && !donated(g.id) ? 1 : 0;
+            const int k = std::max(0, g.count - keep);
+            tot += k * g.each * 3 / 2;
+            nk += k * g.each;
+            nf += k;
+            if (k > 0)
+                grid.push_back({g.id, g.free, k, g.each * 3 / 2});
+        }
+        // looking at: the cursor's catch, else the best one in the pockets
+        const Slot* lk = nullptr;
+        if (s.bag_cursor >= 0 && s.bag_cursor < slots && !s.pockets[s.bag_cursor].Empty())
+            for (const auto& g : held)
+                if (g.id == s.pockets[s.bag_cursor].id)
+                    lk = &g;
+        if (!lk && !held.empty())
+            lk = &*std::max_element(held.begin(), held.end(), [](const Slot& a, const Slot& b) {
+                return a.each * a.count < b.each * b.count;
+            });
+        if (lk) {
+            look_icon = icon(lk->id, 190);
+            kind = std::string{id == 3 ? "Fish" : "Bug"} + kDot + "in your pockets";
+            name = name_of(lk->id, lk->free);
+            if (s.donated_ok) {
+                band = donated(lk->id) ? 0 : 1;
+                band_txt = band ? "Keep one for the museum - not donated yet" : "Donated to the museum";
+                band_icon = std::string{Key} + "ui/icon/pocket?s=34&c=" + (band ? "a5471eff" : "2f6b45ff");
+            }
+            segs.push_back({0, std::string{who} + " pays", true});
+            segs.push_back({1, "", false});
+            segs.push_back({0, Num(lk->each * 3 / 2), false});
+            segs.push_back({2, "", false});
+            segs.push_back({0, "Nook's pays", true});
+            segs.push_back({1, "", false});
+            segs.push_back({0, Num(lk->each), false});
+        } else {
+            kind = std::string{"In your pockets"};
+            name = std::string{"No "} + what + " in your pockets";
+            wallet_segs();
+        }
+        s1 = id == 3 ? 3 : 4;
+        t1.push_back({std::string{who} + " pays", slots ? Num(tot) : "",
+                      "for " + std::to_string(nf) + (id == 3 ? " fish" : nf == 1 ? " bug" : " bugs"), 1, ""});
+        t1.push_back({"Nook's would pay", slots ? Num(nk) : "", slots ? Num(tot - nk) + " less" : "", 1, ""});
+        s2 = id == 3 ? 2 : 3;
+        note = "all of each, together";
+        std::stable_sort(grid.begin(), grid.end(),
+                         [](const Slot& a, const Slot& b) { return a.each * a.count > b.each * b.count; });
+        grid_on = !grid.empty();
+        if (!grid_on)
+            msg = std::string{"No "} + what + " to sell in your pockets";
+        break;
+    }
+    case 5: { // Jolly Redd
+        fact = std::string{"On the beach today"} + kDot + hours(7);
+        kind = std::string{"Art"} + kDot + "on Redd's boat";
+        name = "His works are not read";
+        wallet_segs();
+        s1 = 5;
+        t1.push_back(wallet_tile);
+        if (s.donated_ok) {
+            int done = 0;
+            for (const auto& w : coll::Artworks)
+                done += std::find(s.donated.begin(), s.donated.end(), w.id) != s.donated.end();
+            t1.push_back({"Donated to the museum",
+                          std::to_string(done) + " of " + std::to_string(coll::Artworks.size()), "works of art", 0,
+                          ""});
+        }
+        s2 = 4;
+        note = "real or fake: not read";
+        msg = "The works on his boat are not read yet";
+        break;
+    }
+    case 6:
+    case 7:
+    case 8: { // the visitors' stalls: their stock is not read
+        const int shop = id == 6 ? 5 : id == 7 ? 2 : 3;
+        fact = std::string{"On the plaza today"} + kDot + hours(shop);
+        kind = id == 6 ? "Plants" : id == 7 ? "Shoes and bags" : "Rugs and wallpaper";
+        kind += std::string{kDot} + kTitles[id] + "'s stall";
+        name = "The stall's stock is not read";
+        wallet_segs();
+        s1 = 5;
+        t1.push_back(wallet_tile);
+        if (id == 8) {
+            const uint16_t tk = find_label("RollanTicket");
+            if (tk) {
+                const int p = count_in(tk, false), c = count_in(tk, true);
+                t1.push_back({"Saharah Tickets", std::to_string(p + c),
+                              std::to_string(p) + " in your pockets, " + std::to_string(c) + " in storage", 2,
+                              icon(tk, 44)});
+            }
+        }
+        s2 = id - 1; // 5 Leif, 6 Kicks, 7 Saharah
+        msg = std::string{"What "} + kTitles[id] + " sells today is not read yet";
+        break;
+    }
+    case 9: { // Label
+        fact = "Able Sisters " + hours(1);
+        const uint16_t tk = find_label("TailorTicket");
+        const int p = count_in(tk, false), c = count_in(tk, true);
+        kind = std::string{"Ticket"} + kDot + "from Label";
+        if (tk) {
+            look_icon = icon(tk, 190);
+            name = name_of(tk, 0);
+            segs.push_back({0, "You have " + std::to_string(p + c) + ":", true});
+            segs.push_back({0, std::to_string(p) + " in your pockets, " + std::to_string(c) + " in storage", false});
+        } else {
+            name = "Label's ticket is not read";
+        }
+        band = 0;
+        band_txt = "Trade it at the Able Sisters";
+        band_face = std::string{Key} + "icon/npc/hgc";
+        s1 = 6;
+        if (tk)
+            t1.push_back({"Tickets", std::to_string(p + c), "in pockets and storage", 2, icon(tk, 44)});
+        t1.push_back({"Able Sisters", s.clock_ok ? hours(1) : "", "her theme today is not read", 0, ""});
+        s2 = 8;
+        msg = "Her theme and what you wear are not read yet";
+        break;
+    }
+    default:
+        break;
+    }
+    if (!fact.empty())
+        fact[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(fact[0])));
+
+    o_s2.T("s2.fact", fact);
+    // looking at
+    o_s2.I("s2.look.on", look_icon.empty() ? 0 : 1);
+    o_s2.T("s2.look.icon", look_icon);
+    o_s2.T("s2.look.kind", kind);
+    o_s2.T("s2.look.name", name);
+    for (int k = 0; k < 3; ++k)
+        o_s2.I("s2.band.k" + std::to_string(k), band == k ? 1 : 0);
+    o_s2.T("s2.band.txt", band >= 0 ? band_txt : "");
+    o_s2.I("s2.band.ic", band >= 0 && !band_icon.empty() ? 1 : 0);
+    o_s2.T("s2.band.icon", band_icon);
+    const int tx0 = band_icon.empty() ? 18 : 18 + 56; // the text's x in the band (mock band(): x + P, or x + P + 56)
+    o_s2.I("s2.band.tx", tx0 - 18);
+    o_s2.I("s2.band.fon", band >= 0 && !band_face.empty() ? 1 : 0);
+    o_s2.T("s2.band.face", band_face);
+    // the face (46) 16 px after the text: centre e + 42, so its rect starts e + 19
+    o_s2.I("s2.band.fx", tx0 + static_cast<int64_t>(widths.Measure(band_txt)) * 4 / 10 + 19);
+    // the fact line: text runs at 34 (text_scale 6) and 34 px bells, the mock's fline() advances
+    int64_t x = 0;
+    int nt = 0, nb = 0;
+    for (const auto& g : segs) {
+        if (g.kind == 2) {
+            x += 36;
+        } else if (g.kind == 1) {
+            if (nb < 3) {
+                const std::string p = "s2.fb." + std::to_string(nb++) + ".";
+                o_s2.I(p + "on", 1);
+                o_s2.I(p + "x", x);
+            }
+            x += 30 + 8;
+        } else if (nt < 6) {
+            const std::string p = "s2.f." + std::to_string(nt++) + ".";
+            o_s2.I(p + "ink", g.sub ? 0 : 1);
+            o_s2.I(p + "sub", g.sub ? 1 : 0);
+            o_s2.T(p + "txt", g.t);
+            o_s2.I(p + "x", x);
+            x += static_cast<int64_t>(widths.Measure(g.t)) * 6 / 10 + 10;
+        }
+    }
+    for (; nt < 6; ++nt) {
+        const std::string p = "s2.f." + std::to_string(nt) + ".";
+        o_s2.I(p + "ink", 0);
+        o_s2.I(p + "sub", 0);
+        o_s2.T(p + "txt", "");
+        o_s2.I(p + "x", 0);
+    }
+    for (; nb < 3; ++nb) {
+        const std::string p = "s2.fb." + std::to_string(nb) + ".";
+        o_s2.I(p + "on", 0);
+        o_s2.I(p + "x", 0);
+    }
+
+    // the sections
+    for (int k = 0; k < kNS1; ++k)
+        o_s2.I("s2.s1." + std::to_string(k), k == s1 ? 1 : 0);
+    for (int k = 0; k < kNS2; ++k)
+        o_s2.I("s2.s2." + std::to_string(k), k == s2 ? 1 : 0);
+    const auto tiles = [&](const std::string& pre, const std::vector<Tile>& ts, int n) {
+        for (int i = 0; i < n; ++i) {
+            const std::string p = pre + std::to_string(i) + ".";
+            const Tile t = i < static_cast<int>(ts.size()) ? ts[static_cast<size_t>(i)] : Tile{"", "", "", 0, ""};
+            o_s2.T(p + "lab", t.lab);
+            o_s2.T(p + "val", t.val);
+            o_s2.T(p + "sub", t.sub);
+            o_s2.I(p + "bell", t.ic == 1 ? 1 : 0);
+            o_s2.I(p + "pic", t.ic == 2 ? 1 : 0);
+            o_s2.T(p + "src", t.pic);
+            o_s2.I(p + "vx", t.ic ? 56 : 0);
+        }
+    };
+    o_s2.I("s2.t.n2", t1.size() <= 2 ? 1 : 0);
+    o_s2.I("s2.t.n3", t1.size() == 3 ? 1 : 0);
+    // per layout (s2.t2.* / s2.t3.*): a tile's bell or picture needs one point, so the other layout's stay 0
+    tiles("s2.t2.", t1.size() <= 2 ? t1 : std::vector<Tile>{}, 2);
+    tiles("s2.t3.", t1.size() == 3 ? t1 : std::vector<Tile>{}, 3);
+    o_s2.T("s2.note", note);
+    o_s2.I("s2.u.on", u.empty() ? 0 : 1);
+    tiles("s2.u.", u, 2);
+    o_s2.I("s2.g.on", grid_on ? 1 : 0);
+    const int ng = grid_on ? std::min<int>(6, static_cast<int>(grid.size())) : 0;
+    for (int i = 0; i < 6; ++i) {
+        const std::string p = "s2.g." + std::to_string(i) + ".";
+        if (i >= ng) {
+            o_s2.I(p + "on", 0);
+            o_s2.T(p + "icon", "");
+            o_s2.T(p + "name", "");
+            o_s2.T(p + "count", "");
+            o_s2.T(p + "txt", "");
+            o_s2.I(p + "cx", 0);
+            continue;
+        }
+        const Slot& g = grid[static_cast<size_t>(i)];
+        const std::string nm = name_of(g.id, g.free);
+        o_s2.I(p + "on", 1);
+        o_s2.T(p + "icon", icon(g.id, 96));
+        o_s2.T(p + "name", nm);
+        o_s2.I(p + "cx", std::min<int64_t>(static_cast<int64_t>(widths.Measure(nm)) * 4 / 10 + 10, 230));
+        o_s2.T(p + "count", g.count > 1 ? "x" + std::to_string(g.count) : "");
+        o_s2.T(p + "txt", Num(g.each * g.count));
+    }
+    const bool m_on = !grid_on && u.empty() && !msg.empty();
+    o_s2.I("s2.m.on", m_on ? 1 : 0);
+    o_s2.T("s2.m.txt", m_on ? msg : "");
+}
+
+} // namespace acnh
