@@ -11,6 +11,7 @@
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
+#include "acnh_msbt.h"
 #include "acnh_romfs.h"
 #include "acnh_tex.h"
 
@@ -231,6 +232,8 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             auto L = [de](const char* en, const char* ger) { return std::string{de ? ger : en}; };
             int kind = 1;
             std::string name, kick;
+            tk_mode = 0; // the v5 talk page (tk.*): 1 a villager's card, 2 talking with someone not named
+            bool tk_res = false; // who lives here
             struct R {
                 int icon = 0, type = 0; ///< 1 one line, 2 two lines, 3 date + days, 4 owned, 5 pockets, 6 luck, 7 museum
                 std::string a, b, cap;
@@ -330,6 +333,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 Catalog* cat = services.catalog;
                 if (cat)
                     name = cat->VillagerName(static_cast<Lang>(std::max(lang, 0)), who);
+                tk_mode = name.empty() ? 2 : 1;
                 if (name.empty())
                     name = L("Chatting", "Im Gespräch");
                 // personality + species (save byte 2: NHSE VillagerPersonality order; the first
@@ -349,6 +353,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     char label[24];
                     std::snprintf(label, sizeof label, "%s%02d", l.c_str(), rs.variant);
                     if (who == label) {
+                        tk_res = true;
                         pers = rs.personality, rl = l;
                         break;
                     }
@@ -582,14 +587,94 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             for (int c = 0; c < 2; ++c)
                 label(num("tc.own", c), own_txt[c], (own >> c & 1) != 0 ? CardAccText[kind] : CardOff,
                       own_piece, own_x[c], own_y);
+            TalkPage(s, t, who, name, kick, tk_res, [&] {
+                std::vector<TalkRow> out;
+                for (const R& r : rows) {
+                    TalkRow e{r.icon};
+                    if (r.type == 3) {
+                        e.a = r.a, e.b = r.cap, e.warm = r.warm;
+                        if (!e.b.empty() && e.b[0] >= 'a' && e.b[0] <= 'z')
+                            e.b[0] = static_cast<char>(e.b[0] - 0x20);
+                    } else if (r.type == 4) { // the photo and the poster: collected or not, in words
+                        const bool ph = item[0] >= 0, po = item[1] >= 0, hp = (own & 1) != 0, hq = (own & 2) != 0;
+                        e.one = ph && po ? (hp && hq   ? L("Photo and poster collected", "Foto und Poster gesammelt")
+                                            : hp       ? L("Photo collected, no poster yet", "Foto gesammelt, noch kein Poster")
+                                            : hq       ? L("Poster collected, no photo yet", "Poster gesammelt, noch kein Foto")
+                                                       : L("No photo or poster yet", "Noch kein Foto oder Poster"))
+                                : ph     ? (hp ? L("Photo collected", "Foto gesammelt") : L("No photo yet", "Noch kein Foto"))
+                                         : (hq ? L("Poster collected", "Poster gesammelt") : L("No poster yet", "Noch kein Poster"));
+                    } else if (r.type == 1 || r.type == 2) {
+                        e.one = r.b.empty() ? r.a : r.a + " " + r.b;
+                    } else {
+                        continue;
+                    }
+                    out.push_back(std::move(e));
+                }
+                return out;
+            }());
         }
     }
+    o.I("tk.on", up && !who.empty() ? tk_mode : 0);
     lang = game_lang;
     CardAnim(o, up);
     for (const auto& [n, v] : tc_out.ints)
         o.I(n, v);
     for (const auto& [n, v] : tc_out.texts)
         o.T(n, v);
+}
+
+// The v5 talk page (context/mocks/p3/talk.png, h-talk/patch_v5talk.py; page "talk", ui.pg 22 while tk.on): the card
+// laid out over the page, plain texts and pictures, built with tc_out (published every tick from there).
+//   tk.sub  "A resident of <island>" / "Visiting <island>" / "Someone on <island>" (not named)
+//   tk.name, tk.kick, tk.face (the kicker's NPC face), tk.poster, tk.rib (the name plate, as wide as the name)
+//   tk.l1 .. tk.l4: 1 on the layout for that many rows; per row K: tk.rK.i (the disc with its glyph), tk.rK.one (a
+//   one-line value) or tk.rK.a over tk.rK.b (the birthday and the days to it; in tk.rK.bw instead when within 30 days)
+//   tk.card 1 on a villager's card; tk.chat 1 when not named: tk.cJ.face / tk.cJ.name, the island's residents (up to 6)
+void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string& who, const std::string& name,
+                         const std::string& kick, bool resident, const std::vector<TalkRow>& rows) {
+    const std::string pre = std::string{pub::Key} + "ui/", island = Utf16ToUtf8(s.island_name);
+    const bool de = lang == static_cast<int>(Lang::EUde);
+    const bool chat = tk_mode == 2;
+    t.T("tk.sub", island.empty() ? std::string{}
+                  : chat         ? (de ? "Jemand auf " : "Someone on ") + island
+                  : resident     ? (de ? "Wohnt auf " : "A resident of ") + island
+                                 : (de ? "Zu Besuch auf " : "Visiting ") + island);
+    t.T("tk.name", tk_mode == 1 ? name : std::string{});
+    t.T("tk.kick", tk_mode == 1 ? kick : std::string{});
+    t.T("tk.face", tk_mode == 1 ? std::string{pub::Key} + "icon/npc/" + who + "?s=58" : std::string{});
+    t.T("tk.poster", tk_mode == 1 ? pre + "tposter?k=1&w=482&h=536&who=" + who : std::string{});
+    const int plate = std::clamp((widths.Measure(name) * 7 + 9) / 10 + 120, 320, 490);
+    t.T("tk.rib", tk_mode == 1 ? pre + "tribbon?k=1&w=" + std::to_string(plate) : std::string{});
+    const int n = tk_mode == 1 ? static_cast<int>(std::min<size_t>(rows.size(), 4)) : 0;
+    for (int l = 1; l <= 4; ++l)
+        t.I("tk.l" + std::to_string(l), n == l ? 1 : 0);
+    for (int k = 0; k < 4; ++k) {
+        const std::string p = "tk.r" + std::to_string(k) + ".";
+        const TalkRow r = k < n ? rows[k] : TalkRow{};
+        t.T(p + "i", k < n ? pre + "tglyph?k=1&d=68&i=" + std::to_string(r.icon) : std::string{});
+        t.T(p + "one", r.one);
+        t.T(p + "a", r.a);
+        t.T(p + "b", r.warm ? std::string{} : r.b);
+        t.T(p + "bw", r.warm ? r.b : std::string{});
+    }
+    t.I("tk.chat", chat ? 1 : 0);
+    t.I("tk.card", tk_mode == 1 ? 1 : 0);
+    std::vector<std::string> res; // the island's residents' labels, save order
+    const Bcsv* race = services.catalog ? services.catalog->Table("NmlNpcRaceParam") : nullptr;
+    for (const auto& rs : s.residents) {
+        if (!chat || !rs.present || !race || rs.species >= race->Rows() || res.size() >= 6)
+            continue;
+        char label[24];
+        std::snprintf(label, sizeof label, "%s%02d", race->Str(rs.species, Bcsv::Key("Label", "string8")).c_str(), rs.variant);
+        res.emplace_back(label);
+    }
+    for (int j = 0; j < 6; ++j) {
+        const std::string p = "tk.c" + std::to_string(j) + ".";
+        const bool on = j < static_cast<int>(res.size());
+        t.T(p + "face", on ? std::string{pub::Key} + "icon/npc/" + res[j] + "?s=148" : std::string{});
+        t.T(p + "name", on ? services.catalog->VillagerName(static_cast<Lang>(std::max(lang, 0)), res[j]) : std::string{});
+        t.I(p + "on", on ? 1 : 0);
+    }
 }
 
 // The card's clock (see CardPieces): in starts when a card is wanted, out when it is not; the

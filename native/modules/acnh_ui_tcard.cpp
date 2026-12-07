@@ -18,6 +18,9 @@
 //                        6 menu picture &m on the disc
 //   ui/tfact?k&h&t=7     470 x 460, top left: the museum's five wings on one paper, per wing &p its
 //                        percentage (bar) and &u its picture (critter uid, from wing 3 on an item id)
+//   ui/tsheet?k&w&h      w x h+8: the v5 talk page's card (shade, rim, paper, stitched seam)
+//   ui/tart?k&w&h        w x h: the patterned art area alone
+//   ui/tglyph?k&i&d      d x d: a disc in the kind's colour with fact icon i
 //   k  kind: 1 resident (teal, dots, leaf), 2 shop and 3 service (amber, yellow banner), 4 visitor
 //      (blue, stripes, flag)
 //   i  fact icon: 1 cake, 2 shop, 3 clock, 4 map pin, 5 house, 6 speech, 9 hanger, 10 picture
@@ -599,6 +602,43 @@ bool Fact(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     Pin(art, out, W / 2.0 - 12, 0, 24 / 36.0, p.acc, true);
     return true;
 }
+
+// ---- the v5 talk page's pieces (context/mocks/pilot3/talk.png): the card laid out over the page's width
+
+/// The card's paper w x h (8 px of shade below it): rim, paper and the seam stitched 14 px inside.
+bool Sheet(Art& art, const ArtKey& key, const Pal& p, Image& out) {
+    const int w = std::clamp(key.Int("w", 1192), 200, 1240), h = std::clamp(key.Int("h", 727), 100, 1000);
+    out = Image(w, h + 8);
+    Plate(art, out, 0, 8, w, h + 8, 30, Th(Shade));
+    Plate(art, out, 0, 0, w, h, 30, Th(Edge));
+    Plate(art, out, 3, 3, w - 3, h - 3, 27, Th(Cream));
+    const Rgba seam = Th(draw::Mix(p.acc, Cream, 0.5f));
+    if (!gameicons::Stitch(gameicons::From(art), out, 14, 14, w - 14, h - 14, 20, 4, 18, 12, seam))
+        DashedRound(out, 14, 14, w - 14, h - 14, 20, 4, 18, 12, seam);
+    return true;
+}
+
+/// The board's patterned art area alone, w x h, corners of 20.
+bool ArtArea(Art& art, const ArtKey& key, int kind, const Pal& p, Image& out) {
+    const int w = std::clamp(key.Int("w", 530), 60, 1200), h = std::clamp(key.Int("h", 667), 60, 1000);
+    out = Image(w, h);
+    const Image tile = Pattern(art, kind);
+    RoundFill(out, 0, 0, w, h, 20, [&](int x, int y) {
+        return Th(tile.Empty() ? PatternAt(p, kind, x, y)
+                               : draw::Mix(p.pat, p.pat2, tile.At(x % tile.w, y % tile.h)[3] / 255.0f));
+    });
+    return true;
+}
+
+/// A disc d wide in the kind's colour with fact glyph i in cream (i 0: the disc alone).
+bool GlyphDisc(Art& art, const ArtKey& key, const Pal& p, Image& out) {
+    const int d = std::clamp(key.Int("d", 68), 24, 200);
+    out = Image(d, d);
+    Disc(art, out, 0, 0, d, Th(p.acc));
+    if (const int i = key.Int("i", 0); i > 0)
+        Glyph(art, out, i, d / 2.0, d / 2.0, d * 40 / 64.0, Cream);
+    return true;
+}
 } // namespace
 
 bool BuildTalkCard(Art& art, const ArtKey& key, const std::string& piece, Image& out) {
@@ -621,6 +661,12 @@ bool BuildTalkCard(Art& art, const ArtKey& key, const std::string& piece, Image&
         ok = key.Int("t", 1) == 7 ? Museum(art, key, p, out) : Fact(art, key, p, out);
     else if (piece == "tpin")
         out = Image(36, 40), Pin(art, out, 0, 0, 1, p.acc, true);
+    else if (piece == "tsheet")
+        ok = Sheet(art, key, p, out);
+    else if (piece == "tart")
+        ok = ArtArea(art, key, kind, p, out);
+    else if (piece == "tglyph")
+        ok = GlyphDisc(art, key, p, out);
     else
         return false;
 #if EDEN_ACNH_DIAGNOSTICS

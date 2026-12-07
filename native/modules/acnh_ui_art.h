@@ -142,7 +142,7 @@ bool BuildPocketsArt(const ArtKey& key, const std::string& piece, Image& out);
 Image FullShoulders(const Image& in, double n);
 /// ui/sheet/* (acnh_ui_sheets.cpp)
 bool BuildSheetArt(const ArtKey& key, const std::string& piece, Image& out);
-/// ui/tboard, tposter, tpin, tribbon, tfact (`piece`): the talk card's pictures (acnh_ui_tcard.cpp).
+/// ui/tboard, tposter, tpin, tribbon, tfact, tsheet, tart, tglyph (`piece`): the talk card's pictures (acnh_ui_tcard.cpp).
 bool BuildTalkCard(Art& art, const ArtKey& key, const std::string& piece, Image& out);
 #if EDEN_ACNH_DIAGNOSTICS
 /// One line per talk card picture built since the last call: piece, size, build ms, poster source.

@@ -772,7 +772,8 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
         return BuildMapMarker(face, key, out);
     }
     if (family == "ui" && p.size() == 2 &&
-        (p[1] == "tboard" || p[1] == "tposter" || p[1] == "tpin" || p[1] == "tribbon" || p[1] == "tfact"))
+        (p[1] == "tboard" || p[1] == "tposter" || p[1] == "tpin" || p[1] == "tribbon" || p[1] == "tfact" ||
+         p[1] == "tsheet" || p[1] == "tart" || p[1] == "tglyph"))
         return BuildTalkCard(*this, key, std::string{p[1]}, out);
     if (family == "ui" && p.size() == 3 && p[1] == "board")
         return BuildBoard(*this, key, std::string{p[2]}, out);

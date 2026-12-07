@@ -436,6 +436,14 @@ private:
     std::string card_who;  ///< whose card is up or built beforehand, "" none: what it draws from is read (WhatToRead)
     std::string tc_key;    ///< (who, day, language) tc_out was built for
     int tc_on = 0;         ///< tc.on: the card art is up (the clock's phase is not idle)
+    int tk_mode = 0;       ///< the v5 talk page for the card built: 1 a villager, 2 someone not named, 0 none (TalkPage)
+    struct TalkRow {       ///< one fact row of the v5 talk page
+        int icon = 0;
+        std::string one, a, b;
+        bool warm = false;
+    };
+    void TalkPage(const live::LiveSnapshot& s, Out& t, const std::string& who, const std::string& name,
+                  const std::string& kick, bool resident, const std::vector<TalkRow>& rows);
     /// The card's animation clock (BuildCard / CardAnim): the renderer has no overshoot and no
     /// per-widget delay, so each piece's progress is computed here and published every tick as
     /// tc.a.<piece> (tint index), tc.s.<piece> (scale x1000), tc.x / tc.y.<piece> (canvas px).
