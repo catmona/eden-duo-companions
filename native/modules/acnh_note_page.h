@@ -19,9 +19,12 @@ namespace acnh::note {
 
 class Page {
 public:
-    static constexpr int Rows = 10, RowH = 74, TextX = 486, LineMax = 700, TitleMaxPx = 640,
+    static constexpr int Rows = 10, RowH = 74, TextX = 486, LineMax = 590, TitleMaxPx = 640,
                          ListMax = 232;
-    static constexpr int PaperX = 374, PaperW = 844, KbH = 540;
+    static constexpr int PaperX = 374, PaperW = 844, KbH = 460;
+    /// v5 keyboard card (notebook.png): keys 104 x 88 on a 116 x 100 step, the card from 24, 620 to 1216, 1056
+    static constexpr int KeyX = 46, KeyY = 644, KeyW = 104, KeyPitch = 116, KeyRowH = 100, WideKey = 160;
+    static constexpr int ListRows = 4;                      ///< v5: notes shown in the list card
     static constexpr int Cols = 14, ColW = 54, ColX = 470; ///< the tap grid over the paper (row 0 = the title)
     static constexpr int Keys = 50;                        ///< most keys of one layout
 
@@ -48,7 +51,9 @@ private:
     int Visible() const { return kb_ ? 5 : Rows; }
     int Width(std::string_view utf8, int ts) const;
     std::pair<std::string, std::string> TwoLines(const std::string& t) const; ///< a title of the list, the second line cut with "…"
-    void Follow(const Notebook& b);          ///< scrolls so that the caret's line is on the screen
+    void Follow(const Notebook& b);
+    void Fresh(Notebook& b);                 ///< v5: the caret on an empty last line, the new note
+    std::vector<int> Listed(const Notebook& b) const; ///< v5: the open note's written lines but the one being written          ///< scrolls so that the caret's line is on the screen
     void Limit(const Notebook& b);
     void Board(bool up, int64_t ms);
     void Layout();
@@ -63,7 +68,7 @@ private:
     std::string untitled_, full_;
     int lang_ = 0;
 
-    int top_ = 0, scroll_dir_ = 0;
+    int top_ = 0, scroll_dir_ = 0, list_top_ = 0;
     bool ov_ = true;                         ///< v5: the To-dos overview lies over the notebook
     bool kb_ = false, latin_ = false, kata_ = false;
     int signs_ = 0, shift_ = 0;              ///< signs 0 letters, 1, 2; shift 0 off, 1 once, 2 held

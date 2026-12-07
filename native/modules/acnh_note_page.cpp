@@ -165,11 +165,12 @@ char32_t Page::Letter(int slot) const {
 }
 
 Page::At Page::Place(int slot) const {
+    // v5 (notebook.png): every key inside the keyboard card; row 2 starts after the wide shift key
     if (group_ == 2)
-        return {14 + 101 * (slot % 10), 562 + 74 * (slot / 10), 93};
-    const int wide = group_ == 1 ? 12 : 10, pitch = group_ == 1 ? 101 : 121, w = pitch - 8, row = slot / wide, i = slot % wide;
-    const int n = static_cast<int>(rows_[row].size()), x0 = row == 2 ? (group_ == 1 ? 166 : 196) : 14 + (wide - n) * pitch / 2;
-    return {x0 + pitch * i, 562 + 93 * row, w};
+        return {KeyX + KeyPitch * (slot % 10), KeyY + 78 * (slot / 10), KeyW};
+    const int wide = group_ == 1 ? 12 : 10, pitch = group_ == 1 ? 96 : KeyPitch, w = pitch - 12, row = slot / wide, i = slot % wide;
+    const int n = static_cast<int>(rows_[row].size()), x0 = row == 2 ? KeyX + WideKey + 14 : KeyX + (wide - n) * pitch / 2;
+    return {x0 + pitch * i, KeyY + KeyRowH * row, w};
 }
 
 double Page::BoardY(int64_t ms) const {
@@ -200,6 +201,24 @@ void Page::Follow(const Notebook& b) {
     else if (line >= top_ + Visible())
         top_ = line - Visible() + 1;
     Limit(b);
+}
+
+void Page::Fresh(Notebook& b) {
+    if (b.Open() < 0 && !(b.Count() > 0 ? b.OpenNote(0) : b.New()))
+        return;
+    const int last = b.LineCount(b.Open()) - 1;
+    b.SetCaret(last, 1 << 20);
+    if (last < 0 || !b.LineText(b.Open(), last).empty())
+        b.Key(Kind::Enter);
+}
+
+std::vector<int> Page::Listed(const Notebook& b) const {
+    std::vector<int> out;
+    const int open = b.Open(), at = ov_ ? -2 : b.GetCaret().line;
+    for (int line = 0; open >= 0 && line < b.LineCount(open); ++line)
+        if (line != at && !b.LineText(open, line).empty())
+            out.push_back(line);
+    return out;
 }
 
 void Page::AutoShift(const Notebook& b) { // a capital where a line or the title begins; Korean shift means other letters
@@ -255,6 +274,13 @@ bool Page::Do(Notebook& b, std::string_view n, int64_t v, int64_t ms) {
             b.OpenNote(v >= 0 && v < b.Count() ? static_cast<int>(v) : 0);
         else if (!ov && b.Ready() && v >= 0 && v < b.Count() && v != b.Open())
             b.OpenNote(static_cast<int>(v));
+        if (!ov && b.Ready()) { // v5: straight to a new note, the keyboard up
+            Fresh(b);
+            list_top_ = 0, popping_ = false, blink_ms_ = ms;
+            Board(true, ms);
+            signs_ = 0, Layout();
+            shift_ = 0, AutoShift(b);
+        }
         Moves(ms, 200);
         return true;
     }
@@ -304,6 +330,23 @@ bool Page::Do(Notebook& b, std::string_view n, int64_t v, int64_t ms) {
         } else {
             ask_note_ = v == 0 ? open : -1, ask_ms_ = ms;
         }
+        return true;
+    }
+    if (n == "note_wtick") { // v5 list card: row v of the list
+        const std::vector<int> l = Listed(b);
+        const int i = list_top_ + static_cast<int>(v);
+        if (v < 0 || i >= static_cast<int>(l.size()))
+            return false;
+        const int line = l[static_cast<size_t>(i)];
+        b.Cross(open, line);
+        cross_row_ = line, cross_note_ = open, cross_on_ = b.Crossed(open, line), cross_ms_ = ms;
+        Moves(ms, 420);
+        return true;
+    }
+    if (n == "note_wmore") { // v5 list card: the next four, then back to the top
+        const int count = static_cast<int>(Listed(b).size());
+        list_top_ = list_top_ + ListRows < count ? list_top_ + ListRows : 0;
+        Moves(ms, 120);
         return true;
     }
     if (n == "note_scroll") {
@@ -431,6 +474,22 @@ bool Page::Do(Notebook& b, std::string_view n, int64_t v, int64_t ms) {
         case 13:
             Type(b, U'.', ms);
             break;
+        case 16:
+            Type(b, U'?', ms);
+            break;
+        case 14:   // v5 Save: the note is kept as written, back to the To-dos
+        case 15: { // v5 Cancel: the line being written is wiped first
+            if (v == 15 && b.GetCaret().line >= 0) {
+                const int line = b.GetCaret().line;
+                b.SetCaret(line, 1 << 20);
+                for (int k = 0; k < 400 && !b.BeforeCaret().empty() && b.GetCaret().line == line; ++k)
+                    b.Key(Kind::Backspace);
+            }
+            b.Flush();
+            ov_ = true, kb_ = false, kb_ms_ = -10000, accent_slot_ = -1, popping_ = false;
+            Moves(ms, 200);
+            return true;
+        }
         default:
             return false;
         }
@@ -568,7 +627,7 @@ bool Page::Facts(Notebook& b, int64_t ms) {
         if (group_ < 2) {
             const int wide = group_ == 1 ? 12 : 10, n1 = static_cast<int>(rows_[1].size());
             I("note.r1n", n1);
-            I("note.r1x", Place(wide).x - 14);
+            I("note.r1x", Place(wide).x - KeyX);
         }
         for (int s = 0; s < (group_ == 2 ? Keys : group_ == 1 ? 33 : 27); ++s)
             T("note.q." + std::to_string(s), utf8(Letter(s)));
@@ -601,7 +660,7 @@ bool Page::Facts(Notebook& b, int64_t ms) {
         const int n = static_cast<int>(accents_.size());
         const At k = Place(accent_slot_);
         I("note.an", n);
-        I("note.ax", std::clamp(k.x + k.w / 2 - 42 * n, 14, 1226 - 84 * n));
+        I("note.ax", std::clamp(k.x + k.w / 2 - 42 * n, 24, 1216 - 84 * n));
         I("note.ay", k.y - 104 + 12 * (1 - Out3(since(accent_ms_, 120))));
         I("note.atx", k.x + k.w / 2);
         for (int i = 0; i < 8; ++i)
@@ -622,6 +681,24 @@ bool Page::Facts(Notebook& b, int64_t ms) {
                 ++k;
             }
         I("note.v.n", k);
+        // v5 writing view (notebook.png): the list card and the line being written
+        const std::vector<int> l = ov_ ? std::vector<int>{} : Listed(b);
+        const int total = static_cast<int>(l.size()), top = std::min(list_top_, std::max(0, total - 1));
+        const int shown = std::clamp(total - top, 0, ListRows);
+        I("note.w.n", shown);
+        for (int i = 0; i < ListRows; ++i) {
+            const bool has = i < shown;
+            const int line = has ? l[static_cast<size_t>(top + i)] : -1;
+            T("note.w." + std::to_string(i) + ".t", has ? b.LineText(b.Open(), line) : "");
+            I("note.w." + std::to_string(i) + ".x", has && b.Crossed(b.Open(), line));
+        }
+        const int rest = total - top - shown;
+        I("note.w.more", rest > 0 || top > 0);
+        T("note.w.moret", rest > 0 ? std::to_string(rest) + (rest == 1 ? " more note" : " more notes") : top > 0 ? "Back to the first notes" : "");
+        T("note.w.head", ov_ ? "" : std::to_string(total) + (total == 1 ? " note" : " notes"));
+        T("note.e.t", ov_ || at.line < 0 || open < 0 ? "" : b.LineText(open, at.line));
+        I("note.e.cx", Width(b.BeforeCaret(), 6));
+        I("note.e.c", caret && !ov_ && at.line >= 0);
         I("note.v.none", k == 0);
         T("note.v.title", b.Ready() && vn < b.Count() ? b.Title(vn) : "");
     }
