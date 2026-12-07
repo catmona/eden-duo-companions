@@ -720,8 +720,10 @@ bool Publisher::SeasonalRecipe(const live::LiveSnapshot& s, const Catalog::Recip
 
 void Publisher::Emit(const EdenDsmodHostApi& host, const Out& o) {
     if (host.publish_i64)
-        for (const auto& [n, v] : o.ints)
+        for (const auto& [n, v] : o.ints) {
             host.publish_i64(host.userdata, n.c_str(), v);
+            sl_watch.Note(n, v);
+        }
     if (host.publish_text)
         for (const auto& [n, v] : o.texts)
             host.publish_text(host.userdata, n.c_str(), v.c_str());
@@ -983,8 +985,26 @@ void Publisher::UpdateClaims(const live::LiveSnapshot& s) {
     claims = c;
 }
 
+// One "ACNH state" line when the page the module asks for, the game's scene / state names or the boot values changed
+// (acnh_statelog.h). It reads the last tick's published values: the line is a tick behind, never per tick.
+void Publisher::LogState(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
+    if (!host.log)
+        return;
+    statelog::Scene sc{s.stage_name, s.player_ok ? s.player.name : "", s.camera_ok ? s.camera.name : "",
+                       s.phone_ok ? s.phone.name : "", s.talk_label, ""};
+    static constexpr const char* names[] = {"Craft",  "MenuMoment", "ShopIn",   "NookStop", "Pockets",
+                                            "ShopTalk", "TalkMoment", "Cpedia", "Wardrobe", "TalkLive"};
+    for (unsigned i = 0; i < 10; ++i)
+        if (claims & (uint32_t{1} << i))
+            sc.claims += (sc.claims.empty() ? "" : "+") + std::string{names[i]};
+    std::string line;
+    if (sl_log.Step(sl_watch.in, sc, live::NowMs(), line))
+        host.log(host.userdata, EDEN_DSMOD_LOG_INFO, line.c_str());
+}
+
 void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& s,
                         int64_t sample_us) {
+    LogState(host, s);
     { // the workbench craft list (cFtrWorkbenchThinking + cTalkFtrAction held, or making): the DIY page, as the phone's DIY app
         const bool was = craft_pg;
         craft_pg = craft.Step(s.player_ok && s.camera_ok, s.player.name, s.camera.name, s.phone_open,

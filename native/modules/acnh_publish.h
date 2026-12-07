@@ -44,6 +44,7 @@
 #include "acnh_page_priority.h"
 #include "acnh_notebook.h"
 #include "acnh_sheet_gate.h"
+#include "acnh_statelog.h"
 #include "acnh_talk.h"
 #include "acnh_types.h"
 
@@ -585,6 +586,9 @@ private:
     bool tk_house = false;  ///< the v5 talk page is up for the house, not for a talk
     bool tk_live = false;   ///< the talk page is up for a talk or a villager's card (not the house): a moment (acnh_page_priority.h)
     uint32_t claims = 0;    ///< the pages that want the screen (page_priority::Bit), set once a tick by UpdateClaims
+    statelog::Watch sl_watch; ///< the published values the ui.pg chain reads (Emit feeds it)
+    statelog::Logger sl_log;  ///< "ACNH state" line on a change (acnh_statelog.h)
+    void LogState(const EdenDsmodHostApi& host, const live::LiveSnapshot& s);
     void UpdateClaims(const live::LiveSnapshot& s);
     std::string card_who;  ///< whose card is up or built beforehand, "" none: what it draws from is read (WhatToRead)
     std::string tc_key;    ///< (who, day, language) tc_out was built for
