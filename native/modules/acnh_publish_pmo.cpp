@@ -12,7 +12,8 @@
 //   pmo.band.none, txt.pmo.band                  the plain pill otherwise ("Not for the museum")
 //   txt.pmo.sell / held / stor   Nook's buys (each), how many in the pockets, how many in storage ("-" not read)
 //   pmo.<i>.icon / count / txt.pmo.<i>.n     the slots; pmo.cur.on / x / y the cursor ring
-//   pmo.m.n, pmo.m<j>.*          the three cheapest fish, bug or fruit groups (all of one item together)
+//   pmo.m.n, pmo.m<j>.*          the three cheapest fish, bug or fruit groups (all of one item together);
+//                                pmo.m<j>.two 1 when the name takes two lines
 // Every value is the game's: the pockets, the cursor, storage, the museum, the catalog name and price.
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
@@ -237,12 +238,20 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
             o_pmo.T(p + "icon", "");
             o_pmo.T("txt." + p + "name", "");
             o_pmo.T("txt." + p + "v", "");
+            o_pmo.I(p + "two", 0);
             continue;
         }
         const Group& g = groups[static_cast<size_t>(j)];
         o_pmo.I(p + "on", 1);
         o_pmo.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(g.id) + "?s=96&trim=1");
-        o_pmo.T("txt." + p + "name", ItemTitle(s, g.id, g.free, g.n > 1));
+        const std::string name = ItemTitle(s, g.id, g.free, g.n > 1);
+        o_pmo.T("txt." + p + "name", name);
+        // two: the name wraps to a second line at the row's size (the chip's 158 px holds about 10 letters at scale 4;
+        // no shrink-to-fit): the page moves the name up and the price down by 14 px
+        int letters = 0;
+        for (const char ch : name)
+            letters += (static_cast<unsigned char>(ch) & 0xC0) != 0x80 ? 1 : 0;
+        o_pmo.I(p + "two", letters > 10 ? 1 : 0);
         o_pmo.T("txt." + p + "v", Num(g.v));
     }
 }
