@@ -952,6 +952,35 @@ void Publisher::BuildClock(const live::LiveSnapshot& s) {
 }
 
 // ---- publish ---------------------------------------------------------------------------------
+// The pages that want the screen this tick (acnh_page_priority.h). Only moments are claims: the standing pages ask
+// Yields() and nothing yields to them. Wardrobe, shop talk and the house talk page are the last tick's (their builders
+// run later); everything else is read now.
+void Publisher::UpdateClaims(const live::LiveSnapshot& s) {
+    using page_priority::Bit;
+    using page_priority::Pg;
+    const int m2 = Moment2Of(s);
+    uint32_t c = 0;
+    if (craft_pg)
+        c |= Bit(Pg::Craft);
+    if (m2 >= 1 && m2 <= 4)
+        c |= Bit(Pg::MenuMoment);
+    if (shop_in)
+        c |= Bit(Pg::ShopIn);
+    if (s.bag_open && !pmo_dismissed && s.pocket_slots > 0)
+        c |= Bit(Pg::Pockets);
+    if (s2_in)
+        c |= Bit(Pg::ShopTalk);
+    if (m2 >= 5)
+        c |= Bit(Pg::TalkMoment);
+    if (CpediaKind(s) > 0)
+        c |= Bit(Pg::Cpedia);
+    if (ward_shown)
+        c |= Bit(Pg::Wardrobe);
+    if (tk_live)
+        c |= Bit(Pg::TalkLive);
+    claims = c;
+}
+
 void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& s,
                         int64_t sample_us) {
     { // the workbench craft list (cFtrWorkbenchThinking + cTalkFtrAction held, or making): the DIY page, as the phone's DIY app
@@ -1375,6 +1404,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     }
     BuildShopMoment(s); // every tick: it opens on its own inside the shop
     Emit(host, o_shop);
+    UpdateClaims(s); // which pages want the screen now: the pickers below ask acnh_page_priority.h
     BuildSold(s); // the sale sheet over the shop page
     Emit(host, o_sold);
     BuildTailor(s); // Able Sisters

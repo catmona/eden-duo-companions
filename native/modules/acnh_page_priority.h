@@ -1,0 +1,89 @@
+// SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+// One order for every page the module raises over the player's own tab (v5 fix7).
+//
+// Rule (owner, Dec 7): a moment the player opened right now (a game menu, a piece of furniture, a phone app, a talk, a
+// shop) outranks a standing page (the own house, the hotel, Able Sisters, Resident Services, a villager's house, the
+// pockets resting); a forced/diagnostic page (the debug.acnh.* properties) outranks all and never yields.
+//
+// Two bugs of the same kind came from this being implied by the manifest's ui.pg chain plus ad-hoc checks (fix6: the
+// own-house page hid the workbench craft list, the pockets page hid Customize). Each builder now says which Pg it is
+// and asks Yields(self, claims) against the pages that want the screen this tick; the manifest's ui.pg chain is
+// untouched (a page that yields publishes its .on as 0, so the chain never has two to choose from).
+//
+//   rank  Pg           the page                                         who yields to it (code)
+//   ----  -----------  -----------------------------------------------  ---------------------------------------
+//    0    Craft        workbench craft list (DIY page, ui.page 4)       every other (acnh_publish.cpp craft_pg)
+//    1    MenuMoment   storage / cooking / customize (m2 1, 2, 3)       pockets, own house, tailor, talk-at-home
+//    2    ShopIn       Nook's Cranny shop page (shop.on)                pockets
+//    3    Pockets      pockets moment (pmo.on, bag_open)                own house, tailor, talk-at-home
+//    4    ShopTalk     Daisy, C.J., Flick, Redd, Label ... (s2.on)      own house, tailor
+//    5    TalkMoment   Airport, Resident Services, K.K., Gulliver (m2)  own house, tailor
+//    6    Cpedia       phone Critterpedia app (cpedia.on)               own house, tailor, talk-at-home
+//    7    Wardrobe     wardrobe furniture / clothes cursor (ward.on)    own house, tailor
+//    8    TalkLive     a talk or a villager's card (tk.on, up)          own house, tailor
+//    -- moments above, standing pages below --
+//    9    Tailor       Able Sisters (tailor.on)                         every above
+//   10    TalkHouse    a villager's house, "At home on" (tk.on)         every above
+//   11    OwnHouse     own house, hotel (pg2.on)                        every above
+//   12    Abd          Resident Services stage (abd.on)                 every above
+//
+// Not in the table (manifest only, acnh_publish.cpp / h/patch_v5map.py): v5.mappg (the museum page the player opened
+// on the companion, the mystery island, the new-day and event pages) stays above everything, as the player picked it
+// there. The title page (scene.title) and the Turnip page (the player's own tabs) are the manifest's own.
+// Within one rank class two pages do not coexist, so ties never matter.
+
+#include <cstdint>
+
+namespace acnh::page_priority {
+
+enum class Pg : uint8_t {
+    Craft,
+    MenuMoment,
+    ShopIn,
+    Pockets,
+    ShopTalk,
+    TalkMoment,
+    Cpedia,
+    Wardrobe,
+    TalkLive,
+    // standing pages from here
+    Tailor,
+    TalkHouse,
+    OwnHouse,
+    Abd,
+    Count,
+};
+
+/// The bit of a page in a claims mask (pages that want the screen this tick, before they yield).
+constexpr uint32_t Bit(Pg p) {
+    return uint32_t{1} << static_cast<unsigned>(p);
+}
+
+/// Rank order is the enum order: a lower value outranks a higher one.
+constexpr bool Outranks(Pg a, Pg b) {
+    return static_cast<uint8_t>(a) < static_cast<uint8_t>(b);
+}
+
+constexpr bool IsStanding(Pg p) {
+    return static_cast<uint8_t>(p) >= static_cast<uint8_t>(Pg::Tailor);
+}
+
+/// True when some page in `claims` outranks `self` (self must then publish "off").
+constexpr bool Yields(Pg self, uint32_t claims) {
+    const uint32_t higher = Bit(self) - 1; // every page ranked above self
+    return (claims & higher) != 0;
+}
+
+/// The page that shows for a claims mask, or Count when empty.
+constexpr Pg Winner(uint32_t claims) {
+    for (unsigned i = 0; i < static_cast<unsigned>(Pg::Count); ++i)
+        if (claims & (uint32_t{1} << i))
+            return static_cast<Pg>(i);
+    return Pg::Count;
+}
+
+} // namespace acnh::page_priority

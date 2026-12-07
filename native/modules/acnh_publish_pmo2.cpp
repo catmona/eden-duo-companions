@@ -232,7 +232,9 @@ void Publisher::BuildTailor(const live::LiveSnapshot& s) {
         tailor_dismissed = false; // a new visit opens it again
     tailor_in = inside;
     Catalog* cat = services.catalog;
-    const bool on = inside && !tailor_dismissed && !s.bag_open && cat && lang >= 0;
+    // a standing page: a moment opened in the shop (pockets, a talk, the phone) outranks it (acnh_page_priority.h)
+    const bool on = inside && !tailor_dismissed && cat && lang >= 0 &&
+                    (ForcedTailor() || !page_priority::Yields(page_priority::Pg::Tailor, claims));
     o_tailor.Clear();
     o_tailor.I("tailor.on", on ? 1 : 0);
     if (!inside || !cat || lang < 0)

@@ -67,7 +67,9 @@ int Publisher::Pg2Of(const live::LiveSnapshot& s) const {
 }
 
 void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
-    const int want = m2_scr > 0 || craft_pg ? 0 : Pg2Of(s); // a home2set moment keeps the screen; the workbench craft list shows the DIY page, not At home (fix6)
+    // a standing page: every moment the player opened now outranks it (acnh_page_priority.h); a forced one never yields
+    const int forced = ForcedPg2();
+    const int want = !forced && page_priority::Yields(page_priority::Pg::OwnHouse, claims) ? 0 : Pg2Of(s);
     if (want != pg2_was)
         pg2_dismissed = false;
     pg2_was = want;

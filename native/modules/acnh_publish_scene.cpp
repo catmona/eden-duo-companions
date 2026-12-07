@@ -668,7 +668,11 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             }());
         }
     }
-    o.I("tk.on", (up || at_home) && !who.empty() ? tk_mode : 0);
+    // a talk or a card is a moment; the villager's house page is a standing one and yields (acnh_page_priority.h;
+    // the claims are the last tick's: this card is built before they are)
+    tk_live = up && !at_home && !who.empty() && tk_mode > 0;
+    const bool house_up = at_home && !who.empty() && !page_priority::Yields(page_priority::Pg::TalkHouse, claims);
+    o.I("tk.on", tk_live || house_up ? tk_mode : 0);
     lang = game_lang;
     CardAnim(o, up || at_home);
     for (const auto& [n, v] : tc_out.ints)
