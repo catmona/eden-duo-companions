@@ -217,7 +217,11 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     o_shop.T("shop.look.kind", "On the Cranny's shelf");
     o_shop.T("shop.look.name", "");
     o_shop.T("shop.look.price", "");
-    o_shop.I("shop.look.sell", 1);
+    o_shop.I("shop.look.sell", 0); // no price to show: the wallet takes the price's line, under the rule lines
+    // the Cranny's upgrade rule, as the game's rule (the save counts neither the days nor the Bells traded; Nookipedia,
+    // Nook's Cranny): shown while no item is looked at, with no bar and no counter
+    o_shop.T("shop.rule.1", "To upgrade Nook's Cranny: open 30 days,");
+    o_shop.T("shop.rule.2", "about 200,000 Bells traded, Mabel visited once.");
     o_shop_good = o_shop;
 }
 

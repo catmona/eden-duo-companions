@@ -61,7 +61,7 @@ int ForcedId() {
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
     char b[PROP_VALUE_MAX] = {};
     if (__system_property_get("debug.acnh.shops2", b) > 0)
-        return std::clamp(std::atoi(b), 0, 9);
+        return std::clamp(std::atoi(b), 0, 10);
 #endif
     return 0;
 }
@@ -83,17 +83,19 @@ int IdOf(std::string_view who) {
         return 8;
     if (who == "hgc")
         return 9;
+    if (who == "hgh")
+        return 10;
     return 0;
 }
 
 const char* const kTitles[] = {"", "Nook Shopping", "Daisy Mae", "C.J.", "Flick", "Jolly Redd",
-                               "Leif", "Kicks", "Saharah", "Label"};
+                               "Leif", "Kicks", "Saharah", "Label", "Mabel"};
 // the section titles, in the order of patch_v5shops2.py SEC1 / SEC2
 const char* const kSec1[] = {"If you order it", "If you buy now", "Next Sunday", "If you sell your fish to C.J.",
-                             "If you sell your bugs to Flick", "If you buy it", "Her theme today"};
+                             "If you sell your bugs to Flick", "If you buy it", "Her theme today", "To open the Able Sisters"};
 const char* const kSec2[] = {"Orders today", "Selling them", "Sells best to C.J.", "Sells best to Flick",
                              "On the boat today", "Leif sells today", "Kicks sells today", "Saharah sells today",
-                             "What you wear today"};
+                             "What you wear today", "To upgrade Nook's Cranny"};
 constexpr int kNS1 = sizeof(kSec1) / sizeof(kSec1[0]);
 constexpr int kNS2 = sizeof(kSec2) / sizeof(kSec2[0]);
 
@@ -133,7 +135,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     const bool on = id != 0 && !s2_dismissed && cat && lang >= 0;
     o_s2.I("s2.on", on ? 1 : 0);
     o_s2.I("s2.id", on ? id : 0);
-    for (int i = 1; i <= 9; ++i)
+    for (int i = 1; i <= 10; ++i)
         o_s2.I("s2.is." + std::to_string(i), on && id == i ? 1 : 0);
     if (!on)
         return;
@@ -494,6 +496,25 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         t1.push_back({"A ticket buys", "", "for one item", 1, ""});
         s2 = 8;
         msg = "Her theme and what you wear are not read yet";
+        break;
+    }
+    case 10: { // Mabel: the game's rules for her shop and for the Cranny's upgrade, never your progress
+        // The save counts neither her visits, nor what was bought from her, nor the days since the Cranny opened, nor
+        // the Bells traded there (acnh-event-flag-tables: no such flags), and the game's tables hold no such numbers.
+        // These are the known rules (Nookipedia: Able Sisters, Nook's Cranny), shown as rules: no bar, no counter.
+        const std::string h = hours(1);
+        fact = "Able Sisters " + (h.rfind("until ", 0) == 0 ? "open " + h : h);
+        kind = std::string{"Clothes"} + kDot + "Mabel's stall";
+        nrt = "The game's rules, not your count";
+        nr = "The save keeps no count of her visits or purchases";
+        wallet_segs();
+        s1 = 7;
+        t1.push_back({"Items to buy", "5+", "from her, over 2 visits", 0, ""});
+        t1.push_back({"Bells to spend", "5,000+", "on her wares in all", 1, ""});
+        t1.push_back({"She decides at", "3rd visit", "to open her shop", 0, ""});
+        s2 = 9;
+        u.push_back({"Nook's Cranny open for", "30 days", "since it was built", 0, ""});
+        u.push_back({"Bells traded there", "200,000", "about, and Mabel has visited once", 1, ""});
         break;
     }
     default:
