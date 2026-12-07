@@ -311,7 +311,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         const uint16_t globe = by_label("FtrHotelSnowglobe");
         const auto* gi = globe ? cat->FindItem(globe) : nullptr;
         const int64_t tickets_price = gi && gi->price > 0 ? gi->price / 100 : 0;
-        look(globe ? icon(globe, 190) : ui + "icon/hotel?s=190", ui + "icon/ticket?s=30",
+        look(globe ? std::string{Key} + "icon/itemart/" + std::to_string(globe) + "?s=190&trim=1" : ui + "icon/hotel?s=190", ui + "icon/ticket?s=30",
              "Souvenir", globe ? name_of(globe) : "");
         band(0, "", ""); // the catalog list is not read
         const uint16_t tid = by_label("HotelTicket");
@@ -335,7 +335,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             o.T("pg2.t" + std::to_string(k) + ".v", ci && ci->price > 0 ? Num(ci->price / 100) : "");
         }
         section('C', 1, "Rooms designed", "new souvenirs after 4 and 8 rooms");
-        rows('C', 1, {{ui + "icon/hotel?s=64", "Rooms with a design", ""}}); // the hotel rooms are not read
+        rows('C', 1, {{ui + "icon/hotel?s=64", "Rooms with a design", "-"}}); // the hotel rooms are not read
         break;
     }
     default:
