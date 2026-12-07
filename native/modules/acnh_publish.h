@@ -461,6 +461,10 @@ private:
     Out o_tailor;
     bool tailor_in = false, tailor_dismissed = false;
     void BuildTailor(const live::LiveSnapshot& s);
+    Out o_place; ///< map places (acnh_publish_places.cpp): place.kind, place.rib, place.a.*, place.b.*
+    int place_kind = 0;
+    std::string place_bar_lab, place_bar_ic, place_bar_who; ///< the bar's first line there (BuildEvents sheet 12)
+    void BuildPlace(const live::LiveSnapshot& s);
 
     int coll_tab = 14, coll_open = 0; ///< the Collection: last tab (14 art, 15 flowers), open or not
     // the flowers page of the Collection (acnh_publish_flowers.cpp, its values and motion in acnh_flowers.h)

@@ -342,6 +342,18 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         live.swap(l2);
         live_vis.swap(v2);
     }
+    // v5 places (acnh_publish_places.cpp): where the player is leads the bar ("Kapp'n: at the dock"); while
+    // nothing is read it is the only line ("Waiting for the game")
+    if (!place_bar_lab.empty()) {
+        if (place_kind == 1)
+            live.clear(), live_vis.clear();
+        for (size_t i = live.size(); i-- > 0;)
+            if (live[i] == 2 && !place_bar_who.empty() && live_vis[i] == place_bar_who)
+                live.erase(live.begin() + static_cast<std::ptrdiff_t>(i)),
+                    live_vis.erase(live_vis.begin() + static_cast<std::ptrdiff_t>(i));
+        live.insert(live.begin(), 12);
+        live_vis.insert(live_vis.begin(), std::string{});
+    }
     const auto ends = [&](size_t i) { return ends_v(live[i], live_vis[i]); };
     const auto who_of_v = [&](int sh, const std::string& who) -> std::string { // whose card tells about event `sh`
         switch (sh) {
@@ -358,6 +370,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         case 8: return "dod";
         case 9: return res[static_cast<size_t>(bday)].label;
         case 10: return kat;
+        case 12: return place_bar_who;
         default: return {};
         }
     };
@@ -398,6 +411,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     for (const auto& r : res)
         key = MixStr(key, r.label);
     key = MixStr(key, ev.bday);
+    key = MixStr(MixStr(key, place_bar_lab), place_bar_ic);
     if (o_events.key == key)
         return;
     o_events.Clear();
@@ -424,6 +438,12 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     o.I("ev.live.n_held", ev_live_n_held); // the chips' hide_bind (ev.live.n is their anim gate)
     for (size_t i = 0; i < live.size(); ++i)
         o.I("ev.live." + std::to_string(i), live[i]);
+    if (!live.empty() && live[0] == 12) { // the place line needs no catalog (nothing read yet)
+        o.T("ev.live.0.label", place_bar_lab);
+        o.I("ev.live.0.label.w", widths.Measure(place_bar_lab));
+        o.T("ev.live.0.icon", place_bar_ic);
+        o.T("ev.live.0.left", "");
+    }
     if (!cat)
         return;
     const Lang l = static_cast<Lang>(std::max(lang, 0));
@@ -516,6 +536,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         }
         case 10: lab = kat.empty() ? "Katrina" : npc(kat); ic = kat.empty() ? std::string{} : face(kat, 48); break;
         case 8: lab = L("Airport", "Flughafen"); ic = face("dod", 48); break;
+        case 12: lab = place_bar_lab, ic = place_bar_ic, no_left = true; break;
         case 9:
             lab = cat->VillagerName(l, res[bday].label) + L(": birthday today", ": hat heute Geburtstag");
             ic = face(res[bday].label, 48);

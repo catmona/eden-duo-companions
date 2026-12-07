@@ -1282,6 +1282,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         }
         UpdateDaily(s);
     }
+    BuildPlace(s); // where the player is (the bar's first line in BuildEvents reads it)
+    Emit(host, o_place);
     { // T10 overlay sheet (acnh_publish_scene.cpp): scene.sheet + conv.*, and BuildEvents' ev.*;
       // after the extras, which the event sheets read
         Out sc;
