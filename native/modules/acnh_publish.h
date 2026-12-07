@@ -25,6 +25,7 @@
 
 #include "core/mods/dsmod_module_abi.h"
 #include "acnh_calendar.h"
+#include "acnh_craft_gate.h"
 #include "acnh_field.h"
 #include "acnh_field_watch.h"
 #include "acnh_flowers.h"
@@ -455,6 +456,8 @@ private:
     // the v5 home2set moments (acnh_publish_moments2.cpp): page "home2", m2.*
     Out o_m2;
     bool m2_dismissed = false; ///< the Island button closed it until the moment changes
+    CraftGate craft;           ///< the workbench craft screen's gate (acnh_craft_gate.h)
+    bool craft_pg = false;     ///< the craft list is up: the DIY page shows in place of the page the player picked
     int m2_was = 0, m2_scr = 0; ///< the moment asked for last tick; the one up (WhatToRead reads for it)
     std::string m2_who;        ///< the speaker of the talk that is up (BuildCard), "" none
     int Moment2Of(const live::LiveSnapshot& s) const;

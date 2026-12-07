@@ -289,6 +289,7 @@ live::Need Publisher::WhatToRead() const {
         n.island = n.residents = n.scene = n.phone = n.villagers = true;
         return n;
     }
+    const int page = craft_pg ? 4 : this->page; // the workbench craft list reads what the DIY page reads
     n.pockets = page == 2 || page == 4 || page == 5; // 5: the turnips in them
     n.money = page == 2 || page == 5;
     // T9d Pockets (page 2): the details / stats rows read what the other pages already read: the
@@ -953,6 +954,14 @@ void Publisher::BuildClock(const live::LiveSnapshot& s) {
 // ---- publish ---------------------------------------------------------------------------------
 void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& s,
                         int64_t sample_us) {
+    { // the workbench craft list (cFtrWorkbenchThinking + cTalkFtrAction held, or making): the DIY page, as the phone's DIY app
+        const bool was = craft_pg;
+        craft_pg = craft.Step(s.player_ok && s.camera_ok, s.player.name, s.camera.name, s.phone_open,
+                              live::NowMs()) == CraftGate::Craft;
+        if (craft_pg && !was)
+            diy_sel = 0; // opens on its first recipe, as the page does when it is entered
+    }
+    const int page = craft_pg ? 4 : this->page; // every page rule below sees the DIY page while the craft list is up
     if (s.lang_ok) {
         const Lang l = LangFromFolder(s.lang_folder, Lang::Count);
         lang = l == Lang::Count ? -1 : static_cast<int>(l);
