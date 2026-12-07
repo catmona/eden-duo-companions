@@ -246,7 +246,8 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.I(p + "bar.on", bar ? 1 : 0);
         char mask[8];
         std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(row.hours & 0xffffff));
-        o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24&every=2");
+        // the bar ticks every 3 hours (the key's default), as the design p3/cpedia.png
+        o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24");
         const double step = (BarW - 24) / 24.0;
         o_crit.I(p + "now.x", BarX + 12 + static_cast<int>((s.h + s.mi / 60.0) * step) - 5);
     }
@@ -334,7 +335,8 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.I(p + "bar.on", 1);
         char mask[8];
         std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(row.hours & 0xffffff));
-        o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24&every=2");
+        // the bar ticks every 3 hours (the key's default), as the design p3/cpedia.png
+        o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24");
         const double step = (BarW - 24) / 24.0;
         o_crit.I(p + "now.x", BarX + 12 + static_cast<int>((s.h + s.mi / 60.0) * step) - 5);
     }
