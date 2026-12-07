@@ -75,6 +75,9 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     const int left = static_cast<int>(todo.size());
     o_crit.T("crit.v5.left", de ? "Noch " + std::to_string(left) + " " + KindDe[k] + " zu fangen"
                                 : std::to_string(left) + " " + KindEn[k] + " still to catch");
+    // the "?" after the subtitle (FIX-crit 4): its centre, the label at x 393 plus its width
+    o_crit.I("crit.v5.tipx", 393 + tw(de ? "Noch " + std::to_string(left) + " " + KindDe[k] + " zu fangen"
+                                         : std::to_string(left) + " " + KindEn[k] + " still to catch", 4) + 12 + 23);
     o_crit.I("crit.v5.ok", s.clock_ok && s.hemi >= 0 ? 1 : 0);
     static const char* const MoEn[] = {"Jan.", "Feb.", "Mar.", "Apr.", "May", "June",
                                        "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."};
@@ -212,6 +215,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.T(p + "price", pr);
         o_crit.I(p + "bellx", Right - tw(pr, 4) - 24 - 15);
         o_crit.I(p + "bellx5", Right - tw(pr, 5) - 12 - 30); // the cpedia moment's 34 px price, its 34 px bag
+        o_crit.I(p + "bellx6", Right - tw(pr, 6) - 12 - 34); // this page's row price at the ROW role (FIX-crit 4)
         o_crit.T(p + "pic", pic(row.i, info, 150, 68));
         const std::string hrs = HoursText(row.hours, de);
         std::string line = std::string{info.place[de]} + sep + hrs;
