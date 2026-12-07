@@ -123,6 +123,10 @@ private:
     std::vector<std::string> mres_label; ///< villager label per mres entry (empty: a player)
     /// world (x, z) of each mres entry's house (NaN: none), for the at-home badges
     std::vector<std::pair<float, float>> mres_home;
+    /// the at-home badges pushed apart (pilot3 home.py spread), worked out once per house list and
+    /// map scale: the list it was made from, the gap (world units) and the result
+    std::vector<std::pair<float, float>> home_spread_src, home_spread;
+    float home_spread_gap = 0, home_spread_max = 0;
     std::vector<live::LiveSnapshot::Villager> villager_last; ///< the last live spots read outdoors
     std::vector<std::string> villager_were; ///< mres_label when villager_last was last checked
     uint64_t villager_save = 0; ///< the save (main.dat) and the game day villager_last is from

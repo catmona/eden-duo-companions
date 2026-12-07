@@ -184,6 +184,37 @@ void SideBySide(Publisher::NpcRow& r, std::vector<B>& b, float gap, uint64_t now
     r.shift = std::move(shift);
 }
 
+/// The houses' badges pushed apart (pilot3 home.py spread, owner Dec 7: residents at every count): any
+/// two closer than `gap` move apart along the line between them until none are, each as little as it
+/// can, so its tip stays by its own house. NaN entries (no house) stay. Returns the largest shift.
+float SpreadHomes(std::vector<std::pair<float, float>>& p, float gap) {
+    const auto src = p;
+    for (int it = 0; it < 60; ++it) {
+        bool moved = false;
+        for (size_t i = 0; i < p.size(); ++i)
+            for (size_t j = i + 1; j < p.size(); ++j) {
+                if (std::isnan(p[i].first) || std::isnan(p[j].first))
+                    continue;
+                float dx = p[j].first - p[i].first, dz = p[j].second - p[i].second;
+                float d = std::hypot(dx, dz);
+                if (d >= gap * (1.f - 1.f / 120.f))
+                    continue;
+                if (d < 1e-3f)
+                    dx = 1.f, dz = 0.f, d = 1.f;
+                const float k = (gap - d) / 2.f / d;
+                p[i].first -= dx * k, p[i].second -= dz * k, p[j].first += dx * k, p[j].second += dz * k;
+                moved = true;
+            }
+        if (!moved)
+            break;
+    }
+    float most = 0;
+    for (size_t i = 0; i < p.size(); ++i)
+        if (!std::isnan(p[i].first))
+            most = std::max(most, std::hypot(p[i].first - src[i].first, p[i].second - src[i].second));
+    return most;
+}
+
 /// The ring round a selected spot, f = the icon size at this zoom. A home (house = its half width
 /// in px at f = 1) stands inside it: the ring lies lower and its far side is hidden by the house.
 std::string RingKey(double f, double house) {
@@ -298,9 +329,31 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
         if (k > 0 || sp_roam.contains(lab))
             b.push_back({std::string{lab}, n.x, n.z, 3, -1});
     }
+    // the zoom as drawn; the large badges stand from 1.5x on (ui.map.big)
+    const double ppw = std::max<double>(host.get_f64 ? host.get_f64(host.userdata, "@map_view_ppw:island", kZoomPpu) : kZoomPpu, 0.1);
+    // the houses' badges 60 px apart centre to centre, worked out again only when the house list or
+    // the map's scale changes (no layout work per sample); players' houses carry no badge
+    if (const float gap = static_cast<float>(60.0 / ppw);
+        home_spread_src != mres_home || std::abs(gap - home_spread_gap) > 0.01f * gap) {
+        home_spread_src = mres_home;
+        home_spread_gap = gap;
+        home_spread = mres_home;
+        for (size_t e = 0; e < home_spread.size(); ++e)
+            if (e >= mres_label.size() || mres_label[e].empty())
+                home_spread[e] = {NAN, NAN};
+        home_spread_max = SpreadHomes(home_spread, gap) * static_cast<float>(ppw);
+        if (host.log) {
+            const std::string l = "ACNH map house badges spread: largest shift " +
+                                  std::to_string(std::lround(home_spread_max * 10) / 10.0).substr(0, 5) + " px";
+            host.log(host.userdata, EDEN_DSMOD_LOG_INFO, l.c_str());
+        }
+        for (size_t e = 0; e < home_spread.size(); ++e)
+            if (std::isnan(home_spread[e].first))
+                home_spread[e] = mres_home[e];
+    }
     if (island)
         for (const size_t e : AtHome(mres_label, mres_home, out_now))
-            b.push_back({mres_label[e], mres_home[e].first, mres_home[e].second, 2, static_cast<int>(e)});
+            b.push_back({mres_label[e], home_spread[e].first, home_spread[e].second, 2, static_cast<int>(e)});
     for (Badge& x : b) {
         const auto at = PinOnMap(x.x, x.z, kPinBadge);
         x.x = static_cast<float>(at[0]), x.z = static_cast<float>(at[1]);
@@ -311,8 +364,6 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
     });
     if (b.size() > static_cast<size_t>(VillagerSlots))
         b.resize(VillagerSlots);
-    // the zoom as drawn; the large badges stand from 1.5x on (ui.map.big)
-    const double ppw = std::max<double>(host.get_f64 ? host.get_f64(host.userdata, "@map_view_ppw:island", kZoomPpu) : kZoomPpu, 0.1);
     SideBySide(npc_row, b, static_cast<float>((ppw >= 1.5 * kZoomPpu ? 66 : 47) / ppw), live::NowMs());
     std::string sig;
     for (size_t i = 0; i < b.size(); ++i)
