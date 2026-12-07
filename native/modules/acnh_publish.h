@@ -377,6 +377,8 @@ private:
     // the ABD moment (acnh_publish_abd.cpp): savings, wallet, interest day and Miles in Resident Services
     Out o_abd;
     bool abd_in = false, abd_dismissed = false;
+    bool cpedia_dismissed = false; // the cpedia moment sent away (acnh_publish_abd.cpp CpediaKind)
+    int CpediaKind();
     int64_t abd_voucher = -1; ///< a Bell voucher's Nook's price (0 = not found)
     void BuildAbd(const live::LiveSnapshot& s);
     // the v5 home2set moments (acnh_publish_moments2.cpp): page "home2", m2.*

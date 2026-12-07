@@ -47,6 +47,21 @@ int MonthDays(int y, int m) {
 
 } // namespace
 
+// The cpedia moment (mocks/p3/cpedia.png, page "cpedia"): no read tells that the game's Critterpedia is open, so only
+// the diagnostics prop brings it: `adb shell setprop debug.acnh.cpedia 2` (1 insects, 2 fish, 3 sea creatures; 0 ends
+// it). Returns the kind + 1, or 0.
+int Publisher::CpediaKind() {
+    int v = 0;
+#if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
+    char b[PROP_VALUE_MAX] = {};
+    if (__system_property_get("debug.acnh.cpedia", b) > 0)
+        v = b[0] >= '1' && b[0] <= '3' && !b[1] ? b[0] - '0' : 0;
+#endif
+    if (!v)
+        cpedia_dismissed = false;
+    return cpedia_dismissed || lang < 0 ? 0 : v;
+}
+
 void Publisher::BuildAbd(const live::LiveSnapshot& s) {
     const bool inside = ForcedAbd() || live::SceneStructure(s.stage_name) == 20;
     if (!inside)

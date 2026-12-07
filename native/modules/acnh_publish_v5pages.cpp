@@ -122,6 +122,10 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
                            : de       ? "die anderen " + std::to_string(nm - nh) + " von " + std::to_string(nm)
                                       : "the other " + std::to_string(nm - nh) + " of " + std::to_string(nm));
     o_crit.I("crit.h.n", std::min(nh, 4));
+    // the cpedia moment's subtitle: "6 this month  ·  41 in all"
+    o_crit.T("crit.v5.stc", !s.clock_ok ? ""
+                            : de       ? std::to_string(nm) + " diesen Monat  ·  " + std::to_string(left) + " insgesamt"
+                                       : std::to_string(nm) + " this month  ·  " + std::to_string(left) + " in all");
     o_crit.I("crit.t.n", std::min<int>(static_cast<int>(later.size()), 3));
     o_crit.T("crit.h.empty", nh ? ""
                              : !s.clock_ok ? (de ? "Die Uhrzeit ist noch nicht gelesen" : "The time is not read yet")
@@ -207,6 +211,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         const std::string pr = price(row.i);
         o_crit.T(p + "price", pr);
         o_crit.I(p + "bellx", Right - tw(pr, 4) - 24 - 15);
+        o_crit.I(p + "bellx5", Right - tw(pr, 5) - 12 - 30); // the cpedia moment's 34 px price, its 34 px bag
         o_crit.T(p + "pic", pic(row.i, info, 150, 68));
         const std::string hrs = HoursText(row.hours, de);
         std::string line = std::string{info.place[de]} + sep + hrs;

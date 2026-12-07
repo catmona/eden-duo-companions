@@ -1264,6 +1264,17 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_catch);
     BuildAbd(s); // every tick: it opens on its own in Resident Services
     Emit(host, o_abd);
+    { // the cpedia moment: the Critterpedia's rows of one kind on their own page (CpediaKind)
+        const int ck = CpediaKind();
+        Out cp;
+        cp.I("cpedia.on", ck > 0 ? 1 : 0);
+        if (ck > 0) {
+            crit_kind = ck - 1;
+            BuildCritters(s);
+            Emit(host, o_crit);
+        }
+        Emit(host, cp);
+    }
     BuildMoments2(s); // every tick: the home2set moments (a talk with Orville, Tom Nook, K.K., Gulliver)
     Emit(host, o_m2);
     BuildShops2(s); // every tick: it opens while the player talks to one who sells
@@ -1511,6 +1522,10 @@ bool Publisher::Action(const char* action, int64_t a) {
     if (n == "catch_close") { // the catch card's close (and a tap beside it)
         catch_k = -1;
         return true;
+    }
+    if (n == "cpedia_close") { // the cpedia moment's Island button: closed until the prop is cleared
+        cpedia_dismissed = true;
+        return Action("ui_open", 25);
     }
     if (n == "abd_close") { // the ABD moment's Island button: closed until the player leaves
         abd_dismissed = true;
