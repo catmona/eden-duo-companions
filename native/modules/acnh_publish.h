@@ -102,6 +102,23 @@ private:
         void T(std::string n, std::string v) {
             texts.emplace_back(std::move(n), std::move(v));
         }
+        /// Replace a value already in the list (or add it): the per-tick flags over a cached body
+        void SetI(const std::string& n, int64_t v) {
+            for (auto& e : ints)
+                if (e.first == n) {
+                    e.second = v;
+                    return;
+                }
+            ints.emplace_back(n, v);
+        }
+        void SetT(const std::string& n, std::string v) {
+            for (auto& e : texts)
+                if (e.first == n) {
+                    e.second = std::move(v);
+                    return;
+                }
+            texts.emplace_back(n, std::move(v));
+        }
     };
     void Emit(const EdenDsmodHostApi& host, const Out& o);
 
@@ -362,6 +379,7 @@ private:
 
     // the Nook's Cranny moment (acnh_publish_shop.cpp)
     Out o_shop;
+    Out o_shop_good; ///< the last good read's values, re-sent while stale (the snapshot is cleared every tick)
     bool shop_dismissed = false; ///< the Island button sent it away until the next visit
     bool shop_in = false;        ///< the player is inside Nook's Cranny (WhatToRead reads its values)
     static bool ShopInside(const live::LiveSnapshot& s);

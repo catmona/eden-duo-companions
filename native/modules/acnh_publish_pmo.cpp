@@ -46,8 +46,9 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     const bool cloth = cat && lang >= 0 && id != 0xFFFE && cat->OutfitOf(static_cast<Lang>(lang), id, of);
     const bool on = s.bag_open && cat && lang >= 0 && slots > 0 && !cloth && !shop_in && !pmo_dismissed;
     pmo_shown = on;
-    o_pmo.Clear(); // the values are published once per change: the host keeps them
-    o_pmo.I("pmo.on", on ? 1 : 0);
+    // The snapshot is cleared every tick: the built values stay in o_pmo and are sent every tick; only pmo.on is
+    // set here, and the body is rebuilt when its inputs change (clearing it first left pmo.on alone: an empty page)
+    o_pmo.SetI("pmo.on", on ? 1 : 0);
     if (!on)
         return; // the last values stay under the fading page
     const Lang l = static_cast<Lang>(lang);
@@ -62,6 +63,8 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     if (key == o_pmo.key)
         return;
     o_pmo.key = key;
+    o_pmo.Clear();
+    o_pmo.I("pmo.on", 1);
 
     // a critter's book: 0 bug, 1 fish, 2 sea creature, -1 none
     const auto book = [&](uint16_t item) {

@@ -95,11 +95,16 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     if (good)
         shop_read_hm = s.clock_ok ? s.h * 60 + s.mi : -2;
     const bool stale = !good && shop_read_hm != -1;
-    o_shop.I("shop.stale", stale ? 1 : 0);
     if (stale) {
-        o_shop.T("shop.hours", LastRead(shop_read_hm));
+        // the snapshot is cleared every tick: the last good read's values are sent again, faded, under the header
+        const int64_t on = o_shop.ints.front().second;
+        o_shop = o_shop_good;
+        o_shop.SetI("shop.on", on);
+        o_shop.SetI("shop.stale", 1);
+        o_shop.SetT("shop.hours", LastRead(shop_read_hm));
         return;
     }
+    o_shop.I("shop.stale", 0);
 
     // hours: the game day's clock against the fixed Nook's Cranny row
     if (s.clock_ok) {
@@ -224,6 +229,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         o_shop.T("shop.look.price", "");
         o_shop.I("shop.look.sell", 0);
     }
+    o_shop_good = o_shop;
 }
 
 } // namespace acnh

@@ -49,18 +49,19 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     if (!s.bag_open)
         ward_read_hm = -1;
     const bool stale = s.bag_open && !good && ward_read_hm != -1 && ward_shown;
-    o_ward.Clear(); // the values are published once per change: the host keeps them
+    // The snapshot is cleared every tick: the built values stay in o_ward and are sent every tick; only the flags
+    // are set here, and the body is rebuilt when its inputs change (clearing it first sent the flags alone)
     if (stale) {
-        o_ward.I("ward.on", 1);
-        o_ward.I("ward.stale", 1);
-        o_ward.T("txt.ward.sub", LastRead(ward_read_hm));
+        o_ward.SetI("ward.on", 1);
+        o_ward.SetI("ward.stale", 1);
+        o_ward.SetT("txt.ward.sub", LastRead(ward_read_hm));
         o_ward.key = ~uint64_t{0}; // the next good read publishes everything again
         return;
     }
-    o_ward.I("ward.stale", 0);
+    o_ward.SetI("ward.stale", 0);
     const bool on = cloth && !ward_dismissed && good;
     ward_shown = on;
-    o_ward.I("ward.on", on ? 1 : 0);
+    o_ward.SetI("ward.on", on ? 1 : 0);
     if (!cloth || !good)
         return; // the last piece's values stay under the fading page
     ward_read_hm = s.clock_ok ? s.h * 60 + s.mi : -2;
@@ -94,6 +95,9 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     if (key == o_ward.key)
         return;
     o_ward.key = key;
+    o_ward.Clear();
+    o_ward.I("ward.stale", 0);
+    o_ward.I("ward.on", on ? 1 : 0);
     const auto W = [this](const std::string& t, int scale) { return widths.Measure(t) * scale / 10; };
 
     // storage: every clothing item and this group's colours
