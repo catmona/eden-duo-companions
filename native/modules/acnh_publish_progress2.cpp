@@ -189,7 +189,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 if (const auto* ci = cat->FindItem(s.pockets[i].id); ci && ci->price > 0)
                     at = i;
         if (at < 0) {
-            look(ui + "icon/box?s=190", ui + "icon/pocket?s=30", "Nothing Â· in your pockets", "Nothing to drop off");
+            look(ui + "icon/box?s=190", ui + "icon/pocket?s=30", "Nothing \xC2\xB7 in your pockets", "Nothing to drop off");
             band(0, "", "");
             facts({{"The box pays", bell34, ""}, {"Paid", "", ""}, {"The counter pays", bell34, ""}});
             section('A', 0, "Instead", "");
@@ -207,7 +207,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         const bool donated =
             s.donated_ok && std::find(s.donated.begin(), s.donated.end(), it.id) != s.donated.end();
         const bool wanted = museum && s.donated_ok && !donated;
-        // the design's "<kind icon> Fossil Â· in your pockets" (FIX-dropoff 1): ItemParam.ItemKind in a word
+        // the design's "<kind icon> Fossil \xC2\xB7 in your pockets" (FIX-dropoff 1): ItemParam.ItemKind in a word
         static const std::pair<uint32_t, const char*> kKind[] = {
             {Crc32("Fossil"), "Fossil"},     {Crc32("Insect"), "Bug"},        {Crc32("Fish"), "Fish"},
             {Crc32("DiveFish"), "Sea creature"}, {Crc32("Picture"), "Art"}, {Crc32("Sculpture"), "Art"},
@@ -229,7 +229,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             kic = std::string{Key} + "map/icon/museum?s=30";
         else if (ci && ci->menu_icon.starts_with("Layout_MenuIcon_"))
             kic = std::string{Key} + "icon/menu/" + ci->menu_icon.substr(16) + "?s=30";
-        look(icon(it.id, 190), kic, std::string{word} + " Â· in your pockets", name_of(it.id, it.free));
+        look(icon(it.id, 190), kic, std::string{word} + " \xC2\xB7 in your pockets", name_of(it.id, it.free));
         if (wanted)
             band(3, ui + "icon/owl?s=36&c=a5471e", "Blathers still wants this one");
         else if (museum && donated)
@@ -268,7 +268,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                {"Loans paid", bell34, ""}});
         section('A', cap > 0 ? 1 : 0, "Storage at home", "");
         if (cap > 0)
-            rows('A', 1, {{ui + "icon/storage?s=64", "Items stored at home", of(stored, cap), permille(stored, cap), true}});
+            rows('A', 1, {{ui + "icon/box?s=64", "Items stored at home", of(stored, cap), permille(stored, cap), true}});
         else
             rows('A', 1, {});
         break;
