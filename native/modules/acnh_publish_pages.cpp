@@ -1042,14 +1042,20 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         });
         static const char* const lab[] = {"3101", "0902", "0903"};
         static const char* const fb[] = {"All", "Craftable", "Favorites"};
-        o_diy.T("diy.v5.c" + num(f), Msg("String/STR_CategoryName", lab[f], fb[f]) + " " + num(n));
+        // the middle chip says what it counts (p3/diy.png "Can make now 9"; the game's 0902 reads "Craftable")
+        const std::string name = f == 1 ? std::string{de ? "Jetzt machbar" : "Can make now"}
+                                        : Msg("String/STR_CategoryName", lab[f], fb[f]);
+        o_diy.T("diy.v5.c" + num(f), name + " " + num(n));
     }
-    o_diy.T("diy.v5.sec", Msg("String/STR_CategoryName", diy_filter == 1   ? "0902"
-                                                         : diy_filter == 2 ? "0903"
-                                                                           : "3101",
-                              diy_filter == 1 ? "Craftable" : diy_filter == 2 ? "Favorites" : "All"));
-    o_diy.T("diy.v5.sub", de ? num(cat_known) + " von " + num(cat_total) + " Rezepten bekannt"
-                             : num(cat_known) + " of " + num(cat_total) + " recipes known");
+    o_diy.T("diy.v5.sec", diy_filter == 1 ? std::string{de ? "Jetzt machbar" : "Can make now"}
+                                          : Msg("String/STR_CategoryName", diy_filter == 2 ? "0903" : "3101",
+                                                diy_filter == 2 ? "Favorites" : "All"));
+    const std::string dsub = de ? num(cat_known) + " von " + num(cat_total) + " Rezepten bekannt"
+                                : num(cat_known) + " of " + num(cat_total) + " recipes known";
+    o_diy.T("diy.v5.sub", dsub);
+    // scale-10 widths: the "?" marks sit after the subtitle and after "Materials" (p3/diy.png)
+    o_diy.I("diy.v5.sub.w", widths.Measure(dsub));
+    o_diy.I("diy.v5.mats.w", widths.Measure(de ? "Material" : "Materials"));
     int64_t mats = 0;
     if (diy_shown >= 0) {
         const auto& r = recipes[diy_shown];

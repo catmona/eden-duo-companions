@@ -189,6 +189,7 @@ const OwnWord Own[] = {
     {"v5.crit", "Critterpedia", "Tierlexikon"},
     {"v5.coll", "Art and Flowers", "Kunst und Blumen"},
     {"v5.diy", "DIY", "Heimwerken"},
+    {"v5.diy.t", "DIY recipes", "Bastelanleitungen"}, // the DIY page title (p3/diy.png)
     {"v5.bag", "Pockets", "Taschen"},
     {"v5.look", "Look", "Aussehen"},
     {"v5.fwant", "Wanted now", "Gesucht"}, // map-fishing (patch_v5map.py)
@@ -206,7 +207,8 @@ const OwnWord Own[] = {
     {"crit.todo", "Not Caught", "Nicht gefangen"}, // Critters: the third filter chip
     {"crit.v5.here", "Here now", "Gerade da"},       // v5 Critterpedia sections
     {"crit.v5.later", "Later today", "Später heute"},
-    {"diy.v5.recipe", "Recipe", "Rezept"},             // v5 DIY page
+    {"diy.v5.recipe", "Recipe", "Rezept"},
+    {"diy.v5.know", "you know it", "du kennst es"},             // v5 DIY page
     {"diy.v5.mats", "Materials", "Material"},
     {"diy.v5.key", "The marks on the cards", "Die Zeichen auf den Karten"},
     {"diy.v5.k.can", "Can make now", "Jetzt machbar"},

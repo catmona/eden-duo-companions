@@ -56,7 +56,7 @@ Image DiyPanel(Art& art, double w, double h) {
 
 void SelRing(Art& art, Image& out, double x, double y, double w, double h, double r) {
     const int s = static_cast<int>(std::lround(r + 4));
-    const Rgba c = theme::Draw(C("4b4335"));
+    const Rgba c = theme::Draw(C("e8b830")); // the designs' gold ring (r3-r2-page.py:25 GOLD, ringr)
     const theme::Scope raw{0};
     draw::Paste(out, draw::Win(draw::Resize(art.Tex("LRecipeBtn", "WorkBenchCardCornerR12^s"), s, s), w + 8, h + 8, c), x - 4, y - 4);
 }
