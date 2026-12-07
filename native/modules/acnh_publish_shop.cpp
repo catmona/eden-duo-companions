@@ -16,6 +16,7 @@
 #include "acnh_publish_detail.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -209,15 +210,33 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         o_shop.T(p + "txt", Num(g.each * g.count));
     }
 
-    // looking at: the Cranny's shelf item. Nothing reads which shelf item the player looks at, so the card keeps its
-    // labels (the shelf line, the price's Bells bag, the wallet) with the item's values absent; it never shows another
-    // item in its place (FIX-shop-stale 1: the pockets cursor item there was wrong)
-    o_shop.I("shop.look.on", 0);
-    o_shop.T("shop.look.icon", "");
-    o_shop.T("shop.look.kind", "On the Cranny's shelf");
-    o_shop.T("shop.look.name", "");
-    o_shop.T("shop.look.price", "");
-    o_shop.I("shop.look.sell", 0); // no price to show: the wallet takes the price's line, under the rule lines
+    // looking at: the Cranny's shelf. Nothing reads which shelf item the player looks at, so the card shows the shelf's
+    // own stock instead (the weekday's 22 records, Land.Shop 0x48EF48, shops7): one piece after another every 3 s, each
+    // with its name and its buying price, under the kind line "On the Cranny's shelf". The wallet line stays beneath.
+    // Without the save's stock the card keeps its labels with the item's values absent, as before (FIX-shop-stale 1).
+    {
+        const live::Item* pick = nullptr;
+        size_t have = 0;
+        if (s.cranny_ok && s.clock_ok) {
+            const int wd = static_cast<int>(((GameDay(s) % 7) + 11) % 7); // 1970-01-01 was a Thursday; 0 = Sunday
+            const auto& shelf = s.stock_cranny[static_cast<size_t>(std::clamp(wd, 0, 6))];
+            std::array<const live::Item*, live::M::StockCrannyN> on{};
+            for (const auto& it : shelf)
+                if (!it.Empty())
+                    on[have++] = &it;
+            if (have)
+                pick = on[static_cast<size_t>(live::NowMs() / 3000 % have)];
+        }
+        const auto* ci = pick ? cat->FindItem(pick->id) : nullptr;
+        const int64_t price = ci && ci->price > 0 ? ci->price : 0;
+        o_shop.I("shop.look.on", pick ? 1 : 0);
+        o_shop.T("shop.look.icon", pick ? std::string{Key} + "icon/item/" + std::to_string(pick->id) + "?s=190&trim=1"
+                                        : std::string{});
+        o_shop.T("shop.look.kind", "On the Cranny's shelf");
+        o_shop.T("shop.look.name", pick ? ItemTitle(s, pick->id, pick->free, false) : std::string{});
+        o_shop.T("shop.look.price", price ? Num(price) : std::string{});
+        o_shop.I("shop.look.sell", price ? 1 : 0); // no price: the wallet takes the price's line
+    }
     // the Cranny's upgrade rule, as the game's rule (the save counts neither the days nor the Bells traded; Nookipedia,
     // Nook's Cranny): shown while no item is looked at, with no bar and no counter
     o_shop.T("shop.rule.1", "To upgrade Nook's Cranny: open 30 days,");

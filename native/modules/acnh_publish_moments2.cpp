@@ -90,6 +90,8 @@ int Publisher::Moment2Of(const live::LiveSnapshot& s) const {
         if (p == "cFtrWorkbenchThinking" && c == "cItemMenu")
             return 3;
     }
+    if (NookStopAt(s))
+        return 0; // the terminal is the shop page's (page_priority NookStop), not Tom Nook's desk
     return MomentOfTalk(m2_who);
 }
 

@@ -56,6 +56,10 @@ inline constexpr uint32_t ShopKabu = 0x490770; // KaburibaKabuka, ShopKabuka[14]
 inline constexpr uint32_t StockCatalog = 0x4907B4, StockCatalogN = 10;
 inline constexpr uint32_t StockLeif = 0x490B38, StockLeifN = 10;
 inline constexpr uint32_t StockRedd = 0x490C38, StockReddN = 6;
+// Nook's Cranny's shelf (found by decrypting saves of Dec 2-7 2026, shops7): seven arrays of 22 records, 0x200 apart, one
+// per weekday (Sunday first, [tested by save decode only]): four pieces of furniture, six flower bags, four walls, four
+// floors, an umbrella, wrapping paper, a wet suit, a balloon or party item. A new set is rolled once a week.
+inline constexpr uint32_t StockCranny = 0x48EF48, StockCrannyStride = 0x200, StockCrannyN = 22, StockCrannyDays = 7;
 inline constexpr uint32_t Museum = 0x491220;   // MuseumLevel, Date[1024], Item[1024]
 inline constexpr uint32_t MuseumItems = 0x492224, MuseumCount = 1024;
 inline constexpr uint32_t VisitorNpc = 0x494624; // s32[7]
@@ -192,6 +196,9 @@ struct LiveSnapshot {
     std::array<Item, M::StockCatalogN> stock_catalog{};
     std::array<Item, M::StockLeifN> stock_leif{};
     std::array<Item, M::StockReddN> stock_redd{};
+    /// Nook's Cranny's shelf, one array per weekday (M::StockCranny); read with the stocks above
+    bool cranny_ok = false;
+    std::array<std::array<Item, M::StockCrannyN>, M::StockCrannyDays> stock_cranny{};
 
     // ---- island bytes for the map lane ----
     uint32_t island_rev = 0; ///< bumps when the terrain / structure / acre bytes change

@@ -124,10 +124,19 @@ struct Seg {
 
 } // namespace
 
+// The Nook Stop (the Resident Services terminal, Nook Shopping): stage IdrOffice01 with the player in cDemoTalk and the
+// camera in cDemo (probe3 2026-12-07). The counter talks (Tom Nook, Isabelle) are told apart by the camera: see the
+// shops7 report for what the diagnostics hold showed.
+bool Publisher::NookStopAt(const live::LiveSnapshot& s) const {
+    return s.stage_name == "IdrOffice01" && s.player_ok && s.camera_ok && s.player.name == "cDemoTalk" &&
+           s.camera.name == "cDemo" && s.talk_label.empty();
+}
+
 void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     const int forced = ForcedId();
     const bool talking = talk.phase == TalkSession::Phase::Talk;
-    const int id = forced ? forced : talking ? IdOf(talk.who) : 0;
+    nookstop_in = !forced && NookStopAt(s);
+    const int id = forced ? forced : nookstop_in ? 1 : talking ? IdOf(talk.who) : 0;
     if (id == 0)
         s2_dismissed = false; // the talk is over: the next one opens it again
     s2_in = id != 0;

@@ -321,7 +321,7 @@ live::Need Publisher::WhatToRead() const {
         n.pockets = n.money = true;
     if (m2_scr == 1 || m2_scr == 6)
         n.chest = true;
-    if (s2_in) // the shops 2 moments: pockets, wallet, Daisy Mae's price, donations, tickets in storage
+    if (s2_in || nookstop_in) // the shops 2 moments: pockets, wallet, Daisy Mae's price, donations, tickets in storage
         n.pockets = n.money = n.kabu = n.today = n.museum = n.chest = true;
     if (pg2_scr > 0) // a progress2 screen: pockets, money, the museum, storage, flags, the island's structures
         n.pockets = n.money = n.museum = n.chest = n.phone = n.island = n.residents = true;
@@ -968,7 +968,9 @@ void Publisher::UpdateClaims(const live::LiveSnapshot& s) {
         c |= Bit(Pg::ShopIn);
     if (s.bag_open && !pmo_dismissed && s.pocket_slots > 0)
         c |= Bit(Pg::Pockets);
-    if (s2_in)
+    if (nookstop_in)
+        c |= Bit(Pg::NookStop);
+    if (s2_in && !nookstop_in)
         c |= Bit(Pg::ShopTalk);
     if (m2 >= 5)
         c |= Bit(Pg::TalkMoment);

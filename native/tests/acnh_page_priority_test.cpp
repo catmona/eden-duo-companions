@@ -56,6 +56,14 @@ static_assert(!Yields(Pg::Pockets, Only(Pg::Pockets) | Bit(Pg::ShopTalk) | Bit(P
 static_assert(!Yields(Pg::Pockets, Only(Pg::TalkMoment) | Bit(Pg::TalkLive) | Bit(Pg::ShopTalk) | Bit(Pg::Cpedia)));
 static_assert(Yields(Pg::Pockets, Only(Pg::ShopIn)));
 
+// the Nook Stop / Nook Shopping (shops7): beats the pockets, the talks and every standing page, yields to Customize and the shop
+static_assert(Outranks(Pg::NookStop, Pg::Pockets) && Outranks(Pg::NookStop, Pg::TalkMoment) && Outranks(Pg::NookStop, Pg::ShopTalk));
+static_assert(Yields(Pg::Pockets, Only(Pg::NookStop)) && Yields(Pg::TalkMoment, Only(Pg::NookStop)));
+static_assert(Yields(Pg::Abd, Only(Pg::NookStop)) && Yields(Pg::OwnHouse, Only(Pg::NookStop)) && Yields(Pg::TalkLive, Only(Pg::NookStop)));
+static_assert(Yields(Pg::NookStop, Only(Pg::MenuMoment)) && Yields(Pg::NookStop, Only(Pg::ShopIn)));
+static_assert(!Yields(Pg::NookStop, Only(Pg::NookStop) | Bit(Pg::Pockets) | Bit(Pg::TalkMoment) | Bit(Pg::Abd)));
+static_assert(Winner(Only(Pg::Abd) | Bit(Pg::TalkMoment) | Bit(Pg::NookStop)) == Pg::NookStop);
+
 // winner of a pile of claims
 static_assert(Winner(0) == Pg::Count);
 static_assert(Winner(Only(Pg::OwnHouse)) == Pg::OwnHouse);

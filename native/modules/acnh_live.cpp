@@ -1299,8 +1299,8 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
             out.weather_today = g.Get(main_dat + M::WeatherToday, wt) ? wt : -1;
             ReadVisitor(g, out);
             const auto stock = [&](uint32_t at, Item* to, uint32_t n) {
-                uint8_t b[8 * 10];
-                if (n > 10 || !g.Read(main_dat + at, b, n * 8))
+                uint8_t b[8 * 22];
+                if (n > 22 || !g.Read(main_dat + at, b, n * 8))
                     return false;
                 for (uint32_t i = 0; i < n; ++i) {
                     const uint8_t* r = b + i * 8;
@@ -1316,6 +1316,10 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
             out.stock_ok = stock(M::StockCatalog, out.stock_catalog.data(), M::StockCatalogN) &&
                            stock(M::StockLeif, out.stock_leif.data(), M::StockLeifN) &&
                            stock(M::StockRedd, out.stock_redd.data(), M::StockReddN);
+            out.cranny_ok = true;
+            for (uint32_t k = 0; k < M::StockCrannyDays && out.cranny_ok; ++k)
+                out.cranny_ok = stock(M::StockCranny + k * M::StockCrannyStride, out.stock_cranny[k].data(),
+                                      M::StockCrannyN);
         }
         if (need.critters || need.museum) {
             auto& items = museum_buf;

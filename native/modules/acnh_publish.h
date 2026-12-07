@@ -468,6 +468,8 @@ private:
     Out o_s2;
     bool s2_dismissed = false; ///< the Island button sent it away until the talk ends
     bool s2_in = false;        ///< one of its screens is up (WhatToRead reads its values)
+    bool nookstop_in = false;  ///< the Nook Stop terminal / Nook Shopping is up (page_priority NookStop; s2 id 1)
+    bool NookStopAt(const live::LiveSnapshot& s) const; ///< Resident Services, at the terminal (not a counter talk)
     void BuildShops2(const live::LiveSnapshot& s);
     // the v5 progress2 screens (acnh_publish_progress2.cpp): page "pg2", pg2.*
     Out o_pg2;

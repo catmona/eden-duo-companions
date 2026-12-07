@@ -19,17 +19,18 @@
 //    0    Craft        workbench craft list (DIY page, ui.page 4)       every other (acnh_publish.cpp craft_pg)
 //    1    MenuMoment   storage / cooking / customize (m2 1, 2, 3)       pockets, own house, tailor, talk-at-home
 //    2    ShopIn       Nook's Cranny shop page (shop.on)                pockets
-//    3    Pockets      pockets moment (pmo.on, bag_open)                own house, tailor, talk-at-home
-//    4    ShopTalk     Daisy, C.J., Flick, Redd, Label ... (s2.on)      own house, tailor
-//    5    TalkMoment   Airport, Resident Services, K.K., Gulliver (m2)  own house, tailor
-//    6    Cpedia       phone Critterpedia app (cpedia.on)               own house, tailor, talk-at-home
-//    7    Wardrobe     wardrobe furniture / clothes cursor (ward.on)    own house, tailor
-//    8    TalkLive     a talk or a villager's card (tk.on, up)          own house, tailor
+//    3    NookStop     Nook Stop terminal, Nook Shopping (s2.on, id 1)  pockets, every standing page
+//    4    Pockets      pockets moment (pmo.on, bag_open)                own house, tailor, talk-at-home
+//    5    ShopTalk     Daisy, C.J., Flick, Redd, Label ... (s2.on)      own house, tailor
+//    6    TalkMoment   Airport, Resident Services, K.K., Gulliver (m2)  own house, tailor
+//    7    Cpedia       phone Critterpedia app (cpedia.on)               own house, tailor, talk-at-home
+//    8    Wardrobe     wardrobe furniture / clothes cursor (ward.on)    own house, tailor
+//    9    TalkLive     a talk or a villager's card (tk.on, up)          own house, tailor
 //    -- moments above, standing pages below --
-//    9    Tailor       Able Sisters (tailor.on)                         every above
-//   10    TalkHouse    a villager's house, "At home on" (tk.on)         every above
-//   11    OwnHouse     own house, hotel (pg2.on)                        every above
-//   12    Abd          Resident Services stage (abd.on)                 every above
+//   10    Tailor       Able Sisters (tailor.on)                         every above
+//   11    TalkHouse    a villager's house, "At home on" (tk.on)         every above
+//   12    OwnHouse     own house, hotel (pg2.on)                        every above
+//   13    Abd          Resident Services stage (abd.on)                 every above
 //
 // Not in the table (manifest only, acnh_publish.cpp / h/patch_v5map.py): v5.mappg (the museum page the player opened
 // on the companion, the mystery island, the new-day and event pages) stays above everything, as the player picked it
@@ -44,6 +45,7 @@ enum class Pg : uint8_t {
     Craft,
     MenuMoment,
     ShopIn,
+    NookStop,
     Pockets,
     ShopTalk,
     TalkMoment,
