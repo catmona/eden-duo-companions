@@ -784,6 +784,10 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
             o_static.T("flow.plate", std::string{Key} + "ui/day/plate?w=" +
                                          std::to_string(static_cast<int>(widths.Measure(v)) / 2 + 40) +
                                          "&cw=366&h=36&c=e5edd5");
+        if (k == "flow.v5.pairs" || k == "flow.v5.goal") // Flowers: "Pairs to try" / "Next goal" hug their words (+ 24 px a side), covers3
+            o_static.T(k + ".plate", std::string{Key} + "ui/nameplate?w=" +
+                                         std::to_string(std::min(static_cast<int>(widths.Measure(v)) / 2 + 48, 394)) +
+                                         "&cw=394&h=56&c=2f7a5e");
         if (k == "art.v5.rf") // Art's "Real or fake" pill hugs its words (text_scale 5) + 24 px a side (FIX-pages2-r4 Art 5)
             o_static.T("art.v5.rf.plate", std::string{Key} + "ui/nameplate?w=" +
                                               std::to_string(std::min(static_cast<int>(widths.Measure(v)) / 2 + 48, 394)) +
