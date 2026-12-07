@@ -1078,8 +1078,8 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             out = draw::CropAlpha(art.Tex("LMenuDeviceBtn", "DeviceIconMile^x"));
         else if (n == "bell")
             out = art.Tex("LPocketMenuBellBtn", "IconBell^w");
-        else if (n == "bellc") // the Bells bag of the game's counter (Nook's Cranny moment)
-            out = art.Tex("LBellCounterRT", "IconBell^w");
+        else if (n == "bellc") // the Bells bag of the game's counter (Nook's Cranny moment), cropped to the bag
+            out = draw::CropAlpha(art.Tex("LBellCounterRT", "IconBell^w")); // as the mock: s = the bag's height
         else if (n == "turnip")
             out = art.Tex("SwkbdTextAreaKaburiba", "IconKabu^w");
         else if (n == "daisy")
