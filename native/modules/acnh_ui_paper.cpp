@@ -299,7 +299,7 @@ Image NotePage(Art& art) {
         draw::Paste(out, line, 3, 70 + NoteRow * i);
     draw::Paste(out, draw::Rotate90(Pencil(art, NoteH - 14, night ? theme::Draw(C("e9a39a")) : C("e28c82"))), 92, 5);
     PaperGrain(art, out);
-    const Image hole = Hole(art, 36, night ? theme::Page(theme::Mode(), 0, 0) : C("e8dbae"),
+    const Image hole = Hole(art, 36, night ? theme::Page(theme::Look(), 0, 0) : C("e8dbae"),
                             night ? theme::Fill(C("e2d3a6")) : Rgba{0, 0, 0, 0});
     for (int i = 0; i < 11; ++i)
         draw::Paste(out, hole, 26, 19 + NoteRow * i);

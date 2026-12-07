@@ -548,7 +548,7 @@ bool Art::Load(std::string_view key_text, Image& out) {
 
 bool Art::Build(const ArtKey& key, Image& out) {
     // dark and AMOLED: the key's own theme; a picture inside another is built from its own key
-    const int night = key.params.contains("th") ? std::clamp(key.Int("th", 0), 0, 2) : 0;
+    const int night = key.params.contains("th") ? std::clamp(key.Int("th", 0), 0, 3) : 0;
     const auto kind = night ? theme::KindOf(key) : theme::Kind::Picture;
     const theme::Scope scope{kind == theme::Kind::Parts ? night : 0};
     if (kind == theme::Kind::Surface) {
@@ -556,6 +556,7 @@ bool Art::Build(const ArtKey& key, Image& out) {
             return false;
         const theme::Scope surface{night};
         theme::MapSurface(out, key.parts.size() > 2 && key.parts[1] == "nav" && key.parts[2] == "sheet");
+        theme::Grain(out); // C2 (th=3): the wallpaper's dot grain on the card faces
         // the theme sheet's Panels swatches turn black on black in AMOLED: a 3 px lighter ring (8a8164,
         // 5.4:1 on black) inside each small tile tells them apart
         if (night == 2 && key.parts.size() > 2 && key.parts[1] == "nav" && key.parts[2] == "panel" && out.h <= 200) {
@@ -583,6 +584,7 @@ bool Art::Build(const ArtKey& key, Image& out) {
     }
     if (!BuildKey(key, out))
         return false;
+    theme::Grain(out); // C2 (th=3): the wallpaper's dot grain on the card faces
     if (key.Flag("stripe"))
         ui::ButtonStripe(*this, out);
     return true;

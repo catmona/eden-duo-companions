@@ -20,6 +20,10 @@ namespace acnh::theme {
 namespace {
 
 thread_local int t_mode = 0;
+// C2 (owner pick A63, "Use C2"): the light theme at night (game hours 19-4). Built as the dark look (t_mode 1, so every
+// rule that tells light from night keeps working), with its own colours: the light paper times the night paper tint
+// (context/mocks/tod-mock.py night-c2: fefbea -> 3b3872), the wall 1c2148, inks fff6dc / c8cdf0 / ffe07a.
+thread_local bool t_c2 = false;
 std::atomic<int> g_active{0};
 // not 0: after a module restart the runtime still has the old pictures of "ui/th"
 std::atomic<int> g_seq{static_cast<int>(std::chrono::steady_clock::now().time_since_epoch().count() / 1000000 & 0x7fffff)};
@@ -74,13 +78,33 @@ struct Stop {
     double y;
     uint32_t dark, amoled;
 };
+bool OneOfNum(uint32_t v, std::initializer_list<uint32_t> list) {
+    return std::find(list.begin(), list.end(), v) != list.end();
+}
+
 constexpr Stop Ramp[] = {{252, 0x2b3c47, 0x000000}, {236, 0x354853, 0x15130e}, {222, 0x425663, 0x1d1b15},
                          {205, 0x44586a, 0x3a3629}, {182, 0x5a717d, 0x5c553f}, {140, 0x7a8f98, 0x8a8164}};
+
+/// C2: the light paper times the night paper tint (the mock's multiply: CREAM fefbea -> 3b3872)
+Rgba Night(Rgba c) {
+    const auto f = [](int v, double k) { return static_cast<uint8_t>(std::lround(v * k)); };
+    return {f(c.r, 59.0 / 254), f(c.g, 56.0 / 251), f(c.b, 114.0 / 234), c.a};
+}
+bool IsPaper(Rgba c);
+uint32_t C2Of(const Pair& p) {
+    if (p.light == 0xeedfb4 || p.light == 0xfff1c3)
+        return 0x1c2148; // the wall (the Original wallpaper's ground at night)
+    if (p.light == 0xeee2c0)
+        return 0x161a3a; // the dock: a step off the wall
+    if (OneOfNum(p.light, {0xfde0d6, 0xfbdcd8, 0xf0b2a6, 0xfbf5b9}) || !IsPaper(H(p.light)))
+        return p.dark;   // strong colours (capsules, bars, today) and the birthday rose keep the dark look's
+    return Num(Night(H(p.light)));
+}
 
 bool Find(Rgba c, Rgba& out) {
     for (const auto& p : Surfaces)
         if (p.light == Num(c)) {
-            out = H(t_mode == 2 ? p.amoled : p.dark);
+            out = H(t_c2 ? C2Of(p) : t_mode == 2 ? p.amoled : p.dark);
             out.a = c.a;
             return true;
         }
@@ -101,6 +125,8 @@ double PaperShare(Rgba c) {
 
 Rgba Paper(Rgba c) {
     const double y = Lum(c);
+    if (t_c2 && !(c.r - c.b >= 60 && y > 215)) // C2: the paper keeps its tint under the night multiply (a selection's yellow: the dark rule)
+        return Night(c);
     const bool am = t_mode == 2;
     Rgba o = H(am ? Ramp[0].amoled : Ramp[0].dark);
     for (size_t i = 0; i + 1 < std::size(Ramp); ++i)
@@ -155,7 +181,11 @@ Rgba Lighten(Rgba c) {
     const double y = Lum(c);
     const int ch = Chroma(c);
     Rgba o;
-    if (ch >= 90 && c.b > c.r && c.b > c.g)
+    if (t_c2 && ch >= 90 && c.r > 180 && c.g >= 110 && c.r > c.b)
+        o = H(0xffe07a); // C2's gold: the orange of the light look
+    else if (t_c2 && ch < 90 && !(c.g >= c.r && ch >= 40))
+        o = H(y < 78 ? 0xfff6dc : 0xc8cdf0); // C2's INK and SUB
+    else if (ch >= 90 && c.b > c.r && c.b > c.g)
         o = H(0xa3adff);
     else if (ch >= 90 && c.r > 180 && c.g < 110)
         o = H(0xff9a82);
@@ -229,11 +259,16 @@ void PublishText(void* userdata, const char* name, const char* value) {
 int Mode() {
     return t_mode;
 }
-Scope::Scope(int mode) : before(t_mode) {
-    t_mode = mode;
+int Look() {
+    return t_c2 ? 3 : t_mode;
+}
+Scope::Scope(int mode) : before(Look()) {
+    t_mode = mode == 3 ? 1 : mode;
+    t_c2 = mode == 3;
 }
 Scope::~Scope() {
-    t_mode = before;
+    t_mode = before == 3 ? 1 : before;
+    t_c2 = before == 3;
 }
 
 Rgba Fill(Rgba c) {
@@ -251,6 +286,8 @@ Rgba Ink(Rgba c) {
 }
 
 Rgba IconPlate(Rgba light) {
+    if (t_c2)
+        return {124, 120, 180, 255}; // the plate's mid slate, in C2's indigo
     return t_mode ? Rgba{118, 134, 142, 255} : light;
 }
 
@@ -273,7 +310,7 @@ Rgba Edge(Rgba light) {
     if (t_mode == 2 && (Num(light) == 0x4154df || Num(light) == 0x3d49d6))
         return H(0x5964d8);
     if (IsPaper(light) && Lum(o) < (t_mode == 2 ? 24 : 60))
-        return H(t_mode == 2 ? 0x4a4536 : 0x3a4f5b);
+        return t_c2 ? Night(H(0xe2d3a6)) : H(t_mode == 2 ? 0x4a4536 : 0x3a4f5b);
     return {0, 0, 0, 0};
 }
 
@@ -300,6 +337,13 @@ Kind KindOf(const ArtKey& key) {
 }
 
 Rgba Page(int mode, double x, double y) {
+    if (mode == 3) { // the Original wallpaper at night: wall 1c2148, its 6 px dots (40 x 20) DOTC times the wall tint
+        const double dx = std::fmod(x + 0.5, 40.0), dy = std::fmod(y + 0.5, 20.0);
+        const double d = std::hypot(std::min(dx, 40 - dx), std::min(dy, 20 - dy));
+        const double k = std::clamp(3.5 - d, 0.0, 1.0);
+        const auto c = [k](int a, int b) { return static_cast<uint8_t>(a + (b - a) * k + 0.5); };
+        return {c(0x1c, 0x1e), c(0x21, 0x24), c(0x48, 0x50), 255};
+    }
     if (mode != 1)
         return {0, 0, 0, 255};
     const double d = std::hypot(std::fmod(x + 20, 40.0) - 29.5, std::fmod(y + 20, 40.0) - 29.5);
@@ -314,7 +358,7 @@ void MapSurface(Image& img, bool page) {
         for (int y = 0; y < img.h; ++y)
             for (int x = 0; x < img.w; ++x) {
                 uint8_t* p = img.At(x, y);
-                const Rgba to = Page(t_mode, x * s, y * s);
+                const Rgba to = Page(Look(), x * s, y * s);
                 p[0] = to.r, p[1] = to.g, p[2] = to.b;
             }
         return;
@@ -337,11 +381,37 @@ bool Sentinel(std::string_view logical, Image& out) {
     if (!logical.starts_with(head))
         return false;
     const int n = std::atoi(std::string{logical.substr(head.size())}.c_str()) - 1;
-    if (n >= 0 && n % 4 <= 2 && g_active.exchange(n % 4) != n % 4)
+    if (n >= 0 && g_active.exchange(n % 4) != n % 4)
         g_seq.fetch_add(1);
     out = Image{1, 1};
     return true;
 }
+void Grain(Image& img) {
+    if (!t_c2)
+        return;
+    // C2's dot grain on the card faces (A63): the Original wallpaper's dot grid (6 px dots every 40 x 20) in its dot
+    // colour fdf4c7 at alpha 0.10 over the face only (the face colour exactly: not the edge, rows, pills or text)
+    const Rgba face = Night(H(0xfefbea)), face2 = Night(H(0xfffbe8)), face3 = Night(H(0xfdfbeb));
+    for (int y = 0; y < img.h; ++y) {
+        const double dy = std::fmod(y + 0.5, 20.0), ey = std::min(dy, 20 - dy);
+        if (ey > 3.5)
+            continue;
+        for (int x = 0; x < img.w; ++x) {
+            const double dx = std::fmod(x + 0.5, 40.0), ex = std::min(dx, 40 - dx);
+            if (ex > 3.5)
+                continue;
+            uint8_t* p = img.At(x, y);
+            const Rgba c{p[0], p[1], p[2], 255};
+            if (p[3] < 250 || (Num(c) != Num(face) && Num(c) != Num(face2) && Num(c) != Num(face3)))
+                continue;
+            const double k = 0.10 * std::clamp(3.5 - std::hypot(ex, ey), 0.0, 1.0);
+            p[0] = static_cast<uint8_t>(std::lround(p[0] + (0xfd - p[0]) * k));
+            p[1] = static_cast<uint8_t>(std::lround(p[1] + (0xf4 - p[1]) * k));
+            p[2] = static_cast<uint8_t>(std::lround(p[2] + (0xc7 - p[2]) * k));
+        }
+    }
+}
+
 int Active() {
     return g_active.load();
 }

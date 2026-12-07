@@ -821,6 +821,8 @@ void Publisher::BuildClock(const live::LiveSnapshot& s) {
         return;
     }
     o_clock.I("clock.min", s.mi);
+    // C2 (owner pick A63): the light theme takes its night look in the game's night hours, 19:00 to 4:59
+    o_clock.I("clock.night", s.h >= 19 || s.h <= 4 ? 1 : 0);
     // the date follows the game's day (it turns at 5 AM, as the calendar and the checklist do); the time is the clock's own
     const Ymd g = CivilFromDays(GameDay(s));
     const int wd = s.h <= 4 ? (s.wday + 6) % 7 : s.wday;

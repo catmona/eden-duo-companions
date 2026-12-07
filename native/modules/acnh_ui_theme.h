@@ -26,7 +26,10 @@ struct ArtKey;
 
 namespace acnh::theme {
 
-int Mode(); ///< 0 light, 1 dark, 2 AMOLED: of the picture being built on this thread
+int Mode(); ///< 0 light, 1 dark, 2 AMOLED: of the picture being built on this thread (C2 builds as 1)
+/// Mode() with C2 told apart: 3 = C2, the light theme at night (owner pick A63: indigo paper 3b3872, wall 1c2148,
+/// the wallpaper's dot grain on the card faces). A key with th=3 builds as the dark look in C2's colours.
+int Look();
 
 class Scope {
 public:
@@ -54,7 +57,10 @@ enum class Kind { Parts, Surface, Picture };
 /// pixel. Picture: keeps its colours.
 Kind KindOf(const ArtKey& key);
 void MapSurface(Image& img, bool page = false);
-/// The page of a night theme at (x, y) of 1240 x 1080: slate with a dot every 40 px, or plain black.
+/// C2 only: the wallpaper's dot grain (alpha 0.10) on the pixels of the card face colour.
+void Grain(Image& img);
+/// The page of a night theme at (x, y) of 1240 x 1080: slate with a dot every 40 px, or plain black; 3 (C2):
+/// the wall 1c2148 with the Original wallpaper's dots.
 Rgba Page(int mode, double x, double y);
 
 /// The module cannot read a package flag, so the manifest asks for the picture
