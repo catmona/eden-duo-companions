@@ -47,7 +47,8 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     const uint16_t id = cur >= 0 ? s.pockets[static_cast<size_t>(cur)].id : 0xFFFE;
     Catalog::Outfit of;
     const bool cloth = cat && lang >= 0 && id != 0xFFFE && cat->OutfitOf(static_cast<Lang>(lang), id, of);
-    const bool on = s.bag_open && cat && lang >= 0 && slots > 0 && !cloth && !shop_in && !pmo_dismissed;
+    const bool on = s.bag_open && cat && lang >= 0 && slots > 0 && !cloth && !shop_in && !pmo_dismissed &&
+                    m2_scr != 3 && !craft_pg; // the workbench Customize moment and craft list keep the screen (fix6)
     pmo_shown = on;
     // The snapshot is cleared every tick: the built values stay in o_pmo and are sent every tick; only pmo.on is
     // set here, and the body is rebuilt when its inputs change (clearing it first left pmo.on alone: an empty page)

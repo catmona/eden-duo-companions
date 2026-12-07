@@ -67,7 +67,7 @@ int Publisher::Pg2Of(const live::LiveSnapshot& s) const {
 }
 
 void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
-    const int want = m2_scr > 0 ? 0 : Pg2Of(s); // a home2set moment keeps the screen
+    const int want = m2_scr > 0 || craft_pg ? 0 : Pg2Of(s); // a home2set moment keeps the screen; the workbench craft list shows the DIY page, not At home (fix6)
     if (want != pg2_was)
         pg2_dismissed = false;
     pg2_was = want;
