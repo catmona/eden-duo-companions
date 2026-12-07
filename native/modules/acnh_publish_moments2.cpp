@@ -499,7 +499,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             songs += it.kind == kMusic ? 1 : 0;
         look("", ui + "npcphoto?who=tkkA", "", "Singer \xC2\xB7 at the plaza", "K.K. Slider");
         const bool sat = s.clock_ok && s.wday == 6;
-        band(3, std::string{Key} + "icon/npc/tkk",
+        band(3, std::string{Key} + "icon/npc/tkkA?s=40",
              sat ? "Ask K.K. for a song at his show tonight" : "Ask K.K. for a song at his show");
         const Catalog::Item* rec = kk.empty() ? nullptr : kk.front();
         facts({{"Nook's Cranny sells a record", bell34, rec && rec->price > 0 ? Num(rec->price) : ""}});
