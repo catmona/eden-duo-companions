@@ -23,6 +23,7 @@
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
+#include "acnh_critters.h"
 #include "acnh_lang.h"
 #include "acnh_lang_grammar.h"
 #include "acnh_map.h"
@@ -900,6 +901,139 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
             }
         }
     }
+}
+
+// map-fishing (map-BRIEF, mocks/p3/map-fishing.png): Wanted now = every fish out at this hour and month in the
+// island's hemisphere (FishAppear*Param through CritterHours) that is not donated yet, Nook's price (ItemParam.Price
+// / 4) highest first; squid and sea butterfly (sea creatures) and the mitten crab (a fish) count as fish. fw.n is the
+// whole count; at night (7 PM - 6 AM) 5 rows show and fw.more names the rest, by day up to 8. Pockets not donated:
+// mus_give (UpdateMuseum). Values are kept every tick; fw.ok 0 while the clock, hemisphere or museum is not read.
+void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
+    Catalog* cat = services.catalog;
+    const bool ok = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 && s.donated_ok;
+    uint64_t key = Mix(0xf15b, static_cast<uint64_t>(lang + 2));
+    key = Mix(key, ok ? (uint64_t(s.mo) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
+    key = MixBytes(key, s.donated.data(), s.donated.size() * 2);
+    key = MixBytes(key, mus_give.data(), mus_give.size() * 2);
+    const int slots = std::min<int>(s.pocket_slots, 40);
+    for (int i = 0; i < slots; ++i)
+        key = Mix(key, s.pockets[i].Empty() ? 0 : s.pockets[i].id + 1);
+#if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
+    char fb[PROP_VALUE_MAX] = {};
+    const bool force = __system_property_get("debug.acnh.fish", fb) > 0 && fb[0] == '1';
+#else
+    const bool force = false;
+#endif
+    key = Mix(key, force);
+    if (o_fw.key == key)
+        return;
+    o_fw.Clear();
+    o_fw.key = key;
+    Out& o = o_fw;
+    o.I("fw.force", force ? 1 : 0);
+    o.I("fw.ok", ok ? 1 : 0);
+    const bool de = lang == static_cast<int>(Lang::EUde);
+    const bool night = s.h < 6 || s.h >= 19;
+    const int rows_max = night ? 5 : 8;
+    struct Row {
+        int k;
+        uint16_t uid, item;
+        int64_t price;
+    };
+    std::vector<Row> rows;
+    if (ok) {
+        std::unordered_set<uint16_t> donated(s.donated.begin(), s.donated.end());
+        for (int k : {1, 2})
+            for (const auto& c : cat->Critters(k)) {
+                if (donated.contains(c.item))
+                    continue;
+                if (k == 2) {
+                    const std::string en = cat->ItemName(Lang::USen, c.item);
+                    if (en != "squid" && en != "sea butterfly")
+                        continue;
+                }
+                if (!(CritterHours(*cat, k, c.item, s.mo, s.hemi) & (1u << s.h)))
+                    continue;
+                const auto* it = cat->FindItem(c.item);
+                rows.push_back({k, c.uid, c.item, it && it->price > 0 ? it->price / 4 : 0});
+            }
+        std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.price > b.price; });
+    }
+    o.I("fw.n", static_cast<int64_t>(rows.size()));
+    o.T("fw.count", ok ? std::to_string(rows.size()) : "");
+    const Lang l = static_cast<Lang>(std::max(lang, 0));
+    const auto name = [&](uint16_t item) {
+        std::string nm = cat->ItemName(l, item);
+        if (!nm.empty() && nm[0] >= 'a' && nm[0] <= 'z')
+            nm[0] = static_cast<char>(nm[0] - 'a' + 'A');
+        return nm;
+    };
+    static const char* const ShEn[] = {"tiny", "small", "medium", "large", "very large", "huge", "long", "fin"};
+    static const char* const ShDe[] = {"winzig", "klein", "mittel", "groß", "sehr groß", "riesig", "lang", "Flosse"};
+    const size_t shown = rows.size() > static_cast<size_t>(rows_max) ? static_cast<size_t>(rows_max) : rows.size();
+    o.I("fw.rows", static_cast<int64_t>(shown));
+    for (int i = 0; i < 8; ++i) {
+        const std::string p = "fw." + std::to_string(i) + ".";
+        if (static_cast<size_t>(i) >= shown) {
+            for (const char* f : {"icon", "name", "sub", "price", "size"})
+                o.T(p + f, "");
+            continue;
+        }
+        const Row& r = rows[i];
+        const CritterInfo info = FindCritterInfo(*cat, r.k, r.item);
+        o.T(p + "icon", std::string{Key} + "ui/crit/pic/" + std::to_string(r.k) + "/" + std::to_string(r.uid) +
+                            "?w=96&h=58");
+        o.T(p + "name", name(r.item));
+        std::string sub = info.place[de ? 1 : 0];
+        if (r.k == 2)
+            sub = de ? "Tauchen" : "Diving";
+        // until when this month's hours run out today: the last hour of the run that holds now
+        const uint32_t hrs = CritterHours(*cat, r.k, r.item, s.mo, s.hemi);
+        if (hrs != 0xffffffu) {
+            int e = s.h, n = 0;
+            while (n < 24 && (hrs & (1u << ((e + 1) % 24))))
+                e = (e + 1) % 24, ++n;
+            const int end = (e + 1) % 24;
+            const int h12 = end % 12 == 0 ? 12 : end % 12;
+            sub += (sub.empty() ? "" : " \xc2\xb7 ") + std::string{de ? "bis " : "until "} +
+                   (de ? std::to_string(end) + " Uhr" : std::to_string(h12) + (end < 12 ? " AM" : " PM"));
+        }
+        o.T(p + "sub", sub);
+        o.T(p + "price", r.price ? Num(r.price) : "");
+        o.T(p + "size", info.shadow >= 0 && info.shadow < 8 ? (de ? ShDe : ShEn)[info.shadow] : "");
+    }
+    std::string more;
+    if (rows.size() > shown) {
+        more = std::to_string(rows.size() - shown) + (de ? " weitere, billiger: " : " more, cheaper: ");
+        for (size_t i = shown; i < rows.size(); ++i) {
+            if (i > shown)
+                more += ", ";
+            if (i >= shown + 3) {
+                more += "...";
+                break;
+            }
+            more += name(rows[i].item);
+        }
+    }
+    o.T("fw.more", more);
+    // pockets not donated: one icon per item with its count
+    int pk = 0;
+    for (const uint16_t id : mus_give) {
+        if (pk >= 6)
+            break;
+        int cnt = 0;
+        for (int i = 0; i < slots; ++i)
+            cnt += !s.pockets[i].Empty() && s.pockets[i].id == id;
+        const std::string p = "fw.pk." + std::to_string(pk) + ".";
+        o.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(id) + "?s=64&trim=1");
+        o.T(p + "n", cnt > 1 ? "x" + std::to_string(cnt) : "");
+        ++pk;
+    }
+    for (int j = pk; j < 6; ++j) {
+        o.T("fw.pk." + std::to_string(j) + ".icon", "");
+        o.T("fw.pk." + std::to_string(j) + ".n", "");
+    }
+    o.I("fw.pk.n", mus_known ? pk : -1);
 }
 
 } // namespace acnh

@@ -374,6 +374,8 @@ private:
     uint16_t catch_item = 0;
     uint64_t catch_at = 0;
     void BuildCatch(const live::LiveSnapshot& s);
+    Out o_fw; ///< map-fishing (v5 map2): fw.* Wanted now and the pockets not donated
+    void BuildFishWanted(const live::LiveSnapshot& s);
     // the ABD moment (acnh_publish_abd.cpp): savings, wallet, interest day and Miles in Resident Services
     Out o_abd;
     bool abd_in = false, abd_dismissed = false;

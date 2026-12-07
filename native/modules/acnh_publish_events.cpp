@@ -405,6 +405,14 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     o.I("ev.live.n", static_cast<int64_t>(live.size())); // Today line: ev.live.<i> = sheet id
     // bar-states 4: the clock is stale, the rows are last known: Home's bar fades (the veil's hide_bind)
     o.I("v5.bar.fade", !s.clock_ok && !clock_last.empty() ? static_cast<int64_t>(live.size()) : 0);
+    { // map-fishing: the Museum row of Home's bar opens Wanted now (n * 10 + row + 1 of the n-row card)
+        const size_t n = std::min<size_t>(live.size(), 3);
+        int64_t mr = 0;
+        for (size_t i = 0; i < n; ++i)
+            if (live[i] == 7)
+                mr = static_cast<int64_t>(n * 10 + i + 1);
+        o.I("v5.musrow", mr);
+    }
     if (!live.empty())
         ev_live_n_held = static_cast<int>(live.size());
     o.I("ev.live.n_held", ev_live_n_held); // the chips' hide_bind (ev.live.n is their anim gate)
