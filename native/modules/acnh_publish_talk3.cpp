@@ -383,8 +383,9 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
 // The new-day card's scale-in: MOTION-SPEC.md:143 MsgWinNotice_In, 18 frames of 1/30 s (600 ms): the scale from 0.714
 // to 1 over f0-f8 (p3_talk.py's gif: smoothstep), 1.01 over f9-f13, then 1. The images scale about the sheet's centre
 // (scale_bind nd.s, x 1000), the labels move by nd.ds = nd.s - 1000 times their distance from it (x_bind / y_bind).
-// The page's own fade (add_page) brings the alpha. A card of 5 or 6 rows is over 60 % of the screen, so it does not
-// scale (MOTION-LIMITS.md: a partial redraw needs a dirty box of 60 % or less); its rows still fade in one by one.
+// The page's own fade (add_page) brings the alpha. A card of 4 to 6 rows is over 60 % of the screen at 1.01 (4 rows:
+// 60.1 %), so it does not scale (MOTION-LIMITS.md: a partial redraw needs a dirty box of 60 % or less); its rows
+// still fade in one by one.
 void Publisher::NewDayMotion() {
     static constexpr int16_t Scale[18] = {714, 726, 759, 804, 857, 910, 955, 988, 1000,
                                           1010, 1010, 1010, 1010, 1010, 1000, 1000, 1000, 1000};
@@ -393,7 +394,7 @@ void Publisher::NewDayMotion() {
         nd_t0 = now, nd_mvisit = nd_visit;
     nd_was = nd_show;
     const uint64_t f = nd_show ? (now - nd_t0) * 30 / 1000 : 18;
-    const int sc = f < 18 && nd_rows <= 4 ? Scale[f] : 1000;
+    const int sc = f < 18 && nd_rows <= 3 ? Scale[f] : 1000;
     o_ndm.Clear();
     o_ndm.I("nd.s", sc);
     o_ndm.I("nd.ds", sc - 1000);
