@@ -109,16 +109,18 @@ bool Publisher::FestiveDays(const live::LiveSnapshot& s, int64_t& xe, int64_t& r
     return r2s >= 0;
 }
 
-// event (p3_talk.py event()): from 14 days before the festive recipes start (the XmasReady1 run, the
-// ornaments' first day) until Toy Day: the day sheet, the 6 festive DIYs needing the fewest ornaments,
-// and what of their materials the pockets and storage hold.
+// event (p3_talk.py event()): on the event day itself (Toy Day, the game's XmasEve row for the hemisphere) and on
+// no other day: the day sheet, the 6 festive DIYs needing the fewest ornaments, and what of their materials the
+// pockets and storage hold. (talk3 opened it from 14 days before the festive recipes, so on a normal December
+// day it took over Home as soon as the island loaded; Thor, Dec 7.) The days before Toy Day are the new-day
+// card's festive row.
 void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     const char force = ForceTalk3();
     int64_t xe = -1, r2s = -1, r2e = -1;
     const bool days = cat && lang >= 0 && FestiveDays(s, xe, r2s, r2e);
     const int64_t today = s.clock_ok ? GameDay(s) : 0;
-    const bool on = days && (force == '1' || (today >= r2s - 14 && today <= xe));
+    const bool on = days && (force == '1' || today == xe);
     uint64_t key = Mix(0x7a13, static_cast<uint64_t>(lang + 2));
     key = Mix(key, (uint64_t(on) << 40) | uint64_t(today & 0xFFFFFFFF));
     if (on) {
