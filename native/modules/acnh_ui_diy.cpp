@@ -127,8 +127,9 @@ Image ItemBadge(Art& art, std::string_view kind, double d) {
             kind == "done"
                 ? draw::Fit(draw::Tint(art.Tex("LRecipeBtn", "WorkBenchCardCheckMark^t"), C("ffffff00"), C("ffffffff")),
                             d * 0.6, d * 0.6)
-                : draw::Fit(draw::MaskTint(art.Tex("LCatalogShoppingBCatBtn", "IconCatBag^s"), C("ffffffff")), d * 0.58,
-                            d * 0.58);
+                // the card's own pocket mark in white (IconCatBag^s is a disc with the bag cut out: it read as a ring)
+                : draw::Fit(draw::Tint(art.Tex("LRecipeBtn", "WorkBenchPocketMark^t"), C("ffffff00"), C("ffffffff")),
+                            d * 0.6, d * 0.6);
         if (out.Empty() || mk.Empty())
             return {};
         draw::PasteC(out, mk, out.w / 2.0, out.h / 2.0);
