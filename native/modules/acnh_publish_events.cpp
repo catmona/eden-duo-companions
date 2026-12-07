@@ -353,6 +353,9 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
                     live_vis.erase(live_vis.begin() + static_cast<std::ptrdiff_t>(i));
         live.insert(live.begin(), 12);
         live_vis.insert(live_vis.begin(), std::string{});
+        // on a friend's island the bar is two lines, as in the mock (p3/online): Visiting, then the island's next
+        if (place_kind == 6 && live.size() > 2)
+            live.resize(2), live_vis.resize(2);
     }
     const auto ends = [&](size_t i) { return ends_v(live[i], live_vis[i]); };
     const auto who_of_v = [&](int sh, const std::string& who) -> std::string { // whose card tells about event `sh`

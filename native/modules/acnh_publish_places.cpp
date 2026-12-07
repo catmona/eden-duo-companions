@@ -222,9 +222,14 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
                         have += StackCount(*cat, s.pockets[static_cast<size_t>(i)]);
             }
         }
-        b = {{std::string{Key} + "ui/icon/ticket?s=44", "Hotel tickets", "in your pockets", have >= 0 ? Num(have) : ""},
+        // 200 Hotel Tickets buy one room design: the game's price, no table read holds it (research wave2-web-facts,
+        // slice1-places-npcs; the mock's PER_DESIGN). Icons as in the mock: the ticket item (LHotelTicket), the design
+        // card (Layout_MenuIcon_PaperRecipe), the hotel host's face (Layout_NpcIcon_kpm, Kapp'n's family)
+        static constexpr int kTicketsPerDesign = 200;
+        b = {{std::string{Key} + "ui/icon/ticket?s=44", "Hotel tickets",
+              std::to_string(kTicketsPerDesign) + " for a room design", have >= 0 ? Num(have) : ""},
              {Menu("PaperRecipe"), "Today", "two designs a day", "", "", 0, 0, 1},
-             {std::string{Key} + "ui/icon/hotel?s=44", "Rooms done", "rooms 101 to 108", "", "", 0, 0, 1}};
+             {Face("kpm", 44), "Rooms done", "rooms 101 to 108", "", "", 0, 0, 1}};
         break;
     }
     case 6: {
@@ -232,14 +237,16 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         // the clock the game shows; the friend's island name is not read (gap): the ribbon says whose it is
         rib = "A friend's island";
         ta = "Their shops";
-        static constexpr struct {
+        // the shops' own icons as in the mock: Nook's Cranny's leaf (Layout_MenuIcon_Leaf) and Able Sisters' map pin
+        // (LMapIconTailor, acnh_map_icons.cpp)
+        const std::string kLeaf = Menu("Leaf"), kTailor = std::string{Key} + "map/icon/tailor?s=44";
+        const struct {
             int shop;
-            const char* who;
+            const std::string& pic;
             const char* name;
-        } kShop[] = {{0, "Timmy", "Nook's Cranny"}, {1, "Mabel", "Able Sisters"}};
+        } kShop[] = {{0, kLeaf, "Nook's Cranny"}, {1, kTailor, "Able Sisters"}};
         for (const auto& k : kShop) {
-            const std::string lab = NpcLabel(k.who);
-            Row r{lab.empty() ? std::string{} : Face(lab, 44), k.name};
+            Row r{k.pic, k.name};
             if (s.clock_ok) {
                 const auto st = shops::At(shops::HoursOf(k.shop, shops::kOrdinance), s.h, s.mi);
                 r.sub = ShopLine(st);
