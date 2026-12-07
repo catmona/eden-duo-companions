@@ -820,8 +820,24 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         return true;
     }
     if (g == "card") {
-        out = Card(art, key.Num("w", 200), key.Num("h", 120), key.Col("c", C("fffbe8")),
-                   key.Num("r", 44));
+        const double w = key.Num("w", 200), h = key.Num("h", 120), r = key.Num("r", 44);
+        out = Card(art, w, h, key.Col("c", C("fffbe8")), r);
+        // e=<rgb>: the designs' card (design/family.py card): a t px outline in e under the face; sd=N: the soft
+        // drop shadow 5 px down, N px of room under the card (the rect is N px taller)
+        if (key.params.contains("e")) {
+            const double t = std::clamp(key.Num("t", 2), 1.0, 8.0);
+            Image o = Card(art, w, h, key.Col("e", C("e2d3a6")), r);
+            draw::Composite(o, Card(art, w - 2 * t, h - 2 * t, key.Col("c", C("fffbe8")), std::max(r - t, 2.0)),
+                            static_cast<int>(t), static_cast<int>(t));
+            out = std::move(o);
+        }
+        if (const int below = key.Int("sd", 0); below > 0) {
+            Image o{out.w, out.h + std::min(below, 24)};
+            if (key.Int("th", 0) != 2)
+                ui::SoftShadow(art, o, 0, 5, w, h, r, 4, ui::CardShadowInk());
+            draw::Paste(o, out, 0, 0);
+            out = std::move(o);
+        }
         return true;
     }
     if (g == "paper")

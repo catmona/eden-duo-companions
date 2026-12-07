@@ -46,7 +46,7 @@ using namespace pub;
 
 namespace {
 
-constexpr const char* kDot = " \xC2\xB7 ";
+constexpr const char* kDot = "  \xC2\xB7  "; // FIX-p3-shared 8: the design's wider gaps
 
 std::string Clock(int h) {
     if (h == 12)
@@ -89,7 +89,7 @@ const char* const kTitles[] = {"", "Nook Shopping", "Daisy Mae", "C.J.", "Flick"
                                "Leif", "Kicks", "Saharah", "Label"};
 // the section titles, in the order of patch_v5shops2.py SEC1 / SEC2
 const char* const kSec1[] = {"If you order it", "If you buy now", "Next Sunday", "If you sell your fish to C.J.",
-                             "If you sell your bugs to Flick", "If you buy it", "Tickets and hours"};
+                             "If you sell your bugs to Flick", "If you buy it", "Her theme today"};
 const char* const kSec2[] = {"Orders today", "Selling them", "Sells best to C.J.", "Sells best to Flick",
                              "On the boat today", "Leif sells today", "Kicks sells today", "Saharah sells today",
                              "What you wear today"};
@@ -176,6 +176,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     };
 
     std::string fact, kind, name, look_icon, band_txt, band_icon, band_face;
+    std::string nr; // not read: the looking-at card shows the page-states pair (title + this line), never an error title
     int band = -1; // 0 done, 1 alert, 2 total
     std::vector<Seg> segs;
     int s1 = 0, s2 = 0;
@@ -204,7 +205,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     case 1: { // Nook Shopping
         fact = "";
         kind = "In the Nook Shopping catalog";
-        name = "The catalog's item is not read";
+        nr = "Today's catalog item is not read from the game";
         wallet_segs();
         s1 = 0;
         t1.push_back(wallet_tile);
@@ -221,7 +222,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     }
     case 2: { // Daisy Mae
         const int64_t price = s.kabu_sun > 0 && s.kabu_sun < 10000 ? s.kabu_sun : 0;
-        const bool here = s.clock_ok && Wday(today) == 0 && s.h >= 5 && s.h < 12;
+        // the screen opens only while talking to her, and she visits on Sunday mornings: always the design's "here"
+        const bool here = true;
         const uint16_t kabu = 2632; // field::Turnips: a bunch of 10
         look_icon = icon(kabu, 190);
         kind = std::string{"Stalk market"} + kDot + "bunches of 10";
@@ -365,7 +367,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     case 5: { // Jolly Redd
         fact = std::string{"On the beach today"} + kDot + hours(7);
         kind = std::string{"Art"} + kDot + "on Redd's boat";
-        name = "His works are not read";
+        nr = "The works on his boat are not read from the game";
         wallet_segs();
         s1 = 5;
         t1.push_back(wallet_tile);
@@ -389,7 +391,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         fact = std::string{"On the plaza today"} + kDot + hours(shop);
         kind = id == 6 ? "Plants" : id == 7 ? "Shoes and bags" : "Rugs and wallpaper";
         kind += std::string{kDot} + kTitles[id] + "'s stall";
-        name = "The stall's stock is not read";
+        nr = "The stall's stock is not read from the game";
         wallet_segs();
         s1 = 5;
         t1.push_back(wallet_tile);
@@ -417,15 +419,17 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             segs.push_back({0, "You have " + std::to_string(p + c) + ":", true});
             segs.push_back({0, std::to_string(p) + " in your pockets, " + std::to_string(c) + " in storage", false});
         } else {
-            name = "Label's ticket is not read";
+            nr = "Label's ticket is not read from the game";
         }
         band = 0;
         band_txt = "Trade it at the Able Sisters";
         band_face = std::string{Key} + "icon/npc/hgc";
         s1 = 6;
-        if (tk)
-            t1.push_back({"Tickets", std::to_string(p + c), "in pockets and storage", 2, icon(tk, 44)});
-        t1.push_back({"Able Sisters", s.clock_ok ? hours(1) : "", "her theme today is not read", 0, ""});
+        // the design's three tiles; her theme and the outfit are not read (their values stay empty)
+        t1.push_back({"She asks for", "", "her theme is not read", 0, ""});
+        t1.push_back({"Your outfit fits", "", "what you wear is not read", 0, ""});
+        const auto* ci = tk ? cat->FindItem(tk) : nullptr;
+        t1.push_back({"A ticket buys", ci && ci->price > 0 ? Num(ci->price) : "", "at the Able Sisters", 1, ""});
         s2 = 8;
         msg = "Her theme and what you wear are not read yet";
         break;
@@ -441,7 +445,10 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.I("s2.look.on", look_icon.empty() ? 0 : 1);
     o_s2.T("s2.look.icon", look_icon);
     o_s2.T("s2.look.kind", kind);
-    o_s2.T("s2.look.name", name);
+    o_s2.T("s2.look.name", nr.empty() ? name : "");
+    o_s2.I("s2.look.nr", nr.empty() ? 0 : 1);
+    o_s2.T("s2.look.nrt", nr.empty() ? "" : "Not read yet");
+    o_s2.T("s2.look.nrs", nr);
     for (int k = 0; k < 3; ++k)
         o_s2.I("s2.band.k" + std::to_string(k), band == k ? 1 : 0);
     o_s2.T("s2.band.txt", band >= 0 ? band_txt : "");
@@ -539,6 +546,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     const bool m_on = !grid_on && u.empty() && !msg.empty();
     o_s2.I("s2.m.on", m_on ? 1 : 0);
     o_s2.T("s2.m.txt", m_on ? msg : "");
+    o_s2.T("s2.m.sub", m_on && msg.find("not read") != std::string::npos ? "It shows here once the module reads it" : "");
 }
 
 } // namespace acnh
