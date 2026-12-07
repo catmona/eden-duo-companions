@@ -114,11 +114,22 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
                 }
             }
     }
+    // the kind's own coloured game icon (Layout_MenuIcon_Tops, the striped shirt, ...; owner rule A71: never a
+    // silhouette); a kind with no such icon takes the item's own menu icon
+    static const std::unordered_map<std::string, const char*> KindIcon = {
+        {"Tops", "Tops"},   {"OnePiece", "Onepiece"}, {"Bottoms", "Bottoms"}, {"Cap", "Cap"},
+        {"Helmet", "Cap"},  {"Shoes", "Shoes"},       {"Socks", "Socks"},     {"Bag", "Bag"}};
+    std::string kicon;
+    if (const auto ki = KindIcon.find(kind); ki != KindIcon.end())
+        kicon = std::string{"module:acnh/icon/menu/"} + ki->second + "?s=34";
+    else if (item && item->menu_icon.starts_with("Layout_MenuIcon_"))
+        kicon = "module:acnh/icon/menu/" + item->menu_icon.substr(16) + "?s=34";
+    o_ward.T("ward.kicon", kicon);
     if (kind == "OnePiece")
         kind = "Dress";
     else if (kind == "Cap" || kind == "Helmet")
         kind = "Headwear";
-    o_ward.T("txt.ward.kind", kind.empty() ? of.colour : kind + " \xC2\xB7 " + of.colour);
+    o_ward.T("txt.ward.kind", kind.empty() ? of.colour : kind + "  \xC2\xB7  " + of.colour);
     const int st1 = item ? item->style1 : 0, st2 = item && item->style2 != item->style1 ? item->style2 : 0;
     std::string style = st1 ? std::string{StyleWord[st1]} : std::string{};
     if (st2)
