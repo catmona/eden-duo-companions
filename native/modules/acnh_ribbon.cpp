@@ -406,6 +406,17 @@ std::string Key(int face, const std::string& hex) {
 }
 } // namespace
 
+void RibbonRecolour(Image& img, Rgba from, Rgba to) {
+    if (from.r == to.r && from.g == to.g && from.b == to.b)
+        return;
+    ribbon::Recolour rc;
+    rc.on = true;
+    rc.from = ribbon::ToHsv(from.r, from.g, from.b);
+    rc.to = ribbon::ToHsv(to.r, to.g, to.b);
+    for (size_t i = 0; i + 3 < img.rgba.size(); i += 4)
+        rc.Apply(&img.rgba[i]);
+}
+
 std::string RibbonDefaultKey() {
     return Key(400, RibbonYellow);
 }

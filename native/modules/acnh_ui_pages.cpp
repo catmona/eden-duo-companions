@@ -23,6 +23,7 @@
 #include "acnh_font.h"
 #include "acnh_game_icons.h"
 #include "acnh_lyt.h"
+#include "acnh_ribbon.h"
 #include "acnh_romfs.h"
 #include "acnh_tex.h"
 #include "acnh_ui_prims.h"
@@ -890,15 +891,19 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
     if (g == "v5" && n == "ribbon") {
         // ui/v5/ribbon?w=<face>&c=<colour>: Home's island ribbon (acnh_ribbon.h) on a 720 x 118 canvas, centred:
         // the face (w x 88, r 12) with its shadow 6 px down, the game's ribbon ends (MapFullBase^t, 106 high,
-        // in c x 0.93) under it at y 12, each overlapping the face by 36 px
+        // drawn for the default yellow, c0 x (.93, .86, .5) light and c0 x (.43, .3, .1) dark) under it at y 12,
+        // each overlapping the face by 36 px. For another colour the ends are recoloured from the yellow to c as
+        // the band is (hue to c's, saturation and value scaled), so their folds keep their shading.
         const Rgba c = key.Col("c", C("ffec4c"));
         const int w = std::clamp(key.Int("w", 400), 120, 632);
-        const Rgba ce{static_cast<uint8_t>(c.r * 0.93), static_cast<uint8_t>(c.g * 0.86),
-                      static_cast<uint8_t>(c.b * 0.5), 255};
-        const Rgba dark{static_cast<uint8_t>(c.r * 0.43), static_cast<uint8_t>(c.g * 0.3),
-                        static_cast<uint8_t>(c.b * 0.1), 0};
+        const Rgba c0 = C(RibbonYellow);
+        const Rgba ce{static_cast<uint8_t>(c0.r * 0.93), static_cast<uint8_t>(c0.g * 0.86),
+                      static_cast<uint8_t>(c0.b * 0.5), 255};
+        const Rgba dark{static_cast<uint8_t>(c0.r * 0.43), static_cast<uint8_t>(c0.g * 0.3),
+                        static_cast<uint8_t>(c0.b * 0.1), 0};
         const Image e0 = draw::CropAlpha(draw::Tint(art.Tex("MenuMapFull", "MapFullBase^t"), dark, ce));
-        const Image e = draw::Resize(e0, R(e0.w * 106.0 / e0.h), 106);
+        Image e = draw::Resize(e0, R(e0.w * 106.0 / e0.h), 106);
+        RibbonRecolour(e, c0, c);
         out = Image{720, 118};
         const int fx = (720 - w) / 2;
         draw::Composite(out, e, fx + 36 - e.w, 12);

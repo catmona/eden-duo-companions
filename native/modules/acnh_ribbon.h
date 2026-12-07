@@ -110,6 +110,10 @@ inline constexpr int RibbonH = 118;
 inline constexpr int RibbonCanvasW = 720;
 inline constexpr const char* RibbonYellow = "ffec4c"; ///< the default ribbon colour (the game's map banner)
 std::string RibbonDefaultKey();
+/// Recolours the ribbon's own pixels of `img` (hue 8-54, saturation over 60) from the yellow body `from` to `to` as the
+/// band does (mocks/pilot3/home.py board_ribbon): hue set to to's, saturation and value scaled by to / from, so the
+/// ends and their folds keep their shading. No change when to equals from.
+void RibbonRecolour(Image& img, Rgba from, Rgba to);
 /// rib.src (ui/v5/ribbon?w=<face>&c=<the pick's colour>), rib.w (face + 88), rib.ink (1 = cream name)
 void PublishRibbon(const std::string& island, int name_w10,
                    const std::function<void(const char*, const std::string&)>& text,
