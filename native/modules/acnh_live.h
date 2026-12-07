@@ -145,8 +145,6 @@ struct LiveSnapshot {
 
     // ---- position ----
     float px = 0, py = 0, pz = 0;
-    int face_deg = -1;        ///< facing in degrees 0..359 (acnh_nav.cpp logs it), -1 unknown
-    uint8_t pos_rec[0x68]{};  ///< the raw position record of the last good read
     /// The game's current scene id (u16 at the PlayerPos pin's scene global; the position record
     /// carries the same id), -1 unread.
     int scene_id = -1;

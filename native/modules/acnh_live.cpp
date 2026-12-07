@@ -458,7 +458,6 @@ bool Reader::ReadPosition(const Guest& g, int no, LiveSnapshot& out) const {
         if (!(v > -1000.f && v < 3000.f))
             return false;
     out.px = p[0], out.py = p[1], out.pz = p[2];
-    std::memcpy(out.pos_rec, buf, sizeof buf);
     return true;
 }
 

@@ -3,7 +3,6 @@
 
 #include "acnh_nav.h"
 
-#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -15,13 +14,12 @@ namespace acnh::nav {
 namespace {
 
 constexpr float kMoveUnits = 4.f;      // a tile is 10 world units
-constexpr int kTurnDegrees = 15;
 constexpr uint64_t kMinGapMs = 100;
 constexpr uint64_t kPlaceEveryMs = 60000;
 
 struct State {
     float x = 0, z = 0;
-    int face = -2;
+    int face = -1;
     std::string stage;
     uint64_t pos_ms = 0, place_ms = 0;
     bool placed = false;
@@ -37,8 +35,13 @@ void Say(const EdenDsmodHostApi& host, const char* line) {
 int U16(const uint8_t* p) { return p[0] | p[1] << 8; }
 int S16(const uint8_t* p) { return static_cast<int16_t>(U16(p)); }
 
-const char* KindName(int uid, char* buf, size_t n) {
-    if (uid >= 1 && uid <= 8) { std::snprintf(buf, n, "player%d", uid - 1); return buf; }
+const char* KindName(int uid, int player_no, char* buf, size_t n) {
+    if (uid >= 1 && uid <= 8) {
+        if (uid - 1 == player_no)
+            return "home";
+        std::snprintf(buf, n, "player%d", uid - 1);
+        return buf;
+    }
     if (uid >= 9 && uid <= 18) { std::snprintf(buf, n, "house%d", uid - 9); return buf; }
     switch (uid) {
     case 19: return "cranny";
@@ -62,7 +65,7 @@ void LogPlaces(const EdenDsmodHostApi& host, const live::Guest& g, const live::L
             continue; // invalid record
         const int uid = U16(e);
         char kb[16];
-        const char* kind = KindName(uid, kb, sizeof kb);
+        const char* kind = KindName(uid, s.player_no, kb, sizeof kb);
         if (!kind)
             continue;
         const float x = S16(e + 2) * 5.f + 2.5f, z = S16(e + 4) * 5.f + 2.5f;
@@ -83,58 +86,22 @@ void LogPlaces(const EdenDsmodHostApi& host, const live::Guest& g, const live::L
     }
 }
 
-#if EDEN_ACNH_DIAGNOSTICS
-// Facing hunt: hex of the raw position record and of the PlayerActor's first 0x400 bytes, twice a
-// second while either changes (the PC side diffs the lines).
-void Hunt(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
-    static uint64_t last_ms = 0;
-    static uint8_t last_rec[0x68];
-    const uint64_t now = live::NowMs();
-    if (now - last_ms < 400)
-        return;
-    last_ms = now;
-    char line[600];
-    if (std::memcmp(last_rec, s.pos_rec, sizeof last_rec) != 0) {
-        std::memcpy(last_rec, s.pos_rec, sizeof last_rec);
-        int n = std::snprintf(line, sizeof line, "ACNH navdump rec");
-        for (size_t i = 0; i < sizeof last_rec; ++i)
-            n += std::snprintf(line + n, sizeof line - n, "%02x", s.pos_rec[i]);
-        Say(host, line);
-    }
-    if (!s.actor_at)
-        return;
-    live::Guest g{host};
-    static uint8_t last_act[0x400];
-    uint8_t act[0x400];
-    if (!g.Read(s.actor_at, act, sizeof act) || std::memcmp(act, last_act, sizeof act) == 0)
-        return;
-    std::memcpy(last_act, act, sizeof act);
-    for (size_t o = 0; o < sizeof act; o += 0x100) {
-        int n = std::snprintf(line, sizeof line, "ACNH navdump act+%03zx ", o);
-        for (size_t i = 0; i < 0x100; ++i)
-            n += std::snprintf(line + n, sizeof line - n, "%02x", act[o + i]);
-        Say(host, line);
-    }
-}
-#endif
 
 } // namespace
 
 void Log(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
     if (!host.log || !s.pos_ok)
         return;
-#if EDEN_ACNH_DIAGNOSTICS
-    Hunt(host, s);
-#endif
     const uint64_t now = live::NowMs();
     const bool stage_changed = s.stage_name != st.stage;
     const float dx = s.px - st.x, dz = s.pz - st.z;
     const bool moved = dx * dx + dz * dz > kMoveUnits * kMoveUnits;
-    const int face = s.face_deg;
-    int dface = std::abs(face - st.face);
-    dface = std::min(dface, 360 - dface);
-    const bool turned = face >= 0 && (st.face < 0 || dface > kTurnDegrees);
-    if ((stage_changed || ((moved || turned) && now - st.pos_ms >= kMinGapMs))) {
+    // The game keeps no facing in the position record, so face is the heading of the last move
+    // (0 = toward -z, clockwise, degrees), or -1 until the player has moved.
+    int face = st.face;
+    if (moved)
+        face = (static_cast<int>(std::lround(std::atan2(dx, -dz) * 57.29578f)) + 360) % 360;
+    if (stage_changed || (moved && now - st.pos_ms >= kMinGapMs)) {
         st.x = s.px, st.z = s.pz, st.face = face, st.pos_ms = now;
         st.stage = s.stage_name;
         char line[160];
