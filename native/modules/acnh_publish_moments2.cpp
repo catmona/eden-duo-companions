@@ -142,7 +142,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     // sections moved up by what it saves (m2.dy); section 2 then grows by the same (m2.p2s, m2.w1s)
     bool short_look = false, band_face = false; // band_face: the band icon in a round white disc (music, K.K.)
     std::string photo_s, kicon40;
-    constexpr int kShortDy = -160, kShortDx = -156;
+    constexpr int kShortDy = -160, kShortDx = -160;
 
     // the frame: the plate as wide as the title, the subtitle after it
     const auto title = [&](const std::string& t, const std::string& sub) {
