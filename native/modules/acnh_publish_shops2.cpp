@@ -17,9 +17,10 @@
 //   s2.s2.<k>, s2.note         the second section's title (SEC2 order) and its note; then one of: s2.g.on with the six
 //                              list slots s2.g.<i>.* (as shop.b.*), s2.u.on with two tiles s2.u.<i>.*, or s2.m.on with
 //                              one line s2.m.txt (what the module cannot read, said)
-// What the game holds that is not read yet (each one shown absent, never made up): what the catalog, Redd's boat and
-// the visitors' stalls show and cost, Nook Shopping's orders today, Daisy Mae's price last week, Redd's real or fake,
-// Label's theme and what the player wears.
+// Read from the save (Land.Shop, acnh_live.h M::Stock*): Nook Shopping's daily selection, Redd's boat (real or fake by
+// item id), Leif's stall. What the game holds that is not read yet (each one shown absent, never made up): the catalog
+// item the cursor is on, Kicks' and Saharah's stock, Nook Shopping's orders today, Daisy Mae's price last week, Label's
+// theme and what the player wears.
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -95,7 +96,7 @@ const char* const kSec1[] = {"If you order it", "If you buy now", "Next Sunday",
                              "If you sell your bugs to Flick", "If you buy it", "Her theme today", "To open the Able Sisters"};
 const char* const kSec2[] = {"Orders today", "Selling them", "Sells best to C.J.", "Sells best to Flick",
                              "On the boat today", "Leif sells today", "Kicks sells today", "Saharah sells today",
-                             "What you wear today", "To upgrade Nook's Cranny"};
+                             "What you wear today", "To upgrade Nook's Cranny", "Today's selection"};
 constexpr int kNS1 = sizeof(kSec1) / sizeof(kSec1[0]);
 constexpr int kNS2 = sizeof(kSec2) / sizeof(kSec2[0]);
 
@@ -193,9 +194,20 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         uint32_t free;
         int count;
         int64_t each;
+        std::string tag = {}; ///< drawn after the name in the count's place (Redd's "real" / "fake")
     };
     std::vector<Slot> grid;
     bool grid_on = false;
+    // a stock list from the save (live::LiveSnapshot stock_*): every item in the game's order, at its catalog price
+    const auto stock_grid = [&](const live::Item* it, size_t n) {
+        for (size_t i = 0; i < n; ++i) {
+            if (it[i].Empty())
+                continue;
+            const auto* ci = cat->FindItem(it[i].id);
+            grid.push_back({it[i].id, it[i].free, 1, ci && ci->price > 0 ? ci->price : 0});
+        }
+        grid_on = !grid.empty();
+    };
 
     const auto wallet_segs = [&] {
         if (wallet_ok) {
@@ -227,10 +239,16 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         if (s.clock_ok)
             t1.push_back({"Arrives", DayWord(today + 1), "in your mailbox", 0, ""});
         s2 = 0;
+        // the orders sent are not read; the daily selection is (Land.Shop 0x4907B4): it takes the list's place
+        if (s.stock_ok)
+            stock_grid(s.stock_catalog.data(), s.stock_catalog.size());
+        if (grid_on)
+            s2 = 10;
         if (s.clock_ok) {
             const int left = 24 * 60 - shops::DayMinute(s.h, s.mi);
-            note = "new orders at 5 AM, in " + (left >= 60 ? std::to_string(left / 60) + " h " : std::string{}) +
-                   std::to_string(left % 60) + " min";
+            note = std::string{grid_on ? "new selection" : "new orders"} + " at 5 AM, in " +
+                   (left >= 60 ? std::to_string(left / 60) + " h " : std::string{}) + std::to_string(left % 60) +
+                   " min";
         }
         msg = "The orders sent today are not read yet";
         break;
@@ -431,6 +449,22 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         s2 = 4;
         note = "real or fake: not read";
         msg = "The works on his boat are not read yet";
+        if (s.stock_ok) { // Land.Shop 0x490C38: four works, then two pieces of furniture; a forgery has its own id
+            stock_grid(s.stock_redd.data(), s.stock_redd.size());
+            int real = 0, fake = 0;
+            for (auto& g : grid)
+                for (const auto& w : coll::Artworks) {
+                    if (g.id == w.id)
+                        g.tag = "real", ++real;
+                    else if (w.fake && g.id == w.fake)
+                        g.tag = "fake", ++fake;
+                    else
+                        continue;
+                    break;
+                }
+            if (real + fake > 0)
+                note = std::to_string(real) + " real, " + std::to_string(fake) + " fake";
+        }
         break;
     }
     case 6:
@@ -469,6 +503,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         }
         s2 = id - 1; // 5 Leif, 6 Kicks, 7 Saharah
         msg = std::string{"What "} + kTitles[id] + " sells today is not read yet";
+        if (id == 6 && s.stock_ok) // Leif's stall: Land.Shop 0x490B38 (Kicks' and Saharah's stock is not found)
+            stock_grid(s.stock_leif.data(), s.stock_leif.size());
         break;
     }
     case 9: { // Label
@@ -637,9 +673,9 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         o_s2.T(p + "name", nm);
         // "x2" 10 px after the name's drawn ink (26 px), capped to the cell; an unmeasured name leaves the count out
         const int nmw = DrawnW(widths, nm, 26);
-        const bool cnt = g.count > 1 && nmw > 0;
+        const bool cnt = (g.count > 1 || !g.tag.empty()) && nmw > 0;
         o_s2.I(p + "cx", cnt ? std::min<int64_t>(nmw + 10, 230) : 0);
-        o_s2.T(p + "count", cnt ? "x" + std::to_string(g.count) : "");
+        o_s2.T(p + "count", !cnt ? "" : !g.tag.empty() ? g.tag : "x" + std::to_string(g.count));
         o_s2.T(p + "txt", Num(g.each * g.count));
     }
     const bool m_on = !grid_on && u.empty() && !msg.empty();

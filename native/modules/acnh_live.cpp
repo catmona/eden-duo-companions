@@ -1298,6 +1298,24 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
             int32_t wt = -1;
             out.weather_today = g.Get(main_dat + M::WeatherToday, wt) ? wt : -1;
             ReadVisitor(g, out);
+            const auto stock = [&](uint32_t at, Item* to, uint32_t n) {
+                uint8_t b[8 * 10];
+                if (n > 10 || !g.Read(main_dat + at, b, n * 8))
+                    return false;
+                for (uint32_t i = 0; i < n; ++i) {
+                    const uint8_t* r = b + i * 8;
+                    to[i].id = static_cast<uint16_t>(r[0] | r[1] << 8);
+                    to[i].sys = r[2];
+                    to[i].add = r[3];
+                    std::memcpy(&to[i].free, r + 4, 4);
+                    if (!to[i].id) // Redd's unused tail holds zeros
+                        to[i].id = 0xFFFE;
+                }
+                return true;
+            };
+            out.stock_ok = stock(M::StockCatalog, out.stock_catalog.data(), M::StockCatalogN) &&
+                           stock(M::StockLeif, out.stock_leif.data(), M::StockLeifN) &&
+                           stock(M::StockRedd, out.stock_redd.data(), M::StockReddN);
         }
         if (need.critters || need.museum) {
             auto& items = museum_buf;

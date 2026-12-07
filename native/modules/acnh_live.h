@@ -50,6 +50,12 @@ inline constexpr uint32_t LandMaking = 0x30AB00, LandMakingSize = 112u * 96u * 0
 inline constexpr uint32_t Structures = 0x32F700, StructureSize = 47u * 0x14u;
 inline constexpr uint32_t FieldBlocks = 0x32FAAC, FieldBlockSize = 0x90;
 inline constexpr uint32_t ShopKabu = 0x490770; // KaburibaKabuka, ShopKabuka[14], Pattern
+// Land.Shop stocks (NHSE names none of them; found by diffing the saves of Dec 2-7 2026, readers2-RESEARCH.md):
+// 8-byte item records, the game's own order. Nook Shopping's daily selection (10, new at 5 AM), Leif's stall (10),
+// Redd's boat (4 works of art then 2 furniture; a forgery is its own item id).
+inline constexpr uint32_t StockCatalog = 0x4907B4, StockCatalogN = 10;
+inline constexpr uint32_t StockLeif = 0x490B38, StockLeifN = 10;
+inline constexpr uint32_t StockRedd = 0x490C38, StockReddN = 6;
 inline constexpr uint32_t Museum = 0x491220;   // MuseumLevel, Date[1024], Item[1024]
 inline constexpr uint32_t MuseumItems = 0x492224, MuseumCount = 1024;
 inline constexpr uint32_t VisitorNpc = 0x494624; // s32[7]
@@ -180,6 +186,12 @@ struct LiveSnapshot {
     bool visitor_ok = false;
     int visitor_today = -1, visitor_wday = -1;
     std::string visitor_label;
+    /// the shops' stocks in the save (M::StockCatalog / StockLeif / StockRedd), with the today block;
+    /// empty records are 0xFFFE (or 0 in Redd's unused tail)
+    bool stock_ok = false;
+    std::array<Item, M::StockCatalogN> stock_catalog{};
+    std::array<Item, M::StockLeifN> stock_leif{};
+    std::array<Item, M::StockReddN> stock_redd{};
 
     // ---- island bytes for the map lane ----
     uint32_t island_rev = 0; ///< bumps when the terrain / structure / acre bytes change
