@@ -630,7 +630,8 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
 //   tk.name, tk.kick, tk.face (the kicker's NPC face), tk.poster, tk.rib (the name plate, as wide as the name)
 //   tk.l1 .. tk.l4: 1 on the layout for that many rows; per row K: tk.rK.i (the disc with its glyph), tk.rK.one (a
 //   one-line value) or tk.rK.a over tk.rK.b (the birthday and the days to it; in tk.rK.bw instead when within 30 days)
-//   tk.card 1 on a villager's card; tk.chat 1 when not named: tk.cJ.face / tk.cJ.name, the island's residents (up to 6)
+//   tk.card 1 on a villager's card; tk.chat 1 when not named: tk.cJ.face / tk.cJ.name, the island's residents (all of
+//   them, up to the game's 10); tk.cJ.on3 on the 3-a-row grid (1 to 6 residents), tk.cJ.on5 on the 5-a-row one (7 to 10)
 void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string& who, const std::string& name,
                          const std::string& kick, bool resident, const std::vector<TalkRow>& rows) {
     const std::string pre = std::string{pub::Key} + "ui/", island = Utf16ToUtf8(s.island_name);
@@ -663,18 +664,22 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     std::vector<std::string> res; // the island's residents' labels, save order
     const Bcsv* race = services.catalog ? services.catalog->Table("NmlNpcRaceParam") : nullptr;
     for (const auto& rs : s.residents) {
-        if (!chat || !rs.present || !race || rs.species >= race->Rows() || res.size() >= 6)
+        if (!chat || !rs.present || !race || rs.species >= race->Rows() || res.size() >= 10)
             continue;
         char label[24];
         std::snprintf(label, sizeof label, "%s%02d", race->Str(rs.species, Bcsv::Key("Label", "string8")).c_str(), rs.variant);
         res.emplace_back(label);
     }
-    for (int j = 0; j < 6; ++j) {
+    const bool five = res.size() > 6;
+    for (int j = 0; j < 10; ++j) {
         const std::string p = "tk.c" + std::to_string(j) + ".";
         const bool on = j < static_cast<int>(res.size());
-        t.T(p + "face", on ? std::string{pub::Key} + "icon/npc/" + res[j] + "?s=148" : std::string{});
+        // trim=1: the face icon's empty margin dropped, so the face fills 150 px as the mock's npc(lab, 150) does
+        t.T(p + "face", on ? std::string{pub::Key} + "icon/npc/" + res[j] + "?s=150&trim=1" : std::string{});
         t.T(p + "name", on ? services.catalog->VillagerName(static_cast<Lang>(std::max(lang, 0)), res[j]) : std::string{});
         t.I(p + "on", on ? 1 : 0);
+        t.I(p + "on3", on && !five ? 1 : 0);
+        t.I(p + "on5", on && five ? 1 : 0);
     }
 }
 
