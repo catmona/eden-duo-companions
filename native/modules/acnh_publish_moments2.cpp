@@ -202,6 +202,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         }
     };
     bool p2_on = false;
+    bool band_gap = false;
     int list_n = 0;
     const auto pill = [&](const char* n, const std::string& t, const std::string& note) {
         const std::string p = std::string{"m2."} + n;
@@ -520,6 +521,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         kicon40 = ui + "icon/plyhs?s=40";
         look("", ui + "npcphoto?who=rco", "", "Home loan  \xC2\xB7  with Tom Nook", "Your house");
         band(0, "", "");
+        band_gap = true; // the loan band has no read: the facts line closes up into its place (template rule)
         facts({{"House upgrades", "", "", true}});
         pill("p1", "Your money", "");
         tiles({{"In the bank", bell44, s.bank >= 0 ? Num(s.bank) : "", "at the ATM"},
@@ -623,6 +625,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         break;
     }
     o.T("m2.kicon40", kicon40);
+    // patch_v5home2set.py look(): the facts line moves up from y+234 to the band's centre y+140 when the band is a gap
+    o.I("m2.fy", band_gap ? -94 : 0);
     // section 2 ends under what it shows: the list or the slots take the rest of the page, one wide tile 280 px,
     // the one line of an empty or not-read list 170 (patch_v5home2set.py LINE_H)
     const bool full2 = p2_on && (list_n > 0 || !slot_row.empty()) && wide.v.empty();
