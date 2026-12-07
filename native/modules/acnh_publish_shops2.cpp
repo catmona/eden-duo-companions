@@ -211,6 +211,13 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         fact = "Orders left today: not read yet";
         kind = "In the Nook Shopping catalog";
         nr = "Today's catalog item is not read from the game";
+        // the design's kicker glyph: the game's Nook Shopping cart (its catalog button), before the kind
+        kicon = std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit";
+        // the design's price line keeps its "Price" label (the item's price is not read), as Redd's does
+        if (wallet_ok) {
+            segs.push_back({0, "Price", true});
+            segs.push_back({2, "", false});
+        }
         wallet_segs();
         s1 = 0;
         t1.push_back(wallet_tile);
@@ -348,7 +355,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         if (lk) {
             look_icon = icon(lk->id, 190);
             kind = std::string{id == 3 ? "Fish" : "Bug"} + kDot + "in your pockets";
-            kicon = std::string{Key} + (id == 3 ? "icon/menu/Fishingrod?s=30" : "icon/menu/Net?s=30");
+            kicon = std::string{Key} + (id == 3 ? "icon/menu/Fishingrod?s=34" : "icon/menu/Net?s=34");
             name = name_of(lk->id, lk->free);
             if (s.donated_ok) {
                 band = donated(lk->id) ? 0 : 1;
@@ -483,12 +490,12 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.T("s2.look.kind", kind);
     o_s2.I("s2.look.kic", kicon.empty() ? 0 : 1);
     o_s2.T("s2.look.kicon", kicon);
-    o_s2.I("s2.look.kx", kicon.empty() ? 0 : 40);
     o_s2.T("s2.look.name", nr.empty() ? name : "");
     o_s2.I("s2.look.nr", nr.empty() ? 0 : 1);
     o_s2.T("s2.look.nrt", nr.empty() ? "" : nrt);
     o_s2.T("s2.look.nrs", nr);
-    o_s2.I("s2.look.ny", band >= 0 ? 78 : 0); // the not-read line goes under the band when there is one
+    // the band moves down under the not-read line while it shows (the page's header rows: BAND 108, BAND_NR 136)
+    o_s2.I("s2.band.dy", nr.empty() ? 0 : 28);
     o_s2.T("s2.nrt", "Not read yet"); // the not-read look's words in a tile's absent value
     for (int k = 0; k < 3; ++k)
         o_s2.I("s2.band.k" + std::to_string(k), band == k ? 1 : 0);
