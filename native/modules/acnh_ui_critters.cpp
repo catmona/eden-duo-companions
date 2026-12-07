@@ -240,7 +240,12 @@ bool BuildCritterArt(Art& art, const ArtKey& key, const std::string& piece, Imag
                 }
             }
         Image sil;
-        const int sw = std::max(8, w - 20), sh = std::max(8, h - 12);
+        // the mock's shape (mocks/p3/cpedia.png): about 58 x 35 in a 180 x 70 tile, the water showing round it; at
+        // w - 20 x h - 12 it filled the tile and the rows read as blank sand tiles (shots1, Dec 7). full=1 (the catch
+        // card) keeps the large picture
+        const bool full = key.Int("full", 0) != 0;
+        const int sw = std::max(8, full ? w - 20 : static_cast<int>(w * 0.38)),
+                  sh = std::max(8, full ? h - 12 : static_cast<int>(h * 0.52));
         if (Pic(art, num(3), num(4), sw, sh, 512, sil)) {
             if (!key.Int("full", 0)) // full=1: the critter in its own colours (the catch card)
                 Shade(sil, theme::Mode() ? Rgba{190, 182, 160, 255} : Rgba{214, 200, 162, 255});
