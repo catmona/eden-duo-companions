@@ -242,7 +242,7 @@ private:
     int lang = -1; ///< Lang of the texts built so far
 
     // UI state (module actions)
-    int page = 1; ///< 1 map .. 6 phone
+    int page = 5; ///< 1 map .. 6 phone; v5 opens on Home (5): it has no tab row, so the Map layer (1) had no way back
     int page_at = 0, tab_at = 0; ///< shown last tick; page_ms: when that changed (the chk.ms clock)
     int64_t page_ms = 0;
     /// the page's paper (manifest pg.cover.<page>) lifts on the change itself when nothing has loaded
