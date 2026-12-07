@@ -871,6 +871,26 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         out = ui::NamePlate(art, w, h, theme::Fill(key.Col("c", C("2f7a5e"))), key.Int("sh", 1) != 0);
         return true;
     }
+    if (g == "v5" && n == "ribbon") {
+        // ui/v5/ribbon?w=<face>&c=<colour>: Home's island ribbon (acnh_ribbon.h) on a 720 x 118 canvas, centred:
+        // the face (w x 88, r 12) with its shadow 6 px down, the game's ribbon ends (MapFullBase^t, 106 high,
+        // in c x 0.93) under it at y 12, each overlapping the face by 36 px
+        const Rgba c = key.Col("c", C("ffec4c"));
+        const int w = std::clamp(key.Int("w", 400), 120, 632);
+        const Rgba ce{static_cast<uint8_t>(c.r * 0.93), static_cast<uint8_t>(c.g * 0.86),
+                      static_cast<uint8_t>(c.b * 0.5), 255};
+        const Rgba dark{static_cast<uint8_t>(c.r * 0.43), static_cast<uint8_t>(c.g * 0.3),
+                        static_cast<uint8_t>(c.b * 0.1), 0};
+        const Image e0 = draw::CropAlpha(draw::Tint(art.Tex("MenuMapFull", "MapFullBase^t"), dark, ce));
+        const Image e = draw::Resize(e0, R(e0.w * 106.0 / e0.h), 106);
+        out = Image{720, 118};
+        const int fx = (720 - w) / 2;
+        draw::Composite(out, e, fx + 36 - e.w, 12);
+        draw::Composite(out, draw::FlipH(e), fx + w - 36, 12);
+        draw::Composite(out, Card(art, w, 88, C("6b54264a"), 12), fx, 6);
+        draw::Composite(out, Card(art, w, 88, c, 12), fx, 0);
+        return true;
+    }
     if (g == "v5" && n == "btn") {
         // ui/v5/btn?w=192&h=88&c=965c16&app=5: the v5 page frame's wooden button (mock r3-r2-page.py
         // game_button4) on a (w+24) x (h+24) canvas, the button at 12,12: soft shadow, the 8 px lip in

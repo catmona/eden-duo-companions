@@ -287,6 +287,9 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                 o_today.I(p + "small", lines > 2);
                 const std::string prog_txt = std::to_string(prog) + "/" + std::to_string(goal); // no commas: "4840/5000" fits its cell
                 o_today.T(p + "prog.txt", prog_txt);
+                // v5 Home's Nook Miles+ rows: the progress bar (0..1000) and the game's x2 bonus tab
+                o_today.I(p + "pct", goal ? int64_t(prog) * 1000 / goal : 0);
+                o_today.I(p + "x2", (bonus || five) ? 1 : 0);
                 // checklist judge fix 3: the count pill sizes from its text (text_scale 4 = 0.4 x
                 // the scale-10 width) with 16 px each side, never under the T9d 110 nor past the
                 // 220 card's 10 px rims ("5000/5000")

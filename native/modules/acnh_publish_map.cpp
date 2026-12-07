@@ -26,6 +26,7 @@
 #include "acnh_lang.h"
 #include "acnh_lang_grammar.h"
 #include "acnh_map.h"
+#include "acnh_ribbon.h"
 #include "acnh_msbt.h"
 #include "acnh_romfs.h"
 #include "acnh_ui_art.h"
@@ -474,6 +475,9 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
         const std::string island = Utf16ToUtf8(s.island_name);
         o_map.T("island.name", island);
         o_map.I("island.name.w", widths.Measure(island));
+        PublishRibbon(island, widths.Measure(island),
+                      [&](const char* n, const std::string& v) { o_map.T(n, v); },
+                      [&](const char* n, int64_t v) { o_map.I(n, v); });
         o_map.I("island.rev", island_rev_sent);
         if (island_rev_sent) {
             const std::string isl =
