@@ -390,7 +390,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             if (!de && !place.empty() && place[0] >= 'A' && place[0] <= 'Z')
                 place[0] = static_cast<char>(place[0] - 'A' + 'a');
             kind = std::string{id == 3 ? (de ? "Fisch" : "Fish") : (de ? "Insekt" : "Bug")} + (place.empty() ? "" : kDot + place);
-            kicon = std::string{Key} + (id == 3 ? "icon/menu/Fishingrod?s=34" : "icon/menu/Net?s=34");
+    kicon = std::string{Key} + (id == 3 ? "ui/tex/LBookCatBtnS_00/IconCatFish^s?w=34&h=34&fill=fit&c=ffffffff" : "ui/tex/LBookCatBtnS_00/IconCatInsect^s?w=34&h=34&fill=fit&c=ffffffff");
             name = name_of(lk->id, lk->free);
             if (s.donated_ok) {
                 band = donated(lk->id) ? 0 : 1;
