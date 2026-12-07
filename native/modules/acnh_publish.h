@@ -572,6 +572,9 @@ private:
     std::string talk_trace;     ///< diagnostics: "ACNH talk:" lines BuildDiag logs (on change)
     uint64_t talk_trace_key = 0;
     Out tc_out;           ///< the card's binds, kept through the close fade
+    std::string house_who; ///< inside a villager's house (stage NpcHouse<N>): the owner's label (NpcHouseList), "" elsewhere
+    std::string house_closed; ///< the owner whose house card was closed with its Island button (cleared when the house is left)
+    bool tk_house = false;  ///< the v5 talk page is up for the house, not for a talk
     std::string card_who;  ///< whose card is up or built beforehand, "" none: what it draws from is read (WhatToRead)
     std::string tc_key;    ///< (who, day, language) tc_out was built for
     int tc_on = 0;         ///< tc.on: the card art is up (the clock's phase is not idle)

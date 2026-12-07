@@ -1305,7 +1305,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         const bool card = !card_who.empty(); // a talk card: its owned row, today's visitors (WhatToRead)
         xn.book = page == 3 || warm || card || pg2_scr == 5; // pg2 hotel: the catalog bits
         xn.today = page == 5 || page == 1 || page == 2 || warm || card; // EV: sheets on map / pockets
-        xn.map = page == 1 || page == 5 || warm; // v5 Home holds the map
+        xn.map = page == 1 || page == 5 || warm || s.stage_name.rfind("NpcHouse", 0) == 0; // v5 Home holds the map; a villager's house reads the owner
         xn.daily = true; // the gyroid and the recipe are told from a change, so on every page
         if (xn.daily) {
             static const char* const Today[] = {"GetEmoticonTodayFlag", "RcoGotLoginBonusToday",
@@ -1611,6 +1611,8 @@ bool Publisher::Action(const char* action, int64_t a) {
     }
     if (n == "ev_close") { // a tap beside the card: closed until the next talk
         talk.Dismiss();
+        if (!house_who.empty())
+            house_closed = house_who; // the house card's Island button: away until the house is left
         return true;
     }
     if (n == "ui_open" && talk.Shown())

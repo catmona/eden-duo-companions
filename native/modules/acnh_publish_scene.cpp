@@ -135,12 +135,32 @@ void Publisher::BuildScene(const live::LiveSnapshot& s, bool ready, Out& o) {
     PollCardPreview(now);
     up = up || !pv.who.empty();
 #endif
+    // Inside a villager's house (stage NpcHouse<N>): NpcHouseList.HouseList[N].NpcList[0] (s8 at +0x1C4 of the
+    // N-th 0x12E8 record) is the owner's resident slot; the slot's species + variant are the label
+    house_who.clear();
+    if (!up && s.stage_name.size() == 9 && s.stage_name.compare(0, 8, "NpcHouse") == 0 && s.stage_name[8] >= '0' &&
+        s.stage_name[8] <= '9' && xs.houses_ok && xs.npc_houses.size() == 10 * 0x12E8) {
+        const int8_t slot = static_cast<int8_t>(xs.npc_houses[size_t(s.stage_name[8] - '0') * 0x12E8 + 0x1C4]);
+        const Bcsv* race = services.catalog ? services.catalog->Table("NmlNpcRaceParam") : nullptr;
+        if (slot >= 0 && static_cast<size_t>(slot) < s.residents.size() && race) {
+            const auto& rs = s.residents[static_cast<size_t>(slot)];
+            if (rs.present && rs.species < race->Rows()) {
+                char label[24];
+                std::snprintf(label, sizeof label, "%s%02d", race->Str(rs.species, Bcsv::Key("Label", "string8")).c_str(), rs.variant);
+                house_who = label;
+            }
+        }
+    }
+    if (house_who.empty())
+        house_closed.clear();
+    else if (house_who == house_closed)
+        house_who.clear(); // closed: the page the player was on stays (house_closed holds until the house is left)
     conv_sheet = up ? 1 : 0;
     if (up)
         sheet_held = 1;
     o.I("scene.sheet", conv_sheet);
     o.I("scene.sheet_held", sheet_held);
-    BuildCard(s, o, up);
+    BuildCard(s, o, up || !house_who.empty());
 #if EDEN_ACNH_DIAGNOSTICS
     uint64_t key = pub::MixStr(pub::MixStr(static_cast<uint64_t>(talk.phase) + 1, s.player.name), talk.who);
     key = pub::MixStr(pub::MixStr(key, s.talk_label), s.talk_near);
@@ -183,9 +203,11 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
         own = pv.own;
     }
     // what to build: the card that is up, or before it the one of whoever stands in reach
-    const std::string who = !pv.who.empty() ? pv.who : up ? talk.who : cc.phase != 0 ? std::string{} : s.talk_near;
+    const bool at_home = !house_who.empty() && pv.who.empty() && !talk.Shown(); // up for the house, not for a talk
+    tk_house = at_home;
+    const std::string who = !pv.who.empty() ? pv.who : at_home ? house_who : up ? talk.who : cc.phase != 0 ? std::string{} : s.talk_near;
     card_who = who; // WhatToRead reads for it
-    m2_who = up ? who : std::string{}; // the home2set moments of a talk (acnh_publish_moments2.cpp)
+    m2_who = up && !at_home ? who : std::string{}; // the home2set moments of a talk (acnh_publish_moments2.cpp)
     if (!who.empty()) {
         const int64_t gd = s.clock_ok ? pub::GameDay(s) : 0;
         int item[2] = {-1, -1}; // photo, poster
@@ -427,6 +449,37 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             else if (kick.size() > 1 && kick[0] == '\xC3' && static_cast<uint8_t>(kick[1]) >= 0xA0 &&
                      static_cast<uint8_t>(kick[1]) != 0xB7 && static_cast<uint8_t>(kick[1]) <= 0xBE)
                 kick[1] = static_cast<char>(kick[1] - 0x20);
+            if (at_home && tk_res && rows.size() < 4) { // gift ideas: pockets' clothes in one of the owner's two styles
+                Catalog* cat = services.catalog;
+                const auto* v = cat ? cat->FindVillager(who) : nullptr;
+                std::vector<std::string> gifts;
+                if (v && s.pockets_ok)
+                    for (const auto& it : s.pockets) {
+                        const auto* ci = it.Empty() ? nullptr : cat->FindItem(it.id);
+                        if (!ci || !ci->style1 || !v->style1)
+                            continue;
+                        const int vs[2] = {v->style1, v->style2};
+                        if (ci->style1 != vs[0] && ci->style1 != vs[1] && ci->style2 != vs[0] && (ci->style2 == 0 || ci->style2 != vs[1]))
+                            continue;
+                        const std::string nm = cat->ItemName(static_cast<Lang>(std::max(lang, 0)), it.id);
+                        if (!nm.empty() && std::find(gifts.begin(), gifts.end(), nm) == gifts.end())
+                            gifts.push_back(nm);
+                    }
+                if (!gifts.empty()) {
+                    std::string t1;
+                    for (size_t g = 0; g < gifts.size(); ++g) {
+                        const std::string nx = t1 + (g ? ", " : "") + gifts[g];
+                        if (widths.Measure(nx + L(" and 99 more", " und 99 mehr")) * 6 > CardTextW * 10 && g) {
+                            t1 += L(" and ", " und ") + std::to_string(gifts.size() - g) + L(" more", " mehr");
+                            break;
+                        }
+                        t1 = nx;
+                    }
+                    text_row(18, t1);
+                    if (rows.back().type == 2) // a name too long for one line: just how many
+                        rows.back() = R{18, 1, std::to_string(gifts.size()) + L(" gift ideas in your pockets", " Geschenkideen in den Taschen")};
+                }
+            }
             if (rows.size() > 4)
                 rows.resize(4);
             if (rows.size() < 4 && !owl && own >= 0 && (item[0] >= 0 || item[1] >= 0)) {
@@ -615,9 +668,9 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             }());
         }
     }
-    o.I("tk.on", up && !who.empty() ? tk_mode : 0);
+    o.I("tk.on", (up || at_home) && !who.empty() ? tk_mode : 0);
     lang = game_lang;
-    CardAnim(o, up);
+    CardAnim(o, up || at_home);
     for (const auto& [n, v] : tc_out.ints)
         o.I(n, v);
     for (const auto& [n, v] : tc_out.texts)
@@ -639,8 +692,10 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     const bool chat = tk_mode == 2;
     t.T("tk.sub", island.empty() ? std::string{}
                   : chat         ? (de ? "Jemand auf " : "Someone on ") + island
+                  : tk_house     ? (de ? "Zu Hause auf " : "At home on ") + island
                   : resident     ? (de ? "Wohnt auf " : "A resident of ") + island
                                  : (de ? "Zu Besuch auf " : "Visiting ") + island);
+    t.T("tk.title", tk_house ? (de ? "Zu Hause" : "At home") : (de ? "Gespräch" : "Talking")); // the pill
     t.T("tk.name", tk_mode == 1 ? name : std::string{});
     t.T("tk.kick", tk_mode == 1 ? kick : std::string{});
     t.T("tk.face", tk_mode == 1 ? std::string{pub::Key} + "icon/npc/" + who + "?s=58" : std::string{});
