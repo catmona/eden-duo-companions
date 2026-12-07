@@ -123,13 +123,20 @@ Image ItemBadge(Art& art, std::string_view kind, double d) {
     }
     if (kind == "done" || kind == "own") { // Art: a filled orange disc, white face (check: donated, bag: yours)
         Image out = draw::Resize(draw::MaskTint(art.Tex("LRecipeBtn", "WorkBenchCardNewBase^s"), C("e8862aff")), n, n);
+        // the card's own pocket mark: its dark outline in white, its white fill left clear (as one white shape it read as
+        // a blob; IconCatBag^s is a disc with the bag cut out and read as a ring)
+        const auto outline = [](Image t) {
+            for (size_t p = 0; p + 3 < t.rgba.size(); p += 4) {
+                t.rgba[p + 3] = static_cast<uint8_t>(t.rgba[p + 3] * (255 - t.rgba[p]) / 255);
+                t.rgba[p] = t.rgba[p + 1] = t.rgba[p + 2] = 255;
+            }
+            return t;
+        };
         const Image mk =
             kind == "done"
                 ? draw::Fit(draw::Tint(art.Tex("LRecipeBtn", "WorkBenchCardCheckMark^t"), C("ffffff00"), C("ffffffff")),
                             d * 0.6, d * 0.6)
-                // the card's own pocket mark in white (IconCatBag^s is a disc with the bag cut out: it read as a ring)
-                : draw::Fit(draw::Tint(art.Tex("LRecipeBtn", "WorkBenchPocketMark^t"), C("ffffff00"), C("ffffffff")),
-                            d * 0.6, d * 0.6);
+                : draw::Fit(outline(art.Tex("LRecipeBtn", "WorkBenchPocketMark^t")), d * 0.66, d * 0.66);
         if (out.Empty() || mk.Empty())
             return {};
         draw::PasteC(out, mk, out.w / 2.0, out.h / 2.0);
