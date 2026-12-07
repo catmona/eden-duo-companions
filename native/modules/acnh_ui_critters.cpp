@@ -19,7 +19,7 @@
 //   ui/crit/now?w&h           the marker of the current time
 //   ui/crit/wpic/<k>/<uid>?w&h&water  v5: the critter's flat sand shape on its water (0 river, 1 pond,
 //                             2 sea, 3 land), the light above and a wave line below
-//   ui/crit/oval?w&h          v5: a shadow's size, one flat ellipse
+//   ui/crit/oval?w&h&ew&eh    v5: a shadow's size, one flat ellipse ew x eh centred on w x h
 #include "acnh_catalog.h"
 #include "acnh_draw.h"
 #include "acnh_shape.h"
@@ -248,9 +248,11 @@ bool BuildCritterArt(Art& art, const ArtKey& key, const std::string& piece, Imag
         return true;
     }
     if (piece == "oval") {
+        // the ellipse (ew x eh, the game's shadow size) centred on a fixed w x h canvas
         out = Image(w, h);
+        const double ew = std::clamp(key.Int("ew", w), 2, w) / 2.0, eh = std::clamp(key.Int("eh", h), 2, h) / 2.0;
         shape::Shape(out, 1, theme::Mode() ? shape::C(207, 211, 242) : shape::C(95, 107, 120),
-                     [&](double x, double y) { return shape::Ellipse(x, y, w / 2.0, h / 2.0, w / 2.0, h / 2.0); });
+                     [&](double x, double y) { return shape::Ellipse(x, y, w / 2.0, h / 2.0, ew, eh); });
         return true;
     }
     if (piece == "now") {

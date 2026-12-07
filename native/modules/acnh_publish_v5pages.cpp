@@ -188,7 +188,8 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     for (int r = 0; r < 4; ++r) {
         const std::string p = "crit.h." + std::to_string(r) + ".";
         if (r >= nh) {
-            o_crit.I(p + "on", 0);
+            for (const char* q : {"on", "leave.on", "sh.on", "bar.on", "leave.w"})
+                o_crit.I(p + q, 0);
             continue;
         }
         const Row& row = now[r];
@@ -197,7 +198,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.T(p + "name", name(row.i));
         const std::string pr = price(row.i);
         o_crit.T(p + "price", pr);
-        o_crit.I(p + "bellx", Right - tw(pr, 6) - 8 - 17);
+        o_crit.I(p + "bellx", Right - tw(pr, 4) - 24 - 15);
         o_crit.T(p + "pic", pic(row.i, info, 150, 68));
         const std::string hrs = HoursText(row.hours, de);
         std::string line = std::string{info.place[de]} + sep + hrs;
@@ -214,7 +215,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.I(p + "leave.on", pill.empty() ? 0 : 1);
         const int pw = tw(pill, 4) + 28;
         o_crit.I(p + "leave.x", lx + 16);
-        o_crit.I(p + "leave.w", pw);
+        o_crit.I(p + "leave.w", pill.empty() ? 0 : pw);
         o_crit.I(p + "leave.cx", lx + 16 + pw / 2);
         o_crit.I(p + "tip.x", lx + 16 + pw + 28);
         const int sh = k == 0 ? -1 : info.shadow;
@@ -225,9 +226,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.I(p + "sh.on", word.empty() ? 0 : 1);
         if (!word.empty()) {
             const int ew = Oval[sh][0], eh = Oval[sh][1];
-            o_crit.T(p + "oval", std::string{Key} + "ui/crit/oval?w=" + std::to_string(ew) + "&h=" + std::to_string(eh));
-            o_crit.I(p + "oval.x", Right - tw(word, 4) - 12 - ew);
-            o_crit.I(p + "oval.dy", -eh / 2);
+            o_crit.T(p + "oval", std::string{Key} + "ui/crit/oval?w=60&h=18&ew=" + std::to_string(ew) + "&eh=" + std::to_string(eh));
         }
         // the bar only for set hours: an all-day critter says "All day" alone
         const bool bar = (row.hours & 0xffffff) != 0xffffff;
@@ -236,7 +235,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(row.hours & 0xffffff));
         o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24");
         const double step = (BarW - 24) / 24.0;
-        o_crit.I(p + "now.x", BarX + 12 + static_cast<int>((s.h + s.mi / 60.0) * step) - 3);
+        o_crit.I(p + "now.x", BarX + 12 + static_cast<int>((s.h + s.mi / 60.0) * step) - 5);
     }
     for (int j = 0; j < 3; ++j) {
         const std::string p = "crit.t." + std::to_string(j) + ".";

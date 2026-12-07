@@ -178,6 +178,8 @@ const OwnWord Own[] = {
     {"v5.look", "Look", "Aussehen"},
     {"map.shops", "Shops", "Läden"},
     {"crit.todo", "Not Caught", "Nicht gefangen"}, // Critters: the third filter chip
+    {"crit.v5.here", "Here now", "Gerade da"},       // v5 Critterpedia sections
+    {"crit.v5.later", "Later today", "Später heute"},
     // badge captions (design checklist-R v2: every item is named under its badge)
     {"chk.drop", "Drop by", "Besuchen"},
     {"chk.fos", "Fossils", "Fossilien"},
