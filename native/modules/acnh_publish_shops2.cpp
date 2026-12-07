@@ -206,7 +206,9 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
 
     switch (id) {
     case 1: { // Nook Shopping
-        fact = "";
+        // the design's "<n> orders left today": the orders sent are not read (no save source), so the label stays
+        // and the value is absent
+        fact = "Orders left today: not read yet";
         kind = "In the Nook Shopping catalog";
         nr = "Today's catalog item is not read from the game";
         wallet_segs();
@@ -386,6 +388,11 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         fact = std::string{"On the beach today"} + kDot + "1 a day"; // the design's tail: one work a visit
         kind = std::string{"Art"} + kDot + "on Redd's boat";
         nr = "The works on his boat are not read from the game";
+        // the design's price line keeps its "Price" label (the price is not read), as C.J.'s keeps "C.J. pays"
+        if (wallet_ok) {
+            segs.push_back({0, "Price", true});
+            segs.push_back({2, "", false});
+        }
         wallet_segs();
         s1 = 5;
         t1.push_back(wallet_tile);
@@ -437,7 +444,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         break;
     }
     case 9: { // Label
-        fact = "Able Sisters " + hours(1);
+        const std::string h = hours(1); // the design's "Able Sisters open until 9 PM"
+        fact = "Able Sisters " + (h.rfind("until ", 0) == 0 ? "open " + h : h);
         const uint16_t tk = find_label("TailorTicket");
         const int p = count_in(tk, false), c = count_in(tk, true);
         kind = std::string{"Ticket"} + kDot + "from Label";
@@ -480,6 +488,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.I("s2.look.nr", nr.empty() ? 0 : 1);
     o_s2.T("s2.look.nrt", nr.empty() ? "" : nrt);
     o_s2.T("s2.look.nrs", nr);
+    o_s2.I("s2.look.ny", band >= 0 ? 78 : 0); // the not-read line goes under the band when there is one
+    o_s2.T("s2.nrt", "Not read yet"); // the not-read look's words in a tile's absent value
     for (int k = 0; k < 3; ++k)
         o_s2.I("s2.band.k" + std::to_string(k), band == k ? 1 : 0);
     o_s2.T("s2.band.txt", band >= 0 ? band_txt : "");
@@ -544,6 +554,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             o_s2.I(p + "pic", ic == 2 ? 1 : 0);
             o_s2.T(p + "src", ic == 2 ? t.pic : "");
             o_s2.I(p + "vx", ic ? 56 : 0);
+            // a labelled tile whose value the game does not give draws the not-read look in the value's place
+            o_s2.I(p + "nr", !t.lab.empty() && t.val.empty() ? 1 : 0);
         }
     };
     o_s2.I("s2.t.n2", t1.size() <= 2 ? 1 : 0);
