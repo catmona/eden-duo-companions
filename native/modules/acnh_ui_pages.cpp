@@ -1195,6 +1195,9 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             out = draw::CropAlpha(art.Tex("LTimer", "IconTimer^w"));
         // the map's player house as the full map draws it (LMapIconPlayerHouse FullMapIconPlyHs02, black with its
         // white outline; p3_home2.py office kicker), cropped to the house
+        // the coloured Nook Miles mark (LSonkatsu IconMileColor^w, p3_mo.py MILEC: the ABD Miles row)
+        else if (n == "milec")
+            out = draw::CropAlpha(art.Tex("LSonkatsu", "IconMileColor^w"));
         else if (n == "plyhs")
             out = draw::CropAlpha(art.Tex("LMapIconPlayerHouse", "FullMapIconPlyHs02^t"));
         else if (n == "house")
