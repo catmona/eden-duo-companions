@@ -304,7 +304,9 @@ live::Need Publisher::WhatToRead() const {
     n.villagers = page == 1 || page == 5;
     n.residents = page == 1 || page == 5 || page == 2; // EV: birthdays (e-8) on pockets
     n.scene = true;
-    n.phone = page == 4 || page == 6 || pdrv_target >= 0;
+    // phone_was_open: the phone's app (cExecContent) is told by the home grid's cursor, so the grid is read on
+    // every page while the phone is up (fix5: on Home it was not, and the Critterpedia moment never opened)
+    n.phone = page == 4 || page == 6 || pdrv_target >= 0 || phone_was_open;
     n.recipes = n.recipes || n.phone;
     n.museum = page == 5 || (page == 2 && coll_open); // the museum chip, the art guide
     // what a talk card draws from, on every page while one is up or its speaker is in reach
@@ -1197,6 +1199,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     const int native_app = s.phone_ui.ok && s.phone_ui.cursor >= 0 &&
                                    s.phone_ui.cursor < static_cast<int>(s.phone_ui.ids.size())
                                ? s.phone_ui.ids[s.phone_ui.cursor] : -1;
+    phone_was_open = s.phone_open;
     status.I("scene.diy", s.phone_open && s.phone.name == "cExecContent" &&
                               (native_app == 3 || native_app == 4));
     status.I("scene.ok", s.scene_ok);

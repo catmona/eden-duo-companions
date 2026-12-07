@@ -58,11 +58,17 @@ int Publisher::CpediaKind(const live::LiveSnapshot& s) {
     if (__system_property_get("debug.acnh.cpedia", b) > 0)
         v = b[0] >= '1' && b[0] <= '3' && !b[1] ? b[0] - '0' : 0;
 #endif
-    if (!v && s.phone_open && s.phone.name == "cExecContent" && s.phone_ui.ok && s.phone_ui.cursor >= 0 &&
-        s.phone_ui.cursor < static_cast<int>(s.phone_ui.ids.size())) {
-        const int app = s.phone_ui.ids[static_cast<size_t>(s.phone_ui.cursor)];
+    int app = -1; // the app under the home grid's cursor
+    if (s.phone_ui.ok && s.phone_ui.cursor >= 0 && s.phone_ui.cursor < static_cast<int>(s.phone_ui.ids.size()))
+        app = s.phone_ui.ids[static_cast<size_t>(s.phone_ui.cursor)];
+    if (!s.phone_open)
+        phone_app_last = -1;
+    else if (s.phone.name != "cExecContent" && app >= 0)
+        phone_app_last = app; // remembered from the home grid, in case the grid is gone inside the app
+    if (!v && s.phone_open && s.phone.name == "cExecContent") {
+        const int a = app >= 0 ? app : phone_app_last;
         for (const auto& d : s.app_defs)
-            if (d.id == app && d.label == "0005")
+            if (a >= 0 && d.id == a && d.label == "0005")
                 v = crit_kind >= 0 && crit_kind <= 2 ? crit_kind + 1 : 1;
     }
     if (!v)

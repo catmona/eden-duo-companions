@@ -446,6 +446,8 @@ private:
     // the ABD moment (acnh_publish_abd.cpp): savings, wallet, interest day and Miles in Resident Services
     Out o_abd;
     bool abd_in = false, abd_dismissed = false;
+    bool phone_was_open = false;   ///< the last sample had the phone up (WhatToRead then reads the home grid)
+    int phone_app_last = -1;       ///< the app under the home cursor, kept for cExecContent if the grid is gone
     bool cpedia_dismissed = false; // the cpedia moment sent away (acnh_publish_abd.cpp CpediaKind)
     int CpediaKind(const live::LiveSnapshot& s);
     int64_t abd_voucher = -1; ///< a Bell voucher's Nook's price (0 = not found)
