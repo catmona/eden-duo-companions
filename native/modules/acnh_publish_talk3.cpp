@@ -281,8 +281,12 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     const Lang l = static_cast<Lang>(std::max(lang, 0));
     const Ymd g = CivilFromDays(today);
     o.T("txt.nd.sub", DLong(today) + "  \xC2\xB7  5:00 AM");
-    o.T("txt.nd.hi", std::string{"Good morning! It's "} + WdFull[Weekday(today)] + ", " + MonFull[g.m - 1] + " " +
-                         std::to_string(g.d));
+    const std::string hi = std::string{"Good morning! It's "} + WdFull[Weekday(today)] + ", " + MonFull[g.m - 1] + " " +
+                           std::to_string(g.d);
+    o.T("txt.nd.hi", hi);
+    // the greeting (44 px, wrap_width 976) takes a second line when its drawn width passes the line: the rows and the
+    // card move down by one line (nd.g2 = 1; patch_v5talk3.py LINE)
+    o.I("nd.g2", DrawnW(widths, hi, 44) > 976 ? 1 : 0);
     struct Row {
         std::string icon, l1, l2;
     };

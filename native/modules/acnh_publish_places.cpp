@@ -286,6 +286,8 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             o_place.T(p + "pic", r.pic);
             o_place.T(p + "name", r.name);
             o_place.T(p + "sub", r.sub);
+            // the sub (26 px, wrap 302: card x 890 to 1192) takes a second line when its drawn width passes the wrap
+            o_place.I(p + "sw", DrawnW(widths, r.sub, 26) > 302 ? 1 : 0);
             o_place.T(p + "v", r.v);
             o_place.I(p + "v.w", widths.Measure(r.v));
             o_place.T(p + "vpic", r.vpic);
