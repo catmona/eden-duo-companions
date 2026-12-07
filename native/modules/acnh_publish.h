@@ -477,6 +477,7 @@ private:
     // the Wardrobe page (acnh_publish_wardrobe.cpp): up while the pocket cursor rests on clothing
     Out o_ward;
     bool ward_dismissed = false; ///< the Island button closed it until the pockets close
+    bool ward_chooser = false;   ///< opened from the Pages chooser's Wardrobe tile (no game signal needed); the Island button ends it
     bool ward_bag = false, ward_shown = false;
     uint16_t ward_last_id = 0xFFFE; ///< the piece the Wardrobe showed last (acnh_publish_wardrobe.cpp)
     void BuildWardrobe(const live::LiveSnapshot& s);

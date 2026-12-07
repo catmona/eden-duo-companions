@@ -192,14 +192,15 @@ const OwnWord Own[] = {
     {"v5.diy.t", "DIY recipes", "Bastelanleitungen"}, // the DIY page title (p3/diy.png)
     {"v5.bag", "Pockets", "Taschen"},
     {"v5.look", "Look", "Aussehen"},
+    {"v5.ward", "Wardrobe", "Kleiderschrank"}, // the Pages chooser's Wardrobe tile
     {"v5.fwant", "Wanted now", "Gesucht"}, // map-fishing (patch_v5map.py)
     {"v5.later", "Later today", "Heute noch"}, // map-net, map-dive (patch_v5tools.py)
     {"v5.nwant", "Bugs out now", "Insekten jetzt"},
     {"v5.dwant", "Dive for now", "Jetzt tauchen"},
     {"v5.tdig", "Dig today", "Heute graben"},
     {"v5.trocks", "Rocks left", "Steine übrig"},
-    {"v5.ttrees", "Trees left today", "Bäume heute"},
-    {"v5.twater", "Not watered", "Nicht gegossen"},
+    {"v5.ttrees", "Trees left", "Bäume übrig"},
+    {"v5.twater", "Not watered", "Trocken"},
     {"v5.fnone", "Every fish out now is donated", "Alle Fische, die jetzt da sind, sind gespendet"},
     {"v5.fpk", "In pockets, not donated", "In den Taschen, nicht gespendet"},
     {"v5.fpk0", "Nothing to donate", "Nichts zu spenden"},
@@ -1573,6 +1574,12 @@ bool Publisher::Action(const char* action, int64_t a) {
         return CalAction(n, a);
     if (n.substr(0, 5) == "coll_" || n.substr(0, 4) == "art_")
         return CollAction(n, v);
+    if (n == "ward_open") { // the Pages chooser's Wardrobe tile: the page opens without the game's wardrobe
+        ward_chooser = true;
+        ward_dismissed = false;
+        ++ui_nav; // closes the chooser, as every page change
+        return true;
+    }
     if (n.substr(0, 5) == "note_")
         return NoteAction(n, v);
     if (n.substr(0, 4) == "rib_") // the ribbon's colour sheet
@@ -1609,6 +1616,8 @@ bool Publisher::Action(const char* action, int64_t a) {
         pmo_dismissed = true; // the Pockets moment's Island button: Home until the pockets close
         pmo_shown = false;
     }
+    if (n == "ui_open")
+        ward_chooser = false; // any page change ends a Wardrobe opened from the Pages chooser
     if (n == "ui_open" && ward_shown) {
         ward_dismissed = true; // the Wardrobe's Island button: Home until the pockets close
         ward_shown = false;

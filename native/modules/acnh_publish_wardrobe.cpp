@@ -38,7 +38,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     // Opens on the game's own wardrobe: the player stands at a wardrobe furniture in cChestOperate (with the camera
     // in cTalkFtrAction, "Should I change?"), probe1 2026-12-07, signals-RESEARCH.md. The pocket cursor over a piece
     // of clothing no longer opens it.
-    const bool wsig = s.player_ok && s.player.name == "cChestOperate";
+    const bool wsig = (s.player_ok && s.player.name == "cChestOperate") || ward_chooser; // or the Pages chooser's tile
     ward_bag = wsig;
     if (!wsig)
         ward_dismissed = false; // leaving the wardrobe lets the next visit open the page again
@@ -56,6 +56,12 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         for (const auto& pk : s.pockets) // else the first piece of clothing in the pockets
             if (cloth_at(pk.id)) {
                 id = pk.id;
+                break;
+            }
+    if (id == 0xFFFE) // nothing in the pockets: the first piece of clothing in storage (the tile must open on something)
+        for (const auto& it : s.chest)
+            if (!it.Empty() && cloth_at(it.id)) {
+                id = it.id;
                 break;
             }
     if (id != 0xFFFE)
