@@ -195,6 +195,15 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     } else {
         f.T("cal.v.now", "");
     }
+    // the reminder sheet's date pill: its words at text_scale 4 (26) + 40 px a side, at most the 300 px between the
+    // arrows; cal.sh.date.x = its left edge, centred on x 492
+    for (const auto& [k, v] : f.texts)
+        if (k == "cal.sh.date") {
+            const int w = std::min(300, widths.Measure(v) * 4 / 10 + 80);
+            f.I("cal.sh.date.w", w);
+            f.I("cal.sh.date.x", 492 - w / 2);
+            break;
+        }
     o_cal.ints = std::move(f.ints);
     o_cal.texts = std::move(f.texts);
 }

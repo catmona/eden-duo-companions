@@ -57,6 +57,7 @@ struct TxtDef {
     const char* label;
     const char* english;
     bool width = false; ///< also txt.<key>.w (only where the package sizes a chip / pill by it)
+    bool sentence = false; ///< English: only the first word capitalised ("Sea Creatures" -> "Sea creatures", the designs' tabs)
 };
 const TxtDef Txt[] = {
     {"title.press", "LayoutMsg/Title", "0002", "Press A"},
@@ -65,7 +66,7 @@ const TxtDef Txt[] = {
     {"bag.miles", "LayoutMsg/MenuDevice", "0012", "Nook Miles"},
     {"crit.cat.0", "String/STR_CategoryName", "1001", "Insects", true},
     {"crit.cat.1", "String/STR_CategoryName", "1002", "Fish", true},
-    {"crit.cat.2", "String/STR_CategoryName", "1003", "Sea Creatures", true},
+    {"crit.cat.2", "String/STR_CategoryName", "1003", "Sea Creatures", true, true},
     {"crit.chip.0", "String/STR_CategoryName", "3101", "All", true},
     {"crit.hr.0", "LayoutMsg/MenuBookDetail", "0307", "12"},
     {"crit.hr.6", "LayoutMsg/MenuBookDetail", "0308", "6"},
@@ -702,7 +703,11 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
     // generator sizes those around the language's text (width buckets) instead of the English
     // length
     for (const auto& t : Txt) {
-        const std::string v = t.path ? Msg(t.path, t.label, t.english) : t.english;
+        std::string v = t.path ? Msg(t.path, t.label, t.english) : t.english;
+        if (t.sentence && (lang == static_cast<int>(Lang::USen) || lang == static_cast<int>(Lang::EUen)))
+            for (size_t i = v.find(' '); i != std::string::npos && i + 1 < v.size(); i = v.find(' ', i + 1))
+                if (v[i + 1] >= 'A' && v[i + 1] <= 'Z')
+                    v[i + 1] = static_cast<char>(v[i + 1] - 'A' + 'a');
         o_static.T(std::string{"txt."} + t.key, v);
         if (t.width)
             o_static.I(std::string{"txt."} + t.key + ".w", widths.Measure(v));
