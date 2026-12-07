@@ -194,7 +194,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         tb = "Redd's art";
         {
             const std::string fox = NpcLabel("Redd");
-            b = {{fox.empty() ? std::string{} : Face(fox, 44), "Paintings for sale", "real or fake: not read yet", "", "", 0,
+            b = {{fox.empty() ? std::string{} : Face(fox, 44), "Art for sale", "real or fake: not read yet", "", "", 0,
                   0, 1}};
         }
         break;
