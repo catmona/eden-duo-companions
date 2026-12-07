@@ -260,6 +260,57 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.T(p + "price", price(row.i));
         o_crit.T(p + "pic", pic(row.i, info, 120, 114));
     }
+    // the card of a tapped row (mocks/p3/critter-card.png): price, where, shadow, museum, hours and the
+    // months it is out, all from the same row facts as the list
+    const int c = crit_card;
+    const Row* cr = c >= 0 && c < 4 && c < nh                                    ? &now[c]
+                    : c >= 4 && c - 4 < static_cast<int>(later.size()) && c < 7 ? &later[c - 4]
+                                                                                 : nullptr;
+    o_crit.I("crit.c.on", cr ? 1 : 0);
+    if (!cr)
+        return;
+    const CritterInfo info = FindCritterInfo(*cat, k, all[cr->i].item);
+    const std::string nm_ = name(cr->i);
+    o_crit.T("crit.c.name", nm_);
+    o_crit.T("crit.c.plate", std::string{Key} + "ui/nameplate?w=" + std::to_string(tw(nm_, 6) + 48) + "&h=56&c=2f7a5e");
+    o_crit.I("crit.c.name.cx", 98 + (tw(nm_, 6) + 48) / 2);
+    o_crit.I("crit.c.plate.w", tw(nm_, 6) + 48);
+    o_crit.T("crit.c.pic", pic(cr->i, info, 360, 300));
+    const std::string pr = price(cr->i);
+    o_crit.T("crit.c.price", pr.empty() ? "" : de ? "Verkauf: " + pr : "Sells for " + pr);
+    o_crit.T("crit.c.place", info.place[de]);
+    const int sh = k == 0 ? -1 : info.shadow;
+    std::string word;
+    if (sh >= 0 && sh < 8)
+        word = de ? std::string{"Schatten: "} + ShDe[sh] : std::string{ShEn[sh]} + " shadow";
+    o_crit.T("crit.c.sh", word);
+    o_crit.I("crit.c.sh.on", word.empty() ? 0 : 1);
+    if (!word.empty())
+        o_crit.T("crit.c.oval", std::string{Key} + "ui/crit/oval?w=60&h=18&ew=" + std::to_string(Oval[sh][0]) +
+                                    "&eh=" + std::to_string(Oval[sh][1]));
+    const bool given = std::find(s.donated.begin(), s.donated.end(), all[cr->i].item) != s.donated.end();
+    o_crit.T("crit.c.mus", given ? (de ? "Schon im Museum" : "In the museum")
+                                 : (de ? "Eugen braucht es noch" : "Blathers still needs it"));
+    const std::string hrs = HoursText(cr->hours, de);
+    o_crit.T("crit.c.hours", hrs);
+    std::string pill;
+    if (cr->leaving) {
+        const int last = cal::MonthDays(s.y, s.mo);
+        pill = de ? "Bis " + std::to_string(last) + ". " + mon(s.mo) : "Until " + mon(s.mo) + " " + std::to_string(last);
+    }
+    o_crit.T("crit.c.leave", pill);
+    o_crit.I("crit.c.leave.on", pill.empty() ? 0 : 1);
+    const int pw = tw(pill, 6) + 32, px = 522 + tw(hrs, 6) + 18;
+    o_crit.I("crit.c.leave.x", px);
+    o_crit.I("crit.c.leave.w", pill.empty() ? 0 : pw);
+    o_crit.I("crit.c.leave.cx", px + pw / 2);
+    for (int mo = 1; mo <= 12; ++mo) {
+        o_crit.I("crit.c.mo." + std::to_string(mo), CritterHours(*cat, k, all[cr->i].item, mo, s.hemi) ? 1 : 0);
+        std::string t = mon(mo);
+        if (!t.empty() && t.back() == '.')
+            t.pop_back();
+        o_crit.T("crit.c.mn." + std::to_string(mo), t);
+    }
 }
 
 } // namespace acnh

@@ -467,6 +467,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     key = MixBytes(key, xs.collect_bits.data(), xs.collect_bits.size());
     key = MixBytes(key, s.donated.data(), s.donated.size() * 2);
     key = Mix(key, static_cast<uint64_t>(crit_sel + 1));
+    key = Mix(key, static_cast<uint64_t>(crit_card + 2));
     key = Mix(key, static_cast<uint64_t>(crit_list));
     key = Mix(key, (uint64_t(s.mo) << 8) | uint64_t(s.hemi + 1));
     key = Mix(key, s.order_ok);

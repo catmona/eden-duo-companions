@@ -1518,6 +1518,7 @@ bool Publisher::Action(const char* action, int64_t a) {
     if (n == "crit_kind" || n == "crit_kind_step") {
         crit_kind = n == "crit_kind" ? std::clamp(v, 0, 2) : (crit_kind + 3 + (v < 0 ? -1 : 1)) % 3;
         crit_sel = 0;
+        crit_card = -1;
         ++crit_list;
         return true;
     }
@@ -1530,6 +1531,10 @@ bool Publisher::Action(const char* action, int64_t a) {
     }
     if (n == "flow_sel") {
         flow_sp = std::clamp(v, 0, 7);
+        return true;
+    }
+    if (n == "crit_card") { // v5 critter card (mocks/p3/critter-card.png): a row's card, -1 shuts it
+        crit_card = std::clamp(v, -1, 6);
         return true;
     }
     if (n == "crit_sel") {
