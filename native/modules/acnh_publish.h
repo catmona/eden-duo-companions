@@ -447,7 +447,7 @@ private:
     Out o_abd;
     bool abd_in = false, abd_dismissed = false;
     bool cpedia_dismissed = false; // the cpedia moment sent away (acnh_publish_abd.cpp CpediaKind)
-    int CpediaKind();
+    int CpediaKind(const live::LiveSnapshot& s);
     int64_t abd_voucher = -1; ///< a Bell voucher's Nook's price (0 = not found)
     void BuildAbd(const live::LiveSnapshot& s);
     // the v5 home2set moments (acnh_publish_moments2.cpp): page "home2", m2.*
@@ -478,6 +478,7 @@ private:
     Out o_ward;
     bool ward_dismissed = false; ///< the Island button closed it until the pockets close
     bool ward_bag = false, ward_shown = false;
+    uint16_t ward_last_id = 0xFFFE; ///< the piece the Wardrobe showed last (acnh_publish_wardrobe.cpp)
     void BuildWardrobe(const live::LiveSnapshot& s);
     // the Pockets moment (acnh_publish_pmo.cpp): up while the pocket cursor rests on anything else
     Out o_pmo;

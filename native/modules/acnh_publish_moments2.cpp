@@ -76,7 +76,20 @@ constexpr const char* kGreen = "2f7a5e";
 int Publisher::Moment2Of(const live::LiveSnapshot& s) const {
     if (const int f = ForcedMoment())
         return f;
-    (void)s;
+    // the game's own menus (probe1 2026-12-07, signals-RESEARCH.md): storage at home is the player in cMenuWait with
+    // the camera still on the room (the pockets move it to cItemMenu, the phone to cSmaphoMenu); customizing at the
+    // workbench is cFtrWorkbenchThinking with the camera in cItemMenu; cooking is the player's cCooking (a guess:
+    // seen only in the state table)
+    if (s.player_ok && s.camera_ok && !s.phone_open) {
+        const std::string& p = s.player.name;
+        const std::string& c = s.camera.name;
+        if (p == "cMenuWait" && (c == "cNormalRoom" || c == "cNormalField"))
+            return 1;
+        if (p == "cCooking")
+            return 2;
+        if (p == "cFtrWorkbenchThinking" && c == "cItemMenu")
+            return 3;
+    }
     return MomentOfTalk(m2_who);
 }
 

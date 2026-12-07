@@ -47,16 +47,24 @@ int MonthDays(int y, int m) {
 
 } // namespace
 
-// The cpedia moment (mocks/p3/cpedia.png, page "cpedia"): no read tells that the game's Critterpedia is open, so only
-// the diagnostics prop brings it: `adb shell setprop debug.acnh.cpedia 2` (1 insects, 2 fish, 3 sea creatures; 0 ends
-// it). Returns the kind + 1, or 0.
-int Publisher::CpediaKind() {
+// The cpedia moment (mocks/p3/cpedia.png, page "cpedia"): opens while the game's own Critterpedia app runs on the
+// NookPhone (phone cExecContent with the cursor's app labelled MenuDevice "0005"; probe1 2026-12-07,
+// signals-RESEARCH.md), on the kind the Critterpedia page shows. The diagnostics prop still forces a kind:
+// `adb shell setprop debug.acnh.cpedia 2` (1 insects, 2 fish, 3 sea creatures). Returns the kind + 1, or 0.
+int Publisher::CpediaKind(const live::LiveSnapshot& s) {
     int v = 0;
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
     char b[PROP_VALUE_MAX] = {};
     if (__system_property_get("debug.acnh.cpedia", b) > 0)
         v = b[0] >= '1' && b[0] <= '3' && !b[1] ? b[0] - '0' : 0;
 #endif
+    if (!v && s.phone_open && s.phone.name == "cExecContent" && s.phone_ui.ok && s.phone_ui.cursor >= 0 &&
+        s.phone_ui.cursor < static_cast<int>(s.phone_ui.ids.size())) {
+        const int app = s.phone_ui.ids[static_cast<size_t>(s.phone_ui.cursor)];
+        for (const auto& d : s.app_defs)
+            if (d.id == app && d.label == "0005")
+                v = crit_kind >= 0 && crit_kind <= 2 ? crit_kind + 1 : 1;
+    }
     if (!v)
         cpedia_dismissed = false;
     return cpedia_dismissed || lang < 0 ? 0 : v;

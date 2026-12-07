@@ -1371,7 +1371,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     BuildAbd(s); // every tick: it opens on its own in Resident Services
     Emit(host, o_abd);
     { // the cpedia moment: the Critterpedia's rows of one kind on their own page (CpediaKind)
-        const int ck = CpediaKind();
+        const int ck = CpediaKind(s);
         Out cp;
         cp.I("cpedia.on", ck > 0 ? 1 : 0);
         if (ck > 0) {

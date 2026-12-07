@@ -35,20 +35,39 @@ constexpr int MaxCols = 8, MaxBig = 4, MaxSmall = 10;
 
 void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
-    ward_bag = s.bag_open;
-    if (!s.bag_open)
-        ward_dismissed = false; // closing the pockets lets the next one open the page again
+    // Opens on the game's own wardrobe: the player stands at a wardrobe furniture in cChestOperate (with the camera
+    // in cTalkFtrAction, "Should I change?"), probe1 2026-12-07, signals-RESEARCH.md. The pocket cursor over a piece
+    // of clothing no longer opens it.
+    const bool wsig = s.player_ok && s.player.name == "cChestOperate";
+    ward_bag = wsig;
+    if (!wsig)
+        ward_dismissed = false; // leaving the wardrobe lets the next visit open the page again
     uint16_t id = 0xFFFE;
-    if (s.bag_open && s.bag_cursor >= 0 && s.bag_cursor < static_cast<int>(s.pockets.size()))
+    Catalog::Outfit probe;
+    const auto cloth_at = [&](uint16_t i) {
+        return cat && lang >= 0 && i != 0xFFFE && cat->OutfitOf(static_cast<Lang>(lang), i, probe);
+    };
+    if (s.bag_open && s.bag_cursor >= 0 && s.bag_cursor < static_cast<int>(s.pockets.size()) &&
+        cloth_at(s.pockets[static_cast<size_t>(s.bag_cursor)].id))
         id = s.pockets[static_cast<size_t>(s.bag_cursor)].id;
+    else if (cloth_at(ward_last_id))
+        id = ward_last_id; // the piece the page showed last
+    else
+        for (const auto& pk : s.pockets) // else the first piece of clothing in the pockets
+            if (cloth_at(pk.id)) {
+                id = pk.id;
+                break;
+            }
+    if (id != 0xFFFE)
+        ward_last_id = id;
     Catalog::Outfit of;
     const bool cloth = cat && lang >= 0 && id != 0xFFFE && cat->OutfitOf(static_cast<Lang>(lang), id, of);
     // stale: the pockets read failed after a good one while the page is up; the last piece stays (faded) and the
     // header says when it was read
     const bool good = s.pockets_ok && !StaleForced();
-    if (!s.bag_open)
+    if (!wsig)
         ward_read_hm = -1;
-    const bool stale = s.bag_open && !good && ward_read_hm != -1 && ward_shown;
+    const bool stale = wsig && !good && ward_read_hm != -1 && ward_shown;
     // The snapshot is cleared every tick: the built values stay in o_ward and are sent every tick; only the flags
     // are set here, and the body is rebuilt when its inputs change (clearing it first sent the flags alone)
     if (stale) {
@@ -59,7 +78,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         return;
     }
     o_ward.SetI("ward.stale", 0);
-    const bool on = cloth && !ward_dismissed && good;
+    const bool on = wsig && cloth && !ward_dismissed && good;
     ward_shown = on;
     o_ward.SetI("ward.on", on ? 1 : 0);
     if (!cloth || !good)
