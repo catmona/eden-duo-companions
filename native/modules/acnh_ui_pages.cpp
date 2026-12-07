@@ -833,6 +833,22 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         out = Disc(art, key.Num("d", 88), key.Col("c", C(ui::Cream)));
         return true;
     }
+    if (g == "ringdisc") { // the mocks' ring_disc (the shop's best-seller slots): a d px disc in r
+                           // with a c face w px inside it, Maru128 cropped to its ink first (ui/disc
+                           // keeps the texture's margin, so a 72 rect drew a 54 px disc)
+        const int d = std::clamp(key.Int("d", 72), 8, 256);
+        const int w = std::clamp(key.Int("w", 3), 1, d / 4);
+        const Image m = draw::CropAlpha(art.Tex("LPocketBtn", "Maru128_00^s"), 128);
+        if (m.Empty())
+            return false;
+        const Rgba ring = theme::Fill(key.Col("r", C("c4ac78")));
+        const Rgba face = theme::Fill(key.Col("c", C("fdf8e6")));
+        const theme::Scope raw{0};
+        out = draw::MaskTint(draw::Resize(m, d, d), ring);
+        draw::PasteC(out, draw::MaskTint(draw::Resize(m, d - 2 * w, d - 2 * w), face), d / 2.0,
+                     d / 2.0);
+        return true;
+    }
     if (g == "arrow") { // acnh_mock.arrow_btn: ListArrow chevron on a Maru128 disc
         const double d = key.Num("d", 58);
         out = Disc(art, d, key.Col("c", C("ed9a21")));
