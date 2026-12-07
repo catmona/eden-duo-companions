@@ -128,6 +128,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         o.T("pg2.bicon", type > 0 && !txt.empty() ? bicon : std::string{});
         o.T("pg2.btxt", type > 0 ? txt : std::string{});
         o.I("pg2.bx", bicon.empty() ? -38 : 0);
+        for (int k = 1; k <= 3; ++k) // nightc5: the words' colour at C2 by band type (total / done cream, alert gold)
+            o.I("pg2.bk" + std::to_string(k), type == k && !txt.empty() ? 1 : 0);
     };
     struct Fact {
         std::string l, i, v;

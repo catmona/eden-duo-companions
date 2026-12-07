@@ -612,7 +612,7 @@ bool Sheet(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     Plate(art, out, 0, 8, w, h + 8, 30, Th(Shade));
     Plate(art, out, 0, 0, w, h, 30, Th(Edge));
     Plate(art, out, 3, 3, w - 3, h - 3, 27, Th(Cream));
-    const Rgba seam = Th(draw::Mix(p.acc, Cream, 0.5f));
+    const Rgba seam = theme::Look() == 3 ? C(168, 232, 196) : Th(draw::Mix(p.acc, Cream, 0.5f)); // nightc5: mint at C2
     if (!gameicons::Stitch(gameicons::From(art), out, 14, 14, w - 14, h - 14, 20, 4, 18, 12, seam))
         DashedRound(out, 14, 14, w - 14, h - 14, 20, 4, 18, 12, seam);
     return true;
@@ -660,7 +660,7 @@ bool BuildTalkCard(Art& art, const ArtKey& key, const std::string& piece, Image&
     else if (piece == "tfact")
         ok = key.Int("t", 1) == 7 ? Museum(art, key, p, out) : Fact(art, key, p, out);
     else if (piece == "tpin")
-        out = Image(36, 40), Pin(art, out, 0, 0, 1, p.acc, true);
+        out = Image(36, 40), Pin(art, out, 0, 0, 1, theme::Look() == 3 ? C(31, 38, 94) : p.acc, true); // nightc5: C2's pins are dark navy
     else if (piece == "tsheet")
         ok = Sheet(art, key, p, out);
     else if (piece == "tart")
