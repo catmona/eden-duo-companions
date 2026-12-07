@@ -74,7 +74,7 @@ void Page::Set(const PageInput& next, int64_t ms, bool still) {
     std::array<int, 12> known{}; // all the forecast ever gets
     for (size_t i = 0; static_cast<int>(i) <= in.now; ++i)
         known[i] = in.price[i];
-    const Forecast f = Predict(in.buy, known);
+    const Forecast f = Predict(in.buy, known, in.last);
     to = {};
     has_price = std::any_of(known.begin(), known.end(), [](int p) { return p > 0; });
     int most = in.buy;
@@ -212,24 +212,28 @@ void Page::V5(const Values& v) {
     double total = 0;
     for (const double p : v.percent)
         total += std::max(p, 0.0);
-    int x = 0, last = 0;
+    // known odds: last week's pattern was seen (the game's table row), or prices of this week are out
+    const bool known = in.last >= 0 || has_price;
+    int x = 0, last = known ? 0 : -1;
     std::string under;
     std::array<int, 4> w{};
-    for (size_t k = 0; k < 4; ++k) {
+    for (size_t k = 0; k < 4 && known; ++k) {
         const double p = std::max(v.percent[static_cast<size_t>(rank[k])], 0.0);
         w[k] = total > 0 ? static_cast<int>(std::lround(p / total * OddsW)) : 0;
         if (w[k] > 0)
             last = static_cast<int>(k);
     }
-    int sum = 0;
-    for (size_t k = 0; k < 4; ++k)
-        sum += w[k];
-    w[static_cast<size_t>(last)] += OddsW - sum; // rounding: the bar always ends at its right end
+    if (known) {
+        int sum = 0;
+        for (size_t k = 0; k < 4; ++k)
+            sum += w[k];
+        w[static_cast<size_t>(last)] += OddsW - sum; // rounding: the bar always ends at its right end
+    }
     for (size_t k = 0; k < 4; ++k) {
         const auto pat = static_cast<size_t>(rank[k]);
         const std::string s = std::string{de ? De[pat] : En[pat]} + " " +
                               std::to_string(std::lround(to.percent[pat])) + (de ? " %" : "%");
-        const bool fits = w[k] >= wide(s, 3) + OddsPad;
+        const bool fits = known && w[k] >= wide(s, 3) + OddsPad;
         const auto at = [&](const char* part) { return "turn.o." + std::to_string(k) + part; };
         // the ends are round pictures 18 px wide: the flat part leaves them out
         const int a = k == 0 ? 18 : 0, b = static_cast<int>(k) == last ? 18 : 0;
@@ -237,16 +241,26 @@ void Page::V5(const Values& v) {
         I(at(".w"), std::max(w[k] - a - b, 0));
         I(at(".lx"), x + 14);
         T(at(".s"), fits ? s : "");
-        if (!fits && w[k] > 0 && to.percent[pat] > 0)
+        if (known && !fits && w[k] > 0 && to.percent[pat] > 0)
             under = under.empty() ? s : under + ", " + s;
         x += w[k];
     }
     I("turn.o.last", last);
+    for (int r = 0; r < 4; ++r) // the round end of the last segment
+        I("turn.o.e" + std::to_string(r), r == last ? 1 : 0);
+    I("turn.o.known", known ? 1 : 0);
+    I("turn.o.unk", known ? 0 : 1);
     T("turn.o.under", under);
-    T("turn.o.say", has_price ? (de ? "Muster dieser Woche, nach den Preisen bisher"
-                                    : "This week's pattern, from the prices so far")
-                              : (de ? "Muster dieser Woche, die \xc3\xbc" "blichen Chancen"
-                                    : "This week's pattern, the usual odds"));
+    // no odds made up: before a price is out and without last week's pattern the bar says so
+    T("turn.o.unk.s", known ? "" : de ? "Muster der letzten Woche noch nicht gesehen: Chancen ab n\xc3\xa4" "chster Woche"
+                                     : "Last week's pattern not seen yet: odds from next week");
+    static const char* const EnLow[4] = {"up and down", "big spike", "falling", "small spike"};
+    const std::string after = in.last >= 0 ? std::string{de ? De[in.last] : EnLow[in.last]} : "";
+    T("turn.o.say", in.last >= 0 ? (de ? "Muster dieser Woche, nach letzter Woche: " + after + (has_price ? " und den Preisen bisher" : "")
+                                       : "This week's pattern, after last week's " + after + (has_price ? " and the prices so far" : ""))
+                    : has_price ? (de ? "Muster dieser Woche, nach den Preisen bisher (letzte Woche nicht gesehen)"
+                                      : "This week's pattern, from the prices so far (last week not seen)")
+                                : (de ? "Muster dieser Woche" : "This week's pattern"));
 
     // the first fact card: Daisy Mae on Sunday, Nook's Cranny's buy price on the other days
     std::string head, value, tail;
@@ -268,9 +282,49 @@ void Page::V5(const Values& v) {
     T("turn.f.c", tail);
     I("turn.f.bw", wide(value, 6));
     T("turn.f.spoil", in.spoil);
-    // past weeks: the save keeps this week only and the companion keeps none yet (no turnip book)
-    T("turn.past.a", de ? "Noch keine vergangenen Wochen" : "No past weeks yet");
-    T("turn.past.b", de ? "Das Spiel speichert nur diese Woche." : "The game saves this week only.");
+    // past weeks: the turnip book's (the save keeps this week only); empty until a week the book saw has ended
+    static const char* const DayEn[6] = {"Mon.", "Tue.", "Wed.", "Thu.", "Fri.", "Sat."};
+    static const char* const DayDe[6] = {"Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa."};
+    int64_t made_all = 0;
+    const size_t rows = std::min<size_t>(in.past.size(), 3);
+    for (size_t j = 0; j < 3; ++j) {
+        const std::string n = std::to_string(j);
+        std::string line, made;
+        if (j < rows) {
+            const PastWeek& p = in.past[j];
+            const std::string at = p.buy > 0 ? (de ? " zu " : " at ") + Grouped(p.buy, de) : "";
+            if (p.count <= 0) {
+                line = de ? "keine gekauft" : "none bought";
+                if (p.buy > 0)
+                    line += de ? " (Daisy Mae: " + Grouped(p.buy, de) + ")" : " (Daisy Mae: " + Grouped(p.buy, de) + ")";
+            } else {
+                line = Grouped(p.count, de) + (de ? " gekauft" : " bought") + at;
+                if (p.best > 0 && p.half >= 0 && p.half < 12) {
+                    const std::string when = std::string{de ? DayDe[p.half / 2] : DayEn[p.half / 2]} + " " +
+                                             (p.half % 2 == 0 ? (de ? "vorm." : "AM") : (de ? "nachm." : "PM"));
+                    line += (de ? ", verkauft zu " : ", sold at ") + Grouped(p.best, de) + (de ? " am " : " on ") + when;
+                } else {
+                    line += de ? ", kein Verkauf gesehen" : ", no sale seen";
+                }
+            }
+            const bool sold = p.best > 0;
+            made = !sold ? "-" : (p.profit > 0 ? "+" : "") + Grouped(p.profit, de);
+            if (sold)
+                made_all += p.profit;
+        }
+        I("turn.past.r" + n, j < rows ? 1 : 0);
+        T("turn.past.w" + n, j < rows ? in.past[j].week : "");
+        T("turn.past.s" + n, line);
+        T("turn.past.p" + n, made);
+    }
+    I("turn.past.none", rows == 0 ? 1 : 0);
+    I("turn.past.up", rows > 0 && made_all >= 0 ? 1 : 0);
+    I("turn.past.dn", rows > 0 && made_all < 0 ? 1 : 0);
+    const std::string weeks = std::to_string(rows) + (de ? (rows == 1 ? " Woche" : " Wochen") : rows == 1 ? " week" : " weeks");
+    T("turn.past.t", rows == 0 ? "" : (made_all > 0 ? "+" : "") + Grouped(made_all, de) + (de ? " in " : " in ") + weeks);
+    T("turn.past.a", rows > 0 ? "" : de ? "Noch keine vergangenen Wochen" : "No past weeks yet");
+    T("turn.past.b", rows > 0 ? "" : de ? "Ab dieser Woche merkt sich die App, was du kaufst und verkaufst."
+                                        : "From this week on, what you buy and sell is kept here.");
     T("turn.past.h", de ? "Vergangene Wochen" : "Past weeks");
     T("turn.v5.h", de ? "Diese Woche" : "This week");
     T("turn.v5.daisy", in.buy > 0 ? (de ? "Daisy Maes Preis: " : "Daisy Mae's price: ") + Grouped(in.buy, de) : "");

@@ -990,6 +990,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     status.I("fw.wait", !fw_loaded);
     status.I("fw.mem", fw_loaded ? fw.Save() : 0);
     PublishRibbonPick(status);
+    TurnipBook(s, status);
     // checklist pops: a 60 Hz ms clock (mod 1e8, about 27.7 h) and the tick stamp a manual tick stores
     {
         const int64_t ms = static_cast<int64_t>(live::NowMs() % 100000000ULL);
@@ -1339,7 +1340,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, drive);
 }
 
-/// One kept flag came in. Slots: 1 the day's island counts, 2 to 17 the calendar (the same numbers as in keptflags.py).
+/// One kept flag came in. Slots: 1 the day's island counts, 2 to 17 the calendar, 18-353 the notebook, 354 the ribbon,
+/// 355-362 the turnip book (the same numbers as in keptflags.py and the patches).
 int Publisher::KeptIn(int slot, int64_t v) {
     if (slot == 1) {
         if (!fw_loaded)
@@ -1348,10 +1350,12 @@ int Publisher::KeptIn(int slot, int64_t v) {
     } else if (slot <= cal::Slots + 1) {
         CalAction("cal_load_" + std::to_string(slot - 2), v);
     }
-    if (slot == ribbon::Slot) { // the ribbon's colour, last
+    if (slot == ribbon::Slot) { // the ribbon's colour, then the turnip book
         rib.Load(v);
-        return 0;
+        return turnips::Book::FirstSlot;
     }
+    if (slot >= turnips::Book::FirstSlot) // the turnip book, last (355-362)
+        return book.Load(slot, v);
     int next = 0;
     if (slot > cal::Slots + 1) // the notebook: 18 and on (keptflags.py NB)
         next = note.LoadIn(slot, v);

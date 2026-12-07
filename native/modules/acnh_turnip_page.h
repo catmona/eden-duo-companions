@@ -19,6 +19,16 @@
 
 namespace acnh::turnips {
 
+/// One past week from the turnip book (acnh_turnip_book.h), for the Past weeks card.
+struct PastWeek {
+    std::string week;   ///< "Week of Nov. 29"
+    int64_t count = 0;  ///< the most turnips seen in the pockets
+    int buy = 0;        ///< Daisy Mae's price, 0 = not seen
+    int best = 0;       ///< the best price a sale was seen at, 0 = no sale seen
+    int half = -1;      ///< its half-day, 0-11
+    int64_t profit = 0; ///< what the sales made over the buy price
+};
+
 struct PageInput {
     int now = -1;  ///< the half-day that runs, 0-11 = Mon AM .. Sat PM, -1 on Sunday
     int buy = 0;   ///< Daisy Mae's price, 0 = not known
@@ -28,6 +38,8 @@ struct PageInput {
     std::string week; ///< "Week of Nov. 29"
     int hour = 0;         ///< the game's hour, 0-23
     std::string spoil;    ///< "Sun. Dec. 13, 5 AM": when the turnips bought this week spoil
+    int last = -1;           ///< last week's pattern from the turnip book, -1 = not seen
+    std::vector<PastWeek> past; ///< the turnip book's last weeks, newest first, at most 3
     /// width in px of a text at a text_scale (the runtime's measure); null = a guess
     std::function<int(const std::string&, int)> width;
 };

@@ -32,6 +32,7 @@
 #include "acnh_motion.h"
 #include "acnh_kept.h"
 #include "acnh_ribbon.h"
+#include "acnh_turnip_book.h"
 #include "acnh_turnip_page.h"
 #include "acnh_catalog.h"
 #include "acnh_collection.h"
@@ -351,6 +352,9 @@ private:
     turnips::Page turn_page;
     Out o_turn;
     int64_t turn_seen = 0; ///< when Today was last on the screen
+    // the turnip book (acnh_turnip_book.h): this week and the last three, kept in slots 355-362
+    turnips::Book book;
+    void TurnipBook(const live::LiveSnapshot& s, Out& o);
     bool turn_moves = false;
     void BuildTurnips(const live::LiveSnapshot& s);
 

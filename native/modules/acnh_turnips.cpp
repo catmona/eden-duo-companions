@@ -177,16 +177,26 @@ void Percents(const std::array<double, 4>& w, std::array<int, 4>& out) {
 
 } // namespace
 
-Forecast Predict(int buy, const std::array<int, 12>& price) {
+const std::array<int, 4>& Transition(int last) {
+    // rows: last week Fluctuating, LargeSpike, Decreasing, SmallSpike; columns by Pattern
+    static const std::array<int, 4> Table[4] = {{20, 30, 15, 35}, {50, 5, 20, 25}, {25, 45, 5, 25}, {45, 25, 15, 15}};
+    return Table[std::clamp(last, 0, 3)];
+}
+
+Forecast Predict(int buy, const std::array<int, 12>& price, int last) {
     Forecast f;
     std::array<double, 4> w{};
+    std::array<double, 4> odds{Odds[0], Odds[1], Odds[2], Odds[3]};
+    if (last >= 0 && last <= 3)
+        for (int k = 0; k < 4; ++k)
+            odds[static_cast<size_t>(k)] = Transition(last)[static_cast<size_t>(k)] / 100.0;
     f.lo.fill(1 << 20);
     if (buy > 0) {
         const auto add = [&](int pattern, double prior, const Week& k) {
             const double v = prior * k.weight;
             if (v <= 0)
                 return;
-            w[pattern] += v * Odds[pattern];
+            w[pattern] += v * odds[static_cast<size_t>(pattern)];
             for (int i = 0; i < 12; ++i) {
                 f.lo[i] = std::min(f.lo[i], k.lo[i]);
                 f.hi[i] = std::max(f.hi[i], k.hi[i]);
@@ -240,7 +250,7 @@ Forecast Predict(int buy, const std::array<int, 12>& price) {
     }
     f.ok = w[0] + w[1] + w[2] + w[3] > 0;
     if (!f.ok) {
-        w = {Odds[0], Odds[1], Odds[2], Odds[3]};
+        w = odds;
         f.lo.fill(0);
         f.hi.fill(0);
     }

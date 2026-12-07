@@ -1287,6 +1287,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
             if (out.kabu_ok) {
                 std::memcpy(&out.kabu_sun, kabu, 4);
                 std::memcpy(out.kabu.data(), kabu + 4, 14 * 4);
+                std::memcpy(&out.kabu_pat, kabu + 0x3C, 4);
             }
         }
         if (need.today) {

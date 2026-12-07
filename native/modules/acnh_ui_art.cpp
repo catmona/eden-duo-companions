@@ -464,7 +464,7 @@ std::vector<std::string> Art::Keys() {
                               "plate?k=1&w=322&h=144", "x?s=40", "party?s=76", "bells?s=76", "fossil?s=76",
                               "calm?s=124", "page?s=38", "bday?s=124"})
         keys.push_back(std::string{"ui/cal/"} + piece);
-    for (const char* piece : {"bar?w=40&h=24&c=4ba482", "range?w=75&h=52", "cap?w=75&h=12", "back?w=100&h=36&p=60",
+    for (const char* piece : {"bar?w=40&h=24&c=4ba482", "bar?w=40&h=24&c=58aa8b", "range?w=75&h=52", "cap?w=75&h=12", "back?w=100&h=36&p=60",
                               "dots?w=1092&h=3", "dash?w=1092&h=4&c=c9713a", "pat?w=110&h=72&k=0&c=4ba482", "sw?w=72&h=40&on=1"})
         keys.push_back(std::string{"ui/turn/"} + piece);
     for (const char* piece : {"disc?d=68&id=2883", "ring?d=68&id=2883", "cur?w=140&h=134&cw=400", "face?d=116"})

@@ -168,6 +168,7 @@ struct LiveSnapshot {
     // ---- shop / weather / visitors ----
     uint32_t kabu_sun = 0;
     std::array<uint32_t, 14> kabu{};
+    uint32_t kabu_pat = 4; ///< this week's pattern (save +0x3C: 0-3, acnh_turnips.h Pattern), above 3 = not read
     bool kabu_ok = false; ///< the last read of the turnip prices went through
     int32_t weather_today = -1;
     /// Today's visitor as the game decides it (TodayVisitor 0x27d6b0c): 0 none, 1..11 (labels

@@ -24,8 +24,13 @@ struct Forecast {
     std::array<int, 12> lo{}, hi{}; ///< Mon AM .. Sat PM, 0 = no range
 };
 
-/// `price`: Mon AM .. Sat PM, 0 = not known. The week before is not known: the save keeps one pattern
-/// only, this week's, so the odds before the first price are the long-run ones.
-Forecast Predict(int buy, const std::array<int, 12>& price);
+/// `price`: Mon AM .. Sat PM, 0 = not known. `last`: last week's pattern (0-3), -1 = not known. The save keeps
+/// this week's pattern only; last week's comes from the companion's own turnip book (acnh_turnip_book.h). Known,
+/// the odds before the first price are the game's week-to-week table row for it; unknown, the long-run ones.
+Forecast Predict(int buy, const std::array<int, 12>& price, int last = -1);
+
+/// The game's week-to-week table (the disassembled turnip code Turnip Prophet uses): this week's odds of each
+/// Pattern, in percent, after last week's pattern `last` (0-3).
+const std::array<int, 4>& Transition(int last);
 
 } // namespace acnh::turnips
