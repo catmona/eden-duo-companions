@@ -871,6 +871,45 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         out = ui::NamePlate(art, w, h, theme::Fill(key.Col("c", C("2f7a5e"))), key.Int("sh", 1) != 0);
         return true;
     }
+    if (g == "v5" && n == "btn") {
+        // ui/v5/btn?w=192&h=88&c=965c16&app=5: the v5 page frame's wooden button (mock r3-r2-page.py
+        // game_button4) on a (w+24) x (h+24) canvas, the button at 12,12: soft shadow, the 8 px lip in
+        // c x 0.72, the striped face (w x h-8, r 24), a faint sheen, the app tile (42 px) at the left and
+        // the bold chevron at the right. The word is a label widget over it.
+        const int w = std::clamp(key.Int("w", 192), 64, 1240), h = std::clamp(key.Int("h", 88), 40, 400);
+        constexpr int M = 12, Lip = 8;
+        const int fh = h - Lip;
+        const Rgba light = key.Col("c", C("965c16"));
+        const auto shade = [](Rgba c, double f) {
+            return Rgba{static_cast<uint8_t>(c.r * f), static_cast<uint8_t>(c.g * f),
+                        static_cast<uint8_t>(c.b * f), c.a};
+        };
+        out = Image{w + 2 * M, h + 2 * M};
+        if (theme::Mode() != 2)
+            ui::SoftShadow(art, out, M, M + 4, w, h, 24, 4, C("6b54265a"));
+        draw::Composite(out, Card(art, w, fh, shade(light, 0.72), 24), M, M + Lip);
+        Image face = Card(art, w, fh, light, 24);
+        ui::ButtonStripe(art, face);
+        {
+            Image sheen{w, fh};
+            draw::FillRoundRect(sheen, 3, 2, w - 1, 2 + fh / 2, 21, C("ffffff0a"));
+            draw::Composite(face, draw::Masked(sheen, face), 0, 0);
+        }
+        draw::Composite(out, face, M, M);
+        Image tile;
+        if (key.Int("app", 5) >= 0 && BuildAppButton(art, key.Int("app", 5), tile) && !tile.Empty())
+            draw::Composite(out, draw::Resize(tile, 42, 42), M + 10, M + (fh - 42) / 2);
+        if (key.Int("chev", 1)) {
+            const Rgba ink = C("fffbe9");
+            const Image ch = ui::Chevron(art, ink, 26, true);
+            const Image sh = ui::Chevron(art, draw::WithAlpha(shade(theme::Fill(light), 0.45), 150), 26, true);
+            const double cx = M + w - 10 - 7, cy = M + fh / 2.0;
+            draw::PasteC(out, sh, cx, cy + 2);
+            draw::PasteC(out, ch, cx - 1, cy);
+            draw::PasteC(out, ch, cx + 1, cy); // drawn twice 2 px apart: the mock's thickened chevron
+        }
+        return true;
+    }
     if (g == "seam") { // the talk card's stitched seam 16 px inside a w x h sheet with corner r, nothing else
         // ui/seam/band?tall=H: the same w x H seam cut into a thin atlas (w and h are the atlas size):
         // rows 0..B top band, B..2B bottom band, then the left and right runs turned 90 deg, 8 rows each

@@ -162,6 +162,7 @@ const OwnWord Own[] = {
     {"chk.every2", "Every day - Hold to remove", "Jeden Tag - Halten zum Löschen"},
     {"chk.once2", "Once - Hold to remove", "Einmal - Halten zum Löschen"},
     {"chk.back", "Back", "Zurück"},
+    {"v5.island", "Island", "Insel"}, // v5 page frame: the button back to Home
     {"map.shops", "Shops", "Läden"},
     {"crit.todo", "Not Caught", "Nicht gefangen"}, // Critters: the third filter chip
     // badge captions (design checklist-R v2: every item is named under its badge)
