@@ -37,7 +37,10 @@ int MonthDays(int y, int m);
 bool EventOn(const Bcsv& t, size_t row, int64_t day, int hemi);
 
 constexpr int Slots = 16;
-constexpr int Todos = 12;
+constexpr int Todos = 15;
+// nightc6 (p3 cal-add): the sheet's 8 tiles, 2 rows of 4, by to-do id (Send a gift, Sell turnips, K.K. Slider,
+// Shooting stars, A visitor, Craft a DIY, Water flowers, Pay the loan); the other ids stay readable in old saves
+constexpr int SheetTodos[8] = {10, 12, 8, 4, 13, 11, 14, 15};
 enum Repeat { Once, Weekly, Monthly, Yearly }; // the sheet offers Once, Weekly, Yearly (Monthly: older saves)
 constexpr int64_t Pack(int64_t day, int rep, int todo) {
     return (day * 10 + rep) * 100 + todo;

@@ -196,12 +196,14 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
         f.T("cal.v.now", "");
     }
     // the reminder sheet's date pill: its words at text_scale 4 (26) + 40 px a side, at most the 300 px between the
-    // arrows; cal.sh.date.x = its left edge, centred on x 492
+    // arrows; cal.sh.date.x = its left edge (342), cal.sh.date.c its centre
     for (const auto& [k, v] : f.texts)
         if (k == "cal.sh.date") {
             const int w = std::min(300, widths.Measure(v) * 4 / 10 + 80);
             f.I("cal.sh.date.w", w);
-            f.I("cal.sh.date.x", 492 - w / 2);
+            // nightc6 (p3 cal-add): the pill starts 12 px after the left arrow (x 342) and the right arrow follows it
+            f.I("cal.sh.date.x", 342);
+            f.I("cal.sh.date.c", 342 + w / 2);
             break;
         }
     // the legend's after-words "?" tip (FIX-pages1-r3 cal 1): cal.k.N.qx = its centre from the words' left edge,

@@ -209,11 +209,15 @@ constexpr Todo TodoList[Todos + 1] = {
     {"Buy something", "Etwas kaufen", "ui/cal/bells"},
     {"Dig up fossils", "Fossilien graben", "ui/cal/fossil"},
     {"Buy art", "Kunst kaufen", "icon/npc/fox"},
-    {"K.K. concert", "K.K.-Konzert", "icon/npc/tkkA"},
+    {"K.K. Slider", "K.K. Slider", "icon/npc/tkkA"}, // nightc6: the design's cal-add tile words
     {"Island trip", "Inselausflug", "icon/menu/PlaneTicket"},
     {"Send a gift", "Geschenk senden", "icon/menu/Present"},
     {"Craft a DIY", "Anleitung basteln", "icon/menu/BookRecipe"},
-    {"Sell turnips", "Rüben verkaufen", "icon/item/7734"},
+    {"Sell turnips", "Rüben verkaufen", "icon/menu/Kabu"},
+    // nightc6 (p3 cal-add KINDS): appended, so the ids saved in older reminders keep their meaning
+    {"A visitor", "Ein Besuch", "icon/menu/cml"},
+    {"Water flowers", "Blumen gießen", "icon/menu/Watering"},
+    {"Pay the loan", "Kredit abbezahlen", "icon/menu/MoneyBag010"},
 };
 
 std::string Pic(const std::string& path, int s) {
@@ -455,7 +459,7 @@ bool View::Do(std::string_view n, int64_t a, int64_t today, int64_t now) {
         sel_ms = press_ms = now;
     } else if (n == "sheet") {
         sheet = a != 0;
-        pick = 1;
+        pick = SheetTodos[0]; // nightc6: the sheet's first tile (Send a gift)
         rep = Once;
         date = std::max(today, DayOf(ym / 12, ym % 12 + 1, sel));
         pick_ms = 0;
@@ -743,6 +747,24 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     o.T("cal.sh.date", wd + " " + n.date(g.m, g.d) +
                            (g.y != n.year ? " " + std::to_string(g.y) : ""));
     o.I("cal.sh.back", at > today);
+    // nightc6 (p3 cal-add): the row under the date pill, the day's first labelled mark (cupcake + "Sterling's birthday")
+    const Entry* ev = g.y == mo.y && g.m == mo.m && g.d >= 1 && g.d <= mo.days
+                          ? FirstLabelled(mo.day[static_cast<size_t>(g.d)])
+                          : nullptr;
+    std::string ev_t, ev_p;
+    if (ev) {
+        const Mark mk = MarkOf(*ev, n);
+        ev_p = mk.pic.empty() ? "" : Pic(mk.pic, 44) + "&trim=1";
+        if (ev->kind == Kind::Birthday)
+            ev_t = n.de ? "Geburtstag von " + n.villager(ev->who) : n.villager(ev->who) + "'s birthday";
+        else if (ev->kind == Kind::MyBirthday)
+            ev_t = n.de ? "Dein Geburtstag" : "Your birthday";
+        else
+            ev_t = mk.legend;
+    }
+    o.I("cal.sh.ev.on", ev != nullptr);
+    o.T("cal.sh.ev", ev_t);
+    o.T("cal.sh.ev.pic", ev_p);
     const bool room = v.Loaded() && v.FreeSlot(today) >= 0;
     o.I("cal.sh.ok", room);
     o.I("cal.sh.full", v.Loaded() && !room);
