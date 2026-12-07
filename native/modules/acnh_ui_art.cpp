@@ -609,6 +609,9 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
             if (!t.Empty())
                 raw = std::move(t);
         }
+        // sil=<rgb[a]>: the icon as a one-colour silhouette (nightc6: the Critterpedia cover's critter over water)
+        if (key.params.contains("sil"))
+            raw = draw::ShadowOf(raw, key.Col("sil", Rgba{0xfe, 0xfb, 0xea, 255}));
         out = draw::SizeTo(raw, key.Num("s", 0), key.Num("w", 0), key.Num("h", 0));
         return !out.Empty();
     }
@@ -644,6 +647,10 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
             if (!it || it->menu_icon.empty())
                 return false;
             out = ModelIcon(it->menu_icon);
+            return !out.Empty();
+        }
+        if (kind == "bookfish") { // a Critterpedia fish picture by texture name (nightc6: the cover's silhouette)
+            out = ModelIcon("Layout_BookFishIcon_" + std::string{p[2]});
             return !out.Empty();
         }
         if (kind == "npc") {
