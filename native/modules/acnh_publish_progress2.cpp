@@ -118,13 +118,13 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                           const std::string& name) {
         o.T("pg2.pic", pic);
         o.T("pg2.kicon", kicon);
-        o.I("pg2.kx", kicon.empty() ? 0 : 40);
+        o.I("pg2.kx", kicon.empty() ? 0 : 44); // nightc7: a 34 px kind icon and 10 px
         o.T("pg2.kind", kind);
         o.T("pg2.name", name);
     };
     // band: 0 none, 1 total, 2 done, 3 alert
     const auto band = [&](int type, const std::string& bicon, const std::string& txt) {
-        static const char* const cols[] = {"", "f6efd8", "dcebd2", "fbe3c6"};
+        static const char* const cols[] = {"", "f6efd8", "dcebd2", "fbe3d2"}; // alert: the design's fbe3d2
         o.T("pg2.band", type > 0 && !txt.empty() ? ui + "card?w=872&h=64&r=18&c=" + cols[type] : std::string{});
         o.T("pg2.bicon", type > 0 && !txt.empty() ? bicon : std::string{});
         o.T("pg2.btxt", type > 0 ? txt : std::string{});
@@ -192,7 +192,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 if (const auto* ci = cat->FindItem(s.pockets[i].id); ci && ci->price > 0)
                     at = i;
         if (at < 0) {
-            look(ui + "icon/box?s=190", ui + "icon/pocket?s=30", "Nothing \xC2\xB7 in your pockets", "Nothing to drop off");
+            look(ui + "icon/box?s=190", ui + "icon/pocket?s=34", "Nothing \xC2\xB7 in your pockets", "Nothing to drop off");
             band(0, "", "");
             facts({{"The box pays", bell34, ""}, {"Paid", "", ""}, {"The counter pays", bell34, ""}});
             section('A', 0, "Instead", "");
@@ -227,12 +227,12 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         for (const auto& [k, w] : kKind)
             if (ci && ci->kind == k)
                 word = w;
-        std::string kic = ui + "icon/pocket?s=30";
+        std::string kic = ui + "icon/pocket?s=34";
         if (museum)
-            kic = std::string{Key} + "map/icon/museum?s=30";
+            kic = std::string{Key} + "map/icon/museum?s=34"; // nightc7: the design's 34 px museum mark
         else if (ci && ci->menu_icon.starts_with("Layout_MenuIcon_"))
-            kic = std::string{Key} + "icon/menu/" + ci->menu_icon.substr(16) + "?s=30";
-        look(icon(it.id, 190), kic, std::string{word} + " \xC2\xB7 in your pockets", name_of(it.id, it.free));
+            kic = std::string{Key} + "icon/menu/" + ci->menu_icon.substr(16) + "?s=34";
+        look(icon(it.id, 190), kic, std::string{word} + "  \xC2\xB7  in your pockets", name_of(it.id, it.free));
         // nightc6 (FIX-night-c5 item 4): Blathers' face before the band words, as the design draws it (not the museum mark)
         if (wanted)
             band(3, std::string{Key} + "icon/npc/owl?s=36&trim=1", "Blathers still wants this one");
@@ -247,7 +247,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                {"The counter pays", bell34, counter > 0 ? Num(counter) : ""}});
         std::vector<Row> rs;
         if (wanted)
-            rs.push_back({ui + "icon/owl?s=64&c=2d2a1e", "Give it to Blathers", "Donate it at the museum"});
+            rs.push_back({std::string{Key} + "map/icon/museum?s=60", "Give it to Blathers", "Donate it at the museum"}); // nightc7: the museum building, as the design
         if (counter > 0)
             rs.push_back({ui + "icon/bellc?s=56", "Sell it at the counter", Num(counter - box) + " Bells more"});
         section('A', static_cast<int>(rs.size()), "Instead", "");
@@ -256,7 +256,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     }
     case 2: { // own house: storage (the house stage and the loans are not read)
         title("At home", "Tom Nook's loans and your storage");
-        look(std::string{Key} + "map/icon/playerhouse?s=190", std::string{Key} + "map/icon/playerhouse?s=30", "House",
+        look(std::string{Key} + "map/icon/playerhouse?s=190", std::string{Key} + "map/icon/playerhouse?s=34", "House",
              "Your house");
         band(0, "", ""); // the loan is not read
         static const int kSteps[] = {2400, 3200, 4000, 5000, 7000, 9000};
@@ -279,7 +279,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     }
     case 3: { // the stone bridge kit, bridges and inclines built
         title("Bridges and inclines", "Tom Nook's construction kits");
-        look(std::string{Key} + "icon/menu/Bridge?s=190", std::string{Key} + "icon/npc/rco?s=30",
+        look(std::string{Key} + "icon/menu/Bridge?s=190", std::string{Key} + "icon/npc/rco?s=34",
              "Bridge kit \xC2\xB7 Resident Services", "Stone bridge");
         const auto* ci = cat->FindItem(by_label("BridgeStone"));
         const int64_t price = ci ? ci->price : 0;
@@ -340,7 +340,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         const uint16_t globe = by_label("FtrHotelSnowglobe");
         const auto* gi = globe ? cat->FindItem(globe) : nullptr;
         const int64_t tickets_price = gi && gi->price > 0 ? gi->price / 100 : 0;
-        look(globe ? std::string{Key} + "icon/itemart/" + std::to_string(globe) + "?s=190&trim=1" : ui + "icon/hotel?s=190", ui + "icon/ticket?s=30",
+        look(globe ? std::string{Key} + "icon/itemart/" + std::to_string(globe) + "?s=190&trim=1" : ui + "icon/hotel?s=190", ui + "icon/ticket?s=34",
              "Souvenir", globe ? name_of(globe) : "");
         if (globe && xs.collect_ok) // PlayerOther.ItemCollectBit: the items the catalog lists
             band(xs.Collected(globe) ? 2 : 3, ui + "icon/ticket?s=36",
