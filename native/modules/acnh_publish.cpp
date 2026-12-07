@@ -267,8 +267,8 @@ live::Need Publisher::WhatToRead() const {
     n.today = page == 5 || page == 1 || page == 2; // EV: visitor (e-1) on map / pockets
     n.kabu = page == 2;
     n.profile = page == 5 || page == 1 || page == 2;
-    n.island = page == 1;
-    n.villagers = page == 1;
+    n.island = page == 1 || page == 5; // v5: Home (page 5) draws the map too
+    n.villagers = page == 1 || page == 5;
     n.residents = page == 1 || page == 5 || page == 2; // EV: birthdays (e-8) on pockets
     n.scene = true;
     n.phone = page == 4 || page == 6 || pdrv_target >= 0;
@@ -1174,7 +1174,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         const bool card = !card_who.empty(); // a talk card: its owned row, today's visitors (WhatToRead)
         xn.book = page == 3 || warm || card;
         xn.today = page == 5 || page == 1 || page == 2 || warm || card; // EV: sheets on map / pockets
-        xn.map = page == 1 || warm;
+        xn.map = page == 1 || page == 5 || warm; // v5 Home holds the map
         xn.daily = true; // the gyroid and the recipe are told from a change, so on every page
         if (xn.daily) {
             static const char* const Today[] = {"GetEmoticonTodayFlag", "RcoGotLoginBonusToday",
@@ -1310,6 +1310,12 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         Emit(host, o_diy);
         break;
     case 5:
+        // v5 Home: the map column (its picture key, ribbon, pins) is on this page, tab.map never set
+        BuildMap(s);
+        Emit(host, o_map);
+        BuildShops(s);
+        Emit(host, o_shops);
+        PublishVillagerFocus(host, s);
         BuildToday(s);
         Emit(host, o_today);
         BuildCalendar(s);
