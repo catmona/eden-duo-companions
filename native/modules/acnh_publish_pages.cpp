@@ -285,6 +285,7 @@ void Publisher::BuildBag(const live::LiveSnapshot& s) {
     if (s.wallet >= 0)
         o_bag.T("wallet.txt", Num(s.wallet));
     BagRows(s, *cat);
+    PocketsV5(s, *cat);
 }
 
 // T9d Pockets rows (t9d-R notes: selected-item details card + island stats card). Each row shows
@@ -1024,6 +1025,99 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         o_diy.I("diy.sel.pockets.txt.w", widths.Measure(pk));
         o_diy.I("diy.sel.storage.txt.w", widths.Measure(st));
     }
+}
+
+
+// v5 Pockets page (context/mocks/p3/pockets.png): the header count, the card for the item looked at
+// (bag_sel) and the storage card. Every value is the game's: the catalog name and price, the
+// pockets and storage counts, the museum flag; storage shows its six biggest piles.
+void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
+    const Lang l = static_cast<Lang>(std::max(lang, 0));
+    const bool de = l == Lang::EUde;
+    int used = 0;
+    for (int i = 0; i < s.pocket_slots && i < 40; ++i)
+        used += s.pockets[i].Empty() || StackCount(cat, s.pockets[i]) <= 0 ? 0 : 1;
+    o_bag.T("pk.v.head", std::to_string(used) + (de ? " von " : " of ") + std::to_string(s.pocket_slots) +
+                             (used >= s.pocket_slots && s.pocket_slots > 0 ? (de ? ", voll" : ", full") : ""));
+    const bool on = bag_sel >= 0 && bag_sel < 40;
+    o_bag.I("pk.v.on", on ? 1 : 0);
+    const bool chest = !s.chest.empty();
+    if (on) {
+        const live::Item& it = s.pockets[bag_sel];
+        o_bag.T("pk.v.pic", std::string{Key} + "icon/item/" + std::to_string(it.id) + "?s=190&trim=1");
+        o_bag.T("pk.v.name", GameCase(s, "LayoutMsg/MainScreen", "0101",
+                                      cat.PocketItemName(l, it.id, it.free, false)));
+        // the kind line: a critter's book (bug, fish, sea creature), else nothing
+        int kind = -1;
+        for (int k = 0; k < 3 && kind < 0; ++k)
+            for (const auto& c : cat.Critters(k))
+                if (c.item == it.id) {
+                    kind = k;
+                    break;
+                }
+        static constexpr const char* KindEn[3] = {"Bug", "Fish", "Sea creature"};
+        static constexpr const char* KindDe[3] = {"Insekt", "Fisch", "Meerestier"};
+        o_bag.T("pk.v.kind", kind >= 0 ? (de ? KindDe[kind] : KindEn[kind]) : "");
+        // the band: the museum for a critter, the item's DIY recipe otherwise
+        std::string band;
+        if (kind >= 0) {
+            const bool got = std::find(s.donated.begin(), s.donated.end(), it.id) != s.donated.end();
+            band = got ? (de ? "Im Museum ausgestellt" : "Donated to the museum")
+                       : (de ? "Noch nicht im Museum" : "Not in the museum yet");
+        } else {
+            for (const auto& r : cat.Recipes())
+                if (r.item == it.id) {
+                    const bool got = r.uid < 2048 && (s.recipe_collect[r.uid >> 3] >> (r.uid & 7)) & 1;
+                    band = got ? (de ? "Bauanleitung gelernt" : "You know its DIY recipe")
+                               : (de ? "Bauanleitung fehlt noch" : "Its DIY recipe is not learned yet");
+                    break;
+                }
+        }
+        o_bag.T("pk.v.band", band);
+        o_bag.I("pk.v.band.on", band.empty() ? 0 : 1);
+        const auto* ci = cat.FindItem(it.id);
+        const int64_t sell = ci && ci->price > 0 ? (it.id == s.fruit ? ci->price / 20 : ci->price / 4) : 0;
+        o_bag.T("pk.v.sell", sell > 0 ? Num(sell) : "-");
+        int held = 0, stor = 0;
+        for (int i = 0; i < s.pocket_slots && i < 40; ++i)
+            if (!s.pockets[i].Empty() && s.pockets[i].id == it.id)
+                held += StackCount(cat, s.pockets[i]);
+        for (const auto& c : s.chest)
+            if (!c.Empty() && c.id == it.id)
+                stor += StackCount(cat, c);
+        o_bag.T("pk.v.held", Num(held));
+        o_bag.T("pk.v.stor", chest ? Num(stor) : "-");
+    }
+    o_bag.T("pk.v.l.sell", de ? "Nook kauft für" : "Nook's buys");
+    o_bag.T("pk.v.l.held", de ? "In den Taschen" : "In pockets");
+    o_bag.T("pk.v.l.stor", de ? "Im Lager" : "In storage");
+    o_bag.T("pk.st.title", de ? "Im Lager" : "In storage");
+    // storage: what is in it, its six biggest piles by count
+    o_bag.I("pk.st.on", chest ? 1 : 0);
+    std::unordered_map<uint16_t, int> pile;
+    int slots = 0;
+    for (const auto& c : s.chest)
+        if (!c.Empty()) {
+            ++slots;
+            pile[c.id] += StackCount(cat, c);
+        }
+    o_bag.T("pk.st.head", chest ? Num(slots) + (de ? " Plätze belegt" : " spaces used") : "");
+    std::vector<std::pair<int, uint16_t>> top;
+    for (const auto& [id, n] : pile)
+        top.push_back({n, id});
+    std::sort(top.begin(), top.end(), [](const auto& a, const auto& b) {
+        return a.first != b.first ? a.first > b.first : a.second < b.second;
+    });
+    const int n = std::min<int>(6, static_cast<int>(top.size()));
+    for (int j = 0; j < n; ++j) {
+        const std::string p = "pk.st." + std::to_string(j) + ".";
+        o_bag.T(p + "t", cat.PocketItemName(l, top[j].second, false, top[j].first > 1));
+        o_bag.T(p + "v", Num(top[j].first));
+        o_bag.T(p + "pic", std::string{Key} + "icon/item/" + std::to_string(top[j].second) + "?s=40&trim=1");
+    }
+    o_bag.I("pk.st.n", n);
+    o_bag.I("pk.st.none", chest && n == 0 ? 1 : 0);
+    o_bag.T("pk.st.empty", de ? "Das Lager ist leer" : "Storage is empty");
 }
 
 } // namespace acnh

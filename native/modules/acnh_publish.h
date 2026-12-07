@@ -150,6 +150,7 @@ private:
     NpcRow npc_row;
     void BuildBag(const live::LiveSnapshot& s);
     void BagRows(const live::LiveSnapshot& s, Catalog& cat);
+    void PocketsV5(const live::LiveSnapshot& s, Catalog& cat); ///< v5 Pockets page: pk.v.* (the item looked at), pk.st.* (storage)
     static bool CanCraft(const Catalog::Recipe& r, std::unordered_map<uint16_t, int>& have_p,
                          std::unordered_map<uint16_t, int>& have_s, bool storage);
     void BuildCritters(const live::LiveSnapshot& s);
