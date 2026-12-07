@@ -8,7 +8,8 @@
 //   pmo.on                       1 while the moment is up (the Island button sends it away until the pockets close)
 //   txt.pmo.sub                  "Bag full  ·  40 of 40" / "23 of 40"
 //   pmo.look.on, pmo.pic, pmo.kicon(.on), txt.pmo.kind, txt.pmo.name
-//   pmo.band.on, pmo.band.done / pmo.band.todo   the museum band for a fish, bug or sea creature
+//   pmo.band.on, pmo.band.done / pmo.band.todo   the museum band for a critter, fossil or art once the museum is read
+//   pmo.band.none, txt.pmo.band                  the plain pill otherwise ("Not for the museum")
 //   txt.pmo.sell / held / stor   Nook's buys (each), how many in the pockets, how many in storage ("-" not read)
 //   pmo.<i>.icon / count / txt.pmo.<i>.n     the slots; pmo.cur.on / x / y the cursor ring
 //   pmo.m.n, pmo.m<j>.*          the three cheapest fish, bug or fruit groups (all of one item together)
@@ -22,6 +23,7 @@
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
+#include "acnh_critters.h"
 #include "acnh_lang.h"
 
 namespace acnh {
@@ -60,6 +62,7 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     key = Mix(key, static_cast<uint64_t>(s.chest_hash) ^ (s.chest.empty() ? 0 : 1));
     key = Mix(key, (uint64_t(s.donated.size()) << 32) | s.fruit);
     key = Mix(key, s.case_table != nullptr);
+    key = Mix(key, s.donated_ok ? 1 : 0);
     if (key == o_pmo.key)
         return;
     o_pmo.key = key;
@@ -110,25 +113,72 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     if (look) {
         const live::Item& it = s.pockets[static_cast<size_t>(cur)];
         const int k = book(it.id);
-        static constexpr const char* KindWord[3] = {"Bug", "Fish", "Sea creature"};
-        static constexpr const char* KindIcon[3] = {"IconCatInsect", "IconCatFish", "IconCatDiveFish"};
         const auto* ci = cat->FindItem(it.id);
+        // the kind in a word from the item's ItemKind label (Kind_Fish -> Fish; matched by its CRC as the Wardrobe does,
+        // whatever the label's prefix), then the critter's place or the tool's own word: "Fish  ·  river", "Tool  ·  net"
+        std::string kl;
+        if (ci)
+            if (const Bcsv* ik = cat->Table("ItemKind"))
+                for (size_t r = 0; r < ik->Rows(); ++r) {
+                    const std::string lab = ik->Str(r, Bcsv::Key("Label", "string32"));
+                    if (Crc32(lab) == ci->kind) {
+                        kl = lab.starts_with("Kind_") ? lab.substr(5) : lab;
+                        break;
+                    }
+                }
+        static const std::pair<const char*, const char*> kTool[] = {
+            {"Net", "net"},       {"FishingRod", "fishing rod"}, {"Shovel", "shovel"},   {"Axe", "axe"},
+            {"AxeStone", "axe"},  {"Slingshot", "slingshot"},    {"Ladder", "ladder"},   {"Watering", "watering can"},
+            {"VaultingPole", "vaulting pole"}};
+        static const std::pair<const char*, const char*> kWord[] = {
+            {"Fossil", "Fossil"},  {"Picture", "Art"},       {"Sculpture", "Art"},    {"Fruit", "Fruit"},
+            {"Ftr", "Furniture"},  {"Tops", "Clothing"},     {"Bottoms", "Clothing"}, {"OnePiece", "Clothing"},
+            {"Cap", "Clothing"},   {"Helmet", "Clothing"},   {"Shoes", "Clothing"},   {"Socks", "Clothing"},
+            {"Accessory", "Clothing"}, {"Bag", "Clothing"},  {"Umbrella", "Clothing"}, {"Flower", "Flower"},
+            {"FlowerSeed", "Seeds"}, {"Ore", "Material"},    {"CraftMaterial", "Material"}, {"Turnip", "Turnips"},
+            {"Vegetable", "Crop"}, {"Rug", "Rug"},           {"Music", "Song"},       {"Poster", "Poster"},
+            {"Fence", "Fence"},    {"Gyroid", "Gyroid"},     {"Money", "Bells"},      {"RoomWall", "Wallpaper"},
+            {"RoomFloor", "Flooring"}, {"DiyRecipe", "DIY recipe"}};
+        static constexpr const char* KindWord[3] = {"Bug", "Fish", "Sea creature"};
+        std::string kind;
+        if (k >= 0) {
+            kind = KindWord[k];
+            std::string pl = FindCritterInfo(*cat, k, it.id).place[0];
+            const size_t at = pl.find(", on the ");
+            if (at != std::string::npos)
+                pl = pl.substr(0, at) + " (" + pl.substr(at + 9) + ")";
+            if (!pl.empty() && pl[0] >= 'A' && pl[0] <= 'Z')
+                pl[0] = static_cast<char>(pl[0] - 'A' + 'a');
+            if (!pl.empty())
+                kind += "  Â·  " + pl;
+        } else {
+            for (const auto& [lab, w] : kTool)
+                if (kl == lab)
+                    kind = std::string{"Tool  Â·  "} + w;
+            for (const auto& [lab, w] : kWord)
+                if (kind.empty() && kl == lab)
+                    kind = w;
+            if (kind.empty())
+                kind = ci && ci->kind == kFruit ? "Fruit" : "In your pockets";
+        }
         o_pmo.T("pmo.pic", std::string{Key} + "icon/item/" + std::to_string(it.id) + "?s=190&trim=1");
-        // the Critterpedia's own kind icon (LBookCatBtnS_00), in the card's muted ink as the mock draws it
-        o_pmo.T("pmo.kicon", k >= 0 ? std::string{Key} + "ui/tex/LBookCatBtnS_00/" + KindIcon[k] +
-                                          "^s?w=34&h=34&fill=fit&c=4f4029"
-                                    : "");
-        o_pmo.I("pmo.kicon.on", k >= 0 ? 1 : 0);
-        o_pmo.I("pmo.kicon.off", k >= 0 ? 0 : 1);
-        o_pmo.T("txt.pmo.kind", k >= 0                         ? KindWord[k]
-                                : ci && ci->kind == kFruit     ? "Fruit"
-                                                               : "In your pockets");
+        // the line's icon is the item's own small picture, as the design's fish before "Fish · river"
+        o_pmo.T("pmo.kicon", std::string{Key} + "icon/item/" + std::to_string(it.id) + "?s=34&trim=1");
+        o_pmo.I("pmo.kicon.on", 1);
+        o_pmo.I("pmo.kicon.off", 0);
+        o_pmo.T("txt.pmo.kind", kind);
         o_pmo.T("txt.pmo.name", GameCase(s, "LayoutMsg/MainScreen", "0101",
                                          cat->PocketItemName(l, it.id, it.free, false)));
-        const bool donated = k >= 0 && std::find(s.donated.begin(), s.donated.end(), it.id) != s.donated.end();
-        o_pmo.I("pmo.band.on", k >= 0 ? 1 : 0);
+        // the status pill: a museum piece (critters, fossils, art) donated or not once the museum is read; any other
+        // item, or the museum unread, a plain tinted pill that says so (FIX-pmo-bag 4)
+        const bool museum = k >= 0 || kl == "Fossil" || kl == "Picture" || kl == "Sculpture";
+        const bool donated = museum && s.donated_ok &&
+                             std::find(s.donated.begin(), s.donated.end(), it.id) != s.donated.end();
+        o_pmo.I("pmo.band.on", museum && s.donated_ok ? 1 : 0);
         o_pmo.I("pmo.band.done", donated ? 1 : 0);
-        o_pmo.I("pmo.band.todo", k >= 0 && !donated ? 1 : 0);
+        o_pmo.I("pmo.band.todo", museum && s.donated_ok && !donated ? 1 : 0);
+        o_pmo.I("pmo.band.none", museum && s.donated_ok ? 0 : 1);
+        o_pmo.T("txt.pmo.band", !museum ? "Not for the museum" : s.donated_ok ? "" : "The museum is not read yet");
         const int64_t e = each(it.id);
         o_pmo.T("txt.pmo.sell", e > 0 ? Num(e) : "-");
         o_pmo.I("pmo.sell.on", e > 0 ? 1 : 0);
@@ -147,6 +197,8 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         o_pmo.I("pmo.band.on", 0);
         o_pmo.I("pmo.band.done", 0);
         o_pmo.I("pmo.band.todo", 0);
+        o_pmo.I("pmo.band.none", 0);
+        o_pmo.T("txt.pmo.band", "");
         o_pmo.I("pmo.sell.on", 0);
     }
 
