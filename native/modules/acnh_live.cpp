@@ -24,6 +24,7 @@
 #include "acnh_bag.h"
 #include "acnh_config.h"
 #include "acnh_lang.h"
+#include "acnh_nav.h"
 #include "acnh_pins.h"
 #include "acnh_publish.h"
 #include "acnh_types.h"
@@ -457,6 +458,7 @@ bool Reader::ReadPosition(const Guest& g, int no, LiveSnapshot& out) const {
         if (!(v > -1000.f && v < 3000.f))
             return false;
     out.px = p[0], out.py = p[1], out.pz = p[2];
+    std::memcpy(out.pos_rec, buf, sizeof buf);
     return true;
 }
 
@@ -1545,6 +1547,7 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
     live::Guest g{host};
     const live::Need need = live->publisher.WhatToRead();
     live->reader.Sample(g, need, live->snap);
+    nav::Log(host, live->snap);
     if (live->snap.lang_ok) {
         const Lang l = LangFromFolder(live->snap.lang_folder, Lang::Count);
         live->lang.store(l == Lang::Count ? -1 : static_cast<int>(l));
