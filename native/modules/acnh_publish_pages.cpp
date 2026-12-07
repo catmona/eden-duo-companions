@@ -246,6 +246,8 @@ void Publisher::BuildBag(const live::LiveSnapshot& s) {
         o_bag.T(p + "num", count >= 2
                                ? std::string{Key} + "num/outline/" + std::to_string(count) + "?h=33"
                                : "");
+        // the count badge text (FIX-pockets 3): "x2" on a dark rounded badge
+        o_bag.T(p + "x", count >= 2 ? "x" + std::to_string(count) : "");
     }
     o_bag.I("bag.slots", slots);
     o_bag.I("bag.used", used);
@@ -1158,6 +1160,7 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
         static constexpr const char* KindEn[3] = {"Bug", "Fish", "Sea creature"};
         static constexpr const char* KindDe[3] = {"Insekt", "Fisch", "Meerestier"};
         o_bag.T("pk.v.kind", kind >= 0 ? (de ? KindDe[kind] : KindEn[kind]) : "");
+        o_bag.I("pk.v.kindn", kind + 1);   // 1 bug, 2 fish, 3 sea creature: picks the kind icon (FIX-pockets 4)
         // the band: the museum for a critter, the item's DIY recipe otherwise
         std::string band;
         if (kind >= 0) {
@@ -1175,6 +1178,7 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
         }
         o_bag.T("pk.v.band", band);
         o_bag.I("pk.v.band.on", band.empty() ? 0 : 1);
+        o_bag.I("pk.v.bandk", band.empty() ? 0 : kind >= 0 ? 1 : 2);   // 1 museum, 2 DIY recipe: the band icon
         const auto* ci = cat.FindItem(it.id);
         const int64_t sell = ci && ci->price > 0 ? (it.id == s.fruit ? ci->price / 20 : ci->price / 4) : 0;
         o_bag.T("pk.v.sell", sell > 0 ? Num(sell) : "-");
@@ -1211,7 +1215,11 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     const int n = std::min<int>(6, static_cast<int>(top.size()));
     for (int j = 0; j < n; ++j) {
         const std::string p = "pk.st." + std::to_string(j) + ".";
-        o_bag.T(p + "t", cat.PocketItemName(l, top[j].second, false, top[j].first > 1));
+        // sentence case (FIX-pockets 2): the game's name with its first letter capitalised
+        std::string t = cat.PocketItemName(l, top[j].second, false, top[j].first > 1);
+        if (!t.empty() && t[0] >= 'a' && t[0] <= 'z')
+            t[0] = static_cast<char>(t[0] - 'a' + 'A');
+        o_bag.T(p + "t", t);
         o_bag.T(p + "v", Num(top[j].first));
         o_bag.T(p + "pic", std::string{Key} + "icon/item/" + std::to_string(top[j].second) + "?s=40&trim=1");
     }
