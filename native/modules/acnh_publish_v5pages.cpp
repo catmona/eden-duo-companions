@@ -275,6 +275,15 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     }
     const int nd = static_cast<int>(now.size()); // the Here rows drawn (with the leaving row or the band's hole)
     o_crit.I("crit.h.n", std::min(nd, HereRows));
+    // collect12b (lead, Dec 8: the "Here now" card sizes to its rows, no empty band; the Later group moves up with it):
+    // the card's three mid strips (shadow, border, face: 399, 402, 412 px for 5 rows) show h+dy px of their rect
+    // (fill_bind, max = h, the rect moved by y_bind dy), the bottom bands and everything under the card move by dy.
+    // One row's height is kept when nothing is here ("Nothing new is out right now" sits in it). patch_v5collect12b.py
+    const int here_dy = -(HereRows - std::clamp(nd, 1, HereRows)) * 86;
+    o_crit.I("crit.v5.dy", here_dy);
+    o_crit.I("crit.v5.hf0", 399 + here_dy);
+    o_crit.I("crit.v5.hf1", 402 + here_dy);
+    o_crit.I("crit.v5.hf2", 412 + here_dy);
     o_crit.I("crit.gone.r", phase ? hole >= 0 ? hole : std::min(crit_gone_r, nd - 1) : -1);
     o_crit.I("crit.caught.ms", phase ? static_cast<int64_t>(crit_caught_ms % 100000000) : 0);
     o_crit.I("crit.band.on", hole >= 0 ? 1 : 0);
@@ -437,6 +446,19 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     }
     const int nlc = std::min(nl, LaterRowsC);
     o_crit.I("crit.l.n", nlc);
+    {
+        // collect12b (Fable: a row's gap between "Pill bug" and the New-in row on the cpedia moment): the New-in row
+        // follows the last Later row (it sat in the third slot), and the Later card ends under its last slot
+        // (261, 260, 266 px mid strips for 3 slots). With no Later row the empty line keeps the second slot.
+        const int onc = nn > 0 && nlc < LaterRowsC ? 1 : 0;
+        const int slots = nlc ? std::min(nlc + onc, LaterRowsC) : 2 + onc;
+        const int ldy = -(LaterRowsC - slots) * 86;
+        o_crit.I("crit.v5.nxdy", here_dy + (nlc == 1 ? -86 : 0));
+        o_crit.I("crit.v5.ldy", here_dy + ldy);
+        o_crit.I("crit.v5.lf0", 261 + ldy);
+        o_crit.I("crit.v5.lf1", 260 + ldy);
+        o_crit.I("crit.v5.lf2", 266 + ldy);
+    }
     for (int r = 0; r < LaterRowsC; ++r) {
         const std::string p = "crit.l." + std::to_string(r) + ".";
         if (r >= nlc) {

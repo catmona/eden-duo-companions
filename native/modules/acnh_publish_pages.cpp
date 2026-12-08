@@ -478,8 +478,15 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
         return;
     o_crit.Clear();
     o_crit.key = key;
-    if (!cat || !s.personal_ok)
+    if (!cat || !s.personal_ok) {
+        // collect12b: the cards' mid strips draw fill_bind / max, so a list not built yet keeps them full size
+        static const std::pair<const char*, int> Full[] = {{"crit.v5.hf0", 399}, {"crit.v5.hf1", 402},
+                                                           {"crit.v5.hf2", 412}, {"crit.v5.lf0", 261},
+                                                           {"crit.v5.lf1", 260}, {"crit.v5.lf2", 266}};
+        for (const auto& [n, v] : Full)
+            o_crit.I(n, v);
         return;
+    }
     const Lang l = static_cast<Lang>(std::max(lang, 0));
     const auto& all = cat->Critters(k);
     // caught = the game's Critterpedia rule: the item's ItemCollectBit (xs.Collected; LIVE round 7,
