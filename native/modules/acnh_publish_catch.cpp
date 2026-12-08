@@ -9,7 +9,7 @@
 //   catch.kind               the kind glyph (ui/crit/cat/<k>), catch.lead "You caught a" / "an"
 //   catch.name, catch.pic    "Yellow perch!" and the picture in its water
 //   catch.where              its place and this month's hours when in season
-//   catch.band.on            not in the museum yet (the museum list read)
+//   catch.band.on            not in the museum yet (the museum list read); catch.band.in, catch.band.in.txt: it is in already
 //   catch.nook, catch.p2     Nook's price and C.J. / Flick at 1.5 x (catch.p2.on: none for sea creatures)
 //   catch.months, catch.m.<i>, catch.n.<i>, catch.tick.x   the months strip, a letter's in / out of season, today
 #include "acnh_publish.h"
@@ -47,7 +47,7 @@ std::string CatchHours(uint32_t m, bool de) {
     };
     m &= 0xffffff;
     if (m == 0xffffff)
-        return de ? "GanztÃ¤gig" : "All day";
+        return de ? "Ganztägig" : "All day";
     int start = 0;
     while (start < 24 && ((m >> start) & 1))
         ++start;
@@ -135,9 +135,9 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
     const auto put = [&](const std::string& n, int v) { o_catch.I(n, on && v ? 1 : 0); };
     if (!on) {
         for (const char* n : {"catch.kind", "catch.lead", "catch.name", "catch.pic", "catch.nook", "catch.p2",
-                              "catch.p2.lab", "catch.months", "catch.where"})
+                              "catch.p2.lab", "catch.months", "catch.where", "catch.band.in.txt"})
             o_catch.T(n, "");
-        for (const char* n : {"catch.band.on", "catch.p2.on", "catch.tick.on", "catch.tick.x"})
+        for (const char* n : {"catch.band.on", "catch.band.in", "catch.p2.on", "catch.tick.on", "catch.tick.x"})
             o_catch.I(n, 0);
         for (int i = 0; i < 12; ++i) {
             o_catch.I("catch.m." + std::to_string(i), 0);
@@ -167,14 +167,18 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
     o_catch.T("catch.pic", std::string{Key} + "ui/crit/wpic/" + std::to_string(k) + "/" + std::to_string(c.uid) +
                                "?w=332&h=332&full=1&water=" + std::to_string(water));
     // a first catch is never in the museum yet (the museum list is read for the forced diagnostics card only)
-    put("catch.band.on", catch_k >= 0 || !s.donated_ok ||
-                             std::find(s.donated.begin(), s.donated.end(), c.item) == s.donated.end());
+    const bool given = catch_k < 0 && s.donated_ok &&
+                       std::find(s.donated.begin(), s.donated.end(), c.item) != s.donated.end();
+    put("catch.band.on", !given);
+    // the band's other side (FIX b02, Dec 8): one Blathers already has fills the band instead of an empty strip
+    put("catch.band.in", given);
+    o_catch.T("catch.band.in.txt", de ? "Schon im Museum" : "Already in the museum");
     // where and when: its place and, in season now, this month's hours ("River  ·  4 PM - 9 AM")
     {
         std::string w = info.place[de ? 1 : 0];
         const uint32_t hrs = s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 ? CritterHours(*cat, k, c.item, s.mo, s.hemi) : 0;
         if (hrs)
-            w += (w.empty() ? "" : "  Â·  ") + CatchHours(hrs, de);
+            w += (w.empty() ? "" : "  ·  ") + CatchHours(hrs, de);
         o_catch.T("catch.where", w);
     }
     const auto* it = cat->FindItem(c.item);
