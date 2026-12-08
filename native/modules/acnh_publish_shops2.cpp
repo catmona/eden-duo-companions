@@ -592,7 +592,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     }
     case 5: { // Jolly Redd
         // shops14a (r5 redd: "1 a day" cryptic): TalkSNpc fox/SP_fox 020, "a limit of one art piece per customer per day"
-        fact = std::string{"On the beach today"} + kDot + "one work of art a day";
+        // shops14e: the line took two (it ran under the title); "Here today" as Flick's and C.J.'s, the game's own words
+        fact = std::string{"Here today"} + kDot + "one art piece a day";
         // shops11 (judge b07: "Jolly Redd", his boat's name, "on Redd's boat" and "On the boat today" said one thing four
         // times): his name stays in the title, the boat in the grid's title; the hero names what he sells
         kind = std::string{"Art"} + kDot + "real or fake";
