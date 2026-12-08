@@ -354,11 +354,13 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             const auto* ci = cat->FindItem(h.id);
             const int mx = ci ? ci->stack_max : 0;
             const std::string nm = name_of(h.id, h.free);
-            look(icon(h.id, 190), "", ui + "icon/storage?s=30", on_cursor ? "Under your pockets cursor" : "In your pockets", nm);
+            // shops13 (r4): the pockets kicker carries the pocket mark (it had the storage box)
+            look(icon(h.id, 190), "", ui + "icon/pocket?s=30", on_cursor ? "Under your pockets cursor" : "In your pockets", nm);
+            // shops13 (r4): the count said once ("You have 30: 30 in your pockets, 0 in storage" said 30 twice)
             band(1, "",
-                 chest_read ? "You have " + Num(h.pockets + h.home) + ": " + Num(h.pockets) + " in your pockets, " +
-                                  Num(h.home) + " in storage"
-                            : "You have " + Num(h.pockets) + " in your pockets");
+                 !chest_read   ? "You have " + Num(h.pockets) + " in your pockets"
+                 : h.home == 0 ? std::string{"None of it in your storage: all of it is in your pockets"}
+                               : Num(h.pockets) + " in your pockets and " + Num(h.home) + " more in storage");
             const int64_t sell = sell_of(h.id);
             facts({{"Stacks of", "", Num(mx)}, {"Nook's buys", bell34, sell > 0 ? Num(sell) : ""}});
             const int take = chest_read ? std::min(h.room, h.home) : 0;
@@ -367,7 +369,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                        : take > 0      ? (take == h.home ? "If you take all " + Num(take) + " out"
                                                          : "If you take " + Num(take) + " out")
                        : h.home > 0    ? "Your stack is full"
-                                       : "Storage holds none of it",
+                                       : "Your pocket stack",
                  "");
             const int after = h.pockets + take;
             const int stacks = mx > 0 ? (after + mx - 1) / mx : 0;
@@ -383,8 +385,11 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                                 : Tile{"Room in them", icon(h.id, 44), Num(h.room), h.room ? "more fit" : "all full"}});
         }
         std::vector<Row> rs;
+        int ring = -1; // shops13 (r4): the gold ring marks the hero's own row, none when it is not listed
         for (const Have& h : hv)
             if (h.room > 0 && h.home > 0) {
+                if (at >= 0 && h.id == hv[static_cast<size_t>(at)].id)
+                    ring = static_cast<int>(rs.size());
                 const int k = std::min(h.room, h.home);
                 rs.push_back({icon(h.id, 52), name_of(h.id, h.free) + " x" + Num(h.pockets), "",
                               (k == h.home ? "take all " : "take ") + Num(k), ""});
@@ -408,12 +413,15 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                 }
                 counts[k] += StackCount(*cat, it);
             }
-            for (size_t k = 0; k < kinds.size(); ++k)
+            for (size_t k = 0; k < kinds.size(); ++k) {
+                if (at >= 0 && kinds[k].first == hv[static_cast<size_t>(at)].id)
+                    ring = static_cast<int>(rs.size());
                 rs.push_back({icon(kinds[k].first, 52), name_of(kinds[k].first, kinds[k].second), "",
                               "x" + Num(counts[k]), ""});
+            }
         }
         pill("p2", topup ? "Stacks with room" : chest_read && !rs.empty() ? "In your storage" : "Stacks with room", "");
-        list(3, rs, chest_read ? "Your storage is empty" : "Open a storage page to match it to your pockets", 0);
+        list(3, rs, chest_read ? "Your storage is empty" : "Open a storage page to match it to your pockets", ring < 6 ? ring : -1);
         break;
     }
     case 2: { // cooking: the apple recipes and the apples in the pockets
@@ -467,16 +475,32 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                                                                          : ", but no " + short_of));
         const int64_t sell = sell_of(tart->item);
         facts({{"Nook's buys one", bell34, sell > 0 ? Num(sell) : ""}});
-        pill("p1", n_tart > 0 ? "If you cook all " + Num(n_tart) : "If you cook one", "");
-        const int64_t asell = sell_of(apple);
-        const int used = std::max(1, n_tart) * need;
-        tiles({{"Apples used", icon(apple, 44), Num(used),
-                apples >= used ? Num(apples - used) + " left over" : "of " + Num(apples) + " in your pockets"},
-               // the gain of cooking over selling the apples (it repeated the dish's price times the count)
-               {sell * std::max(1, n_tart) >= asell * used ? "Cooking adds" : "Cooking loses",
-                sell > 0 && asell > 0 ? bell44 : "",
-                sell > 0 && asell > 0 ? Num(std::max(sell * std::max(1, n_tart) - asell * used, asell * used - sell * std::max(1, n_tart))) : "",
-                sell > 0 && asell > 0 ? "over selling the apples" : ""}});
+        // shops13 (r4): with none to cook the section says what one still needs (it promised "If you cook one" of a
+        // dish that cannot be cooked); the gain counts every material's price, not the apples' only
+        pill("p1", n_tart > 0 ? "If you cook all " + Num(n_tart) : "To cook one", "");
+        int64_t mat_sell = 0; // what the materials of one dish sell for
+        bool mat_ok = true;
+        for (const auto& [m, n] : tart->materials) {
+            const int64_t v = sell_of(m);
+            mat_ok = mat_ok && v > 0;
+            mat_sell += v * n;
+        }
+        const int cooked = std::max(1, n_tart);
+        const int used = cooked * need;
+        const int64_t dish = sell * cooked, raw = mat_sell * cooked;
+        const Tile gain{dish >= raw ? "Cooking adds" : "Cooking loses", sell > 0 && mat_ok ? bell44 : "",
+                        sell > 0 && mat_ok ? Num(dish >= raw ? dish - raw : raw - dish) : "",
+                        sell > 0 && mat_ok ? (tart->materials.size() > 1 ? "over selling what it takes" : "over selling the apples") : ""};
+        if (n_tart > 0)
+            tiles({{"Apples used", icon(apple, 44), Num(used),
+                    apples >= used ? Num(apples - used) + " left over" : "of " + Num(apples) + " in your pockets"},
+                   gain});
+        else
+            tiles({{"Apples it takes", icon(apple, 44), Num(need),
+                    apples >= need ? "you have " + Num(apples) : "you have " + Num(apples) + ", " + Num(need - apples) + " short"},
+                   lack.empty() ? gain
+                   : Tile{"Still to get", "", Num(static_cast<int64_t>(lack.size())),
+                          w26(short_of) <= 300 ? short_of : lack[0] + " and " + Num(static_cast<int64_t>(lack.size() - 1)) + " more"}});
         std::vector<Row> rs;
         for (const auto& r : recipes) {
             if (r.data_type != kCooking)
@@ -486,15 +510,24 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             const int c = can(r);
             // one line at one size (p3 cooking: "needs flour, sugar"): the missing materials in lower case, as many
             // as fit the row
+            // shops13 (r4): every missing material is counted; what does not fit the row is "and N more"
             std::string needs;
-            if (c == 0)
+            if (c == 0) {
+                std::vector<std::string> miss;
                 for (const auto& [m, n] : r.materials)
-                    if (in_pockets(m) < n) {
-                        const std::string t = needs + (needs.empty() ? "needs " : ", ") + lower(name_of(m));
-                        if (w26(t) > 280)
-                            break;
-                        needs = t;
-                    }
+                    if (in_pockets(m) < n)
+                        miss.push_back(lower(name_of(m)));
+                size_t k = 0;
+                for (; k < miss.size(); ++k) {
+                    const std::string t = needs + (needs.empty() ? "needs " : ", ") + miss[k];
+                    const size_t rest = miss.size() - k - 1;
+                    if (w26(t + (rest ? " +" + std::to_string(rest) : "")) > 280 && k > 0)
+                        break;
+                    needs = t;
+                }
+                if (k < miss.size())
+                    needs += " +" + std::to_string(miss.size() - k);
+            }
             rs.push_back({art(r.item, 52), name_of(r.item), "", "", c > 0 ? "cook " + Num(c) : needs});
             if (r.item == tart->item)
                 rs.back().b = "*"; // marks the current dish; cleared below
@@ -562,9 +595,11 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             tiles({{"Each change takes", kit_i.empty() ? "" : icon(kit, 44), cost > 0 ? Num(cost) : "",
                     cost <= 0          ? ""
                     : kits >= cost     ? Plural(kits - cost, "kit", "kits") + " left after it"
+                    : kits == 0        ? std::string{cost == 1 ? "kit for each colour change" : "kits for each colour change"}
                                        : "you need " + Num(cost - kits) + " more"},
+                   // shops13 (r4): where the kit is sold, not "Bells, its price" (the band already says none are held)
                    {"A kit costs", kit_buy > 0 ? bell44 : "", kit_buy > 0 ? Num(kit_buy) : "",
-                    kit_buy > 0 ? "Bells, its price" : ""}});
+                    kit_buy > 0 ? "Bells at Nook's Cranny" : ""}});
         else
             tiles({});
         // the game's colour names (String/Remake/STR_Remake_BodyColor, labels "<kind>_<id>_<index>"), in index order
@@ -588,8 +623,13 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                                       : "",
                              .n = name});
         }
-        pill("p2", it_id ? "Colours" : "",
-             rs.size() > 6 ? Num(6) + " of " + Num(static_cast<int64_t>(rs.size())) : ""); // the count is in the facts
+        // shops13 (r4): the colours past the six rows are named in the note ("6 of 8" repeated the facts' 8)
+        std::string more;
+        for (size_t k = 6; k < rs.size(); ++k)
+            more += (k == 6 ? "also " : k + 1 == rs.size() ? " and " : ", ") + rs[k].n;
+        if (w26(more) > 420)
+            more = "and " + Num(static_cast<int64_t>(rs.size() - 6)) + " more";
+        pill("p2", it_id ? "Colours" : "", more);
         list(3, rs, "Its colours are not read yet");
         break;
     }
@@ -634,7 +674,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                 rs.push_back({art(got ? got : any, 52), word, "", "", got ? "" : "left at home"});
         }
         pill("p2", s.pockets_ok && !rs.empty() ? "Take on the trip" : "",
-             s.pockets_ok && !rs.empty() ? Num(with) + " of " + Num(static_cast<int64_t>(rs.size())) + " tools with you" : "");
+             // shops13 (r4): the rows say which stay home; the note gives the count once
+             !s.pockets_ok || rs.empty()                     ? std::string{}
+             : with == static_cast<int>(rs.size())           ? std::string{"all with you"}
+                                                             : Num(static_cast<int64_t>(rs.size()) - with) + " left at home");
         list(3, s.pockets_ok ? rs : std::vector<Row>{}, "");
         break;
     }
@@ -669,10 +712,13 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         pill("p1", "Your money", "");
         tiles({{"In the bank", bell44, s.bank >= 0 ? Num(s.bank) : "",
                 s.bank < 0 || loan <= 0 ? "your savings"
-                : s.bank >= loan        ? "leaves " + Num(s.bank - loan) // one line in the tile (b09 wrapped)
+                : s.bank >= loan        ? Num(s.bank - loan) + " after the loan" // shops13 (r4): one line, says what it leaves
                                         : Num(loan - s.bank) + " short"},
                {"In your wallet", bell44, wallet, "on you"},
-               {"Nook Miles", mile44, miles, "for the Nook Stop"}});
+               // shops13 (r4): the third tile is the next loan to set the money against (Nook Miles were off the desk's
+               // subject); with no next room it stays the miles
+               lv >= 1 && !top && loan == 0 ? Tile{"The next loan", bell44, Num(house::Loan(lv)), "no interest"}
+                                            : Tile{"Nook Miles", mile44, miles, "for the Nook Stop"}});
         int stored = 0;
         for (const live::Item& it : s.chest)
             stored += it.Empty() ? 0 : 1;
@@ -681,9 +727,14 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         if (cap > 0)
             rs.push_back({ui + "icon/box?s=52", "Items stored at home", "", Num(stored) + " of " + Num(cap), "", ""});
         if (lv >= 1 && !top) {
-            rs.push_back({ui + "icon/house?s=52", "Next room", "", house::Next(lv), "", ""});
-            rs.push_back({ui + "icon/bellc?s=52", "Its loan, no interest", "", Num(house::Loan(lv)) + " Bells", "", ""});
+            // shops13 (r4): "It adds" under the pill "The next room" (it said "Next room" twice); the loan row gives way
+            // to the spaces gained when the loan is a tile
+            rs.push_back({ui + "icon/house?s=52", "It adds", "", house::Next(lv), "", ""});
+            if (loan != 0)
+                rs.push_back({ui + "icon/bellc?s=52", "Its loan, no interest", "", Num(house::Loan(lv)) + " Bells", "", ""});
             rs.push_back({ui + "icon/box?s=52", "Storage after it", "", Num(house::Storage(lv + 1)) + " items", "", ""});
+            if (loan == 0 && cap > 0 && house::Storage(lv + 1) > cap)
+                rs.push_back({ui + "icon/box?s=52", "Spaces it adds", "", "+" + Num(house::Storage(lv + 1) - cap), "", ""});
         } else if (top && cap > 0) {
             const int done = house::ExpansionsDone(cap);
             rs.push_back({ui + "icon/box?s=52", "Storage upgrades", "", Num(done) + " of 6", "", ""});
@@ -695,7 +746,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         break;
     }
     case 7: { // K.K.: his show, a record's price and the songs to ask for (owned = PlayerOther.ItemCollectBit)
-        title(kTitles[7], "Plays on Saturday");
+        title(kTitles[7], "K.K. Slider's records"); // shops13 (r4): Saturday is said once, on the show tile
         static const uint32_t kMusic = Crc32("Music");
         std::vector<const Catalog::Item*> kk;
         for (const auto& it : cat->Items())
@@ -725,7 +776,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
              sat ? "Ask K.K. for it at his show tonight" : "Ask K.K. for it at his show");
         // visitors11 (b09): Nook's Cranny does not sell K.K. songs; K.K. gives the one he plays at his show, and
         // Nook Shopping orders only the songs you already have
-        facts({{"K.K. gives it", "", rec ? std::string{"Free"} : ""}});
+        facts({{"K.K. gives it", "", rec ? std::string{"for free"} : ""}});
         pill("p1", "Your music", "");
         const int days = s.clock_ok ? (6 - s.wday + 7) % 7 : -1;
         std::string when;
@@ -753,13 +804,12 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const Tile show{"K.K.'s next show", "", when,
                         days < 0 ? "" : days == 0 ? "tonight from 6 PM" : days == 1 ? "tomorrow" : "in " + Num(days) + " days"};
         if (own_ok)
-            tiles({{"Songs you have", note, Num(have), songs > 0 ? "of " + Num(songs) : ""}, show});
+            tiles({{"Songs you have", note, Num(have), songs > 0 ? Num(songs - have) + " still to get" : ""}, show});
         else if (songs > 0) // the collect bits are not read: the songs K.K. knows, every one can be asked for
             tiles({{"K.K. songs", note, Num(songs), "ask for any at his show"}, show});
         else
             tiles({});
-        pill("p2", "Songs you could ask for",
-             ask.size() > 6 ? "6 of " + Num(static_cast<int64_t>(ask.size())) : "");
+        pill("p2", "Songs you could ask for", ask.size() > 6 ? std::string{"the first 6 in his list"} : "");
         std::vector<Row> rs;
         for (size_t k = 0; k < ask.size() && k < 6; ++k) {
             const auto* it = ask[k];
