@@ -1309,13 +1309,14 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     // it, else the level's table), with a meter; the count alone when the room is not read
     const int cap = chest ? house::Cap(s) : -1;
     const bool meter = chest && cap > 0;
-    o_bag.T("pk.b.stor", !chest  ? (de ? "Noch nicht gelesen" : "Not read yet")
+    // places12 (nostale: the storage is read on every page): an empty list is a failed read and shows nothing
+    o_bag.T("pk.b.stor", !chest  ? "-"
                          : meter ? Num(slots) + (de ? " von " : " of ") + Num(cap)
                                  : Num(slots) + (de ? (slots == 1 ? " Platz belegt" : " Plätze belegt")
                                                     : (slots == 1 ? " space used" : " spaces used")));
     o_bag.I("pk.b.stor.m", meter ? 1 : 0);
     o_bag.I("pk.b.stor.b", meter ? static_cast<int>(std::min<int64_t>(1000, int64_t{slots} * 1000 / cap)) : 0);
-    o_bag.T("pk.b.stor.s", chest ? "" : (de ? "Öffne den Lagerplatz einmal" : "Open your storage once to read it"));
+    o_bag.T("pk.b.stor.s", "");
 }
 
 } // namespace acnh

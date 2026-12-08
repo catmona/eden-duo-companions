@@ -385,6 +385,10 @@ constexpr Field<S> SnapFields[] = {
              s.chest.clear();
              for (const J& x : v.a)
                  s.chest.push_back(ItemOf(x));
+             // places12: the reader always fills every storage space on a read (empty ones as 0xFFFE), so a
+             // scenario's short list is a storage with those items, never a storage not read
+             while (s.chest.size() < live::P::ChestCount)
+                 s.chest.push_back(live::Item{});
          }},
         {"caught",
          [](LiveSnapshot& s, const J& v) {
