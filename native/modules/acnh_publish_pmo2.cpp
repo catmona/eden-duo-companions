@@ -384,7 +384,8 @@ void Publisher::BuildTailor(const live::LiveSnapshot& s) {
         const int stw = DrawnW(widths, StyleWord[sx], 26); // 0 (unmeasured): hidden by the manifest (v5anchor)
         o_tailor.I(p + "cx", stw > 0 ? stw + 16 : 0);
         o_tailor.I(p + "none", n == 0 && !res.empty() ? 1 : 0);
-        o_tailor.T(p + "nonetxt", n == 0 ? std::string{"Nobody here wears "} + StyleWord[sx] : "");
+        // shops13 (judge: "Cool" said twice, the style's name over "Nobody here wears Cool"): the line says it once
+        o_tailor.T(p + "nonetxt", n == 0 ? std::string{"No resident wears it"} : "");
         // up to four faces; five or more: three and a "+N" chip in the fourth slot
         const int k3 = n > 4 ? 3 : n, plus = n > 4 ? n - 3 : 0, cols = k3 + (plus ? 1 : 0);
         o_tailor.I(p + "n", k3);

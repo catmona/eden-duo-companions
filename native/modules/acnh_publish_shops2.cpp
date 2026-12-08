@@ -420,8 +420,14 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         if (here) {
             fact = "On the island till noon";
             band = 0; // the design's green band
-            band_txt = price > 0 ? Num(price) + " a turnip today" : "Her price is not read";
-            wallet_segs(); // the price is the band's; the fact line keeps the wallet alone (v5 visitors: said once)
+            // shops13 (judge: "97" at sub-line size): the price is the hero's fact line, the wallet the band
+            band_txt = wallet_ok ? Num(wallet) + " Bells in your wallet" : "Sells them by the bunch of 10";
+            if (price > 0) {
+                segs.push_back({0, "Her price today", true});
+                segs.push_back({1, "", false});
+                segs.push_back({0, Num(price), false});
+                segs.push_back({0, "a turnip", true});
+            }
             s1 = 1;
             if (price > 0)
                 t1.push_back({"Most you can buy", Num(n), "costs " + Num(n * price), 2, icon(kabu, 44)});
@@ -452,7 +458,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         if (s.clock_ok) {
             const int64_t sun = today - Wday(today) + 7; // the coming Sunday: this week's turnips spoil then
             u.push_back({"They spoil", DayWord(here ? sun : sun + 7),
-                         here ? "5 AM, a week from Sunday" : "5 AM, a week after you buy", 0, ""});
+                         here ? "at 5 AM, the unsold ones rot" : "5 AM, a week after you buy", 0, ""});
         }
         break;
     }
@@ -551,13 +557,26 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             segs.push_back({0, "Nook's Cranny", true});
         }
         s1 = id == 3 ? 3 : 4;
-        t1.push_back({std::string{"All your "} + what, slots ? Num(tot) : "",
-                      "for " + std::to_string(nf) + (id == 3 ? " fish" : nf == 1 ? " bug" : " bugs"), 1, ""});
+        int nkeep = 0;
+        for (const auto& g : held)
+            nkeep += s.donated_ok && !donated(g.id) ? 1 : 0;
+        // shops13 (judge: "All your bugs" untrue when one is kept for the museum): what he pays for those sold
+        t1.push_back({std::string{who} + " pays in all", slots ? Num(tot) : "",
+                      "for " + std::to_string(nf) + (id == 3 ? " fish" : nf == 1 ? " bug" : " bugs") +
+                          (nkeep > 0 ? ", " + std::to_string(nkeep) + " kept" : ""),
+                      1, ""});
         t1.push_back({"Nook's would pay", slots ? Num(nk) : "", slots ? Num(tot - nk) + " less" : "", 1, ""});
         s2 = id == 3 ? 2 : 3;
         note = "best first";
         std::stable_sort(grid.begin(), grid.end(),
                          [](const Slot& a, const Slot& b) { return a.each * a.count > b.each * b.count; });
+        // shops13 (judge: the hero's catch listed again under it): with others held, the list is the rest
+        if (lk && grid.size() > 1) {
+            const uint16_t hid = lk->id;
+            grid.erase(std::remove_if(grid.begin(), grid.end(), [&](const Slot& g) { return g.id == hid; }),
+                       grid.end());
+            note = std::string{"the rest of your "} + what + ", best first";
+        }
         grid_on = !grid.empty();
         if (!grid_on)
             msg = std::string{"No "} + what + " to sell in your pockets";
@@ -620,15 +639,18 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         // the hero's yellow band (judge b07: an empty band under the title): the one rule that matters before buying
         band = 2;
         band_txt = "Blathers takes only the real ones";
-        segs.push_back({0, "A work of art", true});
-        if (hi > 0) {
+        // shops13 (judge: 4,980 said six times): each work's price is in the boat's list; the hero's line is the
+        // wallet, and the price range only when the list is not read
+        if (hi > 0 && grid.empty()) {
+            segs.push_back({0, "A work of art", true});
             segs.push_back({1, "", false});
             segs.push_back({0, lo == hi ? Num(hi) : Num(lo) + " to " + Num(hi), false});
-        }
+        } else
+            wallet_segs();
         s1 = 5;
         if (wallet_ok && hi > 0 && lo == hi)
             t1.push_back({wallet >= hi ? "Wallet after" : "Short by", Num(wallet >= hi ? wallet - hi : hi - wallet),
-                          "from " + Num(wallet) + " in your wallet", 1, ""});
+                          "if you buy one work of art", 1, ""});
         else if (wallet_ok)
             t1.push_back(wallet_tile);
         if (s.donated_ok) {
@@ -761,13 +783,15 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         s1 = 6;
         if (tk)
             t1.push_back({"Your tickets", std::to_string(p + c),
-                          std::to_string(p) + " in your pockets, " + std::to_string(c) + " in storage", 2, icon(tk, 44)});
+                          p + c == 0 ? "none in pockets or storage"
+                                     : std::to_string(p) + " in your pockets, " + std::to_string(c) + " in storage",
+                          2, icon(tk, 44)});
         // SP_hgc 003 and 023-025: she names a fashion theme; the outfit needs at least a top and a bottom
         t1.push_back({"To earn tickets", "Top and bottom", "dressed to the theme she names", 0, ""});
         s2 = 8;
         // SP_hgc 041 (not at Timmy and Tommy's) and 73 (what she brings is on show at the tailor shop the next day)
-        u.push_back({"Not taken at", "Nook's Cranny", "only at the tailor shop", 0, ""});
-        u.push_back({"Her own designs", "Next day", "on show at the tailor shop", 0, ""});
+        u.push_back({"Not taken at", "Nook's Cranny", "Timmy and Tommy refuse it", 0, ""});
+        u.push_back({"Her own designs", "Next day", "on Mabel's racks", 0, ""});
         break;
     }
     case 10: { // Mabel: the game's rules for her shop and for the Cranny's upgrade, with what the save counts
@@ -788,7 +812,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             // places12: the rules read as goals, since no count stands beside them when the flags are not read
             t1.push_back({"Buy from her", "5 items", "the goal, over her visits", 0, ""});
             t1.push_back({"Spend in all", "5,000", "the goal, on her wares", 1, ""});
-            t1.push_back({"She decides on", "3rd visit", "whether to open her shop", 0, ""});
+            t1.push_back({"She decides on", "3rd visit", "if she opens a shop", 0, ""});
         } else {
             t1.push_back({"On this visit", xs.hgh_bought ? "Bought" : "Nothing yet",
                           xs.hgh_bought ? "from her stall" : "buy from her stall", 0, ""});
