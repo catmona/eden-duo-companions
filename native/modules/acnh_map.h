@@ -132,6 +132,13 @@ inline void ZoomFillWater(Image& im, const MapView& v) {
     if (w <= 0 || h <= 0 || im.rgba.size() < size_t(w) * h * 4)
         return;
     auto opaque = [&](int x, int y) { return im.rgba[(size_t(y) * w + x) * 4 + 3] == 255; };
+    // no land drawn yet (a save without terrain, the lab's bare island): there is no inner land to hold water,
+    // and filling it would put a flat day-sea rectangle on the page's (night) sea
+    bool any_land = false;
+    for (size_t i = 3; i < im.rgba.size() && !any_land; i += 4)
+        any_land = im.rgba[i] == 255;
+    if (!any_land)
+        return;
     const int span = std::max(1, static_cast<int>(kWaterSpan * v.px_per_unit + 0.5f));
     const int far = std::min(span + 1, 65535);
     // bank[i]: land on both sides within span px along the row or the column (one line of distances at a time)
