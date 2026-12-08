@@ -627,12 +627,17 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
             o_today.T(p + ".name", Msg("String/Npc/STR_SNpcName", who, who));
             const int col = static_cast<int>(j) % cols, row = static_cast<int>(j) / cols;
             o_today.I(p + ".x", std::lround(147 + (col - ((row ? nd - cols : cols) - 1) / 2.0) * step));
-            // places12: 3-6 faces carry their names under them (patch_v5places12), so the rows are 110 apart
-            o_today.I(p + ".y", nd == 1 ? 226 : (nd == 2 ? 222 : 172 + row * 110));
+            // places12: 3-6 faces carry their names under them (patch_v5places12), so the rows are 109 apart
+            o_today.I(p + ".y", nd == 1 ? 226 : (nd == 2 ? 222 : 182 + row * 109));
+            // places12: with 3-6 faces the name sits under each face (86 px faces 99 below the row, 72 px ones 94)
+            o_today.I(p + ".nm", nd >= 3);
+            o_today.I(p + ".ny", nd >= 3 ? 182 + row * 109 + (nd <= 4 ? 99 : 94) : 0);
             o_today.I(p + ".done", on);
             o_today.I(p + ".dms", ChkAutoMs("drop." + who, on));
             done += on;
         }
+        for (size_t j = drop.size(); j < 6; ++j) // places12: no name left over from a fuller day
+            o_today.I("chk.drop." + std::to_string(j) + ".nm", 0);
         o_today.I("chk.drop.n", static_cast<int64_t>(drop.size()));
         o_today.I("chk.drop.done", done);
         o_today.T("chk.drop.face", drop.empty() ? "" : std::string{Key} + "icon/npc/" + drop[0].first + "?s=46");
