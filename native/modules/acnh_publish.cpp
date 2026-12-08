@@ -1131,9 +1131,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         else if (press_run.empty())
             press_ms = 0;
     }
-    status.I("pr.go", press_go); // in enf.gate: a pr_f flag tap's enforce rule runs on this publish only
+    status.I("pr.go", press_go); // in enf.gate: a pr_f flag tap's enforce rule (enabled_bind pr.e<group>: pr.go == group + 1) runs on this publish only
     if (press_go) {
-        status.I("pr.g" + std::to_string(press_go - 1), 1);
         status.I("pr.v", press_v);
         press_go = 0;
     }
