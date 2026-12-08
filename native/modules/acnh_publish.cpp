@@ -183,7 +183,7 @@ const OwnWord Own[] = {
     {"v5.tdrop", "Tree drops", "Von Bäumen"},
     {"v5.gul", "Gulliver", "Gulliver"},
     {"v5.res", "Residents", "Bewohner"},
-    {"v5.notes", "To-dos and notes", "Aufgaben und Notizen"},
+    {"v5.notes", "To-dos & notes", "Aufgaben & Notizen"},
     {"v5.cal", "Calendar", "Kalender"},
     {"v5.todo", "To-dos", "Aufgaben"},
     {"v5.turn", "Turnips", "Rüben"},
