@@ -257,6 +257,11 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             if (got >= 0) {
                 band = got > 0 ? 0 : 1;
                 band_txt = got > 0 ? "Today's login Miles: collected" : "Today's login Miles: not collected yet";
+                // shops14a (r5 nookstop: no streak; lab14 product gap): the game's own count of login days at the
+                // terminal, EventFlagsPlayerParam RcoMachineDailyLoginDays, said on the band when read
+                const int days = xs.daily[live::ExtraSnapshot::LoginDays];
+                if (days > 0)
+                    band_txt += std::string{kDot} + "login day " + std::to_string(days);
             }
             // a Bell voucher is 500 Miles here and sells for a quarter of its catalog price (acnh_publish_abd.cpp)
             if (abd_voucher < 0) {
@@ -798,7 +803,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         // keeps the rule (a top and a bottom), so the page does not read as if it knew today's theme
         // shops14a (r5 M14: the empty tile is a placeholder): the tile says what is true without the theme, her own
         // rule (SP_hgc 002 "I'll call out a specific fashion theme", 023 "wear at least a top and bottom")
-        t1.push_back({"Her style test", "She names a theme", "wear at least a top and bottom", 0, ""});
+        t1.push_back({"Her theme", "Called out today", "wear at least a top and bottom", 0, ""});
         s2 = 8;
         // SP_hgc 041 (not at Timmy and Tommy's) and 73 (what she brings is on show at the tailor shop the next day)
         u.push_back({"Not taken at", "Nook's Cranny", "Timmy and Tommy refuse it", 0, ""});

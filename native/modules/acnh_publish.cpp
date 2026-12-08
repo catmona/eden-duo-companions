@@ -1403,7 +1403,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             static const char* const Today[] = {"GetEmoticonTodayFlag", "RcoGotLoginBonusToday",
                                                 "IsGetMessageBottle",   "SkkTalkTodayFlag",
                                                 "SkkPurchaseToday",     "BalloonShootCountToday",
-                                                "UsedCoinStone"};
+                                                "UsedCoinStone",        "RcoMachineDailyLoginDays"};
             for (size_t k = 0; k < extra.flag_daily.size(); ++k)
                 if (extra.flag_daily[k] < 0)
                     extra.flag_daily[k] = FlagUid("EventFlagsPlayerParam", Today[k]);

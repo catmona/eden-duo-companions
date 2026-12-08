@@ -105,9 +105,10 @@ struct ExtraSnapshot {
 
     // ---- checklist (-1 = not read) ----
     /// player flags of today: GetEmoticonTodayFlag, RcoGotLoginBonusToday, IsGetMessageBottle,
-    /// SkkTalkTodayFlag, SkkPurchaseToday, BalloonShootCountToday, UsedCoinStone
-    enum Daily { React, Stop, BottleGot, KicksTalk, KicksBuy, Balloon, Money, DailyCount };
-    std::array<int, DailyCount> daily = {-1, -1, -1, -1, -1, -1, -1};
+    /// SkkTalkTodayFlag, SkkPurchaseToday, BalloonShootCountToday, UsedCoinStone, RcoMachineDailyLoginDays (shops14a:
+    /// the Nook Stop's login-day count, EventFlagsPlayerParam)
+    enum Daily { React, Stop, BottleGot, KicksTalk, KicksBuy, Balloon, Money, LoginDays, DailyCount };
+    std::array<int, DailyCount> daily = {-1, -1, -1, -1, -1, -1, -1, -1};
     /// per villager slot: did this player talk to them today (their memory of this player:
     /// TalkCountToday and its three places)
     std::array<int, 10> talked = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
@@ -148,7 +149,7 @@ public:
     int land_museum_c[3] = {-1, -1, -1}; ///< land MuseumConstruction1/2/3
     /// land CountMarket1AfterBuild, CountTailorBuild, EnableTailorBuild, HghPeddlerPurchaceToday
     int land_shop_gate[4] = {-1, -1, -1, -1};
-    std::array<int, ExtraSnapshot::DailyCount> flag_daily = {-1, -1, -1, -1, -1, -1, -1};
+    std::array<int, ExtraSnapshot::DailyCount> flag_daily = {-1, -1, -1, -1, -1, -1, -1, -1};
     std::array<int, ExtraSnapshot::PlaceCount> land_place = {-1, -1, -1, -1, -1, -1};
 
 private:
