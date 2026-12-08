@@ -802,18 +802,30 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
         const char* who;
         const char* en;
         const char* de;
+        bool named; // a91: the title is "Help <the game's name of the visitor on the beach>", read from the table
     };
-    constexpr V Vs[] = {{"fox", "Buy art from Redd", "Kunst bei Reiner kaufen"},
-                        {"cml", "Buy a rug from Saharah", "Teppich bei Saharah kaufen"},
-                        {"skk", "See Kicks", "Schuhe bei Schubert"},
-                        {"tkk", "K.K. plays tonight", "K.K. spielt heute Abend"},
-                        {"gst", "Help Gulliver", "Gulliver helfen"},
-                        {"gul", "Help Gullivarrr", "Gulliverrr helfen"}};
+    constexpr V Vs[] = {{"fox", "Buy art from Redd", "Kunst bei Reiner kaufen", false},
+                        {"cml", "Buy a rug from Saharah", "Teppich bei Saharah kaufen", false},
+                        {"skk", "See Kicks", "Schuhe bei Schubert", false},
+                        {"tkk", "K.K. plays tonight", "K.K. spielt heute Abend", false},
+                        {"gst", "", "", true},
+                        {"gul", "", "", true}};
     for (const auto& v : Vs)
         if (own.size() < 3 && here(v.who)) {
             const std::string lab = *std::find_if(vis.begin(), vis.end(), [&](const std::string& x) { return x.starts_with(v.who); });
-            own.push_back({de ? v.de : v.en, Msg("String/Npc/STR_SNpcName", lab, lab), "icon/npc/" + lab,
-                           talked(lab)});
+            // a91: gst is Wisp, gul is Gulliver and gulB his pirate Gullivarrr in the game's STR_SNpcName (the old titles
+            // had Gulliver on gst and Gullivarrr on gul): the title says the name the table gives this visitor; a failed
+            // read shows no row
+            std::string nm = Msg("String/Npc/STR_SNpcName", lab, v.named ? std::string{} : lab);
+            if (nm.empty() && lab.size() == 4 && lab.back() == 'A') { // the table keeps Wisp as gstB only
+                std::string alt = lab;
+                alt.back() = 'B';
+                nm = Msg("String/Npc/STR_SNpcName", alt);
+            }
+            if (nm.empty())
+                continue;
+            own.push_back({v.named ? (de ? nm + " helfen" : "Help " + nm) : std::string{de ? v.de : v.en}, nm,
+                           "icon/npc/" + lab, talked(lab)});
         }
     for (size_t j = 0; j < own.size(); ++j) {
         const std::string p = "td.o." + std::to_string(j) + ".";

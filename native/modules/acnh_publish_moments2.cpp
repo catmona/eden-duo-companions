@@ -882,7 +882,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const int have = found >= 0 ? found : parts;
         // the whole flat face on a disc (the photo cut him at the right and bottom), as Tom Nook's desk
         // c06: his name once, on the card; the title plate says what he is
-        look("", ui + "npcphoto?who=gul&face=1&s=256", "", "A seagull sailor", "Gulliver");
+        // a91: his name is the game's (STR_SNpcName "gul"), not typed; a failed read shows no name (A85)
+        look("", ui + "npcphoto?who=gul&face=1&s=256", "", "A seagull sailor", Msg("String/Npc/STR_SNpcName", "gul"));
         const std::string all = need ? "all " + std::to_string(need) : std::string{"all his"};
         band(1, part ? icon(part, 40) : "",
              (need && have >= need) || (!need && found < 0 && parts >= 5)
