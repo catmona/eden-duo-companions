@@ -57,6 +57,35 @@ int ForcedMoment() {
     return 0;
 }
 
+// shops14b: a colour's game name ("Light blue", "Black") as RGB for a swatch disc; "" when no word is known
+std::string SwatchRgb(std::string name) {
+    for (char& c : name)
+        c = static_cast<char>(c >= 'A' && c <= 'Z' ? c + 32 : c);
+    static const std::pair<const char*, const char*> kTwo[] = {
+        {"light blue", "8CC8F0"}, {"dark blue", "2C3E8C"}, {"light brown", "C8A070"}, {"dark brown", "5A3A22"},
+        {"light green", "A6D67A"}, {"dark green", "2F6B3A"}, {"light pink", "F6BED2"}};
+    for (const auto& [k, v] : kTwo)
+        if (name.find(k) != std::string::npos)
+            return v;
+    static const std::pair<const char*, const char*> kOne[] = {
+        {"black", "2A2A2A"}, {"white", "F4F1E8"}, {"gray", "9A9A9A"},   {"grey", "9A9A9A"},  {"silver", "C0C4C8"},
+        {"gold", "D4AF37"},  {"red", "D23C32"},   {"orange", "EE8A2A"}, {"yellow", "F2D23C"}, {"green", "5AAA46"},
+        {"blue", "3C6ED2"},  {"purple", "8C50B4"}, {"pink", "F08CB4"},  {"beige", "E6D2AA"}, {"brown", "8B5A2B"},
+        {"natural", "D8B88A"}, {"navy", "24306A"}, {"mint", "9EE0C0"}, {"aqua", "5CC8D0"}};
+    std::string word;
+    for (size_t i = 0; i <= name.size(); ++i) {
+        if (i < name.size() && name[i] >= 'a' && name[i] <= 'z') {
+            word += name[i];
+            continue;
+        }
+        for (const auto& [k, v] : kOne)
+            if (word == k)
+                return v;
+        word.clear();
+    }
+    return {};
+}
+
 int MomentOfTalk(const std::string& who) {
     if (who == "dod")
         return 5;
@@ -583,19 +612,19 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             }
         const std::string kit_i = kit ? icon(kit, 40) : "";
         if (it_id) // no workbench probe: the item is the first in the pockets that can be customized
-            look(art(it_id, 190), "", "", "Can be customized  \xC2\xB7  in your pockets", name_of(it_id, it_free));
+            look(art(it_id, 190), "", "", "Can be customized  \xC2\xB7  you carry it", name_of(it_id, it_free));
         else
             look(kit ? icon(kit, 190) : "", "", "", "In your pockets",
                  kit ? name_of(kit) : "Customization kits are not read");
         // places11 (b08): no "0 kits, enough for 0 changes"
         band(kit ? 1 : 0, kit_i,
-             kits == 0     ? std::string{"No kits in your pockets"}
+             kits == 0     ? std::string{"You carry no kits"}
              : cost > 0    ? "You have " + Plural(kits, "kit", "kits") + ", enough for " +
                               Plural(kits / cost, "change", "changes")
-                           : "You have " + Plural(kits, "kit", "kits") + " in your pockets");
+                           : "You carry " + Plural(kits, "kit", "kits"));
         const int64_t sell = it_id ? sell_of(it_id) : kit ? sell_of(kit) : 0;
         facts({{"Colours", "", colours > 0 ? Num(colours) : ""}, {"Nook's buys", bell34, sell > 0 ? Num(sell) : ""}});
-        pill("p1", it_id ? "If you customize it" : "", "");
+        pill("p1", it_id ? "What a change costs" : "", ""); // shops14b (r5 M15: customize x3)
         // the colour made now and the colours made before are not read: "Colours not made yet" keeps its label with
         // the value absent (gap rule), the line says how many colours there are
         // shops11c (b08): the band says the kits in the pockets once; the tiles give what a change takes and what a
@@ -606,7 +635,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             tiles({{"Each change takes", kit_i.empty() ? "" : icon(kit, 44), cost > 0 ? Num(cost) : "",
                     cost <= 0          ? ""
                     : kits >= cost     ? Plural(kits - cost, "kit", "kits") + " left after it"
-                    : kits == 0        ? std::string{cost == 1 ? "kit for each colour change" : "kits for each colour change"}
+                    : kits == 0        ? std::string{"you have none yet"}
                                        : "you need " + Num(cost - kits) + " more"},
                    // shops13 (r4): where the kit is sold, not "Bells, its price" (the band already says none are held)
                    {"A kit costs", kit_buy > 0 ? bell44 : "", kit_buy > 0 ? Num(kit_buy) : "",
@@ -626,12 +655,16 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         // not have keeps its name only (no placeholder)
         const auto* ici = it_id ? cat->FindItem(it_id) : nullptr;
         const std::string res = ici ? ici->res_name : "";
+        // shops14b (r5: empty icon slots): a colour with no picture of its own (the Thor's romfs has the tools'
+        // colour 0 only) shows a disc in the colour its game name says, so no slot is left empty
         std::vector<Row> rs;
         for (const auto& [n, name] : names) {
             const std::string pic = res.empty() ? "" : "Layout_FtrIcon_" + res + "_Remake_" + std::to_string(n) + "_0";
-            rs.push_back(Row{.i = !pic.empty() && cat->HasModel(pic)
-                                      ? std::string{Key} + "icon/ftr/" + pic.substr(15) + "?s=48&trim=1"
-                                      : "",
+            const std::string rgb = !pic.empty() && cat->HasModel(pic) ? "" : SwatchRgb(name);
+            rs.push_back(Row{.i = rgb.empty() ? (!pic.empty() && cat->HasModel(pic)
+                                                     ? std::string{Key} + "icon/ftr/" + pic.substr(15) + "?s=48&trim=1"
+                                                     : "")
+                                              : ui + "tex/LPocketBtn/Maru128_00^s?w=44&h=44&fill=fit&c=" + rgb + "ff",
                              .n = name});
         }
         // shops13 (r4): the colours past the six rows are named in the note ("6 of 8" repeated the facts' 8)
@@ -668,6 +701,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             tiles({{"Tickets after", icon(tk, 44), Num(t - 1), t - 1 > 0 ? "in your pockets" : "none left"},
                    {"Your Nook Miles", mile44, miles, "buy more at the Nook Stop"}});
         else
+            // shops14b (r5 asked for the ticket's miles price): no game table holds it (ItemParam has Price only),
+            // so the screen does not state one
             tiles({{"Your Nook Miles", mile44, miles, "to spend"},
                    {"Where", tk ? icon(tk, 44) : "", "Nook Stop", "in Resident Services"}});
         // the mystery islands are not read: the section shows the tools a trip needs and which are in the pockets
@@ -682,7 +717,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             const uint16_t got = tp.got, any = tp.any;
             with += got ? 1 : 0;
             if (got || any)
-                rs.push_back({art(got ? got : any, 52), word, "", "", got ? "" : "left at home"});
+                // shops14b (r5: labels on the top line of a 2-line slot, ladder 28 px vs 50): one icon size, the name
+                // centred when it is with you
+                rs.push_back(got ? Row{icon(got, 52), "", "", "", "", word} : Row{icon(any, 52), word, "", "", "left at home"});
         }
         pill("p2", s.pockets_ok && !rs.empty() ? "Take on the trip" : "",
              // shops13 (r4): the rows say which stay home; the note gives the count once
@@ -709,7 +746,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
              : loan == 0 ? std::string{"Loan paid off"}
                          : std::string{"Your home loan"});
         if (loan > 0)
-            band(3, bell34, s.bank >= loan ? "Your savings cover it: pay at the ATM"
+            band(s.bank >= loan ? 2 : 3, bell34, s.bank >= loan ? "Your savings cover it: pay at the ATM"
                                            : "Pay it off at the ATM, any amount at a time");
         else if (loan == 0 && lv >= 1 && !top)
             band(2, bell34, std::string{"He can build "} + lower(house::Next(lv)) + " for " + Num(house::Loan(lv)) +
@@ -725,7 +762,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                 s.bank < 0 || loan <= 0 ? "your savings"
                 : s.bank >= loan        ? Num(s.bank - loan) + " once paid" // shops13 (r4): one line, says what it leaves
                                         : Num(loan - s.bank) + " short"},
-               {"In your wallet", bell44, wallet, "on you"},
+               {"In your wallet", bell44, wallet, "cash to spend"},
                // shops13 (r4): the third tile is the next loan to set the money against (Nook Miles were off the desk's
                // subject); with no next room it stays the miles
                lv >= 1 && !top ? Tile{"The next loan", bell44, Num(house::Loan(lv)), "no interest"}
@@ -741,9 +778,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             // shops13 (r4): "It adds" under the pill "The next room" (it said "Next room" twice); the loan row gives way
             // to the spaces gained when the loan is a tile
             rs.push_back({ui + "icon/house?s=52", "It adds", "", house::Next(lv), "", ""});
-            rs.push_back({ui + "icon/box?s=52", "Storage after it", "", Num(house::Storage(lv + 1)) + " items", "", ""});
-            if (cap > 0 && house::Storage(lv + 1) > cap)
-                rs.push_back({ui + "icon/box?s=52", "Spaces it adds", "", "+" + Num(house::Storage(lv + 1) - cap), "", ""});
+            // shops14b (r5 M15: 164 of 320 / 400 items / +80): the gain rides on the same row
+            rs.push_back({ui + "icon/box?s=52", "Storage after it", "", Num(house::Storage(lv + 1)) + " items",
+                          cap > 0 && house::Storage(lv + 1) > cap ? Num(house::Storage(lv + 1) - cap) + " more" : "", ""});
         } else if (top && cap > 0) {
             const int done = house::ExpansionsDone(cap);
             rs.push_back({ui + "icon/box?s=52", "Storage upgrades", "", Num(done) + " of 6", "", ""});
@@ -755,7 +792,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         break;
     }
     case 7: { // K.K.: his show, a record's price and the songs to ask for (owned = PlayerOther.ItemCollectBit)
-        title(kTitles[7], "K.K. Slider's records"); // shops13 (r4): Saturday is said once, on the show tile
+        title(kTitles[7], "His records"); // shops14b (r5 M15: K.K. Slider in pill and subtitle) // shops13 (r4): Saturday is said once, on the show tile
         static const uint32_t kMusic = Crc32("Music");
         std::vector<const Catalog::Item*> kk;
         for (const auto& it : cat->Items())
@@ -782,10 +819,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const bool sat = s.clock_ok && s.wday == 6;
         band_face = true; // p3_home2.py: K.K.'s face in a round white disc, the words after it
         band(3, std::string{Key} + "icon/npc/tkkA?s=40",
-             sat ? "Ask K.K. for it at his show tonight" : "Ask K.K. for it at his show");
+             sat ? "Ask for it at his show tonight" : "Ask for it at his show");
         // visitors11 (b09): Nook's Cranny does not sell K.K. songs; K.K. gives the one he plays at his show, and
         // Nook Shopping orders only the songs you already have
-        facts({{"K.K. gives it", "", rec ? std::string{"for free"} : ""}});
+        facts({{"Its price", "", rec ? std::string{"Free"} : ""}});
         pill("p1", "Your music", "");
         const int days = s.clock_ok ? (6 - s.wday + 7) % 7 : -1;
         std::string when;
@@ -818,7 +855,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             tiles({{"K.K. songs", note, Num(songs), "ask for any at his show"}, show});
         else
             tiles({});
-        pill("p2", "Songs you could ask for", ask.size() > 6 ? std::string{"the first 6 in his list"} : "");
+        // shops14b (r5 M19: "the first 6 in his list" of 107): the note says what the six are out of
+        pill("p2", "Songs you could ask for",
+             ask.size() > 6 ? "6 of the " + Num(static_cast<int64_t>(ask.size())) + (own_ok ? " you do not have" : " he knows")
+                            : std::string{});
         std::vector<Row> rs;
         for (size_t k = 0; k < ask.size() && k < 6; ++k) {
             const auto* it = ask[k];
