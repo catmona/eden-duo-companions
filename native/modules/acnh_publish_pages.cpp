@@ -1309,6 +1309,13 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     o_bag.I("pk.b.full", full ? 1 : 0);
     o_bag.T("pk.b.l.drop", de ? "Am billigsten" : "Cheapest to drop");
     o_bag.I("pk.b.drop.on", low > 0 ? 1 : 0);
+    // pages13 (r4 page-empty: the bottom row's middle tile sat off its neighbours): with no picture its words move
+    // to the tile's left and the neighbours' lines (patch_v5pages13 pockets)
+    o_bag.I("pk.b.drop.dx", low > 0 ? 0 : -82);
+    o_bag.I("pk.b.drop.dy", low > 0 ? 0 : 17);
+    // and the empty pockets say so instead of asking for a tap on nothing
+    o_bag.T("pk.v.tap", used > 0 ? (de ? "Tippe etwas in deinen Taschen an" : "Tap something in your pockets to look at it")
+                                 : (de ? "Deine Taschen sind leer" : "Your pockets are empty"));
     // pages13 (r4 page-empty: "Nothing to sell" twice): with nothing worth Bells, the tile says the free spaces
     o_bag.T("pk.b.drop", low > 0 ? ItemTitle(s, low_id, 0, low_n > 1)
                      : s.pocket_slots <= 0 ? ""

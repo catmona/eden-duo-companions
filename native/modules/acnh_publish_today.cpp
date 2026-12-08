@@ -747,8 +747,12 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
             const int asked = (s.kabu[am + 2] > 0) + (pm_time && s.kabu[am + 3] > 0);
             // visitors11 (b13): the store has two prices a day (morning and afternoon), so the count is "of 2" at
             // any hour (it read 1 of 1 by day, 2 of 2 at night); the tick still means "asked so far"
-            rows.push_back({de ? "Rübenpreis fragen" : "Ask the turnip price", of(asked, 2),
-                            "icon/item/7734", asked >= (pm_time ? 2 : 1)});
+            // pages13 (r4 notebook): the tick sat on "1 of 2"; it now means both prices asked, and a morning that is
+            // done says when the second one opens
+            rows.push_back({de ? "Rübenpreis fragen" : "Ask the turnip price",
+                            asked == 1 && !pm_time ? (de ? "Morgens gefragt · wieder ab 12 Uhr" : "Morning asked · again after noon")
+                                                   : of(asked, 2),
+                            "icon/item/7734", asked >= 2});
         }
     }
     int done = 0;

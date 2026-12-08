@@ -180,13 +180,14 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
     constexpr std::array<uint16_t, 5> Haunted{1337, 6, 12535, 66, 28};
     // a list names each work by its first word, as the design does ("Real: Gallant, Familiar"), so a line never cuts
     const auto first = [](const std::string& n) { return n.substr(0, n.find(' ')); };
-    int done = 0, nofake = 0;
+    int done = 0, nofake = 0, mine = 0; // mine: real ones you hold that are not donated yet (not "to find")
     std::vector<std::string> own, fakes, haunt;
     for (int a = 0; a < N; ++a) {
         const coll::Artwork& w = coll::Artworks[a];
         const bool d = std::find(s.donated.begin(), s.donated.end(), w.id) != s.donated.end();
         const bool h = held(w.id);
         done += d;
+        mine += h && !d;
         nofake += w.fake == 0;
         if (h)
             own.push_back(first(name(w.id)));
@@ -237,10 +238,10 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
                            : s.visitor_ok ? (de ? "Reiner ist heute nicht da" : "Redd is not here today")
                                           : (de ? "Reiners Boot: am geheimen Strand" : "Redd's boat docks at the secret beach"));
     o_artv5.T("art.v5.f3b", here ? (de ? "Vergleiche jedes Werk mit seinen echten Zeichen" : "Check each work against its real signs")
-                                 : s.visitor_ok ? (de ? num(N - done) + " Werke fehlen noch; sein Boot liegt am geheimen Strand"
-                                                      : num(N - done) + " works still to find; he docks at the secret beach")
-                                                : (de ? num(N - done) + " Werke fehlen dem Museum noch"
-                                                      : num(N - done) + " works still to find for the museum"));
+                                 : s.visitor_ok ? (de ? num(N - done - mine) + " Werke fehlen noch; sein Boot liegt am geheimen Strand"
+                                                      : num(N - done - mine) + " works still to find; he docks at the secret beach")
+                                                : (de ? num(N - done - mine) + " Werke fehlen dem Museum noch"
+                                                      : num(N - done - mine) + " works still to find for the museum"));
 }
 
 } // namespace acnh
