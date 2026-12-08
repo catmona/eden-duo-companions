@@ -923,9 +923,17 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         // collect12 (Fable r3): a season's row said "Snowflakes in 4 days", the cell's start and the header's
         // "Next: ..., in 4 days" a third time; it now says what neither shows, the season's last day
         const Date end = DateOf(mk.to);
-        const std::string until = L(" until ", " bis ") + n.date(end.m, end.d);
+        // pages14 (r5 cal, known since r4: "Snowflakes until Feb. / 24", the day alone on line 2 of the 298 px row):
+        // the row is said in the words that fit one line, "until", then "to", then the date first, so the date
+        // never breaks; the runtime font is about 6% wider than the table
+        const auto fits = [&](const std::string& t) { return !n.width || n.width(t) * 106 / 100 <= 298; };
+        std::string until = L(" until ", " bis ") + n.date(end.m, end.d);
+        if (!fits(mk.legend + until))
+            until = L(" to ", " bis ") + n.date(end.m, end.d);
+        const bool first_date = !fits(mk.legend + until);
         krows.push_back({mk.pic.empty() ? "" : KeyPic(mk.pic),
-                         mk.to > 0                                ? mk.legend + until
+                         mk.to > 0 && first_date                  ? L("Until ", "Bis ") + n.date(end.m, end.d) + ": " + mk.legend
+                         : mk.to > 0                              ? mk.legend + until
                          : mk.dated && first + d - 1 != next_day ? mk.legend + " " + when
                                                                   : mk.legend});
         tips.push_back(mk.tip);

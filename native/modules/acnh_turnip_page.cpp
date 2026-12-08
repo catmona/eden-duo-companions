@@ -292,7 +292,7 @@ void Page::V5(const Values& v) {
     // pages14 (r5 turnips: "so no odds" was a label without a fact): with no odds the band says what to do instead
     const std::string tops = in.buy > 0 ? Grouped(in.buy, de) : "";
     T("turn.o.unk.s", known ? "" : has_price ? (tops.empty() ? (de ? "Kein Muster passt zu diesen Preisen: verkauf, wenn er steigt" : "No pattern fits these prices: sell when the price climbs")
-                                                             : (de ? "Kein Muster passt: verkauf Ã¼" "ber Daisy Maes " + tops : "No pattern fits: sell above Daisy Mae's " + tops))
+                                                             : (de ? "Kein Muster passt: verkauf ü" "ber Daisy Maes " + tops : "No pattern fits: sell above Daisy Mae's " + tops))
                                    : de ? "Muster der letzten Woche noch nicht gesehen: Chancen ab n\xc3\xa4" "chster Woche"
                                         : "Last week's pattern not seen yet: odds from next week");
     static const char* const EnLow[4] = {"up and down", "big spike", "falling", "small spike"};
@@ -416,7 +416,7 @@ void Page::V5(const Values& v) {
     // and its pill fits the words (r4: about 420 px for "Past weeks"): turn.past.nar picks the 264 px pill
     // pages14 (r5 section 3 item 1: the device has a past week, so it drew "Week by week"): the card is your
     // turnips first, this week then the weeks before, so its pill says so whether or not a past week is kept
-    T("turn.past.h", here ? (de ? "Deine RÃ¼" "ben" : "Your turnips")
+    T("turn.past.h", here ? (de ? "Deine Rü" "ben" : "Your turnips")
                           : (de ? "Vergangene Wochen" : "Past weeks"));
     I("turn.past.nar", !de || (here && rows == 0) ? 1 : 0);
     I("turn.past.wide", !de || (here && rows == 0) ? 0 : 1);

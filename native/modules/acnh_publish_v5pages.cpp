@@ -349,7 +349,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         // collect12 (Fable: the Mole cricket's line shrank): a line too wide for its 918 px at 26 px closes its gaps
         // to one space first, so "Underground, dig where it chirps  ·  All day  ·  Nov. - May" keeps its size
         const bool tight = tw(short_place(info) + sep + hrs + (row->leaving ? std::string{} : sep + months(row->i)), 4) > 918;
-        const std::string sep = tight ? std::string{" Â· "} : sep0;
+        const std::string sep = tight ? std::string{" · "} : sep0; // pages14: was double-encoded
         std::string line = short_place(info) + sep + hrs;
         std::string pill;
         if (row->leaving) {
@@ -423,14 +423,25 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.T("crit.nx.names", when);
         o_crit.T("crit.nx.pic", nn ? pic(nx[0], FindCritterInfo(*cat, k, all[nx[0]].item), 150, 68) : "");
     }
+    // pages14 (r5 M12: the Mole cricket's where-line drew at 20 px, the others at 26): a line too wide for the
+    // 702 px column closes its gaps to one space, then keeps the place's first words ("Underground"), so fit_text
+    // never shrinks it (the runtime font is about 6% wider than the table)
     const auto mline = [&](const Row& row, const CritterInfo& info) {
-        std::string line = short_place(info) + sep + HoursText(row.hours, de) + sep;
+        std::string tail;
         if (row.leaving) {
             const int last = cal::MonthDays(s.y, s.mo);
-            line += de ? "bis " + std::to_string(last) + ". " + mon(s.mo) : "leaves " + mon(s.mo) + " " + std::to_string(last);
+            tail = de ? "bis " + std::to_string(last) + ". " + mon(s.mo) : "leaves " + mon(s.mo) + " " + std::to_string(last);
         } else {
-            line += months(row.i);
+            tail = months(row.i);
         }
+        const std::string place = short_place(info), hrs = HoursText(row.hours, de), one = " · ";
+        const auto fits = [&](const std::string& t) { return tw(t, 4) * 106 / 100 <= 702; };
+        std::string line = place + sep + hrs + sep + tail;
+        if (!fits(line))
+            line = place + one + hrs + one + tail;
+        const size_t comma = place.find(',');
+        if (!fits(line) && comma != std::string::npos)
+            line = place.substr(0, comma) + one + hrs + one + tail;
         return line;
     };
     for (int r = 0; r < HereRows; ++r) {

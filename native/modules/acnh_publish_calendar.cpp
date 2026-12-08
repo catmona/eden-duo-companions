@@ -177,6 +177,7 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
         return l == Lang::EUde ? std::to_string(d) + ". " + mon : mon + " " + std::to_string(d);
     };
     n.me = [&s] { return Utf16ToUtf8(s.player_name); };
+    n.width = [this](const std::string& t) { return widths.Measure(t) * 4 / 10; };
 
     cal::Facts f;
     const cal::Month mo = cal::Compute(in);
@@ -195,7 +196,12 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
         const int64_t k = nd - today;
         const std::string when = n.de ? (k == 1 ? "morgen" : "in " + std::to_string(k) + " Tagen")
                                     : (k == 1 ? "tomorrow" : "in " + std::to_string(k) + " days");
-        f.T("cal.v.now", (n.de ? "Als Nächstes: " : "Next: ") + n.date(g.m, g.d) + ", " + when);
+        // pages14 (r5 cal: "Next: Dec. 11, in 4 days" named nothing): the header names the mark and says how far
+        // off it is, "Next: Snowflakes, in 4 days"; its date is in the month's cell
+        std::string what = cal::NextMark(mo, later, today, n);
+        const size_t at = what.rfind(", ");
+        what = at == std::string::npos ? (n.de ? "Als Nächstes: " : "Next: ") + n.date(g.m, g.d) : what.substr(0, at);
+        f.T("cal.v.now", what + ", " + when);
     } else {
         f.T("cal.v.now", "");
     }
