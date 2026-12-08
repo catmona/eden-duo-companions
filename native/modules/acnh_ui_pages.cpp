@@ -907,6 +907,18 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             return false;
         if (who[0] >= 'a' && who[0] <= 'z')
             who[0] = static_cast<char>(who[0] - 'a' + 'A');
+        // face=1 (home9, owner 12-07 "Tom Nook's portrait is cut off"): the game's whole flat face from the loading
+        // tips (LLoadTips NpcSp<Who>^w, head and ears uncut) on a round disc s across, instead of the photo's bust
+        if (key.Flag("face")) {
+            const int d = std::clamp(key.Int("s", 256), 64, 400);
+            const Image f = draw::CropAlpha(art.Tex("LLoadTips", "NpcSp" + who + "^w"));
+            if (f.Empty())
+                return false;
+            out = Disc(art, d, key.Col("c", C("f6efd8")));
+            const theme::Scope raw{0};
+            draw::PasteC(out, draw::Fit(f, d * 0.8, d * 0.8), d / 2.0, d / 2.0 + d * 0.02);
+            return true;
+        }
         out = art.ModelIcon("Layout_NpcBromide_NpcSp" + who);
         // s: fitted into an s x s box (v5 home2set nook-office's short look card, 96 px)
         if (const double s = key.Num("s", 0); s > 0 && !out.Empty())

@@ -256,27 +256,52 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         rows('A', 2, rs);
         break;
     }
-    case 2: { // own house: storage (the house stage and the loans are not read)
-        title("At home", "Tom Nook's loans and your storage");
-        look(std::string{Key} + "map/icon/playerhouse?s=190", std::string{Key} + "map/icon/playerhouse?s=34", "House",
-             "Your house");
-        band(0, "", ""); // the loan is not read
-        static const int kSteps[] = {2400, 3200, 4000, 5000, 7000, 9000};
-        const int64_t cap = static_cast<int64_t>(s.chest.size());
-        int ups = 0;
-        for (const int st : kSteps)
-            ups += cap >= st ? 1 : 0;
+    case 2: { // own house: the stage, the loan, the storage and the next room, all from the save (home9)
+        // PlayerHouse.HouseLevel and the loan (main.dat 0x33CBE0 + player x 0x28A28, +0 and +0x10), the loans taken
+        // (+0x18), the storage capacity (PlayerOther +0x496AC): acnh_live.cpp. "House" is said once, in the title
+        const int lv = s.house_level;
+        const int64_t loan = s.house_loan, paid = house::Paid(s);
+        const int cap = s.chest_cap > 0 ? s.chest_cap : lv >= 1 && lv < house::Top ? house::Storage(lv) : -1;
+        const bool top = lv == house::Top;
         int64_t stored = 0;
         for (const live::Item& it : s.chest)
             stored += it.Empty() ? 0 : 1;
-        facts({{"House upgrades", ui + "icon/house?s=34", ""}, // the house stage is not read
-               {"Storage upgrades", "", cap > 0 ? of(ups, 6) : ""},
-               {"Loans paid", bell34, ""}});
-        section('A', cap > 0 ? 1 : 0, "Storage at home", "");
-        if (cap > 0)
-            rows('A', 1, {{ui + "icon/box?s=64", "Items stored at home", of(stored, cap), permille(stored, cap), true}});
+        title("Your house", "Tom Nook's loans and your storage");
+        look(std::string{Key} + "map/icon/playerhouse?s=190", std::string{Key} + "icon/npc/rco?s=34",
+             lv >= 1 ? "Upgrade " + Num(lv - 1) + " of " + Num(house::Top - 1) + "  \xC2\xB7  by Tom Nook"
+                     : std::string{"Built by Tom Nook"},
+             lv >= 1 ? house::Stage(lv) : "Rooms not read");
+        if (loan > 0)
+            band(3, bell34, Num(loan) + " Bells left on the loan, paid at the ATM");
+        else if (loan == 0 && !top && lv >= 1)
+            band(2, bell34, std::string{"Loan paid off: "} + house::Next(lv) + " is next");
+        else if (loan == 0 && top)
+            band(2, bell34, "Every loan paid off and every room built");
         else
-            rows('A', 1, {});
+            band(0, "", "");
+        facts({{"Loans paid", bell34, paid >= 0 ? Num(paid) : ""},
+               {"Storage", ui + "icon/box?s=34", cap > 0 ? Num(cap) : ""},
+               {"In the bank", bell34, s.bank >= 0 ? Num(s.bank) : ""}});
+        std::vector<Row> rs;
+        if (cap > 0)
+            rs.push_back({ui + "icon/box?s=64", "Items stored", of(stored, cap), permille(stored, cap)});
+        if (lv >= 1 && !top) {
+            const int64_t next = house::Loan(lv);
+            rs.push_back({ui + "icon/plyhs?s=64", "Next: " + std::string{house::Next(lv)},
+                          "Storage " + Num(house::Storage(lv + 1))});
+            rs.push_back({ui + "icon/bellc?s=64", "Its loan from Tom Nook", Num(next) + " Bells"});
+            if (s.bank >= 0) // what the savings would pay of it: the bar fills as the bank grows
+                rs.push_back({ui + "icon/bellr?s=64", "Your savings toward it", of(std::min(s.bank, next), next),
+                              permille(std::min(s.bank, next), next)});
+        } else if (top && cap > 0) {
+            const int done = house::ExpansionsDone(cap);
+            rs.push_back({ui + "icon/box?s=64", "Storage upgrades", of(done, 6), permille(done, 6)});
+            if (done < 6)
+                rs.push_back({ui + "icon/box?s=64", "Next storage", Num(house::Expansions[done]) + " items"});
+        }
+        section('A', static_cast<int>(std::min<size_t>(rs.size(), 4)),
+                top ? "Your storage" : "Storage and the next room", "");
+        rows('A', 4, rs);
         break;
     }
     case 3: { // the stone bridge kit, bridges and inclines built

@@ -537,16 +537,32 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         list(3, {}, "The mystery islands are not read yet");
         break;
     }
-    case 6: { // Tom Nook's desk: the bank, the wallet, the Miles and what storage holds (the loan is not read)
+    case 6: { // Tom Nook's desk: the loan, the upgrades, the money to pay with and what the next room brings
         title(kTitles[6], "Tom Nook's desk");
-        // Tom Nook's photo at its 256 px, the card ends under it (p3_home2.py office). The loan band is not read
-        // (it drops out); the house upgrades keep their label with the count absent (gap rule). The kicker's house:
-        // the map's FullMapIconPlyHs02 (p3_home2.py hs_, 40 px), not the pink plot icon
+        // home9 (owner 12-07): his whole face from the loading tips on a disc (the photo cut his ears and body), the
+        // loan from the save (PlayerHouse, acnh_live.cpp), the storage against its real capacity (PlayerOther
+        // +0x496AC, the owner's 240, not the 9,000-slot array). The kicker's house: FullMapIconPlyHs02, 40 px
         kicon40 = ui + "icon/plyhs?s=40";
-        look("", ui + "npcphoto?who=rco", "", "Home loan  \xC2\xB7  with Tom Nook", "Your house");
-        band(0, "", "");
-        band_gap = true; // the loan band has no read: the facts line closes up into its place (template rule)
-        facts({{"House upgrades", "", "", true}});
+        const int lv = s.house_level;
+        const int64_t loan = s.house_loan, paid = house::Paid(s);
+        const int cap = s.chest_cap > 0 ? s.chest_cap : lv >= 1 && lv < house::Top ? house::Storage(lv) : -1;
+        const bool top = lv == house::Top;
+        look("", ui + "npcphoto?who=rco&face=1&s=256", "", "Home loan  \xC2\xB7  with Tom Nook",
+             loan > 0   ? Num(loan) + " Bells to pay"
+             : loan == 0 ? std::string{"Loan paid off"}
+                         : std::string{"Your home loan"});
+        if (loan > 0)
+            band(3, bell34, s.bank >= loan ? "Your savings cover it: pay at the ATM"
+                                           : "Pay it off at the ATM, any amount at a time");
+        else if (loan == 0 && lv >= 1 && !top)
+            band(2, bell34, std::string{"He can build "} + lower(house::Next(lv)) + " for " + Num(house::Loan(lv)) +
+                                " Bells");
+        else if (loan == 0 && top)
+            band(2, bell34, "Every room is built; he can still add storage");
+        else
+            band_gap = true; // the loan is not read: the facts close up into the band's place
+        facts({{"Upgrades", "", lv >= 1 ? Num(lv - 1) + " of " + Num(house::Top - 1) : "", true},
+               {"Loans paid", bell34, paid >= 0 ? Num(paid) : "", true}});
         pill("p1", "Your money", "");
         tiles({{"In the bank", bell44, s.bank >= 0 ? Num(s.bank) : "", "at the ATM"},
                {"In your wallet", bell44, wallet, "bank it at the ATM"},
@@ -554,12 +570,22 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         int stored = 0;
         for (const live::Item& it : s.chest)
             stored += it.Empty() ? 0 : 1;
-        pill("p2", s.chest.empty() ? "" : "Your storage", "");
-        list(2, {}, "");
-        if (!s.chest.empty())
-            wide = {"Items stored at home", ui + "icon/box?s=44", // the pale tan cardboard box (LPostBtn Icon_Box)
-                    Num(stored) + " of " + Num(static_cast<int64_t>(s.chest.size())),
-                    s.chest.size() >= 9000 ? "the biggest storage Tom Nook builds" : "in your house"};
+        // section 2: what the next room brings, two by two (the rest of the page)
+        std::vector<Row> rs;
+        if (cap > 0)
+            rs.push_back({ui + "icon/box?s=44", "Storage", "", Num(stored) + " of " + Num(cap), "items stored at home", ""});
+        if (lv >= 1 && !top) {
+            rs.push_back({ui + "icon/plyhs?s=44", "Next room", "", house::Next(lv), "Tom Nook builds it next", ""});
+            rs.push_back({ui + "icon/bellc?s=44", "Its loan", "", Num(house::Loan(lv)), "Bells, no interest", ""});
+            rs.push_back({ui + "icon/box?s=44", "Storage after it", "", Num(house::Storage(lv + 1)), "items", ""});
+        } else if (top && cap > 0) {
+            const int done = house::ExpansionsDone(cap);
+            rs.push_back({ui + "icon/box?s=44", "Storage upgrades", "", Num(done) + " of 6", "after the basement", ""});
+            if (done < 6)
+                rs.push_back({ui + "icon/box?s=44", "Next storage", "", Num(house::Expansions[done]), "items", ""});
+        }
+        pill("p2", rs.empty() ? "" : top ? "Your storage" : "The next room", "");
+        list(2, rs, "");
         break;
     }
     case 7: { // K.K.: his show, a record's price and the songs to ask for (owned = PlayerOther.ItemCollectBit)

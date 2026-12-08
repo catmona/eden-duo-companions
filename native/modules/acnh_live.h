@@ -87,7 +87,7 @@ inline constexpr uint32_t ItemBag = 0x37BF0, ItemPocket = 0x37CA8; // Item[20] +
 inline constexpr uint32_t BagFav = 0x37C94, PocketFav = 0x37D4C;   // s8[20] `_7c3cae33` each
 inline constexpr uint32_t Wallet = 0x37D60, ExpandBaggage = 0x37D68;
 inline constexpr uint32_t Chest = 0x37D6C, ChestCount = 9000;
-inline constexpr uint32_t ChestOpen = Chest + ChestCount * 8; // u32: the storage slots in use (NHSE ItemChestCount; 240 on the owner's save)
+inline constexpr uint32_t ChestOpen = Chest + ChestCount * 8; // u32: the storage capacity the house gives, not the slots in use (240 on the owner's level-4 save)
 inline constexpr uint32_t Savings = 0x6527C;
 inline constexpr uint32_t RecipeCollect = 0x6528C, RecipeMade = 0x6538C, RecipeNew = 0x6548C,
                           RecipeFav = 0x6558C;
