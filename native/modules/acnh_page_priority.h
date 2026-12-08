@@ -20,9 +20,9 @@
 //   ----  -----------  -----------------------------------------------  ---------------------------------------
 //    0    Craft        workbench craft list (DIY page, ui.page 4)       every other (acnh_publish.cpp craft_pg)
 //    1    MenuMoment   storage / cooking / customize (m2 1, 2, 3)       pockets, own house, tailor, talk-at-home
-//    2    ShopIn       Nook's Cranny shop page (shop.on)                pockets
-//    3    NookStop     Nook Stop terminal, Nook Shopping (s2.on, id 1)  pockets, every standing page
-//    4    Pockets      pockets moment (pmo.on, bag_open)                own house, tailor, talk-at-home
+//    2    NookStop     Nook Stop terminal, Nook Shopping (s2.on, id 1)  pockets, every standing page
+//    3    Pockets      pockets moment (pmo.on, bag_open)                own house, tailor, talk-at-home
+//    4    ShopIn       Nook's Cranny shop page (shop.on)                (none: the pockets open over it to sell)
 //    5    ShopTalk     Daisy, C.J., Flick, Redd, Label ... (s2.on)      own house, tailor
 //    6    TalkMoment   Airport, Resident Services, K.K., Gulliver (m2)  own house, tailor
 //    7    Cpedia       phone Critterpedia app (cpedia.on)               own house, tailor, talk-at-home
@@ -46,9 +46,9 @@ namespace acnh::page_priority {
 enum class Pg : uint8_t {
     Craft,
     MenuMoment,
-    ShopIn,
     NookStop,
     Pockets,
+    ShopIn, // below the pockets (owner 12-07): selling at the counter opens the bag, each item's sell price
     ShopTalk,
     TalkMoment,
     Cpedia,

@@ -82,6 +82,10 @@ inline int DrawnW(TextWidth& w, const std::string& text, int px) {
     return w.Measure(text) * TypeScale(px) / 10;
 }
 
+/// The three-column item grids (shops2 s2.g.#, the Cranny's shop.b.#): the width a name may take on its line, the
+/// pipeline's patch_v5shop9.py NAME_W. A wider name takes two lines (".l2"), its price line moves down under them.
+inline constexpr int GridNameW = 285;
+
 class Publisher {
 public:
     static constexpr int CardPieceCount = 12; ///< rows of CardPieces (acnh_publish_scene.cpp)

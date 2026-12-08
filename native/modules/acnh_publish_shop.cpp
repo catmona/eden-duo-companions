@@ -4,14 +4,17 @@
 // The Nook's Cranny moment (mocks/pilot3/shop.png): while the player is inside the shop (SceneStructure 19,
 // a stage named IdrMarket*) the bottom screen shows what the pockets fetch at the counter. Its values:
 //   shop.on                    1 inside the shop and not sent away with the Island button
-//   shop.hours                 "Open until 10 PM" / "Closed · opens 8 AM" (the fixed table in acnh_shops.h)
+//   shop.hours                 "Open until 10 PM" / "Open now" past the fixed table's close (acnh_shops.h)
 //   shop.wallet                the pockets wallet, "" when it is not read
 //   shop.sell / shop.after     fish, bugs and fruit in the pockets at Nook's price, and the wallet after selling
 //   shop.drop                  the drop-off box: 80% of the counter price, paid the next day
 //   shop.turn.on/.txt/.sub     the turnips with you at today's price (Monday to Saturday, a price known)
 //   shop.b.n, shop.b.<i>.*     the six best sellers, grouped per item: on, icon, name, count ("x2"), txt
-//   shop.look.*                the shelf item card: on 0, kind is the shelf line, the item values absent
-// Nothing tells which shelf item the player looks at: the looking-at card keeps its labels, the item values absent.
+//   shop.b.<i>.cx2/l2          a count after the price (it does not fit after the name), a name on two lines
+//   shop.shelf.on/.t, shop.s.<k>.{on,icon,name,txt,px}  today's shelf: four pieces of furniture with buying prices
+//   shop.look.*, shop.rule.*   the old shelf card (on 0, kind and the upgrade rule) while the shelf is not read;
+//                              shop.rule.bot puts the rule in the best sellers' free second row beside the shelf
+// Nothing tells which shelf item the player looks at: the card shows the whole shelf, still, never one item at a time.
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -36,6 +39,8 @@ namespace acnh {
 using namespace pub;
 
 namespace {
+
+constexpr int kShelfN = 4; // the shelf card's pieces (patch_v5shop9 SHELF_N)
 
 std::string Clock(int h) {
     const int c = h % 12 ? h % 12 : 12;
@@ -110,7 +115,9 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     // hours: the game day's clock against the fixed Nook's Cranny row
     if (s.clock_ok) {
         const auto at = shops::At(shops::HoursOf(0, shops::kOrdinance), s.h, s.mi);
-        o_shop.T("shop.hours", at.open ? "Open until " + Clock(at.hour) : "Closed  \xC2\xB7  opens " + Clock(at.hour));
+        // the player stands inside, so the shop is open: an ordinance keeps it open past the fixed row's close (owner
+        // 12-07 shot 015 read "Closed" inside at 10:43 PM), so past the row the line only says it is open now
+        o_shop.T("shop.hours", at.open ? "Open until " + Clock(at.hour) : std::string{"Open now"});
     } else {
         o_shop.T("shop.hours", "");
     }
@@ -194,6 +201,8 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
             o_shop.T(p + "count", "");
             o_shop.T(p + "txt", "");
             o_shop.I(p + "cx", 0);
+            o_shop.I(p + "cx2", 0);
+            o_shop.I(p + "l2", 0);
             continue;
         }
         const Group& g = groups[static_cast<size_t>(i)];
@@ -201,44 +210,65 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         o_shop.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(g.id) + "?s=96&trim=1");
         const std::string nm = ItemTitle(s, g.id, g.free, false);
         o_shop.T(p + "name", nm);
-        // "x2" follows the name: its drawn width at the 26 px size + 10, capped to the slot. The design hides the count
-        // of 1; an unmeasured name (width 0) leaves it out too, so it is never drawn over the name at the line start
-        const int64_t nw = DrawnW(widths, nm, 26);
-        const bool cnt = g.count > 1 && nw > 0;
-        o_shop.I(p + "cx", cnt ? std::min<int64_t>(nw + 10, 230) : 0);
-        o_shop.T(p + "count", cnt ? "x" + std::to_string(g.count) : "");
-        o_shop.T(p + "txt", Num(g.each * g.count));
+        // "x2" follows the name: its drawn width at the 26 px size + 10. The design hides the count of 1; an unmeasured
+        // name (width 0) leaves it out too, so it is never drawn over the name at the line start. shop9 (owner 12-07):
+        // a name wider than GridNameW takes two lines (l2) and its price line moves under them; a count that does not
+        // fit after the name goes after the price (cx2 = the price's drawn width + 10), never over the next column
+        const std::string tx = Num(g.each * g.count), ct = "x" + std::to_string(g.count);
+        const int64_t nw = DrawnW(widths, nm, 26), cw = DrawnW(widths, ct, 26), tw = DrawnW(widths, tx, 34);
+        const bool cnt = g.count > 1 && nw > 0, two = nw > GridNameW, low = cnt && (two || nw + 10 + cw > GridNameW);
+        o_shop.I(p + "cx", cnt && !low ? nw + 10 : 0);
+        o_shop.I(p + "cx2", low && tw > 0 ? tw + 10 : 0);
+        o_shop.I(p + "l2", two ? 1 : 0);
+        o_shop.T(p + "count", cnt ? ct : "");
+        o_shop.T(p + "txt", tx);
     }
 
-    // looking at: the Cranny's shelf. Nothing reads which shelf item the player looks at, so the card shows the shelf's
-    // own stock instead (the weekday's 22 records, Land.Shop 0x48EF48, shops7): one piece after another every 3 s, each
-    // with its name and its buying price, under the kind line "On the Cranny's shelf". The wallet line stays beneath.
-    // Without the save's stock the card keeps its labels with the item's values absent, as before (FIX-shop-stale 1).
+    // looking at: the Cranny's shelf. Nothing reads which shelf item the player looks at (no cursor pin; the showcase
+    // states carry no item, states.log 12-07 22:43), so the card shows today's shelf itself: the weekday's four pieces of
+    // furniture (the first four of its 22 records, Land.Shop 0x48EF48, shops7), side by side with their names and
+    // buying prices, all at once and still (owner 12-07: no cycling). Without the save's stock the old card stays: its
+    // labels with the item's values absent and the upgrade rule (FIX-shop-stale 1).
     {
-        const live::Item* pick = nullptr;
-        size_t have = 0;
+        std::array<const live::Item*, kShelfN> on{};
+        int have = 0;
         if (s.cranny_ok && s.clock_ok) {
             const int wd = static_cast<int>(((GameDay(s) % 7) + 11) % 7); // 1970-01-01 was a Thursday; 0 = Sunday
             const auto& shelf = s.stock_cranny[static_cast<size_t>(std::clamp(wd, 0, 6))];
-            std::array<const live::Item*, live::M::StockCrannyN> on{};
-            for (const auto& it : shelf)
-                if (!it.Empty())
-                    on[have++] = &it;
-            if (have)
-                pick = on[static_cast<size_t>(live::NowMs() / 3000 % have)];
+            for (size_t r = 0; r < kShelfN && r < shelf.size(); ++r) // records 0-3: the furniture
+                if (!shelf[r].Empty())
+                    on[static_cast<size_t>(have++)] = &shelf[r];
         }
-        const auto* ci = pick ? cat->FindItem(pick->id) : nullptr;
-        const int64_t price = ci && ci->price > 0 ? ci->price : 0;
-        o_shop.I("shop.look.on", pick ? 1 : 0);
-        o_shop.T("shop.look.icon", pick ? std::string{Key} + "icon/item/" + std::to_string(pick->id) + "?s=190&trim=1"
-                                        : std::string{});
+        const bool shelf_on = have > 0;
+        o_shop.I("shop.shelf.on", shelf_on ? 1 : 0);
+        o_shop.T("shop.shelf.t", shelf_on ? "On the shelf today" : "");
+        for (int k = 0; k < kShelfN; ++k) {
+            const std::string p = "shop.s." + std::to_string(k) + ".";
+            const live::Item* it = k < have ? on[static_cast<size_t>(k)] : nullptr;
+            const auto* ci = it ? cat->FindItem(it->id) : nullptr;
+            const int64_t pr = ci && ci->price > 0 ? ci->price : 0;
+            const std::string tx = pr ? Num(pr) : std::string{};
+            o_shop.I(p + "on", it ? 1 : 0);
+            o_shop.T(p + "icon", it ? std::string{Key} + "icon/item/" + std::to_string(it->id) + "?s=96&trim=1"
+                                    : std::string{});
+            o_shop.T(p + "name", it ? ItemTitle(s, it->id, it->free, false) : std::string{});
+            o_shop.T(p + "txt", tx);
+            // the price line (bell 23 + 8 + the price at 34 px) centred under the picture: its left edge from the centre
+            o_shop.I(p + "px", pr ? -(31 + DrawnW(widths, tx, 34)) / 2 : 0);
+        }
+        // the old single-item card: only while the shelf is not read (look.on 0 keeps its values absent)
+        o_shop.I("shop.look.on", 0);
+        o_shop.T("shop.look.icon", "");
         o_shop.T("shop.look.kind", "On the Cranny's shelf");
-        o_shop.T("shop.look.name", pick ? ItemTitle(s, pick->id, pick->free, false) : std::string{});
-        o_shop.T("shop.look.price", price ? Num(price) : std::string{});
-        o_shop.I("shop.look.sell", price ? 1 : 0); // no price: the wallet takes the price's line
+        o_shop.T("shop.look.name", "");
+        o_shop.T("shop.look.price", "");
+        o_shop.I("shop.look.sell", 0);
+        // the upgrade rule: in the old card's place without the shelf; with it, in the best sellers' card when its
+        // second row is free (three groups or fewer), so the card has no empty band (owner shot 015)
+        o_shop.I("shop.rule.bot", shelf_on && nb <= 3 ? 1 : 0);
     }
     // the Cranny's upgrade rule, as the game's rule (the save counts neither the days nor the Bells traded; Nookipedia,
-    // Nook's Cranny): shown while no item is looked at, with no bar and no counter
+    // Nook's Cranny), with no bar and no counter
     o_shop.T("shop.rule.1", "To upgrade Nook's Cranny: open 30 days,");
     o_shop.T("shop.rule.2", "about 200,000 Bells traded, Mabel visited once.");
     o_shop_good = o_shop;

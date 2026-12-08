@@ -1001,7 +1001,7 @@ void Publisher::LogState(const EdenDsmodHostApi& host, const live::LiveSnapshot&
         return;
     statelog::Scene sc{s.stage_name, s.player_ok ? s.player.name : "", s.camera_ok ? s.camera.name : "",
                        s.phone_ok ? s.phone.name : "", s.talk_label, ""};
-    static constexpr const char* names[] = {"Craft",  "MenuMoment", "ShopIn",   "NookStop", "Pockets",
+    static constexpr const char* names[] = {"Craft",  "MenuMoment", "NookStop", "Pockets",  "ShopIn",
                                             "ShopTalk", "TalkMoment", "Cpedia", "Wardrobe", "TalkLive"};
     for (unsigned i = 0; i < 10; ++i)
         if (claims & (uint32_t{1} << i))

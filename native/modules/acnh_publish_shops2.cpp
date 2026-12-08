@@ -103,6 +103,7 @@ const char* const kSec2[] = {"Orders today", "Selling them", "Sells best to C.J.
                              "Nearest to done", "Done today"};
 constexpr int kNS1 = sizeof(kSec1) / sizeof(kSec1[0]);
 constexpr int kNS2 = sizeof(kSec2) / sizeof(kSec2[0]);
+constexpr int kBigN = 10; // Nook Shopping's daily selection card (live::M::StockCatalogN), patch_v5shop9 BIG_N
 
 const char* const kWday[] = {"Sun.", "Mon.", "Tue.", "Wed.", "Thu.", "Fri.", "Sat."};
 std::string DayWord(int64_t day) { // "Sun. Dec. 13"
@@ -348,36 +349,30 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                 t1.insert(t1.begin(), {"In your wallet", Num(wallet), "to spend at the counter", 1, ""});
             break;
         }
-        // the design's "<n> orders left today": the orders sent are not read (no save source), so the label stays
-        // and the value is absent
-        fact = "Orders left today: not read yet";
+        // shop9 (owner 12-07, "it says not read yet"): the orders sent and the catalog's cursor are not in the save, so
+        // the screen is built from what is: the daily selection (Land.Shop 0x4907B4, all ten) fills the lower card with
+        // each item's price, and the upper card holds the wallet and the delivery day. No looking-at card: nothing
+        // tells which catalog item the player looks at (patch_v5shop9 hides it with s2.look.card 0 and moves the tiles
+        // up with s2.y1).
         kind = "In the Nook Shopping catalog";
-        nr = "Today's catalog item is not read from the game";
-        // the design's kicker glyph: the game's Nook Shopping cart (its catalog button), before the kind
         kicon = std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit";
-        // the design's price line keeps its "Price" label (the item's price is not read), as Redd's does
-        if (wallet_ok) {
-            segs.push_back({0, "Price", true});
-            segs.push_back({2, "", false});
-        }
-        wallet_segs();
         s1 = 0;
-        t1.push_back(wallet_tile);
+        if (wallet_ok)
+            t1.push_back({"In your wallet", Num(wallet), "to spend on orders", 1, ""});
         if (s.clock_ok)
-            t1.push_back({"Arrives", DayWord(today + 1), "in your mailbox", 0, ""});
+            t1.push_back({"Orders arrive", DayWord(today + 1), "in your mailbox", 0, ""});
         s2 = 0;
-        // the orders sent are not read; the daily selection is (Land.Shop 0x4907B4): it takes the list's place
         if (s.stock_ok)
             stock_grid(s.stock_catalog.data(), s.stock_catalog.size());
         if (grid_on)
             s2 = 10;
         if (s.clock_ok) {
             const int left = 24 * 60 - shops::DayMinute(s.h, s.mi);
-            note = std::string{grid_on ? "new selection" : "new orders"} + " at 5 AM, in " +
-                   (left >= 60 ? std::to_string(left / 60) + " h " : std::string{}) + std::to_string(left % 60) +
-                   " min";
+            note = "new selection at 5 AM, in " + (left >= 60 ? std::to_string(left / 60) + " h " : std::string{}) +
+                   std::to_string(left % 60) + " min";
         }
-        msg = "The orders sent today are not read yet";
+        // without the selection the lower card says what ordering does, never "not read"
+        msg = "Orders from the catalog arrive the next day";
         break;
     }
     case 2: { // Daisy Mae
@@ -704,6 +699,31 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         fact[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(fact[0])));
 
     o_s2.T("s2.fact", fact);
+    // shop9: Nook Shopping has no looking-at card (no cursor is read); its tiles move up into the card's place and the
+    // daily selection takes the lower two thirds (patch_v5shop9: s2.look.card, s2.y1, s2.big, s2.n.#)
+    const bool big = id == 1 && grid_on;
+    o_s2.I("s2.look.card", id == 1 ? 0 : 1);
+    o_s2.I("s2.y1", id == 1 ? -320 : 0);
+    o_s2.I("s2.big", big ? 1 : 0);
+    o_s2.T("s2.bnote", big ? note : "");
+    {
+        const int nn = big ? std::min<int>(kBigN, static_cast<int>(grid.size())) : 0;
+        for (int i = 0; i < kBigN; ++i) {
+            const std::string p = "s2.n." + std::to_string(i) + ".";
+            const bool on = i < nn;
+            const Slot* g = on ? &grid[static_cast<size_t>(i)] : nullptr;
+            o_s2.I(p + "on", on ? 1 : 0);
+            o_s2.T(p + "icon", on ? icon(g->id, 96) : "");
+            o_s2.T(p + "name", on ? name_of(g->id, g->free) : "");
+            o_s2.T(p + "txt", on && g->each > 0 ? Num(g->each) : "");
+        }
+    }
+    if (big) { // the selection shows in its own card: the regular section 2 stays off
+        grid_on = false;
+        s2 = -1;
+        note.clear();
+        msg.clear();
+    }
     // looking at
     o_s2.I("s2.look.on", look_icon.empty() ? 0 : 1);
     o_s2.I("s2.look.wt", look_bg.empty() ? 0 : 1);
@@ -808,6 +828,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             o_s2.T(p + "count", "");
             o_s2.T(p + "txt", "");
             o_s2.I(p + "cx", 0);
+            o_s2.I(p + "cx2", 0);
+            o_s2.I(p + "l2", 0);
             continue;
         }
         const Slot& g = grid[static_cast<size_t>(i)];
@@ -815,12 +837,18 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         o_s2.I(p + "on", 1);
         o_s2.T(p + "icon", icon(g.id, 96));
         o_s2.T(p + "name", nm);
-        // "x2" 10 px after the name's drawn ink (26 px), capped to the cell; an unmeasured name leaves the count out
-        const int nmw = DrawnW(widths, nm, 26);
-        const bool cnt = (g.count > 1 || !g.tag.empty()) && nmw > 0;
-        o_s2.I(p + "cx", cnt ? std::min<int64_t>(nmw + 10, 230) : 0);
-        o_s2.T(p + "count", !cnt ? "" : !g.tag.empty() ? g.tag : "x" + std::to_string(g.count));
-        o_s2.T(p + "txt", Num(g.each * g.count));
+        // "x2" 10 px after the name's drawn ink (26 px); an unmeasured name leaves the count out. shop9 (owner 12-07):
+        // a name wider than GridNameW takes two lines (l2) and the price line moves under them; a count that does not
+        // fit after the name goes after the price (cx2), never over the price or the next column
+        const std::string tx = Num(g.each * g.count), ct = !g.tag.empty() ? g.tag : "x" + std::to_string(g.count);
+        const int nmw = DrawnW(widths, nm, 26), cw = DrawnW(widths, ct, 26), tw = DrawnW(widths, tx, 34);
+        const bool cnt = (g.count > 1 || !g.tag.empty()) && nmw > 0, two = nmw > GridNameW,
+                   low = cnt && (two || nmw + 10 + cw > GridNameW);
+        o_s2.I(p + "cx", cnt && !low ? nmw + 10 : 0);
+        o_s2.I(p + "cx2", low && tw > 0 ? tw + 10 : 0);
+        o_s2.I(p + "l2", two ? 1 : 0);
+        o_s2.T(p + "count", cnt ? ct : "");
+        o_s2.T(p + "txt", tx);
     }
     const bool m_on = !grid_on && u.empty() && !msg.empty();
     o_s2.I("s2.m.on", m_on ? 1 : 0);
