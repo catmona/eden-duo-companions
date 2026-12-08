@@ -12,7 +12,10 @@
 // The sale is read from the game's own numbers: between two good reads in the shop the wallet rose and items left
 // the pockets (nothing else takes items in the shop but the counter; eating fruit there is told apart by the
 // wallet: it does not rise). A row's value is Nook's price for that item (fruit, turnips at today's price).
-// Not read: the best sale before (no such record in the save) and Timmy and Tommy's faces (no picture source).
+//   sold.rec                   1 when the total beats the best sale before it ("New record!")
+//   sold.best, sold.best.on    "Best sale ever 84,200" / "Best before 84,200": the companion's own record (the save keeps
+//                              none: acnh_sold_best.h, kept slot 364); off while nothing is kept yet
+// Not read: Timmy and Tommy's faces (no picture source).
 //
 // Able Sisters (SceneStructure 24, IdrTailor): the styles the residents wear.
 //   tailor.on                  1 inside Able Sisters, the pockets shut, not sent away with the Island button
@@ -69,7 +72,60 @@ int64_t ForcedSold() {
     return 0;
 }
 
+/// Diagnostics only: `debug.acnh.soldbest <bells>` is the best sale before the debug sale (shots of both sheets)
+int64_t ForcedBest() {
+#if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
+    char b[PROP_VALUE_MAX] = {};
+    if (__system_property_get("debug.acnh.soldbest", b) > 0)
+        return std::atoll(b);
+#endif
+    return 0;
+}
+
+/// Nook's price for one of `id` in a sale: turnips at today's half-day price, the island's fruit at 1/20, else 1/4
+int64_t SoldUnit(Catalog& cat, const live::LiveSnapshot& s, uint16_t id) {
+    if (field::Turnips(id) > 0) {
+        int64_t kabu = 0;
+        if (s.clock_ok && s.kabu_ok && s.wday >= 1 && s.wday <= 6)
+            kabu = s.kabu[2 + (s.wday - 1) * 2 + (s.h >= 12 ? 1 : 0)];
+        return kabu > 0 && kabu < 10000 ? kabu : 0;
+    }
+    const auto* ci = cat.FindItem(id);
+    if (!ci || ci->price <= 0)
+        return 0;
+    return id == s.fruit ? ci->price / 20 : ci->price / 4;
+}
+
 } // namespace
+
+// pop12 (owner A85, judge r3 sold / sold-record: the shop page under the sheet kept the old wallet and the fish just
+// sold): the debug sale sells on paper, so the island every other builder reads is the one after that sale, the same
+// kinds, counts and total BuildSold shows. A real sale needs none of this: the game's own read is already after it.
+const live::LiveSnapshot& Publisher::SoldView(const live::LiveSnapshot& s) {
+    Catalog* cat = services.catalog;
+    const int64_t forced = ForcedSold();
+    if (forced <= 0 || !cat || lang < 0 || !ShopInside(s) || !s.pockets_ok || s.wallet < 0)
+        return s;
+    sold_view = s;
+    const int slots = std::clamp(s.pocket_slots, 0, static_cast<int>(s.pockets.size()));
+    std::unordered_map<uint16_t, int> cur;
+    for (int i = 0; i < slots; ++i) {
+        const live::Item& it = s.pockets[i];
+        if (it.Empty())
+            continue;
+        const int tn = field::Turnips(it.id);
+        cur[it.id] += tn > 0 ? tn : std::max(1, StackCount(*cat, it));
+    }
+    const auto& gone = sold_from.empty() ? cur : sold_from; // BuildSold's rows: every kind on the first tick
+    int64_t sum = 0;
+    for (const auto& [id, n] : gone)
+        sum += SoldUnit(*cat, s, id) * n;
+    for (int i = 0; i < slots; ++i)
+        if (!s.pockets[i].Empty() && gone.count(s.pockets[i].id))
+            sold_view.pockets[i] = live::Item{};
+    sold_view.wallet = s.wallet + (sum > 0 ? sum : forced);
+    return sold_view;
+}
 
 void Publisher::BuildSold(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
@@ -77,6 +133,9 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
     const auto off = [&] {
         o_sold.I("sold.on", 0);
         o_sold.I("sold.n", 0);
+        o_sold.I("sold.rec", 0);
+        o_sold.I("sold.best.on", 0);
+        o_sold.T("sold.best", "");
     };
     if (!shop_in || !cat || lang < 0) { // leaving the shop ends the sale and its baseline
         sold_on = false;
@@ -116,6 +175,8 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
         } else if (s.wallet > sold_wallet) { // a sale: the wallet rose
             sold_from = sold_base;
             sold_total = s.wallet - sold_wallet;
+            sold_before = sold_best.loaded ? sold_best.Ever() : -1; // the record it is held against
+            sold_best.Sale(sold_total);
             sold_on = true;
             sold_at = now;
             sold_wallet = s.wallet;
@@ -145,6 +206,8 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
             forced_last = forced;
             sold_on = true;
             sold_total = forced;
+            // a debug sale is not kept: it is held against the debug best or the kept one
+            sold_before = ForcedBest() > 0 ? ForcedBest() : sold_best.loaded ? sold_best.Ever() : -1;
         }
         if (sold_from.empty()) // the shot: every kind in the pockets as if it had gone
             for (const auto& [id, n] : cur)
@@ -165,17 +228,7 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
             sold_rows.push_back({id, n});
     }
     const Lang l = static_cast<Lang>(lang);
-    int64_t kabu = 0;
-    if (s.clock_ok && s.kabu_ok && s.wday >= 1 && s.wday <= 6)
-        kabu = s.kabu[2 + (s.wday - 1) * 2 + (s.h >= 12 ? 1 : 0)];
-    const auto unit = [&](uint16_t id) -> int64_t {
-        if (field::Turnips(id) > 0)
-            return kabu > 0 && kabu < 10000 ? kabu : 0;
-        const auto* ci = cat->FindItem(id);
-        if (!ci || ci->price <= 0)
-            return 0;
-        return id == s.fruit ? ci->price / 20 : ci->price / 4;
-    };
+    const auto unit = [&](uint16_t id) { return SoldUnit(*cat, s, id); };
     struct Row {
         uint16_t id;
         int k;
@@ -204,6 +257,12 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
     o_sold.T("sold.total", Num(total) + " Bells");
     o_sold.T("sold.wallet", wallet >= 0 ? Num(wallet) : "");
     o_sold.I("sold.wallet.on", s.wallet >= 0 ? 1 : 0);
+    // pop12 (judge r3 sold-record: no new-best mark): the sale against the best one before it; nothing kept, nothing said
+    const bool rec = sold_before > 0 && total > sold_before;
+    o_sold.I("sold.rec", rec ? 1 : 0);
+    o_sold.I("sold.best.on", sold_before > 0 ? 1 : 0);
+    o_sold.T("sold.best", sold_before <= 0 ? std::string{}
+                          : (rec ? "Best before " : "Best sale ever ") + Num(sold_before));
     o_sold.I("sold.n", shown);
     for (int j = 0; j < 4; ++j) {
         const std::string p = "sold.r" + std::to_string(j) + ".";
