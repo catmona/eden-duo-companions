@@ -108,7 +108,6 @@ const char* const kSec2[] = {"Orders today", "Selling them", "Sells best to C.J.
                              "Nearest to done", "Done today"};
 constexpr int kNS1 = sizeof(kSec1) / sizeof(kSec1[0]);
 constexpr int kNS2 = sizeof(kSec2) / sizeof(kSec2[0]);
-constexpr int kOneRowDrop = 56; // the short card's one row: half the second row's height down (shops11b)
 constexpr int kGridN = 10; // grid slots: six, all ten of Nook Shopping's daily selection (patch_v5shop9 s2.g.6-9)
 
 const char* const kWday[] = {"Sun.", "Mon.", "Tue.", "Wed.", "Thu.", "Fri.", "Sat."};
@@ -978,6 +977,16 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         if (two) row_two[static_cast<size_t>(i / 3)] = 1;
         if (cnt && (!g.tag.empty() || two || nmw + 10 + cw > NameFits(GridNameW))) row_low[static_cast<size_t>(i / 3)] = 1;
     }
+    // shops14e: the cards' middle strips (20 px each) end under the last row: the tall card 6 a row and 3 (27 for four
+    // rows, as before), the short card 11 for two rows and 6 for one; the foot piece moves up with them
+    const int rows_n = (ng + 2) / 3;
+    bool two_any = false;
+    for (int r = 0; r < rows_n; ++r) two_any = two_any || (!big && row_two[static_cast<size_t>(r)] != 0);
+    const int bgn = std::min(27, 6 * std::max(rows_n, 1) + 3), sgn = rows_n == 1 ? 6 : 11;
+    o_s2.I("s2.bgn", bgn);
+    o_s2.I("s2.bgy", (bgn - 27) * 20);
+    o_s2.I("s2.sgn", sgn);
+    o_s2.I("s2.sgy", (sgn - 11) * 20);
     for (int i = 0; i < kGridN; ++i) {
         const std::string p = "s2.g." + std::to_string(i) + ".";
         if (i >= ng) {
@@ -1011,17 +1020,16 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         o_s2.I(p + "l2", two ? 1 : 0);
         const bool rtwo = row_two[static_cast<size_t>(i / 3)] != 0;
         // a widget takes one y_bind: the slot's offset (the section shift; in the tall card the rows 23 px further
-        // apart, so four rows fill it), and the name line's and the price line's (two lines: -16 / +10)
-        // three rows or fewer (a nameless item left out) spread over the card's four-row height, no band under them
-        const int rows = (std::min(static_cast<int>(grid.size()), kGridN) + 2) / 3;
-        // shops11b: one row in the short card sits on its middle, not under the title with a band below
-        // places12b (judge: a 150 px band under three rows): in the tall card three rows or fewer take the four rows'
-        // span, rows 180 apart (97 + 83) from its top to its last row's place; one or two rows sit on its middle
-        const int span = big && rows <= 3 ? (3 - std::max(rows, 1)) * 90 : 0;
-        const int y = (lift ? -320 : 0) +
-                      (big ? span + (i / 3) * (rows <= 3 ? 83 : 23) : rows == 1 ? kOneRowDrop : 0);
+        // apart), and the name line's and the price line's (two lines: -16 / +10)
+        // shops14e (r5 M8: nookstop rows 180 apart for 70 of content, nookshopping 100 px under each row, cjflick's one
+        // row 90 px under its title): the rows keep their pitch (the tall card 120, the short 97) from the card's top
+        // and the card ends under its last row (s2.bgn / s2.sgn below). r5 M13 (redd): a two-line row in the short
+        // card moves up 8, so the grid sits as far from the card's foot as from its title
+        const int y = (lift ? -320 : 0) + (big ? (i / 3) * 23 : two_any ? -8 : 0);
         o_s2.I(p + "y", y);
-        o_s2.I(p + "yn", y - (rtwo ? 16 : 0));
+        // r5 M13 (redd, visitor-shop: a one-line name in a two-line row left a blank line over its price): it takes
+        // the two-line name's second line (32 px down), over its price like the others
+        o_s2.I(p + "yn", y - (rtwo ? (two ? 16 : -16) : 0));
         o_s2.I(p + "yp", y + (rtwo ? 10 : 0));
         o_s2.T(p + "count", cnt ? ct : "");
         o_s2.T(p + "txt", tx);
