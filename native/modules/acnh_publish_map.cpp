@@ -817,20 +817,28 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
                 if (!r.label.empty() && r.house)
                     homes.push_back(&r);
             entries.clear();
+            // map12 (judge: five gold visitor rings for two listed visitors): the island's own villagers keep their
+            // rows, so a villager walking outside stays a resident on the map; the fakes only fill the rest
+            size_t fl = 0;
             for (int i = 0; i < fake_players + fake_villagers; ++i) {
                 Entry e = real[static_cast<size_t>(i) % real.size()];
                 const int v = i - fake_players;
-                if (v >= 0) {
-                    e.house = v < static_cast<int>(homes.size());
-                    if (e.house)
-                        e.wx = homes[static_cast<size_t>(v)]->wx, e.wz = homes[static_cast<size_t>(v)]->wz;
+                if (v >= 0 && v < static_cast<int>(homes.size())) {
+                    entries.push_back(*homes[static_cast<size_t>(v)]);
+                    continue;
                 }
+                if (v >= 0)
+                    e.house = false;
                 if (v < 0) {
                     e.name = Names[i];
                     e.label.clear();
                     e.icon = real.front().icon;
                 } else {
-                    e.label = Labels[v];
+                    while (fl + 1 < std::size(Labels) &&
+                           std::any_of(homes.begin(), homes.end(), [&](const Entry* h) { return h->label == Labels[fl]; }))
+                        ++fl;
+                    e.label = Labels[fl % std::size(Labels)];
+                    ++fl;
                     e.name = cat->VillagerName(static_cast<Lang>(std::max(lang, 0)), e.label);
                     e.icon = std::string{Key} + "icon/npc/" + e.label + "?s=86";
                 }

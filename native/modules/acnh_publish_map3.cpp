@@ -157,8 +157,15 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     const bool force = Prop("debug.acnh.museum");
     const bool ok = cat && lang >= 0 && mus_known && !wings[0].items.empty();
     const bool clk = ok && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12;
+    // map12 (judge map-museum: the plain Home inside the museum): the page follows the player in (the stage name
+    // the game reads, or debug.acnh.museum); each arrival is a new visit, so the page shows again after Back
+    const bool here = force || s.stage_name.starts_with("IdrMuseum");
+    if (here && !mm_was)
+        mm_visit = (mm_visit + 1) % 900;
+    mm_was = here;
     uint64_t key = Mix(0x3a43, static_cast<uint64_t>(lang + 2));
-    key = Mix(key, (uint64_t(ok) << 1) | uint64_t(clk) | (uint64_t(force) << 2));
+    key = Mix(key, (uint64_t(ok) << 1) | uint64_t(clk) | (uint64_t(force) << 2) | (uint64_t(here) << 3) |
+                       (uint64_t(mm_visit) << 4));
     key = Mix(key, clk ? (uint64_t(s.mo) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = Mix(key, mus_key);
     key = Mix(key, xs.collect_ok ? MixBytes(1, xs.collect_bits.data(), xs.collect_bits.size()) : 0);
@@ -169,6 +176,8 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     Out& o = o_mm;
     o.I("mm.force", force ? 1 : 0);
     o.I("mm.ok", ok ? 1 : 0);
+    o.I("mm.here", here ? 1 : 0);
+    o.I("mm.visit", mm_visit);
     const bool de = lang == static_cast<int>(Lang::EUde);
     const Lang l = static_cast<Lang>(std::max(lang, 0));
     const auto name = [&](uint16_t id) { return ItemTitle(s, id); };

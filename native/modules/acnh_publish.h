@@ -491,6 +491,8 @@ private:
     Out o_mz; ///< map-mystery (v5 map3): mz.* on a mystery tour island, what is worth catching there
     void BuildMystery(const live::LiveSnapshot& s);
     bool mz_was = false;
+    bool mm_was = false; // map12: the player was in the museum on the last build
+    int mm_visit = 0;     // map12: each museum arrival (the page follows the player in; Back puts it away)
     int mz_visit = 0;
     // talk3 (acnh_publish_talk3.cpp): the event page and the 5 AM new-day card
     Out o_ev3, o_nd;
