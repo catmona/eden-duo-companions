@@ -1414,7 +1414,7 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
             rows.push_back({"icon/menu/MoneyBag010", de ? "Geldstein" : "Money rock",
                             w.money ? (de ? "heute geschlagen" : "hit today")
                                     : (de ? "einer gibt Sternis statt Material" : "one rock a day gives Bells"),
-                            w.money ? "" : "1"});
+                            w.money ? "0" : "1"}); // a count like the rocks row's (judge b11: the row had none)
             count = n + (w.money ? 0 : 1);
         }
         break;
@@ -1441,8 +1441,11 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
         } else if (xs.field_ok && chk_field.flowers > 0) {
             const int n = left(chk_field.flowers, chk_field.watered);
             rows.push_back({"icon/menu/Rose7", de ? "Blumen" : "Flowers",
-                            de ? num(chk_field.watered) + " von " + num(chk_field.flowers) + " gegossen"
-                               : num(chk_field.watered) + " of " + num(chk_field.flowers) + " watered",
+                            // the number left is the row's value and the header's: the line says what is done
+                            // (judge b11: "0 of 67 watered" put 67 on the card three times)
+                            chk_field.watered == 0 ? (de ? "noch keine gegossen" : "none watered yet")
+                            : de ? num(chk_field.watered) + " schon gegossen"
+                                 : num(chk_field.watered) + " watered already",
                             num(n)});
             count = n;
         }
