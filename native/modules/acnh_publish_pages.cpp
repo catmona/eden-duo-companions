@@ -1060,7 +1060,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     int64_t mats = 0;
     if (diy_shown >= 0) {
         const auto& r = recipes[diy_shown];
-        std::string card = std::string{Key} + "ui/diy/card/" + std::to_string(r.uid) + "?w=198";
+        std::string card = std::string{Key} + "ui/diy/card/" + std::to_string(r.uid) + "?w=250";
         if (bit(s.recipe_fav, r.uid))
             card += "&fav=1";
         if (bit(s.recipe_made, r.uid))
@@ -1101,24 +1101,73 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             const auto [m, need] = r.materials[j];
             const std::string p = "diy.v5.m" + num(j) + ".";
             o_diy.I(p + "on", mats > 4 ? 2 : 1);
-            o_diy.T(p + "icon", std::string{Key} + "icon/item/" + num(m) + (mats > 4 ? "?s=40" : "?s=48"));
+            o_diy.T(p + "icon", std::string{Key} + "icon/item/" + num(m) + "?s=112");
             o_diy.T(p + "line", ItemTitle(s, m) +
                                     (de ? " · braucht " : " · needs ") + num(need));
             const int64_t hp = have_p.contains(m) ? have_p[m] : 0;
             const int64_t hs = have_s.contains(m) ? have_s[m] : 0;
+            // craft10: the material that holds the recipe back is marked (a red pill, "N more needed"); the
+            // material cards stand in one row up to four, so the name and the need are told apart
+            const int64_t got = hp + (storage ? hs : 0);
+            o_diy.I(p + "k", mats * 2 + (got < need ? 1 : 0));
+            o_diy.T(p + "name", ItemTitle(s, m));
+            o_diy.T(p + "need", (de ? "braucht " : "needs ") + num(need));
+            o_diy.T(p + "short", got < need ? (de ? "noch " + num(need - got) + " nötig"
+                                                  : num(need - got) + " more needed")
+                                            : "");
             o_diy.T(p + "have", storage ? num(hp) + (de ? " in den Taschen · " : " in pockets · ") + num(hs) +
                                               (de ? " im Lager" : " in storage")
                                         : num(hp) + (de ? " in den Taschen" : " in pockets"));
         }
+        // craft10: the facts beside the picture, in place of the old second list: what the player has of the made
+        // item, whether it was made before, can be customized, its size, the favourite star (only the true ones)
+        {
+            std::vector<std::pair<std::string, std::string>> f;
+            const auto mark = [&](const char* k) { return std::string{Key} + "ui/diy/mark?k=" + k + "&s=44"; };
+            const std::string sep = Msg("LayoutMsg/MenuRecipe", "1703", ": ");
+            f.emplace_back(mark("pocket"), Msg("LayoutMsg/MenuRecipe", "1702", "Pockets") + sep +
+                                               num(have_p.contains(r.item) ? have_p[r.item] : 0));
+            f.emplace_back(mark("stor"), Msg("LayoutMsg/MenuRecipe", "1704", "Storage") + sep +
+                                             num(have_s.contains(r.item) ? have_s[r.item] : 0));
+            f.emplace_back(mark("made"), bit(s.recipe_made, r.uid) ? (de ? "Schon gemacht" : "Made before")
+                                                                   : (de ? "Noch nie gemacht" : "Not made yet"));
+            const auto* it = cat->FindItem(r.item);
+            if (it && it->remake >= 0)
+                f.emplace_back(mark("custom"), de ? "Anpassbar" : "Can customize");
+            if (it && it->width2 > 0 && it->height2 > 0) {
+                const auto units = [](int v) { return std::to_string(v / 2) + (v % 2 ? ".5" : ""); };
+                f.emplace_back(std::string{Key} + "ui/diy/sizegrid?s=44&x=" + num(it->width2) + "&z=" +
+                                   num(it->height2),
+                               (de ? "Größe " : "Size ") + units(it->width2) + " × " + units(it->height2));
+            }
+            if (bit(s.recipe_fav, r.uid))
+                f.emplace_back(mark("fav"), de ? "Favorit" : "Favorite");
+            for (int k = 0; k < 6; ++k) {
+                const std::string q = "diy.v5.f" + num(k) + ".";
+                const bool on = k < static_cast<int>(f.size());
+                o_diy.I(q + "on", on);
+                o_diy.T(q + "icon", on ? f[k].first : "");
+                o_diy.T(q + "txt", on ? f[k].second : "");
+            }
+        }
     } else {
         for (const char* k : {"diy.v5.big", "diy.v5.cat", "diy.v5.make", "diy.v5.from"})
             o_diy.T(k, "");
+        for (int k = 0; k < 6; ++k) {
+            o_diy.I("diy.v5.f" + num(k) + ".on", 0);
+            o_diy.T("diy.v5.f" + num(k) + ".icon", "");
+            o_diy.T("diy.v5.f" + num(k) + ".txt", "");
+        }
     }
     for (int j = static_cast<int>(mats); j < 6; ++j) {
         const std::string p = "diy.v5.m" + num(j) + ".";
         o_diy.I(p + "on", 0);
         o_diy.T(p + "icon", "");
         o_diy.T(p + "line", "");
+        o_diy.I(p + "k", 0);
+        o_diy.T(p + "name", "");
+        o_diy.T(p + "need", "");
+        o_diy.T(p + "short", "");
         o_diy.T(p + "have", "");
     }
     o_diy.I("diy.v5.mn", mats);
