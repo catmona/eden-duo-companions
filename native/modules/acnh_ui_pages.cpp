@@ -911,7 +911,11 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         // tips (LLoadTips NpcSp<Who>^w, head and ears uncut) on a round disc s across, instead of the photo's bust
         if (key.Flag("face")) {
             const int d = std::clamp(key.Int("s", 256), 64, 400);
-            const Image f = draw::CropAlpha(art.Tex("LLoadTips", "NpcSp" + who + "^w"));
+            Image f = draw::CropAlpha(art.Tex("LLoadTips", "NpcSp" + who + "^w"));
+            // places12 (judge b03, Thor): the loading tips hold only Otg, Rco and Sza (gametex index); any other NPC
+            // (Gulliver) takes the game's own face icon, Layout_NpcIcon_<who> (icon-models.txt: gul, gulB, ...)
+            if (f.Empty())
+                f = draw::CropAlpha(art.ModelIcon("Layout_NpcIcon_" + std::string{key.Str("who")}));
             if (f.Empty())
                 return false;
             out = Disc(art, d, key.Col("c", C("f6efd8")));
