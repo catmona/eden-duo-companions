@@ -1253,12 +1253,21 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     o_bag.T("pk.v.l.held", de ? "In den Taschen" : "In pockets");
     o_bag.T("pk.v.l.stor", de ? "Im Lager" : "In storage");
     // the bag's state (wave 10, b04: the six-pile storage strip was arbitrary): three facts, each a tile -
-    // the free spaces (or "Pockets full"), the cheapest thing to drop when full, the storage spaces in use
+    // what it all sells for (or "Pockets full"), the cheapest thing to drop when full, the storage spaces in use
     const int free_ = std::max(0, s.pocket_slots - used);
-    o_bag.T("pk.b.l.free", de ? "Freie Plätze" : "Free spaces");
-    o_bag.T("pk.b.free", s.pocket_slots <= 0 ? "-"
-                         : free_ == 0       ? (de ? "Taschen voll" : "Pockets full")
-                                            : std::to_string(free_) + (de ? " von " : " of ") + std::to_string(s.pocket_slots));
+    // collect11c (FIX b05 pockets: the count said twice, with the header's "37 of 40"): the first tile says what the
+    // whole of the pockets sells for, at the same sell rule as the selected item; "Pockets full" leads it when full
+    int64_t worth = 0;
+    for (int i = 0; i < s.pocket_slots && i < 40; ++i) {
+        const live::Item& it = s.pockets[i];
+        const int n = it.Empty() ? 0 : StackCount(cat, it);
+        const auto* ci = n > 0 ? cat.FindItem(it.id) : nullptr;
+        if (ci && ci->price > 0)
+            worth += static_cast<int64_t>(n) * (it.id == s.fruit ? ci->price / 20 : ci->price / 4);
+    }
+    o_bag.T("pk.b.l.free", s.pocket_slots > 0 && free_ == 0 ? (de ? "Taschen voll, alles bringt" : "Pockets full, all of it sells for")
+                                                            : (de ? "Alles zusammen bringt" : "All of it sells for"));
+    o_bag.T("pk.b.free", s.pocket_slots <= 0 ? "-" : Num(worth) + (de ? " Sternis" : " Bells"));
     o_bag.I("pk.b.full", s.pocket_slots > 0 && free_ == 0 ? 1 : 0);
     int64_t low = -1;
     uint16_t low_id = 0xFFFE;
