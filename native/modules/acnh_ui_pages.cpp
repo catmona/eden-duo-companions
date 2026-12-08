@@ -1020,8 +1020,12 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             Image sq = Card(art, 42, 42, C("fffbe9"), 13);
             draw::PasteC(sq, draw::Fit(draw::CropAlpha(map_icon), 31, 31), 21, 21);
             draw::Composite(out, sq, M + 10, M + dy + (fh - 42) / 2);
-        } else if (key.Int("app", 5) >= 0 && BuildAppButton(art, key.Int("app", 5), tile) && !tile.Empty())
-            draw::Composite(out, draw::Resize(tile, 42, 42), M + 10, M + dy + (fh - 42) / 2);
+        } else if (key.Int("app", 5) >= 0 && BuildAppButton(art, key.Int("app", 5), tile) && !tile.Empty()) {
+            // ts=<px> (home10, judge b01: Pages' icon pressed against its "P"): a smaller tile, so the word keeps
+            // 10 px from it in the same room
+            const int ts = std::clamp(key.Int("ts", 42), 24, 42);
+            draw::Composite(out, draw::Resize(tile, ts, ts), M + 10, M + dy + (fh - ts) / 2);
+        }
         if (key.Int("chev", 1)) {
             const Rgba ink = C("fffbe9");
             // the mock's chevron box: 14 x 26 at x + w - 24 (its own room, 10 px in from the face's right edge);

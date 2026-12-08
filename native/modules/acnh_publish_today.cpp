@@ -239,6 +239,24 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         o_today.T("miles.txt", Num(s.miles));
         o_today.I("miles.txt.w", widths.Measure(Num(s.miles)));
     }
+    {   // home10 (judge b01: the ticket over "Nook Miles+", the plate over the "1" of 12,650): Home's header in
+        // 388 px (x 818..1206). The plate hugs its words, 12 a side, in 12 px steps (nmp.hd.k: 168 + 12 k); the
+        // ticket stands 8 px left of the balance and 14 px clear of the plate. nmp.hd.b 0: title and balance at
+        // 34 (ticket 32); 1: the balance a size down to 26 (ticket 26); 2: the title at 26 too.
+        const int mt = widths.Measure(Msg("LayoutMsg/MenuPointTopBar", "0001", "Nook Miles+"));
+        const int mb = s.miles >= 0 ? widths.Measure(Num(s.miles)) : 0;
+        const auto tier = [](double plate) { return std::clamp(static_cast<int>(std::ceil((plate - 168) / 12)), 0, 19); };
+        const auto room = [&](int k, int ticket, double scale) {
+            return mb == 0 || 168 + 12 * k + 14 + ticket + 8 + mb * scale / 10 <= 388;
+        };
+        int k = tier(mt * 5 / 10.0 + 24), b = 0;
+        if (!room(k, 32, 5))
+            b = room(k, 26, 4) ? 1 : 2;
+        if (b == 2)
+            k = tier(mt * 4 / 10.0 + 24);
+        o_today.I("nmp.hd.k", k);
+        o_today.I("nmp.hd.b", b);
+    }
     // Nook Miles+ (EventFlagsLifeSupportDailyParam row of each entry)
     const Bcsv* nmp = cat->Table("EventFlagsLifeSupportDailyParam");
     int n = 0, nmp_done = 0;

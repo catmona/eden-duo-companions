@@ -97,6 +97,7 @@ void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapsho
         x = a->second.first, z = a->second.second;
     }
     const auto at = PinOnMap(x, z, kPinPlayer);
+    pin_x = static_cast<float>(at[0]), pin_z = static_cast<float>(at[1]);
     host.publish_f64(host.userdata, "player.x", at[0]);
     host.publish_f64(host.userdata, "player.z", at[1]);
 }
@@ -139,7 +140,9 @@ int SpecialKind(std::string_view label) { // 1 roams, -1 stays, 0 watch it
 }
 /// Badges that would cover each other stand side by side: each moves sideways just far enough, its
 /// head `gap` from the next (world units). Who stands left is kept until one has clearly walked past
-/// the other, and a change of place glides, so nobody flips back and forth.
+/// the other, and a change of place glides, so nobody flips back and forth. They also stand clear of
+/// r.fixed (home10, judge b02: pins piled on the faces at home and one face half under the player's pin):
+/// a pin closer than r.fixed_gap to a fixed spot steps sideways off it, to the side it already leans.
 template <class B>
 void SideBySide(Publisher::NpcRow& r, std::vector<B>& b, float gap, uint64_t now) {
     std::vector<B*> p;
@@ -160,7 +163,7 @@ void SideBySide(Publisher::NpcRow& r, std::vector<B>& b, float gap, uint64_t now
     std::vector<float> at;
     for (const B* x : p)
         at.push_back(x->x);
-    for (int pass = 0; pass < 60; ++pass)
+    for (int pass = 0; pass < 60; ++pass) {
         for (size_t i = 0; i < p.size(); ++i)
             for (size_t j = i + 1; j < p.size(); ++j) {
                 const float dz = p[i]->z - p[j]->z;
@@ -170,6 +173,16 @@ void SideBySide(Publisher::NpcRow& r, std::vector<B>& b, float gap, uint64_t now
                 if (lack > 0)
                     at[i] -= lack / 2, at[j] += lack / 2;
             }
+        for (size_t i = 0; i < p.size(); ++i)
+            for (const auto& [fx, fz] : r.fixed) {
+                const float dz = p[i]->z - fz, g = r.fixed_gap;
+                if (std::isnan(fx) || std::abs(dz) >= g)
+                    continue;
+                const float need = std::sqrt(g * g - dz * dz), d = at[i] - fx;
+                if (std::abs(d) < need)
+                    at[i] = fx + (d >= 0 ? need : -need);
+            }
+    }
     const float k = now - r.ms > 500 ? 1.f : 1.f - std::exp(-static_cast<float>(now - r.ms) / 90.f);
     r.ms = now;
     r.order.clear();
@@ -367,6 +380,19 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
         b.resize(VillagerSlots);
     // every badge at least 84 px from the next centre to centre (118 with the large badges), so no pin
     // hides behind another (judge-map round 3, pin.png)
+    // home10 (judge b02): the pins also stand clear of the small faces at home (their face sits `in` px right of
+    // the tip: 20, 28 on the large badges) and of the player's pin, the face's half width + the pin head's + 8 apart
+    {
+        const bool big = ppw >= 1.5 * kZoomPpu;
+        const float in = static_cast<float>((big ? 28 : 20) / ppw);
+        npc_row.fixed.clear();
+        for (const Badge& x : b)
+            if (x.cat == 2)
+                npc_row.fixed.emplace_back(x.x + in, x.z);
+        if (!std::isnan(pin_x))
+            npc_row.fixed.emplace_back(pin_x, pin_z);
+        npc_row.fixed_gap = static_cast<float>((big ? 70 : 56) / ppw);
+    }
     SideBySide(npc_row, b, static_cast<float>((ppw >= 1.5 * kZoomPpu ? 118 : 84) / ppw), live::NowMs());
     std::string sig;
     for (size_t i = 0; i < b.size(); ++i)
@@ -1014,13 +1040,17 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
         for (int i = 0; i < slots; ++i)
             cnt += !s.pockets[i].Empty() && s.pockets[i].id == id;
         const std::string p = "fw.pk." + std::to_string(pk) + ".";
-        o.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(id) + "?s=64&trim=1");
+        // home10 (judge b02: three unnamed icons over an empty band): a named row per item, 40 px picture,
+        // the count after the name ("Sea bass x2"); patch_v5home10 lays 1-3 in one column, 4-6 in two
+        o.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(id) + "?s=40&trim=1");
         o.T(p + "n", cnt > 1 ? "x" + std::to_string(cnt) : "");
+        o.T(p + "name", name(id) + (cnt > 1 ? " x" + std::to_string(cnt) : ""));
         ++pk;
     }
     for (int j = pk; j < 6; ++j) {
         o.T("fw.pk." + std::to_string(j) + ".icon", "");
         o.T("fw.pk." + std::to_string(j) + ".n", "");
+        o.T("fw.pk." + std::to_string(j) + ".name", "");
     }
     o.I("fw.pk.n", mus_known ? pk : -1);
 }
