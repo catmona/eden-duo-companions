@@ -11,7 +11,7 @@ A fork of the Eden Duo companion packages. The ACNH companion draws the AYN Thor
 - ~/personal/eden-duo-build/acnh-v3/ - the private workspace: plans, mocks, the manifest pipeline (h/), the renderer (lab/), device runs (thor/)
 
 ## Traps (places the code misleads)
-- `main` has no v5 companion code (no native/lab/, no native/modules/acnh_page_priority.h): there the check fails 6 stages and the render stops with a message. Both pass from a worktree of `claude/acnh-v5-build-231a9e` (70ace64: CHECK_ALL PASS, 92 rows drawn). Dated 2026-12-08.
+- The main checkout is not the place to build or pack from (the pipeline's rule, check_all.py:19), but only the overnight run enforces it: the check and the render do run there. Do the work in a git worktree. Dated 2026-12-08.
 - check_all.py refuses to run without ACNH_REPO, and an overnight run refuses the main checkout: build and check from a git worktree. Dated 2026-12-08.
 - A device round costs minutes of the Thor: it starts only after the check passes. Dated 2026-12-08.
 
