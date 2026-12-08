@@ -151,6 +151,14 @@ public:
         // the version page: index of the running build in the flavour table (have.<i>), the font
         // state (labels in the game font only once it is decoded), the waiting line (every 4 s)
         Publish("acnh.ver.idx", ver_idx);
+        // home13 (r4: "needs 3.0.3 / you have 3.0.3"): the build id the companion checks and the one running, so the
+        // version page can show the two values that differ when the display version matches but the build does not
+        if (host.publish_text) {
+            if (ver_run.empty())
+                ver_run = BuildHex(h).substr(0, BuildId303.size());
+            host.publish_text(host.userdata, "acnh.ver.run", ver_run.c_str());
+            host.publish_text(host.userdata, "acnh.ver.need", BuildId303.data());
+        }
         Publish("acnh.font", font_ok.load() ? 1 : 0);
         { // the start screen comes up in one piece: once its font and all its pictures are there
             const uint64_t now = acnh::live::NowMs();
@@ -541,6 +549,7 @@ private:
     acnh::Services services;
     acnh::Live* live = nullptr;
     bool build_ok = false;
+    std::string ver_run;              ///< the running build id, 32 hex (acnh.ver.run, home13)
     int ver_idx = -1;                 ///< the running build in acnh_flavor's table, -1 = unknown
     std::atomic<bool> font_ok{false}; ///< decode_font answered (labels may use the game font)
 #if EDEN_ACNH_DIAGNOSTICS
