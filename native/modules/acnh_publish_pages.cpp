@@ -1271,10 +1271,11 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
             if (!c.Empty() && c.id == it.id)
                 stor += StackCount(cat, c);
         o_bag.T("pk.v.held", Num(held));
-        o_bag.T("pk.v.stor", chest ? Num(stor) : "-");
+        o_bag.T("pk.v.stor", chest ? Num(stor) : ""); // pages13: an unread chest shows nothing (A85)
     }
     o_bag.T("pk.v.l.sell", de ? "Verkaufspreis" : "Sells for");   // the game's own sell words, not "Nook's buys" (b04)
-    o_bag.T("pk.v.l.held", de ? "In den Taschen" : "In pockets");
+    // pages13 (r4 pockets: "pockets" said three times, title, "In pockets", "Your pockets sell for")
+    o_bag.T("pk.v.l.held", de ? "Dabei" : "With you");
     o_bag.T("pk.v.l.stor", de ? "Im Lager" : "In storage");
     // the bag's state (wave 10, b04: the six-pile storage strip was arbitrary): three facts, each a tile.
     // shops11c (b04): the header says "37 of 40" already, so the first tile is what the pockets sell for at Nook's
@@ -1301,14 +1302,17 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
             low_n = n;
         }
     }
-    o_bag.T("pk.b.l.free", full ? (de ? "Taschen voll · Wert" : "Pockets full · they sell for")
-                                : (de ? "Alles verkauft bringt" : "Your pockets sell for"));
-    o_bag.T("pk.b.free", s.pocket_slots <= 0 ? "-" : total > 0 ? Num(total) + (de ? " Sternis" : " Bells")
+    o_bag.T("pk.b.l.free", full ? (de ? "Voll · alles bringt" : "Full · all of it sells for")
+                                : (de ? "Alles verkauft bringt" : "All of it sells for"));
+    o_bag.T("pk.b.free", s.pocket_slots <= 0 ? "" : total > 0 ? Num(total) + (de ? " Sternis" : " Bells")
                                                              : (de ? "Nichts zu verkaufen" : "Nothing to sell"));
     o_bag.I("pk.b.full", full ? 1 : 0);
     o_bag.T("pk.b.l.drop", de ? "Am billigsten" : "Cheapest to drop");
     o_bag.I("pk.b.drop.on", low > 0 ? 1 : 0);
-    o_bag.T("pk.b.drop", low > 0 ? ItemTitle(s, low_id, 0, low_n > 1) : (de ? "Nichts zu verkaufen" : "Nothing to sell"));
+    // pages13 (r4 page-empty: "Nothing to sell" twice): with nothing worth Bells, the tile says the free spaces
+    o_bag.T("pk.b.drop", low > 0 ? ItemTitle(s, low_id, 0, low_n > 1)
+                     : s.pocket_slots <= 0 ? ""
+                                           : Num(free_) + (de ? (free_ == 1 ? " Platz frei" : " PlÃ¤tze frei") : free_ == 1 ? " space free" : " spaces free"));
     o_bag.T("pk.b.drop.v", low <= 0     ? ""
                            : low_n > 1  ? Num(low) + (de ? " Sternis für alle " : " Bells for all ") + Num(low_n)
                                         : Num(low) + (de ? " Sternis" : " Bells"));
