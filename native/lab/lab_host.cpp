@@ -272,13 +272,22 @@ int main(int argc, char** argv) {
             int n = 0;
             for (const auto& [k, v] : g_host.out) {
                 const auto* s = std::get_if<std::string>(&v);
-                if (!s || !s->starts_with("module:acnh/map/") || *s == "module:acnh/map/none" ||
+                // only the island-bound pictures (map/island, map/ressel, map/facsel); the icons go through art2.exe
+                if (!s || !(s->starts_with("module:acnh/map/island/") || s->starts_with("module:acnh/map/ressel") ||
+                            s->starts_with("module:acnh/map/facsel")) ||
                     index.find(*s + '\t') != std::string::npos)
                     continue;
+                // one file per key for the whole run (the scenarios share one island): named by the key's hash
+                const std::string fn =
+                    "pic-" + std::to_string(std::hash<std::string>{}(*s) & 0xffffffffffull) + ".bin";
+                if (std::filesystem::exists(out_dir + "/" + fn)) {
+                    index += *s + '\t' + fn + '\n';
+                    continue;
+                }
                 acnh::Image img;
                 if (!acnh::MapLoadImage(romfs, std::string_view{*s}.substr(12), img) || img.w <= 0 || img.h <= 0)
                     continue;
-                const std::string fn = scn.id + ".pic" + std::to_string(n++) + ".bin";
+                ++n;
                 std::ofstream b(out_dir + "/" + fn, std::ios::binary);
                 const int32_t wh[2] = {img.w, img.h};
                 b.write(reinterpret_cast<const char*>(wh), sizeof wh);
