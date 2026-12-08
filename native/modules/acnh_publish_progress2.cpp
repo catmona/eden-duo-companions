@@ -268,8 +268,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             stored += it.Empty() ? 0 : 1;
         title("Your house", "Tom Nook's loans and your storage");
         look(std::string{Key} + "map/icon/playerhouse?s=190", std::string{Key} + "icon/npc/rco?s=34",
-             lv >= 1 ? "Upgrade " + Num(lv - 1) + " of " + Num(house::Top - 1) + "  \xC2\xB7  by Tom Nook"
-                     : std::string{"Built by Tom Nook"},
+             "Built by Tom Nook",
              lv >= 1 ? house::Stage(lv) : "Rooms not read");
         if (loan > 0)
             band(3, bell34, Num(loan) + " Bells left on the loan, paid at the ATM");
@@ -281,17 +280,16 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             band(0, "", "");
         facts({{"Loans paid", bell34, paid >= 0 ? Num(paid) : ""},
                {"Storage", ui + "icon/box?s=34", cap > 0 ? Num(cap) : ""},
-               {"In the bank", bell34, s.bank >= 0 ? Num(s.bank) : ""}});
+               {"Upgrades", ui + "icon/plyhs?s=34", lv >= 1 ? of(lv - 1, house::Top - 1) : ""}}); // the bank is in the rows
         std::vector<Row> rs;
         if (cap > 0)
             rs.push_back({ui + "icon/box?s=64", "Items stored", of(stored, cap), permille(stored, cap)});
         if (lv >= 1 && !top) {
             const int64_t next = house::Loan(lv);
-            rs.push_back({ui + "icon/plyhs?s=64", "Next: " + std::string{house::Next(lv)},
-                          "Storage " + Num(house::Storage(lv + 1))});
-            rs.push_back({ui + "icon/bellc?s=64", "Its loan from Tom Nook", Num(next) + " Bells"});
-            if (s.bank >= 0) // what the savings would pay of it: the bar fills as the bank grows
-                rs.push_back({ui + "icon/bellr?s=64", "Your savings toward it", of(std::min(s.bank, next), next),
+            rs.push_back({ui + "icon/plyhs?s=64", "Next: " + std::string{house::Next(lv)}, Num(next) + " Bells"});
+            rs.push_back({ui + "icon/box?s=64", "Storage after it", Num(house::Storage(lv + 1)) + " items"});
+            if (s.bank >= 0) // what the bank would pay of its loan: the bar fills as the savings grow
+                rs.push_back({ui + "icon/bellr?s=64", "Your bank toward its loan", of(std::min(s.bank, next), next),
                               permille(std::min(s.bank, next), next)});
         } else if (top && cap > 0) {
             const int done = house::ExpansionsDone(cap);

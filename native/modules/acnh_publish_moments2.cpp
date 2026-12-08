@@ -573,16 +573,16 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         // section 2: what the next room brings, two by two (the rest of the page)
         std::vector<Row> rs;
         if (cap > 0)
-            rs.push_back({ui + "icon/box?s=44", "Storage", "", Num(stored) + " of " + Num(cap), "items stored at home", ""});
+            rs.push_back({ui + "icon/box?s=52", "Items stored at home", "", Num(stored) + " of " + Num(cap), "", ""});
         if (lv >= 1 && !top) {
-            rs.push_back({ui + "icon/plyhs?s=44", "Next room", "", house::Next(lv), "Tom Nook builds it next", ""});
-            rs.push_back({ui + "icon/bellc?s=44", "Its loan", "", Num(house::Loan(lv)), "Bells, no interest", ""});
-            rs.push_back({ui + "icon/box?s=44", "Storage after it", "", Num(house::Storage(lv + 1)), "items", ""});
+            rs.push_back({ui + "icon/plyhs?s=52", "Tom Nook builds next", "", house::Next(lv), "", ""});
+            rs.push_back({ui + "icon/bellc?s=52", "Its loan, no interest", "", Num(house::Loan(lv)) + " Bells", "", ""});
+            rs.push_back({ui + "icon/box?s=52", "Storage after it", "", Num(house::Storage(lv + 1)) + " items", "", ""});
         } else if (top && cap > 0) {
             const int done = house::ExpansionsDone(cap);
-            rs.push_back({ui + "icon/box?s=44", "Storage upgrades", "", Num(done) + " of 6", "after the basement", ""});
+            rs.push_back({ui + "icon/box?s=52", "Storage upgrades", "", Num(done) + " of 6", "", ""});
             if (done < 6)
-                rs.push_back({ui + "icon/box?s=44", "Next storage", "", Num(house::Expansions[done]), "items", ""});
+                rs.push_back({ui + "icon/box?s=52", "Next storage", "", Num(house::Expansions[done]) + " items", "", ""});
         }
         pill("p2", rs.empty() ? "" : top ? "Your storage" : "The next room", "");
         list(2, rs, "");
