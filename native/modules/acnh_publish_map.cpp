@@ -1040,13 +1040,17 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
         for (int i = 0; i < slots; ++i)
             cnt += !s.pockets[i].Empty() && s.pockets[i].id == id;
         const std::string p = "fw.pk." + std::to_string(pk) + ".";
-        o.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(id) + "?s=64&trim=1");
+        // home10 (judge b02: three unnamed icons over an empty band): a named row per item, 40 px picture,
+        // the count after the name ("Sea bass x2"); patch_v5home10 lays 1-3 in one column, 4-6 in two
+        o.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(id) + "?s=40&trim=1");
         o.T(p + "n", cnt > 1 ? "x" + std::to_string(cnt) : "");
+        o.T(p + "name", name(id) + (cnt > 1 ? " x" + std::to_string(cnt) : ""));
         ++pk;
     }
     for (int j = pk; j < 6; ++j) {
         o.T("fw.pk." + std::to_string(j) + ".icon", "");
         o.T("fw.pk." + std::to_string(j) + ".n", "");
+        o.T("fw.pk." + std::to_string(j) + ".name", "");
     }
     o.I("fw.pk.n", mus_known ? pk : -1);
 }
