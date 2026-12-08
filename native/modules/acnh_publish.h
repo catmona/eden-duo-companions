@@ -365,6 +365,8 @@ private:
     std::string press_run;     ///< a page change waiting for the dip ("" = none)
     int64_t press_arg = 0;
     int press_go = 0, press_v = 0; ///< a pr_f flag tap: group + 1 and value, published once
+    int64_t ui_back = 0; ///< motion12e: the ui_nav of a return to Home that left a Pages page (ui.back): the
+                         ///< chooser reopens under its shrink, so the page lands on a tile you can see
     uint64_t clock_press_ms = 0; ///< v5 Home: the Clock's press dip runs, then the Calendar opens (0 = none)
     int64_t chk_day = 0;
     // checklist slice 4: when an auto item (Nook Miles+ task, turnip slot) turned done, in the

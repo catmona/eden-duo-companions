@@ -1083,6 +1083,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     status.I("ui.page", warm ? 0 : page);
     status.I("ui.prewarm", warm ? 1 : 0);
     status.I("ui.nav", ui_nav);
+    status.I("ui.back", ui_back);
     // the page a return to Home left, held only long enough for the page bind to pick its shrink: a later
     // ui.pg change (a talk ending) must not shrink it again
     status.I("ui.from", live::NowMs() - ui_from_ms < motion::UiFromMs ? ui_from : 0);
@@ -1240,7 +1241,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         // PicsMaxMs at most, then fade in together; when it lifted on its own they are in, open at once
         if (want != pics_at) {
             pics_at = want;
-            pics_in = want != 3 && want != 4;
+            pics_in = want != 2 && want != 3 && want != 4; // 2: Pockets (motion12e, pg.cover.pockets)
         }
         if (!pics_in && page_seen == want)
             pics_in = !cover_capped || (!busy && live::NowMs() - act >= motion::CoverQuietMs) ||
@@ -1751,6 +1752,7 @@ bool Publisher::Action(const char* action, int64_t a) {
         ui_from = v != 5 || v == page ? 0 : (page == 3 || page == 4) ? page : page == 2 ? (coll_open ? coll_tab : 2) : 0;
         ui_from_ms = live::NowMs();
         ++ui_nav;
+        ui_back = ui_from ? ui_nav : 0; // every such return, one rule (manifest v5.pg)
         cal_view.open = cal_view.closed = cal_view.sheet = false;
         coll_open = 0;
         coll_home = false;
