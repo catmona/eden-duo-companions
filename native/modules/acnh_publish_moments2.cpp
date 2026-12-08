@@ -111,11 +111,13 @@ int Publisher::Moment2Of(const live::LiveSnapshot& s) const {
     // the game's own menus (probe1 2026-12-07, signals-RESEARCH.md): storage at home is the player in cMenuWait with
     // the camera still on the room (the pockets move it to cItemMenu, the phone to cSmaphoMenu); customizing at the
     // workbench is cFtrWorkbenchThinking with the camera in cItemMenu; cooking is the player's cCooking (a guess:
-    // seen only in the state table)
+    // seen only in the state table). The room only: outdoors the tool ring and the reactions ring are ALSO the player in
+    // cMenuWait with the camera on cNormalField (acnh_bag_live.cpp:835-838, LIVE round 7), so cNormalField was the tool
+    // ring opening the Storage screen (owner A93, Dec 8); storage was only ever tested at home (cNormalRoom)
     if (s.player_ok && s.camera_ok && !s.phone_open) {
         const std::string& p = s.player.name;
         const std::string& c = s.camera.name;
-        if (p == "cMenuWait" && (c == "cNormalRoom" || c == "cNormalField"))
+        if (p == "cMenuWait" && c == "cNormalRoom")
             return 1;
         if (p == "cCooking")
             return 2;
