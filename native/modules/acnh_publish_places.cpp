@@ -208,8 +208,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
                                  : "Harv's stalls are closed";
         else
             place_bar_lab = "Harv's island";
-        if (const std::string h = NpcLabel("Harv"); !h.empty())
-            place_bar_ic = Face(h);
+        place_bar_ic = std::string{Key} + "ui/icon/island?s=48"; // Harv's face is not in the game's face table (device)
         // Redd's stock at Harv's is not read: the card gives his fixed art price (v5 visitors)
         tb = "Redd's art";
         {
