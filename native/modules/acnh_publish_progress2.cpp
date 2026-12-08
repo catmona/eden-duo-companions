@@ -475,7 +475,9 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         // shops14a (r5 hotel: "Rooms to design 1" unclear with no balance): the value says what it counts
         if (have < 0 && tickets_price > 0) {
             const int64_t r = (tickets_price + 199) / 200;
-            fs.push_back({"Earned by", ui + "icon/hotel?s=34", Num(r) + (r == 1 ? " room design" : " room designs")});
+            // shops14f (PC lab: "1 room design" and then "Earned by designing" wrapped over their value): a short
+            // label and a short value, each on one line
+            fs.push_back({"Earned by", ui + "icon/hotel?s=34", Num(r) + (r == 1 ? " design" : " designs")});
         }
         static const char* const kOther[] = {"FtrHotelMug", "FtrHotelClockW", "FtrHotelTowelrackWall"};
         // shops14a (r5 M8: the stats row's right third blank): the four souvenirs' sum, ItemParam.Price / 100 each
