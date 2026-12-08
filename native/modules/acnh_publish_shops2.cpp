@@ -573,13 +573,22 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         // may be modded); without the boat's stock there is no price
         look_icon = std::string{Key} + "icon/npc/fox?s=190&trim=1";
         name = "Paintings and statues";
-        // real or fake from the game's item table: a forgery is the item labelled "<real label>Fake"
+        // real or fake from the game's item table: a forgery is the item labelled "<real label>Fake"; a work of art is
+        // an item of a kind (ItemParam.ItemKind) that has forgeries, so the works that are always real count too
         std::unordered_map<std::string, const Catalog::Item*> by_label;
+        std::vector<uint32_t> art_kinds;
         if (s.stock_ok) {
             stock_grid(s.stock_redd.data(), s.stock_redd.size());
             for (const auto& ci : cat->Items())
                 if (!ci.label.empty())
                     by_label.emplace(ci.label, &ci);
+            for (const auto& [l, ci] : by_label) {
+                if (l.size() <= 4 || l.compare(l.size() - 4, 4, "Fake") != 0)
+                    continue;
+                const auto f = by_label.find(l.substr(0, l.size() - 4));
+                if (f != by_label.end() && std::find(art_kinds.begin(), art_kinds.end(), f->second->kind) == art_kinds.end())
+                    art_kinds.push_back(f->second->kind);
+            }
         }
         int real = 0, fake = 0;
         int64_t lo = 0, hi = 0;
@@ -595,7 +604,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                     continue;
                 twin = f->second;
                 g.tag = "fake", ++fake;
-            } else if (by_label.count(l + "Fake")) {
+            } else if (std::find(art_kinds.begin(), art_kinds.end(), ci->kind) != art_kinds.end()) {
                 twin = ci;
                 g.tag = "real", ++real;
             } else {
