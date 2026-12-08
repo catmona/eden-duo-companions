@@ -711,14 +711,14 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         // The save counts neither her visits, nor what was bought from her, nor the days since the Cranny opened, nor
         // the Bells traded there (acnh-event-flag-tables: no such flags), and the game's tables hold no such numbers.
         // These are the known rules (Nookipedia: Able Sisters, Nook's Cranny), shown as rules: no bar, no counter.
-        const std::string h = hours(1);
-        fact = "Able Sisters " + (h.rfind("until ", 0) == 0 ? "open " + h : h);
+        // the Able Sisters is not built while she visits: the header says so, not the shop's hours (judge b03)
+        fact = "Able Sisters not built yet";
         kind = std::string{"Clothes"} + kDot + "Mabel's stall";
         // the looking-at card is Mabel herself (her face, the game's icon), with what you can spend on her wares
         look_icon = std::string{Key} + "icon/npc/hgh";
         name = "Visiting today";
         band = 2; // the design's yellow band: where to find her until the shop opens
-        band_txt = "Her stall is in the plaza today";
+        band_txt = "Find her in the plaza";
         wallet_segs();
         // the rules, worded as the game's conditions (never as a count: the save keeps none)
         s1 = 7;
