@@ -232,6 +232,10 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             key += "/" + c.text;
         for (size_t k = 0; k < 10; ++k) // the save's memory facts (save11a)
             key += "/" + std::to_string(xs.friendship[k]) + "," + std::to_string(xs.talked[k]) + "," + std::to_string(xs.moving[k]);
+        key += at_home ? "/h" : "/t"; // the talked-today row is the house's only
+        if (s.pockets_ok) // the gift ideas follow the pockets
+            for (const auto& it : s.pockets)
+                key += "," + std::to_string(it.id);
         if (owl) { // a donation made during the talk counts up, one every 120 ms
             const uint64_t now = live::NowMs();
             if (!up || wing_rise != talk.rises || wing_known != mus_known) { // the first read is no donation
@@ -446,8 +450,9 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                                                       "Niedlich", "Aktiv",             "Elegant"};
                 if (moving == 1)
                     text_row(5, L("Packed up to move away", "Packt für den Umzug"));
+                // talked to today: news only at home (a talk in progress has always talked), so a talk drops it
                 const std::string fr = friendship >= 0 ? L("Friendship ", "Freundschaft ") + std::to_string(friendship) : "",
-                                  tt = talked < 0 ? "" : talked ? L("Talked today", "Heute gesprochen")
+                                  tt = talked < 0 || !at_home ? "" : talked ? L("Talked today", "Heute gesprochen")
                                                                 : L("Not talked to today", "Heute nicht gesprochen");
                 if (!fr.empty() && !tt.empty()) { // two lines, like the birthday: the value, then today's talk
                     R r;
@@ -456,20 +461,30 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     r.a = fr;
                     r.cap = tt;
                     rows.push_back(std::move(r));
-                } else {
+                } else if (!fr.empty() || !tt.empty()) {
                     text_row(6, fr.empty() ? tt : fr);
                 }
-                std::string hb = v && v->hobby >= 1 && v->hobby <= 6 ? L(HobbyEn[v->hobby - 1], HobbyDe[v->hobby - 1]) : "";
+                // labelled, so a bare "Play" or "Simple" says what it is (c05/c07: hobby and style unnamed)
+                std::string hb = v && v->hobby >= 1 && v->hobby <= 6 ? L("Hobby: ", "Hobby: ") + L(HobbyEn[v->hobby - 1], HobbyDe[v->hobby - 1]) : "";
                 if (v) {
                     std::string st;
                     for (const int x : {int{v->style1}, v->style2 == v->style1 ? 0 : int{v->style2}})
                         if (x >= 1 && x <= 6)
                             st += (st.empty() ? "" : ", ") + L(StyleEn[x - 1], StyleDe[x - 1]);
+                    if (!st.empty())
+                        st = L("Style: ", "Stil: ") + st;
                     if (fr.empty() && moving != 1) { // no save facts: hobby and style keep a row each
                         text_row(11 + v->hobby, hb);
                         text_row(9, st);
-                    } else { // one row for both, so the save's facts fit the card's four
-                        text_row(hb.empty() ? 9 : 11 + v->hobby, hb + (hb.empty() || st.empty() ? "" : " · ") + st);
+                    } else if (!hb.empty() && !st.empty()) { // one row, two lines, so the save's facts fit the card's four
+                        R r;
+                        r.icon = 11 + v->hobby;
+                        r.type = 3;
+                        r.a = hb;
+                        r.cap = st;
+                        rows.push_back(std::move(r));
+                    } else {
+                        text_row(hb.empty() ? 9 : 11 + v->hobby, hb + st);
                     }
                 }
                 if (has_day)
@@ -481,7 +496,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             else if (kick.size() > 1 && kick[0] == '\xC3' && static_cast<uint8_t>(kick[1]) >= 0xA0 &&
                      static_cast<uint8_t>(kick[1]) != 0xB7 && static_cast<uint8_t>(kick[1]) <= 0xBE)
                 kick[1] = static_cast<char>(kick[1] - 0x20);
-            if (at_home && tk_res && rows.size() < 4) { // gift ideas: pockets' clothes in one of the owner's two styles
+            if (tk_res && rows.size() < 4) { // gift ideas (at home or in a talk, where gifts are given): pockets' clothes in one of the owner's two styles
                 Catalog* cat = services.catalog;
                 const auto* v = cat ? cat->FindVillager(who) : nullptr;
                 std::vector<std::string> gifts;
@@ -728,7 +743,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     const bool chat = tk_mode == 2;
     t.T("tk.sub", island.empty() ? std::string{}
                   : chat         ? (de ? "Jemand auf " : "Someone on ") + island
-                  : tk_house     ? (de ? "Zu Hause auf " : "At home on ") + island
+                  : tk_house     ? (de ? "Wohnt auf " : "A resident of ") + island // the pill says "At home" (c05)
                   : tk_staff     ? (de ? "Arbeitet auf " : "Works on ") + island
                   : resident     ? (de ? "Wohnt auf " : "A resident of ") + island
                                  : (de ? "Zu Besuch auf " : "Visiting ") + island);

@@ -70,7 +70,7 @@ int MomentOfTalk(const std::string& who) {
 }
 
 const char* const kTitles[] = {"", "Storage", "Cooking", "Customize", "", "Airport", "Resident Services",
-                               "K.K. Slider", "Gulliver"};
+                               "K.K. Slider", "Visitor"};
 
 constexpr const char* kGreen = "2f7a5e";
 
@@ -782,14 +782,16 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const int parts = part ? std::min(slots, in_pockets(part)) : 0;
         const int have = found >= 0 ? found : parts;
         // the whole flat face on a disc (the photo cut him at the right and bottom), as Tom Nook's desk
-        look("", ui + "npcphoto?who=gul&face=1&s=256", "", "Visitor  \xC2\xB7  a seagull sailor", "Gulliver");
+        // c06: his name once, on the card; the title plate says what he is
+        look("", ui + "npcphoto?who=gul&face=1&s=256", "", "A seagull sailor", "Gulliver");
         const std::string all = need ? "all " + std::to_string(need) : std::string{"all his"};
         band(1, part ? icon(part, 40) : "",
              (need && have >= need) || (!need && found < 0 && parts >= 5)
                  ? "You have " + all + " communicator parts: give them to him"
                  : "Dig up his communicator parts for him");
         // b09: the part's 20 Bells said nothing; where the parts are buried does
-        facts({{"Where they are", "", part ? std::string{"in the cracks in the sand"} : ""}});
+        // c06: not "the cracks" (those are the fossils'): his parts lie buried along the beach
+        facts({{"Where they are", "", part ? std::string{"buried in the sand on your beach"} : ""}});
         pill("p1", "Before he leaves", "");
         std::string left;
         if (s.clock_ok) {
@@ -803,12 +805,16 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         // disc to draw leaves section 2 out (no empty band). Nothing read from the save: the pockets' 5 as before
         const std::string of = need ? " of " + std::to_string(need) : "";
         const int discs = need ? need : found >= 0 ? found : 5; // neither read: the pockets as before (v5 visitors)
-        const bool sec2 = part && discs > 0;
+        // c06: none found yet (the count read, the total not) is said in a line, not left as an empty band
+        const bool sec2 = part && (discs > 0 || found == 0);
         pill("p2", sec2 ? "Communicator parts" : "",
-             !sec2        ? ""
-             : found >= 0 ? std::to_string(found) + of + " found"
-                          : std::to_string(parts) + of + " in your pockets");
-        list(3, {}, "");
+             !sec2 || discs == 0 ? ""
+             : found >= 0        ? std::to_string(found) + of + " found"
+                                 : std::to_string(parts) + of + " in your pockets");
+        list(3, {},
+             sec2 && discs == 0
+                 ? "None found yet" + (parts > 0 ? ", " + Plural(parts, "part", "parts") + " in your pockets" : std::string{})
+                 : "");
         for (int k = 0; sec2 && k < discs; ++k)
             slot_row.push_back({icon(part, 64), "", k < have});
         break;
