@@ -17,7 +17,6 @@
 #include "acnh_tex.h"
 #include "acnh_ui_art.h"
 #include "acnh_ui_prims.h"
-#include "acnh_ui_theme.h"
 
 namespace acnh::ribbon {
 namespace {
@@ -441,9 +440,6 @@ void PublishRibbon(const std::string& island, int name_w10,
     const int face = island.empty() ? 400 : FaceWidth(name_w10);
     text("rib.src", Key(face, hex));
     integer("rib.w", face + 88);
-    // home14b (r5 M5): the dark and black looks (theme Active 1 / 2) dim the ribbon to an olive the brown name
-    // reads on at about 2:1, so the name goes in cream there
-    const int look = theme::Active();
-    integer("rib.ink", (c.a && cream) || look == 1 || look == 2 ? 1 : 0);
+    integer("rib.ink", c.a && cream ? 1 : 0);
 }
 } // namespace acnh
