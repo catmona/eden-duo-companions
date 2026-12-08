@@ -970,7 +970,7 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
 
 // map-fishing (map-BRIEF, mocks/p3/map-fishing.png): Wanted now = every fish out at this hour and month in the
 // island's hemisphere (FishAppear*Param through CritterHours) that is not donated yet, Nook's price (ItemParam.Price
-// / 4) highest first; squid and sea butterfly (sea creatures) and the mitten crab (a fish) count as fish. fw.n is the
+// / 4) highest first; rod catches only (the mitten crab is a fish; squid and sea butterfly are dived, map-dive). fw.n is the
 // whole count; at night (7 PM - 6 AM) 5 rows show and fw.more names the rest, by day up to 8. Pockets not donated:
 // mus_give (UpdateMuseum). Values are kept every tick; fw.ok 0 while the clock, hemisphere or museum is not read.
 void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
@@ -1008,15 +1008,11 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     std::vector<Row> rows;
     if (ok) {
         std::unordered_set<uint16_t> donated(s.donated.begin(), s.donated.end());
-        for (int k : {1, 2})
+        // rod catches only: squid and sea butterfly are sea creatures, dived for (map-dive's list, b02)
+        for (int k : {1})
             for (const auto& c : cat->Critters(k)) {
                 if (donated.contains(c.item))
                     continue;
-                if (k == 2) {
-                    const std::string en = cat->ItemName(Lang::USen, c.item);
-                    if (en != "squid" && en != "sea butterfly")
-                        continue;
-                }
                 if (!(CritterHours(*cat, k, c.item, s.mo, s.hemi) & (1u << s.h)))
                     continue;
                 const auto* it = cat->FindItem(c.item);
@@ -1122,7 +1118,7 @@ struct ToolRow {
 void ToolFit(TextWidth& w, ToolRow& r, int sw) {
     const int pw = r.price.empty() ? 0 : DrawnW(w, r.price, 26) + (r.bell ? 28 : 12);
     r.name = ToolSplit(w, r.name, 26, ToolTextW - 16 - pw);
-    r.sub = ToolSplit(w, r.sub, 20, sw);
+    r.sub = ToolSplit(w, r.sub, 26, sw); // every .sub widget draws at text_scale 4 (26 px)
     r.e = (r.name.find('\n') != std::string::npos ? ToolNameE : 0) +
           (r.sub.find('\n') != std::string::npos ? ToolSubE : 0);
 }
@@ -1202,11 +1198,6 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
         for (const auto& c : cat->Critters(kind)) {
             if (donated.contains(c.item))
                 continue;
-            if (kind == 2) { // squid and sea butterfly are on map-fishing's list
-                const std::string en = cat->ItemName(Lang::USen, c.item);
-                if (en == "squid" || en == "sea butterfly")
-                    continue;
-            }
             const uint32_t hrs = CritterHours(*cat, kind, c.item, s.mo, s.hemi);
             const auto* it = cat->FindItem(c.item);
             const int64_t price = it && it->price > 0 ? it->price / 4 : 0;
@@ -1254,10 +1245,12 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
             sub = kind == 0 ? (de ? "jedes Insekt, das jetzt da ist" : "every bug out at this hour")
                             : (de ? "jedes Meerestier, das jetzt da ist" : "every sea creature out now");
         } else if (i == shown - 1 && total > shown) {
+            // the rest's count and how much they bring at most: short enough for the dive card's 232 px at 26 px
             nm = std::to_string(total - i) + (de ? " weitere" : " more");
-            // one line: how much the rest bring at most (the names did not fit the row)
-            if (rows[i].price)
-                sub = (de ? "billiger, bis " : "cheaper, up to ") + Num(rows[i].price);
+            if (rows[i].price) {
+                nm += de ? ", billiger" : ", cheaper";
+                sub = (de ? "bis " : "up to ") + Num(rows[i].price);
+            }
         } else {
             const Row& r = rows[i];
             const CritterInfo info = FindCritterInfo(*cat, kind, r.item);
