@@ -357,10 +357,11 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             // shops13 (r4): the pockets kicker carries the pocket mark (it had the storage box)
             look(icon(h.id, 190), "", ui + "icon/pocket?s=30", on_cursor ? "Under your pockets cursor" : "In your pockets", nm);
             // shops13 (r4): the count said once ("You have 30: 30 in your pockets, 0 in storage" said 30 twice)
+            // shops14b (r5 M15: pockets x3, storage x5): the band says where the rest is in other words
             band(1, "",
-                 !chest_read   ? "You have " + Num(h.pockets) + " in your pockets"
-                 : h.home == 0 ? std::string{"None of it in your storage: all of it is in your pockets"}
-                               : Num(h.pockets) + " in your pockets and " + Num(h.home) + " more in storage");
+                 !chest_read   ? "You carry " + Num(h.pockets)
+                 : h.home == 0 ? std::string{"None of it is put away at home"}
+                               : "You carry " + Num(h.pockets) + ", and " + Num(h.home) + " more are put away");
             const int64_t sell = sell_of(h.id);
             facts({{"Stacks of", "", Num(mx)}, {"Nook's buys", bell34, sell > 0 ? Num(sell) : ""}});
             const int take = chest_read ? std::min(h.room, h.home) : 0;
@@ -374,13 +375,14 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             const int after = h.pockets + take;
             const int stacks = mx > 0 ? (after + mx - 1) / mx : 0;
             const int room_after = stacks * mx - after;
-            tiles({{"Your pocket stack", icon(h.id, 44), Num(after) + " of " + Num(stacks * mx),
+            // shops14b (r5 M15: "Stacks of 254" then "30 of 254"): the stack size is said once, in the facts
+            tiles({{take > 0 ? "You will carry" : "Your stack", icon(h.id, 44), Num(after),
                     room_after == 0 ? "a full stack" : "room for " + Num(room_after) + " more"},
                    // with nothing to take, the storage itself (its items against its capacity) in place of "0, none left"
                    chest_read && take > 0
-                       ? Tile{"Left in storage", ui + "icon/storage?s=44", Num(h.home - take),
+                       ? Tile{"Left at home", ui + "icon/storage?s=44", Num(h.home - take),
                               h.home - take > 0 ? "from " + Num(h.home) : "none left"}
-                   : chest_read ? Tile{"Items in storage", ui + "icon/storage?s=44", Num(chest_n),
+                   : chest_read ? Tile{"Put away", ui + "icon/storage?s=44", Num(chest_n),
                                        chest_cap > 0 ? "of " + Num(chest_cap) + " spaces" : ""}
                                 : Tile{"Room in them", icon(h.id, 44), Num(h.room), h.room ? "more fit" : "all full"}});
         }
@@ -394,8 +396,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                 rs.push_back({icon(h.id, 52), name_of(h.id, h.free) + " x" + Num(h.pockets), "",
                               (k == h.home ? "take all " : "take ") + Num(k), ""});
             }
-        // places11 (b08): no stack to top up: the list shows what storage holds (the first six kinds, in storage
-        // order, with their counts) instead of an empty card with a sentence
+        // places11 (b08): no stack to top up: the list shows what storage holds instead of an empty card
+        // shops14b (r5 M19: six unrelated x1 items, icons of mixed sizes): the things that stack, as the hero
+        // does, the biggest piles first
         const bool topup = !rs.empty();
         if (!topup && chest_read) {
             std::vector<std::pair<uint16_t, uint32_t>> kinds;
@@ -406,22 +409,25 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                 size_t k = 0;
                 while (k < kinds.size() && kinds[k].first != it.id)
                     ++k;
-                if (k == kinds.size()) {
-                    if (kinds.size() == 6)
-                        continue;
+                if (const auto* ki = cat->FindItem(it.id); !ki || ki->stack_max <= 1)
+                    continue;
+                if (k == kinds.size())
                     kinds.push_back({it.id, it.free}), counts.push_back(0);
-                }
                 counts[k] += StackCount(*cat, it);
             }
-            for (size_t k = 0; k < kinds.size(); ++k) {
+            std::vector<size_t> ord(kinds.size());
+            for (size_t k = 0; k < ord.size(); ++k)
+                ord[k] = k;
+            std::stable_sort(ord.begin(), ord.end(), [&](size_t a, size_t b) { return counts[a] > counts[b]; });
+            for (const size_t k : ord) {
                 if (at >= 0 && kinds[k].first == hv[static_cast<size_t>(at)].id)
                     ring = static_cast<int>(rs.size());
                 rs.push_back({icon(kinds[k].first, 52), name_of(kinds[k].first, kinds[k].second), "",
                               "x" + Num(counts[k]), ""});
             }
         }
-        pill("p2", topup ? "Stacks with room" : chest_read && !rs.empty() ? "In your storage" : "Stacks with room", "");
-        list(3, rs, chest_read ? "Your storage is empty" : "Open a storage page to match it to your pockets", ring < 6 ? ring : -1);
+        pill("p2", topup ? "Stacks with room" : chest_read && !rs.empty() ? "Biggest piles at home" : "Stacks with room", "");
+        list(3, rs, chest_read ? (chest_n ? "Nothing that stacks is put away" : "Your storage is empty") : "Open a storage page to match it to your pockets", ring < 6 ? ring : -1);
         break;
     }
     case 2: { // cooking: the apple recipes and the apples in the pockets
@@ -460,7 +466,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             if (m == apple)
                 need = std::max<int>(1, n);
         const int n_tart = can(*tart);
-        look(art(tart->item, 190), "", "", "Dish \xC2\xB7 from your apple recipes", name_of(tart->item));
+        look(art(tart->item, 190), "", "", "Dish \xC2\xB7 cooked at the kitchen", name_of(tart->item));
         // places11 (b08): "enough for" counts every material, and names the ones missing (it counted the apples only)
         std::vector<std::string> lack;
         for (const auto& [m, n] : tart->materials)
@@ -470,8 +476,12 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         for (size_t k = 0; k < lack.size(); ++k)
             short_of += (k == 0 ? "" : k + 1 == lack.size() ? " and " : ", ") + lack[k];
         // shops13 (r4): what is missing is said once, in the "Still to get" tile
+        // shops14b (r5: "Takes 1 apple" read as the whole recipe): the band counts the other materials too
+        const int others = static_cast<int>(tart->materials.size()) - 1;
         band(1, icon(apple, 40),
-             "Takes " + Num(need) + " " + (need == 1 ? "apple" : "apples") + ": you have " + Num(apples) +
+             Num(need) + " " + (need == 1 ? "apple" : "apples") +
+                 (others > 0 ? " and " + Plural(others, "more material", "more materials") : std::string{}) +
+                 ": you have " + Num(apples) + (apples == 1 ? " apple" : " apples") +
                  (n_tart > 0 || lack.empty() ? ", enough for " + Num(n_tart) : ""));
         const int64_t sell = sell_of(tart->item);
         facts({{"Nook's buys one", bell34, sell > 0 ? Num(sell) : ""}});
@@ -496,7 +506,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                     apples >= used ? Num(apples - used) + " left over" : "of " + Num(apples) + " in your pockets"},
                    gain});
         else if (!lack.empty())
-            tiles({{"Still to get", "", Num(static_cast<int64_t>(lack.size())),
+            tiles({{lack.size() == 1 ? "Material to get" : "Materials to get", "", Num(static_cast<int64_t>(lack.size())),
                     w26(short_of) <= 300 ? short_of : lack[0] + " and " + Num(static_cast<int64_t>(lack.size() - 1)) + " more"},
                    gain});
         else
@@ -521,12 +531,13 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                 for (; k < miss.size(); ++k) {
                     const std::string t = needs + (needs.empty() ? "needs " : ", ") + miss[k];
                     const size_t rest = miss.size() - k - 1;
-                    if (w26(t + (rest ? " +" + std::to_string(rest) : "")) > 280 && k > 0)
+                    // shops14b (r5: "needs flour +3" was cryptic): "needs flour and 3 more"
+                    if (w26(t + (rest ? " and " + std::to_string(rest) + " more" : "")) > 280 && k > 0)
                         break;
                     needs = t;
                 }
                 if (k < miss.size())
-                    needs += " +" + std::to_string(miss.size() - k);
+                    needs += " and " + std::to_string(miss.size() - k) + " more";
             }
             rs.push_back({art(r.item, 52), name_of(r.item), "", "", c > 0 ? "cook " + Num(c) : needs});
             if (r.item == tart->item)
