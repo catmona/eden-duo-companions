@@ -517,11 +517,11 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         word = de ? std::string{"Schatten: "} + ShDe[sh] : std::string{ShEn[sh]} + " shadow";
     o_crit.T("crit.c.sh", word);
     o_crit.I("crit.c.sh.on", word.empty() ? 0 : 1);
-    // the price and place rows sit on an even pitch beside the 300-high picture: 60 for five fish rows, 72 for four
-    o_crit.I("crit.c.y1", word.empty() ? 362 : 356);
-    o_crit.I("crit.c.y1i", word.empty() ? 359 : 353);
-    o_crit.I("crit.c.y2", word.empty() ? 434 : 416);
-    o_crit.I("crit.c.y2i", word.empty() ? 431 : 413);
+    // y_bind is an offset from the rect (price 359, place 422): the price and place rows sit on an even pitch beside the 300-high picture: 60 for five fish rows, 72 for four
+    o_crit.I("crit.c.y1", word.empty() ? 3 : -3);
+    o_crit.I("crit.c.y1i", word.empty() ? 3 : -3);
+    o_crit.I("crit.c.y2", word.empty() ? 12 : -6);
+    o_crit.I("crit.c.y2i", word.empty() ? 12 : -6);
     if (!word.empty())
         o_crit.T("crit.c.oval", std::string{Key} + "ui/crit/oval?w=60&h=18&ew=" + std::to_string(Oval[sh][0]) +
                                     "&eh=" + std::to_string(Oval[sh][1]));
