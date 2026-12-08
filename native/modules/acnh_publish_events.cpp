@@ -178,10 +178,14 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     // has ended and the host stays in the plaza till 8 PM (state 2)
     int tourney = s.clock_ok && s.hemi >= 0 && s.h >= 5 && s.h < 20 ? TourneyOn(gd, s.hemi) : 0;
     int tour_state = tourney ? (s.h >= 18 ? 2 : 1) : 0;
-    // e-3 Celeste: the special-visitor list has "ows" and it is 8 PM-4 AM
+    // e-3 Celeste: the special-visitor list has "ows"; she is out 8 PM-4 AM (celeste_h). home14b (lab14 bar-t6 at
+    // 3:10 PM: the island had her listed and the bar said nothing): from 5 AM her line says when she comes,
+    // "Celeste: tonight at 8 PM", so the day and the night bar both say something
+    constexpr int celeste_h = 20;
     const bool ows = xs.visitors_ok &&
                      std::find(xs.visitors.begin(), xs.visitors.end(), "ows") != xs.visitors.end();
-    bool celeste = ows && s.clock_ok && (s.h >= 20 || s.h < 4);
+    const bool celeste_soon = ows && s.clock_ok && s.h >= 5 && s.h < celeste_h;
+    bool celeste = ows && s.clock_ok && (s.h >= celeste_h || s.h < 4 || celeste_soon);
     // e-4 K.K.: 1 countdown (pick only), 2 today, 3 live (6 PM-midnight), 4 moved to Sunday
     const int kk = xs.online ? 0 : KkDay(s, xs);
     int kk_state = 0;
@@ -424,6 +428,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     key = Mix(key, static_cast<uint64_t>(s.clock_ok));
     key = MixStr(key, kat);
     key = Mix(key, (static_cast<uint64_t>(tourney) << 8) | static_cast<uint64_t>(season)); // Today line labels
+    key = Mix(key, static_cast<uint64_t>(season_in + 1)); // "Toy Day: in 17 days" (home14b)
     key = Mix(key, (static_cast<uint64_t>(s.kabu_sun) << 20) | static_cast<uint64_t>(now_m)); // the bar's time left
     for (const auto& r : res)
         key = MixStr(key, r.label);
@@ -530,8 +535,17 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             ic = std::string{Key} + "icon/item/" + (tourney == 1 ? "2377" : "2376") + "?s=48";
             break;
         case 4: // Celeste is out at night only (critique maphome: a bare name said nothing)
-            lab = npc("ows") + L(": out tonight", ": heute Nacht da"); // the line only shows 8 PM-4 AM
             ic = face("ows", 48);
+            if (celeste_soon) { // by day: when she comes, no countdown (nothing ends yet)
+                lab = npc("ows") + L(": tonight at ", ": heute ab ") + clock_text(celeste_h);
+                no_left = true;
+                break;
+            }
+            lab = npc("ows") + L(": out tonight", ": heute Nacht da");
+            // home14b (r5 bar-t6: "5 h 30 min left" at 10:30 PM, nothing at 9:10 PM): before the last 6 h the line
+            // says when she leaves, as Gulliver's "until 5 AM", so every night shot says a time
+            if (s.clock_ok && ends(i) - now_m > bar_time::ShowMin)
+                right = L("until 4 AM", "bis 4 Uhr"), no_left = true;
             break;
         case 5: {
             lab = npc("tkkA") + L(": in the plaza", ": auf dem Platz");
@@ -547,6 +561,13 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         }
         case 6:
             lab = !de ? season_en[season] : season == 4 ? "Erntedank" : season_de[season];
+            // home14b (r5 bar: row 3 read only "Toy Day"): the line says when, as its card's date row does
+            if (season_in == 0)
+                lab += L(": today", ": heute");
+            else if (season_in == 1)
+                lab += L(": tomorrow", ": morgen");
+            else if (season_in > 1)
+                lab += de ? ": in " + std::to_string(season_in) + " Tagen" : ": in " + std::to_string(season_in) + " days";
             ic = season == 5 ? std::string{Key} + "icon/menu/PlaneTicket?s=48" // the pictures the calendar uses
                              : face(season == 1 ? "rei" : season == 2 ? "rco" : season == 3 ? "pkn" : "tuk", 48);
             break;
