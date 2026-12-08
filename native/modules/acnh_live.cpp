@@ -1593,6 +1593,7 @@ public:
     lab::Scenario lab_scn;
     decltype(lab::Scenario::actions) lab_retry; ///< actions refused before the step's first publish (cal_open needs the day)
     std::vector<int64_t> lab_press; ///< pr_f flag writes still to run, one per publish (the last reset, the step's press)
+    bool lab_active = false; ///< the last sample published a scenario: LiveTick pins its "force" again
 #endif
 };
 
@@ -1667,6 +1668,21 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
     live.publisher.LabExtra(&live.lab_scn.xs);
     return true;
 }
+/// Publishes the scenario's "force" binds. Run after the sample's publish and again from the tick: the runtime sets
+/// module_ready/module_error at the start of each module call, so a forced module_error from the sample alone was
+/// overwritten by the tick before the page binds ran (the error row never reached its page).
+void LabForce(Live& live, const EdenDsmodHostApi& host) {
+    for (const auto& [bind, v] : live.lab_scn.force) {
+        char* end = nullptr;
+        const long long n = std::strtoll(v.c_str(), &end, 10);
+        if (!v.empty() && end && *end == 0) {
+            if (host.publish_i64)
+                host.publish_i64(host.userdata, bind.c_str(), n);
+        } else if (host.publish_text) {
+            host.publish_text(host.userdata, bind.c_str(), v.c_str());
+        }
+    }
+}
 } // namespace
 
 void LiveLabSet(Live* live, const lab::Scenario& scenario) {
@@ -1735,17 +1751,9 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
 #endif
     live->publisher.Publish(host, live->snap, us);
 #if EDEN_ACNH_LAB
+    live->lab_active = lab_on;
     if (lab_on) // the scenario's "force": runtime-owned outputs pinned after the publish (acnh_lab.h)
-        for (const auto& [bind, v] : live->lab_scn.force) {
-            char* end = nullptr;
-            const long long n = std::strtoll(v.c_str(), &end, 10);
-            if (!v.empty() && end && *end == 0) {
-                if (host.publish_i64)
-                    host.publish_i64(host.userdata, bind.c_str(), n);
-            } else if (host.publish_text) {
-                host.publish_text(host.userdata, bind.c_str(), v.c_str());
-            }
-        }
+        LabForce(*live, host);
 #endif
     // after the publisher: while the bag drive runs it owns the shared pdrv.* button gates. Not in the lab: the
     // scenario's flags with the real game memory could open the bag's write gate on the real pockets.
@@ -1760,7 +1768,15 @@ void LiveSetWriteApi(Live* live, const EdenDsmodHostWriteApi& api) {
         live->bag.SetWriteApi(api);
 }
 
-void LiveTick(Live*, const EdenDsmodHostApi&) {}
+void LiveTick(Live* live, const EdenDsmodHostApi& host) {
+#if EDEN_ACNH_LAB
+    if (live && live->lab_active && !live->lab_scn.force.empty())
+        LabForce(*live, host);
+#else
+    (void)live;
+    (void)host;
+#endif
+}
 
 bool LiveAction(Live* live, const char* action, int64_t argument) {
     if (!live || !action)
