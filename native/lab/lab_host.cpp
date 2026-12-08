@@ -264,6 +264,29 @@ int main(int argc, char** argv) {
             acnh::LiveSample(live, api);
             acnh::LiveTick(live, api);
         }
+        // the map lane's pictures (map/island, map/ressel, map/facsel) need this island, so they are drawn here with
+        // the module's MapLoadImage and listed in <id>.pics.txt ("key<TAB>file", file = int w, int h, RGBA rows),
+        // which render.py --pics reads before its art2.exe pictures
+        {
+            std::string index;
+            int n = 0;
+            for (const auto& [k, v] : g_host.out) {
+                const auto* s = std::get_if<std::string>(&v);
+                if (!s || !s->starts_with("module:acnh/map/") || *s == "module:acnh/map/none" ||
+                    index.find(*s + '\t') != std::string::npos)
+                    continue;
+                acnh::Image img;
+                if (!acnh::MapLoadImage(romfs, std::string_view{*s}.substr(12), img) || img.w <= 0 || img.h <= 0)
+                    continue;
+                const std::string fn = scn.id + ".pic" + std::to_string(n++) + ".bin";
+                std::ofstream b(out_dir + "/" + fn, std::ios::binary);
+                const int32_t wh[2] = {img.w, img.h};
+                b.write(reinterpret_cast<const char*>(wh), sizeof wh);
+                b.write(reinterpret_cast<const char*>(img.rgba.data()), static_cast<std::streamsize>(img.rgba.size()));
+                index += *s + '\t' + fn + '\n';
+            }
+            std::ofstream(out_dir + "/" + scn.id + ".pics.txt", std::ios::binary) << index;
+        }
         acnh::LiveDestroy(live);
         g_host.scn = nullptr;
         std::ofstream o(out_dir + "/" + scn.id + ".values.json", std::ios::binary);
