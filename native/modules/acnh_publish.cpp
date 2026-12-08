@@ -170,6 +170,7 @@ const OwnWord Own[] = {
     {"chk.done1", "All done for today!", "Alles erledigt!"},
     {"chk.done2", "See you at 5:00 AM.", "Bis morgen um 5:00 Uhr."},
     {"chk.none", "Nothing on your list yet", "Noch nichts auf der Liste"},
+    {"chk.donelbl", "done", "erledigt"},
     {"chk.nores", "No residents yet", "Noch keine Bewohner"},
     {"chk.nodrop", "Nobody today", "Heute niemand"},
     {"chk.every2", "Every day - Hold to remove", "Jeden Tag - Halten zum Löschen"},
