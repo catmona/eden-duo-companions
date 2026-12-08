@@ -16,7 +16,10 @@
 //                              1 bell, 2 picture), pic, vx (the value's offset)
 //   s2.s2.<k>, s2.note         the second section's title (SEC2 order) and its note; then one of: s2.g.on with the six
 //                              list slots s2.g.<i>.* (as shop.b.*), s2.u.on with two tiles s2.u.<i>.*, or s2.m.on with
-//                              one line s2.m.txt (what the module cannot read, said)
+//                              one line s2.m.txt (what the module cannot read, said); s2.g.<i>.cx2 (a count after the
+//                              price) and .l2 (a name on two lines, the price under it)
+//   s2.look.card, s2.y1, s2.big  Nook Shopping (shop9): no looking-at card, the sections 320 px up, and the daily
+//                              selection's ten slots (s2.g.0-9, four rows) in a card down to the screen's foot
 // Read from the save (Land.Shop, acnh_live.h M::Stock*): Nook Shopping's daily selection, Redd's boat (real or fake by
 // item id), Leif's stall. What the game holds that is not read yet (each one shown absent, never made up): the catalog
 // item the cursor is on, Kicks' and Saharah's stock, Nook Shopping's orders today, Daisy Mae's price last week, Label's
@@ -103,7 +106,7 @@ const char* const kSec2[] = {"Orders today", "Selling them", "Sells best to C.J.
                              "Nearest to done", "Done today"};
 constexpr int kNS1 = sizeof(kSec1) / sizeof(kSec1[0]);
 constexpr int kNS2 = sizeof(kSec2) / sizeof(kSec2[0]);
-constexpr int kBigN = 10; // Nook Shopping's daily selection card (live::M::StockCatalogN), patch_v5shop9 BIG_N
+constexpr int kGridN = 10; // grid slots: six, all ten of Nook Shopping's daily selection (patch_v5shop9 s2.g.6-9)
 
 const char* const kWday[] = {"Sun.", "Mon.", "Tue.", "Wed.", "Thu.", "Fri.", "Sat."};
 std::string DayWord(int64_t day) { // "Sun. Dec. 13"
@@ -699,31 +702,12 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         fact[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(fact[0])));
 
     o_s2.T("s2.fact", fact);
-    // shop9: Nook Shopping has no looking-at card (no cursor is read); its tiles move up into the card's place and the
-    // daily selection takes the lower two thirds (patch_v5shop9: s2.look.card, s2.y1, s2.big, s2.n.#)
+    // shop9: Nook Shopping has no looking-at card (no cursor is read); its tiles move up into the card's place (s2.y1)
+    // and the daily selection fills the rest, all ten in four rows (patch_v5shop9: s2.look.card, s2.y1, s2.big)
     const bool big = id == 1 && grid_on;
     o_s2.I("s2.look.card", id == 1 ? 0 : 1);
     o_s2.I("s2.y1", id == 1 ? -320 : 0);
     o_s2.I("s2.big", big ? 1 : 0);
-    o_s2.T("s2.bnote", big ? note : "");
-    {
-        const int nn = big ? std::min<int>(kBigN, static_cast<int>(grid.size())) : 0;
-        for (int i = 0; i < kBigN; ++i) {
-            const std::string p = "s2.n." + std::to_string(i) + ".";
-            const bool on = i < nn;
-            const Slot* g = on ? &grid[static_cast<size_t>(i)] : nullptr;
-            o_s2.I(p + "on", on ? 1 : 0);
-            o_s2.T(p + "icon", on ? icon(g->id, 96) : "");
-            o_s2.T(p + "name", on ? name_of(g->id, g->free) : "");
-            o_s2.T(p + "txt", on && g->each > 0 ? Num(g->each) : "");
-        }
-    }
-    if (big) { // the selection shows in its own card: the regular section 2 stays off
-        grid_on = false;
-        s2 = -1;
-        note.clear();
-        msg.clear();
-    }
     // looking at
     o_s2.I("s2.look.on", look_icon.empty() ? 0 : 1);
     o_s2.I("s2.look.wt", look_bg.empty() ? 0 : 1);
@@ -818,8 +802,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.I("s2.u.on", u.empty() ? 0 : 1);
     tiles("s2.u.", u, 2);
     o_s2.I("s2.g.on", grid_on ? 1 : 0);
-    const int ng = grid_on ? std::min<int>(6, static_cast<int>(grid.size())) : 0;
-    for (int i = 0; i < 6; ++i) {
+    const int ng = grid_on ? std::min<int>(big ? kGridN : 6, static_cast<int>(grid.size())) : 0;
+    for (int i = 0; i < kGridN; ++i) {
         const std::string p = "s2.g." + std::to_string(i) + ".";
         if (i >= ng) {
             o_s2.I(p + "on", 0);
