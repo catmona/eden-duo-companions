@@ -22,6 +22,7 @@
 namespace acnh::flavor {
 namespace {
 
+// Two raw literals (byte-identical once joined): MSVC, the lab host build, caps one literal at 16 KB.
 constexpr std::string_view Table = R"TSV(
 *|build|7FC1BAFF976AECA4 1.0.0
 *|build|B0D6D16556B61BF5 1.1.0
@@ -238,7 +239,7 @@ EUde|card.9.t|Sonderevent im Gange
 EUde|card.9.s|Gegenstände können gerade\nnicht bewegt werden!
 EUde|err.s|Dieses Modul hatte einen Fehler. Schließe es und öffne es erneut.
 EUde|card.6.t|Hm, das klappt nicht
-EUde|card.6.s|Versuch es mit einem anderen Gegenstand!
+)TSV" R"TSV(EUde|card.6.s|Versuch es mit einem anderen Gegenstand!
 EUit|wait.0.t|Lavori sui sentieri dell'isola
 EUit|wait.0.s|Raccolta di legna e materiali…
 EUit|wait.1.t|Via le erbacce
