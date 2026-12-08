@@ -15,6 +15,7 @@
 // Nothing decoded is cached on disk or shipped.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -117,6 +118,59 @@ inline std::array<double, 2> PinOnMap(double x, double z, const MapPinSize& pin)
 MapView ZoomBaseView();
 /// Tile t = ty * 4 + tx of zoom level z (2 or 3) incl. kZoomMargin px on every side.
 MapView ZoomTileView(int z, int t);
+/// The island's own water (owner, Dec 7 night: "is that the background of the map screen showing up under
+/// the rivers?"). The RT leaves rivers and ponds alpha 0, so the page's sea panel showed through them: its wave
+/// marks as dark spots, and at night its night blue. Every see-through pixel of the island's land gets the
+/// day sea (ui::SeaLive #7fd8c1, flat, as the game's map draws its rivers) under it: the whole inner land
+/// (world X 288..1152, Z 288..992: the sea never reaches it) and, outside it, a pixel with land on both sides
+/// within kWaterSpan world units along its row or its column (the river mouths through the beach). The open sea
+/// stays see-through, so the page's themed sea shows there. Runs before the hotel's pier is drawn.
+inline constexpr float kWaterSpan = 80.f;
+inline void ZoomFillWater(Image& im, const MapView& v) {
+    constexpr int kR = 0x7f, kG = 0xd8, kB = 0xc1;
+    const int w = im.w, h = im.h;
+    if (w <= 0 || h <= 0 || im.rgba.size() < size_t(w) * h * 4)
+        return;
+    auto opaque = [&](int x, int y) { return im.rgba[(size_t(y) * w + x) * 4 + 3] == 255; };
+    const int span = std::max(1, static_cast<int>(kWaterSpan * v.px_per_unit + 0.5f));
+    const int far = std::min(span + 1, 65535);
+    // bank[i]: land on both sides within span px along the row or the column (one line of distances at a time)
+    std::vector<uint8_t> bank(size_t(w) * h, 0);
+    std::vector<uint16_t> fw(std::max(w, h)), bw(std::max(w, h));
+    auto line = [&](int n, auto&& land, auto&& mark) {
+        int d = far;
+        for (int k = 0; k < n; ++k)
+            d = fw[k] = static_cast<uint16_t>(land(k) ? 0 : std::min(d + 1, far));
+        d = far;
+        for (int k = n - 1; k >= 0; --k)
+            d = bw[k] = static_cast<uint16_t>(land(k) ? 0 : std::min(d + 1, far));
+        for (int k = 0; k < n; ++k)
+            if (fw[k] + bw[k] <= span)
+                mark(k);
+    };
+    for (int y = 0; y < h; ++y)
+        line(w, [&](int x) { return opaque(x, y); }, [&](int x) { bank[size_t(y) * w + x] = 1; });
+    for (int x = 0; x < w; ++x)
+        line(h, [&](int y) { return opaque(x, y); }, [&](int y) { bank[size_t(y) * w + x] = 1; });
+    for (int y = 0; y < h; ++y) {
+        const float wz = v.z0 + (static_cast<float>(y) + 0.5f) / v.px_per_unit;
+        for (int x = 0; x < w; ++x) {
+            const size_t i = size_t(y) * w + x;
+            uint8_t* p = im.rgba.data() + i * 4;
+            if (p[3] == 255)
+                continue;
+            const float wx = v.x0 + (static_cast<float>(x) + 0.5f) / v.px_per_unit;
+            const bool inner = wx >= 288.f && wx < 1152.f && wz >= 288.f && wz < 992.f;
+            if (!inner && !bank[i])
+                continue;
+            const int a = p[3];
+            p[0] = static_cast<uint8_t>((p[0] * a + kR * (255 - a) + 127) / 255);
+            p[1] = static_cast<uint8_t>((p[1] * a + kG * (255 - a) + 127) / 255);
+            p[2] = static_cast<uint8_t>((p[2] * a + kB * (255 - a) + 127) / 255);
+            p[3] = 255;
+        }
+    }
+}
 /// Renders the page's base (cached, incremental: IslandMapGenerator) or a tile (z >= 2,
 /// one-off), with no acre grid (owner, Dec 7). False for a bad z / t.
 bool GenerateZoomImage(Romfs& romfs, const IslandInput& in, int z, int t, Image& out);

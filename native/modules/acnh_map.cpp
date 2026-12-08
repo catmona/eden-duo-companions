@@ -909,6 +909,7 @@ bool GenerateZoomImage(Romfs& romfs, const IslandInput& in, int z, int t, Image&
         const MapView v = ZoomBaseView();
         if (!gen.Generate(romfs, in, out, v))
             return false;
+        ZoomFillWater(out, v); // a copy of the cached base: the cache keeps its see-through rivers
         ZoomDrawHotel(romfs, in, v, out);
         return true;
     }
@@ -918,6 +919,7 @@ bool GenerateZoomImage(Romfs& romfs, const IslandInput& in, int z, int t, Image&
     Image full;
     if (!gen.GenerateOnce(romfs, in, full, v))
         return false;
+    ZoomFillWater(full, v);
     ZoomDrawHotel(romfs, in, v, full);
     const int side = v.w - 2 * kZoomMargin;
     out.w = out.h = side;
