@@ -556,7 +556,7 @@ double Lum(const uint8_t* p) {
 }
 // head: a resident's or special character's face (icon/npc): heads share a row, so every head takes the edge or none
 // would (r5 M10: Roald alone had a rim in tailor, and without it his navy head was 2.5:1 in talk-chatting)
-void NightIcon(Image& img, bool head) {
+void NightIcon(Image& img, bool head, bool force = false) { // force: home14 (a caller that always wants the edge)
     if (img.w < 12 || img.h < 12)
         return;
     int shown = 0, dark = 0;
@@ -566,7 +566,7 @@ void NightIcon(Image& img, bool head) {
                 ++shown;
                 dark += (Lum(p) + 0.05) / (0.0173 + 0.05) < 3.0; // 1c2148: relative luminance 0.0173
             }
-    if (!shown || (!head && dark * 3 < shown)) // under a third dark: it reads on the dark as it is (r5 M10: navy quills, insects
+    if (!force && (!shown || (!head && dark * 3 < shown))) // under a third dark: it reads on the dark as it is (r5 M10: navy quills, insects
                                     // and heads at 35-40 % dark were left under 3:1)
         return;
     const int r = std::max(2, (std::min(img.w, img.h) + 16) / 24);
@@ -612,6 +612,19 @@ bool Art::Build(const ArtKey& key, Image& out) {
         lit.params.erase("nc");
         lit.params.erase("th");
         return BuildKey(lit, out);
+    }
+    // home14 (r5 M4): ?edge=1 asks for the sticker edge in every dark look, whatever the 40 % rule says (Home's
+    // Nook Miles ticket: its navy body is under 3:1 on the night card's plum 3b3872, which the rule, measured on
+    // the wall 1c2148, does not see)
+    if (night && key.params.contains("edge")) {
+        ArtKey day = key;
+        day.params.erase("th");
+        day.params.erase("edge");
+        if (!BuildKey(day, out))
+            return false;
+        if (out.w <= 120 && out.h <= 120)
+            NightIcon(out, false, true);
+        return true;
     }
     if (night == 3 && theme::NightIconKey(key)) {
         ArtKey day = key;

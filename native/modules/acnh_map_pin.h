@@ -95,11 +95,29 @@ inline std::array<double, 2> PinOffIcons(double x, double z, const std::vector<s
 /// kNightIsland (the C2 night sea 3a5a9a is the day sea 7fd8c1 at about this blue-heavy dim), so the land, the
 /// beaches, the rivers and the coast water sit in the night together and keep their contrast to one another.
 inline constexpr float kNightIsland[3] = {0.55f, 0.62f, 0.85f};
-inline void NightIsland(Image& im) {
-    for (size_t i = 0; i + 3 < im.rgba.size(); i += 4)
-        if (im.rgba[i + 3])
-            for (int c = 0; c < 3; ++c)
-                im.rgba[i + c] = static_cast<uint8_t>(im.rgba[i + c] * kNightIsland[c] + 0.5f);
+/// home14 (r5 M5): the island's own water (ZoomFillWater's day sea 7fd8c1 and the RT's coast shallows) took the
+/// shade but not the page's sea, so it stood as a pale sliver at the NW coast and a hard-edged river column at
+/// night, and as day mint on the dark and black looks. The water now takes the page's sea of the look exactly
+/// (theme.cpp C2Accent: C2 3a5a9a, dark 26465a, black 0c2230); the land takes the shade (C2) or a softer dim.
+/// look: 1 C2 night, 2 dark, 3 black.
+inline bool IslandWater(const uint8_t* p) {
+    return p[1] >= p[0] + 40 && p[2] >= p[0] + 20 && p[1] >= 150 && p[2] >= 140;
+}
+inline void NightIsland(Image& im, int look = 1) {
+    static constexpr uint8_t kSea[4][3] = {{0, 0, 0}, {0x3a, 0x5a, 0x9a}, {0x26, 0x46, 0x5a}, {0x0c, 0x22, 0x30}};
+    static constexpr float kDim[4][3] = {{1, 1, 1}, {0.55f, 0.62f, 0.85f}, {0.78f, 0.80f, 0.86f}, {0.66f, 0.68f, 0.74f}};
+    look = look < 1 || look > 3 ? 1 : look;
+    for (size_t i = 0; i + 3 < im.rgba.size(); i += 4) {
+        uint8_t* p = &im.rgba[i];
+        if (!p[3])
+            continue;
+        if (IslandWater(p)) {
+            p[0] = kSea[look][0], p[1] = kSea[look][1], p[2] = kSea[look][2];
+            continue;
+        }
+        for (int c = 0; c < 3; ++c)
+            p[c] = static_cast<uint8_t>(p[c] * kDim[look][c] + 0.5f);
+    }
 }
 
 } // namespace acnh

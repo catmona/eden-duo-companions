@@ -331,6 +331,14 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
     o_place.I("place.kind", kind);
     o_place.I("place.away", kind == 1 || kind == 3 || kind == 4 || kind == 5 || kind == 6 ? 1 : 0);
     o_place.T("place.rib", rib);
+    // home14d (r5 bar-states / home-empty): nothing read yet, so the sea sheet covers the map; its card says what
+    // opens there once the game has loaded the island (main: v5h14d_none, need_bind v5.pl.k1)
+    if (kind == 1) {
+        const bool de = lang == static_cast<int>(Lang::EUde);
+        o_place.T("place.none.t", de ? "Deine Inselkarte" : "Your island map");
+        o_place.T("place.none.s", de ? "Sie öffnet sich hier, sobald das Spiel deine Insel geladen hat: Häuser, Läden, Besuch"
+                                     : "It opens here once the game has loaded your island: houses, shops and visitors");
+    }
     const auto rows = [&](const char* card, const std::string& title, const std::vector<Row>& v, int max) {
         const std::string c = std::string{"place."} + card + ".";
         o_place.T(c + "title", title);

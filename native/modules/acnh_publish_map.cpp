@@ -7,6 +7,7 @@
 #include "acnh_board.h"
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
+#include "acnh_ui_theme.h"
 
 #include <utility>
 #include <algorithm>
@@ -636,8 +637,11 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
     key = MixStr(key, Utf16ToUtf8(s.player_name));
     key = Mix(key, ribbon::ColourKey()); // the ribbon's picked colour (rib.src)
     // map13: the island picture's night shade follows clock.night (acnh_publish.cpp: hours 19-4)
-    const bool map_night = s.h >= 19 || s.h <= 4;
-    key = Mix(key, map_night ? 1 : 0);
+    // home14 (r5 M5 b): the dark and black looks (theme.cpp Active 1 / 2) take their own sea under the island too
+    const int look_now = theme::Active();
+    const int map_look = look_now == 1 ? 2 : look_now == 2 ? 3 : (s.h >= 19 || s.h <= 4 || look_now == 3) ? 1 : 0;
+    const bool map_night = map_look != 0;
+    key = Mix(key, static_cast<uint64_t>(map_look));
     // the player pin changes every frame: published outside the cache
     if (o_map.key != key) {
         o_map.Clear();
@@ -661,7 +665,7 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
         }
         if (island_rev_sent) {
             const std::string isl =
-                std::string{Key} + "map/island/" + std::to_string(island_rev_sent) + (map_night ? "?n=1&" : "?");
+                std::string{Key} + "map/island/" + std::to_string(island_rev_sent) + (map_night ? "?n=" + std::to_string(map_look) + "&" : std::string{"?"});
             // zoom page (mapzoom lane, acnh_map.h "zoomable page view"): base + 2x / 3x tiles; tile
             // t's top-left corner in world units (map widget: x = X, y = -Z)
             o_map.T("map.base.key", isl + "z=1");
