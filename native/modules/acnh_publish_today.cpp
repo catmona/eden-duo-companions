@@ -239,13 +239,17 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         o_today.T("miles.txt", Num(s.miles));
         o_today.I("miles.txt.w", widths.Measure(Num(s.miles)));
         // home11 (judge b01 / b14: with no Nook Miles+ task the card held only the balance): what the balance buys,
-        // the Nook Stop's Nook Miles Ticket at 2,000 miles; "x6" beside it, or the miles still to go for one
+        // the Nook Stop's Nook Miles Ticket at 2,000 miles. home13 (r4 duplicate words: "Nook" x5 and a lone "x6"
+        // read as tickets owned): the count is said as what the miles buy, in the title, and the sub names the
+        // ticket once; nmp.nmt.n stays empty (the "x6" beside the ticket is folded into the title)
         const bool de = l == Lang::EUde;
         const int64_t nmt = s.miles / 2000;
         o_today.I("nmp.nmt", nmt);
-        o_today.T("nmp.nmt.t", de ? "Nook-Meilen-Ticket" : "Nook Miles Ticket");
-        o_today.T("nmp.nmt.n", nmt > 0 ? "x" + Num(nmt) : "");
-        o_today.T("nmp.nmt.sub", nmt > 0 ? (de ? "je 2.000 Meilen am Nook-Terminal" : "2,000 miles each at the Nook Stop")
+        o_today.T("nmp.nmt.t", nmt > 0 ? (de ? "Reicht für " + Num(nmt) + (nmt == 1 ? " Ticket" : " Tickets")
+                                             : "Enough for " + Num(nmt) + (nmt == 1 ? " ticket" : " tickets"))
+                                       : (de ? "Nächstes Ticket" : "Next ticket"));
+        o_today.T("nmp.nmt.n", "");
+        o_today.T("nmp.nmt.sub", nmt > 0 ? (de ? "Nook-Meilen-Tickets, je 2.000 Meilen" : "Nook Miles Tickets, 2,000 miles each")
                                          : Num(2000 - s.miles) + (de ? " Meilen fehlen noch" : " miles to go"));
     }
     {   // home10 (judge b01: the ticket over "Nook Miles+", the plate over the "1" of 12,650): Home's header in
