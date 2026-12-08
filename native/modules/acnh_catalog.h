@@ -54,6 +54,9 @@ public:
         int32_t price = -1;          ///< ItemParam.Price (the buy price; Nook's pays a quarter)
         std::string label, res_name;
         std::string menu_icon; ///< "Layout_MenuIcon_<res>" or empty
+        /// clothing styles (ItemNpcAiEquipTaste1 0x164a5f24, Taste2 0x9ba040c2): 1 Simple,
+        /// 2 Gorgeous, 3 Cool, 4 Cute, 5 Active, 6 Elegant; 0 none
+        uint8_t style1 = 0, style2 = 0;
     };
     struct Critter {
         uint16_t uid = 0, item = 0;
@@ -64,6 +67,21 @@ public:
         uint16_t uid = 0;
         std::string label;
         uint8_t birth_month = 0, birth_day = 0;
+        /// NmlNpcParam Hobby (u32 cell 0x9eea1288 = CRC32 of the word): 0 unknown, 1 Nature,
+        /// 2 Fitness, 3 Play, 4 Music, 5 Education, 6 Fashion. Shown nowhere in the game.
+        uint8_t hobby = 0;
+        /// Liked clothing styles (cells 0x5ef86f1f, 0x195815cf): 1 Simple, 2 Gorgeous, 3 Cool,
+        /// 4 Cute, 5 Active, 6 Elegant; 0 unknown. style2 may equal style1.
+        uint8_t style1 = 0, style2 = 0;
+        /// Personality (cell 0x04f52f6a = CRC32 of the word) in the save's order: 0 Lazy, 1 Jock,
+        /// 2 Cranky, 3 Smug, 4 Normal, 5 Peppy, 6 Snooty, 7 Sisterly; 255 unknown.
+        uint8_t personality = 255;
+        int16_t photo = -1, poster = -1; ///< BromideItemID / PosterItemID item ids, -1 none
+    };
+    /// SpNpcParam row (Label "hgc"): the special NPC's photo and poster items, -1 none.
+    struct SpecialNpc {
+        std::string label;
+        int16_t photo = -1, poster = -1;
     };
     struct Recipe {
         uint16_t uid = 0, item = 0;
@@ -83,11 +101,15 @@ public:
     const std::vector<Item>& Items();
     /// Archive names for an item's art, best first: full art (if `big`) then the pocket icon.
     std::vector<std::string> ItemIcons(uint16_t id, bool big);
+    /// romfs Model/<archive>.Nin_NX_NVN.zs is there (a picture the game has; nothing is read).
+    bool HasModel(std::string_view archive);
     /// kind 0 insects, 1 fish, 2 sea creatures (StatusParam row order).
     const std::vector<Critter>& Critters(int kind);
     const Critter* FindCritter(int kind, uint16_t uid);
     const std::vector<Villager>& Villagers();
     const Villager* FindVillager(std::string_view label);
+    /// Special NPC by SpNpcParam label ("hgc", "rco"); null when unknown or the table is missing.
+    const SpecialNpc* FindSpecialNpc(std::string_view label);
     const std::vector<Recipe>& Recipes();
     /// Any other table, parsed once (Bcsv/<name>.bcsv).
     const Bcsv* Table(std::string_view name);
@@ -108,6 +130,15 @@ public:
     /// The same name with its control tags (UTF-16, STR_ItemName_* only; "" when unknown).
     std::u16string ItemNameRaw(Lang lang, uint16_t id, bool plural = false);
     std::string VillagerName(Lang lang, std::string_view label);
+    /// a piece of clothing's outfit group (String/Outfit/GroupColor/STR_OutfitGroupColor_<fam>):
+    /// its colour's name and every colour of the group (item ids ascending, with their names)
+    struct Outfit {
+        std::string fam, colour;
+        int group = -1;
+        std::vector<uint16_t> colours;
+        std::vector<std::string> colour_names;
+    };
+    bool OutfitOf(Lang lang, uint16_t id, Outfit& out);
     /// Every "<Group>/<file>" of a language (tests, tools).
     std::vector<std::string> MessagePaths(Lang lang, std::string_view group);
 
@@ -125,6 +156,7 @@ private:
     std::unordered_map<uint16_t, size_t> item_index;
     std::array<std::vector<Critter>, 3> critters;
     std::vector<Villager> villagers;
+    std::vector<SpecialNpc> special_npcs; ///< optional table: empty when SpNpcParam is missing
     std::vector<Recipe> recipes;
     std::map<std::string, std::unique_ptr<Bcsv>, std::less<>> tables;
     std::map<std::string, std::shared_ptr<Group>, std::less<>> groups;

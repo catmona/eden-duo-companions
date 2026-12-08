@@ -15,6 +15,7 @@
 // Every callback catches everything: a module failure must never take the emulator down.
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cctype>
 #include <chrono>
@@ -37,9 +38,11 @@
 #include "acnh_live.h"
 #include "acnh_map.h"
 #include "acnh_msbt.h"
+#include "acnh_pack.h"
 #include "acnh_romfs.h"
 #include "acnh_tex.h"
 #include "acnh_types.h"
+#include "acnh_ui_theme.h"
 #include "acnh_ui_art.h"
 #include "core/mods/modules/dsmod_module_sdk.h"
 
@@ -148,7 +151,24 @@ public:
         // the version page: index of the running build in the flavour table (have.<i>), the font
         // state (labels in the game font only once it is decoded), the waiting line (every 4 s)
         Publish("acnh.ver.idx", ver_idx);
+        // home13 (r4: "needs 3.0.3 / you have 3.0.3"): the build id the companion checks and the one running, so the
+        // version page can show the two values that differ when the display version matches but the build does not
+        if (host.publish_text) {
+            if (ver_run.empty())
+                ver_run = BuildHex(h).substr(0, BuildId303.size());
+            host.publish_text(host.userdata, "acnh.ver.run", ver_run.c_str());
+            host.publish_text(host.userdata, "acnh.ver.need", BuildId303.data());
+        }
         Publish("acnh.font", font_ok.load() ? 1 : 0);
+        { // the start screen comes up in one piece: once its font and all its pictures are there
+            const uint64_t now = acnh::live::NowMs();
+            if (!boot_ms)
+                boot_ms = now;
+            boot_shown = boot_shown || now - boot_ms > BootMaxMs ||
+                         (font_ok.load() && boot_art.load() == (1u << BootArt.size()) - 1 &&
+                          now - boot_art_ms.load() > BootUploadMs);
+            Publish("boot.art", boot_shown ? 1 : 0);
+        }
         if (font_epoch_host)
             WatchFontLanguage();
         {
@@ -212,12 +232,21 @@ public:
         struct Done {
             Module& m;
             ~Done() {
-                m.image_activity_ms.store(acnh::live::NowMs());
+                const uint64_t now = acnh::live::NowMs();
+                m.image_activity_ms.store(now);
                 m.image_inflight.fetch_sub(1);
+                for (size_t i = 0; i < BootArt.size(); ++i)
+                    if (key.starts_with(BootArt[i]) && !(m.boot_art.fetch_or(1u << i) & (1u << i)))
+                        m.boot_art_ms.store(now);
             }
-        } done{*this};
+            std::string_view key;
+        } done{*this, logical};
         acnh::Image img;
         bool ok;
+        if (acnh::theme::Sentinel(logical, img)) { // the manifest tells the theme it shows
+            sink(receiver, 1, 1, img.rgba.data(), img.rgba.size());
+            return true;
+        }
         // runtime 17 paged font (the package's font_atlas "module:acnh/font/<spec>?p={p}"): page
         // <n> of the same atlas the key without "?p=" names
         int font_page = -1;
@@ -230,6 +259,25 @@ public:
                 font_page = std::stoi(std::string{digits});
                 logical = logical.substr(0, q);
             }
+        }
+        // a picture the host dropped and wants again: unpacked, not drawn. The photo and the map follow
+        // the save, their keys do not name all they show; the font has its own store
+        const bool keep = build_ok && !logical.starts_with("photo/") && !logical.starts_with("map/") &&
+                          !logical.starts_with("font/");
+        const std::string kept_key =
+            keep ? std::string{logical} + '#' + std::to_string(static_cast<int>(art.Language())) : "";
+        if (keep && packed.Get(kept_key, img)) {
+            sink(receiver, static_cast<u32>(img.w), static_cast<u32>(img.h), img.rgba.data(), img.rgba.size());
+            return true;
+        }
+        // "<key>?rows=<y>-<h>" or "<key>&rows=<y>-<h>": only those rows of the picture. The host keeps
+        // 64 MB of pictures and one full page is 5 MB, so a page's paper is asked for in pieces
+        int row_at = 0, row_n = 0;
+        if (const auto q = logical.find("rows="); q != std::string_view::npos && q > 0) {
+            if (std::sscanf(std::string{logical.substr(q)}.c_str(), "rows=%d-%d", &row_at, &row_n) != 2 ||
+                row_at < 0 || row_n <= 0)
+                return false;
+            logical = logical.substr(0, q - 1);
         }
         if (!build_ok && !logical.starts_with("font/"))
             ok = false; // text-only mode: the font only (another build's romfs is not mapped)
@@ -255,6 +303,12 @@ public:
                 std::memcpy(page.rgba.data(), img.At(0, y0), page.rgba.size());
                 img = std::move(page);
             }
+        }
+        if (ok && row_n) {
+            acnh::Image part{img.w, std::min(row_n, img.h - row_at)};
+            if (!part.Empty())
+                std::memcpy(part.rgba.data(), img.At(0, row_at), part.rgba.size());
+            img = std::move(part);
         }
         ok = ok && !img.Empty();
 #if EDEN_ACNH_DIAGNOSTICS
@@ -283,6 +337,8 @@ public:
         }
         sink(receiver, static_cast<u32>(img.w), static_cast<u32>(img.h), img.rgba.data(),
              img.rgba.size());
+        if (keep)
+            packed.Put(kept_key, img);
         return true;
     }
 
@@ -489,16 +545,25 @@ private:
     std::mutex font_mutex;
     std::map<std::string, std::string> font_effective; ///< canonical base spec -> effective spec
     acnh::Art art;
+    acnh::PackedPictures packed{48u << 20};
     acnh::Services services;
     acnh::Live* live = nullptr;
     bool build_ok = false;
+    std::string ver_run;              ///< the running build id, 32 hex (acnh.ver.run, home13)
     int ver_idx = -1;                 ///< the running build in acnh_flavor's table, -1 = unknown
     std::atomic<bool> font_ok{false}; ///< decode_font answered (labels may use the game font)
 #if EDEN_ACNH_DIAGNOSTICS
     std::atomic<u64> img_count{0}, img_fail{0}, img_us_last{0}, img_us_max{0}, img_us_total{0};
 #endif
+    static constexpr std::array<std::string_view, 5> BootArt = {
+        "bg/", "ui/nav/panel", "ui/title/logo", "ui/wait/loadicon?part=map", "ui/wait/loadicon?part=pin"};
+    static constexpr uint64_t BootMaxMs = 12000, BootUploadMs = 150; ///< shown anyway; the runtime's own upload
+    uint64_t boot_ms = 0; ///< first sample
+    bool boot_shown = false;
     std::atomic<uint64_t> image_activity_ms{0}; ///< r9 pop: last load_image start/end (live::NowMs)
     std::atomic<int> image_inflight{0};         ///< r9 pop: load_image calls running
+    std::atomic<unsigned> boot_art{0};          ///< the start screen's pictures built so far, a bit each
+    std::atomic<uint64_t> boot_art_ms{0};       ///< when the last of them was
 };
 
 EdenDsmodBool SupportsBuild(const char* build_id) {

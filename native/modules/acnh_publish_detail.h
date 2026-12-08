@@ -6,9 +6,11 @@
 // acnh_publish_today.cpp; acnh_publish_phone.cpp): cache-key mixing and small joins.
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <string_view>
 
+#include "acnh_bcsv.h"
 #include "acnh_catalog.h"
 #include "acnh_live.h"
 #include "core/mods/modules/dsmod_module_sdk.h"
@@ -51,6 +53,27 @@ inline int StackCount(Catalog& cat, const live::Item& it) {
     return d && d->stack_max > 1 ? static_cast<int>(it.free & 0xFFFF) + 1 : 1;
 }
 
+/// fixrev11: the trip checklist's tool pick, shared by the Orville moment and the islet card: the item in the pockets
+/// of this ItemKind (the axe also takes a stone axe) as `got`, else the first catalog item of the kind as `any`.
+struct ToolPick {
+    uint16_t got = 0, any = 0;
+};
+inline ToolPick PickTool(Catalog& cat, const live::LiveSnapshot& s, int slots, uint32_t kind, bool axe) {
+    static const uint32_t kAxeStone = Crc32("AxeStone");
+    ToolPick r;
+    for (int i = 0; i < slots && !r.got; ++i)
+        if (const live::Item& it = s.pockets[static_cast<size_t>(i)]; !it.Empty())
+            if (const auto* ci = cat.FindItem(it.id); ci && (ci->kind == kind || (axe && ci->kind == kAxeStone)))
+                r.got = it.id;
+    if (!r.got)
+        for (const auto& it : cat.Items())
+            if (it.kind == kind) {
+                r.any = it.id;
+                break;
+            }
+    return r;
+}
+
 inline int64_t DaysFromCivil(int y, int m, int d) { // days since 1970-01-01 (proleptic Gregorian)
     y -= m <= 2;
     const int64_t era = (y >= 0 ? y : y - 399) / 400;
@@ -59,5 +82,107 @@ inline int64_t DaysFromCivil(int y, int m, int d) { // days since 1970-01-01 (pr
     const int64_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
     return era * 146097 + doe - 719468;
 }
+
+/// The game day: the clock date, hours 0-4 belonging to the day before (the -86400 s adjustment
+/// of TodayVisitor 0x27d6b0c / IsSeasonal 0x2524e04 / the event manager wrappers).
+inline int64_t GameDay(const live::LiveSnapshot& s) {
+    return DaysFromCivil(s.y, s.mo, s.d) - (s.h <= 4 ? 1 : 0);
+}
+
+struct Ymd {
+    int y = 0, m = 0, d = 0;
+};
+inline Ymd CivilFromDays(int64_t z) { // inverse of DaysFromCivil
+    z += 719468;
+    const int64_t era = (z >= 0 ? z : z - 146096) / 146097;
+    const int64_t doe = z - era * 146097;
+    const int64_t yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    const int64_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    const int64_t mp = (5 * doy + 2) / 153;
+    const int d = static_cast<int>(doy - (153 * mp + 2) / 5 + 1);
+    const int m = static_cast<int>(mp < 10 ? mp + 3 : mp - 9);
+    return {static_cast<int>(yoe + era * 400 + (m <= 2)), m, d};
+}
+/// The game's date (turns at 5 AM): every date, weekday and month shown or compared uses this.
+inline Ymd GameDate(const live::LiveSnapshot& s) {
+    return CivilFromDays(GameDay(s));
+}
+
+// The player's house (home9): PlayerHouse.HouseLevel 1..8 (main.dat 0x33CBE0, read in acnh_live.cpp) and the game's
+// fixed upgrade table. Level 1 the tent, 2 the house, 3 a bigger room, 4 a back room, 5 a left room, 6 a right room,
+// 7 upstairs, 8 the basement. Checked on the owner's save 12-06: level 4, storage capacity 240, loans taken 644,000
+// (98,000 + 198,000 + 348,000).
+namespace house {
+inline constexpr int Top = 8;
+/// the stage in words, without the word "house" ("With a back room")
+inline const char* Stage(int lv) {
+    static const char* const t[] = {"", "A tent", "One room", "A bigger room", "With a back room", "With a left room",
+                                    "With a right room", "With an upstairs", "With a basement"};
+    return lv >= 1 && lv <= Top ? t[lv] : "";
+}
+/// the room Tom Nook builds next ("A left room"), "" at the top
+inline const char* Next(int lv) {
+    static const char* const t[] = {"", "The house", "A bigger room", "A back room", "A left room", "A right room",
+                                    "An upstairs", "A basement"};
+    return lv >= 1 && lv < Top ? t[lv] : "";
+}
+/// the loan for the upgrade from level lv (Bells), 0 at the top
+inline int64_t Loan(int lv) {
+    static const int64_t t[] = {0, 98000, 198000, 348000, 548000, 758000, 1248000, 2498000};
+    return lv >= 1 && lv < Top ? t[lv] : 0;
+}
+/// home storage at level lv before the storage expansions (slots)
+inline int Storage(int lv) {
+    static const int t[] = {0, 0, 80, 120, 240, 320, 400, 800, 1600};
+    return lv >= 1 && lv <= Top ? t[lv] : 0;
+}
+/// the storage expansions Tom Nook sells after the basement (capacity after each)
+inline constexpr int Expansions[] = {2400, 3200, 4000, 5000, 7000, 9000};
+inline int ExpansionsDone(int cap) {
+    int n = 0;
+    for (const int e : Expansions)
+        n += cap >= e ? 1 : 0;
+    return n;
+}
+/// the loans the game gives up to level lv (the sum of the upgrades done)
+inline int64_t TakenBy(int lv) {
+    int64_t t = 0;
+    for (int k = 1; k < lv && k < Top; ++k)
+        t += Loan(k);
+    return t;
+}
+/// The loan left as the house page may show it: -1 (not read) when it cannot be true for the level read. Only the
+/// last upgrade's loan can be open (Tom Nook builds the next room once it is paid), so the loan left is at most
+/// Loan(lv - 1) (places11: wave 11 judges saw 1,428,000 left at level 5, whose loan is 548,000)
+inline int64_t LoanLeft(const live::LiveSnapshot& s) {
+    const int lv = s.house_level;
+    if (lv < 1 || lv > Top || s.house_loan < 0)
+        return -1;
+    return s.house_loan <= (lv >= 2 ? Loan(lv - 1) : 0) ? s.house_loan : -1;
+}
+/// Home storage capacity: the save's (PlayerOther +0x496AC) when it is the level's own or, at the top, one of the
+/// expansions; else the game's table for the level read (places11: 1,600 at level 5, whose storage is 320)
+inline int Cap(const live::LiveSnapshot& s) {
+    const int lv = s.house_level;
+    const int c = s.chest_cap;
+    bool ok = c > 0 && lv >= 1 && lv <= Top && c == Storage(lv);
+    for (const int e : Expansions)
+        ok = ok || (lv == Top && c == e);
+    if (ok || (c > 0 && lv < 1))
+        return c;
+    return lv >= 2 && lv <= Top ? Storage(lv) : -1;
+}
+/// Bells paid on loans so far: the save's loans taken (PlayerHouse +0x18) less the loan left, else the table's
+/// loans for the levels reached less the loan left; -1 when the level or the loan is not read (or not true)
+inline int64_t Paid(const live::LiveSnapshot& s) {
+    const int64_t left = LoanLeft(s);
+    if (left < 0)
+        return -1;
+    const int64_t table = TakenBy(s.house_level);
+    // the save's sum when it can be true for the level (more than the table's sum is not)
+    const int64_t taken = s.house_paid >= left && s.house_paid <= table ? s.house_paid : table;
+    return std::max<int64_t>(0, taken - left);
+}
+} // namespace house
 
 } // namespace acnh::pub

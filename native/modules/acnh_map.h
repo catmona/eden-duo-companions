@@ -15,6 +15,9 @@
 // Nothing decoded is cached on disk or shipped.
 #pragma once
 
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -24,6 +27,7 @@
 #include <vector>
 
 #include "acnh_map_core.h"
+#include "acnh_map_pin.h" // the zoom box, pin sizes and spots, the night shade
 
 namespace acnh {
 
@@ -80,27 +84,94 @@ inline constexpr MapView kGameMapView{80.f, 0.f, 0.5f, 640, 640, false};
 inline float MapPx(float world, float origin, float scale) {
     return (world - origin) * scale;
 }
-
-// ---- zoomable page view (mapzoom lane) ---------------------------------------------------------
-// The Map page shows the island box world X 60..1300 x Z 106..1175 (acres 1..8 / 1..7 plus the
-// coast, widened west so the hotel on its western pier is whole, as on the game's Map app) in a
-// runtime map widget of 804 x 693 canvas px, pinch/drag zoomable. The runtime draws pictures
-// nearest-neighbour and publishes no zoom value, so sharpness at every zoom comes from pictures
-// rendered at the displayed resolution: the base (zoom 1, exactly 1:1) and square tiles of the same
-// box at 2x and 3x, which the page shows from a zoom threshold on (map widget groups with
-// min_zoom). World positions on the page: x = world X, y = -world Z (y up).
-inline constexpr float kZoomX0 = 60.f, kZoomZ0 = 106.f, kZoomW = 1240.f, kZoomH = 1069.f;
-inline constexpr int kZoomBaseW = 804, kZoomBaseH = 693; // canvas px of the box at zoom 1
-inline constexpr float kZoomPpu = 804.f / 1240.f;        // canvas px per world unit, zoom 1
-inline constexpr float kZoomTile = 310.f;                // world units per tile side
-inline constexpr int kZoomTilesX = 4, kZoomTilesY = 4;   // tiles per level (last row overhangs)
-inline constexpr int kZoomMargin = 4;                    // px rendered past each tile edge
 /// The base view (zoom 1): 804 x 693 px of the box.
 MapView ZoomBaseView();
 /// Tile t = ty * 4 + tx of zoom level z (2 or 3) incl. kZoomMargin px on every side.
 MapView ZoomTileView(int z, int t);
+/// The island's own water (owner, Dec 7 night: "is that the background of the map screen showing up under
+/// the rivers?"). The RT leaves rivers and ponds alpha 0, so the page's sea panel showed through them: its wave
+/// marks as dark spots, and at night its night blue. Every see-through pixel of the island's land gets the
+/// day sea (ui::SeaLive #7fd8c1, flat, as the game's map draws its rivers) under it: the whole inner land
+/// (world X 288..1152, Z 288..992: the sea never reaches it) and, joined to it, pixels with land on both sides
+/// within kWaterSpan world units along their row or column (the river mouths through the beach). The open sea
+/// stays see-through, so the page's themed sea shows there. Runs before the hotel's pier is drawn.
+inline constexpr float kWaterSpan = 64.f;
+inline void ZoomFillWater(Image& im, const MapView& v) {
+    constexpr int kR = 0x7f, kG = 0xd8, kB = 0xc1;
+    const int w = im.w, h = im.h;
+    if (w <= 0 || h <= 0 || im.rgba.size() < size_t(w) * h * 4)
+        return;
+    auto opaque = [&](int x, int y) { return im.rgba[(size_t(y) * w + x) * 4 + 3] == 255; };
+    // no land drawn yet (a save without terrain, the lab's bare island): there is no inner land to hold water,
+    // and filling it would put a flat day-sea rectangle on the page's (night) sea
+    bool any_land = false;
+    for (size_t i = 3; i < im.rgba.size() && !any_land; i += 4)
+        any_land = im.rgba[i] == 255;
+    if (!any_land)
+        return;
+    const int span = std::max(1, static_cast<int>(kWaterSpan * v.px_per_unit + 0.5f));
+    const int far = std::min(span + 1, 65535);
+    // bank[i]: land on both sides within span px along the row or the column (one line of distances at a time)
+    std::vector<uint8_t> bank(size_t(w) * h, 0);
+    std::vector<uint16_t> fw(std::max(w, h)), bw(std::max(w, h));
+    auto line = [&](int n, auto&& land, auto&& mark) {
+        int d = far;
+        for (int k = 0; k < n; ++k)
+            d = fw[k] = static_cast<uint16_t>(land(k) ? 0 : std::min(d + 1, far));
+        d = far;
+        for (int k = n - 1; k >= 0; --k)
+            d = bw[k] = static_cast<uint16_t>(land(k) ? 0 : std::min(d + 1, far));
+        for (int k = 0; k < n; ++k)
+            if (fw[k] + bw[k] <= span)
+                mark(k);
+    };
+    for (int y = 0; y < h; ++y)
+        line(w, [&](int x) { return opaque(x, y); }, [&](int x) { bank[size_t(y) * w + x] = 1; });
+    for (int x = 0; x < w; ++x)
+        line(h, [&](int y) { return opaque(x, y); }, [&](int y) { bank[size_t(y) * w + x] = 1; });
+    // water = see-through pixels of the inner land, and those reached from it through banked ones (the river
+    // mouths); a banked pixel the rivers never reach (the sea in a bend of the coast) stays see-through
+    std::vector<uint8_t> water(size_t(w) * h, 0);
+    std::vector<int> todo;
+    for (int y = 0; y < h; ++y) {
+        const float wz = v.z0 + (static_cast<float>(y) + 0.5f) / v.px_per_unit;
+        for (int x = 0; x < w; ++x) {
+            const float wx = v.x0 + (static_cast<float>(x) + 0.5f) / v.px_per_unit;
+            const int i = y * w + x;
+            if (!opaque(x, y) && wx >= 288.f && wx < 1152.f && wz >= 288.f && wz < 992.f) {
+                water[i] = 1;
+                todo.push_back(i);
+            }
+        }
+    }
+    while (!todo.empty()) {
+        const int i = todo.back();
+        todo.pop_back();
+        const int x = i % w, y = i / w;
+        const int nb[4][2] = {{x - 1, y}, {x + 1, y}, {x, y - 1}, {x, y + 1}};
+        for (const auto& q : nb) {
+            if (q[0] < 0 || q[1] < 0 || q[0] >= w || q[1] >= h)
+                continue;
+            const int j = q[1] * w + q[0];
+            if (!water[j] && bank[j] && !opaque(q[0], q[1])) {
+                water[j] = 1;
+                todo.push_back(j);
+            }
+        }
+    }
+    for (size_t i = 0; i < water.size(); ++i) {
+        uint8_t* p = im.rgba.data() + i * 4;
+        if (!water[i])
+            continue;
+        const int a = p[3];
+        p[0] = static_cast<uint8_t>((p[0] * a + kR * (255 - a) + 127) / 255);
+        p[1] = static_cast<uint8_t>((p[1] * a + kG * (255 - a) + 127) / 255);
+        p[2] = static_cast<uint8_t>((p[2] * a + kB * (255 - a) + 127) / 255);
+        p[3] = 255;
+    }
+}
 /// Renders the page's base (cached, incremental: IslandMapGenerator) or a tile (z >= 2,
-/// one-off), with the acre grid dashes under the island. False for a bad z / t.
+/// one-off), with no acre grid (owner, Dec 7). False for a bad z / t.
 bool GenerateZoomImage(Romfs& romfs, const IslandInput& in, int z, int t, Image& out);
 /// The hotel's pier art (LMapIconHotel, the island's stage / side) drawn INTO a render of `view` at
 /// its map size (kHotelW x kHotelH layout units at 0.8 per world unit): the pier art lies on the
@@ -123,7 +194,7 @@ inline constexpr float IconBandScale(int b) {
 }
 /// The hotel icon inside its pier composite (MapIcon w / h of the hotel = the composite).
 inline constexpr float kHotelIconOfComposite[2] = {64.0f / 196.0f, 64.0f / 136.0f};
-/// The acre grid dashes under the island pixels of `im` (a render of `view`).
+/// The acre grid dashes under the island pixels of `im` (a render of `view`); unused since v5.
 void ZoomGridUnder(Image& im, const MapView& view);
 
 // ---- icons ----------------------------------------------------------------------------------
@@ -250,5 +321,7 @@ void MapSetFonts(Fonts* fonts);
 
 /// The hotel pier art side of an island (FieldBlockData): 0 SE, 1 SW, 2 no jetty acre.
 int MapPierSide(const std::vector<uint8_t>& field_blocks);
+/// The jetty's spot in world units (Kapp'n's dock, the hotel's pier): false with no jetty acre.
+bool MapJettySpot(const std::vector<uint8_t>& field_blocks, float& wx, float& wz);
 
 } // namespace acnh

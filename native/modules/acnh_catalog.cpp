@@ -17,6 +17,12 @@ constexpr uint32_t ColItemMenu = 0x348d7b06;   // ItemParam "ItemMenu"
 constexpr uint32_t ColItemUi = 0x28297660;     // ItemParam "ItemUICategory"
 constexpr uint32_t ColPrice = 0x718b024d;      // ItemParam "Price s32" (net 400, cap 980)
 constexpr uint32_t ColRecipeType = 0xffe9b35b; // RecipeCraftParam "RecipeDataType" (u32 enum cell)
+constexpr uint32_t ColPersonality = 0x04f52f6a; // NmlNpcParam personality (u32 enum cell, CRC32 word)
+constexpr uint32_t ColHobby = 0x9eea1288;      // NmlNpcParam "Hobby" (u32 enum cell, CRC32 word)
+constexpr uint32_t ColStyle1 = 0x5ef86f1f;     // NmlNpcParam liked clothing style 1 (1..6)
+constexpr uint32_t ColStyle2 = 0x195815cf;     // NmlNpcParam liked clothing style 2 (1..6)
+constexpr uint32_t ColTaste1 = 0x164a5f24;     // ItemParam ItemNpcAiEquipTaste1 (CRC32 of the word)
+constexpr uint32_t ColTaste2 = 0x9ba040c2;     // ItemParam ItemNpcAiEquipTaste2 (1..6)
 
 uint32_t K(std::string_view name, std::string_view type) {
     return Bcsv::Key(name, type);
@@ -46,6 +52,10 @@ struct Catalog::Names {
     std::unordered_map<uint16_t, std::string> singular, plural; ///< UTF-8, tags removed
     /// STR_ItemName_* strings with their control tags (the grammar composer, acnh_lang_grammar.h)
     std::unordered_map<uint16_t, std::u16string> raw_singular, raw_plural;
+    /// clothing: id -> (fam, group), its colour's name, (fam, group) -> ids ascending
+    std::unordered_map<uint16_t, std::pair<std::string, int>> outfit;
+    std::unordered_map<uint16_t, std::string> colour;
+    std::map<std::pair<std::string, int>, std::vector<uint16_t>> groups;
 };
 
 Catalog::Catalog(Romfs& r) : romfs{r} {}
@@ -89,9 +99,30 @@ bool Catalog::LoadLocked() {
     std::unordered_map<uint32_t, int> stack;
     for (size_t r = 0; r < ik->Rows(); ++r)
         stack[Crc32(ik->Str(r, K("Label", "string32")))] = ik->S(r, K("MultiHoldMaxNum", "s16"));
-    std::unordered_map<uint32_t, std::string> menu;
-    for (size_t r = 0; r < im->Rows(); ++r)
-        menu[Crc32(im->Str(r, K("Label", "string32")))] = im->Str(r, K("ResName", "string32"));
+    std::unordered_map<uint32_t, std::string> menu, menu_label;
+    for (size_t r = 0; r < im->Rows(); ++r) {
+        const std::string label = im->Str(r, K("Label", "string32"));
+        menu[Crc32(label)] = im->Str(r, K("ResName", "string32"));
+        menu_label[Crc32(label)] = label;
+    }
+    // v5 collect11 (the device's "sprouts"): the Thor's item mod reuses 52 flower-bag rows of ItemMenuIcon
+    // for its own fruit, ore and tool items (label PltRose0 -> ResName Durian, PltAnemone0 -> PltLemon,
+    // PltPansi2 -> SBalloon, PltHyacinth0 -> None), so a rose or anemone sprout drew a durian or a balloon.
+    // A flower item ("Plt<Flower>..") on a flower row whose picture names another thing takes the row's own
+    // flower picture (Layout_MenuIcon_<Label>, the game's unmodded model) when that model is there.
+    std::unordered_map<uint32_t, bool> flower_model;
+    const auto flower_icon = [&](const std::string& item, uint32_t row) -> std::string {
+        const auto l = menu_label.find(row);
+        if (l == menu_label.end() || !item.starts_with("Plt") || item.size() < 7 ||
+            !l->second.starts_with("Plt") || l->second.size() < 5 || l->second == menu[row] ||
+            (l->second.compare(3, 2, item, 3, 2) != 0 && l->second.find(item.substr(3, 4)) == std::string::npos) ||
+            menu[row].find(item.substr(3, 4)) != std::string::npos)
+            return {};
+        auto [f, fresh] = flower_model.try_emplace(row, false);
+        if (fresh)
+            f->second = romfs.Exists("Model/Layout_MenuIcon_" + l->second + ".Nin_NX_NVN.zs");
+        return f->second ? "Layout_MenuIcon_" + l->second : std::string{};
+    };
     // ItemParam.ItemSize enum labels and dimensions from the owned 3.0.3 table.
     static constexpr struct {
         const char* label;
@@ -125,6 +156,23 @@ bool Catalog::LoadLocked() {
             it.width2 = f->second.first;
             it.height2 = f->second.second;
         }
+        { // clothing styles: the cell holds the word's CRC32 or the number itself
+            static const uint32_t words[] = {Crc32("Simple"), Crc32("Gorgeous"), Crc32("Cool"),
+                                             Crc32("Cute"),   Crc32("Active"),   Crc32("Elegant")};
+            const auto taste = [&](uint32_t col) -> uint8_t {
+                if (!ip->Has(col))
+                    return 0;
+                const uint32_t x = ip->U(r, col);
+                if (x >= 1 && x <= 6)
+                    return static_cast<uint8_t>(x);
+                for (size_t i = 0; i < std::size(words); ++i)
+                    if (x == words[i])
+                        return static_cast<uint8_t>(i + 1);
+                return 0;
+            };
+            it.style1 = taste(ColTaste1);
+            it.style2 = taste(ColTaste2);
+        }
         it.remake = static_cast<int16_t>(ip->S(r, K("RemakeID", "s16")));
         it.label = ip->Str(r, K("Label", "string50"));
         it.res_name = ip->Str(r, K("ResName", "string64"));
@@ -132,6 +180,8 @@ bool Catalog::LoadLocked() {
             it.stack_max = s->second;
         if (const auto m = menu.find(it.menu); m != menu.end() && !m->second.empty())
             it.menu_icon = "Layout_MenuIcon_" + m->second;
+        if (std::string f = flower_icon(it.label, it.menu); !f.empty())
+            it.menu_icon = std::move(f);
         item_index[it.id] = items.size();
         items.push_back(std::move(it));
     }
@@ -167,7 +217,38 @@ bool Catalog::LoadLocked() {
             v.label = t->Str(r, K("Label", "string8"));
             v.birth_month = static_cast<uint8_t>(t->U(r, K("BirthMonth", "u8")));
             v.birth_day = static_cast<uint8_t>(t->U(r, K("BirthMDay", "u8")));
+            static const uint32_t hobbies[] = {Crc32("Nature"), Crc32("Fitness"), Crc32("Play"),
+                                               Crc32("Music"),  Crc32("Education"),
+                                               Crc32("Fashion")};
+            const uint32_t hobby = t->U(r, ColHobby);
+            for (size_t i = 0; i < std::size(hobbies); ++i)
+                if (hobby == hobbies[i])
+                    v.hobby = static_cast<uint8_t>(i + 1);
+            const auto style = [&](uint32_t col) {
+                const uint32_t x = t->Has(col) ? t->U(r, col) : 0;
+                return static_cast<uint8_t>(x <= 6 ? x : 0);
+            };
+            static constexpr uint32_t kinds_of[] = {0x0cda2b3c, 0x6641bfda, 0xd825e1e1, 0x612d6c9e,
+                                                    0xa5cd9c84, 0xcf560862, 0x733c0a0d, 0x70706744};
+            if (t->Has(ColPersonality))
+                for (size_t i = 0; i < std::size(kinds_of); ++i)
+                    if (t->U(r, ColPersonality) == kinds_of[i])
+                        v.personality = static_cast<uint8_t>(i);
+            v.style1 = style(ColStyle1);
+            v.style2 = style(ColStyle2);
+            v.photo = static_cast<int16_t>(t->S(r, K("BromideItemID", "s16")));
+            v.poster = static_cast<int16_t>(t->S(r, K("PosterItemID", "s16")));
             villagers.push_back(std::move(v));
+        }
+    // optional: special NPC photos and posters (the talk card), never a reason to fail the load
+    if (const Bcsv* t = Table("SpNpcParam"))
+        for (size_t r = 0; r < t->Rows(); ++r) {
+            SpecialNpc n;
+            n.label = t->Str(r, K("Label", "string8"));
+            n.photo = static_cast<int16_t>(t->S(r, K("BromideItemID", "s16")));
+            n.poster = static_cast<int16_t>(t->S(r, K("PosterItemID", "s16")));
+            if (!n.label.empty())
+                special_npcs.push_back(std::move(n));
         }
     if (const Bcsv* t = recipe)
         for (size_t r = 0; r < t->Rows(); ++r) {
@@ -214,14 +295,38 @@ std::vector<std::string> Catalog::ItemIcons(uint16_t id, bool big) {
     const Item* it = FindItem(id);
     if (!it)
         return out;
-    if (big && !it->res_name.empty())
+    // v5 shops10: furniture's pocket icon is the game's generic leaf (Layout_MenuIcon_Leaf) or a dish cloche, so
+    // a shelf, a stall or a sold row of leaves says nothing (judges b03/b04, Dec 8): a furniture item ("Ftr..."
+    // resource) or a leaf item shows its own picture first at every size. The game names a remakeable item's
+    // picture "<family><res>_Remake_0_0" (item icon resolver 0x19f6a60), so that name is tried first.
+    // visitors11 (b09 music): a K.K. song ("mjk_<Name>") is its album cover (Model/Layout_Audio_mjk_<Name>, the
+    // picture the game's music player shows) at every size, not the menu's generic note
+    if (it->res_name.starts_with("mjk_"))
+        out.push_back("Layout_Audio_" + it->res_name);
+    // v5 collect11: a caught critter is an item too ("FtrFish..", "FtrInsect..", "FtrDiveFish..") whose
+    // furniture picture is its tank or cage; pockets, the cranny and the visitor shop sell the critter, so
+    // its pocket icon (Layout_MenuIcon_Fish40, _Ins29, _Uni ...) comes first at small sizes (b03, b05, b08).
+    const bool critter = it->res_name.starts_with("FtrFish") || it->res_name.starts_with("FtrInsect") ||
+                         it->res_name.starts_with("FtrDiveFish");
+    const bool own = big || (!critter && (it->res_name.starts_with("Ftr") ||
+                                          it->menu_icon == "Layout_MenuIcon_Leaf"));
+    if (own && !it->res_name.empty())
         for (const char* fam :
              {"Layout_FtrIcon_", "Layout_ClosetIcon_", "Layout_DIYRecipeIcon_",
-              "Layout_CookingIcon_", "Layout_GardeningIcon_", "Layout_DoorOrnamentIcon_"})
+              "Layout_CookingIcon_", "Layout_GardeningIcon_", "Layout_DoorOrnamentIcon_"}) {
+            if (!big && std::string_view{fam} == "Layout_DIYRecipeIcon_")
+                continue; // a recipe card's picture is the crafted item, not the item in the pocket
+            if (it->remake >= 0)
+                out.push_back(fam + it->res_name + "_Remake_0_0");
             out.push_back(fam + it->res_name);
+        }
     if (!it->menu_icon.empty())
         out.push_back(it->menu_icon);
     return out;
+}
+
+bool Catalog::HasModel(std::string_view archive) {
+    return !archive.empty() && romfs.Exists("Model/" + std::string{archive} + ".Nin_NX_NVN.zs");
 }
 
 const std::vector<Catalog::Critter>& Catalog::Critters(int kind) {
@@ -249,6 +354,15 @@ const Catalog::Villager* Catalog::FindVillager(std::string_view label) {
     for (const auto& v : Villagers())
         if (v.label == label)
             return &v;
+    return nullptr;
+}
+
+const Catalog::SpecialNpc* Catalog::FindSpecialNpc(std::string_view label) {
+    Villagers(); // loads the catalog (special_npcs fills with it)
+    std::scoped_lock lock{mutex};
+    for (const auto& n : special_npcs)
+        if (n.label == label)
+            return &n;
     return nullptr;
 }
 
@@ -485,13 +599,19 @@ std::shared_ptr<const Catalog::Names> Catalog::NamesFor(Lang lang) {
                 std::from_chars(label.data(), label.data() + u, g);
                 std::from_chars(label.data() + label.size() - 5, label.data() + label.size(), id);
                 outfit[static_cast<uint16_t>(id)] = {fam, g};
+                n->colour[static_cast<uint16_t>(id)] = Msbt::ToUtf8(raw);
             }
         }
     }
-    for (const auto& [id, fg] : outfit)
+    for (const auto& [id, fg] : outfit) {
         if (!n->singular.contains(id))
             if (const auto it = group_name.find(fg); it != group_name.end())
                 n->singular[id] = it->second;
+        n->groups[fg].push_back(id);
+    }
+    for (auto& [fg, ids] : n->groups)
+        std::sort(ids.begin(), ids.end());
+    n->outfit = std::move(outfit);
     std::scoped_lock lock{mutex};
     names[static_cast<int>(lang)] = n;
     return n;
@@ -528,6 +648,25 @@ std::u16string Catalog::ItemNameRaw(Lang lang, uint16_t id, bool plural) {
     const auto& map = plural ? n->raw_plural : n->raw_singular;
     const auto it = map.find(id);
     return it == map.end() ? std::u16string{} : it->second;
+}
+
+bool Catalog::OutfitOf(Lang lang, uint16_t id, Outfit& out) {
+    const auto n = NamesFor(lang);
+    const auto it = n->outfit.find(id);
+    if (it == n->outfit.end())
+        return false;
+    out = {};
+    out.fam = it->second.first;
+    out.group = it->second.second;
+    if (const auto c = n->colour.find(id); c != n->colour.end())
+        out.colour = c->second;
+    if (const auto g = n->groups.find(it->second); g != n->groups.end())
+        for (const uint16_t v : g->second) {
+            out.colours.push_back(v);
+            const auto c = n->colour.find(v);
+            out.colour_names.push_back(c == n->colour.end() ? std::string{} : c->second);
+        }
+    return true;
 }
 
 std::string Catalog::VillagerName(Lang lang, std::string_view label) {

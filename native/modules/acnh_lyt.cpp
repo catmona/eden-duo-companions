@@ -79,6 +79,18 @@ bool Bflyt::Parse(const std::vector<uint8_t>& b) {
                     const uint16_t ti = r.U16(mo + 0x2C + 4 * t);
                     m.tex.push_back(ti < textures.size() ? textures[ti] : std::string{});
                 }
+                // the blend mode follows the flag-sized blocks: texmaps 4 B, tex SRT 20 B, tex
+                // coord gens 16 B (NX), TEV stages 4 B, alpha compare 8 B (bit 9). LPlayerIcon's
+                // P_Cheek_00 is reverse subtract, src alpha, one (romfs 3.0.3): the blush takes its
+                // colour out of the skin, it does not paint its own
+                if (flags & 0x400) {
+                    const size_t bo = mo + 0x2C + 4 * (flags & 3) + 20 * ((flags >> 2) & 3) +
+                                      16 * ((flags >> 4) & 3) + 4 * ((flags >> 6) & 7) +
+                                      ((flags & 0x200) ? 8 : 0);
+                    m.blend_op = r.U8(bo);
+                    m.blend_src = r.U8(bo + 1);
+                    m.blend_dst = r.U8(bo + 2);
+                }
                 materials.push_back(std::move(m));
             }
         } else if (tag == "pan1" || tag == "pic1" || tag == "txt1" || tag == "wnd1" ||

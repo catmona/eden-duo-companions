@@ -105,6 +105,7 @@ public:
 
 private:
     bool Build(const ArtKey& key, Image& out);
+    bool BuildKey(const ArtKey& key, Image& out);
 
     Romfs& romfs;
     Catalog& catalog;
@@ -120,6 +121,41 @@ private:
 
 // Recipe families (defined in acnh_ui_pages.cpp / acnh_ui_bg.cpp).
 bool BuildUi(Art& art, const ArtKey& key, Image& out);
+/// ui/today/wx (`piece` wx) and ui/day/<piece>: weather, cake, ring, plus, plate (acnh_ui_day.cpp).
+bool BuildDayArt(const ArtKey& key, const std::string& piece, Image& out);
+/// ui/sec/<piece>: the checklist's panels and their title plates (acnh_ui_section.cpp).
+bool BuildSectionArt(Art& art, const ArtKey& key, const std::string& piece, Image& out);
+
+/// ui/cal/<piece>: the calendar page (acnh_ui_calendar.cpp).
+bool BuildCalendarArt(Art& art, const ArtKey& key, const std::string& piece, Image& out);
+bool BuildTurnipArt(Art& art, const ArtKey& key, const std::string& piece, Image& out); // ui/turn/*
+bool BuildWardrobeArt(Art& art, const ArtKey& key, const std::string& piece, Image& out); // ui/ward/*
+bool BuildNotebookArt(const ArtKey& key, const std::string& piece, Image& out); // ui/note/*
+/// ui/coll/<piece>, ui/coll/tab/<name>: the Collection (acnh_ui_collection.cpp).
+bool BuildCollectionArt(Art& art, const ArtKey& key, const std::string& piece, const std::string& name, Image& out);
+bool BuildFlowerArt(Art& art, const ArtKey& key, const std::string& piece, int id, Image& out); // ui/flow/*
+/// ui/crit/<piece>: sheet, cells, critters, name plate, hours bar (acnh_ui_critters.cpp).
+bool BuildCritterArt(Art& art, const ArtKey& key, const std::string& piece, Image& out);
+/// ui/pockets/<piece>: ring, close, sel, savings, diy (acnh_ui_pockets.cpp).
+bool BuildPocketsArt(const ArtKey& key, const std::string& piece, Image& out);
+/// The pocket bubble with its top half widened to a fuller curve (exponent n).
+Image FullShoulders(const Image& in, double n);
+/// ui/sheet/* (acnh_ui_sheets.cpp)
+bool BuildSheetArt(const ArtKey& key, const std::string& piece, Image& out);
+/// ui/tboard, tposter, tpin, tribbon, tfact, tsheet, tart, tglyph (`piece`): the talk card's pictures (acnh_ui_tcard.cpp).
+bool BuildTalkCard(Art& art, const ArtKey& key, const std::string& piece, Image& out);
+#if EDEN_ACNH_DIAGNOSTICS
+/// One line per talk card picture built since the last call: piece, size, build ms, poster source.
+std::string TakeTalkCardLog();
+#endif
+/// ui/map/marker: the Map badge around `face` (acnh_ui_marker.cpp).
+/// ui/map/ring?w=&h=: the ground ring under a selected villager (acnh_ui_marker.cpp).
+bool BuildMapRing(const ArtKey& key, Image& out);
+/// acnh_ui_board.cpp: ui/board/a?k=&c= the Map page's board at an angle, ui/board/ring?w=&h= the mark of a picked resident.
+bool BuildBoard(Art& art, const ArtKey& key, const std::string& piece, Image& out);
+/// acnh_ui_map.cpp: ui/map/<piece>, the Map page's zoom frame.
+bool BuildMapArt(const ArtKey& key, const std::string& piece, Image& out);
+bool BuildMapMarker(const Image& face, const ArtKey& key, Image& out);
 bool BuildBackground(Art& art, const ArtKey& key, Image& out);
 bool BuildAppButton(Art& art, int frame, Image& out);
 /// "icon/player/<18 hex>" for a player's CharaMake look bytes (acnh_live.h P::Look, n >= 9): the

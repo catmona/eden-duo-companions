@@ -33,6 +33,9 @@ struct LytMaterial {
     std::string name;
     Rgba black{0, 0, 0, 0}, white{255, 255, 255, 255};
     std::vector<std::string> tex; ///< texmap texture names
+    /// blend mode (material flag bit 10): op 1 add, 2 subtract, 3 reverse subtract (dst - src);
+    /// factors 1 one, 4 src alpha, 5 1 - src alpha. Default: normal alpha blending.
+    uint8_t blend_op = 1, blend_src = 4, blend_dst = 5;
 };
 
 struct LytPane {

@@ -20,6 +20,7 @@ namespace acnh {
 struct SheetGate {
     static constexpr int OnSamples = 2;      ///< stable on: this many on samples in a row
     static constexpr uint64_t OffMs = 600;   ///< stable off: this long without an on sample
+    uint64_t wait_ms = OffMs; ///< how long `on` must stay false before the sheet closes
     int on_n = 0;
     bool open = false;
     uint64_t off_ms = 0;                     ///< steady ms the current off run began (0 none)
@@ -38,7 +39,7 @@ struct SheetGate {
             if (open) {
                 if (!off_ms)
                     off_ms = now ? now : 1;
-                else if (now - off_ms >= OffMs) {
+                else if (now - off_ms >= wait_ms) {
                     open = false;
                     off_ms = 0;
                 }

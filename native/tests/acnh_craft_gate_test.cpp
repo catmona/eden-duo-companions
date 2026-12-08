@@ -1,0 +1,81 @@
+// SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The workbench craft screen's decision table (acnh_craft_gate.h). Compile-time: no host compiler on the build PC, so
+// `clang++ -std=c++20 -fsyntax-only -I native/modules native/tests/acnh_craft_gate_test.cpp` (the NDK clang) checks it.
+#include "acnh_craft_gate.h"
+
+using acnh::CraftGate;
+constexpr uint64_t D = CraftGate::DwellMs;
+
+// one step from a fresh gate, then `later` ms on (the same states), returning the second verdict
+constexpr CraftGate::Verdict Held(std::string_view p, std::string_view c, uint64_t later) {
+    CraftGate g;
+    g.Step(true, p, c, false, 1000);
+    return g.Step(true, p, c, false, 1000 + later);
+}
+constexpr CraftGate::Verdict First(std::string_view p, std::string_view c) {
+    CraftGate g;
+    return g.Step(true, p, c, false, 1000);
+}
+
+// (cFtrWorkbenchThinking, cTalkFtrAction): the question or the list - craft only once it has held
+static_assert(First("cFtrWorkbenchThinking", "cTalkFtrAction") == CraftGate::None);
+static_assert(Held("cFtrWorkbenchThinking", "cTalkFtrAction", D - 1) == CraftGate::None);
+static_assert(Held("cFtrWorkbenchThinking", "cTalkFtrAction", D) == CraftGate::Craft);
+// (cFtrWorkbenchThinking, cItemMenu): customize, at once
+static_assert(First("cFtrWorkbenchThinking", "cItemMenu") == CraftGate::Customize);
+// (cFtrWorkbenchMaking / GetDemo, anything): craft, at once
+static_assert(First("cFtrWorkbenchMaking", "cTalkFtrAction") == CraftGate::Craft);
+static_assert(First("cFtrWorkbenchMaking", "cNormalRoom") == CraftGate::Craft);
+static_assert(First("cFtrWorkbenchGetDemo", "cDemo") == CraftGate::Craft);
+// wardrobe, storage, walking, other furniture: never craft
+static_assert(First("cFtrDemoChangeSwitch", "cTalkFtrAction") == CraftGate::None);
+static_assert(Held("cChestOperate", "cTalkFtrAction", 10 * D) == CraftGate::None);
+static_assert(Held("cFtrHold", "cTalkFtrAction", 10 * D) == CraftGate::None);
+static_assert(Held("cFtrRequestLockFrontForDemo", "cTalkFtrAction", 10 * D) == CraftGate::None);
+static_assert(Held("cMenuWait", "cNormalRoom", 10 * D) == CraftGate::None);
+static_assert(Held("cWait", "cNormalRoom", 10 * D) == CraftGate::None);
+// the workbench player with another camera (walking up to it, other states): not craft
+static_assert(Held("cFtrWorkbenchThinking", "cNormalRoom", 10 * D) == CraftGate::None);
+static_assert(Held("cFtrWorkbenchOther", "cTalkFtrAction", 10 * D) == CraftGate::None);
+
+// sequences
+constexpr bool Quick_customize_never_shows_craft() { // question, then customize picked before the dwell, then back
+    CraftGate g;
+    bool craft = false;
+    craft |= g.Step(true, "cFtrWorkbenchThinking", "cTalkFtrAction", false, 0) == CraftGate::Craft;
+    craft |= g.Step(true, "cFtrWorkbenchThinking", "cTalkFtrAction", false, D - 100) == CraftGate::Craft;
+    craft |= g.Step(true, "cFtrWorkbenchThinking", "cItemMenu", false, D + 100) == CraftGate::Craft;
+    craft |= g.Step(true, "cFtrWorkbenchThinking", "cTalkFtrAction", false, 5 * D) == CraftGate::Craft; // back from it
+    craft |= g.Step(true, "cFtrWorkbenchThinking", "cTalkFtrAction", false, 50 * D) == CraftGate::Craft;
+    return !craft;
+}
+static_assert(Quick_customize_never_shows_craft());
+constexpr bool Craft_after_customize_via_making() { // customize, then craft something: the craft screen comes back
+    CraftGate g;
+    g.Step(true, "cFtrWorkbenchThinking", "cItemMenu", false, 0);
+    g.Step(true, "cFtrWorkbenchMaking", "cTalkFtrAction", false, 100);
+    g.Step(true, "cFtrWorkbenchThinking", "cTalkFtrAction", false, 200);
+    return g.Step(true, "cFtrWorkbenchThinking", "cTalkFtrAction", false, 200 + D) == CraftGate::Craft;
+}
+static_assert(Craft_after_customize_via_making());
+constexpr bool Leaving_clears() { // customized, left the workbench, came back: a fresh visit
+    CraftGate g;
+    g.Step(true, "cFtrWorkbenchThinking", "cItemMenu", false, 0);
+    g.Step(true, "cWait", "cNormalRoom", false, 100);
+    g.Step(true, "cFtrWorkbenchThinking", "cTalkFtrAction", false, 200);
+    return g.Step(true, "cFtrWorkbenchThinking", "cTalkFtrAction", false, 200 + D) == CraftGate::Craft;
+}
+static_assert(Leaving_clears());
+constexpr bool Phone_or_unread_closes() {
+    CraftGate g;
+    g.Step(true, "cFtrWorkbenchThinking", "cTalkFtrAction", false, 0);
+    const auto a = g.Step(true, "cFtrWorkbenchThinking", "cTalkFtrAction", true, D);   // phone up
+    g.Step(true, "cFtrWorkbenchThinking", "cTalkFtrAction", false, D + 1);
+    const auto b = g.Step(false, "", "", false, 2 * D);                                // states not read
+    return a == CraftGate::None && b == CraftGate::None;
+}
+static_assert(Phone_or_unread_closes());
+
+int main() { return 0; }

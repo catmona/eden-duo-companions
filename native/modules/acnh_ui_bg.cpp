@@ -20,6 +20,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "acnh_ui_theme.h"
 #include "acnh_draw.h"
 #include "acnh_ui_prims.h"
 
@@ -145,6 +146,22 @@ const Swatch* FindSwatch(int num) {
     return nullptr;
 }
 
+constexpr int NightDark = -1, NightAmoled = -2, NightC2 = -3; // C2: not in the catalog, asked for as th=3 (time of day)
+
+/// Behind the page of the two night themes: what shows around the sheet (the dock) is a step off the page.
+void NightBackground(int num, int w, int h, Image& out) {
+    out = Image{w, h};
+    const bool dark = num == NightDark;
+    const Rgba dock = num == NightC2 ? Rgba{22, 26, 58, 255} : dark ? Rgba{21, 31, 38, 255} : Rgba{13, 13, 13, 255};
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const bool low = w > h * 1.1 && w < h * 1.2 && y * 1080 >= 964 * h; // the whole screen, not a swatch
+            const Rgba c = low ? dock : theme::Page(num == NightC2 ? 3 : dark ? 1 : 2, x, y);
+            uint8_t* p = out.At(x, y);
+            p[0] = c.r, p[1] = c.g, p[2] = c.b, p[3] = 255;
+        }
+}
+
 bool ThemeSwatch(Art& art, int num, int w, int h, Image& out) {
     const Swatch* r = FindSwatch(num);
     if (!r)
@@ -253,7 +270,10 @@ bool ThemeSwatch(Art& art, int num, int w, int h, Image& out) {
 
 const std::vector<int>& ThemeCatalogNumbers() {
     static const std::vector<int> list{0,   7,   1,   113, 202, 225, 70, 71, 104, 105, 106,
-                                       107, 108, 109, 110, 111, 112, 32, 33, 72,  90};
+                                       107, 108, 109, 110, 111, 112, 32, 33, 72,  90,
+                                       // ours, not in the game: 21 Dark, 22 AMOLED (saved numbers:
+                                       // append only)
+                                       NightDark, NightAmoled};
     return list;
 }
 
@@ -276,6 +296,14 @@ bool BuildBackground(Art& art, const ArtKey& key, Image& out) {
     const auto& themes = ThemeCatalogNumbers();
     if (theme < 0 || theme >= static_cast<int>(themes.size()))
         return false;
+    if (key.Int("th", 0) == 3) { // C2 at night: the Original wallpaper's ground at night, whatever the light wallpaper
+        NightBackground(NightC2, w, h, out);
+        return true;
+    }
+    if (themes[theme] < 0) {
+        NightBackground(themes[theme], w, h, out);
+        return true;
+    }
     if (theme > 0)
         return ThemeSwatch(art, themes[theme], w, h, out);
     // Original: LCmnBg + the page's content panel at the round-2 card rect. Every page without a
@@ -294,8 +322,13 @@ bool BuildBackground(Art& art, const ArtKey& key, Image& out) {
         panel(ui::PanelSea(art, cw, ch), C("04554f50"));
     else if (page == "critters")
         panel(ui::PanelBook(art, cw, ch), C("4132233c"));
-    else if (page == "diy")
-        panel(ui::PanelPaper(art, cw, ch), C("4132233c"));
+    else if (page == "diy") {
+        // the same tray as ui/panel/diy?w=1202&h=628&below=8 at 19,19 (ends at y 647)
+        Image o{1202, 636};
+        ui::SoftShadow(art, o, 0, 3, 1202, 628, 34, 2, ui::CardShadowInk());
+        draw::Paste(o, ui::PanelPaper(art, 1202, 628), 0, 0);
+        draw::Paste(out, o, 19, 19);
+    }
     return !out.Empty();
 }
 

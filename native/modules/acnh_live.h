@@ -33,6 +33,7 @@
 #include <string_view>
 #include <vector>
 
+#include "acnh_config.h"
 #include "core/mods/dsmod_module_abi.h"
 
 namespace acnh::live {
@@ -49,9 +50,23 @@ inline constexpr uint32_t LandMaking = 0x30AB00, LandMakingSize = 112u * 96u * 0
 inline constexpr uint32_t Structures = 0x32F700, StructureSize = 47u * 0x14u;
 inline constexpr uint32_t FieldBlocks = 0x32FAAC, FieldBlockSize = 0x90;
 inline constexpr uint32_t ShopKabu = 0x490770; // KaburibaKabuka, ShopKabuka[14], Pattern
+// Land.Shop stocks (NHSE names none of them; found by diffing the saves of Dec 2-7 2026, readers2-RESEARCH.md):
+// 8-byte item records, the game's own order. Nook Shopping's daily selection (10, new at 5 AM), Leif's stall (10),
+// Redd's boat (4 works of art then 2 furniture; a forgery is its own item id).
+inline constexpr uint32_t StockCatalog = 0x4907B4, StockCatalogN = 10;
+inline constexpr uint32_t StockLeif = 0x490B38, StockLeifN = 10;
+inline constexpr uint32_t StockRedd = 0x490C38, StockReddN = 6;
+// Nook's Cranny's shelf (found by decrypting saves of Dec 2-7 2026, shops7): seven arrays of 22 records, 0x200 apart, one
+// per weekday (Sunday first, [tested by save decode only]): four pieces of furniture, six flower bags, four walls, four
+// floors, an umbrella, wrapping paper, a wet suit, a balloon or party item. A new set is rolled once a week.
+inline constexpr uint32_t StockCranny = 0x48EF48, StockCrannyStride = 0x200, StockCrannyN = 22, StockCrannyDays = 7;
 inline constexpr uint32_t Museum = 0x491220;   // MuseumLevel, Date[1024], Item[1024]
 inline constexpr uint32_t MuseumItems = 0x492224, MuseumCount = 1024;
 inline constexpr uint32_t VisitorNpc = 0x494624; // s32[7]
+// GSavePlayerHouseList (NHSE MainSaveOffsets30 0x110 + 0x33cad0), one PlayerHouse2 (0x28A28) per player: HouseLevel u32
+// (+0, 1 tent .. 8 basement), Loan EncryptedInt32 (+0x10, Bells still owed), the loans paid in all EncryptedInt32 (+0x18;
+// 644,000 = 98,000 + 198,000 + 348,000 on the owner's level-4 save, checked on the 12-06 backup)
+inline constexpr uint32_t PlayerHouses = 0x33CBE0, PlayerHouseStride = 0x28A28;
 } // namespace M
 namespace P {
 inline constexpr uint32_t Size = 0x74A40;
@@ -64,6 +79,7 @@ inline constexpr uint32_t MilesNow = 0x12718, MilesTotal = 0x12720;
 // CharaMake look u8[12] (Smmh field e93442c6 at the head of the CharaMake struct): hair style, hair
 // colour, eye type, eye colour, nose, mouth, cheek type, cheek colour, skin colour, as the
 // LPlayerIcon loader 0x301f5c0 and its colour setter 0x301ff40 read them (bytes 9-11 unused there).
+inline constexpr uint32_t ToolItem = 0x12C0; // ToolPack.Tool.ItemName (8 B): the held tool (acnh_bag.h's ToolItem)
 inline constexpr uint32_t Look = 0x1E28, LookSize = 12;
 inline constexpr uint32_t JpegSize = 0x13550, Jpeg = 0x13554, JpegMax = 0x23000;
 inline constexpr uint32_t ProfileBirthday = 0x36598, ProfileFruit = 0x3659C, ProfileStamp = 0x3660C;
@@ -71,6 +87,7 @@ inline constexpr uint32_t ItemBag = 0x37BF0, ItemPocket = 0x37CA8; // Item[20] +
 inline constexpr uint32_t BagFav = 0x37C94, PocketFav = 0x37D4C;   // s8[20] `_7c3cae33` each
 inline constexpr uint32_t Wallet = 0x37D60, ExpandBaggage = 0x37D68;
 inline constexpr uint32_t Chest = 0x37D6C, ChestCount = 9000;
+inline constexpr uint32_t ChestOpen = Chest + ChestCount * 8; // u32: the storage capacity the house gives, not the slots in use (240 on the owner's level-4 save)
 inline constexpr uint32_t Savings = 0x6527C;
 inline constexpr uint32_t RecipeCollect = 0x6528C, RecipeMade = 0x6538C, RecipeNew = 0x6548C,
                           RecipeFav = 0x6558C;
@@ -142,7 +159,13 @@ struct LiveSnapshot {
     std::array<Item, 40> pockets{};
     int pocket_slots = 0; ///< 20 / 30 / 40 (ExpandBaggage)
     int bag_cursor = -1;  ///< the game's pocket menu cursor slot while it is open, else -1
+    uint16_t tool_id = 0xFFFE; ///< the held tool's item id (personal+0x12C0), 0xFFFE none
+    bool tool_ok = false;      ///< the 8 bytes were read this sample
     int64_t wallet = -1, miles = -1, bank = -1;
+    int house_level = -1;       ///< PlayerHouse.HouseLevel of the local player (1 tent .. 8 basement), -1 unread
+    int64_t house_loan = -1;    ///< Bells still owed on the house loan, -1 unread
+    int64_t house_paid = -1;    ///< Bells paid on all house loans so far, -1 unread
+    int chest_cap = -1;         ///< storage slots the house gives (80 .. 5000), -1 unread
     std::vector<Item> chest; ///< storage (ItemChest, read only while the DIY page needs it)
     uint64_t chest_hash = 0;
     uint8_t birth_m = 0, birth_d = 0;
@@ -153,6 +176,9 @@ struct LiveSnapshot {
     // ---- critterpedia (catch order item ids) / museum ----
     std::array<std::vector<uint16_t>, 3> caught; ///< 0 insects, 1 fish, 2 sea creatures
     std::vector<uint16_t> donated;               ///< museum donation item ids
+    /// read in this sample: an empty `donated` is a fresh museum only with donated_ok, else it is unread
+    bool donated_ok = false, pockets_ok = false;
+    int wish = -1; ///< wishes made today (need.wish), -1 unread
 
     // ---- recipes (bit index = RecipeCraftParam.UniqueID) ----
     std::array<uint8_t, 0x100> recipe_collect{}, recipe_made{}, recipe_new{}, recipe_fav{};
@@ -165,12 +191,23 @@ struct LiveSnapshot {
     // ---- shop / weather / visitors ----
     uint32_t kabu_sun = 0;
     std::array<uint32_t, 14> kabu{};
+    uint32_t kabu_pat = 4; ///< this week's pattern (save +0x3C: 0-3, acnh_turnips.h Pattern), above 3 = not read
+    bool kabu_ok = false; ///< the last read of the turnip prices went through
     int32_t weather_today = -1;
     /// Today's visitor as the game decides it (TodayVisitor 0x27d6b0c): 0 none, 1..11 (labels
     /// from the game's table), -1 unknown. visitor_wday = the weekday index it used.
     bool visitor_ok = false;
     int visitor_today = -1, visitor_wday = -1;
     std::string visitor_label;
+    /// the shops' stocks in the save (M::StockCatalog / StockLeif / StockRedd), with the today block;
+    /// empty records are 0xFFFE (or 0 in Redd's unused tail)
+    bool stock_ok = false;
+    std::array<Item, M::StockCatalogN> stock_catalog{};
+    std::array<Item, M::StockLeifN> stock_leif{};
+    std::array<Item, M::StockReddN> stock_redd{};
+    /// Nook's Cranny's shelf, one array per weekday (M::StockCranny); read with the stocks above
+    bool cranny_ok = false;
+    std::array<std::array<Item, M::StockCrannyN>, M::StockCrannyDays> stock_cranny{};
 
     // ---- island bytes for the map lane ----
     uint32_t island_rev = 0; ///< bumps when the terrain / structure / acre bytes change
@@ -206,6 +243,18 @@ struct LiveSnapshot {
     /// The NPC the player is talking to, as its label ("dod" Orville, "cat07" a villager), read
     /// while the player's state is a talk (cDemoTalk); empty for none or unknown (FindTalkPartner).
     std::string talk_label;
+    std::string talk_near; ///< the nearest NPC within reach: a host who shows no talk state, the next speaker
+    /// Map page (need.villagers): each visible, non-hidden villager NpcActor on the island scene:
+    /// its label ("flg10") and live world position (x, z), read at *(npc + 0x108) + 0x16c
+    /// (ReadVillagers). Empty off the island or when the pointer is missing.
+    struct Villager {
+        char label[9] = {};
+        float x = 0, z = 0;
+    };
+    std::vector<Villager> villagers;
+    /// the actor list was read this sample (villagers is complete: a resident missing from it is
+    /// indoors, not unread)
+    bool villagers_ok = false;
     /// diagnostics build only: every NpcActor-list entry within 120 of the player, nearest first
     /// ("label d=.. fn=y|n st=state"), read whatever the player's state (FindTalkPartner probe)
     std::string talk_probe;
@@ -217,7 +266,9 @@ struct LiveSnapshot {
 struct Need {
     bool pockets = true, money = true, critters = false, recipes = false, today = false,
          island = true, residents = true, scene = true, profile = false, chest = false,
-         phone = false, kabu = false; ///< kabu: the turnip prices alone (T9d Pockets stats)
+         phone = false, kabu = false, villagers = false, ///< kabu: the turnip prices alone (T9d Pockets stats)
+         museum = false, ///< the donation list alone (critters reads it too)
+         wish = false;   ///< the one flag with today's wishes
 };
 
 /// Guest memory over the host API (bounded, fail-closed reads).
@@ -298,7 +349,25 @@ private:
     bool StateOf(const Guest& g, uint64_t sm, StateName& out) const;
     uint64_t FindPlayerActor(const Guest& g, std::string& why) const;
     uint64_t FindCamera(const Guest& g, uint64_t actor) const;
-    std::string FindTalkPartner(const Guest& g, uint64_t player, std::string* probe = nullptr) const;
+    /// The NPC in a talk state within 60 (`keep` first while it is one); `nearest`: the closest one within reach
+    std::string FindTalkPartner(const Guest& g, uint64_t player, std::string_view keep, std::string* nearest,
+                                std::string* probe = nullptr) const;
+    /// Map page: every visible villager NpcActor's label and live position (LiveSnapshot::villagers)
+    void ReadVillagers(const Guest& g, LiveSnapshot& out) const;
+    mutable uint64_t villager_sig = 0, villager_log_ms = 0; ///< ReadVillagers: the visible set last logged
+    /// diagnostics build only: logs who the player may be talking to ("ACNH talkscan:" lines)
+    void TalkScan(const Guest& g, uint64_t player, const char* why) const;
+    bool scan_talking = false, scan_again = false, scan_baseline = false; ///< TalkScan triggers
+    uint64_t scan_ms = 0;
+#if EDEN_ACNH_DIAGNOSTICS
+    /// diagnostics build only (acnh_live_probe.cpp): "ACNH probe:" lines, every change of the
+    /// stage, the player / camera / NookPhone states, the UI root's children and of every state
+    /// machine in the heap (census), for the furniture / menu signal hunt
+    void Probe(const Guest& g, const LiveSnapshot& out);
+    std::shared_ptr<void> probe; ///< its state
+#endif
+    bool live_ok = false;      ///< this sample's position record read (ReadPosition)
+    float live_xz[2] = {};     ///< the player's live x, z from the position record
     void ReadIsland(const Guest& g, uint64_t main_dat, LiveSnapshot& out);
     void ReadPhone(const Guest& g, LiveSnapshot& out);
     void ReadVisitor(const Guest& g, LiveSnapshot& out) const;

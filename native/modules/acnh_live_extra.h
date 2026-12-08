@@ -52,6 +52,9 @@ struct ExtraSnapshot {
     bool visitors_ok = false;
     std::vector<std::string> visitors; ///< NPC labels: "ows" Celeste, "boc" Daisy Mae, "spn" Harvey
     bool online = false;
+    /// players in the online session, the host included: u8 [[[main+0x527d558]]+0x476], the count the pocket
+    /// menu refuses on (0x307c33c, acnh_bag_pins.inc:47); read only while `online`, else -1 (unread shows nothing)
+    int online_players = -1;
     /// K.K. inputs: Land.EventFlag u16[640] (main.dat 0x22ED00, save handle +0xe75f0),
     /// Land.EventFlagTemp u16[128] (main.dat 0x5785A0, save handle +0x205208 = 0x2643000's node),
     /// and per island player (AccountTable 0x1E34C0 + 0x48 p, AccountUid != 0) the player flag
@@ -74,6 +77,11 @@ struct ExtraSnapshot {
     /// not read)
     int office_construction1 = -1, market_construction2 = -1;
     int museum_construction[3] = {-1, -1, -1};
+    /// Mabel and the Cranny (Land EventFlag values, -1 not read; the table's own notes): days since the small
+    /// Cranny opened (CountMarket1AfterBuild), the tailor's build-condition counter (CountTailorBuild, max 99),
+    /// the build conditions met (EnableTailorBuild), someone bought from Mabel on this visit
+    /// (HghPeddlerPurchaceToday)
+    int market_days = -1, tailor_count = -1, tailor_ready = -1, hgh_bought = -1;
     /// map page residents (mapzoom lane): the island's players = Land.PlayerVillagerAccountTable
     /// entries with a non-zero AccountUid (main.dat 0x1e34c0 + 0x48 k), name from that entry's
     /// PlayerId, PastDaysFromMade (personal.dat 0x1352e) from the player's loaded personal data
@@ -90,15 +98,50 @@ struct ExtraSnapshot {
     /// facility stages for the map name plates (0x2ff51a8): Land.Shop.ShopLevel,
     /// ShopTailor.TailorLevel, Museum.MuseumLevel, CampSite.CampSiteLevel (-1 = not read)
     int shop_level_map = -1, tailor_level = -1, museum_level = -1, camp_level = -1;
+
+    // ---- the island's first item layer (SampleField), shared by everything that scans it ----
+    bool field_ok = false;             ///< the last read was whole and is the player's own island
+    std::vector<uint8_t> field;        ///< main.dat 0x22F500, acnh_field.h LayerSize
+    uint32_t field_rev = 0;            ///< bumps with every attempt, also a failed one
+    int field_y = 0, field_m = 0, field_d = 0; ///< the game day its daily things were made for
+    uint32_t land_id = 0;
+
+    // ---- checklist (-1 = not read) ----
+    /// player flags of today: GetEmoticonTodayFlag, RcoGotLoginBonusToday, IsGetMessageBottle,
+    /// SkkTalkTodayFlag, SkkPurchaseToday, BalloonShootCountToday, UsedCoinStone, RcoMachineDailyLoginDays (shops14a:
+    /// the Nook Stop's login-day count, EventFlagsPlayerParam)
+    enum Daily { React, Stop, BottleGot, KicksTalk, KicksBuy, Balloon, Money, LoginDays, DailyCount };
+    std::array<int, DailyCount> daily = {-1, -1, -1, -1, -1, -1, -1, -1};
+    /// per villager slot: did this player talk to them today (their memory of this player:
+    /// TalkCountToday and its three places)
+    std::array<int, 10> talked = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    /// per villager slot (save11a, NHSE GSaveMemory / Villager2): their memory of this player's Friendship
+    /// (EventFlagsNpcMemoryParam 10, 0..255), and MoveType bit 2 (villager +0x1267a: packed up to move away)
+    std::array<int, 10> friendship = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    std::array<int, 10> moving = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    /// per villager slot (visits14c): their memory GotRecipeorMaterial (EventFlagsNpcMemoryParam 60, "got a DIY
+    /// recipe or material from them", a day flag): 1 they handed this player one today
+    std::array<int, 10> gave = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    /// residents whose memory says this player got a recipe or material from them today
+    /// (GotRecipeorMaterial, a day flag)
+    int recipes = -1;
+    /// Land.EventFlag: the Roost is open, Kapp'n sails, Katrina has moved in, the tailor is built,
+    /// Gulliver's parts asked for today (JohnnyRequirePartsNum), hotel rooms unlocked
+    /// (HotelUnlockNormalRoomNumber, 0..8)
+    enum Place { Roost, Pier, Katrina, Tailor, JohnnyNeed, HotelRooms, PlaceCount };
+    std::array<int, PlaceCount> place = {-1, -1, -1, -1, -1, -1};
 };
 
 class ExtraReader {
 public:
     struct Need {
         bool book = false, today = false, map = false;
+        bool daily = false; ///< checklist facts
     };
     /// `s` = this sample's main snapshot (personal address, phone state, game weekday).
     void Sample(const Guest& g, const LiveSnapshot& s, const Need& need, ExtraSnapshot& out);
+    /// Reads the island's items when the last attempt is `every_ms` ago; true = there was one.
+    bool SampleField(const Guest& g, const LiveSnapshot& s, uint64_t every_ms, ExtraSnapshot& out);
 
     /// EventFlags*Param UniqueIDs the reader needs (looked up by the publisher from the tables).
     int flag_five_quest = -1;   ///< player DailyQuestFivePointQuest
@@ -110,14 +153,21 @@ public:
     int land_office_c1 = -1,
         land_market_c2 = -1;             ///< land OfficeConstruction1 / MarketConstruction2
     int land_museum_c[3] = {-1, -1, -1}; ///< land MuseumConstruction1/2/3
+    /// land CountMarket1AfterBuild, CountTailorBuild, EnableTailorBuild, HghPeddlerPurchaceToday
+    int land_shop_gate[4] = {-1, -1, -1, -1};
+    std::array<int, ExtraSnapshot::DailyCount> flag_daily = {-1, -1, -1, -1, -1, -1, -1, -1};
+    std::array<int, ExtraSnapshot::PlaceCount> land_place = {-1, -1, -1, -1, -1, -1};
 
 private:
     bool Resolve(const Guest& g);
+    /// The save manager, its set of save objects and the main.dat bytes of the running game.
+    bool MainDat(const Guest& g, uint64_t& mgr, uint64_t& set, uint64_t& data) const;
     bool resolved = false;
     uint64_t main_base = 0, main_size = 0;
     uint32_t dead = 0; ///< parts whose pins did not match
-    uint64_t houses_ms = 0, houses_source = 0;
+    uint64_t houses_ms = 0, houses_source = 0, field_ms = 0;
     std::vector<uint8_t> houses_buf; ///< reused for each houses refresh
+    uint64_t daily_ms = 0;
 
     uint64_t save_mgr = 0, session = 0;
 };

@@ -258,6 +258,19 @@ std::shared_ptr<const FontAtlas> Fonts::Atlas(std::string_view spec_text) {
         }
         if (extra.empty()) {
             extra = lang_cps(set);
+            if (!extra.empty()) { // what the notebook's keyboard types, also where no game text uses it
+                const auto keys = [&](uint32_t a, uint32_t b) {
+                    for (; a <= b; ++a)
+                        extra.push_back(a);
+                };
+                if (std::string_view{set} == "JPja") {
+                    keys(0x3001, 0x3002), keys(0x300C, 0x300D), keys(0x3041, 0x3096), keys(0x309B, 0x309C), keys(0x30A1, 0x30FC);
+                    for (const uint32_t c : {0xFF01u, 0xFF1Fu, 0x5C0Fu, 0x7A7Au, 0x767Du})
+                        extra.push_back(c);
+                } else if (std::string_view{set} == "KRko") {
+                    keys(0x3131, 0x3163);
+                }
+            }
             std::sort(extra.begin(), extra.end());
             if (!extra.empty()) {
                 std::scoped_lock lock{mutex};
