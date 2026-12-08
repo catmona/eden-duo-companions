@@ -110,8 +110,8 @@ void Publisher::BuildAbd(const live::LiveSnapshot& s) {
                                   : (days == 1 ? std::string{"tomorrow"} : "in " + std::to_string(days) + " days");
         o_abd.T("abd.days", in);
         o_abd.T("abd.when", (de ? std::string{"am 1. "} + dm[nm] : std::string{"on "} + en[nm] + " 1") + ", " + in);
-        o_abd.T("abd.cap", de ? "N\xC3\xA4" "chste Zahlung " + in + ", auf dein Erspartes"
-                              : "Next payment " + in + ", on your savings");
+        // visits13: the card sits under the savings, so the caption does not say "savings" again
+        o_abd.T("abd.cap", de ? "N\xC3\xA4" "chste Zahlung " + in : "Next payment " + in);
     } else {
         o_abd.T("abd.next", "");
         o_abd.T("abd.days", "");
