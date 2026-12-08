@@ -1211,8 +1211,10 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
             ++slots;
             pile[c.id] += StackCount(cat, c);
         }
-    // FIX-pages1-r3 4: "N of 2,400" (storage holds 2,400 piles), with a tip disc 28 px past the words (text_scale 4)
-    const std::string sth = chest ? Num(slots) + (de ? " von 2.400" : " of 2,400") : "";
+    // v5 pagesb: the spaces in use, as read ("N of 2,400" claimed the full house's room, which the module does not read)
+    const std::string sth = chest ? Num(slots) + (de ? (slots == 1 ? " Platz belegt" : " Plätze belegt")
+                                                     : (slots == 1 ? " space used" : " spaces used"))
+                                  : "";
     o_bag.T("pk.st.head", sth);
     o_bag.I("pk.st.head.qx", widths.Measure(sth) * 4 / 10 + 28);
     o_bag.I("pk.st.nr", chest ? 0 : 1);   // storage not read yet: the not-read line shows

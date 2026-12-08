@@ -224,6 +224,13 @@ std::string Pic(const std::string& path, int s) {
     return "module:acnh/" + path + "?s=" + std::to_string(s);
 }
 
+// v5 pagesb: a star sign's own star fragment (the game's Layout_MenuIcon_Starpiece<sign>), "" for any other item
+std::string SignPic(int item) {
+    static constexpr const char* sign[] = {"Capricornus", "Aquarius", "Pisces", "Aries", "Taurus", "Gemini",
+                                           "Cancer",      "Leo",      "Virgo",  "Libra", "Scorpio", "Sagittarius"};
+    return item >= 5985 && item <= 5996 ? std::string{"icon/menu/Starpiece"} + sign[item - 5985] : "";
+}
+
 } // namespace
 
 bool EventOn(const Bcsv& t, size_t row, int64_t day, int hemi) {
@@ -544,6 +551,9 @@ Say Tell(const Entry& e, int64_t day, const Names& n, int s) {
         return {Pic("icon/npc/boc", s), n.npc("boc"), L("Turnips until noon", "Rüben bis 12 Uhr"), 3};
     case Kind::Season: {
         const SeasonInfo& i = Seasons[e.id];
+        const std::string sign = SignPic(i.item);
+        if (!sign.empty()) // v5 pagesb: what the sign brings, star fragments, and for how long
+            return {Pic(sign, s), L(i.en, i.de), L("Star fragments ", "Sternsplitter ") + window(), 0};
         return {Pic("icon/item/" + std::to_string(i.item), s), L(i.en, i.de), window(), 0};
     }
     case Kind::Reminder: {
@@ -590,12 +600,13 @@ Mark MarkOf(const Entry& e, const Names& n) {
     }
     case Kind::Season: {
         const SeasonInfo& i = Seasons[e.id];
-        const bool sign = i.item >= 5985 && i.item <= 5996; // the star signs: no game icon of their own
-        std::string pic = sign ? "" : i.item == 5730 ? "icon/menu/ChristmasOrnamentA" : "icon/item/" + std::to_string(i.item);
-        // FIX-pages1-r3 cal 1: a season runs for weeks, so its legend row has no day and a "?" tip after its words;
+        // v5 pagesb: a star sign shows its own star fragment (no "?" disc in its place), and every season's legend
+        // row says the day it starts, as the cell does (it was a "?" disc after the words that nothing opened);
         // the ornaments season's row reads as the design's "Festive recipes"
+        const std::string sign = SignPic(i.item);
+        std::string pic = !sign.empty() ? sign : i.item == 5730 ? "icon/menu/ChristmasOrnamentA" : "icon/item/" + std::to_string(i.item);
         const std::string leg = i.item == 5730 ? L("Festive recipes", "Festliche Bauanleitungen") : L(i.en, i.de);
-        return {pic, L(i.en, i.de), std::string{"s:"} + i.en, sign ? L(i.en, i.de) : leg, sign, sign, !sign};
+        return {pic, L(i.en, i.de), std::string{"s:"} + i.en, leg, false, true, false};
     }
     default:
         return {};
@@ -769,6 +780,62 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     o.I("cal.sh.ok", room);
     o.I("cal.sh.full", v.Loaded() && !room);
 
+    // ---- v5 pagesb: the Today card beside the legend (it was "Last seen", a placeholder for visits the module
+    // cannot read): today's first entry or its weather, then up to two more things on or running today.
+    // When the month on show is not today's (after a reminder for a later month), the card tells the chosen day.
+    {
+        const bool here = today >= first && today < first + mo.days;
+        const int64_t tday = here ? today : day;
+        const auto& tl = mo.day[static_cast<size_t>(tday - first + 1)];
+        Say t;
+        size_t k = 0;
+        if (!tl.empty() && tl[0].kind != Kind::Season) {
+            t = Tell(tl[0], tday, n, 96);
+            k = 1;
+        } else if (tday == today && wx.now >= 0) {
+            static constexpr const char* en[] = {"Clear", "Sunny",      "Cloudy", "Overcast",
+                                                 "Rain",  "Heavy rain", "Snow",   "Heavy snow"};
+            static constexpr const char* dt[] = {"Klar",  "Sonnig",     "Wolkig", "Bedeckt",
+                                                 "Regen", "Starkregen", "Schnee", "Starker Schnee"};
+            const auto word = [&](int w) { return L(en[std::clamp(w, 0, 7)], dt[std::clamp(w, 0, 7)]); };
+            t.pic = "module:acnh/ui/today/wx/" + std::to_string(wx.now) + "?s=96&sky=1";
+            t.name = word(wx.now);
+            if (wx.next >= 0) {
+                const int h = wx.hour % 24;
+                t.sub = word(wx.next) + L(" at ", " um ") +
+                        (de ? std::to_string(h) + " Uhr"
+                            : std::to_string(h % 12 == 0 ? 12 : h % 12) + (h < 12 ? " AM" : " PM"));
+            } else {
+                t.sub = L("All day", "Den ganzen Tag");
+            }
+        } else if (!tl.empty()) {
+            t = Tell(tl[0], tday, n, 96);
+            k = 1;
+        } else {
+            t = {"module:acnh/ui/cal/calm?s=96", L("A quiet day", "Ein ruhiger Tag"), L("Nothing planned", "Nichts geplant"), 0};
+        }
+        std::vector<Entry> more(tl.begin() + static_cast<ptrdiff_t>(std::min(k, tl.size())), tl.end());
+        for (const Entry& e : mo.seasons) // running today, the one that ends first on top (mo.seasons is by end date)
+            if (tday >= e.from && tday <= e.to &&
+                std::none_of(more.begin(), more.end(), [&](const Entry& x) { return x.kind == e.kind && x.id == e.id; }) &&
+                !(k == 1 && tl[0].kind == e.kind && tl[0].id == e.id))
+                more.push_back(e);
+        const Date tg = DateOf(tday);
+        o.T("cal.t.head", here ? L("Today", "Heute") : n.date(tg.m, tg.d));
+        o.T("cal.t.pic", t.pic);
+        o.T("cal.t.name", t.name);
+        o.T("cal.t.sub", t.sub);
+        const size_t rn = std::min<size_t>(more.size(), 2);
+        o.I("cal.t.rn", static_cast<int64_t>(rn));
+        for (size_t j = 0; j < 2; ++j) {
+            const Say r = j < rn ? Tell(more[j], tday, n, 44) : Say{};
+            const std::string p = "cal.t." + std::to_string(j) + ".";
+            o.T(p + "pic", r.pic.empty() ? "" : r.pic + "&trim=1");
+            o.T(p + "name", r.name);
+            o.T(p + "sub", r.sub);
+        }
+    }
+
     // ---- v5 (pilot 3 cal.png): 158 x 80 cells, a number, one labelled mark or a face, the legend
     bool daisy = false, kk = false;
     std::vector<std::pair<Mark, int>> legend; // with its first day
@@ -818,7 +885,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     if (kk) {
         krows.push_back({KeyPic("icon/npc/tkkA"), n.npc("tkkA") + L(", Sat. night", ", Sa. abends")});
         tips.push_back(false);
-        after.push_back(true);
+        after.push_back(false); // v5 pagesb: no "?" after the words, the row already says when
     }
     for (const auto& [mk, d] : legend) {
         krows.push_back({mk.pic.empty() ? "" : KeyPic(mk.pic), mk.dated ? mk.legend + ", " + n.date(mo.m, d) : mk.legend});
