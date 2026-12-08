@@ -259,6 +259,8 @@ bool BuildCollectionArt(Art& art, const ArtKey& key, const std::string& piece, c
         const int at = key.Int("k", -1) / 4;
         if (at < 0 || at >= static_cast<int>(coll::Artworks.size()))
             return false;
+        const theme::Scope look(key.Int("k", 0) % 4); // k's low part is the look (thv): the night mat is the night
+                                                      // paper, not day cream on indigo (r5 M10, art and wishlist)
         const coll::Place b = coll::FitIn(coll::Artworks[static_cast<size_t>(at)], w, h);
         const double top = std::max(0.0, b.y - coll::Frame - 10), bot = std::min<double>(h, b.y + b.h + coll::Frame + 14);
         out = Image(w, h);

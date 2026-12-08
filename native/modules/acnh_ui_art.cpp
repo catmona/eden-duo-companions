@@ -564,7 +564,8 @@ void NightIcon(Image& img) {
                 ++shown;
                 dark += (Lum(p) + 0.05) / (0.0173 + 0.05) < 3.0; // 1c2148: relative luminance 0.0173
             }
-    if (!shown || dark * 5 < shown * 2) // under 40 % dark: it reads on the dark as it is
+    if (!shown || dark * 3 < shown) // under a third dark: it reads on the dark as it is (r5 M10: navy quills, insects
+                                    // and heads at 35-40 % dark were left under 3:1)
         return;
     const int r = std::max(2, (std::min(img.w, img.h) + 16) / 24);
     const Image small = draw::ResizeArea(img, img.w - 2 * r, img.h - 2 * r);
@@ -615,7 +616,7 @@ bool Art::Build(const ArtKey& key, Image& out) {
         day.params.erase("th");
         if (!BuildKey(day, out))
             return false;
-        if (out.w <= 120 && out.h <= 120) // icons, not pictures
+        if (out.w <= 200 && out.h <= 200) // icons, not pictures (crit and wardrobe pictures draw 150-170 wide: r5 M10)
             NightIcon(out);
         return true;
     }
