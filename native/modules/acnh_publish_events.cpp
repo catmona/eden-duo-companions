@@ -207,8 +207,10 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     // the island (a boat-tour island, Harv's, the hotel, a friend's) there is no museum to walk to. map14 (r5 M16):
     // at Kapp'n's dock (2) the bar is the boat tour, in an online session (7) it is who is here: the pockets are
     // the museum card's to say, not a line between the boat and the guests
-    const bool away = (place_kind >= 2 && place_kind <= 7), tool_card = hold_tool >= 1 && hold_tool <= 5;
-    bool museum = !mus_give.empty() && !away && !tool_card;
+    const bool away = (place_kind >= 2 && place_kind <= 7);
+    // a91 (owner): a tool in hand no longer opens its screen over Home (patch_v5a91.py), so no card says the museum line
+    // for it: the bar says it as with no tool
+    bool museum = !mus_give.empty() && !away;
     // e-1 visitors: today's visitor as read (TodayVisitor) or a special visitor
     // map12 (judge: Daisy Mae on a Monday at 9:30 PM): a visitor with set hours is on the island only in them;
     // Daisy Mae comes Sunday 5 AM-noon (the list keeps her name past noon, the game sends her away)
