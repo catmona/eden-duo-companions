@@ -228,6 +228,15 @@ bool HotelWithPier(Romfs& rf, const Image& icon, int side, bool built, Image& ou
 
 } // namespace
 
+// map14 (r5 kappn): where Kapp'n stands, the jetty acre's anchor (the pier the hotel's TypePier art is drawn on)
+bool MapJettySpot(const std::vector<uint8_t>& field_blocks, float& wx, float& wz) {
+    const int a = HotelAnchorIndex(field_blocks);
+    if (a <= 0)
+        return false;
+    wx = kHotelAnchor[a][0], wz = kHotelAnchor[a][1];
+    return true;
+}
+
 std::string MapFacilityNameLabel(MapIconKind kind, int stage, const FacilityFlags& f) {
     switch (kind) {
     case MapIconKind::Airport:

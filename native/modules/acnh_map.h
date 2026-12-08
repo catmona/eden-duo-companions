@@ -321,5 +321,7 @@ void MapSetFonts(Fonts* fonts);
 
 /// The hotel pier art side of an island (FieldBlockData): 0 SE, 1 SW, 2 no jetty acre.
 int MapPierSide(const std::vector<uint8_t>& field_blocks);
+/// The jetty's spot in world units (Kapp'n's dock, the hotel's pier): false with no jetty acre.
+bool MapJettySpot(const std::vector<uint8_t>& field_blocks, float& wx, float& wz);
 
 } // namespace acnh

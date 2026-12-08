@@ -439,6 +439,15 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
             if (std::isnan(home_spread[e].first))
                 home_spread[e] = mres_home[e];
     }
+    // map14 (r5 kappn, FIX13-LEFT: the dock badge never drew): Kapp'n is not always among the actors read (the lab,
+    // a scene where he is not loaded yet), but he never leaves his dock: while the player talks to him his badge
+    // stands on the jetty (MapJettySpot), where the bar's "at the dock" and the pier art say he is
+    if (island && place_kind == 2 && std::none_of(out_now.begin(), out_now.end(),
+                                                   [](const std::string& l) { return l.substr(0, 3) == "kpp"; })) {
+        float jx = 0, jz = 0;
+        if (MapJettySpot(s.field_blocks, jx, jz))
+            b.push_back({"kpp", jx, jz, 3, -1, true});
+    }
     // still visitors on today's list but not seen (the map not up outdoors yet): at the plaza, side by side
     if (island && !std::isnan(plaza_spot.first))
         for (const auto& v : vis_today)

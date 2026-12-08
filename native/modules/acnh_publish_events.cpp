@@ -200,8 +200,10 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     UpdateMuseum(s);
     // map13 (judge c09-c11: the museum said twice): the bar's museum line is said where nothing else says it. A tool
     // screen (rod, net, shovel, axe, can) ends in its "In pockets, not donated" card, the museum's own list; away from
-    // the island (a boat-tour island, Harv's, the hotel, a friend's) there is no museum to walk to
-    const bool away = place_kind >= 3 && place_kind <= 6, tool_card = hold_tool >= 1 && hold_tool <= 5;
+    // the island (a boat-tour island, Harv's, the hotel, a friend's) there is no museum to walk to. map14 (r5 M16):
+    // at Kapp'n's dock (2) the bar is the boat tour, in an online session (7) it is who is here: the pockets are
+    // the museum card's to say, not a line between the boat and the guests
+    const bool away = (place_kind >= 2 && place_kind <= 7), tool_card = hold_tool >= 1 && hold_tool <= 5;
     bool museum = !mus_give.empty() && !away && !tool_card;
     // e-1 visitors: today's visitor as read (TodayVisitor) or a special visitor
     // map12 (judge: Daisy Mae on a Monday at 9:30 PM): a visitor with set hours is on the island only in them;
