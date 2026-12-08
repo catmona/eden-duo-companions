@@ -323,6 +323,8 @@ private:
 
     // UI state (module actions)
     int page = 5; ///< 1 map .. 6 phone; v5 opens on Home (5): it has no tab row, so the Map layer (1) had no way back
+    int ui_from = 0;          ///< the page a return to Home left (3, 4, 2 Pockets, 14 / 15 art / flowers), for its shrink
+    uint64_t ui_from_ms = 0;  ///< ... set at that ui_open; "ui.from" holds it UiFromMs only (acnh_publish.cpp)
     int page_at = 0, tab_at = 0; ///< shown last tick; page_ms: when that changed (the chk.ms clock)
     int64_t page_ms = 0;
     /// the page's paper (manifest pg.cover.<page>) lifts on the change itself when nothing has loaded

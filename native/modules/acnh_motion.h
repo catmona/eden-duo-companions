@@ -38,6 +38,10 @@ inline constexpr int PressMs = 350;      ///< "Press A", ease_out
 inline constexpr int CardOutMs = 160;    ///< the talk card leaves (its pieces come in over 560)
 inline constexpr int CardLeadMs = 133;   ///< the talk card's pieces start this long after the talk page's fade does
                                          ///< (half of PageOpenMs): they drop onto a page already half in
+inline constexpr int SectionMs = 133;    ///< a section swaps inside a page (Home's tool layers): MOTION-SPEC MenuBook_Change, 4 frames
+inline constexpr int LayerMs = 267;      ///< a layer over a page (Pages chooser, visitors, Pockets moment): Fade_In, 8 frames
+inline constexpr int UiFromMs = 700;     ///< "ui.from" (the page a return to Home left) stays up this long: the shrink starts
+                                         ///< on its first tick, a later ui.pg change must not shrink it again
 inline constexpr int InstantMs = 1;      ///< a gate that must flip with no motion (tab_today)
 
 enum class Easing { In, Out, InOut };
@@ -70,6 +74,18 @@ inline constexpr GroupTiming Groups[] = {
     {"nohold", RevealMs, Easing::Out},
     {"equip", FromWidgetMs, Easing::Out},
     {"dfav", FromWidgetMs, Easing::Out},
+    // motion12 S2 (h/patch_v5motion12b.py applies these rows: the groups come after patch_motion runs)
+    {"v5_nw", SectionMs, Easing::InOut},     ///< Home's tool sections (binds v5.nm / dm / fm / gm0-3) swap: MenuBook_Change
+    {"v5_dw", SectionMs, Easing::InOut},
+    {"v5_fish", SectionMs, Easing::InOut},
+    {"v5_gd", SectionMs, Easing::InOut},
+    {"v5_gr", SectionMs, Easing::InOut},
+    {"v5_gt", SectionMs, Easing::InOut},
+    {"v5_gw", SectionMs, Easing::InOut},
+    {"v5_pages", LayerMs, Easing::InOut},       ///< the Pages chooser over Home: Fade_In
+    {"v5_vis", LayerMs, Easing::InOut},       ///< the visitors layer
+    {"v5_mompk", LayerMs, Easing::InOut},   ///< the Pockets moment layer
+    {"bootcard", PageOpenMs, Easing::InOut}, ///< the waiting page's card: Fade_In
 };
 
 // ---- manifest page transitions on ui.pg, by kind (h/patch_motion.py reads the rows)
@@ -85,6 +101,7 @@ inline constexpr PageTiming Pages[] = {
     {"shrink", ShrinkMs, Easing::InOut},
 };
 
+static_assert(LayerMs == PageOpenMs && SectionMs == CardLeadMs, "a layer fades as a page does, a section swaps in half");
 static_assert(CardLeadMs * 2 + 1 == PageOpenMs, "the talk card starts halfway through the page fade");
 
 // ---- the family, as the runtime applies it (mod_types_page.h ApplyEasing)
