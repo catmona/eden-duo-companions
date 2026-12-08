@@ -1458,6 +1458,12 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
                              60, 60),
                 0, 0);
             out = draw::Fit(grid, key.Num("s", 44), key.Num("s", 44));
+            if (key.Flag("tile")) { // collect11b: on the facts' card-face tile, as the marks beside it (night contrast)
+                const double d = key.Num("s", 44);
+                Image t = Card(art, d, d, C("e9dcb2"), d * 0.22);
+                draw::PasteC(t, draw::Fit(grid, d * 0.8, d * 0.8), t.w / 2.0, t.h / 2.0);
+                out = t;
+            }
             return true;
         }
         if (n == "cloud") { // MenuRecipe W_CategoryBase_00 CmnCategoryBase_L^s #e9edbf
@@ -1490,10 +1496,12 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             const std::string k = key.Str("k", "made");
             // the glyph fills its tile as the design's 40 px card-corner crop does: about 30 px seen on a 40 px tile
             // (the textures keep a rim of air; FIX-pages2-r4 DIY 1)
+            out = Card(art, d, d, C("e9dcb2"), d * 0.22);
+            if (k == "none") // collect11b: the empty box (a recipe not made yet)
+                return true;
             const Image mk = ui::ItemBadge(art, k, d * (k == "can" || k == "both" ? 0.98 : 0.95));
             if (mk.Empty())
                 return false;
-            out = Card(art, d, d, C("e9dcb2"), d * 0.22);
             draw::PasteC(out, mk, out.w / 2.0, out.h / 2.0);
             return true;
         }
