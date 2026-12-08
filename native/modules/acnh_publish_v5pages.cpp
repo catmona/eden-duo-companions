@@ -414,11 +414,11 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         std::string names;
         for (int j = 0; j < std::min(nn, 2); ++j)
             names += (j ? sep : std::string{}) + name(nx[j]);
-        std::string when = nn ? (de ? "Neu ab " : "New in ") + mon(nmo) : "";
+        // pages13b (r4 cpedia: Honeybee read as due later today): the line opens with "Not today", so the row under
+        // the Later today rows says it is next month's, "Not today: new in Mar."
+        std::string when = nn ? (de ? "Nicht heute: neu ab " : "Not today: new in ") + mon(nmo) : "";
         if (nn > 2)
             when += sep + "+" + N(nn - 2) + (de ? " weitere" : " more");
-        else if (nn)
-            when += de ? ", vorher nicht da" : ", not out before then";
         o_crit.T("crit.nx.head", names);
         o_crit.T("crit.nx.names", when);
         o_crit.T("crit.nx.pic", nn ? pic(nx[0], FindCritterInfo(*cat, k, all[nx[0]].item), 150, 68) : "");
@@ -517,6 +517,11 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         word = de ? std::string{"Schatten: "} + ShDe[sh] : std::string{ShEn[sh]} + " shadow";
     o_crit.T("crit.c.sh", word);
     o_crit.I("crit.c.sh.on", word.empty() ? 0 : 1);
+    // the price and place rows sit on an even pitch beside the 300-high picture: 60 for five fish rows, 72 for four
+    o_crit.I("crit.c.y1", word.empty() ? 362 : 356);
+    o_crit.I("crit.c.y1i", word.empty() ? 359 : 353);
+    o_crit.I("crit.c.y2", word.empty() ? 434 : 416);
+    o_crit.I("crit.c.y2i", word.empty() ? 431 : 413);
     if (!word.empty())
         o_crit.T("crit.c.oval", std::string{Key} + "ui/crit/oval?w=60&h=18&ew=" + std::to_string(Oval[sh][0]) +
                                     "&eh=" + std::to_string(Oval[sh][1]));

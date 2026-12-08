@@ -923,7 +923,12 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         // collect12 (Fable r3): a season's row said "Snowflakes in 4 days", the cell's start and the header's
         // "Next: ..., in 4 days" a third time; it now says what neither shows, the season's last day
         const Date end = DateOf(mk.to);
-        const std::string until = L(" until ", " bis ") + n.date(end.m, end.d);
+        // pages13b (r4 cal: "Snowflakes until Feb. / 24" left the day alone on line 2): the date's own space is a
+        // no-break space, so a long row breaks before the date and keeps "Feb. 24" whole
+        std::string dt = n.date(end.m, end.d);
+        if (const size_t sp = dt.rfind(' '); sp != std::string::npos)
+            dt.replace(sp, 1, "Â ");
+        const std::string until = L(" until ", " bis ") + dt;
         krows.push_back({mk.pic.empty() ? "" : KeyPic(mk.pic),
                          mk.to > 0                                ? mk.legend + until
                          : mk.dated && first + d - 1 != next_day ? mk.legend + " " + when

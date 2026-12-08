@@ -368,8 +368,8 @@ void Page::V5(const Values& v) {
                 : in.stored > 0 ? Grouped(in.stored, de) + (de ? " gelagert" : " in storage")
                                 : Grouped(in.owned, de) + (de ? " in den Taschen" : " in your pockets");
             if (held <= 0)
-                line = in.stored == 0 ? (de ? "Keine RÃ¼" "ben dabei oder gelagert" : "No turnips with you or in storage")
-                                      : (de ? "Keine RÃ¼" "ben dabei" : "No turnips with you");
+                line = in.stored == 0 ? (de ? "Keine Rüben dabei oder gelagert" : "No turnips with you or in storage")
+                                      : (de ? "Keine Rüben dabei" : "No turnips with you");
             else if (in.now < 0)
                 line = own + (de ? ", Verkauf ab Montag" : ", sell from Monday on");
             else if (now_p <= 0)
@@ -379,8 +379,19 @@ void Page::V5(const Values& v) {
             const int64_t gain = static_cast<int64_t>(now_p - in.buy) * held;
             made = held > 0 && now_p > 0 && in.buy > 0 ? (gain > 0 ? "+" : "") + Grouped(gain, de) : "";
         }
-        I("turn.past.r" + n, past || (here && j == 0) ? 1 : 0);
-        T("turn.past.w" + n, past ? in.past[j - off].week : here && j == 0 ? (de ? "Diese Woche" : "This week") : "");
+        // pages13b (r4 turnips: a one-row card under a tall card): with no past week yet the two rows under "Now" say
+        // when Daisy Mae comes and what becomes of this week, so the card holds three rows as it does with history
+        std::string wk = past ? in.past[j - off].week : here && j == 0 ? (rows > 0 ? (de ? "Diese Woche" : "This week") : (de ? "Jetzt" : "Now")) : "";
+        const bool tip = here && rows == 0 && j > 0;
+        if (tip && j == 1) {
+            wk = de ? "Sonntag" : "Sunday";
+            line = de ? "Daisy Mae verkauft Rüben, 5 - 12 Uhr" : "Daisy Mae sells turnips, 5 AM - noon";
+        } else if (tip) {
+            wk = de ? "Danach" : "After";
+            line = de ? "Diese Woche bleibt hier stehen" : "This week stays here when it ends";
+        }
+        I("turn.past.r" + n, past || (here && j == 0) || tip ? 1 : 0);
+        T("turn.past.w" + n, wk);
         T("turn.past.s" + n, line);
         T("turn.past.p" + n, made);
     }
@@ -399,7 +410,7 @@ void Page::V5(const Values& v) {
                                               : "From this week on, what you buy and sell is kept here.");
     // pages13 (r4 turnips: a "This week" row under "Past weeks"; the row is the owner's pick, LOST-REPORT ASK row 3)
     // and its pill fits the words (r4: about 420 px for "Past weeks"): turn.past.nar picks the 264 px pill
-    T("turn.past.h", here ? (rows > 0 ? (de ? "Woche für Woche" : "Week by week") : (de ? "Diese Woche" : "This week"))
+    T("turn.past.h", here ? (rows > 0 ? (de ? "Woche für Woche" : "Week by week") : (de ? "Deine Rüben" : "Your turnips"))
                           : (de ? "Vergangene Wochen" : "Past weeks"));
     I("turn.past.nar", !de || (here && rows == 0) ? 1 : 0);
     I("turn.past.wide", !de || (here && rows == 0) ? 0 : 1);
