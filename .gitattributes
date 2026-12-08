@@ -2,3 +2,6 @@
 packages/PokemonLegendsZA/dualscreen/manifest.json linguist-generated=true
 native/modules/za_ui_catalog.h linguist-generated=true
 tools/za/ui_bindings.generated.json linguist-generated=true
+# scripts run by bash and python keep LF whatever core.autocrlf says (Senti go 5.3, audit 17 W1)
+*.sh text eol=lf
+*.py text eol=lf
