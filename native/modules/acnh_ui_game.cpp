@@ -432,7 +432,17 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
     for (const Pic& i : Pics)
         if (g == i.group && n == i.piece) {
             square(key.Num("s", 40), 100);
-            p.Put(p.src.model(i.model), 50, 50, 100);
+            const Image pic = p.src.model(i.model);
+            const double t = key.params.count("o") ? std::clamp(key.Num("t", 3), 1.0, 8.0) : 0;
+            if (t > 0 && !pic.Empty()) { // a rim of colour o, t units wide (the Pages tile's book on the night disc)
+                const Rgba o = key.Col("o", C(251, 243, 213));
+                Image rim = pic;
+                for (size_t q = 0; q + 3 < rim.rgba.size(); q += 4)
+                    rim.rgba[q] = o.r, rim.rgba[q + 1] = o.g, rim.rgba[q + 2] = o.b;
+                for (int d = 0; d < 16; ++d)
+                    p.Put(rim, 50 + t * std::cos(d * 0.3926991), 50 + t * std::sin(d * 0.3926991), 100 - 2 * t);
+            }
+            p.Put(pic, 50, 50, 100 - 2 * t);
             return true;
         }
     if (g == "arrow") { // a chevron on a disc: dir l or r, c the disc, g the sign
@@ -520,6 +530,11 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
         if (n == "page") {
             square(key.Num("s", 38), 100);
             p.Put(p.Mask("LCatalogShoppingOnlineCatBtn", "IconCat_LimitedTime^s", key.Col("c", Cream)), 50, 50, 96);
+            return true;
+        }
+        if (n == "crit") { // the Pages tile's Critterpedia mark in c (ui/day/crit is cream only: it vanished by day)
+            square(key.Num("s", 38), 100);
+            p.Put(p.Mask("LStorageCategory", "IconCatFishInsectDiveFish^s", key.Col("c", Cream)), 50, 50, 100);
             return true;
         }
         if (n == "box") { // a chip: c in an edge of e, t px thick
@@ -938,7 +953,7 @@ bool IsPicture(std::string_view g, std::string_view n) {
     for (const Pic& i : Pics)
         if (g == i.group && n == i.piece)
             return true;
-    return (g == "cal" && n == "page") || (g == "coll" && n == "tab") || (g == "pockets" && n == "diy") ||
+    return (g == "cal" && (n == "page" || n == "crit")) || (g == "coll" && n == "tab") || (g == "pockets" && n == "diy") ||
            (g == "day" && (n == "miles" || n == "crit" || n == "list" || n == "box"));
 }
 
