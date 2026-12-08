@@ -286,20 +286,39 @@ void Page::Facts(int64_t ms) {
         const char* at = std::strchr(s.order, p.colour);
         return at && *at && s.seed[at - s.order] == p.gene;
     };
-    int shown = 0, goal = -1;
+    const auto crop = [](std::string pic) { return pic.empty() ? pic : pic + "&crop=1"; };
+    const auto bought = [&](char colour) { // a colour sold as seeds: never a pair's aim, nor the goal
+        const char* at = std::strchr(s.order, colour);
+        return at && *at && s.seed[at - s.order] >= 0;
+    };
+    const auto both = [&](char x, char y) {
+        return x == y ? (comma ? "zwei " + word(x, false) : "two " + word(x, true))
+                      : word(x, false) + (comma ? " und " : " and ") + word(y, false);
+    };
+    // the pairs: first the steps that breed a colour no seed bag sells (roses: orange, pink, purple, black ...), then,
+    // when fewer than three are left, the hybrid steps (a special white or red on the way to blue)
+    int pick[3], shown = 0, goal = -1;
+    for (const bool pass : {true, false})
+        for (int i = 0; i < st.n && shown < 3; ++i) {
+            const data::StepRow& r = st.p[i];
+            if ((ok && Done(r, island)) || bought(r.colour) != !pass)
+                continue;
+            pick[shown++] = i;
+        }
+    // the goal is the first colour not grown that no seed bag sells
+    for (int k = 0; k < shown && goal < 0; ++k)
+        if (!bought(st.p[pick[k]].colour))
+            goal = pick[k];
     bool seeds = true; // every pair shown is of seed-bag flowers
-    for (int i = 0; i < st.n && shown < 3; ++i) {
-        const data::StepRow& r = st.p[i];
-        if (ok && Done(r, island))
-            continue;
-        if (goal < 0)
-            goal = i;
-        const std::string c = "p." + std::to_string(shown++) + ".";
+    for (int k = 0; k < shown; ++k) {
+        const data::StepRow& r = st.p[pick[k]];
+        const std::string c = "p." + std::to_string(k) + ".";
         const auto [a, b] = ok ? Here(r, island) : std::pair{true, true};
         I(c + "on", 1);
-        T(c + "a", Pic(species, r.a.colour, a, 56, 56));
-        T(c + "b", Pic(species, r.b.colour, b, 56, 56));
-        T(c + "c", Pic(species, r.colour, true, 56, 56));
+        // the parents in their own colours (what to look for), the flower filling its tile; the note says which are missing
+        T(c + "a", crop(Pic(species, r.a.colour, true, 68, 68)));
+        T(c + "b", crop(Pic(species, r.b.colour, true, 68, 68)));
+        T(c + "c", crop(Pic(species, r.colour, true, 68, 68)));
         const double pct = Percent(r);
         const long in = pct > 0 ? std::max(1L, std::lround(100 / pct)) : 0;
         T(c + "line", (comma ? "1 von " : "1 in ") + std::to_string(in) + (comma ? " wird " : " will be ") + word(r.colour, false));
@@ -311,8 +330,13 @@ void Page::Facts(int64_t ms) {
         else if (a && b)
             note = comma ? "Beide auf deiner Insel" : "Both on your island";
         else {
+            const bool one = a || b;
             const char need = !a ? r.a.colour : r.b.colour;
-            note = (comma ? "Es fehlt: " : "Plant a ") + word(need, false) + (comma ? "" : " first");
+            const bool buy = (!a ? sa : true) && (!b ? sb : true);
+            // seed bags: "Buy white seeds" for a pair of two whites, "Buy white and red seeds"
+            const std::string what = one || (buy && r.a.colour == r.b.colour) ? word(need, false) : both(r.a.colour, r.b.colour);
+            note = buy ? (comma ? "Samen: " + what : "Buy " + what + " seeds")
+                       : (comma ? "Es fehlt: " + what : "Breed " + what + " first");
         }
         T(c + "note", note);
     }
@@ -323,13 +347,15 @@ void Page::Facts(int64_t ms) {
     I("v5.goal", goal >= 0 ? 1 : 0);
     if (goal >= 0) {
         const data::StepRow& r = st.p[goal];
-        T("v5.goal.pic", Pic(species, r.colour, true, 56, 56));
+        T("v5.goal.pic", crop(Pic(species, r.colour, true, 56, 56)));
         const int ha = island.colour[species][ColourAt(r.a.colour)], hb = island.colour[species][ColourAt(r.b.colour)];
         const int pairs = r.a.colour == r.b.colour ? ha / 2 : std::min(ha, hb);
         const std::string what = Upper(word(r.colour, false)) + ": ";
-        T("v5.goal.line", !ok ? what + (comma ? "die nächste Farbe" : "the next color to breed")
-                          : what + std::to_string(pairs) + (comma ? (pairs == 1 ? " Paar bereit" : " Paare bereit")
-                                                                  : (pairs == 1 ? " pair ready" : " pairs ready")));
+        // with no pair ready, the goal says what makes one, not "0 pairs ready"
+        T("v5.goal.line", !ok          ? what + (comma ? "die nächste Farbe" : "the next color to breed")
+                          : pairs == 0 ? what + (comma ? "aus " : "from ") + both(r.a.colour, r.b.colour)
+                                       : what + std::to_string(pairs) + (comma ? (pairs == 1 ? " Paar bereit" : " Paare bereit")
+                                                                               : (pairs == 1 ? " pair ready" : " pairs ready")));
     } else {
         T("v5.goal.pic", Pic(species, s.order[n - 1], true, 56, 56));
         T("v5.goal.line", comma ? "Alle Farben gezüchtet" : "Every color grown");
