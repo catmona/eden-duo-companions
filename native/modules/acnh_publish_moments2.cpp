@@ -553,15 +553,17 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         pill("p1", it_id ? "If you customize it" : "", "");
         // the colour made now and the colours made before are not read: "Colours not made yet" keeps its label with
         // the value absent (gap rule), the line says how many colours there are
+        // shops11c (b08): the band says the kits in the pockets once; the tiles give what a change takes and what a
+        // kit costs (the kit's ItemParam price), not the pocket count again
+        const auto* kci = kit ? cat->FindItem(kit) : nullptr;
+        const int64_t kit_buy = kci && kci->price > 0 ? kci->price : 0;
         if (it_id)
-            tiles({{"Kits in your pockets", kit ? icon(kit, 44) : "",
-                    cost > 0 && kits >= cost ? Num(kits - cost) : Num(kits),
-                    cost > 0 && kits >= cost ? "after this change"
-                    : cost > 0               ? Num(cost - kits) + " short of a change"
-                                             : "at your workbench"},
-                   // the colours made before are not read: the tile gives what one change costs (ItemRemake), once
-                   {"Each change takes", kit ? icon(kit, 44) : "", cost > 0 ? Num(cost) : "",
-                    cost > 0 ? (cost == 1 ? "kit" : "kits") : ""}});
+            tiles({{"Each change takes", kit_i.empty() ? "" : icon(kit, 44), cost > 0 ? Num(cost) : "",
+                    cost <= 0          ? ""
+                    : kits >= cost     ? Plural(kits - cost, "kit", "kits") + " left after it"
+                                       : "you need " + Num(cost - kits) + " more"},
+                   {"A kit costs", kit_buy > 0 ? bell44 : "", kit_buy > 0 ? Num(kit_buy) : "",
+                    kit_buy > 0 ? "Bells to buy" : ""}});
         else
             tiles({});
         // the game's colour names (String/Remake/STR_Remake_BodyColor, labels "<kind>_<id>_<index>"), in index order
@@ -572,12 +574,18 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                     if (const int n = RemakeColourIndex(label, it_id); n >= 0)
                         names.emplace_back(n, Msbt::ToUtf8(raw));
         std::sort(names.begin(), names.end());
+        // shops11c (b08): each colour with the game's own picture of the item in it (Layout_FtrIcon_<res>_Remake_<n>_0,
+        // the name the item icon resolver uses for colour 0), six to a card
+        const auto* ici = it_id ? cat->FindItem(it_id) : nullptr;
+        const std::string res = ici ? ici->res_name : "";
         std::vector<Row> rs;
         for (const auto& [n, name] : names)
-            rs.push_back(Row{.n = name});
+            rs.push_back(Row{.i = res.empty() ? "" : std::string{Key} + "icon/ftr/" + res + "_Remake_" + std::to_string(n) +
+                                                     "_0?s=48&trim=1",
+                             .n = name});
         pill("p2", it_id ? "Colours" : "",
-             rs.size() > 4 ? std::string{"the first 4"} : ""); // the count is in the facts
-        list(2, rs, "Its colours are not read yet");
+             rs.size() > 6 ? Num(6) + " of " + Num(static_cast<int64_t>(rs.size())) : ""); // the count is in the facts
+        list(3, rs, "Its colours are not read yet");
         break;
     }
     case 5: { // Orville at the desk: the Nook Miles Tickets in the pockets
