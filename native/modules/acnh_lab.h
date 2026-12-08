@@ -44,6 +44,12 @@ struct Scenario {
     /// "force":{bind:value}: module outputs the scenario pins after every publish (a whole number -> i64, else text),
     /// for runtime-owned states no snapshot field reaches (ui.phone.*, acnh.build_ok, ui.nav).
     std::map<std::string, std::string> force;
+    /// "press":[arg,..]: module pr_f flag writes (acnh_press.h FlagArg), one per publish after the step's actions, for
+    /// the runtime @flag states a scenario needs (lab.py makes them from its "render" @flag lines: theme, chk.open).
+    std::vector<int64_t> press;
+    /// "reset":[arg,..]: pr_f writes that put the kept flags this step changed back; run when the next step starts or
+    /// the lab ends, so no step's theme or turn.true is left for the next step or on the device.
+    std::vector<int64_t> reset;
 };
 
 /// Parses one scenario. False (and `why`) on malformed JSON or a non-object; unknown keys and wrong types are skipped.

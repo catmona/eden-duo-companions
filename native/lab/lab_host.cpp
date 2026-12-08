@@ -28,6 +28,7 @@
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
+#include "acnh_flavor.h"
 #include "acnh_font.h"
 #include "acnh_lab.h"
 #include "acnh_map.h"
@@ -254,7 +255,13 @@ int main(int argc, char** argv) {
         if (scn.id.empty())
             scn.id = std::filesystem::path(argv[a]).stem().string();
         g_host.out.clear();
-        g_host.out["acnh.build_ok"] = int64_t{1}; // the glue's (01006F8002326000.cpp) on a known build
+        // the glue's (01006F8002326000.cpp Sample) outputs as the device's game gives them: a known build, the one
+        // the owner's game runs (3.0.3; the Home footer and the version page read acnh.ver.idx), the game font
+        // decoded and the start pictures built
+        g_host.out["acnh.build_ok"] = int64_t{1};
+        g_host.out["acnh.ver.idx"] = int64_t{acnh::flavor::BuildIndex("FF1D1C05670DB602")};
+        g_host.out["acnh.font"] = int64_t{1};
+        g_host.out["boot.art"] = int64_t{1};
         g_host.props = scn.props;
         g_host.scn = &scn;
         acnh::Live* live = acnh::LiveCreate(api, services);

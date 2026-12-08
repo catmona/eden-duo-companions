@@ -123,16 +123,20 @@ public:
         fw_loaded = fw_loaded || xs; // the lab has no kept flags: the day's island counts start empty
     }
     /// The lab's fresh Publisher per step takes the start gates the game already passed (the ready hold, the
-    /// picture prewarm), so a step opens on its page and not on "waiting" for about a second.
+    /// picture prewarm), so a step opens on its page and not on "waiting" for about a second. It also carries the
+    /// nav token on, one past the last step's: the runtime keeps @flag values across steps, and a card a step's tap
+    /// stamped with its ui.nav (v5.vis, chk.open, v5.mus, ...) must not match the next step's restarted ui.nav.
     struct LabGates {
         bool ready = false, warm = false;
         uint64_t cover_all = 0;
+        int64_t nav = 1;
     };
     LabGates LabGatesNow() const {
-        return {ready_shown, prewarm_done, cover_all};
+        return {ready_shown, prewarm_done, cover_all, ui_nav};
     }
     void LabGatesSet(const LabGates& g) {
         ready_shown = g.ready, prewarm_done = g.warm, cover_all = g.cover_all;
+        ui_nav = (g.nav > 0 ? g.nav : 0) + 1;
     }
 
 private:

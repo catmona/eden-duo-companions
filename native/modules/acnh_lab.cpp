@@ -584,6 +584,10 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
     if (const J* v = doc.Get("force"))
         for (const auto& [k, x] : v->o)
             out.force[k] = x.t == J::Str ? x.s : std::to_string(x.I());
+    for (const auto& [key, list] : {std::pair{"press", &out.press}, std::pair{"reset", &out.reset}})
+        if (const J* v = doc.Get(key))
+            for (const J& a : v->a)
+                list->push_back(a.I());
     if (const J* v = doc.Get("actions"))
         for (const J& a : v->a)
             if (a.t == J::Arr && !a.a.empty() && a.a[0].t == J::Str)
