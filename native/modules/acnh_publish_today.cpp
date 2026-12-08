@@ -306,33 +306,66 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                 // A title whose second line is wider than that at 26 px (scale 4, factor 0.4) drops ONE text step to
                 // 20 px (scale 3, factor 0.3) and still takes two lines: bar + 8 draws l1 / l2 at the small size
                 const double room2 = (bonus || five) ? 190.0 : 240.0;
-                // hyphens = true also breaks after a '-' ("Group-" / "Stretching"), only for the small step
-                auto split = [&](double f, bool hyphens, std::string& l1, std::string& rest) {
+                // pieces of the title (ans3r2): words split at spaces, every CJK character its own piece (no spaces in
+                // Japanese, Chinese, Korean titles), with hyphens = true also after a '-' ("Group-" / "Stretching");
+                // glue = no space before the piece, so it joins the line without one
+                struct Piece {
+                    std::string text;
+                    bool glue;
+                };
+                auto pieces = [&](bool hyphens) {
+                    std::vector<Piece> v;
+                    std::string cur;
+                    bool cur_glue = false;
+                    auto flush = [&] {
+                        if (!cur.empty())
+                            v.push_back({cur, cur_glue});
+                        cur.clear();
+                    };
+                    for (size_t i = 0; i < title.size();) {
+                        const unsigned char c = static_cast<unsigned char>(title[i]);
+                        const size_t n = std::min<size_t>(c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4, title.size() - i);
+                        const std::string ch = title.substr(i, n);
+                        const bool glued = i > 0 && title[i - 1] != ' ';
+                        const uint32_t cp = n == 3 ? ((c & 0x0Fu) << 12) | ((static_cast<unsigned char>(title[i + 1]) & 0x3Fu) << 6) |
+                                                         (static_cast<unsigned char>(title[i + 2]) & 0x3Fu)
+                                                   : n == 4 ? 0x10000u : 0u;
+                        if (ch == " ") {
+                            flush();
+                        } else if (n >= 3 && cp >= 0x2E80 && !(cp >= 0xE000 && cp <= 0xF8FF)) {
+                            flush();
+                            v.push_back({ch, glued});
+                        } else {
+                            if (cur.empty())
+                                cur_glue = glued;
+                            cur += ch;
+                            if (hyphens && ch == "-" && i + 1 < title.size() && title[i + 1] != ' ')
+                                flush();
+                        }
+                        i += n;
+                    }
+                    flush();
+                    return v;
+                };
+                auto split = [&](double f, bool hyphens, std::string& l1, std::string& rest, double slack = 0.0) {
                     l1.clear();
                     rest.clear();
-                    for (size_t a = 0; a < title.size();) {
-                        size_t b = std::min(title.find(' ', a), title.size());
-                        bool joined = false; // this piece follows a '-' with no space
-                        size_t hy = hyphens ? title.find('-', a) : std::string::npos;
-                        if (hy != std::string::npos && hy + 1 < b)
-                            b = hy + 1, joined = true;
-                        const std::string word = title.substr(a, b - a);
-                        const bool glue = hyphens && a > 0 && title[a - 1] == '-';
+                    for (const Piece& pc : pieces(hyphens)) {
                         const std::string& cur = rest.empty() ? l1 : rest;
-                        const std::string sep = (cur.empty() || glue) ? "" : " ";
-                        const std::string next = l1 + sep + word;
-                        if (rest.empty() && (l1.empty() || widths.Measure(next) * f <= room1))
+                        const std::string sep = (cur.empty() || pc.glue) ? "" : " ";
+                        const std::string next = l1 + sep + pc.text;
+                        if (rest.empty() && (l1.empty() || widths.Measure(next) * f <= room1 + slack))
                             l1 = next;
                         else
-                            rest += sep + word;
-                        a = joined ? b : b + 1;
+                            rest += sep + pc.text;
                     }
                 };
-                bool small_step = false, wide = false;
+                bool small_step = false, wide = false, cnt_hidden = false;
                 if (two_lines) {
                     std::string l1, rest;
                     split(0.4, false, l1, rest);
-                    if (widths.Measure(rest) * 0.4 > room2) {
+                    // a first word wider than line 1 (Russian "Индивидуализируй") also takes the step down
+                    if (widths.Measure(rest) * 0.4 > room2 || widths.Measure(l1) * 0.4 > room1 + 0.5) {
                         small_step = true;
                         split(0.3, false, l1, rest);
                         if (widths.Measure(rest) * 0.3 > room2) {
@@ -344,44 +377,50 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                             }
                         }
                     }
-                    // ans3 (owner 17, Dec 7): a second line that is still too wide at the small step runs on into the
-                    // count's room: the room up to the card edge less the count's own width (20 px, 0.3 x) and 8,
-                    // less the x2 tab's 50 when it is there; the count stays at the edge, so nothing overlaps. Line 1
-                    // takes the same 10 px of soft overrun the hyphen break already had (its box is 260 wide).
+                    // ans3 / ans3r2 (owner 17, Dec 7): a second line that is still too wide at the small step takes the
+                    // wide tier (bar 16 + k, patch_v5ans3r2.py): both lines start 12 px further left (x RX + 78, 4 px from
+                    // the disc) and line 1 may run 10 px past its room as before (+ the 12). Line 2 first runs on up to the
+                    // count (room: 316 + 12 less the count's width, at least 48, and 4 of air, less the x2 tab's 38 moved 12
+                    // right to hang near the card edge); if it is still too wide the count gives its room up (cnt_hidden,
+                    // bar + 4; the tab, when shown, still takes 30)
                     if (small_step && widths.Measure(rest) * 0.3 > room2) {
+                        constexpr double kShift = 12.0;
+                        const bool tab = bonus || five;
                         const double cw = widths.Measure(o_today_cnt) * 0.3;
-                        const double room2w = 316.0 - (cw > 48.0 ? cw : 48.0) - 4.0 - ((bonus || five) ? 50.0 : 0.0);  // patch_v5home.py wide l2 wrap
+                        const double room2s = 316.0 + kShift - (cw > 48.0 ? cw : 48.0) - 4.0 - (tab ? 38.0 : 0.0);
+                        const double room2h = 316.0 + kShift - (tab ? 30.0 : 4.0);
                         std::string w1, w2;
-                        const double r1 = room1;
-                        for (const double slack : {0.0, 10.0}) {
-                            // greedy words at 0.3 up to room1 + slack
-                            w1.clear();
-                            w2.clear();
-                            for (size_t a = 0; a < title.size();) {
-                                const size_t b = std::min(title.find(' ', a), title.size());
-                                const std::string word = title.substr(a, b - a);
-                                const std::string nx = w1.empty() ? word : w1 + " " + word;
-                                if (w2.empty() && (w1.empty() || widths.Measure(nx) * 0.3 <= r1 + slack))
-                                    w1 = nx;
-                                else
-                                    w2 += (w2.empty() ? "" : " ") + word;
-                                a = b + 1;
+                        bool fits = false, hid = false;
+                        for (const bool h : {false, true}) {
+                            for (const double extra : {kShift, kShift + 10.0}) {
+                                split(0.3, false, w1, w2, extra);
+                                if (widths.Measure(w2) * 0.3 <= (h ? room2h : room2s)) {
+                                    fits = true;
+                                    hid = h;
+                                    break;
+                                }
                             }
-                            if (widths.Measure(w2) * 0.3 <= room2w)
+                            if (fits)
                                 break;
                         }
-                        if (widths.Measure(w2) * 0.3 <= room2w ||
-                            widths.Measure(w2) < widths.Measure(rest)) {
+                        if (fits || widths.Measure(w2) < widths.Measure(rest)) {
                             l1 = w1;
                             rest = w2;
-                            wide = widths.Measure(rest) * 0.3 > room2;
+                            wide = true;
+                            cnt_hidden = fits ? hid : true;
                         }
                     }
                     o_today.T(p + "l1", l1);
                     o_today.T(p + "l2", rest);
                 }
                 o_today.I(p + "bar", ((bonus || five) ? 2 : 0) + (prog >= goal ? 1 : 0) +
-                                         (wide ? 16 : (two_lines ? 4 : 0) + (small_step ? 8 : 0)));
+                                         (wide ? 16 + (cnt_hidden ? 4 : 0) : (two_lines ? 4 : 0) + (small_step ? 8 : 0)));
+                // ans3r2: the x2 tab sits 12 px nearer the card edge on a wide-tier row (x2w), the count drops out when
+                // line 2 takes its room (cnth), and the plain tab (x2n) hides then
+                o_today.I(p + "x2n", ((bonus || five) && !wide) ? 1 : 0);
+                o_today.I(p + "x2w", ((bonus || five) && wide) ? 1 : 0);
+                o_today.I(p + "cnth", cnt_hidden ? 1 : 0);
+                o_today.I(p + "cntx", (bonus || five) ? (wide ? 38 : 50) : 0); // the count sits this far left of the card edge
                 // checklist judge fix 3: the count pill sizes from its text (text_scale 4 = 0.4 x
                 // the scale-10 width) with 16 px each side, never under the T9d 110 nor past the
                 // 220 card's 10 px rims ("5000/5000")
