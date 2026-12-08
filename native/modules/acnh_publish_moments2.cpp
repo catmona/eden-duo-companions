@@ -584,10 +584,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         title(kTitles[5], "Orville at the desk");
         const uint16_t tk = by_label("MilePlaneTicket");
         const int t = tk ? in_pockets(tk) : 0;
-        look(tk ? icon(tk, 190) : "", "", "", "Ticket  \xC2\xB7  in your pockets",
+        look(tk ? icon(tk, 190) : "", "", "", "Ticket  \xC2\xB7  a trip to a mystery island",
              tk ? name_of(tk) : "Nook Miles Tickets are not read");
         band(tk ? 1 : 0, "",
-             t > 0 ? "You have " + Num(t) + ": a trip to a mystery island each" : "No tickets in your pockets");
+             t > 0 ? "You have " + Num(t) + " in your pockets, one per trip" : "None in your pockets yet");
         const int64_t tsell = tk ? sell_of(tk) : 0;
         // the Nook Stop price (miles) is not in a game table: the facts say what the trip needs instead, the free
         // pocket spaces to bring things home in
@@ -599,13 +599,13 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                    {"Nook's buys", bell34, tsell > 0 ? Num(tsell) : ""}});
         else
             facts({{"Nook's buys", bell34, tsell > 0 ? Num(tsell) : ""}});
-        pill("p1", t > 0 ? "If you fly now" : "Your Nook Miles", "");
+        pill("p1", t > 0 ? "If you fly now" : "To get one", "");
         if (t > 0)
             tiles({{"Tickets after", icon(tk, 44), Num(t - 1), t - 1 > 0 ? "in your pockets" : "none left"},
-                   {"Your Nook Miles", mile44, miles, "for more at the Nook Stop"}});
+                   {"Your Nook Miles", mile44, miles, "buy more at the Nook Stop"}});
         else
-            tiles({{"Tickets", tk ? icon(tk, 44) : "", "0", "get one at the Nook Stop"},
-                   {"Your Nook Miles", mile44, miles, ""}});
+            tiles({{"Your Nook Miles", mile44, miles, "to spend"},
+                   {"Where", tk ? icon(tk, 44) : "", "Nook Stop", "in Resident Services"}});
         // the mystery islands are not read: the section shows the tools a trip needs and which are in the pockets
         // (ItemParam.ItemKind), the trip's checklist
         static const std::pair<uint32_t, const char*> kTools[] = {
@@ -628,7 +628,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                     }
             with += got ? 1 : 0;
             if (got || any)
-                rs.push_back({art(got ? got : any, 52), word, "", "", got ? "in your pockets" : "not with you"});
+                rs.push_back({art(got ? got : any, 52), word, "", "", got ? "" : "left at home"});
         }
         pill("p2", s.pockets_ok && !rs.empty() ? "Take on the trip" : "",
              s.pockets_ok && !rs.empty() ? Num(with) + " of " + Num(static_cast<int64_t>(rs.size())) + " tools with you" : "");

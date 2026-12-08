@@ -1430,6 +1430,11 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                 if (extra.land_museum_c[k] < 0)
                     extra.land_museum_c[k] = FlagUid("EventFlagsLandParam",
                                                      "MuseumConstruction" + std::to_string(k + 1));
+            static const char* const Gates[] = {"CountMarket1AfterBuild", "CountTailorBuild", "EnableTailorBuild",
+                                                "HghPeddlerPurchaceToday"};
+            for (int k = 0; k < 4; ++k)
+                if (extra.land_shop_gate[k] < 0)
+                    extra.land_shop_gate[k] = FlagUid("EventFlagsLandParam", Gates[k]);
             if (extra.flag_kk_count < 0)
                 extra.flag_kk_count = FlagUid("EventFlagsPlayerParam", "TotakekeLiveCount");
             if (lab_xs) {

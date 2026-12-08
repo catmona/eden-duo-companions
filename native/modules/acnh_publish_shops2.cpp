@@ -107,6 +107,7 @@ const char* const kSec2[] = {"Orders today", "Selling them", "Sells best to C.J.
                              "Nearest to done", "Done today"};
 constexpr int kNS1 = sizeof(kSec1) / sizeof(kSec1[0]);
 constexpr int kNS2 = sizeof(kSec2) / sizeof(kSec2[0]);
+constexpr int kOneRowDrop = 56; // the short card's one row: half the second row's height down (shops11b)
 constexpr int kGridN = 10; // grid slots: six, all ten of Nook Shopping's daily selection (patch_v5shop9 s2.g.6-9)
 
 const char* const kWday[] = {"Sun.", "Mon.", "Tue.", "Wed.", "Thu.", "Fri.", "Sat."};
@@ -491,8 +492,12 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             tot += k * g.each * 3 / 2;
             nk += k * g.each;
             nf += k;
+            // shops11b (judge b04): every kind held is listed, the best first; the one kept for the museum says so
+            // (a kind held once and not donated: its price, "to donate", never added to the sum)
             if (k > 0)
-                grid.push_back({g.id, g.free, k, g.each * 3 / 2});
+                grid.push_back({g.id, g.free, k, g.each * 3 / 2, keep ? "+1 kept" : ""});
+            else if (keep)
+                grid.push_back({g.id, g.free, 1, g.each * 3 / 2, "to donate"});
         }
         // looking at: the cursor's catch, else the best one in the pockets
         const Slot* lk = nullptr;
@@ -544,10 +549,6 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             segs.push_back({2, "", false});
             segs.push_back({0, "Nook's Cranny", true});
         }
-        if (lk) { // shops10 (judge b04): the hero is not shown again in the grid under it
-            const uint16_t hid = lk->id;
-            grid.erase(std::remove_if(grid.begin(), grid.end(), [&](const Slot& g) { return g.id == hid; }), grid.end());
-        }
         s1 = id == 3 ? 3 : 4;
         t1.push_back({std::string{"All your "} + what, slots ? Num(tot) : "",
                       "for " + std::to_string(nf) + (id == 3 ? " fish" : nf == 1 ? " bug" : " bugs"), 1, ""});
@@ -558,8 +559,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                          [](const Slot& a, const Slot& b) { return a.each * a.count > b.each * b.count; });
         grid_on = !grid.empty();
         if (!grid_on)
-            msg = lk ? std::string{"No other "} + what + " to sell in your pockets"
-                     : std::string{"No "} + what + " to sell in your pockets";
+            msg = std::string{"No "} + what + " to sell in your pockets";
         break;
     }
     case 5: { // Jolly Redd
@@ -682,52 +682,82 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         break;
     }
     case 9: { // Label
-        const std::string h = hours(1); // the design's "Able Sisters open until 9 PM"
-        fact = "Able Sisters " + (h.rfind("until ", 0) == 0 ? "open " + h : h);
+        // shops11b (judge b08: the Able Sisters' hours in her header, "her theme", "Able Sisters" and zero tickets each
+        // said three times, "1 Label item" and "1 of 8 styles" not the game's): she visits, so the header says only
+        // that; the ticket's rule is her own words (TalkSNpc hgc/SP_hgc 041: "exchange it for an item that costs
+        // 3,000 Bells or less. Now, you can't use it at Timmy and Tommy's shop. ... I'll send my gift to you in the
+        // mail"), its price read from that line; her theme of the day is not read, so no card names it
+        fact = "Visiting today";
         const uint16_t tk = find_label("TailorTicket");
         const int p = count_in(tk, false), c = count_in(tk, true);
-        kind = std::string{"Ticket"} + kDot + "from Label";
+        std::string cap; // "3,000": the first number in her ticket line, as the game writes it in this language
+        if (const auto m = cat->Message(l, "TalkSNpc/hgc/SP_hgc")) {
+            const std::string t = m->Text("041");
+            for (size_t i = t.find_first_of("0123456789"); i != std::string::npos && i < t.size(); ++i) {
+                const char ch = t[i];
+                if (std::isdigit(static_cast<unsigned char>(ch)) ||
+                    ((ch == ',' || ch == '.' || ch == '\'') && i + 1 < t.size() &&
+                     std::isdigit(static_cast<unsigned char>(t[i + 1]))))
+                    cap += ch;
+                else
+                    break;
+            }
+        }
+        kind = std::string{"Her gift"} + kDot + "sent by mail";
         if (tk) {
             look_icon = icon(tk, 190);
             name = name_of(tk, 0);
         } else {
             nr = "Label's ticket is not read from the game";
         }
-        band = 0;
-        band_txt = "Trade it at the Able Sisters";
-        band_face = std::string{Key} + "icon/npc/hgc";
+        band = 2;
+        band_txt = "Use it at the Able Sisters";
+        if (!cap.empty()) { // the hero's fact line: what one ticket buys
+            segs.push_back({0, "One item up to", true});
+            segs.push_back({1, "", false});
+            segs.push_back({0, cap, false});
+        }
         s1 = 6;
-        // v5 visitors: her theme and the outfit are not read; the tickets you hold (read) and her rules fill the cards
         if (tk)
             t1.push_back({"Your tickets", std::to_string(p + c),
                           std::to_string(p) + " in your pockets, " + std::to_string(c) + " in storage", 2, icon(tk, 44)});
-        t1.push_back({"Match her theme", "1 or 2 tickets", "a closer fit earns more", 0, ""});
+        // SP_hgc 003 and 023-025: she names a fashion theme; the outfit needs at least a top and a bottom
+        t1.push_back({"To earn tickets", "Top and bottom", "dressed to the theme she names", 0, ""});
         s2 = 8;
-        u.push_back({"Her theme", "1 of 8 styles", "comfy, formal, sporty and more", 0, ""});
-        u.push_back({"A ticket buys", "1 Label item", "at the Able Sisters", 0, ""});
+        // SP_hgc 041 (not at Timmy and Tommy's) and 73 (what she brings is on show at the tailor shop the next day)
+        u.push_back({"Not taken at", "Nook's Cranny", "only at the tailor shop", 0, ""});
+        u.push_back({"Her own designs", "Next day", "on show at the tailor shop", 0, ""});
         break;
     }
-    case 10: { // Mabel: the game's rules for her shop and for the Cranny's upgrade, never your progress
-        // The save counts neither her visits, nor what was bought from her, nor the days since the Cranny opened, nor
-        // the Bells traded there (acnh-event-flag-tables: no such flags), and the game's tables hold no such numbers.
-        // These are the known rules (Nookipedia: Able Sisters, Nook's Cranny), shown as rules: no bar, no counter.
-        // the Able Sisters is not built while she visits: the header says so, not the shop's hours (judge b03)
-        fact = "Able Sisters not built yet";
+    case 10: { // Mabel: the game's rules for her shop and for the Cranny's upgrade, with what the save counts
+        // shops11b: the Land EventFlag table names its own counters (EventFlagsLandParam notes): CountMarket1AfterBuild
+        // "the small shop, which day since it opened", CountTailorBuild "the tailor shop's build-condition counter"
+        // (max 99), EnableTailorBuild "build conditions met", HghPeddlerPurchaceToday "on this visit, did someone on
+        // the island buy her goods". The 30 days and 200,000 Bells stay the known rules (Nookipedia: Nook's Cranny).
+        const bool ready = xs.tailor_ready > 0;
+        fact = ready ? "Able Sisters: ready to be built" : "Able Sisters not built yet";
         kind = std::string{"Clothes"} + kDot + "Mabel's stall";
-        // the looking-at card is Mabel herself (her face, the game's icon), with what you can spend on her wares
-        look_icon = std::string{Key} + "icon/npc/hgh";
+        look_icon = std::string{Key} + "icon/npc/hgh?s=190&trim=1";
         name = "Visiting today";
         band = 2; // the design's yellow band: where to find her until the shop opens
         band_txt = "Find her in the plaza";
         wallet_segs();
-        // the rules, worded as the game's conditions (never as a count: the save keeps none)
         s1 = 7;
-        t1.push_back({"Buy from her", "5 items", "over her visits", 0, ""});
-        t1.push_back({"Spend in all", "5,000", "on her wares", 1, ""});
-        t1.push_back({"She decides on", "3rd visit", "to open her shop", 0, ""});
+        if (xs.hgh_bought < 0 || xs.tailor_count < 0 || xs.tailor_ready < 0) { // flags not read: the known rules
+            t1.push_back({"Buy from her", "5 items", "over her visits", 0, ""});
+            t1.push_back({"Spend in all", "5,000", "on her wares", 1, ""});
+            t1.push_back({"She decides on", "3rd visit", "to open her shop", 0, ""});
+        } else {
+            t1.push_back({"On this visit", xs.hgh_bought ? "Bought" : "Nothing yet",
+                          xs.hgh_bought ? "from her stall" : "buy from her stall", 0, ""});
+            t1.push_back({"Toward her shop", Num(xs.tailor_count), "the game's own count", 0, ""});
+            t1.push_back({"Her shop", ready ? "Ready" : "Not yet", ready ? "conditions met" : "she decides when", 0,
+                          ""});
+        }
         s2 = 9;
-        note = "and Mabel has visited once";
-        u.push_back({"Nook's Cranny open", "30 days", "since it was built", 0, ""});
+        note = "and one visit from Mabel";
+        u.push_back({"Nook's Cranny open", xs.market_days < 0 ? "30 days" : "Day " + Num(xs.market_days),
+                     xs.market_days < 0 ? "since it was built" : "of the 30 it needs", 0, ""});
         u.push_back({"Bells traded there", "200,000", "in sales to the Cranny", 1, ""});
         break;
     }
@@ -883,7 +913,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         // apart, so four rows fill it), and the name line's and the price line's (two lines: -16 / +10)
         // three rows or fewer (a nameless item left out) spread over the card's four-row height, no band under them
         const int rows = (std::min(static_cast<int>(grid.size()), kGridN) + 2) / 3;
-        const int y = (lift ? -320 : 0) + (big ? (i / 3) * (rows <= 3 ? 46 : 23) : 0);
+        // shops11b: one row in the short card sits on its middle, not under the title with a band below
+        const int y = (lift ? -320 : 0) + (big ? (i / 3) * (rows <= 3 ? 46 : 23) : rows == 1 ? kOneRowDrop : 0);
         o_s2.I(p + "y", y);
         o_s2.I(p + "yn", y - (two ? 16 : 0));
         o_s2.I(p + "yp", y + (two ? 10 : 0));
