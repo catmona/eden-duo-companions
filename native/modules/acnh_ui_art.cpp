@@ -567,7 +567,7 @@ void NightIcon(Image& img) {
     if (!shown || dark * 5 < shown * 2) // under 40 % dark: it reads on the dark as it is
         return;
     const int r = std::max(2, (std::min(img.w, img.h) + 16) / 24);
-    const Image small = ResizeArea(img, img.w - 2 * r, img.h - 2 * r);
+    const Image small = draw::ResizeArea(img, img.w - 2 * r, img.h - 2 * r);
     Image out{img.w, img.h};
     for (int y = 0; y < small.h; ++y)
         for (int x = 0; x < small.w; ++x)
