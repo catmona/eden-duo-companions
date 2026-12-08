@@ -4,7 +4,7 @@
 // The talk card: one card per speaker, up for one talk (acnh_talk.h). What it shows depends on WHO speaks
 // (BuildCard): the museum for Blathers, the fortune guide for Katrina, what the day adds (EventCard) for
 // hosts and visitors, else the NPC's role or the resident's own facts. A Today chip opens the same card.
-// Read-only. Friendship and Redd are not shown (owner, Nov 30); no filler (owner, 10:51 PM).
+// Read-only. Redd is not shown (owner, Nov 30); Friendship shows now that the save gives it (C26, save11a); no filler.
 #include "acnh_fortune.h"
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
@@ -230,6 +230,8 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
         std::string key = who + "/" + std::to_string(gd) + "/" + std::to_string(lang) + "/" + std::to_string(own) + "/" + day_kick;
         for (const CardLine& c : day)
             key += "/" + c.text;
+        for (size_t k = 0; k < 10; ++k) // the save's memory facts (save11a)
+            key += "/" + std::to_string(xs.friendship[k]) + "," + std::to_string(xs.talked[k]) + "," + std::to_string(xs.moving[k]);
         if (owl) { // a donation made during the talk counts up, one every 120 ms
             const uint64_t now = live::NowMs();
             if (!up || wing_rise != talk.rises || wing_known != mus_known) { // the first read is no donation
@@ -374,9 +376,10 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                                                      "normal", "munter",    "hochnäsig", "schwesterlich"};
                 const Bcsv* race = cat ? cat->Table("NmlNpcRaceParam") : nullptr;
                 // the save's residents first, else (a villager of another island) the catalog
-                int pers = -1;
+                int pers = -1, slot = -1;
                 std::string rl;
                 for (const auto& rs : s.residents) {
+                    ++slot;
                     if (!rs.present || !race || rs.species >= race->Rows())
                         continue;
                     const std::string l = race->Str(rs.species, Bcsv::Key("Label", "string8"));
@@ -388,6 +391,9 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                         break;
                     }
                 }
+                // the save's memory of this player (save11a): packed to move away, Friendship, talked to today
+                const auto at = [&](const std::array<int, 10>& a) { return tk_res && slot < 10 ? a[size_t(slot)] : -1; };
+                const int moving = at(xs.moving), friendship = at(xs.friendship), talked = at(xs.talked);
                 const auto* v = cat ? cat->FindVillager(who) : nullptr;
                 if (rl.empty() && v && who.size() > 2)
                     pers = v->personality, rl = who.substr(0, who.size() - 2);
@@ -438,14 +444,33 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                                                       "Cute",   "Active",   "Elegant"};
                 static const char* const StyleDe[] = {"Schlicht", "Prä" "chtig", "Cool",
                                                       "Niedlich", "Aktiv",             "Elegant"};
-                if (v && v->hobby >= 1 && v->hobby <= 6)
-                    text_row(11 + v->hobby, L(HobbyEn[v->hobby - 1], HobbyDe[v->hobby - 1]));
+                if (moving == 1)
+                    text_row(5, L("Packed up to move away", "Packt für den Umzug"));
+                const std::string fr = friendship >= 0 ? L("Friendship ", "Freundschaft ") + std::to_string(friendship) : "",
+                                  tt = talked < 0 ? "" : talked ? L("Talked today", "Heute gesprochen")
+                                                                : L("Not talked to today", "Heute nicht gesprochen");
+                if (!fr.empty() && !tt.empty()) { // two lines, like the birthday: the value, then today's talk
+                    R r;
+                    r.icon = 6;
+                    r.type = 3;
+                    r.a = fr;
+                    r.cap = tt;
+                    rows.push_back(std::move(r));
+                } else {
+                    text_row(6, fr.empty() ? tt : fr);
+                }
+                std::string hb = v && v->hobby >= 1 && v->hobby <= 6 ? L(HobbyEn[v->hobby - 1], HobbyDe[v->hobby - 1]) : "";
                 if (v) {
                     std::string st;
                     for (const int x : {int{v->style1}, v->style2 == v->style1 ? 0 : int{v->style2}})
                         if (x >= 1 && x <= 6)
                             st += (st.empty() ? "" : ", ") + L(StyleEn[x - 1], StyleDe[x - 1]);
-                    text_row(9, st);
+                    if (fr.empty() && moving != 1) { // no save facts: hobby and style keep a row each
+                        text_row(11 + v->hobby, hb);
+                        text_row(9, st);
+                    } else { // one row for both, so the save's facts fit the card's four
+                        text_row(hb.empty() ? 9 : 11 + v->hobby, hb + (hb.empty() || st.empty() ? "" : " · ") + st);
+                    }
                 }
                 if (has_day)
                     kick = day_kick;

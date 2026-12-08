@@ -11,7 +11,8 @@
 //   6 nook-office     a talk with Tom Nook (talk label "rco")
 //   7 music           a talk with K.K. ("tkkA")
 //   8 quest-visitor   a talk with Gulliver ("gul")
-// (4, the villager's house, is not built: the house a stage belongs to is not read.)
+// (4, the villager's house, has no moment of its own: the save's NpcHouseList owner of the house stage opens the talk
+// page's "At home" card (house1, acnh_publish_scene.cpp) with the save's Friendship and talked-today rows, save11a.)
 // Diagnostics: `adb shell setprop debug.acnh.m2 <n>` shows moment n, "" ends it.
 // Values (every one the game's, read now, or "" and drawn absent):
 //   m2.title / m2.plate / m2.subx / m2.sub      the title plate (as wide as the title) and the subtitle after it
