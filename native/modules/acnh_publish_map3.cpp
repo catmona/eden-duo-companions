@@ -485,24 +485,15 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     static const Tool kTools[] = {{"Net", "Net", "Kescher"},        {"FishingRod", "Fishing rod", "Angel"},
                                   {"Shovel", "Shovel", "Schaufel"}, {"Axe", "Axe", "Axt"},
                                   {"Ladder", "Ladder", "Leiter"},   {"Slingshot", "Slingshot", "Schleuder"}};
-    static const uint32_t kAxeStone = Crc32("AxeStone");
     int with = 0;
     for (int t = 0; t < 6; ++t) {
         const std::string q = "mz.t." + std::to_string(t) + ".";
         const uint32_t kind = Crc32(kTools[t].kind);
         uint16_t got = 0, any = 0;
         if (pk) {
-            for (int i = 0; i < slots && !got; ++i)
-                if (const live::Item& it = s.pockets[i]; !it.Empty())
-                    if (const auto* ci = cat->FindItem(it.id);
-                        ci && (ci->kind == kind || (t == 3 && ci->kind == kAxeStone)))
-                        got = it.id;
-            if (!got)
-                for (const auto& it : cat->Items())
-                    if (it.kind == kind) {
-                        any = it.id;
-                        break;
-                    }
+            const ToolPick tp = PickTool(*cat, s, slots, kind, t == 3);
+            got = tp.got;
+            any = tp.any;
         }
         with += got ? 1 : 0;
         const uint16_t id = got ? got : any;

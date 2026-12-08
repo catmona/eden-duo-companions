@@ -375,7 +375,7 @@ void Page::V5(const Values& v) {
         T("turn.past.s" + n, line);
         T("turn.past.p" + n, made);
     }
-    I("turn.past.none", rows == 0 ? 1 : 0);
+    I("turn.past.none", rows == 0 && !here ? 1 : 0);
     I("turn.past.up", rows > 0 && made_all >= 0 ? 1 : 0);
     I("turn.past.dn", rows > 0 && made_all < 0 ? 1 : 0);
     const std::string weeks = std::to_string(rows) + (de ? (rows == 1 ? " Woche" : " Wochen") : rows == 1 ? " week" : " weeks");
