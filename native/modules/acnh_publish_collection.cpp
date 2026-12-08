@@ -231,12 +231,16 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
     o_artv5.T("art.v5.f2b", join(haunt));
     const bool here = s.visitor_ok && s.visitor_label == "fox";
     o_artv5.I("art.v5.redd", here);
-    // Redd: what is true today, never "not read yet" (PAGESA6 A2)
+    // Redd: what is true today, never "not read yet" (PAGESA6 A2); away, the line says what is left to find and where
+    // he will dock, not the boat that is not there (wave 10, b05 art 4)
     o_artv5.T("art.v5.f3", here ? (de ? "Reiner ist heute am Strand" : "Redd is on the beach today")
                            : s.visitor_ok ? (de ? "Reiner ist heute nicht da" : "Redd is not here today")
                                           : (de ? "Reiners Boot: am geheimen Strand" : "Redd's boat docks at the secret beach"));
     o_artv5.T("art.v5.f3b", here ? (de ? "Vergleiche jedes Werk mit seinen echten Zeichen" : "Check each work against its real signs")
-                                 : (de ? "Vier Werke auf seinem Boot, eins darfst du kaufen" : "Four works on his boat; you may buy one"));
+                                 : s.visitor_ok ? (de ? num(N - done) + " Werke fehlen noch; sein Boot liegt am geheimen Strand"
+                                                      : num(N - done) + " works still to find; he docks at the secret beach")
+                                                : (de ? num(N - done) + " Werke fehlen dem Museum noch"
+                                                      : num(N - done) + " works still to find for the museum"));
 }
 
 } // namespace acnh

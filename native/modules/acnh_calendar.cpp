@@ -552,8 +552,10 @@ Say Tell(const Entry& e, int64_t day, const Names& n, int s) {
     case Kind::Season: {
         const SeasonInfo& i = Seasons[e.id];
         const std::string sign = SignPic(i.item);
-        if (!sign.empty()) // v5 pagesb: what the sign brings, star fragments, and for how long
-            return {Pic(sign, s), L(i.en, i.de), L("Star fragments ", "Sternsplitter ") + window(), 0};
+        if (!sign.empty()) // v5 pagesb: what the sign brings, star fragments, and for how long; collect10: the
+            // fragments go in the name ("Sagittarius star fragments"), the line keeps the dates whole at 20 px
+            return {Pic(sign, s), n.de ? std::string{"Sternsplitter ("} + i.de + ")" : std::string{i.en} + " star fragments",
+                    window(), 0};
         return {Pic("icon/item/" + std::to_string(i.item), s), L(i.en, i.de), window(), 0};
     }
     case Kind::Reminder: {
@@ -602,11 +604,11 @@ Mark MarkOf(const Entry& e, const Names& n) {
         const SeasonInfo& i = Seasons[e.id];
         // v5 pagesb: a star sign shows its own star fragment (no "?" disc in its place), and every season's legend
         // row says the day it starts, as the cell does (it was a "?" disc after the words that nothing opened);
-        // the ornaments season's row reads as the design's "Festive recipes"
+        // the ornaments season keeps one name, the cell's "Ornaments" (collect10, b05 cal 3: the legend said
+        // "Festive recipes, Dec. 15" for the same mark and wrapped, its "15" alone on the next line)
         const std::string sign = SignPic(i.item);
         std::string pic = !sign.empty() ? sign : i.item == 5730 ? "icon/menu/ChristmasOrnamentA" : "icon/item/" + std::to_string(i.item);
-        const std::string leg = i.item == 5730 ? L("Festive recipes", "Festliche Bauanleitungen") : L(i.en, i.de);
-        return {pic, L(i.en, i.de), std::string{"s:"} + i.en, leg, false, true, false};
+        return {pic, L(i.en, i.de), std::string{"s:"} + i.en, L(i.en, i.de), false, true, false};
     }
     default:
         return {};
@@ -686,8 +688,11 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
                                              "Rain",  "Heavy rain", "Snow",   "Heavy snow"};
         static constexpr const char* dt[] = {"Klar",  "Sonnig",     "Wolkig", "Bedeckt",
                                              "Regen", "Starkregen", "Schnee", "Starker Schnee"};
-        const auto word = [&](int t) { return L(en[std::clamp(t, 0, 7)], dt[std::clamp(t, 0, 7)]); };
-        top.pic = "module:acnh/ui/today/wx/" + std::to_string(wx.now) + "?s=124&sky=1";
+        const auto word = [&](int t) { // collect10: no "Sunny" after dark
+            t = wx.night && t == 1 ? 0 : std::clamp(t, 0, 7);
+            return L(en[t], dt[t]);
+        };
+        top.pic = "module:acnh/ui/today/wx/" + std::to_string(wx.now) + "?s=124&sky=1" + (wx.night ? "&n=1" : "");
         top.name = word(wx.now);
         if (wx.next >= 0) {
             const int h = wx.hour % 24;
@@ -797,8 +802,11 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
                                                  "Rain",  "Heavy rain", "Snow",   "Heavy snow"};
             static constexpr const char* dt[] = {"Klar",  "Sonnig",     "Wolkig", "Bedeckt",
                                                  "Regen", "Starkregen", "Schnee", "Starker Schnee"};
-            const auto word = [&](int w) { return L(en[std::clamp(w, 0, 7)], dt[std::clamp(w, 0, 7)]); };
-            t.pic = "module:acnh/ui/today/wx/" + std::to_string(wx.now) + "?s=96&sky=1";
+            const auto word = [&](int w) { // collect10: no "Sunny" after dark
+                w = wx.night && w == 1 ? 0 : std::clamp(w, 0, 7);
+                return L(en[w], dt[w]);
+            };
+            t.pic = "module:acnh/ui/today/wx/" + std::to_string(wx.now) + "?s=96&sky=1" + (wx.night ? "&n=1" : ""); // the moon at 9:30 PM (b05 cal 4)
             t.name = word(wx.now);
             if (wx.next >= 0) {
                 const int h = wx.hour % 24;
@@ -901,6 +909,16 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         o.I(p + "tip", j < kn && tips[j]);
         o.I(p + "qa", j < kn && after[j]);
     }
+}
+
+int64_t NextMarkDay(const Month& a, const Month& b, int64_t today) {
+    for (const Month* mo : {&a, &b}) {
+        const int64_t first = DayOf(mo->y, mo->m, 1);
+        for (int d = 1; d <= mo->days; ++d)
+            if (first + d - 1 > today && FirstLabelled(mo->day[static_cast<size_t>(d)]))
+                return first + d - 1;
+    }
+    return -1;
 }
 
 std::string NextMark(const Month& a, const Month& b, int64_t today, const Names& n) {

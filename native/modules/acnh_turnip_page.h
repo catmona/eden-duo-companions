@@ -72,6 +72,7 @@ private:
     PageInput in;
     Values from, to;
     bool has_price = false; ///< a price of this week is out: the tall chart with bars and bands
+    bool fits = true;       ///< the prices so far fit one of the four patterns (Predict ok)
     int64_t start = 0;
     int fresh = -1; ///< the bar that springs up
     bool moves = false;

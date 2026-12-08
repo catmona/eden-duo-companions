@@ -281,7 +281,34 @@ bool BuildCollectionArt(Art& art, const ArtKey& key, const std::string& piece, c
             }
             i = Fade(i, theme::Mode() ? 0.62 : 0.36);
         }
-        Composite(out, i, (w - i.w) / 2, (h - i.h) / 2);
+        const int ox = (w - i.w) / 2, oy = (h - i.h) / 2;
+        Composite(out, i, ox, oy);
+        if (key.Flag("off")) {
+            // a missing white statue faded on the pale tile was all but gone (b05 art 3): the shape gets a 2 px edge in
+            // the page's muted ink, 3:1 or more on the tile in both looks, so every missing work reads as its outline
+            const Rgba edge = theme::Mode() ? C(196, 188, 214) : C(122, 108, 84);
+            const auto solid = [&](int x, int y) {
+                x -= ox, y -= oy;
+                return x >= 0 && y >= 0 && x < i.w && y < i.h && i.rgba[(static_cast<size_t>(y) * i.w + x) * 4 + 3] > 24;
+            };
+            std::vector<uint8_t> ring(static_cast<size_t>(w) * h, 0);
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x) {
+                    if (solid(x, y))
+                        continue;
+                    for (int dy = -2; dy <= 2 && !ring[static_cast<size_t>(y) * w + x]; ++dy)
+                        for (int dx = -2; dx <= 2; ++dx)
+                            if (dx * dx + dy * dy <= 5 && solid(x + dx, y + dy)) {
+                                ring[static_cast<size_t>(y) * w + x] = 1;
+                                break;
+                            }
+                }
+            for (size_t p = 0; p < ring.size(); ++p)
+                if (ring[p]) {
+                    out.rgba[p * 4 + 0] = edge.r, out.rgba[p * 4 + 1] = edge.g, out.rgba[p * 4 + 2] = edge.b;
+                    out.rgba[p * 4 + 3] = 255;
+                }
+        }
         return true;
     }
     return false;

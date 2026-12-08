@@ -92,6 +92,7 @@ struct Names {
 
 struct Weather { // today's, now < 0 = unknown
     int now = -1, next = -1, hour = 0;
+    bool night = false; // now is 7 PM to 6 AM: the sky is a moon's, and "Sunny" reads "Clear" (collect10 cal)
 };
 
 struct Facts {
@@ -134,6 +135,8 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
 /// v5 header (pilot 3 cal.png): "Next: Sterling's birthday, Dec. 11", the first labelled mark after today in this
 /// month or the next; empty when there is none.
 std::string NextMark(const Month& a, const Month& b, int64_t today, const Names& n);
+/// the day of the next labelled mark after today in a or b, -1 = none (collect10: the month card's "next in N days")
+int64_t NextMarkDay(const Month& a, const Month& b, int64_t today);
 
 struct Motion { // thousandths / pixels, every tick
     int slide = 0, pop = 1000, plate = 1000, press = 1000, pick = 1000;
