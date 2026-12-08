@@ -1129,15 +1129,17 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
                                                num(have_p.contains(r.item) ? have_p[r.item] : 0));
             f.emplace_back(mark("stor"), Msg("LayoutMsg/MenuRecipe", "1704", "Storage") + sep +
                                              num(have_s.contains(r.item) ? have_s[r.item] : 0));
-            f.emplace_back(mark("made"), bit(s.recipe_made, r.uid) ? (de ? "Schon gemacht" : "Made before")
-                                                                   : (de ? "Noch nie gemacht" : "Not made yet"));
+            // collect11b: an empty box when the recipe was never made (a tick there said the opposite)
+            const bool made = bit(s.recipe_made, r.uid);
+            f.emplace_back(mark(made ? "made" : "none"), made ? (de ? "Schon gemacht" : "Made before")
+                                                              : (de ? "Noch nie gemacht" : "Not made yet"));
             const auto* it = cat->FindItem(r.item);
             if (it && it->remake >= 0)
                 f.emplace_back(mark("custom"), de ? "Anpassbar" : "Can customize");
             if (it && it->width2 > 0 && it->height2 > 0) {
                 const auto units = [](int v) { return std::to_string(v / 2) + (v % 2 ? ".5" : ""); };
                 f.emplace_back(std::string{Key} + "ui/diy/sizegrid?s=44&x=" + num(it->width2) + "&z=" +
-                                   num(it->height2),
+                                   num(it->height2) + "&tile=1",
                                (de ? "Größe " : "Size ") + units(it->width2) + " × " + units(it->height2));
             }
             if (bit(s.recipe_fav, r.uid))

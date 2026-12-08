@@ -99,9 +99,30 @@ bool Catalog::LoadLocked() {
     std::unordered_map<uint32_t, int> stack;
     for (size_t r = 0; r < ik->Rows(); ++r)
         stack[Crc32(ik->Str(r, K("Label", "string32")))] = ik->S(r, K("MultiHoldMaxNum", "s16"));
-    std::unordered_map<uint32_t, std::string> menu;
-    for (size_t r = 0; r < im->Rows(); ++r)
-        menu[Crc32(im->Str(r, K("Label", "string32")))] = im->Str(r, K("ResName", "string32"));
+    std::unordered_map<uint32_t, std::string> menu, menu_label;
+    for (size_t r = 0; r < im->Rows(); ++r) {
+        const std::string label = im->Str(r, K("Label", "string32"));
+        menu[Crc32(label)] = im->Str(r, K("ResName", "string32"));
+        menu_label[Crc32(label)] = label;
+    }
+    // v5 collect11 (the device's "sprouts"): the Thor's item mod reuses 52 flower-bag rows of ItemMenuIcon
+    // for its own fruit, ore and tool items (label PltRose0 -> ResName Durian, PltAnemone0 -> PltLemon,
+    // PltPansi2 -> SBalloon, PltHyacinth0 -> None), so a rose or anemone sprout drew a durian or a balloon.
+    // A flower item ("Plt<Flower>..") on a flower row whose picture names another thing takes the row's own
+    // flower picture (Layout_MenuIcon_<Label>, the game's unmodded model) when that model is there.
+    std::unordered_map<uint32_t, bool> flower_model;
+    const auto flower_icon = [&](const std::string& item, uint32_t row) -> std::string {
+        const auto l = menu_label.find(row);
+        if (l == menu_label.end() || !item.starts_with("Plt") || item.size() < 7 ||
+            !l->second.starts_with("Plt") || l->second.size() < 5 || l->second == menu[row] ||
+            (l->second.compare(3, 2, item, 3, 2) != 0 && l->second.find(item.substr(3, 4)) == std::string::npos) ||
+            menu[row].find(item.substr(3, 4)) != std::string::npos)
+            return {};
+        auto [f, fresh] = flower_model.try_emplace(row, false);
+        if (fresh)
+            f->second = romfs.Exists("Model/Layout_MenuIcon_" + l->second + ".Nin_NX_NVN.zs");
+        return f->second ? "Layout_MenuIcon_" + l->second : std::string{};
+    };
     // ItemParam.ItemSize enum labels and dimensions from the owned 3.0.3 table.
     static constexpr struct {
         const char* label;
@@ -159,6 +180,8 @@ bool Catalog::LoadLocked() {
             it.stack_max = s->second;
         if (const auto m = menu.find(it.menu); m != menu.end() && !m->second.empty())
             it.menu_icon = "Layout_MenuIcon_" + m->second;
+        if (std::string f = flower_icon(it.label, it.menu); !f.empty())
+            it.menu_icon = std::move(f);
         item_index[it.id] = items.size();
         items.push_back(std::move(it));
     }
@@ -280,7 +303,13 @@ std::vector<std::string> Catalog::ItemIcons(uint16_t id, bool big) {
     // picture the game's music player shows) at every size, not the menu's generic note
     if (it->res_name.starts_with("mjk_"))
         out.push_back("Layout_Audio_" + it->res_name);
-    const bool own = big || it->res_name.starts_with("Ftr") || it->menu_icon == "Layout_MenuIcon_Leaf";
+    // v5 collect11: a caught critter is an item too ("FtrFish..", "FtrInsect..", "FtrDiveFish..") whose
+    // furniture picture is its tank or cage; pockets, the cranny and the visitor shop sell the critter, so
+    // its pocket icon (Layout_MenuIcon_Fish40, _Ins29, _Uni ...) comes first at small sizes (b03, b05, b08).
+    const bool critter = it->res_name.starts_with("FtrFish") || it->res_name.starts_with("FtrInsect") ||
+                         it->res_name.starts_with("FtrDiveFish");
+    const bool own = big || (!critter && (it->res_name.starts_with("Ftr") ||
+                                          it->menu_icon == "Layout_MenuIcon_Leaf"));
     if (own && !it->res_name.empty())
         for (const char* fam :
              {"Layout_FtrIcon_", "Layout_ClosetIcon_", "Layout_DIYRecipeIcon_",
