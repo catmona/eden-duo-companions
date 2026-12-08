@@ -86,9 +86,9 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
                                : std::to_string(left) + " " + KindEn[k] + " still to catch";
     o_crit.T("crit.v5.left", sub);
     // the "?" after the subtitle (FIX-crit 4, FIX-mofix4 1): the 46 px disc's centre 10 px after the subtitle's drawn
-    // ink (the label at x 393, 26 px); an empty or unmeasured subtitle puts it where the subtitle starts, never at x 0
+    // ink (the label at x 430, 26 px; it moved from 393 and the disc covered "catch", r5 M11); an empty or unmeasured subtitle puts it where the subtitle starts, never at x 0
     const int subw = sub.empty() ? 0 : DrawnW(widths, sub, 26);
-    o_crit.I("crit.v5.tipx", 393 + (subw > 0 ? subw + 10 : 0) + 23);
+    o_crit.I("crit.v5.tipx", 430 + (subw > 0 ? subw + 10 : 0) + 23);
     o_crit.I("crit.v5.ok", s.clock_ok && s.hemi >= 0 ? 1 : 0);
     static const char* const MoEn[] = {"Jan.", "Feb.", "Mar.", "Apr.", "May", "June",
                                        "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."};
