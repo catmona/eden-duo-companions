@@ -37,6 +37,7 @@ int main() {
         CHECK(Parse(j, s, why));
         CHECK(s.id == "pockets");
         CHECK(s.settle_ms == 1500);
+        CHECK(s.later_ms == -1 && s.later_props.empty()); // no "later": nothing changes partway
         CHECK(s.props["debug.acnh.shop"] == "1" && s.props["debug.acnh.res"] == "2");
         CHECK(s.f64["@view_zoom:acnh_map"] == 1.5);
         CHECK(s.actions.size() == 3 && s.actions[0].first == "ui_open" && s.actions[0].second == 5 &&
@@ -53,6 +54,9 @@ int main() {
     }
     {
         Scenario s;
+        Scenario l;
+        CHECK(Parse(R"({"later":{"ms":1500,"props":{"debug.acnh.stale":"1","debug.acnh.res":2}}})", l, why));
+        CHECK(l.later_ms == 1500 && l.later_props["debug.acnh.stale"] == "1" && l.later_props["debug.acnh.res"] == "2");
         CHECK(!Parse(R"({"id":"x",)", s, why) && !why.empty()); // cut short
         why.clear();
         CHECK(!Parse("[1,2]", s, why) && !why.empty());           // not an object

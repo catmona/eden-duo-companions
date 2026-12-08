@@ -30,6 +30,8 @@ struct Scenario {
     std::vector<std::pair<std::string, int64_t>> actions;  ///< module actions, in order, once (ui_open 5, ...)
     std::map<std::string, double> f64;                      ///< host get_f64 answers ("@view_zoom:acnh_map")
     int settle_ms = 3000; ///< simulated time the host runs (10 samples a second) before it takes the frame
+    int later_ms = -1;    ///< "later":{"ms":..,"props":{..}}: at this simulated time the host adds later_props (-1 none)
+    std::map<std::string, std::string> later_props; ///< props that change partway through the run (a read that fails)
 };
 
 /// Parses one scenario. False (and `why`) on malformed JSON or a non-object; unknown keys and wrong types are skipped.

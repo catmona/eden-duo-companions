@@ -260,6 +260,9 @@ int main(int argc, char** argv) {
         acnh::Live* live = acnh::LiveCreate(api, services);
         acnh::LiveLabSet(live, scn);
         for (int ms = 0; ms < scn.settle_ms; ms += 100) {
+            if (ms == scn.later_ms) // a prop that changes partway through the run (wardrobe-stale: a later read fails)
+                for (const auto& [k, x] : scn.later_props)
+                    g_host.props[k] = x;
             acnh::lab::AdvanceMs(100);
             acnh::LiveSample(live, api);
             acnh::LiveTick(live, api);
