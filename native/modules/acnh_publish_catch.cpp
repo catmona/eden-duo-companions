@@ -47,7 +47,7 @@ std::string CatchHours(uint32_t m, bool de) {
     };
     m &= 0xffffff;
     if (m == 0xffffff)
-        return de ? "GanztÃ¤gig" : "All day";
+        return de ? "Ganztägig" : "All day";
     int start = 0;
     while (start < 24 && ((m >> start) & 1))
         ++start;
@@ -174,7 +174,7 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
         std::string w = info.place[de ? 1 : 0];
         const uint32_t hrs = s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 ? CritterHours(*cat, k, c.item, s.mo, s.hemi) : 0;
         if (hrs)
-            w += (w.empty() ? "" : "  Â·  ") + CatchHours(hrs, de);
+            w += (w.empty() ? "" : "  ·  ") + CatchHours(hrs, de);
         o_catch.T("catch.where", w);
     }
     const auto* it = cat->FindItem(c.item);
