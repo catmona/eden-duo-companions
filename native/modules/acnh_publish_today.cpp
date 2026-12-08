@@ -255,8 +255,8 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         const bool de = l == Lang::EUde;
         const int64_t nmt = s.miles / 2000;
         o_today.I("nmp.nmt", nmt);
-        o_today.T("nmp.nmt.t", nmt > 0 ? (de ? "Reicht für " + Num(nmt) + (nmt == 1 ? " Ticket" : " Tickets")
-                                             : "Enough for " + Num(nmt) + (nmt == 1 ? " ticket" : " tickets"))
+        o_today.T("nmp.nmt.t", nmt > 0 ? (de ? "Für " + Num(nmt) + (nmt == 1 ? " Ticket" : " Tickets")
+                                             : "Buys " + Num(nmt) + (nmt == 1 ? " ticket" : " tickets"))
                                        : (de ? "Nächstes Ticket" : "Next ticket"));
         o_today.T("nmp.nmt.n", "");
         // home14 (r5 M4: "Nook Miles" and "tickets" said twice, the sub wrapped to an orphan "miles each"): the
