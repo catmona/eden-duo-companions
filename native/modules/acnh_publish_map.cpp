@@ -1043,9 +1043,10 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
         o.T(p + "icon", std::string{Key} + "ui/crit/pic/" + std::to_string(r.k) + "/" + std::to_string(r.uid) +
                             "?w=96&h=58");
         o.T(p + "name", name(r.item));
-        std::string sub = info.place[de ? 1 : 0];
+        std::string place = info.place[de ? 1 : 0];
         if (r.k == 2)
-            sub = de ? "Tauchen" : "Diving";
+            place = de ? "Tauchen" : "Diving";
+        std::string when;
         // until when this month's hours run out today: the last hour of the run that holds now
         const uint32_t hrs = CritterHours(*cat, r.k, r.item, s.mo, s.hemi);
         if (hrs != 0xffffffu) {
@@ -1054,12 +1055,28 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
                 e = (e + 1) % 24, ++n;
             const int end = (e + 1) % 24;
             const int h12 = end % 12 == 0 ? 12 : end % 12;
-            sub += (sub.empty() ? "" : " \xc2\xb7 ") + std::string{de ? "bis " : "to "} +
+            when = std::string{de ? "bis " : "to "} +
                    (de ? std::to_string(end) + " Uhr" : std::to_string(h12) + (end < 12 ? " AM" : " PM"));
         }
+        const std::string size = info.shadow >= 0 && info.shadow < 8 ? (de ? ShDe : ShEn)[info.shadow] : "";
+        // the place and hour share the line with the size (right): the row is 286 px at 26 px, about 10% kept for
+        // the runtime font; "River (clifftop)" gives way to "River" before the hour does, the hour last
+        const int room = (286 - (size.empty() ? 0 : DrawnW(widths, size, 26) + 14)) * 9 / 10;
+        const std::string head = place.substr(0, std::min(place.find_first_of(",("), place.size()));
+        const auto join = [](std::string a, const std::string& b) {
+            while (!a.empty() && a.back() == ' ')
+                a.pop_back();
+            return a.empty() ? b : b.empty() ? a : a + " \xc2\xb7 " + b;
+        };
+        std::string sub = join(place, when);
+        for (const std::string& c : {join(place, when), join(head, when), join(head, ""), join("", when)})
+            if (DrawnW(widths, c, 26) <= room) {
+                sub = c;
+                break;
+            }
         o.T(p + "sub", sub);
         o.T(p + "price", r.price ? Num(r.price) : "");
-        o.T(p + "size", info.shadow >= 0 && info.shadow < 8 ? (de ? ShDe : ShEn)[info.shadow] : "");
+        o.T(p + "size", size);
     }
     std::string more;
     if (rows.size() > shown) {
