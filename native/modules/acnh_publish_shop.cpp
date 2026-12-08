@@ -225,25 +225,47 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         // shops10 (judge b03: "First-anniversary cake" was set smaller to fit one line): a name wider than its cell
         // (270) takes two lines at the one name size. Then the whole row makes room: the pictures move up 10, every
         // price moves down 20, a one-line name sits in the middle of the two-line space (+5), a two-line one at -10
+        // shops14e (r5 M13: "First-anniversary cake" sat 5 px over its price): a name wider than its 270 cell keeps one
+        // line when the names beside it leave 24 px (the end columns: the sell tiles' edges, 45 and 1195); the label
+        // wraps at 340 (patch_v5shops14a), so a name that still needs two takes its "\n" here at the last space that
+        // fits 270. The two-line row then sets its names 4 higher and its prices 2 lower: 12 px over each price
+        constexpr int kC0 = 186, kDx = 289, kGap = 24, kL = 45, kR = 1195;
+        std::array<std::string, kShelfN> nm{};
+        std::array<int, kShelfN> nw{}; // the drawn width, the measure's 6% margin added (NameFits)
+        for (int k = 0; k < have; ++k) {
+            nm[static_cast<size_t>(k)] = ItemTitle(s, on[static_cast<size_t>(k)]->id, on[static_cast<size_t>(k)]->free, false);
+            nw[static_cast<size_t>(k)] = DrawnW(widths, nm[static_cast<size_t>(k)], 26) * 100 / 94;
+        }
+        std::array<bool, kShelfN> two{};
         bool row2 = false;
-        for (int k = 0; k < have; ++k)
-            row2 = row2 || DrawnW(widths, ItemTitle(s, on[static_cast<size_t>(k)]->id, on[static_cast<size_t>(k)]->free,
-                                                    false), 26) > NameFits(270);
-        // shops13b (r4: a two-line name touched the picture's ring): the pictures move up 16, a two-line name sits at -4
+        for (int k = 0; k < have; ++k) {
+            const int w = nw[static_cast<size_t>(k)], c = kC0 + k * kDx;
+            const auto side = [&](int j) { return j < 0 || j >= have ? 0 : std::min(nw[static_cast<size_t>(j)], 270) / 2; };
+            const int lb = k == 0 ? kL : c - kDx + side(k - 1) + kGap, rb = k == kShelfN - 1 ? kR : c + kDx - side(k + 1) - kGap;
+            const bool one = w <= 270 || (w <= 340 && c - w / 2 >= lb && c + w / 2 <= rb);
+            two[static_cast<size_t>(k)] = !one;
+            row2 = row2 || !one;
+        }
+        // shops13b (r4: a two-line name touched the picture's ring): the pictures move up 16
         o_shop.I("shop.s.yr", row2 ? -16 : 0);
-        o_shop.I("shop.s.yp", row2 ? 20 : 0);
+        o_shop.I("shop.s.yp", row2 ? 22 : 0);
         for (int k = 0; k < kShelfN; ++k) {
             const std::string p = "shop.s." + std::to_string(k) + ".";
             const live::Item* it = k < have ? on[static_cast<size_t>(k)] : nullptr;
-            const bool two = it && DrawnW(widths, ItemTitle(s, it->id, it->free, false), 26) > NameFits(270);
-            o_shop.I(p + "yn", !row2 ? 0 : two ? -4 : 8);
+            const bool two_k = it && two[static_cast<size_t>(k)];
+            o_shop.I(p + "yn", !row2 ? 0 : two_k ? -8 : 8);
             const auto* ci = it ? cat->FindItem(it->id) : nullptr;
             const int64_t pr = ci && ci->price > 0 ? ci->price : 0;
             const std::string tx = pr ? Num(pr) : std::string{};
             o_shop.I(p + "on", it ? 1 : 0);
             o_shop.T(p + "icon", it ? std::string{Key} + "icon/item/" + std::to_string(it->id) + "?s=96&trim=1"
                                     : std::string{});
-            o_shop.T(p + "name", it ? ItemTitle(s, it->id, it->free, false) : std::string{});
+            std::string name = it ? nm[static_cast<size_t>(k)] : std::string{};
+            if (two_k) { // the "\n" at the last space whose first line fits the 270 cell
+                for (size_t sp = name.rfind(' '); sp != std::string::npos && sp > 0; sp = name.rfind(' ', sp - 1))
+                    if (DrawnW(widths, name.substr(0, sp), 26) * 100 / 94 <= 270) { name[sp] = '\n'; break; }
+            }
+            o_shop.T(p + "name", name);
             o_shop.T(p + "txt", tx);
             // the price line (bell 23 + 8 + the price at 34 px) centred under the picture: its left edge from the centre
             o_shop.I(p + "px", pr ? -(31 + DrawnW(widths, tx, 34)) / 2 : 0);
