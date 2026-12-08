@@ -203,7 +203,7 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
     o_artv5.I("art.v5.sel.x", at % 9 * 129);
     o_artv5.I("art.v5.sel.y", at / 9 * 92);
     o_artv5.T("art.v5.sub", de ? num(done) + " von " + num(N) + " gespendet" : num(done) + " of " + num(N) + " donated");
-    o_artv5.T("art.v5.h", de ? "Alle " + num(N) + " Werke" : "All " + num(N) + " works");
+    o_artv5.T("art.v5.h", de ? "Alle Werke" : "All works"); // the count is in the subtitle (PAGESA6 A4)
     // the chosen work
     const bool d = std::find(s.donated.begin(), s.donated.end(), sel.id) != s.donated.end();
     o_artv5.T("art.v5.pic", "module:acnh/ui/coll/pic?id=" + num(sel.id) + "&w=150&h=236");
@@ -213,10 +213,11 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
     o_artv5.I("art.v5.two", sel.fake != 0);
     o_artv5.T("art.v5.nofake", de ? "Davon gibt es keine Fälschung" : "There is no fake of this one");
     // facts
+    // one fact, said once: what you hold, or (none held) what Blathers takes (PAGESA6 A3)
     o_artv5.T("art.v5.f0", own.empty() && fakes.empty() ? (de ? "Du hast gerade keine Werke" : "You hold no works now")
                            : de ? "Du hast " + num(static_cast<int64_t>(own.size() + fakes.size())) + " Werke"
                                 : "You hold " + num(static_cast<int64_t>(own.size() + fakes.size())) + " works");
-    std::string f0b = own.empty() && fakes.empty() ? (de ? "nichts in Taschen oder Lager" : "none in your pockets or storage") : "";
+    std::string f0b = own.empty() && fakes.empty() ? (de ? "Eule Eugen nimmt nur echte an" : "Blathers takes real ones only") : "";
     if (!own.empty())
         f0b = (de ? "Echt: " : "Real: ") + join(own);
     if (!fakes.empty())
@@ -230,11 +231,12 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
     o_artv5.T("art.v5.f2b", join(haunt));
     const bool here = s.visitor_ok && s.visitor_label == "fox";
     o_artv5.I("art.v5.redd", here);
-    o_artv5.T("art.v5.f3", !s.visitor_ok ? (de ? "Ob Reiner heute da ist: noch nicht bekannt" : "Redd today: not known yet")
-                           : here       ? (de ? "Reiner ist heute am Strand" : "Redd is on the beach today")
-                                        : (de ? "Reiner ist heute nicht da" : "Redd is not here today"));
-    o_artv5.T("art.v5.f3b", here ? (de ? "Seine Werke heute sind noch nicht gelesen" : "His works for sale are not read yet")
-                                 : (de ? "Er kommt an manchen Tagen" : "He comes on some days"));
+    // Redd: what is true today, never "not read yet" (PAGESA6 A2)
+    o_artv5.T("art.v5.f3", here ? (de ? "Reiner ist heute am Strand" : "Redd is on the beach today")
+                           : s.visitor_ok ? (de ? "Reiner ist heute nicht da" : "Redd is not here today")
+                                          : (de ? "Reiners Boot: am geheimen Strand" : "Redd's boat docks at the secret beach"));
+    o_artv5.T("art.v5.f3b", here ? (de ? "Vergleiche jedes Werk mit seinen echten Zeichen" : "Check each work against its real signs")
+                                 : (de ? "Vier Werke auf seinem Boot, eins darfst du kaufen" : "Four works on his boat; you may buy one"));
 }
 
 } // namespace acnh

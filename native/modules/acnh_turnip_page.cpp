@@ -152,6 +152,8 @@ void Page::Facts(int64_t ms) {
         const bool tall = top - low > TallRange;
         const std::string lo = std::to_string(std::lround(v.lo[n])), hi = std::to_string(std::lround(v.hi[n]));
         const std::string both = !range || tall ? "" : lo == hi ? lo : lo + "-" + hi;
+        // v5: every forecast bar says its range, so it never reads as a price that is out (PAGESA6 T3)
+        T(at("r", i, ".v5"), !range ? "" : lo == hi ? lo : lo + "-" + hi);
         I(at("r", i, ".on"), range);
         I(at("r", i, ".h"), top - low);
         I(at("r", i, ".lo"), -low);
@@ -200,8 +202,10 @@ void Page::V5(const Values& v) {
     };
     const bool de = in.de;
     I("turn.wk", has_price ? 1 : 0);
-    T("turn.v5.note", has_price ? (de ? "aus dem Spiel gelesen" : "read from the game")
-                                : (de ? "Preise ab Mo. vormittags" : "prices from Mon. AM"));
+    // the ribbon's note names the dashed line (the label in the chart sat on the bars; PAGESA6 T1, T2)
+    T("turn.v5.note", in.buy > 0 ? (de ? "Gestrichelt: Daisy Maes Preis, " : "Dashed line: Daisy Mae's price, ") + Grouped(in.buy, de)
+                      : has_price ? ""
+                                  : (de ? "Preise ab Mo. vormittags" : "prices from Mon. AM"));
 
     // the odds bar: the four patterns, likeliest first, each as wide as its share
     static const char* const En[4] = {"Up and down", "Big spike", "Falling", "Small spike"};

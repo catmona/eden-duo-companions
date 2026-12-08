@@ -287,6 +287,7 @@ void Page::Facts(int64_t ms) {
         return at && *at && s.seed[at - s.order] == p.gene;
     };
     int shown = 0, goal = -1;
+    bool seeds = true; // every pair shown is of seed-bag flowers
     for (int i = 0; i < st.n && shown < 3; ++i) {
         const data::StepRow& r = st.p[i];
         if (ok && Done(r, island))
@@ -301,24 +302,24 @@ void Page::Facts(int64_t ms) {
         T(c + "c", Pic(species, r.colour, true, 56, 56));
         const double pct = Percent(r);
         const long in = pct > 0 ? std::max(1L, std::lround(100 / pct)) : 0;
-        std::string pair;
-        if (r.a.colour == r.b.colour)
-            pair = comma ? "Zwei " + word(r.a.colour, false) : "Two " + word(r.a.colour, true);
-        else
-            pair = Upper(word(r.a.colour, false)) + " + " + word(r.b.colour, false);
-        T(c + "line", pair + ": " + (comma ? "1 von " : "1 in ") + std::to_string(in) + " " + word(r.colour, false));
+        T(c + "line", (comma ? "1 von " : "1 in ") + std::to_string(in) + (comma ? " wird " : " will be ") + word(r.colour, false));
         const bool sa = seed(r.a), sb = seed(r.b);
+        seeds &= sa && sb;
         std::string note;
-        if (sa && sb)
-            note = comma ? "Samen-Eltern" : r.a.colour == r.b.colour ? "seed-bag " + word(r.a.colour, true) : "seed-bag parents";
-        else if (sa || sb)
-            note = (comma ? "Samen: " : "seed-bag ") + word(sa ? r.a.colour : r.b.colour, false);
-        else
-            note = comma ? "gezüchtete Eltern" : "bred parents";
+        if (!ok)
+            note = "";
+        else if (a && b)
+            note = comma ? "Beide stehen auf deiner Insel" : "Both stand on your island";
+        else {
+            const char need = !a ? r.a.colour : r.b.colour;
+            note = (comma ? "Es fehlt: " : "Plant a ") + word(need, false) + (comma ? "" : " first");
+        }
         T(c + "note", note);
     }
     for (int j = shown; j < 3; ++j)
         I("p." + std::to_string(j) + ".on", 0);
+    T("v5.pnote", shown == 0 ? "" : seeds ? (comma ? "Eltern aus Samen" : "parents from seed bags")
+                                          : (comma ? "Samen- und gezüchtete Eltern" : "seed-bag and bred parents"));
     I("v5.goal", goal >= 0 ? 1 : 0);
     if (goal >= 0) {
         const data::StepRow& r = st.p[goal];
@@ -326,7 +327,7 @@ void Page::Facts(int64_t ms) {
         const int ha = island.colour[species][ColourAt(r.a.colour)], hb = island.colour[species][ColourAt(r.b.colour)];
         const int pairs = r.a.colour == r.b.colour ? ha / 2 : std::min(ha, hb);
         const std::string what = Upper(word(r.colour, false)) + ": ";
-        T("v5.goal.line", !ok ? what + (comma ? "Insel noch nicht gelesen" : "island not read yet")
+        T("v5.goal.line", !ok ? what + (comma ? "die nächste Farbe" : "the next color to breed")
                           : what + std::to_string(pairs) + (comma ? (pairs == 1 ? " Paar bereit" : " Paare bereit")
                                                                   : (pairs == 1 ? " pair ready" : " pairs ready")));
     } else {

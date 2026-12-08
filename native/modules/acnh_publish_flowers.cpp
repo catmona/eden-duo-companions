@@ -61,8 +61,8 @@ void Publisher::BuildFlowers() {
     }
     const int sp = std::clamp(flow_sp, 0, 7);
     std::string sub = std::string{de ? SpeciesDe[sp] : SpeciesEn[sp]} + ": ";
-    if (grown < 0)
-        sub += de ? "Insel noch nicht gelesen" : "island not read yet";
+    if (grown < 0) // before the first island scan: the species' own count, no placeholder (PAGESA6 F1)
+        sub += std::to_string(count) + (de ? " Farben" : " colors");
     else
         sub += std::to_string(grown) + (de ? " von " : " of ") + std::to_string(count) +
                (de ? " Farben gezüchtet" : " colors grown");
