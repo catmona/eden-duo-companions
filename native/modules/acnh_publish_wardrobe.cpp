@@ -327,10 +327,15 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     o_ward.I("ward.oy", nb ? 0 : -110);
     o_ward.T("txt.ward.others", ns && nb ? "The others wear" : "");
     const int share = ns ? (E - sep) / ns : 0;
+    // shops14d (r5 M8: "Wear its style" left about 600x220 empty right of two others): with fewer than three others
+    // under the wearers, the heading takes the first column at the faces' height and the others the next ones, each
+    // face still under a wearer's
+    const bool inl = grid && nb > 0 && ns > 0 && ns < 3;
+    o_ward.I("ward.hy", inl ? 66 : 0);
     for (int k = 0; k < ns; ++k) {
         const Res* r = small[static_cast<size_t>(k)];
         const std::string p = "ward.o" + std::to_string(k) + ".";
-        const int cx = grid && ns <= 3 ? 104 + col * k : sep + share * k + share / 2;
+        const int cx = grid && ns <= 3 ? 104 + col * (k + (inl ? 1 : 0)) : sep + share * k + share / 2;
         o_ward.I(p + "cx", cx);
         o_ward.I(p + "dx", cx - 36);
         o_ward.T(p + "face", "module:acnh/icon/npc/" + r->label + "?s=64");
