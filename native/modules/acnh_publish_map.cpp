@@ -1496,7 +1496,7 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
             const int g = chk_field.gyroids;
             rows.push_back({"icon/menu/HaniwaPiece", de ? "Gyroid-Fragmente" : "Gyroid fragments",
                             g ? (de ? "heute vergraben" : "buried today")
-                              : (de ? "kommen am Tag nach Regen" : "they come up the day after rain"),
+                              : (de ? "am Tag nach Regen" : "the day after rain"),
                             g ? num(g) : ""});
             count = std::max(count, 0) + g;
         }
@@ -1530,7 +1530,7 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
         if (w.ok_trees) {
             const int n = left(2, w.trees);
             rows.push_back({"icon/menu/Leaf", de ? "Möbelbäume" : "Furniture trees",
-                            n ? (de ? "je ein Möbelstück" : "a piece of furniture each")
+                            n ? (de ? "Möbel fallen heraus" : "drop furniture")
                               : (de ? "beide heute geschüttelt" : "both shaken today"),
                             n ? num(n) : ""});
             count = std::max(count, 0) + n;
@@ -1586,7 +1586,7 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
             break;
         }
         case 2:
-            part(w.ok_nests ? left(5, w.nests) : 0, "a wasp nest", "wasp nests", "ein Wespennest", "Wespennester");
+            part(w.ok_nests ? left(5, w.nests) : 0, "a nest", "nests", "ein Nest", "Nester");
             part(w.ok_trees ? left(2, w.trees) : 0, "a furniture tree", "furniture trees", "ein Möbelbaum",
                  "Möbelbäume");
             break;
@@ -1595,8 +1595,16 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
                 sum = rows[0].sub; // "none watered yet", "every flower is watered", "it waters every flower"
             break;
         }
-        for (size_t k = 0; k < parts.size(); ++k)
-            sum += (k ? ", " : "") + parts[k];
+        // map13b: one caption line of 244 px (about 10% kept for the runtime font): the parts that fit, then "and more"
+        for (size_t m = parts.size(); m > 0; --m) {
+            sum.clear();
+            for (size_t k = 0; k < m; ++k)
+                sum += (k ? ", " : "") + parts[k];
+            if (m < parts.size())
+                sum += de ? " und mehr" : " and more";
+            if (DrawnW(widths, sum, 20) <= 220)
+                break;
+        }
         if (sum.empty() && n > 0)
             sum = de ? "heute alles erledigt" : "all done today";
     }

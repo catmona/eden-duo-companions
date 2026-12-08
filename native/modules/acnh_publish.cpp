@@ -201,7 +201,7 @@ const OwnWord Own[] = {
     {"v5.dwant", "Sea creatures", "Meerestiere"}, // map13b (judge c09: "Dive for now" read oddly)
     {"v5.tdig", "Dig today", "Heute graben"},
     {"v5.trocks", "Rocks left", "Steine übrig"},
-    {"v5.ttrees", "Trees to shake", "Bäume schütteln"}, // map13b: the count is nests and furniture trees
+    {"v5.ttrees", "Shake trees", "Schütteln"}, // map13b: the count is nests and furniture trees, not trees left
     {"v5.twater", "Not watered", "Nicht gegossen"},
     {"v5.fnone", "Every fish out now is donated", "Alle Fische, die jetzt da sind, sind gespendet"},
     {"v5.fpk", "In pockets, not donated", "Ungespendet in der Tasche"},

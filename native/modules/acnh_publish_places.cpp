@@ -147,7 +147,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
              {Menu("StarPiece"), "Rare island", "rare bugs and fish"},
              {Menu("OreStone"), "Other islands", "fruit or flowers"}};
         tb = "On every island";
-        b = {{Menu("HaniwaPiece"), "Gyroid fragment", "buried, bring a shovel"},
+        b = {{Menu("HaniwaPiece"), "Gyroid fragment", "dig them up"},
              {Menu("MoneyBag010"), "Money tree", "on some islands"}};
         place_bar_lab = "Kapp'n: at the dock";
         place_bar_ic = Face("kpp");
@@ -174,7 +174,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         };
         static constexpr Stall kStall[] = {{6, "Tortimer", "home storage"},     {2, "Kicks", "shoes and bags"},
                                            {3, "Saharah", "rugs and wallpaper"}, {4, "Cyrus", "remakes, with Reese"},
-                                           {7, "Redd", "art, 4,980 Bells a work"}, {5, "Leif", "plants and shrubs"}};
+                                           {7, "Redd", "art, 4,980 Bells"}, {5, "Leif", "plants and shrubs"}};
         struct Sorted {
             Row r;
             int order;
@@ -217,10 +217,10 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             const std::string kat = NpcLabel("Katrina"), har = NpcLabel("Harriet");
             const int in = xs.place[live::ExtraSnapshot::Katrina];
             Row k{kat.empty() ? std::string{} : Face(kat, 44), Msg("String/Npc/STR_SNpcName", kat, "Katrina"),
-                  in == 0 ? "not on the plaza yet" : "fortunes, in her tent"};
+                  in == 0 ? "not on the plaza yet" : "fortunes"};
             k.face = 1, k.dim = in == 0 ? 1 : 0;
             Row h{har.empty() ? std::string{} : Face(har, 44), Msg("String/Npc/STR_SNpcName", har, "Harriet"),
-                  "hairstyles, in her salon"};
+                  "hairstyles"};
             h.face = 1;
             b = {std::move(k), std::move(h)};
         }
