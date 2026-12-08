@@ -8,6 +8,7 @@
 //   catch.on                 1 while the card is up (until its close, the next catch or 90 s)
 //   catch.kind               the kind glyph (ui/crit/cat/<k>), catch.lead "You caught a" / "an"
 //   catch.name, catch.pic    "Yellow perch!" and the picture in its water
+//   catch.where              its place and this month's hours when in season
 //   catch.band.on            not in the museum yet (the museum list read)
 //   catch.nook, catch.p2     Nook's price and C.J. / Flick at 1.5 x (catch.p2.on: none for sea creatures)
 //   catch.months, catch.m.<i>, catch.n.<i>, catch.tick.x   the months strip, a letter's in / out of season, today
@@ -36,7 +37,37 @@ namespace {
 
 constexpr uint64_t CatchShowMs = 90000;
 // the months strip of patch_v5mo.py: x, width and the hours ruler's end room (acnh_ui_game.cpp "hours")
-constexpr double StripX = 144, StripW = 284;
+constexpr double StripX = 144, StripW = 332; // the picture's width (the "?" disc beside it is gone)
+
+/// "4 PM - 9 AM", "All day": the runs of an hour mask (acnh_publish_v5pages.cpp HoursText)
+std::string CatchHours(uint32_t m, bool de) {
+    const auto clock = [de](int h) {
+        h %= 24;
+        return de ? std::to_string(h) + " Uhr" : std::to_string(h % 12 ? h % 12 : 12) + (h < 12 ? " AM" : " PM");
+    };
+    m &= 0xffffff;
+    if (m == 0xffffff)
+        return de ? "GanztÃ¤gig" : "All day";
+    int start = 0;
+    while (start < 24 && ((m >> start) & 1))
+        ++start;
+    std::string out;
+    for (int i = 0; i < 24;) {
+        const int a = (start + i) % 24;
+        if (!((m >> a) & 1)) {
+            ++i;
+            continue;
+        }
+        int n = 0;
+        while (n < 24 && ((m >> ((a + n) % 24)) & 1))
+            ++n;
+        if (!out.empty())
+            out += ", ";
+        out += clock(a) + " - " + clock(a + n);
+        i += n;
+    }
+    return out;
+}
 
 // Diagnostics only: `adb shell setprop debug.acnh.catch yellow_perch` (an English name, _ for spaces, or an item id)
 // shows the card for that critter as if just caught; "" or "0" ends it.
@@ -104,7 +135,7 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
     const auto put = [&](const std::string& n, int v) { o_catch.I(n, on && v ? 1 : 0); };
     if (!on) {
         for (const char* n : {"catch.kind", "catch.lead", "catch.name", "catch.pic", "catch.nook", "catch.p2",
-                              "catch.p2.lab", "catch.months"})
+                              "catch.p2.lab", "catch.months", "catch.where"})
             o_catch.T(n, "");
         for (const char* n : {"catch.band.on", "catch.p2.on", "catch.tick.on", "catch.tick.x"})
             o_catch.I(n, 0);
@@ -138,6 +169,14 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
     // a first catch is never in the museum yet (the museum list is read for the forced diagnostics card only)
     put("catch.band.on", catch_k >= 0 || !s.donated_ok ||
                              std::find(s.donated.begin(), s.donated.end(), c.item) == s.donated.end());
+    // where and when: its place and, in season now, this month's hours ("River  ·  4 PM - 9 AM")
+    {
+        std::string w = info.place[de ? 1 : 0];
+        const uint32_t hrs = s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 ? CritterHours(*cat, k, c.item, s.mo, s.hemi) : 0;
+        if (hrs)
+            w += (w.empty() ? "" : "  Â·  ") + CatchHours(hrs, de);
+        o_catch.T("catch.where", w);
+    }
     const auto* it = cat->FindItem(c.item);
     const int64_t nook = it && it->price > 0 ? it->price / 4 : 0;
     o_catch.T("catch.nook", nook ? Num(nook) : "");

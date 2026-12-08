@@ -328,6 +328,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             for (size_t k = 0; k < hv.size(); ++k)
                 if (hv[k].id == s.pockets[s.bag_cursor].id)
                     at = static_cast<int>(k);
+        const bool on_cursor = at >= 0; // else the first stack storage also holds
         if (at < 0)
             for (size_t k = 0; k < hv.size() && at < 0; ++k)
                 if (hv[k].home > 0)
@@ -336,7 +337,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             at = 0;
         const bool chest_read = !s.chest.empty();
         if (at < 0) {
-            look("", "", "", "In your storage at home", "Nothing that stacks in your pockets");
+            look("", "", ui + "icon/storage?s=30", "Under your pockets cursor", "Nothing that stacks in your pockets");
             band(0, "", "");
             facts({});
             pill("p1", "", "");
@@ -346,27 +347,28 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             const auto* ci = cat->FindItem(h.id);
             const int mx = ci ? ci->stack_max : 0;
             const std::string nm = name_of(h.id, h.free);
-            look(icon(h.id, 190), "", ui + "icon/storage?s=30", "In your storage at home", nm);
+            look(icon(h.id, 190), "", ui + "icon/storage?s=30", on_cursor ? "Under your pockets cursor" : "In your pockets", nm);
             band(1, "",
                  chest_read ? "You have " + Num(h.pockets + h.home) + ": " + Num(h.pockets) + " in your pockets, " +
-                                  Num(h.home) + " at home"
+                                  Num(h.home) + " in storage"
                             : "You have " + Num(h.pockets) + " in your pockets");
             const int64_t sell = sell_of(h.id);
             facts({{"Stacks of", "", Num(mx)}, {"Nook's buys", bell34, sell > 0 ? Num(sell) : ""}});
             const int take = chest_read ? std::min(h.room, h.home) : 0;
             pill("p1", chest_read ? (take > 0 && take == h.home ? "If you take all " + Num(take) + " out"
                                                                 : "If you take " + Num(take) + " out")
-                                  : "If you take some out",
+                                  : "Your pocket stacks",
                  "");
             const int after = h.pockets + take;
             const int stacks = mx > 0 ? (after + mx - 1) / mx : 0;
             const int room_after = stacks * mx - after;
             tiles({{"Your pocket stack", icon(h.id, 44), Num(after) + " of " + Num(stacks * mx),
                     room_after == 0 ? "a full stack" : "room for " + Num(room_after) + " more"},
-                   {"Left at home", ui + "icon/storage?s=44", chest_read ? Num(h.home - take) : "",
-                    !chest_read ? "" : h.home - take > 0 ? "in your storage" : "none left"}});
+                   chest_read ? Tile{"Left in storage", ui + "icon/storage?s=44", Num(h.home - take),
+                                     h.home - take > 0 ? "from " + Num(h.home) : "none left"}
+                              : Tile{"Room in them", icon(h.id, 44), Num(h.room), h.room ? "more fit" : "all full"}});
         }
-        pill("p2", "Stacks with room", "what you can take from home");
+        pill("p2", "Stacks with room", "");
         std::vector<Row> rs;
         for (const Have& h : hv)
             if (h.room > 0 && h.home > 0) {
@@ -374,7 +376,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                 rs.push_back({icon(h.id, 52), name_of(h.id, h.free) + " x" + Num(h.pockets), "",
                               (k == h.home ? "take all " : "take ") + Num(k), ""});
             }
-        list(3, rs, chest_read ? "No stack in your pockets has room for more from home" : "Storage is not read yet", 0);
+        list(3, rs, chest_read ? "Every stack in your pockets that storage also holds is full" : "Open a storage page to match it to your pockets", 0);
         break;
     }
     case 2: { // cooking: the apple recipes and the apples in the pockets
