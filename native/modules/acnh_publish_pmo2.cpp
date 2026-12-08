@@ -135,7 +135,9 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
         }
     }
     const int64_t forced = ForcedSold();
-    static int64_t forced_last = 0; // a new value opens the sheet again; its close disc shuts it for good
+    // a new value opens the sheet again; its close disc shuts it for good. shops10: a member, not a static, so a second
+    // publisher (the lab's night pass) opens its own sheet (judge b03: the night shot had no Sold card)
+    int64_t& forced_last = sold_forced_last;
     if (forced <= 0)
         forced_last = 0;
     else if (good) {
@@ -186,9 +188,21 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
     std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.v > b.v; });
     const int nr = static_cast<int>(rows.size());
     const int shown = nr > 4 ? 4 : nr; // five or more kinds: four rows and an "and N more" row
+    // shops10 (judge b03): the debug sale sells the whole pockets on paper, so its total is the rows' sum and the wallet
+    // shows the rise; a real sale's total is the wallet's own rise and s.wallet is already the raised wallet
+    int64_t total = sold_total, wallet = s.wallet;
+    if (forced > 0) {
+        int64_t sum = 0;
+        for (const Row& r : rows)
+            sum += r.v;
+        if (sum > 0)
+            total = sum;
+        if (wallet >= 0)
+            wallet += total;
+    }
     o_sold.I("sold.on", 1);
-    o_sold.T("sold.total", Num(sold_total) + " Bells");
-    o_sold.T("sold.wallet", s.wallet >= 0 ? Num(s.wallet) : "");
+    o_sold.T("sold.total", Num(total) + " Bells");
+    o_sold.T("sold.wallet", wallet >= 0 ? Num(wallet) : "");
     o_sold.I("sold.wallet.on", s.wallet >= 0 ? 1 : 0);
     o_sold.I("sold.n", shown);
     for (int j = 0; j < 4; ++j) {
@@ -204,8 +218,9 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
         }
         const Row& r = rows[static_cast<size_t>(j)];
         const auto fr = free_of.find(r.id);
-        const std::string nm =
-            ItemTitle(s, r.id, fr == free_of.end() ? 0 : fr->second, false);
+        // a turnip row counts turnips: "Turnips x800", not the stack's own title "100 turnips x800" (judge b03)
+        const std::string nm = field::Turnips(r.id) > 0 ? std::string{"Turnips"}
+                                                        : ItemTitle(s, r.id, fr == free_of.end() ? 0 : fr->second, false);
         o_sold.I(p + "on", 1);
         o_sold.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(r.id) + "?s=96&trim=1");
         o_sold.T(p + "name", nm);
@@ -219,7 +234,23 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
         o_sold.I(p + "bx", -(static_cast<int64_t>(widths.Measure(Num(r.v))) * 4 / 10));
     }
     const int rest = nr - shown;
-    o_sold.T("sold.more", rest ? "and " + std::to_string(rest) + " more" : "");
+    // shops10 (judge b03: "and 6 more" was an empty stub): the row shows the rest's pictures and their Bells together
+    const std::string more = rest ? "and " + std::to_string(rest) + " more" : "";
+    int64_t rest_v = 0;
+    for (int j = shown; j < nr; ++j)
+        rest_v += rows[static_cast<size_t>(j)].v;
+    const int mw = DrawnW(widths, more, 26);
+    o_sold.I("sold.more.ix", mw > 0 ? mw + 18 : 0);
+    for (int j = 0; j < 6; ++j) {
+        const int at = shown + j;
+        const std::string p = "sold.more.i" + std::to_string(j);
+        o_sold.T(p, rest && mw > 0 && at < nr ? std::string{Key} + "icon/item/" + std::to_string(rows[static_cast<size_t>(at)].id) + "?s=96&trim=1" : "");
+        o_sold.I(p + ".on", rest && mw > 0 && at < nr ? 1 : 0);
+    }
+    o_sold.T("sold.more.v", rest_v > 0 ? Num(rest_v) : "");
+    o_sold.I("sold.more.vb", rest && rest_v > 0 ? 1 : 0);
+    o_sold.I("sold.more.bx", -(static_cast<int64_t>(widths.Measure(Num(rest_v))) * 4 / 10));
+    o_sold.T("sold.more", more);
     o_sold.I("sold.more.on", rest ? 1 : 0);
     o_sold.I("sold.more.off", rest ? 0 : 1);
     o_sold.I("sold.none", shown == 0 ? 1 : 0);
