@@ -66,6 +66,13 @@ std::string HoursText(uint32_t m, bool de) {
 }
 } // namespace
 
+int Publisher::CritCaughtPhase() const {
+    if (!crit_caught_ms)
+        return 0;
+    const uint64_t age = live::NowMs() - crit_caught_ms;
+    return age < motion::ListOutMs ? 1 : age < motion::ListOutMs + motion::CaughtBandMs ? 2 : 0;
+}
+
 void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int>& todo) {
     Catalog* cat = services.catalog;
     const bool de = lang == static_cast<int>(Lang::EUde);
@@ -141,7 +148,6 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         return t;
     };
     o_crit.T("crit.v5.tn", !s.clock_ok ? "" : later_note(LaterRows));
-    o_crit.I("crit.h.n", std::min(nh, HereRows));
     // the cpedia moment's subtitle: "5 of 7 out now  ·  41 insects still to catch" (collect11b: names the kind)
     const std::string out_now = nh <= HereRows ? (de ? N(nh) + " jetzt da" : N(nh) + " out now")
                                                : (de ? N(HereRows) + " von " + N(nh) + " jetzt da" : N(HereRows) + " of " + N(nh) + " out now");
@@ -212,9 +218,65 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     // row geometry of the manifest (patch_v5pagesB.py): name x 228, line 2 text x 262, right edge 1180
     constexpr int TextX = 262, Right = 1180, BarX = 564, BarW = 436;
     // the hour axis over the bars (mocks/p3/cpedia.png): shown when any row draws a bar
+    // motion12c, the caught row (KEEP; MOTION-SPEC Post_ListOut 400): a Here row whose critter left the list
+    // because it was caught (one fewer to catch, same kind and list) stays in its slot while it fades out
+    // (crit.gone.r, the manifest's crit_lv<r> groups), then the caught band fades into that slot (267) for
+    // CaughtBandMs, then the rows close up
+    {
+        int gone = -1;
+        if (s.clock_ok && crit_shown_k == k && crit_shown_list == crit_list &&
+            crit_shown_n == static_cast<int>(todo.size()) + 1)
+            for (int r = 0; r < static_cast<int>(crit_shown.size()); ++r)
+                if (std::find(todo.begin(), todo.end(), crit_shown[r]) == todo.end())
+                    gone = gone == -1 ? r : -2;
+        if (gone >= 0) {
+            crit_gone_i = crit_shown[gone];
+            crit_gone_r = gone;
+            crit_gone_h = s.h;
+            crit_gone_mi = s.mi;
+            crit_gone_hours = CritterHours(*cat, k, all[crit_gone_i].item, s.mo, s.hemi);
+            crit_gone_leaving = !CritterHours(*cat, k, all[crit_gone_i].item, s.mo % 12 + 1, s.hemi);
+            crit_caught_ms = live::NowMs();
+        }
+        crit_shown.clear();
+        for (int r = 0; r < std::min(nh, HereRows); ++r)
+            crit_shown.push_back(now[r].i);
+        crit_shown_k = k;
+        crit_shown_list = crit_list;
+        crit_shown_n = static_cast<int>(todo.size());
+    }
+    const int phase = CritCaughtPhase();
+    if (!phase)
+        crit_caught_ms = 0;
+    int hole = -1; // the band's slot: no row there
+    if (phase && crit_gone_r >= 0 && crit_gone_r < HereRows) {
+        const int r = std::min(crit_gone_r, static_cast<int>(now.size()));
+        now.insert(now.begin() + r, Row{crit_gone_i, crit_gone_hours, crit_gone_leaving});
+        if (phase == 2)
+            hole = r;
+    }
+    const int nd = static_cast<int>(now.size()); // the Here rows drawn (with the leaving row or the band's hole)
+    o_crit.I("crit.h.n", std::min(nd, HereRows));
+    o_crit.I("crit.gone.r", phase ? hole >= 0 ? hole : std::min(crit_gone_r, nd - 1) : -1);
+    o_crit.I("crit.caught.ms", phase ? static_cast<int64_t>(crit_caught_ms % 100000000) : 0);
+    o_crit.I("crit.band.on", hole >= 0 ? 1 : 0);
+    o_crit.I("crit.band.y", std::max(hole, 0) * 86); // the rows' pitch (patch_v5pagesB.py)
+    if (hole >= 0) {
+        char at[24];
+        const int h12 = crit_gone_h % 12 == 0 ? 12 : crit_gone_h % 12;
+        if (de)
+            std::snprintf(at, sizeof at, "%d:%02d", crit_gone_h, crit_gone_mi);
+        else
+            std::snprintf(at, sizeof at, "%d:%02d %s", h12, crit_gone_mi, crit_gone_h < 12 ? "AM" : "PM");
+        o_crit.T("crit.band.t1", de ? name(crit_gone_i) + " um " + at + " Uhr gefangen" : name(crit_gone_i) + " caught at " + at);
+        o_crit.T("crit.band.t2", de ? "Bring es Eugen ins Museum" : "Bring it to Blathers to donate");
+    } else {
+        o_crit.T("crit.band.t1", "");
+        o_crit.T("crit.band.t2", "");
+    }
     int axis = 0;
-    for (int r = 0; r < std::min(nh, HereRows); ++r)
-        axis |= (now[r].hours & 0xffffff) != 0xffffff;
+    for (int r = 0; r < std::min(nd, HereRows); ++r)
+        axis |= r != hole && (now[r].hours & 0xffffff) != 0xffffff;
     o_crit.I("crit.ax.on", axis);
     o_crit.T("crit.ax.a", de ? "0 Uhr" : "12 AM");
     o_crit.T("crit.ax.n", de ? "12 Uhr" : "noon");
@@ -294,7 +356,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.I(p + "now.x", 12 + static_cast<int>((s.h + s.mi / 60.0) * step) - 5);
     };
     for (int r = 0; r < HereRows; ++r)
-        put_row("crit.h." + std::to_string(r) + ".", r < nh ? &now[r] : nullptr);
+        put_row("crit.h." + std::to_string(r) + ".", r < nd && r != hole ? &now[r] : nullptr);
     for (int j = 0; j < LaterRows; ++j)
         put_row("crit.t." + std::to_string(j) + ".", j < nl ? &later[j] : nullptr);
     // collect11c (FIX b05 crit, b02 cpedia: the empty band under Later today): the freed last Later slot names what
@@ -335,7 +397,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     };
     for (int r = 0; r < HereRows; ++r) {
         const std::string p = "crit.h." + std::to_string(r) + ".";
-        if (r >= nh) {
+        if (r >= nd || r == hole) {
             o_crit.T(p + "mline", "");
             o_crit.T(p + "msh", "");
             continue;
@@ -382,7 +444,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     // months it is out, all from the same row facts as the list
     const int c = crit_card;
     // 0..4 the Here now rows, 5..6 the Later today rows (the crit page's taps crit.card.<n>)
-    const Row* cr = c >= 0 && c < HereRows && c < nh                                ? &now[c]
+    const Row* cr = c >= 0 && c < HereRows && c < nd && c != hole                    ? &now[c]
                     : c >= HereRows && c - HereRows < std::min(nl, LaterRows)        ? &later[c - HereRows]
                                                                                      : nullptr;
     o_crit.I("crit.c.on", cr ? 1 : 0);

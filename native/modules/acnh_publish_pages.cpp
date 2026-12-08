@@ -270,12 +270,9 @@ void Publisher::BuildBag(const live::LiveSnapshot& s) {
     // the name balloon (ui/paper/balloon, 340 wide, its body centred) is sized to the name and stays on
     // the page, the beak points at the item; the manifest adds the row's own shift to y
     const int name_w = bag_sel >= 0 ? widths.Measure(names[bag_sel]) : 0; // at text_scale 10, shown at 5
-    const int slot = std::max(bag_sel, 0), col = slot % 10;
-    constexpr std::array hand_y{206, 186, 172, 163, 159, 159, 163, 172, 186, 206};
+    const int col = std::max(bag_sel, 0) % 10;
     const int body = std::clamp((name_w / 2 + 40 + 7 + 7) / 8 * 8, 120, 324), middle = 152 + 104 * col;
     const int left = std::clamp(middle - body / 2, 104, 1136 - body);
-    o_bag.I("bag.sel.x", left + body / 2 - 170);
-    o_bag.I("bag.sel.y", std::max(hand_y[col] - 160, 8) + slot / 10 * 106);
     o_bag.T("bag.sel.name", bag_sel >= 0 ? names[bag_sel] : "");
     o_bag.T("bag.sel.img", bag_sel >= 0 ? std::string{Key} + "ui/paper/balloon?w=" + std::to_string(body) +
                                               "&h=66&tip=" + std::to_string(middle - left)
@@ -476,6 +473,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     key = Mix(key, s.order_ok);
     key = Mix(key, s.case_table != nullptr);
     key = Mix(key, static_cast<uint64_t>(s.h));
+    key = Mix(key, static_cast<uint64_t>(CritCaughtPhase() + 1)); // motion12c: the caught row's phases
     if (o_crit.key == key)
         return;
     o_crit.Clear();

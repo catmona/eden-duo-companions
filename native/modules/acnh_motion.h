@@ -42,6 +42,8 @@ inline constexpr int SectionMs = 133;    ///< a section swaps inside a page (Hom
 inline constexpr int LayerMs = 267;      ///< a layer over a page (Pages chooser, visitors, Pockets moment): Fade_In, 8 frames
 inline constexpr int UiFromMs = 700;     ///< "ui.from" (the page a return to Home left) stays up this long: the shrink starts
                                          ///< on its first tick, a later ui.pg change must not shrink it again
+inline constexpr int ListOutMs = 400;    ///< a list row leaves (Post_ListOut 400: holds, then fades; ease_in)
+inline constexpr int CaughtBandMs = 4000; ///< the critter caught band stays this long in the caught row's place
 inline constexpr int InstantMs = 1;      ///< a gate that must flip with no motion (tab_today)
 
 enum class Easing { In, Out, InOut };
@@ -86,6 +88,9 @@ inline constexpr GroupTiming Groups[] = {
     {"v5_vis", LayerMs, Easing::InOut},       ///< the visitors layer
     {"v5_mompk", LayerMs, Easing::InOut},   ///< the Pockets moment layer
     {"bootcard", PageOpenMs, Easing::InOut}, ///< the waiting page's card: Fade_In
+    {"crit_lv*", ListOutMs, Easing::In},     ///< motion12c: the caught critter's row leaves (crit_lv<r>)
+    {"crit_band", PageOpenMs, Easing::InOut}, ///< motion12c: the caught band fades in (KEEP 267)
+    {"pmo_band", PageOpenMs, Easing::InOut},  ///< motion12c: Pockets' band (G18)
 };
 
 // ---- manifest page transitions on ui.pg, by kind (h/patch_motion.py reads the rows)

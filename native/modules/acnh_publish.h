@@ -404,13 +404,14 @@ private:
     int diy_shown = -1; // the recipe (index) whose details the panel has, also while it fades out
     int diy_popped = -1; ///< restore11: the recipe whose card last popped open
     int64_t diy_pop_ms = -1000000000; ///< restore11: chk.ms when it did
+    uint64_t diy_flt_ms = 0;          ///< motion12c: NowMs of the last DIY filter change
     int app_sel = -1;
     bool phone_available = false;
     // NookPhone pager (round 7): the page shown (0 = companion apps, 1 = apps 1-12, 2 = 13-24) and when it last
     // changed. The page's slide is a 250 ms anim group, and runtime 15 hit-tests the incoming
     // page at its final rects from the first frame (no "group moving" value, anim groups do not
     // hold input like page transitions do), so the module times the slide: ui.phone.pg drives the
-    // anim, ui.phone.slide is 1 while it runs, and phone_open is refused inside that window.
+    // anim, and phone_open is refused while it runs.
     int phone_pg = 0;
     uint64_t phone_pg_ms = 0;
     uint32_t crit_list = 0, diy_list = 0;
@@ -420,6 +421,17 @@ private:
     /// Since when the selected entry's picture springs up, and where the hand comes from (px).
     uint64_t crit_pop_ms = 0;
     int crit_hand_dx = 0, crit_hand_dy = 0;
+    /// motion12c caught row (KEEP: Post_ListOut 400, then the caught band fades in over 267): the Here rows
+    /// the last build showed (kind, list), and the row that went from the list while the page watched it
+    std::vector<int> crit_shown;
+    int crit_shown_k = -1, crit_shown_n = -1;
+    uint32_t crit_shown_list = 0;
+    int crit_gone_i = -1, crit_gone_r = -1, crit_gone_h = 0, crit_gone_mi = 0;
+    uint32_t crit_gone_hours = 0;
+    bool crit_gone_leaving = false;
+    uint64_t crit_caught_ms = 0; ///< NowMs of the catch, 0 = none
+    /// 0 none, 1 the row fades out (ListOutMs), 2 the band in its place (CaughtBandMs), the build key reads it
+    int CritCaughtPhase() const;
     /// Motion of the Critterpedia's cells: another kind slides them in (crit.slide, px, from the side
     /// of its tab), another filter fades them in (crit.flt.par flips). Never on opening the page
     /// (crit_quiet) and never from or to an empty list.

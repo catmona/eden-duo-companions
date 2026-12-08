@@ -178,7 +178,6 @@ void Page::Facts(int64_t ms) {
     I("turn.cur", cur_h > 0);
     I("turn.cur.x", std::max(in.now, 0) * Step);
     I("turn.cur.h", cur_h);
-    I("turn.cur.y", -cur_h);
     I("turn.cur.ly", lift(-cur_h, 28));
     T("turn.cur.s", cur);
     T("turn.cur.k", Back(cur, 23, 42));

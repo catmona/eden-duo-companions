@@ -136,8 +136,6 @@ public:
         const int at = At(sel);
         const auto [hx, hy] = Hand(ms);
         I("art.sel.on", at >= 0);
-        I("art.sel.x", std::max(at, 0) % Cols * CellW);
-        I("art.sel.y", std::max(at, 0) / Cols * CellH);
         I("art.hand.x", hx);
         I("art.hand.y", hy);
         Card(ms, I, T);
