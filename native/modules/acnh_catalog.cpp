@@ -276,7 +276,13 @@ std::vector<std::string> Catalog::ItemIcons(uint16_t id, bool big) {
     // a shelf, a stall or a sold row of leaves says nothing (judges b03/b04, Dec 8): a furniture item ("Ftr..."
     // resource) or a leaf item shows its own picture first at every size. The game names a remakeable item's
     // picture "<family><res>_Remake_0_0" (item icon resolver 0x19f6a60), so that name is tried first.
-    const bool own = big || it->res_name.starts_with("Ftr") || it->menu_icon == "Layout_MenuIcon_Leaf";
+    // v5 collect11: a caught critter is an item too ("FtrFish..", "FtrInsect..", "FtrDiveFish..") whose
+    // furniture picture is its tank or cage; pockets, the cranny and the visitor shop sell the critter, so
+    // its pocket icon (Layout_MenuIcon_Fish40, _Ins29, _Uni ...) comes first at small sizes (b03, b05, b08).
+    const bool critter = it->res_name.starts_with("FtrFish") || it->res_name.starts_with("FtrInsect") ||
+                         it->res_name.starts_with("FtrDiveFish");
+    const bool own = big || (!critter && (it->res_name.starts_with("Ftr") ||
+                                          it->menu_icon == "Layout_MenuIcon_Leaf"));
     if (own && !it->res_name.empty())
         for (const char* fam :
              {"Layout_FtrIcon_", "Layout_ClosetIcon_", "Layout_DIYRecipeIcon_",
