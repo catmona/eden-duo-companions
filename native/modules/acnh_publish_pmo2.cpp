@@ -263,8 +263,11 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
     const bool rec = sold_before > 0 && total > sold_before;
     o_sold.I("sold.rec", rec ? 1 : 0);
     o_sold.I("sold.best.on", sold_before > 0 ? 1 : 0);
-    o_sold.T("sold.best", sold_before <= 0 ? std::string{}
-                          : (rec ? "Best before " : "Best sale ever ") + Num(sold_before));
+    // visits14b: the Bells of the best sale carry the Bell bag as every other sum on the card does: "Best before"
+    // (sold.best.k), the bag, then the number (sold.best) right-aligned; sold.best.bx moves the bag and the words left of it
+    o_sold.T("sold.best", sold_before <= 0 ? std::string{} : Num(sold_before));
+    o_sold.T("sold.best.k", sold_before <= 0 ? std::string{} : rec ? "Best before" : "Best sale ever");
+    o_sold.I("sold.best.bx", sold_before <= 0 ? 0 : -(static_cast<int64_t>(widths.Measure(Num(sold_before))) * 4 * 106 / 1000));
     o_sold.I("sold.n", shown);
     for (int j = 0; j < 4; ++j) {
         const std::string p = "sold.r" + std::to_string(j) + ".";
