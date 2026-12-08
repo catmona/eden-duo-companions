@@ -1070,8 +1070,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         std::string card = std::string{Key} + "ui/diy/card/" + std::to_string(r.uid) + "?w=250";
         if (bit(s.recipe_fav, r.uid))
             card += "&fav=1";
-        if (bit(s.recipe_made, r.uid))
-            card += "&made=1";
+        // pages13b (r4 diy: the tick drawn twice): the big card leaves the made tick to the "Made before" row beside it
         if (can(r, true))
             card += "&can=1";
         if (have_p.contains(r.item))
