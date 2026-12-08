@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -36,6 +37,7 @@
 #include "acnh_critters.h"
 #include "acnh_field.h"
 #include "acnh_lang.h"
+#include "acnh_lang_grammar.h"
 #include "acnh_shops.h"
 
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
@@ -93,10 +95,12 @@ const char* const kTitles[] = {"", "Nook Shopping", "Daisy Mae", "C.J.", "Flick"
                                "Leif", "Kicks", "Saharah", "Label", "Mabel"};
 // the section titles, in the order of patch_v5shops2.py SEC1 / SEC2
 const char* const kSec1[] = {"If you order it", "If you buy now", "Next Sunday", "If you sell your fish to C.J.",
-                             "If you sell your bugs to Flick", "If you buy it", "Her theme today", "To open the Able Sisters"};
+                             "If you sell your bugs to Flick", "If you buy it", "Her theme today", "To open the Able Sisters",
+                             "Nook Miles+ today"};
 const char* const kSec2[] = {"Orders today", "Selling them", "Sells best to C.J.", "Sells best to Flick",
                              "On the boat today", "Leif sells today", "Kicks sells today", "Saharah sells today",
-                             "What you wear today", "To upgrade Nook's Cranny", "Today's selection"};
+                             "What you wear today", "To upgrade Nook's Cranny", "Today's selection",
+                             "Nearest to done", "Done today"};
 constexpr int kNS1 = sizeof(kSec1) / sizeof(kSec1[0]);
 constexpr int kNS2 = sizeof(kSec2) / sizeof(kSec2[0]);
 
@@ -145,8 +149,10 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     const bool on = id != 0 && !s2_dismissed && cat && lang >= 0;
     o_s2.I("s2.on", on ? 1 : 0);
     o_s2.I("s2.id", on ? id : 0);
+    // the Nook Stop keeps id 1 (its page and routing) but draws its own title (s2.is.11, patch_v5progress)
     for (int i = 1; i <= 10; ++i)
-        o_s2.I("s2.is." + std::to_string(i), on && id == i ? 1 : 0);
+        o_s2.I("s2.is." + std::to_string(i), on && id == i && !(i == 1 && nookstop_in) ? 1 : 0);
+    o_s2.I("s2.is.11", on && id == 1 && nookstop_in ? 1 : 0);
     if (!on)
         return;
     const Lang l = static_cast<Lang>(lang);
@@ -230,6 +236,118 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
 
     switch (id) {
     case 1: { // Nook Shopping
+        if (nookstop_in) { // the Nook Stop terminal: the player's Miles, today's login Miles and Nook Miles+
+            fact = "At the Resident Services terminal";
+            kind = "Nook Miles";
+            look_icon = std::string{Key} + "ui/icon/mile?s=190";
+            if (s.miles >= 0)
+                name = Num(s.miles) + " Miles";
+            const int got = xs.daily[live::ExtraSnapshot::Stop];
+            if (got >= 0) {
+                band = got > 0 ? 0 : 1;
+                band_txt = got > 0 ? "Today's login Miles: collected" : "Today's login Miles: not collected yet";
+            }
+            // a Bell voucher is 500 Miles here and sells for a quarter of its catalog price (acnh_publish_abd.cpp)
+            if (abd_voucher < 0) {
+                abd_voucher = 0;
+                for (const auto& it : cat->Items())
+                    if (it.price > 0 && cat->ItemName(Lang::USen, it.id) == "Bell voucher") {
+                        abd_voucher = it.price / 4;
+                        break;
+                    }
+            }
+            if (s.miles >= 500 && abd_voucher > 0) {
+                segs.push_back({0, std::to_string(s.miles / 500) + " Bell vouchers", true});
+                segs.push_back({1, "", false});
+                segs.push_back({0, Num((s.miles / 500) * abd_voucher), false});
+            }
+            // today's five Nook Miles+ tasks (EventFlagsLifeSupportDailyParam, as acnh_publish_today.cpp reads them)
+            struct Task {
+                std::string title;
+                uint32_t prog, goal;
+                int64_t miles;
+                bool done;
+            };
+            std::vector<Task> tasks;
+            const Bcsv* nmp = cat->Table("EventFlagsLifeSupportDailyParam");
+            for (const uint16_t tid : s.nmp_order) {
+                if (!nmp || tasks.size() >= 5 || tid >= s.nmp_flags.size())
+                    continue;
+                for (size_t r = 0; r < nmp->Rows(); ++r) {
+                    if (nmp->U(r, Bcsv::Key("UniqueID", "u16")) != tid)
+                        continue;
+                    const uint32_t goal = nmp->U(r, Bcsv::Key("MaxValue", "u16"));
+                    const uint32_t ms = nmp->U(r, Bcsv::Key("MsID", "u16"));
+                    const uint32_t reward = nmp->U(r, Bcsv::Key("Reward", "u16"));
+                    const uint32_t prog = std::min<uint32_t>(s.nmp_flags[tid], goal);
+                    const bool five = s.nmp_bonus[tid] && xs.nmp_ok && (xs.bonus_v[tid] || xs.five_quest == tid);
+                    const int mult = five ? 5 : s.nmp_bonus[tid] ? 2 : 1;
+                    char lab[16];
+                    std::snprintf(lab, sizeof lab, "%03u", ms);
+                    const uint32_t item = nmp->U(r, Bcsv::Key("ItemNameUniqueID", "u16"));
+                    std::string title;
+                    if (item != 0xFFFE && item != 0xFFFF)
+                        title = ComposeItemMessage(*cat, l, "System/NookMilage/NookMilagePlus_Title", lab,
+                                                   static_cast<uint16_t>(item), 1, s.case_table.get());
+                    if (title.empty())
+                        title = Msg("System/NookMilage/NookMilagePlus_Title", lab);
+                    tasks.push_back({title, prog, goal, int64_t(reward) * mult, s.nmp_reward[tid] || prog >= goal});
+                    break;
+                }
+            }
+            const std::string mpic = std::string{Key} + "ui/icon/miles?s=44";
+            int ndone = 0;
+            int64_t open_m = 0, got_m = 0;
+            for (const auto& k : tasks) {
+                ndone += k.done;
+                (k.done ? got_m : open_m) += k.miles;
+            }
+            if (!tasks.empty()) {
+                s1 = 8;
+                t1.push_back({"Done today", std::to_string(ndone) + " of " + std::to_string(tasks.size()),
+                              "Nook Miles+ tasks", 0, ""});
+                if (open_m > 0)
+                    t1.push_back({"Miles still to earn", Num(open_m), "from the tasks left", 2, mpic});
+                else
+                    t1.push_back({"Miles earned", Num(got_m), "from today's tasks", 2, mpic});
+            }
+            if (s.clock_ok) {
+                const int left = 24 * 60 - shops::DayMinute(s.h, s.mi);
+                t1.push_back({"New tasks", "5 AM", "in " + (left >= 60 ? std::to_string(left / 60) + " h " : std::string{}) +
+                                                       std::to_string(left % 60) + " min", 0, ""});
+            }
+            // the two tasks nearest to done (then the done ones, so the row is always whole)
+            std::vector<const Task*> order;
+            for (const auto& k : tasks)
+                order.push_back(&k);
+            std::stable_sort(order.begin(), order.end(), [](const Task* a, const Task* b) {
+                if (a->done != b->done)
+                    return !a->done;
+                return int64_t(a->prog) * 1000 / std::max<uint32_t>(a->goal, 1) >
+                       int64_t(b->prog) * 1000 / std::max<uint32_t>(b->goal, 1);
+            });
+            for (const Task* k : order) {
+                if (u.size() >= 2)
+                    break;
+                const std::string val = k->done ? "Done"
+                                                 : (k->goal >= 1000 ? Num(k->prog) + " of " + Num(k->goal)
+                                                                    : std::to_string(k->prog) + " of " +
+                                                                          std::to_string(k->goal));
+                u.push_back({k->title, val, (k->done ? "earned " : "pays ") + Num(k->miles) + " Miles", 0, ""});
+            }
+            if (!u.empty())
+                s2 = ndone == static_cast<int>(tasks.size()) ? 12 : 11;
+            if (u.size() == 1)
+                u.clear(); // one task alone would leave half the row empty: the section shows its line instead
+            if (u.empty() && s.stock_ok) { // no tasks read: the day's Nook Shopping selection, ordered here
+                stock_grid(s.stock_catalog.data(), s.stock_catalog.size());
+                if (grid_on)
+                    s2 = 10;
+            }
+            if (t1.size() == 1 && s.wallet >= 0)
+                t1.insert(t1.begin(), {"In your wallet", Num(wallet), "to spend at the counter", 1, ""});
+            break;
+        }
         // the design's "<n> orders left today": the orders sent are not read (no save source), so the label stays
         // and the value is absent
         fact = "Orders left today: not read yet";
@@ -562,16 +680,19 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         const std::string h = hours(1);
         fact = "Able Sisters " + (h.rfind("until ", 0) == 0 ? "open " + h : h);
         kind = std::string{"Clothes"} + kDot + "Mabel's stall";
-        nrt = "The game's rules, not your count";
-        nr = "The save keeps no count of her visits or purchases";
+        // the looking-at card is Mabel herself (her face, the game's icon), with what you can spend on her wares
+        look_icon = std::string{Key} + "icon/npc/hgh";
+        name = "Visiting today";
         wallet_segs();
+        // the rules, worded as the game's conditions (never as a count: the save keeps none)
         s1 = 7;
-        t1.push_back({"Items to buy", "5+", "from her, over 2 visits", 0, ""});
-        t1.push_back({"Bells to spend", "5,000+", "on her wares in all", 1, ""});
-        t1.push_back({"She decides at", "3rd visit", "to open her shop", 0, ""});
+        t1.push_back({"Buy from her", "5 items", "over her visits", 0, ""});
+        t1.push_back({"Spend in all", "5,000", "on her wares", 1, ""});
+        t1.push_back({"She decides on", "3rd visit", "whether to open her shop", 0, ""});
         s2 = 9;
-        u.push_back({"Nook's Cranny open for", "30 days", "since it was built", 0, ""});
-        u.push_back({"Bells traded there", "200,000", "about, and Mabel has visited once", 1, ""});
+        note = "and Mabel has visited once";
+        u.push_back({"Nook's Cranny open", "30 days", "since it was built", 0, ""});
+        u.push_back({"Bells traded there", "200,000", "in sales to the Cranny", 1, ""});
         break;
     }
     default:

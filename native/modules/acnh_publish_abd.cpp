@@ -87,7 +87,10 @@ void Publisher::BuildAbd(const live::LiveSnapshot& s) {
     const bool de = lang == static_cast<int>(Lang::EUde);
     const bool save = on && s.bank >= 0, wal = on && s.wallet >= 0, mil = on && s.miles >= 0;
     o_abd.I("abd.save.on", save ? 1 : 0);
-    o_abd.T("abd.save", save ? Num(s.bank) + (de ? " Sternis" : " Bells") : "");
+    // the bag before the number says Bells: the number stands alone (v5 progress)
+    o_abd.T("abd.save", save ? Num(s.bank) : "");
+    o_abd.I("abd.total.on", save && wal ? 1 : 0);
+    o_abd.T("abd.total", save && wal ? Num(s.bank + s.wallet) : "");
     o_abd.I("abd.wallet.on", wal ? 1 : 0);
     o_abd.T("abd.wallet", wal ? Num(s.wallet) : "");
     const bool next = on && s.clock_ok && s.mo >= 1 && s.mo <= 12 && s.d >= 1;
@@ -124,6 +127,16 @@ void Publisher::BuildAbd(const live::LiveSnapshot& s) {
     }
     const int64_t worth = mil && abd_voucher > 0 ? (s.miles / 500) * abd_voucher : 0;
     o_abd.I("abd.worth.on", worth > 0 ? 1 : 0);
+    // v5 progress: the Miles tile (the number, the Miles to the next voucher) and the voucher tile (their worth)
+    o_abd.T("abd.miles.n", mil ? Num(s.miles) : "");
+    const int64_t more = mil ? 500 - s.miles % 500 : 0;
+    o_abd.T("abd.miles.sub", !mil ? "" : de ? "noch " + Num(more) + " bis zum n\xC3\xA4" "chsten Gutschein"
+                                              : Num(more) + " more for the next voucher");
+    o_abd.T("abd.vch", worth > 0 ? Num(worth) : "");
+    const int64_t nv = mil ? s.miles / 500 : 0;
+    o_abd.T("abd.vch.n", worth <= 0 ? "" : de ? std::to_string(nv) + " Gutscheine an der Nook Stop"
+                                               : std::to_string(nv) + (nv == 1 ? " voucher" : " vouchers") +
+                                                     " at the Nook Stop");
     o_abd.T("abd.worth", worth > 0 ? (de ? "als Gutscheine " + Num(worth) + " Sternis wert"
                                          : "worth " + Num(worth) + " Bells as Bell vouchers")
                                    : "");
