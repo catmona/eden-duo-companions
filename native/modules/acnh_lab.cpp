@@ -316,16 +316,29 @@ std::vector<uint8_t> Hex(const std::string& s) {
 }
 
 using live::LiveSnapshot;
-using SnapSet = std::function<void(LiveSnapshot&, const J&)>;
-using ExtraSet = std::function<void(live::ExtraSnapshot&, const J&)>;
+// A field table is a static array of {name, plain function}: captureless lambdas, no std::function and no map
+// (each std::function lambda had its own __func type, vtable and relocations: about 6 MB of the module file).
+template <class S>
+struct Field {
+    const char* name;
+    void (*set)(S&, const J&);
+};
 
-#define LAB_B(f) {#f, [](auto& s, const J& v) { s.f = v.B(); }}
-#define LAB_I(f) {#f, [](auto& s, const J& v) { s.f = static_cast<decltype(s.f)>(v.I()); }}
-#define LAB_F(f) {#f, [](auto& s, const J& v) { s.f = static_cast<float>(v.n); }}
-#define LAB_S(f) {#f, [](auto& s, const J& v) { s.f = v.s; }}
+template <class S, size_t N>
+const Field<S>* Find(const Field<S> (&t)[N], std::string_view k) {
+    for (const Field<S>& f : t)
+        if (k == f.name)
+            return &f;
+    return nullptr;
+}
 
-const std::map<std::string, SnapSet, std::less<>>& SnapFields() {
-    static const std::map<std::string, SnapSet, std::less<>> m = {
+#define LAB_B(f) {#f, [](S& s, const J& v) { s.f = v.B(); }}
+#define LAB_I(f) {#f, [](S& s, const J& v) { s.f = static_cast<decltype(s.f)>(v.I()); }}
+#define LAB_F(f) {#f, [](S& s, const J& v) { s.f = static_cast<float>(v.n); }}
+#define LAB_S(f) {#f, [](S& s, const J& v) { s.f = v.s; }}
+
+using S = LiveSnapshot;
+constexpr Field<S> SnapFields[] = {
         LAB_B(code_ok), LAB_B(save_ok), LAB_B(personal_ok), LAB_B(clock_ok), LAB_B(lang_ok),
         LAB_B(pos_ok), LAB_B(phone_ok), LAB_B(player_ok), LAB_B(camera_ok), LAB_B(order_ok),
         LAB_B(tool_ok), LAB_B(donated_ok), LAB_B(pockets_ok), LAB_B(kabu_ok), LAB_B(visitor_ok),
@@ -450,12 +463,12 @@ const std::map<std::string, SnapSet, std::less<>>& SnapFields() {
              }
          }},
     };
-    return m;
-}
 
-const std::map<std::string, ExtraSet, std::less<>>& ExtraFields() {
-    using live::ExtraSnapshot;
-    static const std::map<std::string, ExtraSet, std::less<>> m = {
+using live::ExtraSnapshot;
+} // namespace
+namespace xf {
+using S = ExtraSnapshot;
+constexpr Field<S> ExtraFields[] = {
         LAB_B(collect_ok), LAB_B(nmp_ok), LAB_B(visitors_ok), LAB_B(online), LAB_B(kk_ok),
         LAB_B(houses_ok), LAB_B(field_ok),
         LAB_I(five_quest), LAB_I(houses_rev), LAB_I(hotel_state), LAB_I(office_construction1),
@@ -525,8 +538,8 @@ const std::map<std::string, ExtraSet, std::less<>>& ExtraFields() {
         {"talked", [](ExtraSnapshot& x, const J& v) { Nums(v, x.talked); }},
         {"place", [](ExtraSnapshot& x, const J& v) { Nums(v, x.place); }},
     };
-    return m;
-}
+} // namespace xf
+namespace {
 
 #undef LAB_B
 #undef LAB_I
@@ -558,16 +571,14 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
             if (a.t == J::Arr && !a.a.empty() && a.a[0].t == J::Str)
                 out.actions.emplace_back(a.a[0].s, a.a.size() > 1 ? a.a[1].I() : 0);
     if (const J* v = doc.Get("snap")) {
-        const auto& f = SnapFields();
         for (const auto& [k, x] : v->o)
-            if (const auto it = f.find(k); it != f.end())
-                it->second(out.snap, x);
+            if (const Field<LiveSnapshot>* f = Find(SnapFields, k))
+                f->set(out.snap, x);
     }
     if (const J* v = doc.Get("extra")) {
-        const auto& f = ExtraFields();
         for (const auto& [k, x] : v->o)
-            if (const auto it = f.find(k); it != f.end())
-                it->second(out.xs, x);
+            if (const Field<live::ExtraSnapshot>* f = Find(xf::ExtraFields, k))
+                f->set(out.xs, x);
     }
     return true;
 }
