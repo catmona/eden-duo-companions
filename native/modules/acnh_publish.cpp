@@ -328,6 +328,11 @@ live::Need Publisher::WhatToRead() const {
     // every page while the phone is up (fix5: on Home it was not, and the Critterpedia moment never opened)
     n.phone = page == 4 || page == 6 || pdrv_target >= 0 || phone_was_open;
     n.recipes = n.recipes || n.phone;
+    // nostale (owner A85): what lives in the save is read on every page, every tick, so no page ever
+    // draws a copy from its last visit. The island, the field villagers and the phone stay per page: they
+    // are bound to a scene (the screen claims them only there) or cost a field walk.
+    n.pockets = n.money = n.recipes = n.chest = n.today = n.kabu = n.profile = true;
+    n.residents = n.museum = n.wish = true;
     n.museum = page == 5 || (page == 2 && coll_open); // the museum chip, the art guide
     // what a talk card draws from, on every page while one is up or its speaker is in reach
     if (!card_who.empty())
@@ -864,15 +869,8 @@ void Publisher::BuildClock(const live::LiveSnapshot& s) {
     o_clock.Clear();
     o_clock.key = key;
     o_clock.I("hemi", s.hemi);
-    if (!s.clock_ok) {
-        // v5 bar-states: the bar's clock dims and says when it was last read (map-BRIEF
-        // "last read 9:10 AM"); nothing before the first good read
-        if (!clock_last.empty()) {
-            o_clock.I("clock.stale", 1);
-            o_clock.T("clock.last.txt", "last read " + clock_last);
-        }
+    if (!s.clock_ok) // nostale: no clock read, no time shown (never the last one, never dimmed)
         return;
-    }
     o_clock.I("clock.min", s.mi);
     // C2 (owner pick A63): the light theme takes its night look in the game's night hours, 19:00 to 4:59
     o_clock.I("clock.night", s.h >= 19 || s.h <= 4 ? 1 : 0);
@@ -961,7 +959,6 @@ void Publisher::BuildClock(const live::LiveSnapshot& s) {
     }
     const bool wk_after = cjk || folder == "USen" || folder == "USes";
     o_clock.T("clock.time.txt", time);
-    clock_last = time;
     o_clock.T("clock.txt",
               (wk_after ? date_short + " " + wk : wk + " " + date_short) + "  " + time);
     o_clock.T("clock.date.txt", date);
@@ -1438,12 +1435,11 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                 extra.Sample(g, s, xn, xs);
             }
         }
-        // the island's items: often while the checklist is up, else only to keep the day's most seen
-        const bool flowers_up = coll_open && coll_tab == 15; // a planted flower shows within two seconds
-        const bool often = page == 5 || warm || flowers_up || !fw.Counts().ok_rocks;
+        // the island's items: every 2 s on every page (nostale): a planted flower, a dug fossil or a hit
+        // rock shows on whichever page is up, never the count from the last Home visit
         if (fw_loaded && s.clock_ok &&
             (lab_xs ? (std::exchange(lab_field_rev, xs.field_rev + 1) != xs.field_rev + 1 ? (lab_field_n = 1) : lab_field_n++ < 2)
-                    : extra.SampleField(live::Guest{host}, s, often ? 2000 : 20000, xs))) {
+                    : extra.SampleField(live::Guest{host}, s, 2000, xs))) {
             const bool ok = xs.field_ok;
             fw.Update(GameDay(s), DaysFromCivil(xs.field_y, xs.field_m, xs.field_d), xs.land_id, ok,
                       ok ? field_watch::Scan(xs.field.data(), xs.field.size()) : field_watch::Tiles{});

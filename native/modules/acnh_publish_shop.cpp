@@ -60,25 +60,6 @@ bool ForcedShop() {
 
 } // namespace
 
-// Diagnostics only: `adb shell setprop debug.acnh.stale 1` acts as if the pockets read failed (the stale shots).
-bool Publisher::StaleForced() {
-#if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
-    char b[PROP_VALUE_MAX] = {};
-    return __system_property_get("debug.acnh.stale", b) > 0 && b[0] == '1';
-#else
-    return false;
-#endif
-}
-
-std::string Publisher::LastRead(int hm) {
-    if (hm < 0)
-        return "Last read earlier";
-    const int h = hm / 60 % 24, m = hm % 60;
-    char b[40];
-    std::snprintf(b, sizeof b, "Last read at %d:%02d %s", h % 12 == 0 ? 12 : h % 12, m, h < 12 ? "AM" : "PM");
-    return b;
-}
-
 bool Publisher::ShopInside(const live::LiveSnapshot& s) {
     return ForcedShop() || (live::SceneStructure(s.stage_name) == 19 && s.stage_name.rfind("IdrMarket", 0) == 0);
 }
@@ -91,29 +72,11 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     o_shop.Clear();
     o_shop.I("shop.on", shop_in && !shop_dismissed && cat && lang >= 0 ? 1 : 0);
-    if (!shop_in || !cat || lang < 0) {
-        shop_read_hm = -1;
+    if (!shop_in || !cat || lang < 0)
         return;
-    }
     const Lang l = static_cast<Lang>(lang);
-    // stale: the pockets read failed after a good one this visit; the old values stay (faded), the header says when
-    // shops10 (lab3: the stale shot drew nothing): the forced stale with no earlier good read this visit used to fall
-    // through to a fresh page; with pockets read it now builds the page and marks it stale at the end (shot only)
-    const bool force_stale = StaleForced() && s.pockets_ok && shop_read_hm == -1;
-    const bool good = s.pockets_ok && (!StaleForced() || force_stale);
-    if (good)
-        shop_read_hm = s.clock_ok ? s.h * 60 + s.mi : -2;
-    const bool stale = !good && shop_read_hm != -1;
-    if (stale) {
-        // the snapshot is cleared every tick: the last good read's values are sent again, faded, under the header
-        const int64_t on = o_shop.ints.front().second;
-        o_shop = o_shop_good;
-        o_shop.SetI("shop.on", on);
-        o_shop.SetI("shop.stale", 1);
-        o_shop.SetT("shop.hours", "Old figures, l" + LastRead(shop_read_hm).substr(1));  // shops10: alert ink in the manifest
-        return;
-    }
-    o_shop.I("shop.stale", 0);
+    // nostale (owner A85): every value below is this tick's read; a value whose read failed is absent, never
+    // an earlier copy (the pockets, wallet and shelf are read on every page, every tick: acnh_live Sample)
 
     // hours: the game day's clock against the fixed Nook's Cranny row
     if (s.clock_ok) {
@@ -299,11 +262,6 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     } else {
         o_shop.T("shop.rule.1", "To upgrade Nook's Cranny: open 30 days,");
         o_shop.T("shop.rule.2", "about 200,000 Bells traded, Mabel visited once.");
-    }
-    o_shop_good = o_shop;
-    if (force_stale) {
-        o_shop.SetI("shop.stale", 1);
-        o_shop.SetT("shop.hours", "Old figures, l" + LastRead(shop_read_hm).substr(1));  // shops10: alert ink in the manifest
     }
 }
 

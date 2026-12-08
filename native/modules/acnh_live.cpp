@@ -1182,6 +1182,16 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     out.diag.clear();
     out.donated_ok = out.pockets_ok = out.tool_ok = false;
     out.wish = -1;
+    // nostale: nothing a page draws survives a failed read. Every value below is read again this sample
+    // or stays absent; no copy of an earlier sample is kept (the early returns below leave them empty).
+    out.pocket_slots = 0;
+    out.pockets.fill(Item{});
+    out.wallet = out.miles = out.bank = -1;
+    out.house_level = -1, out.house_loan = out.house_paid = -1, out.chest_cap = -1;
+    out.kabu_ok = out.stock_ok = out.cranny_ok = out.flags_ok = false;
+    out.weather_today = -1;
+    out.residents.fill({});
+    out.structures.clear();
     if (!resolved || g.host.main_base != main_base || g.host.main_size != main_size) {
         if (!Resolve(g, out.diag)) {
             out.code_ok = out.save_ok = out.personal_ok = out.clock_ok = out.lang_ok = false;
@@ -1192,6 +1202,9 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
             // no stale write targets for the Bag page (acnh_bag_live.cpp ReadView)
             out.personal_at = out.actor_at = 0;
             out.player_no = -1;
+            out.chest.clear(); // nostale: nothing kept from before the lost pins
+            out.chest_hash = 0;
+            chest_source = 0;
             return;
         }
     }
@@ -1358,6 +1371,9 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     if (!out.personal_ok) {
         if (out.save_ok)
             AddDiag(out.diag, "personal");
+        out.chest.clear(); // nostale: no storage from another sample or another player
+        out.chest_hash = 0;
+        chest_source = 0;
         return;
     }
     {
@@ -1375,8 +1391,21 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
         // ItemBag (+count), ItemPocket (+count), wallet, expand: one read, torn-checked
         constexpr uint32_t span = P::ExpandBaggage + 1 - P::ItemBag;
         uint8_t a[span], b2[span];
-        if (g.Read(per + P::ItemBag, a, span) && g.Read(per + P::ItemBag, b2, span) &&
-            std::memcmp(a, b2, span) == 0) {
+        // nostale: a torn read (the player moving items) is read again until two reads agree, so the
+        // pockets are never dropped for a tick nor published half-written
+        bool same = g.Read(per + P::ItemBag, a, span);
+        for (int tries = 0; same && tries < 8; ++tries) {
+            if (!g.Read(per + P::ItemBag, b2, span)) {
+                same = false;
+                break;
+            }
+            if (std::memcmp(a, b2, span) == 0)
+                break;
+            std::memcpy(a, b2, span);
+            if (tries == 7)
+                same = false;
+        }
+        if (same) {
             auto item = [&](uint32_t off) {
                 Item it;
                 const uint8_t* p = a + off;
@@ -1471,6 +1500,9 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
                     std::memcpy(&it.free, &c[i * 8 + 4], 4);
                 }
                 out.chest_hash = dsmod_sdk::Fnv1a64(c.data(), c.size());
+            } else { // nostale: a failed read shows no storage, never the last one
+                out.chest.clear();
+                out.chest_hash = 0;
             }
         }
     } else if (!out.chest.empty()) {
