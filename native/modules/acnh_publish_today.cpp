@@ -627,7 +627,8 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
             o_today.T(p + ".name", Msg("String/Npc/STR_SNpcName", who, who));
             const int col = static_cast<int>(j) % cols, row = static_cast<int>(j) / cols;
             o_today.I(p + ".x", std::lround(147 + (col - ((row ? nd - cols : cols) - 1) / 2.0) * step));
-            o_today.I(p + ".y", nd == 1 ? 226 : (nd == 2 ? 222 : 198 + row * 94));
+            // places12: 3-6 faces carry their names under them (patch_v5places12), so the rows are 110 apart
+            o_today.I(p + ".y", nd == 1 ? 226 : (nd == 2 ? 222 : 172 + row * 110));
             o_today.I(p + ".done", on);
             o_today.I(p + ".dms", ChkAutoMs("drop." + who, on));
             done += on;
