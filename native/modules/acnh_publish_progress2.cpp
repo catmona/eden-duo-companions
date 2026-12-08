@@ -399,8 +399,15 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             o.T("pg2.t" + std::to_string(k) + ".n", id ? name_of(id) : "");
             o.T("pg2.t" + std::to_string(k) + ".v", ci && ci->price > 0 ? Num(ci->price / 100) : "");
         }
-        section('C', 0, "", ""); // the rooms designed are not read: the section is hidden
-        rows('C', 0, {});
+        // the rooms designed are not read: the section says what the player's tickets buy at the hotel desk, a
+        // room design for 200 (the game's price, as the hotel island page)
+        if (have >= 0) {
+            section('C', 1, "Your tickets buy", "200 Hotel Tickets a room design");
+            rows('C', 1, {{ui + "icon/hotel?s=64", "Room designs", Num(have / 200)}});
+        } else {
+            section('C', 0, "", "");
+            rows('C', 0, {});
+        }
         break;
     }
     default:

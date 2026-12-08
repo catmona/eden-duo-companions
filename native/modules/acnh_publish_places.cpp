@@ -202,18 +202,23 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
     case 5: {
         // the hotel island: the tourists and the room designs are not read (gap); the Hotel Tickets in the pockets are
         rib = "Hotel";
-        // the tourists and the rooms done are not read: they are not shown (only what is true now)
-        tb = "Room designs";
+        // the hotel island: the tourists and the rooms done are not read, so the page is what the player's Hotel
+        // Tickets buy here: the souvenir shop (ItemParam price / 100 = tickets) and the room designs
+        rib = "Hotel";
         int64_t have = -1;
-        if (Catalog* cat = services.catalog; cat && s.pockets_ok) {
-            static uint16_t tid = 0;
-            if (!tid)
-                for (const auto& it : cat->Items())
-                    if (it.label == "HotelTicket") {
-                        tid = it.id;
-                        break;
-                    }
-            if (tid) {
+        uint16_t tid = 0;
+        uint16_t gift[3] = {};
+        static const char* const kGift[3] = {"FtrHotelSnowglobe", "FtrHotelMug", "FtrHotelClockW"};
+        Catalog* cat = services.catalog;
+        if (cat) {
+            for (const auto& it : cat->Items()) {
+                if (it.label == "HotelTicket")
+                    tid = it.id;
+                for (int k = 0; k < 3; ++k)
+                    if (it.label == kGift[k])
+                        gift[k] = it.id;
+            }
+            if (tid && s.pockets_ok) {
                 have = 0;
                 const int slots = std::clamp(s.pocket_slots, 0, static_cast<int>(s.pockets.size()));
                 for (int i = 0; i < slots; ++i)
@@ -221,13 +226,27 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
                         have += StackCount(*cat, s.pockets[static_cast<size_t>(i)]);
             }
         }
+        ta = "Souvenir shop";
+        for (int k = 0; k < 3; ++k) {
+            const auto* ci = gift[k] && cat ? cat->FindItem(gift[k]) : nullptr;
+            if (!ci || ci->price <= 0)
+                continue;
+            const int64_t t = ci->price / 100;
+            // the name has the whole row, the price under it; a souvenir the player's tickets do not cover is dim
+            Row r{std::string{Key} + "icon/item/" + std::to_string(gift[k]) + "?s=44&trim=1",
+                  ItemTitle(s, gift[k], 0, false), Num(t) + " Hotel Tickets"};
+            r.dim = have >= 0 && have < t ? 1 : 0;
+            a.push_back(std::move(r));
+        }
+        if (a.empty())
+            ta.clear();
         // 200 Hotel Tickets buy one room design: the game's price, no table read holds it (research wave2-web-facts,
-        // slice1-places-npcs; the mock's PER_DESIGN). Icons as in the mock: the ticket item (LHotelTicket), the design
-        // card (Layout_MenuIcon_PaperRecipe), the hotel host's face (Layout_NpcIcon_kpm, Kapp'n's family)
+        // slice1-places-npcs; the mock's PER_DESIGN)
         static constexpr int kTicketsPerDesign = 200;
+        tb = "Room designs";
         b = {{std::string{Key} + "ui/icon/ticket?s=44", "Hotel tickets",
               have >= kTicketsPerDesign ? "enough for " + Num(have / kTicketsPerDesign) +
-                                              (have / kTicketsPerDesign == 1 ? " room design" : " room designs")
+                                              (have / kTicketsPerDesign == 1 ? " design" : " designs")
                                         : std::to_string(kTicketsPerDesign) + " for a room design",
               have >= 0 ? Num(have) : ""}};
         break;
@@ -257,9 +276,16 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         }
         a.push_back({std::string{Key} + "ui/icon/bellc?s=44", "Your wallet", "bells to spend here",
                      s.wallet >= 0 ? Num(s.wallet) : ""});
-        tb = "Home only";
-        const std::string isl = Utf16ToUtf8(s.island_name);
-        b = {{Menu("PlaneTicket"), "Your Checklist", isl.empty() ? "back when you land home" : "back when you land on " + isl}};
+        // the second card: the pocket spaces free for what the player buys or picks up here (the Checklist line it
+        // replaced only said the Checklist is away)
+        if (s.pockets_ok) {
+            const int slots = std::clamp(s.pocket_slots, 0, static_cast<int>(s.pockets.size()));
+            int free = 0;
+            for (int i = 0; i < slots; ++i)
+                free += s.pockets[static_cast<size_t>(i)].Empty() ? 1 : 0;
+            tb = "Your pockets";
+            b = {{std::string{Key} + "ui/icon/pocket?s=44", "Spaces free", "for what you buy here", Num(free)}};
+        }
         place_bar_lab = "Visiting a friend's island";
         place_bar_ic = Menu("PlaneTicket", 48);
         break;

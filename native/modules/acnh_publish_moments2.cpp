@@ -523,8 +523,16 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         band(tk ? 1 : 0, "",
              t > 0 ? "You have " + Num(t) + ": a trip to a mystery island each" : "No tickets in your pockets");
         const int64_t tsell = tk ? sell_of(tk) : 0;
-        // the Nook Stop price (miles) is not in a game table: it is not shown (only what is true now)
-        facts({{"Nook's buys", bell34, tsell > 0 ? Num(tsell) : ""}});
+        // the Nook Stop price (miles) is not in a game table: the facts say what the trip needs instead, the free
+        // pocket spaces to bring things home in
+        int free = 0;
+        for (int i = 0; i < slots; ++i)
+            free += s.pockets[i].Empty() ? 1 : 0;
+        if (s.pockets_ok)
+            facts({{"Free spaces", ui + "icon/pocket?s=34", Num(free)},
+                   {"Nook's buys", bell34, tsell > 0 ? Num(tsell) : ""}});
+        else
+            facts({{"Nook's buys", bell34, tsell > 0 ? Num(tsell) : ""}});
         pill("p1", t > 0 ? "If you fly now" : "Your Nook Miles", "");
         if (t > 0)
             tiles({{"Tickets after", icon(tk, 44), Num(t - 1), t - 1 > 0 ? "in your pockets" : "none left"},
@@ -532,8 +540,33 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         else
             tiles({{"Tickets", tk ? icon(tk, 44) : "", "0", "get one at the Nook Stop"},
                    {"Your Nook Miles", mile44, miles, ""}});
-        pill("p2", "", ""); // the mystery islands are not read: the section is hidden
-        list(3, {}, "");
+        // the mystery islands are not read: the section shows the tools a trip needs and which are in the pockets
+        // (ItemParam.ItemKind), the trip's checklist
+        static const std::pair<uint32_t, const char*> kTools[] = {
+            {Crc32("Axe"), "Axe"},         {Crc32("Shovel"), "Shovel"}, {Crc32("Net"), "Net"},
+            {Crc32("FishingRod"), "Fishing rod"}, {Crc32("Ladder"), "Ladder"}, {Crc32("Slingshot"), "Slingshot"}};
+        static const uint32_t kAxeStone = Crc32("AxeStone");
+        std::vector<Row> rs;
+        int with = 0;
+        for (const auto& [kind, word] : kTools) {
+            uint16_t got = 0, any = 0;
+            for (int i = 0; i < slots && !got; ++i)
+                if (const live::Item& it = s.pockets[i]; !it.Empty())
+                    if (const auto* ci = cat->FindItem(it.id); ci && (ci->kind == kind || (kind == kTools[0].first && ci->kind == kAxeStone)))
+                        got = it.id;
+            if (!got)
+                for (const auto& it : cat->Items())
+                    if (it.kind == kind) {
+                        any = it.id;
+                        break;
+                    }
+            with += got ? 1 : 0;
+            if (got || any)
+                rs.push_back({art(got ? got : any, 52), word, "", "", got ? "in your pockets" : "not with you"});
+        }
+        pill("p2", s.pockets_ok && !rs.empty() ? "Take on the trip" : "",
+             s.pockets_ok && !rs.empty() ? Num(with) + " of " + Num(static_cast<int64_t>(rs.size())) + " tools with you" : "");
+        list(3, s.pockets_ok ? rs : std::vector<Row>{}, "");
         break;
     }
     case 6: { // Tom Nook's desk: the loan, the upgrades, the money to pay with and what the next room brings
@@ -645,8 +678,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                         days < 0 ? "" : days == 0 ? "tonight from 6 PM" : days == 1 ? "tomorrow" : "in " + Num(days) + " days"};
         if (own_ok)
             tiles({{"Songs you have", note, Num(have), songs > 0 ? "of " + Num(songs) : ""}, show});
-        else if (!when.empty())
-            tiles({show});
+        else if (songs > 0) // the collect bits are not read: the songs K.K. knows, every one can be asked for
+            tiles({{"K.K. songs", note, Num(songs), "ask for any at his show"}, show});
         else
             tiles({});
         pill("p2", "Songs you could ask for", "");
