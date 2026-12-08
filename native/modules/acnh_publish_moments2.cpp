@@ -780,7 +780,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const int parts = part ? std::min(slots, in_pockets(part)) : 0;
         const int have = found >= 0 ? found : parts;
         // the whole flat face on a disc (the photo cut him at the right and bottom), as Tom Nook's desk
-        look("", ui + "npcphoto?who=gul&face=1&s=256", "", "Visitor  Â·  a seagull sailor", "Gulliver");
+        look("", ui + "npcphoto?who=gul&face=1&s=256", "", "Visitor  \xC2\xB7  a seagull sailor", "Gulliver");
         const std::string all = need ? "all " + std::to_string(need) : std::string{"all his"};
         band(1, part ? icon(part, 40) : "",
              (need && have >= need) || (!need && found < 0 && parts >= 5)
