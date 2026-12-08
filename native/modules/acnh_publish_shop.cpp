@@ -110,7 +110,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         o_shop = o_shop_good;
         o_shop.SetI("shop.on", on);
         o_shop.SetI("shop.stale", 1);
-        o_shop.SetT("shop.hours", LastRead(shop_read_hm));
+        o_shop.SetT("shop.hours", "Old figures, l" + LastRead(shop_read_hm).substr(1));  // shops10: alert ink in the manifest
         return;
     }
     o_shop.I("shop.stale", 0);
@@ -302,7 +302,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     o_shop_good = o_shop;
     if (force_stale) {
         o_shop.SetI("shop.stale", 1);
-        o_shop.SetT("shop.hours", LastRead(shop_read_hm));
+        o_shop.SetT("shop.hours", "Old figures, l" + LastRead(shop_read_hm).substr(1));  // shops10: alert ink in the manifest
     }
 }
 

@@ -243,8 +243,8 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
     o_sold.I("sold.more.ix", mw > 0 ? mw + 18 : 0);
     for (int j = 0; j < 6; ++j) {
         const int at = shown + j;
-        const std::string p = "sold.more.i" + std::to_string(j);
-        o_sold.T(p, rest && mw > 0 && at < nr ? std::string{Key} + "icon/item/" + std::to_string(rows[static_cast<size_t>(at)].id) + "?s=96&trim=1" : "");
+        const std::string p = "sold.more." + std::to_string(j); // p.icon: the elements rule for run-time pictures
+        o_sold.T(p + ".icon", rest && mw > 0 && at < nr ? std::string{Key} + "icon/item/" + std::to_string(rows[static_cast<size_t>(at)].id) + "?s=96&trim=1" : "");
         o_sold.I(p + ".on", rest && mw > 0 && at < nr ? 1 : 0);
     }
     o_sold.T("sold.more.v", rest_v > 0 ? Num(rest_v) : "");
