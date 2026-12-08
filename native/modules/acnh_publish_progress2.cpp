@@ -331,11 +331,17 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             bridges += uid == 26 ? 1 : 0;
             slopes += uid == 27 ? 1 : 0;
         }
-        section('A', read ? 2 : 0, "Built on your island", "each adds 15 points to your island rating");
-        if (read)
-            rows('A', 2, {{std::string{Key} + "icon/menu/Bridge?s=64", "Bridges", of(bridges, 8), permille(bridges, 8), true},
-                          {std::string{Key} + "icon/menu/Slope?s=64", "Inclines", of(slopes, 8), permille(slopes, 8)}});
-        else
+        // a third row (wave 10, b03: two rows left about 200 px empty under the card): what can still be built
+        section('A', read ? 3 : 0, "Built on your island", "each adds 15 points to your island rating");
+        if (read) {
+            const int bl = std::max(0, 8 - bridges), sl = std::max(0, 8 - slopes);
+            const std::string left = bl + sl == 0 ? std::string{"Every bridge and incline is built"}
+                                                  : std::to_string(bl) + (bl == 1 ? " bridge" : " bridges") + " and " +
+                                                        std::to_string(sl) + (sl == 1 ? " incline" : " inclines");
+            rows('A', 3, {{std::string{Key} + "icon/menu/Bridge?s=64", "Bridges", of(bridges, 8), permille(bridges, 8), true},
+                          {std::string{Key} + "icon/menu/Slope?s=64", "Inclines", of(slopes, 8), permille(slopes, 8)},
+                          {std::string{Key} + "icon/npc/rco?s=64", "Still to build", left}});
+        } else
             rows('A', 2, {});
         break;
     }
