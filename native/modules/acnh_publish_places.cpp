@@ -202,8 +202,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
     case 5: {
         // the hotel island: the tourists and the room designs are not read (gap); the Hotel Tickets in the pockets are
         rib = "Hotel";
-        ta = "Tourists here";
-        a = {{std::string{Key} + "ui/icon/hotel?s=44", "Room guests", "who waits, not read yet", "", "", 0, 0, 1}};
+        // the tourists and the rooms done are not read: they are not shown (only what is true now)
         tb = "Room designs";
         int64_t have = -1;
         if (Catalog* cat = services.catalog; cat && s.pockets_ok) {
@@ -227,9 +226,10 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         // card (Layout_MenuIcon_PaperRecipe), the hotel host's face (Layout_NpcIcon_kpm, Kapp'n's family)
         static constexpr int kTicketsPerDesign = 200;
         b = {{std::string{Key} + "ui/icon/ticket?s=44", "Hotel tickets",
-              std::to_string(kTicketsPerDesign) + " for a room design", have >= 0 ? Num(have) : ""},
-             {Menu("PaperRecipe"), "Today", "two designs a day", "", "", 0, 0, 1},
-             {Face("kpm", 44), "Rooms done", "rooms 101 to 108", "", "", 0, 0, 1}};
+              have >= kTicketsPerDesign ? "enough for " + Num(have / kTicketsPerDesign) +
+                                              (have / kTicketsPerDesign == 1 ? " room design" : " room designs")
+                                        : std::to_string(kTicketsPerDesign) + " for a room design",
+              have >= 0 ? Num(have) : ""}};
         break;
     }
     case 6: {

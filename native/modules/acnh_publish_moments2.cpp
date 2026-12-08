@@ -399,7 +399,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             return c == (1 << 20) ? 0 : c;
         };
         if (!tart || !apple) {
-            look("", "", "", "", "The apple recipes are not read");
+            look("", "", "", "", ""); // not read: nothing shows (only what is true now)
             band(0, "", "");
             facts({});
             pill("p1", "", "");
@@ -523,9 +523,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         band(tk ? 1 : 0, "",
              t > 0 ? "You have " + Num(t) + ": a trip to a mystery island each" : "No tickets in your pockets");
         const int64_t tsell = tk ? sell_of(tk) : 0;
-        // p3_home2.py airport: the Nook Stop price (miles) is not in a game table, so its label and the miles icon
-        // stay with the value absent (gap rule), Nook's buys after them
-        facts({{"Nook Stop", mile34, "", true}, {"Nook's buys", bell34, tsell > 0 ? Num(tsell) : ""}});
+        // the Nook Stop price (miles) is not in a game table: it is not shown (only what is true now)
+        facts({{"Nook's buys", bell34, tsell > 0 ? Num(tsell) : ""}});
         pill("p1", t > 0 ? "If you fly now" : "Your Nook Miles", "");
         if (t > 0)
             tiles({{"Tickets after", icon(tk, 44), Num(t - 1), t - 1 > 0 ? "in your pockets" : "none left"},
@@ -533,8 +532,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         else
             tiles({{"Tickets", tk ? icon(tk, 44) : "", "0", "get one at the Nook Stop"},
                    {"Your Nook Miles", mile44, miles, ""}});
-        pill("p2", "The island you may find", "");
-        list(3, {}, "The mystery islands are not read yet");
+        pill("p2", "", ""); // the mystery islands are not read: the section is hidden
+        list(3, {}, "");
         break;
     }
     case 6: { // Tom Nook's desk: the loan, the upgrades, the money to pay with and what the next room brings
@@ -641,10 +640,15 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const std::string note = rec && !rec->menu_icon.empty() && rec->menu_icon.rfind("Layout_MenuIcon_", 0) == 0
                                      ? std::string{Key} + "icon/menu/" + rec->menu_icon.substr(16) + "?s=44&trim=1"
                                      : std::string{};
-        // "Songs you have": the collected songs; absent when the collect bits are not read (gap rule)
-        tiles({{"Songs you have", note, own_ok ? Num(have) : "", songs > 0 ? "of " + Num(songs) : ""},
-               {"K.K.'s next show", "", when,
-                days < 0 ? "" : days == 0 ? "tonight from 6 PM" : days == 1 ? "tomorrow" : "in " + Num(days) + " days"}});
+        // "Songs you have": the collected songs; the tile is hidden when the collect bits are not read
+        const Tile show{"K.K.'s next show", "", when,
+                        days < 0 ? "" : days == 0 ? "tonight from 6 PM" : days == 1 ? "tomorrow" : "in " + Num(days) + " days"};
+        if (own_ok)
+            tiles({{"Songs you have", note, Num(have), songs > 0 ? "of " + Num(songs) : ""}, show});
+        else if (!when.empty())
+            tiles({show});
+        else
+            tiles({});
         pill("p2", "Songs you could ask for", "");
         std::vector<Row> rs;
         for (size_t k = 0; k < ask.size() && k < 6; ++k) {

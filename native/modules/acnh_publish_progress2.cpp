@@ -152,8 +152,9 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         const std::string p = std::string{"pg2.p"} + X;
         for (int k = 0; k <= 4; ++k) // the section's card, as tall as its rows (a static card for each count)
             o.I(std::string{"pg2."} + X + "h" + std::to_string(k), k == rows ? 1 : 0);
-        o.T(p, ui + "nameplate?w=" + std::to_string(std::clamp(w30(t) + 48, 120, 700)) + "&h=56&c=" + kGreen +
-                   "&cw=700");
+        o.T(p, t.empty() ? std::string{} // no title: the plate is hidden with it
+                         : ui + "nameplate?w=" + std::to_string(std::clamp(w30(t) + 48, 120, 700)) + "&h=56&c=" +
+                               kGreen + "&cw=700");
         o.T(p + "t", t);
         o.T(p + "n", note);
     };
@@ -382,10 +383,14 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 if (!s.pockets[i].Empty() && s.pockets[i].id == tid)
                     have += StackCount(*cat, s.pockets[i]);
         }
-        facts({{"Price", ticket34, tickets_price > 0 ? Num(tickets_price) : ""},
-               {"Your tickets", ticket34, have >= 0 ? Num(have) : ""},
-               {"After buying", ticket34, have >= 0 && tickets_price > 0 && have >= tickets_price
-                                              ? Num(have - tickets_price) : ""}});
+        // only the values read: "After buying" when the tickets pay for it, "Tickets short" when they do not
+        std::vector<Fact> fs{{"Price", ticket34, tickets_price > 0 ? Num(tickets_price) : ""}};
+        if (have >= 0)
+            fs.push_back({"Your tickets", ticket34, Num(have)});
+        if (have >= 0 && tickets_price > 0)
+            fs.push_back(have >= tickets_price ? Fact{"After buying", ticket34, Num(have - tickets_price)}
+                                               : Fact{"Tickets short", ticket34, Num(tickets_price - have)});
+        facts(fs);
         section('T', 0, "Other souvenirs", "");
         static const char* const kOther[] = {"FtrHotelMug", "FtrHotelClockW", "FtrHotelTowelrackWall"};
         for (int k = 0; k < 3; ++k) {
@@ -394,8 +399,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             o.T("pg2.t" + std::to_string(k) + ".n", id ? name_of(id) : "");
             o.T("pg2.t" + std::to_string(k) + ".v", ci && ci->price > 0 ? Num(ci->price / 100) : "");
         }
-        section('C', 1, "Rooms designed", "new souvenirs after 4 and 8 rooms");
-        rows('C', 1, {{ui + "icon/hotel?s=64", "Rooms with a design", "-"}}); // the hotel rooms are not read
+        section('C', 0, "", ""); // the rooms designed are not read: the section is hidden
+        rows('C', 0, {});
         break;
     }
     default:
