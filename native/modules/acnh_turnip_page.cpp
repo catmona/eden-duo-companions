@@ -150,6 +150,7 @@ void Page::Facts(int64_t ms) {
         const std::string ts = later ? std::to_string(p) : "";
         I(at("t", i, ".h"), th);
         I(at("t", i, ".y"), -th);
+        I(at("t", i, ".ly"), lift(-th, 22)); // owner pick Dec 8: the ghost bar's number clears the dashed line too
         T(at("t", i, ".s"), ts);
         T(at("t", i, ".k"), Back(ts, 19, 36));
 
@@ -322,16 +323,20 @@ void Page::V5(const Values& v) {
     static const char* const DayEn[6] = {"Mon.", "Tue.", "Wed.", "Thu.", "Fri.", "Sat."};
     static const char* const DayDe[6] = {"Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa."};
     int64_t made_all = 0;
-    const size_t rows = std::min<size_t>(in.past.size(), 3);
-    // no past week yet: the first row is this week as it stands (turnips in the pockets, Daisy Mae's price, what
-    // they bring at today's price), so the card holds a true row instead of a heading over an empty panel (b06)
-    const bool here = rows == 0 && in.buy > 0;
+    // owner pick (Dec 8, LOST-REPORT ASK row 3): the v4 sell fields come back as this week's row, first in the
+    // card: the turnips in the pockets (the game's pockets; storage at home is not read), what they bring at
+    // today's price (the game's price) and the profit over Daisy Mae's price (the game's, not a price paid
+    // elsewhere); the past weeks follow in the two rows under it
+    const bool here = in.buy > 0 || in.owned > 0;
+    const size_t off = here ? 1 : 0;
+    const size_t rows = std::min<size_t>(in.past.size(), 3 - off);
     const int now_p = in.now >= 0 ? in.price[static_cast<size_t>(in.now)] : 0;
     for (size_t j = 0; j < 3; ++j) {
         const std::string n = std::to_string(j);
         std::string line, made;
-        if (j < rows) {
-            const PastWeek& p = in.past[j];
+        const bool past = j >= off && j - off < rows;
+        if (past) {
+            const PastWeek& p = in.past[j - off];
             const std::string at = p.buy > 0 ? (de ? " zu " : " at ") + Grouped(p.buy, de) : "";
             if (p.count <= 0) {
                 line = de ? "keine gekauft" : "none bought";
@@ -353,12 +358,20 @@ void Page::V5(const Values& v) {
                 made_all += p.profit;
         }
         if (here && j == 0) {
-            line = in.owned > 0 ? Grouped(in.owned, de) + (de ? " in den Taschen, gekauft zu " : " in your pockets, bought at ") + Grouped(in.buy, de)
-                                : (de ? "keine in den Taschen (Daisy Mae: " : "none in your pockets (Daisy Mae: ") + Grouped(in.buy, de) + ")";
-            made = in.owned > 0 && now_p > 0 ? (now_p > in.buy ? "+" : "") + Grouped(static_cast<int64_t>(now_p - in.buy) * in.owned, de) : "-";
+            const std::string own = Grouped(in.owned, de) + (de ? " in den Taschen" : " in your pockets");
+            if (in.owned <= 0)
+                line = de ? "Keine R\xc3\xbc" "ben dabei" : "No turnips with you";
+            else if (in.now < 0)
+                line = own + (de ? ", Verkauf ab Montag" : ", sell from Monday on");
+            else if (now_p <= 0)
+                line = own + (de ? ", noch kein Preis" : ", no price yet");
+            else
+                line = own + (de ? ", bei Verkauf jetzt " : ", if you sell now ") + Grouped(static_cast<int64_t>(now_p) * in.owned, de);
+            const int64_t gain = static_cast<int64_t>(now_p - in.buy) * in.owned;
+            made = in.owned > 0 && now_p > 0 && in.buy > 0 ? (gain > 0 ? "+" : "") + Grouped(gain, de) : "-";
         }
-        I("turn.past.r" + n, j < rows || (here && j == 0) ? 1 : 0);
-        T("turn.past.w" + n, j < rows ? in.past[j].week : here && j == 0 ? (de ? "Diese Woche" : "This week") : "");
+        I("turn.past.r" + n, past || (here && j == 0) ? 1 : 0);
+        T("turn.past.w" + n, past ? in.past[j - off].week : here && j == 0 ? (de ? "Diese Woche" : "This week") : "");
         T("turn.past.s" + n, line);
         T("turn.past.p" + n, made);
     }
