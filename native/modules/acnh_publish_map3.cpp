@@ -500,8 +500,9 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
                              "?w=56&h=56"
                        : std::string{});
         // the card's header picture is the tool for the kind (the game's menu icons), not the first row's again
+        // visits13b (judge: net, rod and clam drawn at three sizes): trim=1 drops each texture's own margin first
         static const char* const Tool[] = {"Net", "Fishingrod", "ShellFishAsari"};
-        o.T(p + "icon", ok ? std::string{Key} + "icon/menu/" + Tool[k] + "?s=58" : std::string{});
+        o.T(p + "icon", ok ? std::string{Key} + "icon/menu/" + Tool[k] + "?s=58&trim=1" : std::string{});
     }
     o.T("mz.home.icon", std::string{Key} + "icon/npc/" + NpcLabel("Wilbur") + "?s=96");
     o.T("mz.home.name", Msg("String/Npc/STR_SNpcName", NpcLabel("Wilbur"), "Wilbur"));
