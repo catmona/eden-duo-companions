@@ -1602,8 +1602,10 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
             live.lab_scn = std::move(next);
             // a fresh Publisher per step, as the host harness has one per scenario: no page, card, selection, new-day
             // card or flower-watch layer (lab_field_rev) is left from the last step. A throw here ends the process.
+            const Publisher::LabGates gates = live.publisher.LabGatesNow();
             std::destroy_at(&live.publisher);
             [&]() noexcept { ::new (static_cast<void*>(&live.publisher)) Publisher{live.services}; }();
+            live.publisher.LabGatesSet(gates);
             for (const auto& [name, arg] : live.lab_scn.actions)
                 live.publisher.Action(name.c_str(), arg);
         }
