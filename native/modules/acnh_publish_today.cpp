@@ -238,6 +238,15 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     if (s.miles >= 0) { // T9d: .w = the icon sits 8 px left of the number (x_bind)
         o_today.T("miles.txt", Num(s.miles));
         o_today.I("miles.txt.w", widths.Measure(Num(s.miles)));
+        // home11 (judge b01 / b14: with no Nook Miles+ task the card held only the balance): what the balance buys,
+        // the Nook Stop's Nook Miles Ticket at 2,000 miles; "x6" beside it, or the miles still to go for one
+        const bool de = l == Lang::EUde;
+        const int64_t nmt = s.miles / 2000;
+        o_today.I("nmp.nmt", nmt);
+        o_today.T("nmp.nmt.t", de ? "Nook-Meilen-Ticket" : "Nook Miles Ticket");
+        o_today.T("nmp.nmt.n", nmt > 0 ? "x" + Num(nmt) : "");
+        o_today.T("nmp.nmt.sub", nmt > 0 ? (de ? "je 2.000 Meilen am Nook-Terminal" : "2,000 miles each at the Nook Stop")
+                                         : Num(2000 - s.miles) + (de ? " Meilen fehlen noch" : " miles to go"));
     }
     {   // home10 (judge b01: the ticket over "Nook Miles+", the plate over the "1" of 12,650): Home's header in
         // 388 px (x 818..1206). The plate hugs its words, 12 a side, in 12 px steps (nmp.hd.k: 168 + 12 k); the
