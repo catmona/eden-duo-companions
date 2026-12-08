@@ -2061,8 +2061,11 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             return false;
         int bx = 0, by = 0;
         double best = -1;
-        for (int ox = 0; ox < full.w - static_cast<int>(w); ox += 160)
-            for (int oy = 0; oy < full.h - static_cast<int>(h); oy += 160) {
+        // fix14 (r5 look): a 40 px search step, so a clamped stripe band (BACKGROUNDS.tsv 32 Nt_Stripe_00 white
+        // 80c928ff, 33 the same stripe white 71be13ff, both on base c5ff72) is found; at 160 px both crops were the
+        // plain base, two identical lime swatches
+        for (int ox = 0; ox < full.w - static_cast<int>(w); ox += 40)
+            for (int oy = 0; oy < full.h - static_cast<int>(h); oy += 40) {
                 double s = 0, s2 = 0;
                 int nn = 0;
                 for (int y = oy; y < oy + static_cast<int>(h); y += 2)
@@ -2080,9 +2083,12 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
                     by = oy;
                 }
             }
-        out = draw::Masked(
-            draw::Crop(full, bx, by, bx + static_cast<int>(w), by + static_cast<int>(h)),
-            Card(art, w, h, C("ffffff"), key.Num("r", 26)));
+        // fix14 (r5 look: cream swatches had no edge on the day sheet, Dark and AMOLED merged with the indigo):
+        // a 2 px rim, dark ink by day, pale at night, round the crop
+        const double r = key.Num("r", 26);
+        out = Card(art, w, h, C(key.Int("th", 0) == 0 ? "6b5a3e66" : "c8cdf080"), r);
+        draw::Composite(out, draw::Masked(draw::Crop(full, bx + 2, by + 2, bx + static_cast<int>(w) - 2, by + static_cast<int>(h) - 2),
+                                          Card(art, w - 4, h - 4, C("ffffff"), std::max(r - 2, 0.0))), 2, 2);
         return true;
     }
     if (g == "swatchframe") { // selected: #210 stripe frame; idle: #e2d6b0 squircle (LAYOUT)

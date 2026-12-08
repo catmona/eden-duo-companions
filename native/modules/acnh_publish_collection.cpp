@@ -207,7 +207,7 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
     o_artv5.T("art.v5.h", de ? "Alle Werke" : "All works"); // the count is in the subtitle (PAGESA6 A4)
     // the chosen work
     const bool d = std::find(s.donated.begin(), s.donated.end(), sel.id) != s.donated.end();
-    o_artv5.T("art.v5.pic", "module:acnh/ui/coll/pic?id=" + num(sel.id) + "&w=150&h=236");
+    o_artv5.T("art.v5.pic", "module:acnh/ui/coll/pic?id=" + num(sel.id) + "&w=164&h=236&top=1");
     o_artv5.T("art.v5.state", d ? (de ? "Im Museum" : "In the museum")
                               : held(sel.id) ? (de ? "Du hast ein echtes" : "You have a real one")
                                              : (de ? "Noch nicht gespendet" : "Not donated yet")); // whole in the column (FIX-pages2-r4 Art 6)

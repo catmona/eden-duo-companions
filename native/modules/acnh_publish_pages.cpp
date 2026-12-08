@@ -1236,6 +1236,7 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
         static constexpr const char* KindDe[3] = {"Insekt", "Fisch", "Meerestier"};
         o_bag.T("pk.v.kind", kind >= 0 ? (de ? KindDe[kind] : KindEn[kind]) : "");
         o_bag.I("pk.v.kindn", kind + 1);   // 1 bug, 2 fish, 3 sea creature: picks the kind icon (FIX-pockets 4)
+        o_bag.I("pk.v.name.dy", kind >= 0 ? 0 : -22); // no kind line: the name rises into its place (fix14 pockets)
         // the band: the museum for a critter, the item's DIY recipe otherwise
         std::string band;
         if (kind == 0) {
@@ -1301,10 +1302,12 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
             low_n = n;
         }
     }
-    o_bag.T("pk.b.l.free", full ? (de ? "Voll · alles bringt" : "Full · all of it sells for")
-                                : (de ? "Alles verkauft bringt" : "All of it sells for"));
-    o_bag.T("pk.b.free", s.pocket_slots <= 0 ? "" : total > 0 ? Num(total) + (de ? " Sternis" : " Bells")
-                                                             : (de ? "Nichts zu verkaufen" : "Nothing to sell"));
+    // fix14 (r5 page-empty: "All of it sells for / Nothing to sell" was not a sentence): with nothing worth Bells the
+    // tile reads "Sells for / 0 Bells", as its neighbours read a label and a value
+    o_bag.T("pk.b.l.free", total <= 0 ? (de ? "Verkaufswert" : "Sells for")
+                           : full     ? (de ? "Voll · alles bringt" : "Full · all of it sells for")
+                                      : (de ? "Alles verkauft bringt" : "All of it sells for"));
+    o_bag.T("pk.b.free", s.pocket_slots <= 0 ? "" : Num(total) + (de ? " Sternis" : " Bells"));
     o_bag.I("pk.b.full", full ? 1 : 0);
     o_bag.T("pk.b.l.drop", low > 0 ? (de ? "Am billigsten" : "Cheapest to drop") : (de ? "Platz" : "Room"));
     o_bag.I("pk.b.drop.on", low > 0 ? 1 : 0);
@@ -1315,10 +1318,15 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     // and the empty pockets say so instead of asking for a tap on nothing
     o_bag.T("pk.v.tap", used > 0 ? (de ? "Tippe etwas in deinen Taschen an" : "Tap something in your pockets to look at it")
                                  : (de ? "Deine Taschen sind leer" : "Your pockets are empty"));
+    // fix14 (r5 page-empty: a 290 px card for one line): the empty card says what it will show
+    o_bag.T("pk.v.tap2", used > 0 || s.pocket_slots <= 0 ? ""
+                         : (de ? "Was du aufhebst oder kaufst, steht hier mit seinem Preis"
+                               : "What you pick up or buy shows here, with what it sells for"));
     // pages13 (r4 page-empty: "Nothing to sell" twice): with nothing worth Bells, the tile says the free spaces
-    o_bag.T("pk.b.drop", low > 0 ? ItemTitle(s, low_id, 0, low_n > 1)
-                     : s.pocket_slots <= 0 ? ""
-                                           : Num(free_) + (de ? (free_ == 1 ? " Platz frei" : " Plätze frei") : free_ == 1 ? " space free" : " spaces free"));
+    o_bag.T("pk.b.drop", low > 0 ? ItemTitle(s, low_id, 0, low_n > 1) : "");
+    // fix14 (r5 page-empty: "40 spaces free" smaller than its neighbours): the free spaces at the neighbours' size
+    o_bag.T("pk.b.room", low > 0 || s.pocket_slots <= 0 ? ""
+                         : Num(free_) + (de ? (free_ == 1 ? " Platz frei" : " Plätze frei") : free_ == 1 ? " space free" : " spaces free"));
     o_bag.T("pk.b.drop.v", low <= 0     ? ""
                            : low_n > 1  ? Num(low) + (de ? " Sternis für alle " : " Bells for all ") + Num(low_n)
                                         : Num(low) + (de ? " Sternis" : " Bells"));

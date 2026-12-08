@@ -88,8 +88,8 @@ std::vector<uint8_t> Grow(const std::vector<uint8_t>& a, int w, int h, int r) {
 }
 
 /// The picture in a white photo frame with a cream mat and the one soft shadow (none on AMOLED).
-bool BuildPic(Art& art, const coll::Artwork& a, bool fake, Image& out) {
-    const coll::Place b = coll::FitIn(a, out.w, out.h);
+bool BuildPic(Art& art, const coll::Artwork& a, bool fake, bool top, Image& out) {
+    const coll::Place b = coll::FitIn(a, out.w, out.h, top);
     const int x = static_cast<int>(b.x), y = static_cast<int>(b.y), w = static_cast<int>(b.w), h = static_cast<int>(b.h);
     const double e = coll::Frame;
     Image pic;
@@ -259,8 +259,9 @@ bool BuildCollectionArt(Art& art, const ArtKey& key, const std::string& piece, c
         const int at = key.Int("k", -1) / 4;
         if (at < 0 || at >= static_cast<int>(coll::Artworks.size()))
             return false;
-        const coll::Place b = coll::FitIn(coll::Artworks[static_cast<size_t>(at)], w, h);
+        const coll::Place b = coll::FitIn(coll::Artworks[static_cast<size_t>(at)], w, h, key.Flag("top"));
         const double top = std::max(0.0, b.y - coll::Frame - 10), bot = std::min<double>(h, b.y + b.h + coll::Frame + 14);
+        const theme::Scope look{key.Int("k", 0) % 4}; // k % 4 = thv: the mat takes the night look (fix14, was cream at night)
         out = Image(w, h);
         Shape(out, 1, theme::Fill(C(243, 232, 200)), [&](double x, double y) { return Box(x, y, 0, top, w, bot, 16); });
         return true;
@@ -270,7 +271,7 @@ bool BuildCollectionArt(Art& art, const ArtKey& key, const std::string& piece, c
         return false;
     out = Image(w, h);
     if (piece == "pic") {
-        return BuildPic(art, *a, key.Flag("fake"), out);
+        return BuildPic(art, *a, key.Flag("fake"), key.Flag("top"), out);
     }
     if (piece == "icon") {
         Image i = Icon(art, a->id);
