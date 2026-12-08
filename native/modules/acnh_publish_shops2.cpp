@@ -239,7 +239,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         if (nookstop_in) { // the Nook Stop terminal: the player's Miles, today's login Miles and Nook Miles+
             fact = "At the Resident Services terminal";
             kind = "Nook Miles";
-            look_icon = std::string{Key} + "ui/icon/mile?s=190";
+            look_icon = std::string{Key} + "ui/icon/milec?s=190";
             if (s.miles >= 0)
                 name = Num(s.miles) + " Miles";
             const int got = xs.daily[live::ExtraSnapshot::Stop];
@@ -295,7 +295,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                     break;
                 }
             }
-            const std::string mpic = std::string{Key} + "ui/icon/miles?s=44";
+            const std::string mpic = std::string{Key} + "ui/icon/milec?s=44";
             int ndone = 0;
             int64_t open_m = 0, got_m = 0;
             for (const auto& k : tasks) {
@@ -683,12 +683,14 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         // the looking-at card is Mabel herself (her face, the game's icon), with what you can spend on her wares
         look_icon = std::string{Key} + "icon/npc/hgh";
         name = "Visiting today";
+        band = 2; // the design's yellow band: where to find her until the shop opens
+        band_txt = "Her stall is in the plaza today";
         wallet_segs();
         // the rules, worded as the game's conditions (never as a count: the save keeps none)
         s1 = 7;
         t1.push_back({"Buy from her", "5 items", "over her visits", 0, ""});
         t1.push_back({"Spend in all", "5,000", "on her wares", 1, ""});
-        t1.push_back({"She decides on", "3rd visit", "whether to open her shop", 0, ""});
+        t1.push_back({"She decides on", "3rd visit", "to open her shop", 0, ""});
         s2 = 9;
         note = "and Mabel has visited once";
         u.push_back({"Nook's Cranny open", "30 days", "since it was built", 0, ""});
