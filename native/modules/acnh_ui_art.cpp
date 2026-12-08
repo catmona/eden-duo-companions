@@ -554,7 +554,9 @@ double Lum(const uint8_t* p) {
     const auto f = [](uint8_t v) { const double c = v / 255.0; return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4); };
     return 0.2126 * f(p[0]) + 0.7152 * f(p[1]) + 0.0722 * f(p[2]);
 }
-void NightIcon(Image& img) {
+// head: a resident's or special character's face (icon/npc): heads share a row, so every head takes the edge or none
+// would (r5 M10: Roald alone had a rim in tailor, and without it his navy head was 2.5:1 in talk-chatting)
+void NightIcon(Image& img, bool head) {
     if (img.w < 12 || img.h < 12)
         return;
     int shown = 0, dark = 0;
@@ -564,7 +566,7 @@ void NightIcon(Image& img) {
                 ++shown;
                 dark += (Lum(p) + 0.05) / (0.0173 + 0.05) < 3.0; // 1c2148: relative luminance 0.0173
             }
-    if (!shown || dark * 3 < shown) // under a third dark: it reads on the dark as it is (r5 M10: navy quills, insects
+    if (!shown || (!head && dark * 3 < shown)) // under a third dark: it reads on the dark as it is (r5 M10: navy quills, insects
                                     // and heads at 35-40 % dark were left under 3:1)
         return;
     const int r = std::max(2, (std::min(img.w, img.h) + 16) / 24);
@@ -617,7 +619,7 @@ bool Art::Build(const ArtKey& key, Image& out) {
         if (!BuildKey(day, out))
             return false;
         if (out.w <= 200 && out.h <= 200) // icons, not pictures (crit and wardrobe pictures draw 150-170 wide: r5 M10)
-            NightIcon(out);
+            NightIcon(out, key.parts.size() > 2 && key.parts[0] == "icon" && key.parts[1] == "npc");
         return true;
     }
     const auto kind = night ? theme::KindOf(key) : theme::Kind::Picture;

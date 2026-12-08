@@ -359,6 +359,9 @@ Kind KindOf(const ArtKey& key) {
         (g == "flow" && OneOf(n, {"bag", "step", "tick"})) ||
         (g == "note" && OneOf(n, {"back", "bin", "book", "enter", "shift"})) ||
         (g == "crit" && OneOf(n, {"pin", "no"})) || (g == "icon" && OneOf(n, {"bell", "turnip", "daisy"})) ||
+        // chrome14c (r5 M10): a clothing colour is the item's own colour, never the night palette's (Pink and Purple
+        // drew dark indigo); a dark one takes the one night edge like any icon (NightIconKey)
+        (g == "ward" && OneOf(n, {"disc", "ring"})) ||
         (g == "today" && OneOf(n, {"fruit", "questpic", "five", "sign", "wx", "photoframe"})))
         return Kind::Picture;
     return Kind::Parts;
