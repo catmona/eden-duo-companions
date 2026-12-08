@@ -1307,7 +1307,7 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     o_bag.T("pk.b.free", s.pocket_slots <= 0 ? "" : total > 0 ? Num(total) + (de ? " Sternis" : " Bells")
                                                              : (de ? "Nichts zu verkaufen" : "Nothing to sell"));
     o_bag.I("pk.b.full", full ? 1 : 0);
-    o_bag.T("pk.b.l.drop", de ? "Am billigsten" : "Cheapest to drop");
+    o_bag.T("pk.b.l.drop", low > 0 ? (de ? "Am billigsten" : "Cheapest to drop") : (de ? "Platz" : "Room"));
     o_bag.I("pk.b.drop.on", low > 0 ? 1 : 0);
     // pages13 (r4 page-empty: the bottom row's middle tile sat off its neighbours): with no picture its words move
     // to the tile's left and the neighbours' lines (patch_v5pages13 pockets)
@@ -1319,7 +1319,7 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     // pages13 (r4 page-empty: "Nothing to sell" twice): with nothing worth Bells, the tile says the free spaces
     o_bag.T("pk.b.drop", low > 0 ? ItemTitle(s, low_id, 0, low_n > 1)
                      : s.pocket_slots <= 0 ? ""
-                                           : Num(free_) + (de ? (free_ == 1 ? " Platz frei" : " PlÃ¤tze frei") : free_ == 1 ? " space free" : " spaces free"));
+                                           : Num(free_) + (de ? (free_ == 1 ? " Platz frei" : " Plätze frei") : free_ == 1 ? " space free" : " spaces free"));
     o_bag.T("pk.b.drop.v", low <= 0     ? ""
                            : low_n > 1  ? Num(low) + (de ? " Sternis für alle " : " Bells for all ") + Num(low_n)
                                         : Num(low) + (de ? " Sternis" : " Bells"));

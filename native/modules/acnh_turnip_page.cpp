@@ -399,7 +399,7 @@ void Page::V5(const Values& v) {
                                               : "From this week on, what you buy and sell is kept here.");
     // pages13 (r4 turnips: a "This week" row under "Past weeks"; the row is the owner's pick, LOST-REPORT ASK row 3)
     // and its pill fits the words (r4: about 420 px for "Past weeks"): turn.past.nar picks the 264 px pill
-    T("turn.past.h", here ? (rows > 0 ? (de ? "Woche fÃ¼r Woche" : "Week by week") : (de ? "Diese Woche" : "This week"))
+    T("turn.past.h", here ? (rows > 0 ? (de ? "Woche für Woche" : "Week by week") : (de ? "Diese Woche" : "This week"))
                           : (de ? "Vergangene Wochen" : "Past weeks"));
     I("turn.past.nar", !de || (here && rows == 0) ? 1 : 0);
     I("turn.past.wide", !de || (here && rows == 0) ? 0 : 1);
