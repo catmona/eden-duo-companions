@@ -98,7 +98,7 @@ int IdOf(std::string_view who) {
 const char* const kTitles[] = {"", "Nook Shopping", "Daisy Mae", "C.J.", "Flick", "Jolly Redd",
                                "Leif", "Kicks", "Saharah", "Label", "Mabel"};
 // the section titles, in the order of patch_v5shops2.py SEC1 / SEC2
-const char* const kSec1[] = {"If you order it", "If you buy now", "Next Sunday", "If you sell your fish to C.J.",
+const char* const kSec1[] = {"If you order today", "If you buy now", "Next Sunday", "If you sell your fish to C.J.",
                              "If you sell your bugs to Flick", "If you buy it", "Her theme today", "To open the Able Sisters",
                              "Nook Miles+ today"};
 const char* const kSec2[] = {"Orders today", "Selling them", "Sells best to C.J.", "Sells best to Flick",
@@ -223,6 +223,10 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         for (size_t i = 0; i < n; ++i) {
             if (it[i].Empty())
                 continue;
+            // shops11 (judge b07: a leaf with no name over "888"): an item with no name in the player's language is not
+            // one the shop shows, so it takes no slot
+            if (name_of(it[i].id, it[i].free).empty())
+                continue;
             const auto* ci = cat->FindItem(it[i].id);
             grid.push_back({it[i].id, it[i].free, 1, ci && ci->price > 0 ? ci->price : 0});
         }
@@ -346,8 +350,15 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                 u.clear(); // one task alone would leave half the row empty: the section shows its line instead
             if (u.empty() && s.stock_ok) { // no tasks read: the day's Nook Shopping selection, ordered here
                 stock_grid(s.stock_catalog.data(), s.stock_catalog.size());
-                if (grid_on)
+                if (grid_on) {
                     s2 = 10;
+                    if (s.clock_ok) {
+                        const int left = 24 * 60 - shops::DayMinute(s.h, s.mi);
+                        note = "new selection and tasks at 5 AM, in " +
+                               (left >= 60 ? std::to_string(left / 60) + " h " : std::string{}) +
+                               std::to_string(left % 60) + " min";
+                    }
+                }
             }
             if (t1.size() == 1 && s.wallet >= 0)
                 t1.insert(t1.begin(), {"In your wallet", Num(wallet), "to spend at the counter", 1, ""});
@@ -553,11 +564,16 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     }
     case 5: { // Jolly Redd
         fact = std::string{"On the beach today"} + kDot + "1 a day"; // the design's tail: one work a visit
-        kind = std::string{"Art"} + kDot + "on Redd's boat";
-        // v5 visitors: no not-read hero; his face and his boat's name lead, the art price is the game's fixed 4,980
+        // shops11 (judge b07: "Jolly Redd", his boat's name, "on Redd's boat" and "On the boat today" said one thing four
+        // times): his name stays in the title, the boat in the grid's title; the hero names what he sells
+        kind = std::string{"Art"} + kDot + "real or fake";
+        // v5 visitors: no not-read hero; his face leads, the art price is the game's fixed 4,980
         look_icon = std::string{Key} + "icon/npc/fox?s=190&trim=1";
-        name = "Jolly Redd's Treasure Trawler";
+        name = "Paintings and statues";
         constexpr int64_t kArt = 4980;
+        // the hero's yellow band (judge b07: an empty band under the title): the one rule that matters before buying
+        band = 2;
+        band_txt = "Blathers takes only the real ones";
         segs.push_back({0, "A work of art", true});
         segs.push_back({1, "", false});
         segs.push_back({0, Num(kArt), false});
@@ -589,6 +605,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                         g.tag = "fake", ++fake;
                     else
                         continue;
+                    g.each = kArt; // shops11 (judge b07: a fake at "0"): he asks the same 4,980 for a forgery
                     break;
                 }
             if (real + fake > 0)
@@ -624,14 +641,13 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                 lo = lo && lo < g.each ? lo : g.each;
                 hi = std::max(hi, g.each);
             }
-            if (grid_on && all > 0) { // "If you buy it": the whole stall, and the wallet after it (true sums)
+            if (grid_on && all > 0) {
+                // shops11 (judge b08: "10 plants" over a list of 6, the wallet twice, "stall" three times): Leif's
+                // whole stock shows in the tall card (as Nook Shopping's), so "If you buy it" goes and the band says
+                // the sum once
                 const int n = static_cast<int>(grid.size());
                 band = 2;
-                band_txt = std::to_string(n) + " on his stall today, " + Num(lo) + " to " + Num(hi) + " Bells each";
-                t1.push_back({"All of it", Num(all), "for " + std::to_string(n) + (n == 1 ? " plant" : " plants"), 1, ""});
-                if (wallet_ok)
-                    t1.push_back({wallet >= all ? "Wallet after" : "Short by", Num(wallet >= all ? wallet - all : all - wallet),
-                                  "from " + Num(wallet) + " in your wallet", 1, ""});
+                band_txt = "All " + std::to_string(n) + " for " + Num(all) + " Bells, " + Num(lo) + " to " + Num(hi) + " each";
             } else
                 t1.push_back({"He comes back", "Next week or later", back, 0, ""});
         }
@@ -695,14 +711,14 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         // The save counts neither her visits, nor what was bought from her, nor the days since the Cranny opened, nor
         // the Bells traded there (acnh-event-flag-tables: no such flags), and the game's tables hold no such numbers.
         // These are the known rules (Nookipedia: Able Sisters, Nook's Cranny), shown as rules: no bar, no counter.
-        const std::string h = hours(1);
-        fact = "Able Sisters " + (h.rfind("until ", 0) == 0 ? "open " + h : h);
+        // the Able Sisters is not built while she visits: the header says so, not the shop's hours (judge b03)
+        fact = "Able Sisters not built yet";
         kind = std::string{"Clothes"} + kDot + "Mabel's stall";
         // the looking-at card is Mabel herself (her face, the game's icon), with what you can spend on her wares
         look_icon = std::string{Key} + "icon/npc/hgh";
         name = "Visiting today";
         band = 2; // the design's yellow band: where to find her until the shop opens
-        band_txt = "Her stall is in the plaza today";
+        band_txt = "Find her in the plaza";
         wallet_segs();
         // the rules, worded as the game's conditions (never as a count: the save keeps none)
         s1 = 7;
@@ -724,10 +740,19 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.T("s2.fact", fact);
     // shop9: Nook Shopping has no looking-at card (no cursor is read); its tiles move up into the card's place (s2.y1)
     // and the daily selection fills the rest, all ten in four rows (patch_v5shop9: s2.look.card, s2.y1, s2.big)
-    const bool big = id == 1 && grid_on;
-    o_s2.I("s2.look.card", id == 1 ? 0 : 1);
-    o_s2.I("s2.y1", id == 1 ? -320 : 0);
+    // shops11: Leif's stall (up to ten plants) takes the same tall card under his looking-at card; the first section
+    // goes (s2.sec1 0: its card, title and tiles), the band says the sum. The Nook Stop (judge b03: its Miles were
+    // nowhere, "If you order it" headed the wallet) keeps its Miles card and, with no tasks read, does the same
+    const bool cat_page = id == 1 && !nookstop_in, big = (id == 1 || id == 6) && grid_on,
+               sec1 = !((id == 6 || (id == 1 && nookstop_in)) && big), lift = cat_page || !sec1;
+    if (!sec1) {
+        t1.clear();
+        s1 = -1;
+    }
+    o_s2.I("s2.look.card", cat_page ? 0 : 1);
+    o_s2.I("s2.y1", lift ? -320 : 0);
     o_s2.I("s2.big", big ? 1 : 0);
+    o_s2.I("s2.sec1", sec1 ? 1 : 0);
     // looking at
     o_s2.I("s2.look.on", look_icon.empty() ? 0 : 1);
     o_s2.I("s2.look.wt", look_bg.empty() ? 0 : 1);
@@ -813,8 +838,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             o_s2.I(p + "nr", !t.lab.empty() && t.val.empty() ? 1 : 0);
         }
     };
-    o_s2.I("s2.t.n2", t1.size() <= 2 ? 1 : 0);
-    o_s2.I("s2.t.n3", t1.size() == 3 ? 1 : 0);
+    o_s2.I("s2.t.n2", sec1 && t1.size() <= 2 ? 1 : 0);
+    o_s2.I("s2.t.n3", sec1 && t1.size() == 3 ? 1 : 0);
     // per layout (s2.t2.* / s2.t3.*): a tile's bell or picture needs one point, so the other layout's stay 0
     tiles("s2.t2.", t1.size() <= 2 ? t1 : std::vector<Tile>{}, 2);
     tiles("s2.t3.", t1.size() == 3 ? t1 : std::vector<Tile>{}, 3);
@@ -849,14 +874,16 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         // fit after the name goes after the price (cx2), never over the price or the next column
         const std::string tx = Num(g.each * g.count), ct = !g.tag.empty() ? g.tag : "x" + std::to_string(g.count);
         const int nmw = DrawnW(widths, nm, 26), cw = DrawnW(widths, ct, 26), tw = DrawnW(widths, tx, 34);
-        const bool cnt = (g.count > 1 || !g.tag.empty()) && nmw > 0, two = nmw > GridNameW,
-                   low = cnt && (two || nmw + 10 + cw > GridNameW);
+        const bool cnt = (g.count > 1 || !g.tag.empty()) && nmw > 0, two = nmw > NameFits(GridNameW),
+                   low = cnt && (!g.tag.empty() || two || nmw + 10 + cw > NameFits(GridNameW));
         o_s2.I(p + "cx", cnt && !low ? nmw + 10 : 0);
         o_s2.I(p + "cx2", low && tw > 0 ? tw + 10 : 0);
         o_s2.I(p + "l2", two ? 1 : 0);
         // a widget takes one y_bind: the slot's offset (the section shift; in the tall card the rows 23 px further
         // apart, so four rows fill it), and the name line's and the price line's (two lines: -16 / +10)
-        const int y = (id == 1 ? -320 : 0) + (big ? (i / 3) * 23 : 0);
+        // three rows or fewer (a nameless item left out) spread over the card's four-row height, no band under them
+        const int rows = (std::min(static_cast<int>(grid.size()), kGridN) + 2) / 3;
+        const int y = (lift ? -320 : 0) + (big ? (i / 3) * (rows <= 3 ? 46 : 23) : 0);
         o_s2.I(p + "y", y);
         o_s2.I(p + "yn", y - (two ? 16 : 0));
         o_s2.I(p + "yp", y + (two ? 10 : 0));
