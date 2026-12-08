@@ -361,7 +361,12 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                     }
                 };
                 bool small_step = false, wide = false, cnt_hidden = false;
-                if (two_lines) {
+                // home8 (owner, Dec 7 10:45 PM: "1 line not ever two"): a title too wide at 26 px first tries ONE line at
+                // 20 px (scale 3, factor 0.3, the runtime's 6 % on top) from x RX + 78 (12 px further left) up to 6 px
+                // before the miles' ticket (room1 + 12): bar 24 + k, the title itself (patch_v5home8.py). Only a title
+                // still wider than that keeps the two-line tiers below
+                const bool one_small = two_lines && widths.Measure(title) * 0.3 * 1.06 <= room1 + 12.0;
+                if (two_lines && !one_small) {
                     std::string l1, rest;
                     split(0.4, false, l1, rest);
                     // a first word wider than line 1 (Russian "Индивидуализируй") also takes the step down
@@ -418,7 +423,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                     o_today.T(p + "l2", rest);
                 }
                 o_today.I(p + "bar", ((bonus || five) ? 2 : 0) + (prog >= goal ? 1 : 0) +
-                                         (wide ? 16 + (cnt_hidden ? 4 : 0) : (two_lines ? 4 : 0) + (small_step ? 8 : 0)));
+                                         (one_small ? 24 : wide ? 16 + (cnt_hidden ? 4 : 0) : (two_lines ? 4 : 0) + (small_step ? 8 : 0)));
                 // ans3r2: the x2 tab sits 12 px nearer the card edge on a wide-tier row (x2w), the count drops out when
                 // line 2 takes its room (cnth), and the plain tab (x2n) hides then
                 o_today.I(p + "x2n", ((bonus || five) && !wide) ? 1 : 0);
