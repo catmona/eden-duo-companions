@@ -7,6 +7,22 @@
 
 namespace acnh {
 
+int PickTalkPartner(const TalkCand* c, size_t n, std::string_view keep, float reach) {
+    int spk = -1, kept = -1, near = -1;
+    for (size_t i = 0; i < n; ++i) {
+        if (!c[i].talky || c[i].d >= reach)
+            continue;
+        const int k = static_cast<int>(i);
+        if (c[i].speaking && (spk < 0 || c[i].d < c[spk].d))
+            spk = k;
+        if (!keep.empty() && c[i].label == keep)
+            kept = k;
+        if (near < 0 || c[i].d < c[near].d)
+            near = k;
+    }
+    return spk >= 0 ? spk : kept >= 0 ? kept : near;
+}
+
 bool TalkSession::IsHost(std::string_view l) {
     // Blathers, Orville, Wilbur, Tom Nook, Isabelle, Brewster, Sable, Luna, Kapp'n, Harvey, Cyrus and
     // Reese, Celeste, K.K. on his stool. Not the shopkeepers: Timmy, Tommy and Mabel go to cReaction

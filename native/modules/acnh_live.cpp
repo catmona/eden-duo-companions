@@ -27,6 +27,7 @@
 #include "acnh_nav.h"
 #include "acnh_pins.h"
 #include "acnh_publish.h"
+#include "acnh_talk.h"
 #include "acnh_types.h"
 #include "core/mods/modules/dsmod_module_sdk.h"
 
@@ -598,7 +599,9 @@ std::string Reader::FindTalkPartner(const Guest& g, uint64_t player, std::string
     const uint64_t want_vt = PinData(g, PinActorListComp, 0, 1);
     std::vector<std::pair<float, std::string>> seen; // probe only
     std::string best, talk;
-    float best_d = TalkReach, talk_d = 60.f;
+    float best_d = TalkReach;
+    std::vector<TalkCand> cands;      // NPCs in a talk state of their own
+    std::vector<std::string> labs;    // their labels (cands[i].label points into this after the walk)
     for (int k = 0; k <= count && IsHeapPtr(node); ++k) {
         const uint64_t obj = node - nodeoff, comp = obj - 0x290;
         uint64_t vt = 0, back = 0, npc = 0, avt = 0, name_fn = 0, holder = 0, next = 0;
@@ -624,11 +627,10 @@ std::string Reader::FindTalkPartner(const Guest& g, uint64_t player, std::string
             // read was its walk goal, not its position (Mira read 203 while face to face). cConversationTalk, cGreetTalk and the like are the AI's talk states.
             const bool talky = sm.name == "cReaction" || sm.name.find("Talk") != std::string::npos ||
                                sm.name.find("Conversation") != std::string::npos;
-            if (word && talky && d < 60.f &&
-            ((!keep.empty() && keep == std::string_view(lab, n)) ||
-             ((keep.empty() || talk != keep) && d < talk_d))) {
-                talk_d = d;
-                talk.assign(lab, n);
+            if (word && talky && d < 60.f && cands.size() < 16) {
+                // the group's partner is picked after the walk (PickTalkPartner): the one whose line is up
+                labs.emplace_back(lab, n);
+                cands.push_back({{}, d, true, sm.name == "cReaction"});
             }
             if (word && d < best_d) {
                 best_d = d;
@@ -666,6 +668,10 @@ std::string Reader::FindTalkPartner(const Guest& g, uint64_t player, std::string
             break;
         node = next;
     }
+    for (size_t i = 0; i < cands.size(); ++i)
+        cands[i].label = labs[i];
+    if (const int pk = PickTalkPartner(cands.data(), cands.size(), keep); pk >= 0)
+        talk = labs[static_cast<size_t>(pk)];
     if (probe) {
         std::sort(seen.begin(), seen.end());
         probe->clear();

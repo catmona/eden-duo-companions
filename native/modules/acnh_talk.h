@@ -17,6 +17,7 @@
 // card for the rest of its session.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -69,5 +70,18 @@ private:
     uint64_t near_ms = 0, other_ms = 0;
     std::string near_who, other;
 };
+
+/// One NPC in reach of the talking player, as the actor-list walk sees it.
+struct TalkCand {
+    std::string_view label;
+    float d = 0;             ///< distance to the player
+    bool talky = false;      ///< in a talk state of its own (cReaction, *Talk*, *Conversation*)
+    bool speaking = false;   ///< the talk state of the one whose line is on screen (cReaction)
+};
+
+/// Which of a group's partners the card is about. The one whose line is up (`speaking`, nearest if
+/// several) wins; with no speaker marked, the previous partner `keep` while it is still in a talk state
+/// (the card does not jump on a pause between lines); else the nearest talky one. -1 = nobody.
+int PickTalkPartner(const TalkCand* c, size_t n, std::string_view keep, float reach = 60.f);
 
 } // namespace acnh
