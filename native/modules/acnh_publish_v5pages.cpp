@@ -143,7 +143,8 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
                                             : N(HereRows) + " of " + N(nh) + " here now  ·  " + N(nm) + " this month");
     const auto later_note = [&](int rows) {
         std::string t;
-        if (nl > 0)
+        // collect12: when every Later row is shown the rows are the count, so the note keeps its room for tomorrow
+        if (nl > 0 && (nl > rows || nt == 0))
             t = nl <= rows ? (de ? N(nl) + " noch vor Mitternacht" : N(nl) + " more before midnight")
                            : (de ? N(rows) + " von " + N(nl) + " vor Mitternacht" : N(rows) + " of " + N(nl) + " before midnight");
         // collect12 (Fable: "1 from tomorrow" with no row for it): the note names the first one and its hour,
