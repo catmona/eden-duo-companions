@@ -116,6 +116,9 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     cal::Weather wx;
     wx.now = WeatherNow(s);
     wx.hour = s.h;
+    wx.night = s.h < 6 || s.h >= 19; // the Today page's night (acnh_publish_today.cpp wx.icon)
+    // after dark the game's sunny and clear read alike ("Clear"), so a change between them is no change
+    const auto same = [](int t, int h) { return (h < 6 || h >= 19) && t == 1 ? 0 : t; };
     if (wx.now >= 0) {
         const auto hours = cat->WeatherHours(s.weather_today);
         const bool snow = SeasonColumn(s, "Snow") >= 1;
@@ -124,7 +127,7 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
             int t = hours[static_cast<size_t>(h)];
             if (snow && (t == 4 || t == 5))
                 t += 2;
-            if (t != wx.now) {
+            if (same(t, h) != same(wx.now, s.h)) {
                 wx.next = t;
                 wx.hour = h;
                 break;
@@ -182,8 +185,20 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     after.m = in.m % 12 + 1;
     after.y = in.y + (in.m == 12);
     after.reminders = {};
-    f.T("cal.v.next", cal::NextMark(mo, cal::Compute(after), today, n));
-    // the month card's note: "Sunday, Dec. 6, 9:10 AM", the game's own clock
+    // collect10 (b05 cal 4: Snowflakes said three times, in the header, its cell and the legend): the header says
+    // the day and the game's clock ("Monday, Dec. 7, 9:30 PM", cal.v.next is the header's bind), the month card's
+    // note how far off the next mark is ("Next: Dec. 11, in 4 days", cal.v.now); the mark's name stays in its cell
+    // and the legend
+    const cal::Month later = cal::Compute(after);
+    if (const int64_t nd = cal::NextMarkDay(mo, later, today); nd > today) {
+        const cal::Date g = cal::DateOf(nd);
+        const int64_t k = nd - today;
+        const std::string in = n.de ? (k == 1 ? "morgen" : "in " + std::to_string(k) + " Tagen")
+                                    : (k == 1 ? "tomorrow" : "in " + std::to_string(k) + " days");
+        f.T("cal.v.now", (n.de ? "Als Nächstes: " : "Next: ") + n.date(g.m, g.d) + ", " + in);
+    } else {
+        f.T("cal.v.now", "");
+    }
     if (s.mo >= 1 && s.mo <= 12) {
         const int h12 = s.h % 12 == 0 ? 12 : s.h % 12;
         char t[16];
@@ -191,9 +206,9 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
             std::snprintf(t, sizeof t, "%d:%02d Uhr", s.h, s.mi);
         else
             std::snprintf(t, sizeof t, "%d:%02d %s", h12, s.mi, s.h < 12 ? "AM" : "PM");
-        f.T("cal.v.now", n.weekday(((s.wday % 7) + 7) % 7) + ", " + n.date(s.mo, s.d) + ", " + t);
+        f.T("cal.v.next", n.weekday(((s.wday % 7) + 7) % 7) + ", " + n.date(s.mo, s.d) + ", " + t);
     } else {
-        f.T("cal.v.now", "");
+        f.T("cal.v.next", "");
     }
     // the reminder sheet's date pill: its words at text_scale 4 (26) + 40 px a side, at most the 300 px between the
     // arrows; cal.sh.date.x = its left edge (342), cal.sh.date.c its centre
