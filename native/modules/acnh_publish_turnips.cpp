@@ -33,6 +33,12 @@ void Publisher::BuildTurnips(const live::LiveSnapshot& s) {
     const size_t slots = std::min(s.pockets.size(), static_cast<size_t>(std::max<int>(s.pocket_slots, 0)));
     for (size_t i = 0; i < slots; ++i)
         in.owned += field::Turnips(s.pockets[i].id);
+    // save11c C6: storage at home (the save's ItemChest, read on every page); an unread storage stays -1, never 0
+    if (!s.chest.empty()) {
+        in.stored = 0;
+        for (const live::Item& it : s.chest)
+            in.stored += field::Turnips(it.id);
+    }
     in.de = static_cast<Lang>(lang) == Lang::EUde;
     in.hour = s.h;
     in.width = [this](const std::string& t, int scale) { return widths.Measure(t) * scale / 10; };
@@ -41,7 +47,7 @@ void Publisher::BuildTurnips(const live::LiveSnapshot& s) {
     const bool still = turn_seen == 0 || ms - turn_seen > 1500; // Today was not on the screen
     turn_seen = ms;
     uint64_t key = Mix(static_cast<uint64_t>(today), static_cast<uint64_t>(lang));
-    for (const int v : {in.now, in.buy, in.owned, in.hour >= 12 ? 1 : 0})
+    for (const int v : {in.now, in.buy, in.owned, in.stored, in.hour >= 12 ? 1 : 0})
         key = Mix(key, static_cast<uint64_t>(v));
     key = MixBytes(key, in.price.data(), sizeof in.price);
     in.last = book.LastPattern();
@@ -113,10 +119,16 @@ void Publisher::TurnipBook(const live::LiveSnapshot& s, Out& o) {
             for (size_t i = 0; i < slots; ++i)
                 owned += field::Turnips(s.pockets[i].id);
         }
+        int stored = -1; // save11c C6: storage at home, -1 when not read
+        if (!s.chest.empty()) {
+            stored = 0;
+            for (const live::Item& it : s.chest)
+                stored += field::Turnips(it.id);
+        }
         const int64_t sunday = today - wday;
         const int64_t week = (sunday >= 0 ? sunday : sunday - 6) / 7 + 1; // 1 and on (0 = an empty week)
         book.See(week, now, bells(s.kabu_sun), price, s.kabu_pat <= 3 ? static_cast<int>(s.kabu_pat) : -1, owned,
-                 shop_in);
+                 shop_in, stored);
     }
     o.I("tb.wait", book.loaded ? 0 : 1);
     for (int i = 0; i < turnips::Book::Flags; ++i)
