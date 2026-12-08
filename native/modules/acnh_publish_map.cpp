@@ -96,14 +96,12 @@ void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapsho
             return;
         x = a->second.first, z = a->second.second;
     }
-    // map12 (judge b02: the player's pin half hid a house): outdoors, a pin whose tip stands on a building's icon
-    // points at the icon's top edge instead, so the pin stands above the house and the whole icon shows
-    if (scene == "MainField")
-        for (const auto& [cx, cz, hw, hh] : icon_box)
-            if (std::abs(x - cx) < hw + kPinPlayer.half / kZoomPpu / 2 && z > cz - hh && z < cz + hh) {
-                z = cz - hh;
-                break;
-            }
+    // map12 / map13 (judge b02, r4: the player's pin half hid a house): outdoors the pin steps off the buildings'
+    // icons (PinOffIcons: its whole body, not only its tip)
+    if (scene == "MainField") {
+        const auto off = PinOffIcons(x, z, icon_box, kPinPlayer);
+        x = off[0], z = off[1];
+    }
     const auto at = PinOnMap(x, z, kPinPlayer);
     pin_x = static_cast<float>(at[0]), pin_z = static_cast<float>(at[1]);
     host.publish_f64(host.userdata, "player.x", at[0]);
@@ -614,6 +612,9 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
     key = MixStr(key, Utf16ToUtf8(s.island_name));
     key = MixStr(key, Utf16ToUtf8(s.player_name));
     key = Mix(key, ribbon::ColourKey()); // the ribbon's picked colour (rib.src)
+    // map13: the island picture's night shade follows clock.night (acnh_publish.cpp: hours 19-4)
+    const bool map_night = s.h >= 19 || s.h <= 4;
+    key = Mix(key, map_night ? 1 : 0);
     // the player pin changes every frame: published outside the cache
     if (o_map.key != key) {
         o_map.Clear();
@@ -637,17 +638,17 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
         }
         if (island_rev_sent) {
             const std::string isl =
-                std::string{Key} + "map/island/" + std::to_string(island_rev_sent);
+                std::string{Key} + "map/island/" + std::to_string(island_rev_sent) + (map_night ? "?n=1&" : "?");
             // zoom page (mapzoom lane, acnh_map.h "zoomable page view"): base + 2x / 3x tiles; tile
             // t's top-left corner in world units (map widget: x = X, y = -Z)
-            o_map.T("map.base.key", isl + "?z=1");
+            o_map.T("map.base.key", isl + "z=1");
             // the player pin: the game's own map player icon (owner 12-01 kept it over a face badge)
             o_map.T("map.pin.key", std::string{Key} + "map/icon/player?w=44&h=59&s=64");
             o_map.T("map.pin.zkey", std::string{Key} + "map/icon/player?w=62&h=83&s=90");
             for (int t = 0; t < kZoomTilesX * kZoomTilesY; ++t) {
                 const std::string p = "map.t." + std::to_string(t) + ".";
-                o_map.T(p + "k2", isl + "?z=2&t=" + std::to_string(t));
-                o_map.T(p + "k3", isl + "?z=3&t=" + std::to_string(t));
+                o_map.T(p + "k2", isl + "z=2&t=" + std::to_string(t));
+                o_map.T(p + "k3", isl + "z=3&t=" + std::to_string(t));
                 o_map.I(p + "x",
                         std::lround(kZoomX0 + kZoomTile * static_cast<float>(t % kZoomTilesX)));
                 o_map.I(p + "y",
