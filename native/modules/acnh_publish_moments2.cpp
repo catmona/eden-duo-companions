@@ -640,7 +640,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         // home9 (owner 12-07): his whole face from the loading tips on a disc (the photo cut his ears and body), the
         // loan from the save (PlayerHouse, acnh_live.cpp), the storage against its real capacity (PlayerOther
         // +0x496AC, the owner's 240, not the 9,000-slot array). The kicker's house: FullMapIconPlyHs02, 40 px
-        kicon40 = ui + "icon/plyhs?s=40";
+        // visitors11 (b09): the game's textured home mark (IconCatHome, own-house's), not the flat black map house
+        kicon40 = ui + "icon/house?s=40";
         const int lv = s.house_level;
         // places11: only what the level allows (house::LoanLeft / Cap), each value and "the ATM" once
         const int64_t loan = house::LoanLeft(s), paid = house::Paid(s);
@@ -665,8 +666,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         pill("p1", "Your money", "");
         tiles({{"In the bank", bell44, s.bank >= 0 ? Num(s.bank) : "",
                 s.bank < 0 || loan <= 0 ? "your savings"
-                : s.bank >= loan        ? Num(s.bank - loan) + " after paying it"
-                                        : Num(loan - s.bank) + " short of the loan"},
+                : s.bank >= loan        ? "leaves " + Num(s.bank - loan) // one line in the tile (b09 wrapped)
+                                        : Num(loan - s.bank) + " short"},
                {"In your wallet", bell44, wallet, "on you"},
                {"Nook Miles", mile44, miles, "for the Nook Stop"}});
         int stored = 0;
@@ -677,7 +678,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         if (cap > 0)
             rs.push_back({ui + "icon/box?s=52", "Items stored at home", "", Num(stored) + " of " + Num(cap), "", ""});
         if (lv >= 1 && !top) {
-            rs.push_back({ui + "icon/plyhs?s=52", "Next room", "", house::Next(lv), "", ""});
+            rs.push_back({ui + "icon/house?s=52", "Next room", "", house::Next(lv), "", ""});
             rs.push_back({ui + "icon/bellc?s=52", "Its loan, no interest", "", Num(house::Loan(lv)) + " Bells", "", ""});
             rs.push_back({ui + "icon/box?s=52", "Storage after it", "", Num(house::Storage(lv + 1)) + " items", "", ""});
         } else if (top && cap > 0) {
@@ -709,8 +710,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             else
                 ask.push_back(it);
         }
-        // the songs to ask for turn with the day; the hero features the focused one (the grid's first)
-        const size_t off = ask.empty() || !s.clock_ok ? 0 : static_cast<size_t>(s.d * 6) % ask.size();
+        // visitors11 (b09): the songs keep their catalog order (they turned with the day, unexplained); the hero
+        // features the focused one (the grid's first), the pill says how many of them the grid shows
+        const size_t off = 0;
         const Catalog::Item* rec = ask.empty() ? nullptr : ask[off];
         look(rec ? art(rec->id, 190) : "", "", "",
              own_ok ? "Song  \xC2\xB7  not in your music yet" : "Song  \xC2\xB7  a K.K. record",
@@ -719,7 +721,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         band_face = true; // p3_home2.py: K.K.'s face in a round white disc, the words after it
         band(3, std::string{Key} + "icon/npc/tkkA?s=40",
              sat ? "Ask K.K. for it at his show tonight" : "Ask K.K. for it at his show");
-        facts({{"Nook's Cranny sells it", bell34, rec && rec->price > 0 ? Num(rec->price) : ""}});
+        // visitors11 (b09): Nook's Cranny does not sell K.K. songs; K.K. gives the one he plays at his show, and
+        // Nook Shopping orders only the songs you already have
+        facts({{"K.K. gives it", "", rec ? std::string{"Free"} : ""}});
         pill("p1", "Your music", "");
         const int days = s.clock_ok ? (6 - s.wday + 7) % 7 : -1;
         std::string when;
@@ -752,7 +756,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             tiles({{"K.K. songs", note, Num(songs), "ask for any at his show"}, show});
         else
             tiles({});
-        pill("p2", "Songs you could ask for", "");
+        pill("p2", "Songs you could ask for",
+             ask.size() > 6 ? "6 of " + Num(static_cast<int64_t>(ask.size())) : "");
         std::vector<Row> rs;
         for (size_t k = 0; k < ask.size() && k < 6; ++k) {
             const auto* it = ask[(off + k) % ask.size()];
@@ -762,17 +767,18 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         break;
     }
     case 8: { // Gulliver on the beach: the communicator parts
-        title(kTitles[8], "On your beach");
+        title(kTitles[8], "On your beach"); // visitors11 (b09): the beach said once, here
         const uint16_t part = by_label("JohnnyQuest1"); // ItemParam 2381, the communicator part
         const int parts = part ? std::min(5, in_pockets(part)) : 0;
-        look("", ui + "npcphoto?who=gul", "", "Visitor  \xC2\xB7  washed up on your beach", "Gulliver");
+        // the whole flat face on a disc (the photo cut him at the right and bottom), as Tom Nook's desk
+        look("", ui + "npcphoto?who=gul&face=1&s=256", "", "Visitor  \xC2\xB7  a seagull sailor", "Gulliver");
         // the parts found are a gap (what he was given or stored is not read; the pockets show only a lower
         // bound): no count in the band unless all 5 are in the pockets, and the discs unmarked
         band(1, part ? icon(part, 40) : "",
              parts >= 5 ? "You have all 5 communicator parts: give them to him"
                         : "Dig up his communicator parts for him");
-        const int64_t sell = part ? sell_of(part) : 0;
-        facts({{"Nook's Cranny buys a part", bell34, sell > 0 ? Num(sell) : ""}});
+        // b09: the part's 20 Bells said nothing; where the parts are buried does
+        facts({{"Where they are", "", part ? std::string{"in the cracks in the sand"} : ""}});
         pill("p1", "Before he leaves", "");
         std::string left;
         if (s.clock_ok) {
@@ -780,14 +786,14 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             left = std::to_string(m / 60) + " h " + std::to_string(m % 60) + " min";
         }
         // v5 visitors: the parts in your pockets (read, a lower bound of what you dug up) as "N of 5"
-        tiles({{"In your pockets", part ? icon(part, 44) : "", part ? std::to_string(parts) + " of 5" : "",
-                parts >= 5 ? "all of them: talk to him" : "dig the rest up on your beach"},
+        // the parts are counted once, in section 2's note and its slots (b09: "0 of 5" in a tile and the slots)
+        tiles({{"His thanks", "", "A souvenir", "in the mail the next day"},
                {"Time left", "", left, "he sails away at 5 AM"}});
-        pill("p2", part ? "Communicator parts" : "", "");
+        pill("p2", part ? "Communicator parts" : "", part ? std::to_string(parts) + " of 5 in your pockets" : "");
         list(3, {}, "");
         if (part)
             for (int k = 0; k < 5; ++k)
-                slot_row.push_back({icon(part, 64), k < parts ? "found" : "", k < parts});
+                slot_row.push_back({icon(part, 64), "", k < parts});
         break;
     }
     default:
