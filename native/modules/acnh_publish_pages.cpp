@@ -1094,8 +1094,9 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         o_diy.T("diy.v5.make", most > 0 ? (de ? "Du kannst " + num(most) + " machen"
                                               : "You can make " + num(most) + " now")
                                         : (de ? "Gerade nicht genug Material" : "Not enough to make it now"));
-        o_diy.T("diy.v5.from", storage ? (de ? "aus Taschen und Lager" : "from your pockets and storage")
-                                       : (de ? "aus den Taschen" : "from your pockets"));
+        // places12 (b: "pockets" five times, two meanings): the materials' source said once, in other words
+        o_diy.T("diy.v5.from", storage ? (de ? "Mit dem, was du trägst und lagerst" : "With what you carry and store")
+                                       : (de ? "Mit dem, was du trägst" : "With what you carry"));
         mats = static_cast<int64_t>(std::min<size_t>(r.materials.size(), 6));
         for (int j = 0; j < mats; ++j) {
             const auto [m, need] = r.materials[j];
@@ -1115,20 +1116,24 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             o_diy.T(p + "short", got < need ? (de ? "noch " + num(need - got) + " nötig"
                                                   : num(need - got) + " more needed")
                                             : "");
-            o_diy.T(p + "have", storage ? num(hp) + (de ? " in den Taschen · " : " in pockets · ") + num(hs) +
-                                              (de ? " im Lager" : " in storage")
-                                        : num(hp) + (de ? " in den Taschen" : " in pockets"));
+            o_diy.T(p + "have", storage && hs > 0 ? (de ? "Du hast " : "You have ") + num(hp) + " + " + num(hs) +
+                                                        (de ? " im Lager" : " stored")
+                                                  : (de ? "Du hast " : "You have ") + num(hp));
         }
         // craft10: the facts beside the picture, in place of the old second list: what the player has of the made
         // item, whether it was made before, can be customized, its size, the favourite star (only the true ones)
         {
             std::vector<std::pair<std::string, std::string>> f;
             const auto mark = [&](const char* k) { return std::string{Key} + "ui/diy/mark?k=" + k + "&s=44"; };
-            const std::string sep = Msg("LayoutMsg/MenuRecipe", "1703", ": ");
-            f.emplace_back(mark("pocket"), Msg("LayoutMsg/MenuRecipe", "1702", "Pockets") + sep +
-                                               num(have_p.contains(r.item) ? have_p[r.item] : 0));
-            f.emplace_back(mark("stor"), Msg("LayoutMsg/MenuRecipe", "1704", "Storage") + sep +
-                                             num(have_s.contains(r.item) ? have_s[r.item] : 0));
+            // places12: what the player owns of the made item, one fact (it was "Pockets: n" and "Storage: n")
+            const int64_t op = have_p.contains(r.item) ? have_p[r.item] : 0;
+            const int64_t os = have_s.contains(r.item) ? have_s[r.item] : 0;
+            f.emplace_back(mark(op > 0 || os == 0 ? "pocket" : "stor"),
+                           op + os == 0 ? (de ? "Du hast noch keins" : "You own none yet")
+                           : os == 0    ? (de ? "Du hast " : "You own ") + num(op)
+                           : op == 0    ? num(os) + (de ? " im Lager" : " in storage")
+                                        : (de ? "Du hast " : "You own ") + num(op) + " + " + num(os) +
+                                           (de ? " im Lager" : " stored"));
             // collect11b: an empty box when the recipe was never made (a tick there said the opposite)
             const bool made = bit(s.recipe_made, r.uid);
             f.emplace_back(mark(made ? "made" : "none"), made ? (de ? "Schon gemacht" : "Made before")

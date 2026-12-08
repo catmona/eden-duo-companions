@@ -118,6 +118,8 @@ Image ItemBadge(Art& art, std::string_view kind, double d) {
         return mark("WorkBenchCardStorage^t", C("bdbdbd00"), C("252525ff"));
     if (kind == "made")
         return mark("WorkBenchCardCheckMark^t", C("bdbdbd00"), C("252525ff"));
+    if (kind == "none") // places12: "Not made yet" had no picture; the game's craft hammer, in the marks' ink
+        return draw::Resize(draw::MaskTint(art.Tex("LRecipeBtn", "IconCatCanMake_64^s"), C("252525")), n, n);
     if (kind == "custom")
         return mark("WorkBenchCardRemakeMark^t", C("bdbdbd00"), C("252525ff"));
     if (kind == "fav")

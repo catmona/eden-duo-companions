@@ -230,7 +230,7 @@ const OwnWord Own[] = {
     {"crit.v5.here", "Here now", "Gerade da"},       // v5 Critterpedia sections
     {"crit.v5.later", "Later today", "Später heute"},
     {"diy.v5.recipe", "Recipe", "Rezept"},
-    {"diy.v5.know", "you know it", "du kennst es"},             // v5 DIY page
+    {"diy.v5.know", "In your recipe book", "In deinem Rezeptbuch"},             // v5 DIY page
     {"diy.v5.mats", "Materials", "Material"},
     {"diy.v5.key", "The marks on the cards", "Die Zeichen auf den Karten"},
     {"diy.v5.k.can", "Can make now", "Jetzt machbar"},
