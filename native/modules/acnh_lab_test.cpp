@@ -57,6 +57,10 @@ int main() {
         Scenario l;
         CHECK(Parse(R"({"later":{"ms":1500,"props":{"debug.acnh.stale":"1","debug.acnh.res":2}}})", l, why));
         CHECK(l.later_ms == 1500 && l.later_props["debug.acnh.stale"] == "1" && l.later_props["debug.acnh.res"] == "2");
+        Scenario f; // "force": runtime-owned outputs, numbers kept as whole-number text
+        CHECK(Parse(R"({"force":{"ui.phone.pg":3,"acnh.build_ok":0,"ui.phone.app.txt":"Nook Miles+"}})", f, why));
+        CHECK(f.force.size() == 3 && f.force["ui.phone.pg"] == "3" && f.force["acnh.build_ok"] == "0" &&
+              f.force["ui.phone.app.txt"] == "Nook Miles+");
         CHECK(!Parse(R"({"id":"x",)", s, why) && !why.empty()); // cut short
         why.clear();
         CHECK(!Parse("[1,2]", s, why) && !why.empty());           // not an object
