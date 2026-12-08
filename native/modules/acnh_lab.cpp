@@ -574,6 +574,9 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
     if (const J* v = doc.Get("f64"))
         for (const auto& [k, x] : v->o)
             out.f64[k] = x.n;
+    if (const J* v = doc.Get("force"))
+        for (const auto& [k, x] : v->o)
+            out.force[k] = x.t == J::Str ? x.s : std::to_string(x.I());
     if (const J* v = doc.Get("actions"))
         for (const J& a : v->a)
             if (a.t == J::Arr && !a.a.empty() && a.a[0].t == J::Str)

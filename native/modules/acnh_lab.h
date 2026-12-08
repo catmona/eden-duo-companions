@@ -41,6 +41,9 @@ struct Scenario {
     int settle_ms = 3000; ///< simulated time the host runs (10 samples a second) before it takes the frame
     int later_ms = -1;    ///< "later":{"ms":..,"props":{..}}: at this simulated time the host adds later_props (-1 none)
     std::map<std::string, std::string> later_props; ///< props that change partway through the run (a read that fails)
+    /// "force":{bind:value}: module outputs the scenario pins after every publish (a whole number -> i64, else text),
+    /// for runtime-owned states no snapshot field reaches (ui.phone.*, acnh.build_ok, ui.nav).
+    std::map<std::string, std::string> force;
 };
 
 /// Parses one scenario. False (and `why`) on malformed JSON or a non-object; unknown keys and wrong types are skipped.
