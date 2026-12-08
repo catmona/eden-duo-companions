@@ -553,11 +553,16 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     }
     case 5: { // Jolly Redd
         fact = std::string{"On the beach today"} + kDot + "1 a day"; // the design's tail: one work a visit
-        kind = std::string{"Art"} + kDot + "on Redd's boat";
-        // v5 visitors: no not-read hero; his face and his boat's name lead, the art price is the game's fixed 4,980
+        // shops11 (judge b07: "Jolly Redd", his boat's name, "on Redd's boat" and "On the boat today" said one thing four
+        // times): his name stays in the title, the boat in the grid's title; the hero names what he sells
+        kind = std::string{"Art"} + kDot + "real or fake";
+        // v5 visitors: no not-read hero; his face leads, the art price is the game's fixed 4,980
         look_icon = std::string{Key} + "icon/npc/fox?s=190&trim=1";
-        name = "Jolly Redd's Treasure Trawler";
+        name = "Paintings and statues";
         constexpr int64_t kArt = 4980;
+        // the hero's yellow band (judge b07: an empty band under the title): the one rule that matters before buying
+        band = 2;
+        band_txt = "Blathers takes only the real ones";
         segs.push_back({0, "A work of art", true});
         segs.push_back({1, "", false});
         segs.push_back({0, Num(kArt), false});
@@ -589,6 +594,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                         g.tag = "fake", ++fake;
                     else
                         continue;
+                    g.each = kArt; // shops11 (judge b07: a fake at "0"): he asks the same 4,980 for a forgery
                     break;
                 }
             if (real + fake > 0)
@@ -849,8 +855,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         // fit after the name goes after the price (cx2), never over the price or the next column
         const std::string tx = Num(g.each * g.count), ct = !g.tag.empty() ? g.tag : "x" + std::to_string(g.count);
         const int nmw = DrawnW(widths, nm, 26), cw = DrawnW(widths, ct, 26), tw = DrawnW(widths, tx, 34);
-        const bool cnt = (g.count > 1 || !g.tag.empty()) && nmw > 0, two = nmw > GridNameW,
-                   low = cnt && (two || nmw + 10 + cw > GridNameW);
+        const bool cnt = (g.count > 1 || !g.tag.empty()) && nmw > 0, two = nmw > NameFits(GridNameW),
+                   low = cnt && (!g.tag.empty() || two || nmw + 10 + cw > NameFits(GridNameW));
         o_s2.I(p + "cx", cnt && !low ? nmw + 10 : 0);
         o_s2.I(p + "cx2", low && tw > 0 ? tw + 10 : 0);
         o_s2.I(p + "l2", two ? 1 : 0);
