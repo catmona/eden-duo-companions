@@ -785,9 +785,10 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         wallet_segs();
         s1 = 7;
         if (xs.hgh_bought < 0 || xs.tailor_count < 0 || xs.tailor_ready < 0) { // flags not read: the known rules
-            t1.push_back({"Buy from her", "5 items", "over her visits", 0, ""});
-            t1.push_back({"Spend in all", "5,000", "on her wares", 1, ""});
-            t1.push_back({"She decides on", "3rd visit", "to open her shop", 0, ""});
+            // places12: the rules read as goals, since no count stands beside them when the flags are not read
+            t1.push_back({"Buy from her", "5 items", "the goal, over her visits", 0, ""});
+            t1.push_back({"Spend in all", "5,000", "the goal, on her wares", 1, ""});
+            t1.push_back({"She decides on", "3rd visit", "whether to open her shop", 0, ""});
         } else {
             t1.push_back({"On this visit", xs.hgh_bought ? "Bought" : "Nothing yet",
                           xs.hgh_bought ? "from her stall" : "buy from her stall", 0, ""});
