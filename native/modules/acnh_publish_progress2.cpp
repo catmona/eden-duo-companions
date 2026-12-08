@@ -139,6 +139,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         o.T("pg2.bicon", type > 0 && !txt.empty() ? bicon : std::string{});
         o.T("pg2.btxt", type > 0 ? txt : std::string{});
         o.I("pg2.bx", bicon.empty() ? -38 : 0);
+        // shops14d (r5: the "g" of "Stone bridge" ended 1-2 px above the band): the band 6 px lower under a name
+        o.I("pg2.by", want == 2 || want == 3 ? 6 : 0);
         for (int k = 1; k <= 3; ++k) // nightc5: the words' colour at C2 by band type (total / done cream, alert gold)
             o.I("pg2.bk" + std::to_string(k), type == k && !txt.empty() ? 1 : 0);
     };
@@ -180,6 +182,14 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             o.T(p + "l", r.l);
             o.T(p + "v", r.v);
             o.I(p + "b", std::clamp(r.bar, 0, 1000));
+            // shops14d (r5 M8: own-house, bridge and stamp-rally rows held their words in the left quarter): there the
+            // value ends at the tile's right edge (1176, the icon's 18 px mirrored) on the label's line, both centred
+            // in the space over the bar; drop-off and the hotel keep the stacked rows (offsets 0)
+            const bool right = has && (want == 2 || want == 3 || want == 4) && !r.v.empty();
+            const bool bar = r.bar >= 0;
+            o.I(p + "vx", right ? std::max(0, 1028 - w44(r.v)) : 0);
+            o.I(p + "vy", !right ? 0 : X == 'B' ? (bar ? -44 : -42) : (bar ? -30 : -39));
+            o.I(p + "ly", !right ? 0 : X == 'B' ? (bar ? 8 : 15) : (bar ? 22 : 17));
             for (const char Y : {'A', 'B', 'C'}) {
                 const std::string q = std::string{"pg2."} + Y + std::to_string(j);
                 const bool here = has && Y == X && j < max;
