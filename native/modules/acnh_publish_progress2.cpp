@@ -423,11 +423,11 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         // shops11b (b12 device shot: the real snow globe is drawn there, the leaf is the PC lab only, whose romfs
         // lacks the Happy Home Paradise furniture icons): the globe's own item picture; the hotel mark when unread
         look(globe ? std::string{Key} + "icon/item/" + std::to_string(globe) + "?s=190&trim=1" : ui + "icon/hotel?s=190",
-             ui + "icon/ticket?s=34",
+             "", // chrome13b (L02): no ticket on the status line
              "Souvenir", globe ? name_of(globe) : "");
         if (globe && xs.collect_ok) // PlayerOther.ItemCollectBit: the items the catalog lists
             // places12: the hotel's mark on the status line; the ticket is the price's picture, not a status
-            band(xs.Collected(globe) ? 2 : 3, ui + "icon/hotel?s=36",
+            band(xs.Collected(globe) ? 2 : 3, "", // chrome13b (L02): the pill carries its words only
                  xs.Collected(globe) ? "In your catalog" : "Not in your catalog yet");
         else
             band(0, "", "");
