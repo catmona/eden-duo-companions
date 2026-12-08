@@ -1991,9 +1991,18 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         if (const std::string part = key.Str("part", ""); !part.empty()) {
             const bool pin = part == "pin";
             const int w = std::clamp(key.Int("w", pin ? 120 : 240), 16, 600);
-            out = draw::Resize(draw::Tint(art.Tex("MenuMapFull", pin ? "MapLoadIcon00^t" : "MapLoadIcon01^t"),
-                                          C("00000000"), key.Col("c", C(pin ? "ff3708" : "c4ac78"))),
-                               w, static_cast<int>(std::lround(w * (pin ? 107.0 / 150 : 105.0 / 300))));
+            const Image src = art.Tex("MenuMapFull", pin ? "MapLoadIcon00^t" : "MapLoadIcon01^t");
+            const Rgba c = key.Col("c", C(pin ? "ff3708" : "c4ac78"));
+            Image t = draw::Tint(src, C("00000000"), c);
+            // home14e: the map's dark end (gametex MapLoadIcon01^t: 1,944 of 5,899 opaque texels are dark, the
+            // game's b #130f0a layer) drew an opaque black strip on the start card; alone in one colour, the
+            // texel's grey is its coverage (the pin has no dark opaque texels and is unchanged)
+            if (!pin && !t.Empty()) {
+                for (size_t p = 0; p + 3 < t.rgba.size() && p + 3 < src.rgba.size(); p += 4)
+                    t.rgba[p] = c.r, t.rgba[p + 1] = c.g, t.rgba[p + 2] = c.b,
+                    t.rgba[p + 3] = static_cast<uint8_t>(src.rgba[p + 3] * src.rgba[p] / 255);
+            }
+            out = draw::Resize(t, w, static_cast<int>(std::lround(w * (pin ? 107.0 / 150 : 105.0 / 300))));
             return !out.Empty();
         }
         const double k = std::clamp(key.Num("w", 300), 30.0, 1200.0) / 300.0;

@@ -320,8 +320,15 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         break;
     }
     case 7:
-        // visitors on the player's island (xs.online): Home stays; the visitors' islands are not read (gap)
-        place_bar_lab = "Visitors on your island";
+        // visitors on the player's island (xs.online): Home stays. How many: the session's players less the host
+        // (xs.online_players, the game's own count); unread (-1) adds no number (A85). Names are not in the save.
+        if (xs.online_players == 1)
+            place_bar_lab = "No visitors on your island yet";
+        else if (xs.online_players > 1)
+            place_bar_lab = std::to_string(xs.online_players - 1) +
+                            (xs.online_players == 2 ? " visitor on your island" : " visitors on your island");
+        else
+            place_bar_lab = "Visitors on your island";
         place_bar_ic = Menu("PlaneTicket", 48);
         break;
     default: break;

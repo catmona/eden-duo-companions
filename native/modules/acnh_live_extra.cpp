@@ -310,6 +310,11 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
         ok = ok && g.Get(visit + 0x74, cel) && g.Get(shop, level);
         out.online = q(session, sess) && sess && q(sess + 0x28, s28) && s28 &&
                      g.Get(sess + 0x80, s80) && s80 == 1;
+        out.online_players = -1;
+        uint64_t sobj = 0;
+        uint8_t np = 0;
+        if (out.online && q(sess, sobj) && sobj && !(sobj & 7) && g.Get(sobj + 0x476, np) && np >= 1 && np <= 8)
+            out.online_players = np;
         uint16_t spn = 0, gev = 0;
         const bool flags_ok = land_spn_visit >= 0 && land_spn_visit < 640 &&
                               land_global_event >= 0 && land_global_event < 640 &&
