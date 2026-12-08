@@ -1,0 +1,243 @@
+// SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Animal Crossing: New Horizons companion: the lab's host entry (PC, MSVC). For each scenario file it creates the
+// live lane exactly as the module glue does (01006F8002326000.cpp: Romfs over read_romfs, Catalog, Fonts, Services
+// without the picture prewarm), hands the scenario to LiveLabSet, runs settle_ms of simulated time (a sample and a
+// tick every 100 ms, the publisher's own code) and writes every published bind (texts, values, picture keys, ui.pg)
+// as one flat JSON object, the --values file of acnh-v3/panels/pc/render.py.
+//
+//   lab_host <out dir> <romfs root>[;<root>...] <scenario.json>...
+//     writes <out dir>/<id>.values.json per scenario; prints "LAB <id> pg=<n> binds=<n> ms=<n>" per scenario.
+// The roots are tried in order for every romfs file (the first that has it wins). Built by acnh-v3/lab/lab.py.
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <variant>
+#include <vector>
+
+#include "acnh_catalog.h"
+#include "acnh_font.h"
+#include "acnh_lab.h"
+#include "acnh_map.h"
+#include "acnh_romfs.h"
+#include "acnh_types.h"
+
+namespace {
+
+using Value = std::variant<int64_t, double, std::string>;
+
+struct Host {
+    std::vector<std::string> roots;
+    std::map<std::string, Value> out;
+    const acnh::lab::Scenario* scn = nullptr;
+    std::map<std::string, std::string> props;
+};
+Host g_host;
+
+FILE* Open(const std::string& path) {
+    for (const auto& r : g_host.roots) {
+        std::string p = r + path;
+        if (FILE* f = std::fopen(p.c_str(), "rb"))
+            return f;
+    }
+    return nullptr;
+}
+
+size_t ReadRomfs(void*, const char* path, uint64_t offset, void* output, size_t size) {
+    FILE* f = Open(path[0] == '/' ? path : std::string{"/"} + path);
+    if (!f)
+        return 0;
+    size_t n = 0;
+    if (!output) {
+        _fseeki64(f, 0, SEEK_END);
+        n = static_cast<size_t>(_ftelli64(f));
+    } else {
+        _fseeki64(f, static_cast<int64_t>(offset), SEEK_SET);
+        n = std::fread(output, 1, size, f);
+    }
+    std::fclose(f);
+    return n;
+}
+
+void PubI(void*, const char* name, int64_t v) {
+    g_host.out[name] = v;
+}
+void PubF(void*, const char* name, double v) {
+    g_host.out[name] = v;
+}
+void PubT(void*, const char* name, const char* v) {
+    g_host.out[name] = std::string{v ? v : ""};
+}
+void PubA(void*, const char* name, uint64_t v) {
+    g_host.out[name] = static_cast<int64_t>(v);
+}
+void Nop(void*) {}
+void Log(void*, uint32_t level, const char* msg) {
+    if (level <= 1 && msg && std::strncmp(msg, "ACNH lab", 8) != 0)
+        std::fprintf(stderr, "  log %u %s\n", level, msg);
+}
+int64_t GetI(void*, const char* name, int64_t fallback) {
+    if (g_host.scn)
+        if (auto it = g_host.scn->f64.find(name); it != g_host.scn->f64.end())
+            return static_cast<int64_t>(it->second);
+    return fallback;
+}
+double GetF(void*, const char* name, double fallback) {
+    if (g_host.scn)
+        if (auto it = g_host.scn->f64.find(name); it != g_host.scn->f64.end())
+            return it->second;
+    return fallback;
+}
+uint64_t Tick(void*) {
+    return static_cast<uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
+}
+
+void Esc(std::string& o, const std::string& s) {
+    o += '"';
+    for (unsigned char c : s) {
+        switch (c) {
+        case '"': o += "\\\""; break;
+        case '\\': o += "\\\\"; break;
+        case '\n': o += "\\n"; break;
+        case '\r': o += "\\r"; break;
+        case '\t': o += "\\t"; break;
+        default:
+            if (c < 0x20) {
+                char b[8];
+                std::snprintf(b, sizeof b, "\\u%04x", c);
+                o += b;
+            } else
+                o += static_cast<char>(c);
+        }
+    }
+    o += '"';
+}
+
+std::string Json(const std::map<std::string, Value>& m) {
+    std::string o = "{\n";
+    bool first = true;
+    for (const auto& [k, v] : m) {
+        if (!first)
+            o += ",\n";
+        first = false;
+        Esc(o, k);
+        o += ": ";
+        if (auto* i = std::get_if<int64_t>(&v))
+            o += std::to_string(*i);
+        else if (auto* d = std::get_if<double>(&v)) {
+            char b[40];
+            std::snprintf(b, sizeof b, "%.9g", std::isfinite(*d) ? *d : 0.0);
+            o += b;
+        } else
+            Esc(o, std::get<std::string>(v));
+    }
+    return o + "\n}\n";
+}
+
+} // namespace
+
+// the module's debug switches (debug.acnh.*) read through the Android prop call; the scenario answers here
+extern "C" int __system_property_get(const char* name, char* value) {
+    value[0] = 0;
+    auto it = g_host.props.find(name);
+    if (it == g_host.props.end())
+        return 0;
+    const size_t n = std::min<size_t>(it->second.size(), 91);
+    std::memcpy(value, it->second.data(), n);
+    value[n] = 0;
+    return static_cast<int>(n);
+}
+
+int main(int argc, char** argv) {
+    if (argc < 4) {
+        std::fprintf(stderr, "usage: lab_host <out dir> <romfs root>[;<root>...] <scenario.json>...\n");
+        return 2;
+    }
+    const std::string out_dir = argv[1];
+    for (std::stringstream ss{argv[2]}; ss.good();) {
+        std::string r;
+        std::getline(ss, r, ';');
+        if (!r.empty())
+            g_host.roots.push_back(r);
+    }
+    EdenDsmodHostApi api{};
+    api.abi_version = EDEN_DSMOD_MODULE_ABI_VERSION;
+    api.struct_size = sizeof api;
+    api.title_id = 0x01006F8002326000ull;
+    api.get_tick = Tick;
+    api.log = Log;
+    api.begin_output = Nop;
+    api.end_output = Nop;
+    api.publish_i64 = PubI;
+    api.publish_f64 = PubF;
+    api.publish_text = PubT;
+    api.publish_address = PubA;
+    api.read_romfs = ReadRomfs;
+    api.get_i64 = GetI;
+    api.get_f64 = GetF;
+
+    const auto t0 = std::chrono::steady_clock::now();
+    acnh::Romfs romfs{&api};
+    acnh::Catalog catalog{romfs};
+    acnh::Fonts fonts{romfs};
+    acnh::MapSetFonts(&fonts);
+    acnh::Services services;
+    services.romfs = &romfs;
+    services.catalog = &catalog;
+    services.fonts = &fonts;
+    int bad = 0;
+    for (int a = 3; a < argc; ++a) {
+        const auto ts = std::chrono::steady_clock::now();
+        std::ifstream f(argv[a], std::ios::binary);
+        std::stringstream text;
+        text << f.rdbuf();
+        acnh::lab::Scenario scn;
+        std::string why;
+        if (!f || !acnh::lab::Parse(text.str(), scn, why)) {
+            std::printf("LAB %s BAD %s\n", argv[a], why.c_str());
+            ++bad;
+            continue;
+        }
+        if (scn.id.empty())
+            scn.id = std::filesystem::path(argv[a]).stem().string();
+        g_host.out.clear();
+        g_host.out["acnh.build_ok"] = int64_t{1}; // the glue's (01006F8002326000.cpp) on a known build
+        g_host.props = scn.props;
+        g_host.scn = &scn;
+        acnh::Live* live = acnh::LiveCreate(api, services);
+        acnh::LiveLabSet(live, scn);
+        for (int ms = 0; ms < scn.settle_ms; ms += 100) {
+            acnh::lab::AdvanceMs(100);
+            acnh::LiveSample(live, api);
+            acnh::LiveTick(live, api);
+        }
+        acnh::LiveDestroy(live);
+        g_host.scn = nullptr;
+        std::ofstream o(out_dir + "/" + scn.id + ".values.json", std::ios::binary);
+        o << Json(g_host.out);
+        const auto pg = g_host.out.find("ui.pg");
+        std::printf("LAB %s pg=%lld binds=%zu ms=%lld\n", scn.id.c_str(),
+                    pg != g_host.out.end() && std::holds_alternative<int64_t>(pg->second)
+                        ? static_cast<long long>(std::get<int64_t>(pg->second))
+                        : -1LL,
+                    g_host.out.size(),
+                    static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                               std::chrono::steady_clock::now() - ts)
+                                               .count()));
+        std::fflush(stdout);
+    }
+    std::printf("LAB done %d scenarios, %d bad, %lld ms\n", argc - 3, bad,
+                static_cast<long long>(
+                    std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0)
+                        .count()));
+    return bad ? 1 : 0;
+}
