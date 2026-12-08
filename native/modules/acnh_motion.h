@@ -36,6 +36,8 @@ inline constexpr int PopMs = 280;        ///< the tab icon's pop after a page ch
 inline constexpr int BootMs = 600;       ///< the boot cover, ease_in_out
 inline constexpr int PressMs = 350;      ///< "Press A", ease_out
 inline constexpr int CardOutMs = 160;    ///< the talk card leaves (its pieces come in over 560)
+inline constexpr int CardLeadMs = 133;   ///< the talk card's pieces start this long after the talk page's fade does
+                                         ///< (half of PageOpenMs): they drop onto a page already half in
 inline constexpr int InstantMs = 1;      ///< a gate that must flip with no motion (tab_today)
 
 enum class Easing { In, Out, InOut };
@@ -82,6 +84,8 @@ inline constexpr PageTiming Pages[] = {
     {"grow", GrowMs, Easing::Out},
     {"shrink", ShrinkMs, Easing::InOut},
 };
+
+static_assert(CardLeadMs * 2 + 1 == PageOpenMs, "the talk card starts halfway through the page fade");
 
 // ---- the family, as the runtime applies it (mod_types_page.h ApplyEasing)
 inline double EaseIn(double t) {
