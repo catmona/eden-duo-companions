@@ -771,14 +771,23 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     case 8: { // Gulliver on the beach: the communicator parts
         title(kTitles[8], "On your beach"); // visitors11 (b09): the beach said once, here
         const uint16_t part = by_label("JohnnyQuest1"); // ItemParam 2381, the communicator part
-        const int parts = part ? std::min(5, in_pockets(part)) : 0;
+        // save11b C9: the parts are read from the save. Player.EventFlag JohnnyPartsCount (EventFlagsPlayerParam
+        // uid 387) is the count found, Land.EventFlag JohnnyRequirePartsNum (EventFlagsLandParam uid 169) the count
+        // he asks for; either unread leaves its half out (no guessed 5), the pockets stay the fallback
+        const int need_r = xs.place[live::ExtraSnapshot::JohnnyNeed];
+        const int need = need_r > 0 && need_r <= 9 ? need_r : 0;
+        const int slots = need ? need : 5;
+        const int got_r = PlayerFlag(s, "JohnnyPartsCount");
+        const int found = got_r >= 0 ? std::min(got_r, slots) : -1;
+        const int parts = part ? std::min(slots, in_pockets(part)) : 0;
+        const int have = found >= 0 ? found : parts;
         // the whole flat face on a disc (the photo cut him at the right and bottom), as Tom Nook's desk
         look("", ui + "npcphoto?who=gul&face=1&s=256", "", "Visitor  \xC2\xB7  a seagull sailor", "Gulliver");
-        // the parts found are a gap (what he was given or stored is not read; the pockets show only a lower
-        // bound): no count in the band unless all 5 are in the pockets, and the discs unmarked
+        const std::string all = need ? "all " + std::to_string(need) : std::string{"all his"};
         band(1, part ? icon(part, 40) : "",
-             parts >= 5 ? "You have all 5 communicator parts: give them to him"
-                        : "Dig up his communicator parts for him");
+             (need && have >= need) || (!need && found < 0 && parts >= 5)
+                 ? "You have " + all + " communicator parts: give them to him"
+                 : "Dig up his communicator parts for him");
         // b09: the part's 20 Bells said nothing; where the parts are buried does
         facts({{"Where they are", "", part ? std::string{"in the cracks in the sand"} : ""}});
         pill("p1", "Before he leaves", "");
@@ -787,15 +796,21 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             const int now = s.h * 60 + s.mi, m = ((5 * 60 - now) % 1440 + 1440) % 1440;
             left = std::to_string(m / 60) + " h " + std::to_string(m % 60) + " min";
         }
-        // v5 visitors: the parts in your pockets (read, a lower bound of what you dug up) as "N of 5"
         // the parts are counted once, in section 2's note and its slots (b09: "0 of 5" in a tile and the slots)
         tiles({{"His thanks", "", "A souvenir", "in the mail the next day"},
                {"Time left", "", left, "he sails away at 5 AM"}});
-        pill("p2", part ? "Communicator parts" : "", part ? std::to_string(parts) + " of 5 in your pockets" : "");
+        // the discs: one per part he asks for when that is read; else one per part found (no guessed total); no
+        // disc to draw leaves section 2 out (no empty band). Nothing read from the save: the pockets' 5 as before
+        const std::string of = need ? " of " + std::to_string(need) : "";
+        const int discs = need ? need : found >= 0 ? found : 5; // neither read: the pockets as before (v5 visitors)
+        const bool sec2 = part && discs > 0;
+        pill("p2", sec2 ? "Communicator parts" : "",
+             !sec2        ? ""
+             : found >= 0 ? std::to_string(found) + of + " found"
+                          : std::to_string(parts) + of + " in your pockets");
         list(3, {}, "");
-        if (part)
-            for (int k = 0; k < 5; ++k)
-                slot_row.push_back({icon(part, 64), "", k < parts});
+        for (int k = 0; sec2 && k < discs; ++k)
+            slot_row.push_back({icon(part, 64), "", k < have});
         break;
     }
     default:

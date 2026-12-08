@@ -118,9 +118,11 @@ struct ExtraSnapshot {
     /// residents whose memory says this player got a recipe or material from them today
     /// (GotRecipeorMaterial, a day flag)
     int recipes = -1;
-    /// Land.EventFlag: the Roost is open, Kapp'n sails, Katrina has moved in, the tailor is built
-    enum Place { Roost, Pier, Katrina, Tailor, PlaceCount };
-    std::array<int, PlaceCount> place = {-1, -1, -1, -1};
+    /// Land.EventFlag: the Roost is open, Kapp'n sails, Katrina has moved in, the tailor is built,
+    /// Gulliver's parts asked for today (JohnnyRequirePartsNum), hotel rooms unlocked
+    /// (HotelUnlockNormalRoomNumber, 0..8)
+    enum Place { Roost, Pier, Katrina, Tailor, JohnnyNeed, HotelRooms, PlaceCount };
+    std::array<int, PlaceCount> place = {-1, -1, -1, -1, -1, -1};
 };
 
 class ExtraReader {
@@ -147,7 +149,7 @@ public:
     /// land CountMarket1AfterBuild, CountTailorBuild, EnableTailorBuild, HghPeddlerPurchaceToday
     int land_shop_gate[4] = {-1, -1, -1, -1};
     std::array<int, ExtraSnapshot::DailyCount> flag_daily = {-1, -1, -1, -1, -1, -1, -1};
-    std::array<int, ExtraSnapshot::PlaceCount> land_place = {-1, -1, -1, -1};
+    std::array<int, ExtraSnapshot::PlaceCount> land_place = {-1, -1, -1, -1, -1, -1};
 
 private:
     bool Resolve(const Guest& g);
