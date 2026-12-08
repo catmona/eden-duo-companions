@@ -291,18 +291,12 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             fact = "On the island till noon";
             band = 0; // the design's green band
             band_txt = price > 0 ? Num(price) + " a turnip today" : "Her price is not read";
-            if (price > 0) {
-                segs.push_back({1, "", false});
-                segs.push_back({0, Num(price * 10), false});
-                segs.push_back({0, "a bunch", true});
-                segs.push_back({2, "", false});
-            }
-            wallet_segs();
+            wallet_segs(); // the price is the band's; the fact line keeps the wallet alone (v5 visitors: said once)
             s1 = 1;
             if (price > 0)
                 t1.push_back({"Most you can buy", Num(n), "costs " + Num(n * price), 2, icon(kabu, 44)});
             t1.push_back({"Wallet after", price > 0 && wallet_ok ? Num(wallet - n * price) : "",
-                          wallet_ok ? "from " + Num(wallet) : "", 1, ""});
+                          price > 0 && wallet_ok ? "if you buy them all" : "", 1, ""});
         } else {
             fact = "Sundays, 5 AM till noon";
             band = 2;
@@ -404,13 +398,13 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             if (s.donated_ok) {
                 band = donated(lk->id) ? 0 : 1;
                 band_txt = band ? "Keep one for the museum - not donated yet" : "Donated to the museum";
-                band_icon = std::string{Key} + "ui/icon/pocket?s=34&c=" + (band ? "a5471eff" : "2f6b45ff");
+                band_face = std::string{Key} + "icon/npc/owl?s=36&trim=1"; // Blathers takes the donation
             }
             segs.push_back({0, std::string{who} + " pays", true});
             segs.push_back({1, "", false});
             segs.push_back({0, Num(lk->each * 3 / 2), false});
             segs.push_back({2, "", false});
-            segs.push_back({0, "Nook's pays", true});
+            segs.push_back({0, "Nook's Cranny", true});
             segs.push_back({1, "", false});
             segs.push_back({0, Num(lk->each), false});
         } else {
@@ -420,14 +414,14 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             // the design's two labels, their values absent until a catch is held
             segs.push_back({0, std::string{who} + " pays", true});
             segs.push_back({2, "", false});
-            segs.push_back({0, "Nook's pays", true});
+            segs.push_back({0, "Nook's Cranny", true});
         }
         s1 = id == 3 ? 3 : 4;
-        t1.push_back({std::string{who} + " pays", slots ? Num(tot) : "",
+        t1.push_back({std::string{"All your "} + what, slots ? Num(tot) : "",
                       "for " + std::to_string(nf) + (id == 3 ? " fish" : nf == 1 ? " bug" : " bugs"), 1, ""});
         t1.push_back({"Nook's would pay", slots ? Num(nk) : "", slots ? Num(tot - nk) + " less" : "", 1, ""});
         s2 = id == 3 ? 2 : 3;
-        note = "all of each, together";
+        note = "best first";
         std::stable_sort(grid.begin(), grid.end(),
                          [](const Slot& a, const Slot& b) { return a.each * a.count > b.each * b.count; });
         grid_on = !grid.empty();
@@ -438,15 +432,17 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     case 5: { // Jolly Redd
         fact = std::string{"On the beach today"} + kDot + "1 a day"; // the design's tail: one work a visit
         kind = std::string{"Art"} + kDot + "on Redd's boat";
-        nr = "The works on his boat are not read from the game";
-        // the design's price line keeps its "Price" label (the price is not read), as C.J.'s keeps "C.J. pays"
-        if (wallet_ok) {
-            segs.push_back({0, "Price", true});
-            segs.push_back({2, "", false});
-        }
-        wallet_segs();
+        // v5 visitors: no not-read hero; his face and his boat's name lead, the art price is the game's fixed 4,980
+        look_icon = std::string{Key} + "icon/npc/fox?s=190&trim=1";
+        name = "Jolly Redd's Treasure Trawler";
+        constexpr int64_t kArt = 4980;
+        segs.push_back({0, "A work of art", true});
+        segs.push_back({1, "", false});
+        segs.push_back({0, Num(kArt), false});
         s1 = 5;
-        t1.push_back(wallet_tile);
+        if (wallet_ok)
+            t1.push_back({wallet >= kArt ? "Wallet after" : "Short by", Num(wallet >= kArt ? wallet - kArt : kArt - wallet),
+                          "from " + Num(wallet) + " in your wallet", 1, ""});
         if (s.donated_ok) {
             int done = 0;
             for (const auto& w : coll::Artworks)
@@ -456,8 +452,10 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                           ""});
         }
         s2 = 4;
-        note = "real or fake: not read";
-        msg = "The works on his boat are not read yet";
+        note = "";
+        // the boat's stock not read: the true rules of the visit in the bottom card, never a not-read line
+        u.push_back({"On his boat", "4 works", "and 2 pieces of furniture", 0, ""});
+        u.push_back({"If it is fake", "Blathers refuses it", "a real one goes to the museum", 0, ""});
         if (s.stock_ok) { // Land.Shop 0x490C38: four works, then two pieces of furniture; a forgery has its own id
             stock_grid(s.stock_redd.data(), s.stock_redd.size());
             int real = 0, fake = 0;
@@ -473,6 +471,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                 }
             if (real + fake > 0)
                 note = std::to_string(real) + " real, " + std::to_string(fake) + " fake";
+            if (!grid.empty())
+                u.clear();
         }
         break;
     }
@@ -483,18 +483,20 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         fact = std::string{"On the plaza today"} + kDot + hours(shop);
         kind = id == 6 ? "Plants" : id == 7 ? "Shoes and bags" : "Rug";
         kind += std::string{kDot} + kTitles[id] + (id == 8 ? "'s carpet" : "'s stall");
-        nr = "The stall's stock is not read from the game";
-        if (id == 8) { // the design's price line keeps its "Price" label (her price is not read), as Redd's does
-            segs.push_back({0, "Price", true});
-            segs.push_back({2, "", false});
-        }
-        wallet_segs();
+        // v5 visitors: the visitor's face and stall lead the hero (no not-read look); the wallet is a tile, said once
+        look_icon = std::string{Key} + "icon/npc/" + (id == 6 ? "slo" : id == 7 ? "skk" : "cml") + "?s=190&trim=1";
+        name = kTitles[id];
         s1 = 5;
-        t1.push_back(wallet_tile);
-        if (id == 6) // the design's second tile: what the plant grows into is not read, its value stays absent
-            t1.push_back({"Grows into", "", "", 0, ""});
-        if (id == 7) // the design's second tile: who likes the item is not read, its value stays absent
-            t1.push_back({"Residents who like it", "", "", 0, ""});
+        const char* back = "one visit a week at most";
+        if (id == 8) { // her band fills the hero: the wallet is a tile beside her tickets
+            if (wallet_ok)
+                t1.push_back({"In your wallet", Num(wallet), "to spend at her carpet", 1, ""});
+        } else { // Leif and Kicks: the wallet leads the hero's fact line; what he sells and his return are the tiles
+            wallet_segs();
+            t1.push_back({"He sells", id == 6 ? "Shrubs and seeds" : "Shoes and bags",
+                          id == 6 ? "flower seeds and shrub starts" : "socks and hats too", 0, ""});
+            t1.push_back({"He comes back", "Next week or later", back, 0, ""});
+        }
         if (id == 8) {
             const uint16_t tk = find_label("RollanTicket");
             // the design's yellow band: Saharah takes Bells or her ticket (the game's ticket icon, her face)
@@ -511,9 +513,20 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             }
         }
         s2 = id - 1; // 5 Leif, 6 Kicks, 7 Saharah
-        msg = std::string{"What "} + kTitles[id] + " sells today is not read yet";
+        if (id == 6) {
+            u.push_back({"He buys weeds", "at twice", "Nook's Cranny's price", 0, ""});
+            u.push_back({"Each visit", "New stock", "other shrubs and seeds", 0, ""});
+        } else if (id == 7) {
+            u.push_back({"He takes", "Bells only", "no tickets, no Nook Miles", 0, ""});
+            u.push_back({"Each visit", "New stock", "other shoes, bags and socks", 0, ""});
+        } else {
+            u.push_back({"Mystery set", "Wall and floor", "she picks the design", 0, ""});
+            u.push_back({"She comes back", "Next week or later", back, 0, ""});
+        }
         if (id == 6 && s.stock_ok) // Leif's stall: Land.Shop 0x490B38 (Kicks' and Saharah's stock is not found)
             stock_grid(s.stock_leif.data(), s.stock_leif.size());
+        if (grid_on)
+            u.clear();
         break;
     }
     case 9: { // Label
@@ -525,8 +538,6 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         if (tk) {
             look_icon = icon(tk, 190);
             name = name_of(tk, 0);
-            segs.push_back({0, "You have " + std::to_string(p + c) + ":", true});
-            segs.push_back({0, std::to_string(p) + " in your pockets, " + std::to_string(c) + " in storage", false});
         } else {
             nr = "Label's ticket is not read from the game";
         }
@@ -534,13 +545,14 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         band_txt = "Trade it at the Able Sisters";
         band_face = std::string{Key} + "icon/npc/hgc";
         s1 = 6;
-        // the design's three tiles; her theme and the outfit are not read (their values stay empty)
-        t1.push_back({"She asks for", "", "a fit earns 1 or 2 tickets", 0, ""});
-        t1.push_back({"Your outfit fits", "", "", 0, ""});
-        // what one ticket buys is not in the tables read (the ticket's own catalog price is not it): absent
-        t1.push_back({"A ticket buys", "", "for one item", 1, ""});
+        // v5 visitors: her theme and the outfit are not read; the tickets you hold (read) and her rules fill the cards
+        if (tk)
+            t1.push_back({"Your tickets", std::to_string(p + c),
+                          std::to_string(p) + " in your pockets, " + std::to_string(c) + " in storage", 2, icon(tk, 44)});
+        t1.push_back({"Match her theme", "1 or 2 tickets", "a closer fit earns more", 0, ""});
         s2 = 8;
-        msg = "Her theme and what you wear are not read yet";
+        u.push_back({"Her theme", "1 of 8 styles", "comfy, formal, sporty and more", 0, ""});
+        u.push_back({"A ticket buys", "1 Label item", "at the Able Sisters", 0, ""});
         break;
     }
     case 10: { // Mabel: the game's rules for her shop and for the Cranny's upgrade, never your progress

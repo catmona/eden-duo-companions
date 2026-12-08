@@ -142,7 +142,7 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
     o.T("txt.ev3.sub", DLong(xe) + "  \xC2\xB7  " + InDays(xe - today, true));
     o.T("txt.ev3.l1", today < r2s ? "Festive recipes from " + DLong(r2s) + ", " + InDays(r2s - today, false)
                                   : "Festive recipes now, until " + DLong(r2e - 1));
-    o.T("txt.ev3.l2", "Ornaments drop from shaken trees until " + DLong(r2e));
+    o.T("txt.ev3.l2", "Shake trees in those days for ornaments");
     // the festive set: RecipeCraftParam rows whose CraftUnlock (raw column 0x34a742ad) is
     // SeasonChristmasOrnament, matched to the catalog's recipes by UniqueID
     const Bcsv* rt = cat->Table("RecipeCraftParam");

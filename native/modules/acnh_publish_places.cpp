@@ -190,11 +190,11 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         std::stable_sort(rows.begin(), rows.end(), [](const Sorted& x, const Sorted& y) { return x.order < y.order; });
         for (auto& r : rows)
             a.push_back(std::move(r.r));
-        // Redd's stall stock at Harv's is not read: the card says so (gap)
+        // Redd's stock at Harv's is not read: the card gives his fixed art price (v5 visitors)
         tb = "Redd's art";
         {
             const std::string fox = NpcLabel("Redd");
-            b = {{fox.empty() ? std::string{} : Face(fox, 44), "Art for sale", "stock not read yet", "", "", 0,
+            b = {{fox.empty() ? std::string{} : Face(fox, 44), "Art for sale", "4,980 Bells a work", "", "", 0,
                   0, 1}};
         }
         break;

@@ -630,21 +630,22 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
              parts >= 5 ? "You have all 5 communicator parts: give them to him"
                         : "Dig up his communicator parts for him");
         const int64_t sell = part ? sell_of(part) : 0;
-        facts({{"Nook's buys a part", bell34, sell > 0 ? Num(sell) : ""}});
+        facts({{"Nook's Cranny buys a part", bell34, sell > 0 ? Num(sell) : ""}});
         pill("p1", "Before he leaves", "");
         std::string left;
         if (s.clock_ok) {
             const int now = s.h * 60 + s.mi, m = ((5 * 60 - now) % 1440 + 1440) % 1440;
             left = std::to_string(m / 60) + " h " + std::to_string(m % 60) + " min";
         }
-        // "Parts found": what he was given or stored is not read, so the value stays absent (gap rule)
-        tiles({{"Parts found", part ? icon(part, 44) : "", "", "dug up on your beach"},
+        // v5 visitors: the parts in your pockets (read, a lower bound of what you dug up) as "N of 5"
+        tiles({{"In your pockets", part ? icon(part, 44) : "", part ? std::to_string(parts) + " of 5" : "",
+                parts >= 5 ? "all of them: talk to him" : "dig the rest up on your beach"},
                {"Time left", "", left, "he sails away at 5 AM"}});
         pill("p2", part ? "Communicator parts" : "", "");
         list(3, {}, "");
         if (part)
             for (int k = 0; k < 5; ++k)
-                slot_row.push_back({icon(part, 64), parts >= 5 ? "found" : "", true});
+                slot_row.push_back({icon(part, 64), k < parts ? "found" : "", k < parts});
         break;
     }
     default:
