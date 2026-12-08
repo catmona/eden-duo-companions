@@ -760,7 +760,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     t.T("tk.face", tk_mode == 1 ? std::string{pub::Key} + "icon/npc/" + who + "?s=58" : std::string{});
     // visits14b (r5 talk: the head drawn twice, on the poster and beside the kicker): the kicker's disc carries what
     // the card is about instead, the resident badge (leaf) for a resident, the map pin for a visitor
-    t.T("tk.kg", tk_mode == 1 ? pre + "tglyph?k=1&d=68&i=" + std::to_string(resident || tk_house ? 12 : 4) : std::string{});
+    t.T("tk.kg.icon", tk_mode == 1 ? pre + "tglyph?k=1&d=68&i=" + std::to_string(resident || tk_house ? 12 : 4) : std::string{});
     t.T("tk.poster", tk_mode == 1 ? pre + "tposter?k=1&w=482&h=536&who=" + who : std::string{});
     const int plate = std::clamp((widths.Measure(name) * 7 + 9) / 10 + 120, 320, 490);
     t.T("tk.rib", tk_mode == 1 ? pre + "tribbon?k=1&w=" + std::to_string(plate) : std::string{});
