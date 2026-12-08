@@ -88,6 +88,12 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         o_shop.T("shop.hours", "");
     }
     o_shop.T("shop.wallet", s.wallet >= 0 ? Num(s.wallet) : "");
+    // shops13b (r4: the wallet note ended at 1131, the header's other notes at 1198): the "In your wallet" group moves
+    // right so the wallet's last digit ends at 1198 (the number starts at 1041, 26 px)
+    {
+        const int64_t ww = s.wallet >= 0 ? DrawnW(widths, Num(s.wallet), 26) : 0;
+        o_shop.I("shop.hdx", ww > 0 ? std::max<int64_t>(0, 1198 - 1041 - ww) : 0);
+    }
 
     // what one of an item fetches at the counter, 0 = not fish, bug or fruit
     // shops10: ItemParam.ItemKind is the CRC32 of the bare word ("Fruit", acnh_publish_moments2); "Kind_Fruit" matched
@@ -140,6 +146,10 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     const bool pockets = slots > 0;
     o_shop.T("shop.sell", pockets ? Num(sell) : "");
     o_shop.T("shop.after", pockets && s.wallet >= 0 ? "Wallet after " + Num(s.wallet + sell) : "");
+    // shops13b (r4: the counter tile's right half was empty): the wallet after the sale is a tile of its own
+    o_shop.T("shop.after.n", pockets && s.wallet >= 0 ? Num(s.wallet + sell) : "");
+    o_shop.T("shop.after.s", pockets && s.wallet >= 0 ? std::string{"if you sell it all now"} : std::string{});
+    o_shop.T("shop.sell.s", pockets ? std::string{"paid at once"} : std::string{});
     o_shop.T("shop.drop", pockets ? Num(sell * 4 / 5) : "");
 
     // turnips: this half-day's price, Monday to Saturday
@@ -219,13 +229,14 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         for (int k = 0; k < have; ++k)
             row2 = row2 || DrawnW(widths, ItemTitle(s, on[static_cast<size_t>(k)]->id, on[static_cast<size_t>(k)]->free,
                                                     false), 26) > NameFits(270);
-        o_shop.I("shop.s.yr", row2 ? -10 : 0);
+        // shops13b (r4: a two-line name touched the picture's ring): the pictures move up 16, a two-line name sits at -4
+        o_shop.I("shop.s.yr", row2 ? -16 : 0);
         o_shop.I("shop.s.yp", row2 ? 20 : 0);
         for (int k = 0; k < kShelfN; ++k) {
             const std::string p = "shop.s." + std::to_string(k) + ".";
             const live::Item* it = k < have ? on[static_cast<size_t>(k)] : nullptr;
             const bool two = it && DrawnW(widths, ItemTitle(s, it->id, it->free, false), 26) > NameFits(270);
-            o_shop.I(p + "yn", !row2 ? 0 : two ? -10 : 5);
+            o_shop.I(p + "yn", !row2 ? 0 : two ? -4 : 8);
             const auto* ci = it ? cat->FindItem(it->id) : nullptr;
             const int64_t pr = ci && ci->price > 0 ? ci->price : 0;
             const std::string tx = pr ? Num(pr) : std::string{};
