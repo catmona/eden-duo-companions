@@ -385,10 +385,14 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                     // bar + 4; the tab, when shown, still takes 30)
                     if (small_step && widths.Measure(rest) * 0.3 > room2) {
                         constexpr double kShift = 12.0;
+                        // ans3r3: on a wide row the x2 tab hangs kTabShift px right of its plain place (28: it overhangs
+                        // the card's edge by 10 px, like the game's corner tab), so it keeps only 14 px of line 2's room
+                        // (42 - kTabShift) and the count sits 50 - kTabShift left of the edge
+                        constexpr double kTabShift = 28.0;
                         const bool tab = bonus || five;
                         const double cw = widths.Measure(o_today_cnt) * 0.3;
-                        const double room2s = 316.0 + kShift - (cw > 48.0 ? cw : 48.0) - 4.0 - (tab ? 38.0 : 0.0);
-                        const double room2h = 316.0 + kShift - (tab ? 30.0 : 4.0);
+                        const double room2s = 316.0 + kShift - (cw > 48.0 ? cw : 48.0) - 4.0 - (tab ? 50.0 - kTabShift : 0.0);
+                        const double room2h = 316.0 + kShift - (tab ? 42.0 - kTabShift : 4.0);
                         std::string w1, w2;
                         bool fits = false, hid = false;
                         for (const bool h : {false, true}) {
@@ -420,7 +424,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                 o_today.I(p + "x2n", ((bonus || five) && !wide) ? 1 : 0);
                 o_today.I(p + "x2w", ((bonus || five) && wide) ? 1 : 0);
                 o_today.I(p + "cnth", cnt_hidden ? 1 : 0);
-                o_today.I(p + "cntx", (bonus || five) ? (wide ? 38 : 50) : 0); // the count sits this far left of the card edge
+                o_today.I(p + "cntx", (bonus || five) ? (wide ? 22 : 50) : 0); // the count sits this far left of the card edge (wide: tab hung 28 right, 50 - 28)
                 // checklist judge fix 3: the count pill sizes from its text (text_scale 4 = 0.4 x
                 // the scale-10 width) with 16 px each side, never under the T9d 110 nor past the
                 // 220 card's 10 px rims ("5000/5000")
