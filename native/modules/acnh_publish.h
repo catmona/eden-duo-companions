@@ -379,6 +379,7 @@ private:
     struct ChkAuto {
         bool on = false;
         int64_t ms = 0;
+        uint64_t off_at = 0; ///< home13b: when it was last seen open (live::NowMs); a flip pops only after 3 s open
     };
     std::unordered_map<std::string, ChkAuto> chk_auto;
     int64_t chk_auto_day = 0;
