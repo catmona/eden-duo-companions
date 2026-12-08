@@ -335,32 +335,11 @@ live::Need Publisher::WhatToRead() const {
     // are bound to a scene (the screen claims them only there) or cost a field walk.
     n.pockets = n.money = n.recipes = n.chest = n.today = n.kabu = n.profile = true;
     n.residents = n.museum = n.wish = true;
-    n.museum = page == 5 || (page == 2 && coll_open); // the museum chip, the art guide
-    // what a talk card draws from, on every page while one is up or its speaker is in reach
-    if (!card_who.empty())
-        n.pockets = n.museum = n.wish = n.today = n.residents = true;
-    if (abd_in) // the ABD moment: savings, wallet, Miles
-        n.money = true;
-    if (shop_in) // the Nook's Cranny moment: pockets, wallet, turnip prices, the native fruit
-        n.pockets = n.money = n.kabu = n.profile = true;
-    if (m2_scr > 0) // a home2set moment: pockets and money; storage for the chest and Tom Nook's desk
-        n.pockets = n.money = true;
-    if (m2_scr == 1 || m2_scr == 6)
-        n.chest = true;
-    if (s2_in || nookstop_in) // the shops 2 moments: pockets, wallet, Daisy Mae's price, donations, tickets in storage
-        n.pockets = n.money = n.kabu = n.today = n.museum = n.chest = true;
-    if (pg2_scr > 0) // a progress2 screen: pockets, money, the museum, storage, flags, the island's structures
-        n.pockets = n.money = n.museum = n.chest = n.phone = n.island = n.residents = true;
-    if (ward_bag) // the Wardrobe: the cursor's piece, storage, the residents' styles
-        n.pockets = n.chest = n.residents = true;
-    if (tailor_in) // Able Sisters: the wallet, the residents' styles
-        n.money = n.residents = n.villagers = true;
-    if (ev3_live) // talk3 event page: the festive DIYs learned, pockets and storage
-        n.pockets = n.chest = n.recipes = true;
-    if (nd_on) // talk3 new-day card: Daisy Mae, the forecast, the visitor
-        n.today = n.kabu = n.residents = true;
-    if (pmo_bag) // the Pockets moment: the museum band
-        n.museum = true;
+    // (every flag the moments below used to turn on is already on; only the per-scene reads stay conditional)
+    if (pg2_scr > 0) // a progress2 screen: the flags, the island's structures
+        n.phone = n.island = true;
+    if (tailor_in) // Able Sisters: the field villagers
+        n.villagers = true;
     return n;
 }
 

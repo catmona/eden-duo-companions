@@ -624,21 +624,11 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         static const std::pair<uint32_t, const char*> kTools[] = {
             {Crc32("Axe"), "Axe"},         {Crc32("Shovel"), "Shovel"}, {Crc32("Net"), "Net"},
             {Crc32("FishingRod"), "Fishing rod"}, {Crc32("Ladder"), "Ladder"}, {Crc32("Slingshot"), "Slingshot"}};
-        static const uint32_t kAxeStone = Crc32("AxeStone");
         std::vector<Row> rs;
         int with = 0;
         for (const auto& [kind, word] : kTools) {
-            uint16_t got = 0, any = 0;
-            for (int i = 0; i < slots && !got; ++i)
-                if (const live::Item& it = s.pockets[i]; !it.Empty())
-                    if (const auto* ci = cat->FindItem(it.id); ci && (ci->kind == kind || (kind == kTools[0].first && ci->kind == kAxeStone)))
-                        got = it.id;
-            if (!got)
-                for (const auto& it : cat->Items())
-                    if (it.kind == kind) {
-                        any = it.id;
-                        break;
-                    }
+            const ToolPick tp = PickTool(*cat, s, slots, kind, kind == kTools[0].first);
+            const uint16_t got = tp.got, any = tp.any;
             with += got ? 1 : 0;
             if (got || any)
                 rs.push_back({art(got ? got : any, 52), word, "", "", got ? "" : "left at home"});
@@ -725,8 +715,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         }
         // visitors11 (b09): the songs keep their catalog order (they turned with the day, unexplained); the hero
         // features the focused one (the grid's first), the pill says how many of them the grid shows
-        const size_t off = 0;
-        const Catalog::Item* rec = ask.empty() ? nullptr : ask[off];
+        const Catalog::Item* rec = ask.empty() ? nullptr : ask[0];
         look(rec ? art(rec->id, 190) : "", "", "",
              own_ok ? "Song  \xC2\xB7  not in your music yet" : "Song  \xC2\xB7  a K.K. record",
              rec ? name_of(rec->id) : own_ok && songs > 0 ? "You have every K.K. song" : "K.K.'s songs are not read");
@@ -773,7 +762,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
              ask.size() > 6 ? "6 of " + Num(static_cast<int64_t>(ask.size())) : "");
         std::vector<Row> rs;
         for (size_t k = 0; k < ask.size() && k < 6; ++k) {
-            const auto* it = ask[(off + k) % ask.size()];
+            const auto* it = ask[k];
             rs.push_back({art(it->id, 52), "", "", "", "", name_of(it->id)});
         }
         list(3, rs, "", 0);

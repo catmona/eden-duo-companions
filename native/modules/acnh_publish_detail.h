@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <string_view>
 
+#include "acnh_bcsv.h"
 #include "acnh_catalog.h"
 #include "acnh_live.h"
 #include "core/mods/modules/dsmod_module_sdk.h"
@@ -50,6 +51,27 @@ inline int StackCount(Catalog& cat, const live::Item& it) {
         return 0;
     const auto* d = cat.FindItem(it.id);
     return d && d->stack_max > 1 ? static_cast<int>(it.free & 0xFFFF) + 1 : 1;
+}
+
+/// fixrev11: the trip checklist's tool pick, shared by the Orville moment and the islet card: the item in the pockets
+/// of this ItemKind (the axe also takes a stone axe) as `got`, else the first catalog item of the kind as `any`.
+struct ToolPick {
+    uint16_t got = 0, any = 0;
+};
+inline ToolPick PickTool(Catalog& cat, const live::LiveSnapshot& s, int slots, uint32_t kind, bool axe) {
+    static const uint32_t kAxeStone = Crc32("AxeStone");
+    ToolPick r;
+    for (int i = 0; i < slots && !r.got; ++i)
+        if (const live::Item& it = s.pockets[static_cast<size_t>(i)]; !it.Empty())
+            if (const auto* ci = cat.FindItem(it.id); ci && (ci->kind == kind || (axe && ci->kind == kAxeStone)))
+                r.got = it.id;
+    if (!r.got)
+        for (const auto& it : cat.Items())
+            if (it.kind == kind) {
+                r.any = it.id;
+                break;
+            }
+    return r;
 }
 
 inline int64_t DaysFromCivil(int y, int m, int d) { // days since 1970-01-01 (proleptic Gregorian)

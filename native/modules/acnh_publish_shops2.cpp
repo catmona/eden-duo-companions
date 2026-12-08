@@ -673,9 +673,13 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         } else { // Leif and Kicks: the wallet leads the hero's fact line; what he sells and his return are the tiles
             wallet_segs();
             int64_t all = 0, lo = 0, hi = 0;
+            bool lo_set = false;
             for (const auto& g : grid) {
                 all += g.each;
-                lo = lo && lo < g.each ? lo : g.each;
+                if (g.each <= 0)
+                    continue; // an unpriced item is no low and no high
+                lo = lo_set ? std::min(lo, g.each) : g.each;
+                lo_set = true;
                 hi = std::max(hi, g.each);
             }
             if (grid_on && all > 0) {
