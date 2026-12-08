@@ -1007,8 +1007,10 @@ void Publisher::LogState(const EdenDsmodHostApi& host, const live::LiveSnapshot&
         host.log(host.userdata, EDEN_DSMOD_LOG_INFO, line.c_str());
 }
 
-void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& s,
+void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& s_read,
                         int64_t sample_us) {
+    // pop12 (A85, judge r3 sold): under the debug sale's sheet every page reads the island after that sale
+    const live::LiveSnapshot& s = SoldView(s_read);
     LogState(host, s);
     if (press_ms && !press_run.empty() && live::NowMs() - press_ms >= acnh::press::DownMs) {
         // motion12a: the page change a tap queued runs after its dip, before this publish reads the page
@@ -1173,6 +1175,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     seen.See(s.save_ok && s.personal_ok);
     status.I("boot.kwait", !seen.loaded); // the first-boot page waits for the kept number
     status.I("boot.ever", seen.Ever() ? 1 : 0);
+    status.I("sold.kv", sold_best.Ever()); // the best sale to keep (patch_v5pop12 sold.save)
     TurnipBook(s, status);
     // checklist pops: a 60 Hz ms clock (mod 1e8, about 27.7 h) and the tick stamp a manual tick stores
     {
@@ -1466,7 +1469,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     BuildShopMoment(s); // every tick: it opens on its own inside the shop
     Emit(host, o_shop);
     UpdateClaims(s); // which pages want the screen now: the pickers below ask acnh_page_priority.h
-    BuildSold(s); // the sale sheet over the shop page
+    BuildSold(s_read); // the sale sheet over the shop page (it sells the pockets read on paper itself)
     Emit(host, o_sold);
     BuildTailor(s); // Able Sisters
     Emit(host, o_tailor);
@@ -1623,10 +1626,15 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
 }
 
 /// One kept flag came in. Slots: 1 the day's island counts, 2 to 17 the calendar, 18-353 the notebook, 354 the ribbon,
-/// 355-362 the turnip book, 363 "a save was ever read" (the same numbers as in keptflags.py and the patches).
+/// 355-362 the turnip book, 363 "a save was ever read", 364 the best sale (the same numbers as in keptflags.py and the
+/// patches).
 int Publisher::KeptIn(int slot, int64_t v) {
-    if (slot == seen::Slot) // the last one: a save was ever read
-        return seen.Load(v);
+    if (slot == sold_best::Slot) // the last one: the best sale ever (pop12)
+        return sold_best.Load(v);
+    if (slot == seen::Slot) { // a save was ever read, then the best sale
+        seen.Load(v);
+        return sold_best::Slot;
+    }
     if (slot == 1) {
         if (!fw_loaded)
             fw.Load(v);

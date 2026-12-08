@@ -8,7 +8,7 @@
 
 namespace acnh::seen {
 
-constexpr int Slot = 363; ///< kept-flag slot (the last one; the turnip book's 355-362 come before it)
+constexpr int Slot = 363; ///< kept-flag slot (the turnip book's 355-362 before it, the best sale's 364 after it)
 
 struct Seen {
     bool loaded = false; ///< the companion handed over what it kept

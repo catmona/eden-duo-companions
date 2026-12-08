@@ -35,6 +35,7 @@
 #include "acnh_motion.h"
 #include "acnh_kept.h"
 #include "acnh_seen.h"
+#include "acnh_sold_best.h"
 #include "acnh_ribbon.h"
 #include "acnh_turnip_book.h"
 #include "acnh_turnip_page.h"
@@ -559,6 +560,10 @@ private:
     int64_t sold_forced_last = 0; ///< the debug sale last opened (per publisher, so a new one opens its sheet again)
     uint64_t sold_at = 0, sold_drop_at = 0;
     void BuildSold(const live::LiveSnapshot& s);
+    /// pop12: the island as it is after the debug sale (the sold kinds gone from the pockets, the wallet raised) for
+    /// every builder but BuildSold; `s` itself when no debug sale is up
+    const live::LiveSnapshot& SoldView(const live::LiveSnapshot& s);
+    live::LiveSnapshot sold_view;
     Out o_tailor;
     bool tailor_in = false, tailor_dismissed = false;
     void BuildTailor(const live::LiveSnapshot& s);
@@ -599,6 +604,8 @@ private:
     bool fw_loaded = false; ///< the companion handed over the number it kept
     KeptFlags kept;         ///< the way the kept numbers come in
     seen::Seen seen;        ///< "a save was ever read", kept in slot seen::Slot (acnh_seen.h)
+    sold_best::Best sold_best; ///< the best sale ever, kept in slot sold_best::Slot (acnh_sold_best.h)
+    int64_t sold_before = -1;  ///< the best sale before the one on the sheet, -1 = not known
     note::Notebook note;    ///< the notebook (N1: text and keeping; the page reads and calls it)
     // its page (acnh_publish_notebook.cpp, acnh_note_page.h)
     acnh::note::Page note_page;

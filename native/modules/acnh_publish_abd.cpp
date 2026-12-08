@@ -9,7 +9,10 @@
 //   abd.wallet, abd.wallet.on  the pockets wallet
 //   abd.next, abd.days         "on Jan. 1", "in 25 days" (interest is paid on the 1st; the rate is not shown)
 //   abd.when                   "on Jan. 1, in 25 days" (the two above as the Interest row's one line)
-//   abd.int.on, abd.put.on     always 0: no read gives the interest amount or this month's deposits (gaps)
+//   abd.int, abd.int.on        "about 42 Bells": the next payment, 0.05% of the savings as read now (the game's own
+//                              rule for the balance it counts is not read, hence "about"); "" with abd.next
+//   abd.cap                    "Next payment in 25 days, on your savings" (the Interest card's caption)
+//   abd.put.on                 always 0: no read gives this month's deposits (gap)
 //   abd.miles, abd.worth       "12,450 Miles", "worth 72,000 Bells as Bell vouchers" (500 Miles a voucher)
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
@@ -107,12 +110,18 @@ void Publisher::BuildAbd(const live::LiveSnapshot& s) {
                                   : (days == 1 ? std::string{"tomorrow"} : "in " + std::to_string(days) + " days");
         o_abd.T("abd.days", in);
         o_abd.T("abd.when", (de ? std::string{"am 1. "} + dm[nm] : std::string{"on "} + en[nm] + " 1") + ", " + in);
+        o_abd.T("abd.cap", de ? "N\xC3\xA4" "chste Zahlung " + in + ", auf dein Erspartes"
+                              : "Next payment " + in + ", on your savings");
     } else {
         o_abd.T("abd.next", "");
         o_abd.T("abd.days", "");
         o_abd.T("abd.when", "");
+        o_abd.T("abd.cap", "");
     }
-    o_abd.I("abd.int.on", 0);
+    const bool intr = save && next;
+    o_abd.I("abd.int.on", intr ? 1 : 0);
+    o_abd.T("abd.int", intr ? (de ? "etwa " + Num(s.bank / 2000) + " Sternis" : "about " + Num(s.bank / 2000) + " Bells")
+                            : "");
     o_abd.I("abd.put.on", 0);
     o_abd.I("abd.miles.on", mil ? 1 : 0);
     o_abd.T("abd.miles", mil ? Num(s.miles) + (de ? " Meilen" : " Miles") : "");

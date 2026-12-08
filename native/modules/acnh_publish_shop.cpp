@@ -257,8 +257,10 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         o_shop.T("shop.rule.1", "Nook's Cranny is upgraded: two floors,");
         o_shop.T("shop.rule.2", "the most a shop on this island grows to.");
     } else if (stage == 2 && xs.market_construction2 > 0) {
-        o_shop.T("shop.rule.1", "Nook's Cranny is being upgraded:");
-        o_shop.T("shop.rule.2", "it opens again with two floors tomorrow.");
+        // pop12 (judge r3 sold-record: "being upgraded" beside "Open until 10 PM"): this page shows only inside, so the
+        // shop is open today; the game shuts it tomorrow for the work and it opens with two floors the day after
+        o_shop.T("shop.rule.1", "Nook's Cranny closes tomorrow for its upgrade:");
+        o_shop.T("shop.rule.2", "it opens again with two floors the day after.");
     } else {
         o_shop.T("shop.rule.1", "To upgrade Nook's Cranny: open 30 days,");
         o_shop.T("shop.rule.2", "about 200,000 Bells traded, Mabel visited once.");
