@@ -787,7 +787,9 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                                      : std::to_string(p) + " in your pockets, " + std::to_string(c) + " in storage",
                           2, icon(tk, 44)});
         // SP_hgc 003 and 023-025: she names a fashion theme; the outfit needs at least a top and a bottom
-        t1.push_back({"To earn tickets", "Top and bottom", "dressed to the theme she names", 0, ""});
+        // shops13b (FIX13-LEFT: her theme is not read): the tile names her theme in the not-read look, and its sub
+        // keeps the rule (a top and a bottom), so the page does not read as if it knew today's theme
+        t1.push_back({"Her theme today", "", "wear a top and bottom to it", 0, ""});
         s2 = 8;
         // SP_hgc 041 (not at Timmy and Tommy's) and 73 (what she brings is on show at the tailor shop the next day)
         u.push_back({"Not taken at", "Nook's Cranny", "Timmy and Tommy refuse it", 0, ""});
@@ -809,10 +811,11 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         wallet_segs();
         s1 = 7;
         if (xs.hgh_bought < 0 || xs.tailor_count < 0 || xs.tailor_ready < 0) { // flags not read: the known rules
-            // places12: the rules read as goals, since no count stands beside them when the flags are not read
-            t1.push_back({"Buy from her", "5 items", "the goal, over her visits", 0, ""});
-            t1.push_back({"Spend in all", "5,000", "the goal, on her wares", 1, ""});
-            t1.push_back({"She decides on", "3rd visit", "if she opens a shop", 0, ""});
+            // shops13b (FIX13-LEFT: goals shown when her flags are not read): the same three tiles as a read, each in
+            // the not-read look (a labelled tile with no value), since a failed read shows nothing of its own
+            t1.push_back({"On this visit", "", "bought from her", 0, ""});
+            t1.push_back({"Toward her shop", "", "the game's own count", 0, ""});
+            t1.push_back({"Her shop", "", "if she opens one", 0, ""});
         } else {
             t1.push_back({"On this visit", xs.hgh_bought ? "Bought" : "Nothing yet",
                           xs.hgh_bought ? "from her stall" : "buy from her stall", 0, ""});
@@ -944,6 +947,18 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     tiles("s2.u.", u, 2);
     o_s2.I("s2.g.on", grid_on ? 1 : 0);
     const int ng = grid_on ? std::min<int>(big ? kGridN : 6, static_cast<int>(grid.size())) : 0;
+    // shops13b (r4: Redd's boat row 2 had three layouts): a row whose name takes two lines puts every name in it
+    // on the two-line top and every price on the two-line price line, and a count that goes after one price there
+    // goes after every price in the row, so the three cells of a row line up
+    std::vector<int> row_two(kGridN / 3 + 1, 0), row_low(kGridN / 3 + 1, 0);
+    for (int i = 0; i < ng; ++i) {
+        const Slot& g = grid[static_cast<size_t>(i)];
+        const std::string nm = name_of(g.id, g.free), ct = !g.tag.empty() ? g.tag : "x" + std::to_string(g.count);
+        const int nmw = DrawnW(widths, nm, 26), cw = DrawnW(widths, ct, 26);
+        const bool cnt = (g.count > 1 || !g.tag.empty()) && nmw > 0, two = nmw > NameFits(GridNameW);
+        if (two) row_two[static_cast<size_t>(i / 3)] = 1;
+        if (cnt && (!g.tag.empty() || two || nmw + 10 + cw > NameFits(GridNameW))) row_low[static_cast<size_t>(i / 3)] = 1;
+    }
     for (int i = 0; i < kGridN; ++i) {
         const std::string p = "s2.g." + std::to_string(i) + ".";
         if (i >= ng) {
@@ -971,10 +986,11 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         const std::string tx = Num(g.each * g.count), ct = !g.tag.empty() ? g.tag : "x" + std::to_string(g.count);
         const int nmw = DrawnW(widths, nm, 26), cw = DrawnW(widths, ct, 26), tw = DrawnW(widths, tx, 34);
         const bool cnt = (g.count > 1 || !g.tag.empty()) && nmw > 0, two = nmw > NameFits(GridNameW),
-                   low = cnt && (!g.tag.empty() || two || nmw + 10 + cw > NameFits(GridNameW));
+                   low = cnt && (row_low[static_cast<size_t>(i / 3)] || !g.tag.empty() || two || nmw + 10 + cw > NameFits(GridNameW));
         o_s2.I(p + "cx", cnt && !low ? nmw + 10 : 0);
         o_s2.I(p + "cx2", low && tw > 0 ? tw + 10 : 0);
         o_s2.I(p + "l2", two ? 1 : 0);
+        const bool rtwo = row_two[static_cast<size_t>(i / 3)] != 0;
         // a widget takes one y_bind: the slot's offset (the section shift; in the tall card the rows 23 px further
         // apart, so four rows fill it), and the name line's and the price line's (two lines: -16 / +10)
         // three rows or fewer (a nameless item left out) spread over the card's four-row height, no band under them
@@ -986,8 +1002,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         const int y = (lift ? -320 : 0) +
                       (big ? span + (i / 3) * (rows <= 3 ? 83 : 23) : rows == 1 ? kOneRowDrop : 0);
         o_s2.I(p + "y", y);
-        o_s2.I(p + "yn", y - (two ? 16 : 0));
-        o_s2.I(p + "yp", y + (two ? 10 : 0));
+        o_s2.I(p + "yn", y - (rtwo ? 16 : 0));
+        o_s2.I(p + "yp", y + (rtwo ? 10 : 0));
         o_s2.T(p + "count", cnt ? ct : "");
         o_s2.T(p + "txt", tx);
     }
