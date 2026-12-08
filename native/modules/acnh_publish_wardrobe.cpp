@@ -259,6 +259,19 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         fx = tx + wmax + 40;
         ++nb;
     }
+    // unused slots: empty texts, placed right of the screen (an unwritten x is 0: its texts and
+    // their 8 ink variants drew as white stubs at the left edge, by the resident list)
+    for (int j = nb; j < MaxBig; ++j) {
+        const std::string p = "ward.w" + std::to_string(j) + ".";
+        o_ward.I(p + "fx", 2000);
+        o_ward.I(p + "tx", 2000);
+        o_ward.T(p + "face", "");
+        o_ward.T("txt." + p + "name", "");
+        for (int i = 0; i < 2; ++i) {
+            o_ward.T("txt." + p + "s" + std::to_string(i) + ".ok", "");
+            o_ward.T("txt." + p + "s" + std::to_string(i) + ".no", "");
+        }
+    }
     for (size_t j = static_cast<size_t>(nb); j < big.size(); ++j)
         small.insert(small.begin(), big[j]); // no room: drawn small (still listed)
     o_ward.I("ward.wn", nb);
@@ -279,6 +292,15 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         o_ward.T("txt." + p + "name", r->name);
         for (int j = 0; j < 2; ++j)
             o_ward.T("txt." + p + "s" + std::to_string(j), r->st[j] ? StyleWord[r->st[j]] : "");
+    }
+    for (int k = ns; k < MaxSmall; ++k) {
+        const std::string p = "ward.o" + std::to_string(k) + ".";
+        o_ward.I(p + "cx", 2000);
+        o_ward.I(p + "dx", 2000);
+        o_ward.T(p + "face", "");
+        o_ward.T("txt." + p + "name", "");
+        for (int j = 0; j < 2; ++j)
+            o_ward.T("txt." + p + "s" + std::to_string(j), "");
     }
 }
 
