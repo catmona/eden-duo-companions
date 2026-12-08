@@ -746,8 +746,16 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             u.push_back({"He buys weeds", "at twice", "Nook's Cranny's price", 0, ""});
             u.push_back({"Each visit", "New stock", "other shrubs and seeds", 0, ""});
         } else if (id == 7) {
-            u.push_back({"He takes", "Bells only", "no tickets, no Nook Miles", 0, ""});
-            u.push_back({"Each visit", "New stock", "other shoes, bags and socks", 0, ""});
+            // shops14f (r5 visitor-shop M8: "If you buy it" held one tile beside an empty one): Bells only joins
+            // "He comes back"; his wares (TalkSNpc SP_skk 001, SP_skk_02_Commune 003 "I sell shoes, socks, and bags")
+            // take its place here
+            if (t1.size() == 1)
+                t1.push_back({"He takes", "Bells only", "no tickets, no Nook Miles", 0, ""});
+            else
+                u.push_back({"He takes", "Bells only", "no tickets, no Nook Miles", 0, ""});
+            u.push_back({"He sells", "Shoes and socks", "and bags, nothing else", 0, ""});
+            if (u.size() < 2)
+                u.push_back({"Each visit", "New stock", "other shoes, bags and socks", 0, ""});
         } else {
             u.push_back({"Mystery set", "Wall and floor", "she picks the design", 0, ""});
             u.push_back({"She comes back", "Next week or later", back, 0, ""});
