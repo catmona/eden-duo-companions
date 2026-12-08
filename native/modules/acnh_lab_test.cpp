@@ -1,0 +1,71 @@
+// SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The lab's scenario loader (acnh_lab.h): one JSON fills the snapshots, props, actions and settle time the host
+// harness and the device lab step publish. Build: cl /std:c++20 /EHsc /I native/modules /I native
+//   /I eden-duo/src native/modules/acnh_lab_test.cpp native/modules/acnh_lab.cpp
+
+#include <atomic>
+#include <cstdio>
+
+#include "acnh_lab.h"
+
+namespace acnh::live {
+std::atomic<int64_t> now_offset_ms{0}; // acnh_live.cpp owns it in the module
+}
+
+static int fails = 0;
+#define CHECK(c)                                                                                                       \
+    do {                                                                                                               \
+        if (!(c)) {                                                                                                    \
+            std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c);                                                    \
+            ++fails;                                                                                                   \
+        }                                                                                                              \
+    } while (0)
+
+int main() {
+    using acnh::lab::Parse;
+    using acnh::lab::Scenario;
+    std::string why;
+    {
+        Scenario s;
+        const char* j = R"({"id":"pockets","settle_ms":1500,"props":{"debug.acnh.shop":"1","debug.acnh.res":2},
+            "f64":{"@view_zoom:acnh_map":1.5},"actions":[["ui_open",5],["bag_sel",3],["diag_off"]],
+            "snap":{"save_ok":true,"clock_ok":true,"h":21,"mi":7,"wallet":98000,"island_name":"Kōhaku",
+                    "residents":[{"species":3,"variant":7,"personality":2,"born":[2020,3,20]}],
+                    "pockets":[2612,[2297,3],{"id":4321,"n":7,"fav":1}],"unknown_key":1},
+            "extra":{"daily":[1,2,3],"nope":true}})";
+        CHECK(Parse(j, s, why));
+        CHECK(s.id == "pockets");
+        CHECK(s.settle_ms == 1500);
+        CHECK(s.props["debug.acnh.shop"] == "1" && s.props["debug.acnh.res"] == "2");
+        CHECK(s.f64["@view_zoom:acnh_map"] == 1.5);
+        CHECK(s.actions.size() == 3 && s.actions[0].first == "ui_open" && s.actions[0].second == 5 &&
+              s.actions[2].first == "diag_off" && s.actions[2].second == 0);
+        CHECK(s.snap.save_ok && s.snap.clock_ok && s.snap.h == 21 && s.snap.mi == 7 && s.snap.wallet == 98000);
+        CHECK(s.snap.island_name.size() == 6 && s.snap.island_name[1] == u'\u014D'); // UTF-8 -> UTF-16
+        CHECK(s.snap.residents[0].present && s.snap.residents[0].species == 3 && s.snap.residents[0].born_ok &&
+              s.snap.residents[0].born_m == 3 && s.snap.residents[0].born_d == 20);
+        CHECK(!s.snap.residents[1].present);
+        CHECK(s.snap.pockets[0].id == 2612 && s.snap.pockets[1].id == 2297 && s.snap.pockets[2].id == 4321 &&
+              s.snap.pockets[2].fav == 1);
+        CHECK(s.snap.pockets[3].Empty());
+        CHECK(s.xs.daily[0] == 1 && s.xs.daily[2] == 3);
+    }
+    {
+        Scenario s;
+        CHECK(!Parse(R"({"id":"x",)", s, why) && !why.empty()); // cut short
+        why.clear();
+        CHECK(!Parse("[1,2]", s, why) && !why.empty());           // not an object
+        CHECK(!Parse("", s, why));
+        Scenario t;
+        CHECK(Parse(R"({"snap":{"wallet":"lots","h":true}})", t, why)); // wrong types skipped, no crash
+        CHECK(t.settle_ms == 3000 && t.actions.empty());
+    }
+    {   // the host clock moves only through AdvanceMs; the device never calls it
+        acnh::lab::AdvanceMs(250);
+        CHECK(acnh::live::now_offset_ms.load() == 250);
+        CHECK(acnh::lab::SwitchDir().empty() && acnh::lab::StepProp() == -1); // not Android
+    }
+    std::printf("%s acnh_lab_test (%d fail)\n", fails ? "FAIL" : "PASS", fails);
+    return fails ? 1 : 0;
+}

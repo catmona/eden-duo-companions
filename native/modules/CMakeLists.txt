@@ -601,6 +601,10 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(dsmod-acnh PRIVATE "-ffile-prefix-map=${EDEN_SOURCE_ROOT}=."
         "-ffile-prefix-map=${CMAKE_CURRENT_LIST_DIR}=native/modules")
 endif()
+if(BUILD_TESTING AND NOT ANDROID)
+    # the lab's scenario loader (acnh_lab.h); the host harness itself is native/lab/lab_host.cpp
+    dsmod_add_test(dsmod-acnh-lab KEEP_ASSERTS SOURCES acnh_lab_test.cpp acnh_lab.cpp)
+endif()
 
 
 set(FE3H_ASSET_SOURCES

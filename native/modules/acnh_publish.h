@@ -107,6 +107,10 @@ public:
     bool PhoneDriveBusy() const {
         return pdrv_target >= 0;
     }
+    /// The lab (acnh_lab.h): the data lane takes `xs` instead of reading the game; null = normal run.
+    void LabExtra(const live::ExtraSnapshot* xs) {
+        lab_xs = xs;
+    }
 
 private:
     struct Out {
@@ -659,6 +663,9 @@ private:
     std::unordered_map<std::string, int> flag_uid; ///< "<table>/<key>" -> UniqueID
     live::ExtraReader extra; ///< data lane: Critterpedia mirror, NM+ x5, special visitors
     live::ExtraSnapshot xs;
+    /// the lab (acnh_lab.h): when set, the data lane takes this instead of reading the game; null on a normal run
+    const live::ExtraSnapshot* lab_xs = nullptr;
+    uint32_t lab_field_rev = 0; ///< the lab island layer last handed to the flower watch (field_rev + 1)
 };
 
 } // namespace acnh

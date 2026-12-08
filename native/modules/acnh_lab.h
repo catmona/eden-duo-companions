@@ -1,0 +1,50 @@
+// SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Animal Crossing: New Horizons companion: the lab. A scenario (acnh-v3/lab/scenarios/<id>.json in the pipeline) is the
+// game state one screen needs: a LiveSnapshot, an ExtraSnapshot, the module actions that open the screen and the debug
+// props it forces. The same publish code runs on it in two places:
+//   host    lab_host.cpp (native/lab, MSVC) feeds one scenario per run and writes every bind as a values JSON;
+//   device  with <files>/acnh-lab/ present at start (absent: one stat, nothing else), each sample reads the prop
+//           debug.acnh.lab (a step number); a new step loads <files>/acnh-lab/<step>.json instead of reading the game
+//           and logs "ACNH lab: step <n> id=<id> ok|bad <why>". Without the directory the module never looks again.
+#pragma once
+
+#include <cstdint>
+#include <map>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "acnh_live.h"
+#include "acnh_live_extra.h"
+
+namespace acnh::lab {
+
+struct Scenario {
+    std::string id;
+    live::LiveSnapshot snap;
+    live::ExtraSnapshot xs;
+    std::map<std::string, std::string> props;              ///< debug.acnh.* the screen forces (host: the shim answers)
+    std::vector<std::pair<std::string, int64_t>> actions;  ///< module actions, in order, once (ui_open 5, ...)
+    std::map<std::string, double> f64;                      ///< host get_f64 answers ("@view_zoom:acnh_map")
+    int settle_ms = 3000; ///< simulated time the host runs (10 samples a second) before it takes the frame
+};
+
+/// Parses one scenario. False (and `why`) on malformed JSON or a non-object; unknown keys and wrong types are skipped.
+bool Parse(std::string_view json, Scenario& out, std::string& why);
+/// The device switch directory ("<files>/acnh-lab/") when it exists, else empty. Android only; empty elsewhere.
+std::string SwitchDir();
+/// The lab step the device asks for (prop debug.acnh.lab), -1 none.
+int StepProp();
+/// Host only: moves live::NowMs forward (simulated time). The device never calls it (the offset stays 0).
+void AdvanceMs(int64_t ms);
+
+} // namespace acnh::lab
+
+namespace acnh {
+class Live;
+/// Host lab: every later LiveSample publishes `scenario` instead of reading the game; its actions run now, once.
+void LiveLabSet(Live* live, const lab::Scenario& scenario);
+} // namespace acnh

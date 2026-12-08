@@ -1431,14 +1431,19 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                                                      "MuseumConstruction" + std::to_string(k + 1));
             if (extra.flag_kk_count < 0)
                 extra.flag_kk_count = FlagUid("EventFlagsPlayerParam", "TotakekeLiveCount");
-            const live::Guest g{host};
-            extra.Sample(g, s, xn, xs);
+            if (lab_xs) {
+                xs = *lab_xs;
+            } else {
+                const live::Guest g{host};
+                extra.Sample(g, s, xn, xs);
+            }
         }
         // the island's items: often while the checklist is up, else only to keep the day's most seen
         const bool flowers_up = coll_open && coll_tab == 15; // a planted flower shows within two seconds
         const bool often = page == 5 || warm || flowers_up || !fw.Counts().ok_rocks;
         if (fw_loaded && s.clock_ok &&
-            extra.SampleField(live::Guest{host}, s, often ? 2000 : 20000, xs)) {
+            (lab_xs ? std::exchange(lab_field_rev, xs.field_rev + 1) != xs.field_rev + 1
+                    : extra.SampleField(live::Guest{host}, s, often ? 2000 : 20000, xs))) {
             const bool ok = xs.field_ok;
             fw.Update(GameDay(s), DaysFromCivil(xs.field_y, xs.field_m, xs.field_d), xs.land_id, ok,
                       ok ? field_watch::Scan(xs.field.data(), xs.field.size()) : field_watch::Tiles{});

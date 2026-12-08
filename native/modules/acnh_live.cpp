@@ -23,6 +23,7 @@
 
 #include "acnh_bag.h"
 #include "acnh_config.h"
+#include "acnh_lab.h"
 #include "acnh_lang.h"
 #include "acnh_nav.h"
 #include "acnh_pins.h"
@@ -122,10 +123,14 @@ uint32_t PinDomains(const Pin* p) {
 
 } // namespace
 
+/// The lab host's simulated time (acnh_lab.h AdvanceMs); the device never moves it.
+std::atomic<int64_t> now_offset_ms{0};
+
 uint64_t NowMs() {
     return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
                                      std::chrono::steady_clock::now().time_since_epoch())
-                                     .count());
+                                     .count() +
+                                 now_offset_ms.load(std::memory_order_relaxed));
 }
 
 // ---- guest reads ----------------------------------------------------------------------------
@@ -1543,6 +1548,11 @@ public:
     std::vector<uint8_t> jpeg;
     uint64_t jpeg_rev = 0, jpeg_hash = 0, jpeg_last_ms = 0;
     std::atomic<int> lang{-1};
+    /// the lab (acnh_lab.h): the device switch directory, empty = off (one stat at start); the scenario in use
+    std::string lab_dir = lab::SwitchDir();
+    bool lab_host = false; ///< LiveLabSet: the host harness feeds one scenario
+    int lab_step = -1;
+    lab::Scenario lab_scn;
 };
 
 Live* LiveCreate(const EdenDsmodHostApi& host, const Services& services) {
@@ -1557,6 +1567,54 @@ void LiveDestroy(Live* live) {
     delete live;
 }
 
+namespace {
+/// The lab's sample (acnh_lab.h): the scenario instead of the game. On the device a new debug.acnh.lab step loads
+/// <switch dir>/<step>.json and runs its actions once.
+/// False = no lab step yet (the device then reads the game as usual).
+bool LabSample(Live& live, const EdenDsmodHostApi& host) {
+    const int step = live.lab_host ? live.lab_step : lab::StepProp();
+    if (step < 0 && live.lab_step < 0)
+        return false;
+    if (step >= 0 && step != live.lab_step) {
+        live.lab_step = step;
+        std::string text, why;
+        if (std::FILE* f = std::fopen((live.lab_dir + std::to_string(step) + ".json").c_str(), "rb")) {
+            char buf[16384];
+            for (size_t n; (n = std::fread(buf, 1, sizeof buf, f)) > 0;)
+                text.append(buf, n);
+            std::fclose(f);
+        }
+        lab::Scenario next;
+        const bool ok = !text.empty() && lab::Parse(text, next, why);
+        if (ok) {
+            live.lab_scn = std::move(next);
+            for (const auto& [name, arg] : live.lab_scn.actions)
+                live.publisher.Action(name.c_str(), arg);
+        }
+        if (host.log) {
+            const std::string line = "ACNH lab: step " + std::to_string(step) + " id=" + live.lab_scn.id +
+                                     (ok ? " ok" : " bad " + (text.empty() ? std::string{"no file"} : why));
+            host.log(host.userdata, 1, line.c_str());
+        }
+    }
+    const uint64_t serial = live.snap.serial;
+    live.snap = live.lab_scn.snap;
+    live.snap.serial = serial + 1;
+    live.publisher.LabExtra(&live.lab_scn.xs);
+    return true;
+}
+} // namespace
+
+void LiveLabSet(Live* live, const lab::Scenario& scenario) {
+    if (!live)
+        return;
+    live->lab_host = true;
+    live->lab_step = 0;
+    live->lab_scn = scenario;
+    for (const auto& [name, arg] : scenario.actions)
+        live->publisher.Action(name.c_str(), arg);
+}
+
 void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
     if (!live)
         return;
@@ -1566,7 +1624,9 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
 #endif
     live::Guest g{host};
     const live::Need need = live->publisher.WhatToRead();
-    live->reader.Sample(g, need, live->snap);
+    const bool lab = (live->lab_host || !live->lab_dir.empty()) && LabSample(*live, host);
+    if (!lab)
+        live->reader.Sample(g, need, live->snap);
     nav::Log(host, live->snap);
     if (live->snap.lang_ok) {
         const Lang l = LangFromFolder(live->snap.lang_folder, Lang::Count);
