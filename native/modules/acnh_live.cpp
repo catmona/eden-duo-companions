@@ -1757,9 +1757,15 @@ bool LiveAction(Live* live, const char* action, int64_t argument) {
     const std::string_view name{action};
     if (name == "phone_open" && live->bag.DriveBusy())
         return false; // one native-menu drive at a time
+    // motion12a: every tap stamps its press dip; a page change runs after the dip (acnh_press.h)
+    if (bool queued_ok = false; live->publisher.PressQueue(name, argument, queued_ok))
+        return queued_ok;
     bool handled = false;
     const bool ok = live->bag.Action(name, argument, handled);
-    return handled ? ok : live->publisher.Action(action, argument);
+    const bool ran = handled ? ok : live->publisher.Action(action, argument);
+    if (ran)
+        live->publisher.PressStamp(name, argument);
+    return ran;
 }
 
 bool LivePassportJpeg(Live* live, std::vector<uint8_t>& jpeg, uint64_t& revision) {

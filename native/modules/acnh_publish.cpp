@@ -1010,6 +1010,12 @@ void Publisher::LogState(const EdenDsmodHostApi& host, const live::LiveSnapshot&
 void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& s,
                         int64_t sample_us) {
     LogState(host, s);
+    if (press_ms && !press_run.empty() && live::NowMs() - press_ms >= acnh::press::DownMs) {
+        // motion12a: the page change a tap queued runs after its dip, before this publish reads the page
+        const std::string run = std::move(press_run);
+        press_run.clear();
+        Action(run.c_str(), press_arg);
+    }
     { // the workbench craft list (cFtrWorkbenchThinking + cTalkFtrAction held, or making): the DIY page, as the phone's DIY app
         const bool was = craft_pg;
         craft_pg = craft.Step(s.player_ok && s.camera_ok, s.player.name, s.camera.name, s.phone_open,
@@ -1099,6 +1105,18 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         }
         status.I("v5.clock.press", sc);
         status.I("v5.clock.down", down);
+    }
+    if (press_ms) { // motion12a: the tapped button's dip (its plate's scale_bind), nothing once it is over
+        const uint64_t t = live::NowMs() - press_ms;
+        if (t < acnh::press::DownMs)
+            status.I(press_key, acnh::press::Dip(t));
+        else if (press_run.empty())
+            press_ms = 0;
+    }
+    status.I("pr.go", press_go); // in enf.gate: a pr_f flag tap's enforce rule (enabled_bind pr.e<group>: pr.go == group + 1) runs on this publish only
+    if (press_go) {
+        status.I("pr.v", press_v);
+        press_go = 0;
     }
     { // sliding tabs: the gates and the piece's x, in the same publish (tenths of px for x_bind scale 0.1)
         const double now = std::chrono::duration<double, std::milli>(
@@ -1688,6 +1706,14 @@ bool Publisher::Action(const char* action, int64_t a) {
         talk.Tap(ev_live_who[i], live::NowMs());
         return true;
     }
+    if (n == "pr_f") { // motion12a: a flag tap through the press stamp; the package's enforce rule writes it
+        const acnh::press::Flag f = acnh::press::FlagArg(a);
+        if (f.nav && ui_nav == 0)
+            return false; // the flag action's enabled_bind ui.nav
+        press_go = f.group + 1;
+        press_v = f.value;
+        return true;
+    }
     if (n == "v5_clock") { // v5 Home's Clock: its press first (the publish opens the Calendar after the dip)
         if (cal_today == 0)
             return false;
@@ -1874,6 +1900,28 @@ bool Publisher::Action(const char* action, int64_t a) {
         return true;
     }
     return false;
+}
+
+bool Publisher::PressQueue(std::string_view action, int64_t argument, bool& ok) {
+    if (!acnh::press::PageChange(action, argument))
+        return false;
+    if (action == "pr_f" && acnh::press::FlagArg(argument).nav && ui_nav == 0) {
+        ok = false; // refused now, as the flag action would be
+        return true;
+    }
+    press_run = std::string{action};
+    press_arg = argument;
+    press_key = acnh::press::Key(action, argument);
+    press_ms = live::NowMs();
+    ok = true;
+    return true;
+}
+
+void Publisher::PressStamp(std::string_view action, int64_t argument) {
+    if (!press_run.empty())
+        return; // a page change is waiting for its dip: it keeps the stamp
+    press_key = acnh::press::Key(action, argument);
+    press_ms = live::NowMs();
 }
 
 } // namespace acnh

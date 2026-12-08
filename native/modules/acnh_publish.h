@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "core/mods/dsmod_module_abi.h"
+#include "acnh_press.h"
 #include "acnh_calendar.h"
 #include "acnh_craft_gate.h"
 #include "acnh_field.h"
@@ -100,6 +101,10 @@ public:
     live::Need WhatToRead() const;
     void Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& s, int64_t sample_us);
     bool Action(const char* action, int64_t argument);
+    /// motion12a: a tap's press stamp (acnh_press.h). Queue: a page change waits for the dip (true = taken, ok =
+    /// the answer); Stamp: any other tap that ran.
+    bool PressQueue(std::string_view action, int64_t argument, bool& ok);
+    void PressStamp(std::string_view action, int64_t argument);
 
     int Page() const {
         return page;
@@ -355,6 +360,11 @@ private:
     // checklist: ui.nav counts ui_open calls (from 1), so a checklist opened under one count closes
     // when any tab is tapped; chk_day mirrors chk.day for chk.stamp (day * 1e8 + ms clock)
     int64_t ui_nav = 1;
+    uint64_t press_ms = 0;     ///< motion12a: the last tap's press (0 = none); press_key carries its dip
+    std::string press_key;     ///< acnh::press::Key of that tap
+    std::string press_run;     ///< a page change waiting for the dip ("" = none)
+    int64_t press_arg = 0;
+    int press_go = 0, press_v = 0; ///< a pr_f flag tap: group + 1 and value, published once
     uint64_t clock_press_ms = 0; ///< v5 Home: the Clock's press dip runs, then the Calendar opens (0 = none)
     int64_t chk_day = 0;
     // checklist slice 4: when an auto item (Nook Miles+ task, turnip slot) turned done, in the
