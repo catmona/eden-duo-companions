@@ -401,6 +401,8 @@ private:
     int diy_cat = 0, diy_filter = 0, diy_sel = 0;
     int diy_strip = 0;  // the first category in the header when they do not all fit
     int diy_shown = -1; // the recipe (index) whose details the panel has, also while it fades out
+    int diy_popped = -1; ///< restore11: the recipe whose card last popped open
+    int64_t diy_pop_ms = -1000000000; ///< restore11: chk.ms when it did
     int app_sel = -1;
     bool phone_available = false;
     // NookPhone pager (round 7): the page shown (0 = companion apps, 1 = apps 1-12, 2 = 13-24) and when it last
