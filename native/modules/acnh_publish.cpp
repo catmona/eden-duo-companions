@@ -1098,6 +1098,9 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     status.I("ui.page", warm ? 0 : page);
     status.I("ui.prewarm", warm ? 1 : 0);
     status.I("ui.nav", ui_nav);
+    // the page a return to Home left, held only long enough for the page bind to pick its shrink: a later
+    // ui.pg change (a talk ending) must not shrink it again
+    status.I("ui.from", live::NowMs() - ui_from_ms < motion::UiFromMs ? ui_from : 0);
     { // v5 Home: the Clock's press (MOTION-SPEC LCmnDecideBtnPlus_Decide: scale 1, 0.9, 0.962, 1 at f0..3 of
       // 33 ms), the face down on its lip while it runs, then the Calendar opens as the tap's own action did
         int sc = 1000, down = 0;
@@ -1738,6 +1741,10 @@ bool Publisher::Action(const char* action, int64_t a) {
             return false;
         tab_slide = !snap && coll_open == 0 && (page == 1 || page == 2 || page == 5) &&
                     (v == 1 || v == 2 || v == 5);
+        // motion12 S2: the page left on a return to Home, so ui.pg can shrink it into its tile (Critterpedia,
+        // DIY, Pockets, Art, Flowers) as the game's menus close into what opened them
+        ui_from = v != 5 || v == page ? 0 : (page == 3 || page == 4) ? page : page == 2 ? (coll_open ? coll_tab : 2) : 0;
+        ui_from_ms = live::NowMs();
         ++ui_nav;
         cal_view.open = cal_view.closed = cal_view.sheet = false;
         coll_open = 0;
