@@ -667,10 +667,6 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         o.I(p + "rsn", !extra.empty());
         o.I(p + "cake", cake);
     }
-    const int cell = mo.lead + v.sel - 1;
-    o.I("cal.sel.x", cell % 7 * 116); // the manifest: cal.sel.sx = cal.sel.x * 111 / 116 (pitch 111)
-    o.I("cal.sel.y", cell / 7 * pitch);
-
     // the panel: the day's first entry on the plate, then what else is on, then the seasons
     const int64_t day = first + v.sel - 1;
     o.T("cal.p.title", n.weekday(WeekdayOf(day)) + (de ? ", " : " ") + std::to_string(v.sel) + (de ? "." : ""));

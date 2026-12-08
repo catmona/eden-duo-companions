@@ -38,6 +38,8 @@ inline constexpr int PressMs = 350;      ///< "Press A", ease_out
 inline constexpr int CardOutMs = 160;    ///< the talk card leaves (its pieces come in over 560)
 inline constexpr int CardLeadMs = 133;   ///< the talk card's pieces start this long after the talk page's fade does
                                          ///< (half of PageOpenMs): they drop onto a page already half in
+inline constexpr int ListOutMs = 400;    ///< a list row leaves (Post_ListOut 400: holds, then fades; ease_in)
+inline constexpr int CaughtBandMs = 4000; ///< the critter caught band stays this long in the caught row's place
 inline constexpr int InstantMs = 1;      ///< a gate that must flip with no motion (tab_today)
 
 enum class Easing { In, Out, InOut };
@@ -70,6 +72,9 @@ inline constexpr GroupTiming Groups[] = {
     {"nohold", RevealMs, Easing::Out},
     {"equip", FromWidgetMs, Easing::Out},
     {"dfav", FromWidgetMs, Easing::Out},
+    {"crit_lv*", ListOutMs, Easing::In},     ///< motion12c: the caught critter's row leaves (crit_lv<r>)
+    {"crit_band", PageOpenMs, Easing::InOut}, ///< motion12c: the caught band fades in (KEEP 267)
+    {"pmo_band", PageOpenMs, Easing::InOut},  ///< motion12c: Pockets' band (G18)
 };
 
 // ---- manifest page transitions on ui.pg, by kind (h/patch_motion.py reads the rows)
