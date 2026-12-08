@@ -20,9 +20,10 @@ inline void Tone(uint8_t* px, int w, int h, bool fade, bool night) {
             const double grey = p[0] * 0.213 + p[1] * 0.715 + p[2] * 0.072;
             for (int i = 0; i < 3; ++i) {
                 const double v = p[i] * 0.25 + grey * 0.75;
-                p[i] = static_cast<uint8_t>(std::lround(night ? 150 + v * 0.3 : v));
+                p[i] = static_cast<uint8_t>(std::lround(night ? 150 + v * 0.3 : v * 0.62));
             }
-            p[3] = static_cast<uint8_t>(p[3] * (night ? 0.75 : 0.3));
+            // by day a darker grey at 55 %: at 30 % the white, yellow and gold tiles vanished into the cream card (b05)
+            p[3] = static_cast<uint8_t>(p[3] * (night ? 0.75 : 0.55));
         }
         return;
     }

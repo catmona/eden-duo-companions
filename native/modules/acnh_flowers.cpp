@@ -305,10 +305,14 @@ void Page::Facts(int64_t ms) {
                 continue;
             pick[shown++] = i;
         }
-    // the goal is the first colour not grown that no seed bag sells
-    for (int k = 0; k < shown && goal < 0; ++k)
-        if (!bought(st.p[pick[k]].colour))
-            goal = pick[k];
+    // the goal is the far end of the chain: the last colour not grown that no seed bag sells (roses: blue), so it
+    // does not repeat the first pair above (b05); `ahead` counts the steps not done on the way to it
+    int ahead = 0;
+    for (int i = st.n - 1; i >= 0 && goal < 0; --i)
+        if (!(ok && Done(st.p[i], island)) && !bought(st.p[i].colour))
+            goal = i;
+    for (int i = 0; i <= goal; ++i)
+        ahead += !(ok && Done(st.p[i], island)) && !bought(st.p[i].colour);
     bool seeds = true; // every pair shown is of seed-bag flowers
     for (int k = 0; k < shown; ++k) {
         const data::StepRow& r = st.p[pick[k]];
@@ -316,9 +320,9 @@ void Page::Facts(int64_t ms) {
         const auto [a, b] = ok ? Here(r, island) : std::pair{true, true};
         I(c + "on", 1);
         // the parents in their own colours (what to look for), the flower filling its tile; the note says which are missing
-        T(c + "a", crop(Pic(species, r.a.colour, true, 68, 68)));
-        T(c + "b", crop(Pic(species, r.b.colour, true, 68, 68)));
-        T(c + "c", crop(Pic(species, r.colour, true, 68, 68)));
+        T(c + "a", crop(Pic(species, r.a.colour, true, 76, 76)));
+        T(c + "b", crop(Pic(species, r.b.colour, true, 76, 76)));
+        T(c + "c", crop(Pic(species, r.colour, true, 76, 76)));
         const double pct = Percent(r);
         const long in = pct > 0 ? std::max(1L, std::lround(100 / pct)) : 0;
         T(c + "line", (comma ? "1 von " : "1 in ") + std::to_string(in) + (comma ? " wird " : " will be ") + word(r.colour, false));
@@ -352,7 +356,10 @@ void Page::Facts(int64_t ms) {
         const int pairs = r.a.colour == r.b.colour ? ha / 2 : std::min(ha, hb);
         const std::string what = Upper(word(r.colour, false)) + ": ";
         // with no pair ready, the goal says what makes one, not "0 pairs ready"
-        T("v5.goal.line", !ok          ? what + (comma ? "die nächste Farbe" : "the next color to breed")
+        const bool shownGoal = std::find(pick, pick + shown, goal) != pick + shown;
+        T("v5.goal.line", !ok          ? what + (comma ? "die seltenste Farbe" : "the rarest color")
+                          : pairs == 0 && !shownGoal ? what + std::to_string(ahead) + (comma ? (ahead == 1 ? " Schritt entfernt" : " Schritte entfernt")
+                                                                                             : (ahead == 1 ? " step away" : " steps away"))
                           : pairs == 0 ? what + (comma ? "aus " : "from ") + both(r.a.colour, r.b.colour)
                                        : what + std::to_string(pairs) + (comma ? (pairs == 1 ? " Paar bereit" : " Paare bereit")
                                                                                : (pairs == 1 ? " pair ready" : " pairs ready")));
