@@ -1558,6 +1558,7 @@ public:
     bool lab_host = false; ///< LiveLabSet: the host harness feeds one scenario
     int lab_step = -1;
     lab::Scenario lab_scn;
+    decltype(lab::Scenario::actions) lab_retry; ///< actions refused before the step's first publish (cal_open needs the day)
 #endif
 };
 
@@ -1606,14 +1607,20 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
             std::destroy_at(&live.publisher);
             [&]() noexcept { ::new (static_cast<void*>(&live.publisher)) Publisher{live.services}; }();
             live.publisher.LabGatesSet(gates);
+            live.lab_retry.clear();
             for (const auto& [name, arg] : live.lab_scn.actions)
-                live.publisher.Action(name.c_str(), arg);
+                if (!live.publisher.Action(name.c_str(), arg))
+                    live.lab_retry.emplace_back(name, arg);
         }
         if (host.log) {
             const std::string line = "ACNH lab: step " + std::to_string(step) + " id=" + live.lab_scn.id +
                                      (ok ? " ok" : " bad " + (text.empty() ? std::string{"no file"} : why));
             host.log(host.userdata, 1, line.c_str());
         }
+    } else if (!live.lab_retry.empty()) { // once, after the step's first publish
+        for (const auto& [name, arg] : live.lab_retry)
+            live.publisher.Action(name.c_str(), arg);
+        live.lab_retry.clear();
     }
     const uint64_t serial = live.snap.serial;
     live.snap = live.lab_scn.snap;
@@ -1629,8 +1636,10 @@ void LiveLabSet(Live* live, const lab::Scenario& scenario) {
     live->lab_host = true;
     live->lab_step = 0;
     live->lab_scn = scenario;
+    live->lab_retry.clear();
     for (const auto& [name, arg] : scenario.actions)
-        live->publisher.Action(name.c_str(), arg);
+        if (!live->publisher.Action(name.c_str(), arg))
+            live->lab_retry.emplace_back(name, arg);
 }
 #endif // EDEN_ACNH_LAB
 
