@@ -266,6 +266,9 @@ int main(int argc, char** argv) {
         g_host.scn = &scn;
         acnh::Live* live = acnh::LiveCreate(api, services);
         acnh::LiveLabSet(live, scn);
+        bool kept = false;
+        for (const auto& [name, arg] : scn.actions)
+            kept = kept || name.starts_with("note_");
         for (int ms = 0; ms < scn.settle_ms; ms += 100) {
             if (ms == scn.later_ms) // a prop that changes partway through the run (wardrobe-stale: a later read fails)
                 for (const auto& [k, x] : scn.later_props)
@@ -273,6 +276,14 @@ int main(int argc, char** argv) {
             acnh::lab::AdvanceMs(100);
             acnh::LiveSample(live, api);
             acnh::LiveTick(live, api);
+            // a notebook row: answer the kept flags as the manifest does (one slot a tick, nothing kept), so the
+            // notebook is in and the Write button raises the keyboard as on the device (lab14b)
+            if (kept) {
+                const auto at = g_host.out.find("kf.at");
+                const int64_t* slot = at == g_host.out.end() ? nullptr : std::get_if<int64_t>(&at->second);
+                if (slot && *slot > 0)
+                    acnh::LiveAction(live, "kf_next", 0);
+            }
         }
         // the map lane's pictures (map/island, map/ressel, map/facsel) need this island, so they are drawn here with
         // the module's MapLoadImage and listed in <id>.pics.txt ("key<TAB>file", file = int w, int h, RGBA rows),

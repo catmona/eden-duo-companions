@@ -1592,6 +1592,8 @@ public:
     int lab_step = -1;
     lab::Scenario lab_scn;
     decltype(lab::Scenario::actions) lab_retry; ///< actions refused before the step's first publish (cal_open needs the day)
+    decltype(lab::Scenario::actions) lab_note; ///< note_write/note_list held until the kept notebook is in (lab14b)
+    int lab_note_wait = 0;                     ///< samples held so far; run anyway after LabNoteCap
     std::vector<int64_t> lab_press; ///< pr_f flag writes still to run, one per publish (the last reset, the step's press)
     bool lab_active = false; ///< the last sample published a scenario: LiveTick pins its "force" again
 #endif
@@ -1611,6 +1613,18 @@ void LiveDestroy(Live* live) {
 
 #if EDEN_ACNH_LAB
 namespace {
+constexpr int LabNoteCap = 200; ///< samples (20 s) a held note action waits for the kept notebook
+/// The step's actions. note_write and note_list wait for the kept notebook (a fresh Publisher per step loads it
+/// again, about one kept slot a tick): before it is in, the Write button opens no note and raises no keyboard.
+void LabActions(Live& live) {
+    live.lab_note.clear();
+    live.lab_note_wait = 0;
+    for (const auto& [name, arg] : live.lab_scn.actions)
+        if ((name == "note_write" || name == "note_list") && !live.publisher.LabNoteReady())
+            live.lab_note.emplace_back(name, arg);
+        else if (!live.publisher.Action(name.c_str(), arg))
+            live.lab_retry.emplace_back(name, arg);
+}
 /// The lab's sample (acnh_lab.h): the scenario instead of the game. On the device a new debug.acnh.lab step loads
 /// <switch dir>/<step>.json and runs its actions once.
 /// False = no lab step yet (the device then reads the game as usual).
@@ -1648,9 +1662,7 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
             [&]() noexcept { ::new (static_cast<void*>(&live.publisher)) Publisher{live.services}; }();
             live.publisher.LabGatesSet(gates);
             live.lab_retry.clear();
-            for (const auto& [name, arg] : live.lab_scn.actions)
-                if (!live.publisher.Action(name.c_str(), arg))
-                    live.lab_retry.emplace_back(name, arg);
+            LabActions(live);
         }
         if (host.log) {
             const std::string line = "ACNH lab: step " + std::to_string(step) + " id=" + live.lab_scn.id +
@@ -1661,6 +1673,11 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
         for (const auto& [name, arg] : live.lab_retry)
             live.publisher.Action(name.c_str(), arg);
         live.lab_retry.clear();
+    }
+    if (!live.lab_note.empty() && (live.publisher.LabNoteReady() || ++live.lab_note_wait >= LabNoteCap)) {
+        for (const auto& [name, arg] : live.lab_note) // the notebook is in: the Write button raises the keyboard
+            live.publisher.Action(name.c_str(), arg);
+        live.lab_note.clear();
     }
     const uint64_t serial = live.snap.serial;
     live.snap = live.lab_scn.snap;
@@ -1692,9 +1709,7 @@ void LiveLabSet(Live* live, const lab::Scenario& scenario) {
     live->lab_step = 0;
     live->lab_scn = scenario;
     live->lab_retry.clear();
-    for (const auto& [name, arg] : scenario.actions)
-        if (!live->publisher.Action(name.c_str(), arg))
-            live->lab_retry.emplace_back(name, arg);
+    LabActions(*live);
 }
 #endif // EDEN_ACNH_LAB
 
