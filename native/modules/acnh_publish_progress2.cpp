@@ -433,9 +433,16 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             o.T("pg2.t" + std::to_string(k) + ".n", id ? name_of(id) : "");
             o.T("pg2.t" + std::to_string(k) + ".v", ci && ci->price > 0 ? Num(ci->price / 100) : "");
         }
-        // the rooms designed are not read: the section says what the player's tickets buy at the hotel desk, a
-        // room design for 200 (the game's price, as the hotel island page)
-        if (have >= 0) {
+        // save11b C2: the rooms the hotel has open, Land.EventFlag HotelUnlockNormalRoomNumber (EventFlagsLandParam
+        // uid 558, 0..8), read on every page; which rooms are designed is not in any save layout known, so the row
+        // says open, not designed. The tickets' room designs (200 each, the hotel desk) move to the note
+        const int open = xs.place[live::ExtraSnapshot::HotelRooms];
+        const std::string buy = have >= 0 ? "your tickets buy " + Num(have / 200) + (have / 200 == 1 ? " design" : " designs")
+                                          : "200 Hotel Tickets a room design";
+        if (open >= 0 && open <= 8) {
+            section('C', 1, "Hotel rooms", buy);
+            rows('C', 1, {{ui + "icon/hotel?s=64", "Rooms open", of(open, 8), permille(open, 8)}});
+        } else if (have >= 0) {
             section('C', 1, "Your tickets buy", "200 Hotel Tickets a room design");
             rows('C', 1, {{ui + "icon/hotel?s=64", "Room designs", Num(have / 200)}});
         } else { // the pockets not read: the desk's price alone, never an empty card (places11, b03)

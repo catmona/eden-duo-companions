@@ -1405,7 +1405,9 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                 if (extra.flag_daily[k] < 0)
                     extra.flag_daily[k] = FlagUid("EventFlagsPlayerParam", Today[k]);
             static const char* const Places[] = {"MuseumCafeConstruction_4_Opened", "KppTourStart",
-                                                 "CommuneBptDonation", "TailorBuilt"};
+                                                 "CommuneBptDonation", "TailorBuilt",
+                                                 "JohnnyRequirePartsNum",
+                                                 "HotelUnlockNormalRoomNumber"};
             for (size_t k = 0; k < extra.land_place.size(); ++k)
                 if (extra.land_place[k] < 0)
                     extra.land_place[k] = FlagUid("EventFlagsLandParam", Places[k]);
