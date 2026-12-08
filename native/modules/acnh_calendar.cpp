@@ -782,8 +782,9 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             if (const Entry* e = FirstLabelled(mo.day[static_cast<size_t>(d)])) {
                 const Mark mk = MarkOf(*e, n);
                 ev_p = mk.pic.empty() ? "" : Pic(mk.pic, 44) + "&trim=1";
-                ev_t = L("Nothing marked that day. Next: ", "An dem Tag ist nichts. Als Nächstes: ") +
-                       (e->kind == Kind::Birthday ? n.villager(e->who) : mk.legend) + ", " + n.date(mo.m, d);
+                // pages13 (r4 cal-add): the picture is the next mark's, so the line starts with it, not with "nothing"
+                ev_t = L("Next: ", "Als Nächstes: ") + (e->kind == Kind::Birthday ? n.villager(e->who) : mk.legend) +
+                       ", " + n.date(mo.m, d) + L(" · this day is free", " · dieser Tag ist frei");
             }
     o.I("cal.sh.ev.on", ev != nullptr || !ev_t.empty());
     o.T("cal.sh.ev", ev_t);
