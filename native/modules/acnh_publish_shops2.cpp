@@ -412,7 +412,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         }
         if (name.empty())
             name = "Turnips";
-        band_face = std::string{Key} + "icon/npc/boc";
+        band_face.clear(); // chrome13b (c02): no face squeezed into the status pill
         int held = 0;
         for (int i = 0; i < slots; ++i)
             held += field::Turnips(s.pockets[i].id);
