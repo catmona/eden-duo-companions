@@ -1433,7 +1433,8 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
     case 2: { // trees
         if (w.ok_nests) {
             const int n = left(5, w.nests);
-            rows.push_back({"icon/menu/InsHachi", de ? "Wespennester" : "Wasp nests",
+            // the wasp's own item icon (FtrInsectHachi, item 643): the romfs has no menu icon "InsHachi" (labB)
+            rows.push_back({"icon/item/643", de ? "Wespennester" : "Wasp nests",
                             de ? "erst das Netz in die Hand" : "have the net out first", num(n)});
             count = n;
         }
