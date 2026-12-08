@@ -148,12 +148,13 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         return t;
     };
     o_crit.T("crit.v5.tn", !s.clock_ok ? "" : later_note(LaterRows));
-    // the cpedia moment's subtitle: "5 of 7 out now  ·  41 insects still to catch" (collect11b: names the kind)
+    // the cpedia moment's subtitle: "5 of 7 out now  ·  41 insects" (collect11b: names the kind; collect12: the title
+    // above already says "Still to catch", so the line gives the numbers only)
     const std::string out_now = nh <= HereRows ? (de ? N(nh) + " jetzt da" : N(nh) + " out now")
                                                : (de ? N(HereRows) + " von " + N(nh) + " jetzt da" : N(HereRows) + " of " + N(nh) + " out now");
     o_crit.T("crit.v5.stc", !s.clock_ok ? ""
-                            : de       ? out_now + "  ·  noch " + N(left) + " " + KindDe[k] + " zu fangen"
-                                       : out_now + "  ·  " + N(left) + " " + KindEn[k] + " still to catch");
+                            : de       ? out_now + "  ·  " + N(left) + " " + KindDe[k]
+                                       : out_now + "  ·  " + N(left) + " " + KindEn[k]);
     o_crit.I("crit.t.n", std::min(nl, LaterRows));
     o_crit.T("crit.h.empty", nh ? ""
                              : !s.clock_ok ? (de ? "Die Uhrzeit ist noch nicht gelesen" : "The time is not read yet")
