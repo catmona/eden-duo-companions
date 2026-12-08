@@ -470,14 +470,17 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         o.I(p + "n", ok ? static_cast<int64_t>(rows.size()) : -1);
         static const char* const En[] = {"bugs", "fish", "sea creatures"};
         static const char* const De[] = {"Insekten", "Fische", "Meerestiere"};
+        // visits13: the left card's heading says "never caught, out now" once (patch_v5visits13); each card's head is
+        // its count and the dearest one's price, which differs card to card (it said the same words three times)
+        const int64_t top = rows.empty() ? 0 : rows.front().price;
         o.T(p + "head", ok ? std::to_string(rows.size()) + " " + (de ? De : En)[k] +
-                                 (de ? " nie gefangen, jetzt da" : " never caught, out now")
+                                 (top > 0 ? (de ? ", bis " : ", up to ") + Num(top) + (de ? " Sternis" : " Bells") : "")
                            : "");
         // as many names as fit the card's one line (668 px at 20 px), the rest counted; with more than the 8 pictures,
         // the line names the ones without a picture, so the pictures and the line add up to the count (collect12)
         constexpr size_t Pics = 8;
         const size_t from = rows.size() > Pics ? Pics : 0;
-        const std::string lead = from ? (de ? "Ohne Bild: " : "Not pictured: ") : "";
+        const std::string lead = from ? (de ? "Dazu: " : "Also: ") : "";
         std::string names;
         for (size_t n = rows.size(); n > from; --n) {
             names = lead;
