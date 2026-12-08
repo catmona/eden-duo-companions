@@ -123,8 +123,11 @@ public:
     }
 
     /// Every read with the clock and the turnip prices. `week` = the Sunday's game day / 7, `now` = the half-day
-    /// (-1 Sunday), `owned` = turnips in the pockets (-1 = not read), `in_shop` = inside Nook's Cranny.
-    void See(int64_t week, int now, int buy, const std::array<int, 12>& price, int pattern, int owned, bool in_shop) {
+    /// (-1 Sunday), `owned` = turnips in the pockets (-1 = not read), `in_shop` = inside Nook's Cranny, `stored` = turnips
+    /// in storage at home (-1 = not read; save11c C6: the week's count holds the pockets and storage together, a sale
+    /// is still a drop in the pockets inside the shop).
+    void See(int64_t week, int now, int buy, const std::array<int, 12>& price, int pattern, int owned, bool in_shop,
+             int stored = -1) {
         if (!loaded || week <= 0 || island <= 0)
             return;
         week &= 0x3FFF;
@@ -145,7 +148,7 @@ public:
             cur.pattern = pattern;
         if (owned < 0)
             return;
-        cur.count = std::max<int64_t>(cur.count, owned);
+        cur.count = std::max<int64_t>(cur.count, static_cast<int64_t>(owned) + std::max(stored, 0));
         const int p = now >= 0 ? price[static_cast<size_t>(now)] : 0;
         if (in_shop && p > 0 && last_owned > owned) {
             const int64_t n = last_owned - owned;

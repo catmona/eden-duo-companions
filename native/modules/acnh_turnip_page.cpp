@@ -92,8 +92,8 @@ void Page::Set(const PageInput& next, int64_t ms, bool still) {
     // the scale follows the week (b06 turnips 4: 0-600 left bars under 165 in the bottom quarter): the highest
     // price or range end with a tenth of air, up to whole 150s so the three grid steps stay round numbers
     to.top = std::clamp(static_cast<int>(std::ceil(most * 1.1 / 150.0)) * 150, 300, 750);
-    to.sell = static_cast<double>(price_now(in)) * in.owned;
-    to.profit = in.buy > 0 ? static_cast<double>(price_now(in) - in.buy) * in.owned : 0;
+    to.sell = static_cast<double>(price_now(in)) * in.Held();
+    to.profit = in.buy > 0 ? static_cast<double>(price_now(in) - in.buy) * in.Held() : 0;
 }
 
 void Page::Facts(int64_t ms) {
@@ -196,8 +196,8 @@ void Page::Facts(int64_t ms) {
 
     // the sell card: the numbers, or one line that says why there are none
     const bool price = in.now >= 0 && in.price[static_cast<size_t>(in.now)] > 0;
-    I("turn.say", in.now < 0 ? 1 : !price ? 2 : in.owned <= 0 ? 3 : 0);
-    T("turn.own", "x " + Grouped(in.owned, in.de));
+    I("turn.say", in.now < 0 ? 1 : !price ? 2 : in.Held() <= 0 ? 3 : 0);
+    T("turn.own", "x " + Grouped(in.Held(), in.de));
     T("turn.sell", Grouped(std::llround(v.sell), in.de));
     const int64_t gain = std::llround(v.profit);
     I("turn.gain", in.buy <= 0 || gain == 0 ? 0 : gain > 0 ? 1 : 2);
@@ -324,10 +324,11 @@ void Page::V5(const Values& v) {
     static const char* const DayDe[6] = {"Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa."};
     int64_t made_all = 0;
     // owner pick (Dec 8, LOST-REPORT ASK row 3): the v4 sell fields come back as this week's row, first in the
-    // card: the turnips in the pockets (the game's pockets; storage at home is not read), what they bring at
-    // today's price (the game's price) and the profit over Daisy Mae's price (the game's, not a price paid
-    // elsewhere); the past weeks follow in the two rows under it
-    const bool here = in.buy > 0 || in.owned > 0;
+    // card: the turnips in the pockets and in storage at home (save11c C6: the save's ItemChest, read on every
+    // page), what they bring at today's price (the game's price) and the profit over Daisy Mae's price (the
+    // game's, not a price paid elsewhere); the past weeks follow in the two rows under it
+    const int held = in.Held();
+    const bool here = in.buy > 0 || held > 0;
     const size_t off = here ? 1 : 0;
     const size_t rows = std::min<size_t>(in.past.size(), 3 - off);
     const int now_p = in.now >= 0 ? in.price[static_cast<size_t>(in.now)] : 0;
@@ -358,24 +359,30 @@ void Page::V5(const Values& v) {
                 made_all += p.profit;
         }
         if (here && j == 0) {
-            const std::string own = Grouped(in.owned, de) + (de ? " in den Taschen" : " in your pockets");
-            if (in.owned <= 0)
-                line = de ? "Keine R\xc3\xbc" "ben dabei" : "No turnips with you";
+            // where they are: the pockets, storage, or both (storage unread: the pockets alone, said as such)
+            const std::string own =
+                in.stored > 0 && in.owned > 0
+                    ? Grouped(in.owned, de) + (de ? " dabei + " : " with you + ") + Grouped(in.stored, de) + (de ? " gelagert" : " in storage")
+                : in.stored > 0 ? Grouped(in.stored, de) + (de ? " gelagert" : " in storage")
+                                : Grouped(in.owned, de) + (de ? " in den Taschen" : " in your pockets");
+            if (held <= 0)
+                line = in.stored == 0 ? (de ? "Keine RÃ¼" "ben dabei oder gelagert" : "No turnips with you or in storage")
+                                      : (de ? "Keine RÃ¼" "ben dabei" : "No turnips with you");
             else if (in.now < 0)
                 line = own + (de ? ", Verkauf ab Montag" : ", sell from Monday on");
             else if (now_p <= 0)
                 line = own + (de ? ", noch kein Preis" : ", no price yet");
             else
-                line = own + (de ? ", bei Verkauf jetzt " : ", if you sell now ") + Grouped(static_cast<int64_t>(now_p) * in.owned, de);
-            const int64_t gain = static_cast<int64_t>(now_p - in.buy) * in.owned;
-            made = in.owned > 0 && now_p > 0 && in.buy > 0 ? (gain > 0 ? "+" : "") + Grouped(gain, de) : "-";
+                line = own + (de ? ", jetzt " : ", sell now ") + Grouped(static_cast<int64_t>(now_p) * held, de);
+            const int64_t gain = static_cast<int64_t>(now_p - in.buy) * held;
+            made = held > 0 && now_p > 0 && in.buy > 0 ? (gain > 0 ? "+" : "") + Grouped(gain, de) : "-";
         }
         I("turn.past.r" + n, past || (here && j == 0) ? 1 : 0);
         T("turn.past.w" + n, past ? in.past[j - off].week : here && j == 0 ? (de ? "Diese Woche" : "This week") : "");
         T("turn.past.s" + n, line);
         T("turn.past.p" + n, made);
     }
-    I("turn.past.none", rows == 0 ? 1 : 0);
+    I("turn.past.none", rows == 0 && !here ? 1 : 0);
     I("turn.past.up", rows > 0 && made_all >= 0 ? 1 : 0);
     I("turn.past.dn", rows > 0 && made_all < 0 ? 1 : 0);
     const std::string weeks = std::to_string(rows) + (de ? (rows == 1 ? " Woche" : " Wochen") : rows == 1 ? " week" : " weeks");

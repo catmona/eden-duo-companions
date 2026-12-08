@@ -33,6 +33,8 @@ struct PageInput {
     int now = -1;  ///< the half-day that runs, 0-11 = Mon AM .. Sat PM, -1 on Sunday
     int buy = 0;   ///< Daisy Mae's price, 0 = not known
     int owned = 0; ///< turnips the player carries
+    int stored = -1; ///< turnips in home storage (the save's ItemChest, save11c C6), -1 = storage not read
+    int Held() const { return owned + (stored > 0 ? stored : 0); } ///< pockets and storage
     std::array<int, 12> price{}; ///< the whole week as the save has it, 0 = not known
     bool de = false;
     std::string week; ///< "Week of Nov. 29"

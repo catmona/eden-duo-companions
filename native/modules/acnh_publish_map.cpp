@@ -1022,7 +1022,10 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
                 if (donated.contains(c.item))
                     continue;
                 // the fish table holds the two dived ones too (the lab's romfs: "Sea butterfly", Sea, tiny)
-                if (const std::string en = cat->ItemName(Lang::USen, c.item); en == "squid" || en == "sea butterfly")
+                std::string en = cat->ItemName(Lang::USen, c.item);
+                for (char& ch : en)
+                    ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+                if (en == "squid" || en == "sea butterfly")
                     continue;
                 if (!(CritterHours(*cat, k, c.item, s.mo, s.hemi) & (1u << s.h)))
                     continue;

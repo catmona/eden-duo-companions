@@ -193,9 +193,9 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     if (const int64_t nd = cal::NextMarkDay(mo, later, today); nd > today) {
         const cal::Date g = cal::DateOf(nd);
         const int64_t k = nd - today;
-        const std::string in = n.de ? (k == 1 ? "morgen" : "in " + std::to_string(k) + " Tagen")
+        const std::string when = n.de ? (k == 1 ? "morgen" : "in " + std::to_string(k) + " Tagen")
                                     : (k == 1 ? "tomorrow" : "in " + std::to_string(k) + " days");
-        f.T("cal.v.now", (n.de ? "Als Nächstes: " : "Next: ") + n.date(g.m, g.d) + ", " + in);
+        f.T("cal.v.now", (n.de ? "Als Nächstes: " : "Next: ") + n.date(g.m, g.d) + ", " + when);
     } else {
         f.T("cal.v.now", "");
     }

@@ -111,12 +111,18 @@ struct ExtraSnapshot {
     /// per villager slot: did this player talk to them today (their memory of this player:
     /// TalkCountToday and its three places)
     std::array<int, 10> talked = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    /// per villager slot (save11a, NHSE GSaveMemory / Villager2): their memory of this player's Friendship
+    /// (EventFlagsNpcMemoryParam 10, 0..255), and MoveType bit 2 (villager +0x1267a: packed up to move away)
+    std::array<int, 10> friendship = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    std::array<int, 10> moving = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     /// residents whose memory says this player got a recipe or material from them today
     /// (GotRecipeorMaterial, a day flag)
     int recipes = -1;
-    /// Land.EventFlag: the Roost is open, Kapp'n sails, Katrina has moved in, the tailor is built
-    enum Place { Roost, Pier, Katrina, Tailor, PlaceCount };
-    std::array<int, PlaceCount> place = {-1, -1, -1, -1};
+    /// Land.EventFlag: the Roost is open, Kapp'n sails, Katrina has moved in, the tailor is built,
+    /// Gulliver's parts asked for today (JohnnyRequirePartsNum), hotel rooms unlocked
+    /// (HotelUnlockNormalRoomNumber, 0..8)
+    enum Place { Roost, Pier, Katrina, Tailor, JohnnyNeed, HotelRooms, PlaceCount };
+    std::array<int, PlaceCount> place = {-1, -1, -1, -1, -1, -1};
 };
 
 class ExtraReader {
@@ -143,7 +149,7 @@ public:
     /// land CountMarket1AfterBuild, CountTailorBuild, EnableTailorBuild, HghPeddlerPurchaceToday
     int land_shop_gate[4] = {-1, -1, -1, -1};
     std::array<int, ExtraSnapshot::DailyCount> flag_daily = {-1, -1, -1, -1, -1, -1, -1};
-    std::array<int, ExtraSnapshot::PlaceCount> land_place = {-1, -1, -1, -1};
+    std::array<int, ExtraSnapshot::PlaceCount> land_place = {-1, -1, -1, -1, -1, -1};
 
 private:
     bool Resolve(const Guest& g);

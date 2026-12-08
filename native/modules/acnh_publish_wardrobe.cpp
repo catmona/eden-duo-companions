@@ -106,6 +106,12 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         }
     uint64_t key = Mix(Mix(id, static_cast<uint64_t>(lang)), s.chest_hash);
     key = Mix(Mix(key, rkey), static_cast<uint64_t>(s.chest.size()));
+    // the pockets feed the colour counts, the disc pick and the pockets clause: they are part of the key, and a
+    // failed read is its own key (nothing shown, never "0 in your pockets")
+    key = Mix(key, s.pockets_ok ? 1 : 0);
+    if (s.pockets_ok)
+        for (const auto& pk : s.pockets)
+            key = Mix(Mix(key, pk.id), static_cast<uint64_t>(pk.sys) << 8 | pk.add);
     if (key == o_ward.key)
         return;
     o_ward.key = key;
@@ -134,7 +140,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     std::unordered_map<uint16_t, int> pheld;
     int ptotal = 0;
     for (const auto& pk : s.pockets) {
-        if (pk.Empty())
+        if (!s.pockets_ok || pk.Empty())
             continue;
         auto f = is_cloth.find(pk.id);
         if (f == is_cloth.end())
@@ -144,8 +150,8 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
             ++pheld[pk.id];
         }
     }
-    o_ward.T("txt.ward.sub", std::to_string(total) + (total == 1 ? " piece of clothing" : " clothes") + " in storage, " +
-                                 std::to_string(ptotal) + " in your pockets");
+    o_ward.T("txt.ward.sub", std::to_string(total) + (total == 1 ? " piece of clothing" : " clothes") + " in storage" +
+                                 (s.pockets_ok ? ", " + std::to_string(ptotal) + " in your pockets" : std::string{}));
 
     // the piece
     const Catalog::Item* item = cat->FindItem(id);
@@ -228,7 +234,6 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     }
     const int spare = n ? std::max(0, (E - X - sum) / n) : 0;
     o_ward.I("ward.n", n);
-    o_ward.I("ward.csmall", csmall ? 1 : 0);
     o_ward.T("txt.ward.nof", std::to_string(stored) + " of " + std::to_string(n));
     int x = X;
     for (int i = 0; i < MaxCols; ++i) {

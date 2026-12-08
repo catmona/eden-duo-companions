@@ -335,32 +335,11 @@ live::Need Publisher::WhatToRead() const {
     // are bound to a scene (the screen claims them only there) or cost a field walk.
     n.pockets = n.money = n.recipes = n.chest = n.today = n.kabu = n.profile = true;
     n.residents = n.museum = n.wish = true;
-    n.museum = page == 5 || (page == 2 && coll_open); // the museum chip, the art guide
-    // what a talk card draws from, on every page while one is up or its speaker is in reach
-    if (!card_who.empty())
-        n.pockets = n.museum = n.wish = n.today = n.residents = true;
-    if (abd_in) // the ABD moment: savings, wallet, Miles
-        n.money = true;
-    if (shop_in) // the Nook's Cranny moment: pockets, wallet, turnip prices, the native fruit
-        n.pockets = n.money = n.kabu = n.profile = true;
-    if (m2_scr > 0) // a home2set moment: pockets and money; storage for the chest and Tom Nook's desk
-        n.pockets = n.money = true;
-    if (m2_scr == 1 || m2_scr == 6)
-        n.chest = true;
-    if (s2_in || nookstop_in) // the shops 2 moments: pockets, wallet, Daisy Mae's price, donations, tickets in storage
-        n.pockets = n.money = n.kabu = n.today = n.museum = n.chest = true;
-    if (pg2_scr > 0) // a progress2 screen: pockets, money, the museum, storage, flags, the island's structures
-        n.pockets = n.money = n.museum = n.chest = n.phone = n.island = n.residents = true;
-    if (ward_bag) // the Wardrobe: the cursor's piece, storage, the residents' styles
-        n.pockets = n.chest = n.residents = true;
-    if (tailor_in) // Able Sisters: the wallet, the residents' styles
-        n.money = n.residents = n.villagers = true;
-    if (ev3_live) // talk3 event page: the festive DIYs learned, pockets and storage
-        n.pockets = n.chest = n.recipes = true;
-    if (nd_on) // talk3 new-day card: Daisy Mae, the forecast, the visitor
-        n.today = n.kabu = n.residents = true;
-    if (pmo_bag) // the Pockets moment: the museum band
-        n.museum = true;
+    // (every flag the moments below used to turn on is already on; only the per-scene reads stay conditional)
+    if (pg2_scr > 0) // a progress2 screen: the flags, the island's structures
+        n.phone = n.island = true;
+    if (tailor_in) // Able Sisters: the field villagers
+        n.villagers = true;
     return n;
 }
 
@@ -1104,6 +1083,9 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     status.I("ui.page", warm ? 0 : page);
     status.I("ui.prewarm", warm ? 1 : 0);
     status.I("ui.nav", ui_nav);
+    // the page a return to Home left, held only long enough for the page bind to pick its shrink: a later
+    // ui.pg change (a talk ending) must not shrink it again
+    status.I("ui.from", live::NowMs() - ui_from_ms < motion::UiFromMs ? ui_from : 0);
     { // v5 Home: the Clock's press (MOTION-SPEC LCmnDecideBtnPlus_Decide: scale 1, 0.9, 0.962, 1 at f0..3 of
       // 33 ms), the face down on its lip while it runs, then the Calendar opens as the tap's own action did
         int sc = 1000, down = 0;
@@ -1423,7 +1405,9 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                 if (extra.flag_daily[k] < 0)
                     extra.flag_daily[k] = FlagUid("EventFlagsPlayerParam", Today[k]);
             static const char* const Places[] = {"MuseumCafeConstruction_4_Opened", "KppTourStart",
-                                                 "CommuneBptDonation", "TailorBuilt"};
+                                                 "CommuneBptDonation", "TailorBuilt",
+                                                 "JohnnyRequirePartsNum",
+                                                 "HotelUnlockNormalRoomNumber"};
             for (size_t k = 0; k < extra.land_place.size(); ++k)
                 if (extra.land_place[k] < 0)
                     extra.land_place[k] = FlagUid("EventFlagsLandParam", Places[k]);
@@ -1764,6 +1748,10 @@ bool Publisher::Action(const char* action, int64_t a) {
             return false;
         tab_slide = !snap && coll_open == 0 && (page == 1 || page == 2 || page == 5) &&
                     (v == 1 || v == 2 || v == 5);
+        // motion12 S2: the page left on a return to Home, so ui.pg can shrink it into its tile (Critterpedia,
+        // DIY, Pockets, Art, Flowers) as the game's menus close into what opened them
+        ui_from = v != 5 || v == page ? 0 : (page == 3 || page == 4) ? page : page == 2 ? (coll_open ? coll_tab : 2) : 0;
+        ui_from_ms = live::NowMs();
         ++ui_nav;
         cal_view.open = cal_view.closed = cal_view.sheet = false;
         coll_open = 0;

@@ -11,7 +11,8 @@
 //   6 nook-office     a talk with Tom Nook (talk label "rco")
 //   7 music           a talk with K.K. ("tkkA")
 //   8 quest-visitor   a talk with Gulliver ("gul")
-// (4, the villager's house, is not built: the house a stage belongs to is not read.)
+// (4, the villager's house, has no moment of its own: the save's NpcHouseList owner of the house stage opens the talk
+// page's "At home" card (house1, acnh_publish_scene.cpp) with the save's Friendship and talked-today rows, save11a.)
 // Diagnostics: `adb shell setprop debug.acnh.m2 <n>` shows moment n, "" ends it.
 // Values (every one the game's, read now, or "" and drawn absent):
 //   m2.title / m2.plate / m2.subx / m2.sub      the title plate (as wide as the title) and the subtitle after it
@@ -623,21 +624,11 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         static const std::pair<uint32_t, const char*> kTools[] = {
             {Crc32("Axe"), "Axe"},         {Crc32("Shovel"), "Shovel"}, {Crc32("Net"), "Net"},
             {Crc32("FishingRod"), "Fishing rod"}, {Crc32("Ladder"), "Ladder"}, {Crc32("Slingshot"), "Slingshot"}};
-        static const uint32_t kAxeStone = Crc32("AxeStone");
         std::vector<Row> rs;
         int with = 0;
         for (const auto& [kind, word] : kTools) {
-            uint16_t got = 0, any = 0;
-            for (int i = 0; i < slots && !got; ++i)
-                if (const live::Item& it = s.pockets[i]; !it.Empty())
-                    if (const auto* ci = cat->FindItem(it.id); ci && (ci->kind == kind || (kind == kTools[0].first && ci->kind == kAxeStone)))
-                        got = it.id;
-            if (!got)
-                for (const auto& it : cat->Items())
-                    if (it.kind == kind) {
-                        any = it.id;
-                        break;
-                    }
+            const ToolPick tp = PickTool(*cat, s, slots, kind, kind == kTools[0].first);
+            const uint16_t got = tp.got, any = tp.any;
             with += got ? 1 : 0;
             if (got || any)
                 rs.push_back({art(got ? got : any, 52), word, "", "", got ? "" : "left at home"});
@@ -724,8 +715,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         }
         // visitors11 (b09): the songs keep their catalog order (they turned with the day, unexplained); the hero
         // features the focused one (the grid's first), the pill says how many of them the grid shows
-        const size_t off = 0;
-        const Catalog::Item* rec = ask.empty() ? nullptr : ask[off];
+        const Catalog::Item* rec = ask.empty() ? nullptr : ask[0];
         look(rec ? art(rec->id, 190) : "", "", "",
              own_ok ? "Song  \xC2\xB7  not in your music yet" : "Song  \xC2\xB7  a K.K. record",
              rec ? name_of(rec->id) : own_ok && songs > 0 ? "You have every K.K. song" : "K.K.'s songs are not read");
@@ -772,7 +762,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
              ask.size() > 6 ? "6 of " + Num(static_cast<int64_t>(ask.size())) : "");
         std::vector<Row> rs;
         for (size_t k = 0; k < ask.size() && k < 6; ++k) {
-            const auto* it = ask[(off + k) % ask.size()];
+            const auto* it = ask[k];
             rs.push_back({art(it->id, 52), "", "", "", "", name_of(it->id)});
         }
         list(3, rs, "", 0);
@@ -781,14 +771,23 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     case 8: { // Gulliver on the beach: the communicator parts
         title(kTitles[8], "On your beach"); // visitors11 (b09): the beach said once, here
         const uint16_t part = by_label("JohnnyQuest1"); // ItemParam 2381, the communicator part
-        const int parts = part ? std::min(5, in_pockets(part)) : 0;
+        // save11b C9: the parts are read from the save. Player.EventFlag JohnnyPartsCount (EventFlagsPlayerParam
+        // uid 387) is the count found, Land.EventFlag JohnnyRequirePartsNum (EventFlagsLandParam uid 169) the count
+        // he asks for; either unread leaves its half out (no guessed 5), the pockets stay the fallback
+        const int need_r = xs.place[live::ExtraSnapshot::JohnnyNeed];
+        const int need = need_r > 0 && need_r <= 9 ? need_r : 0;
+        const int slots = need ? need : 5;
+        const int got_r = PlayerFlag(s, "JohnnyPartsCount");
+        const int found = got_r >= 0 ? std::min(got_r, slots) : -1;
+        const int parts = part ? std::min(slots, in_pockets(part)) : 0;
+        const int have = found >= 0 ? found : parts;
         // the whole flat face on a disc (the photo cut him at the right and bottom), as Tom Nook's desk
         look("", ui + "npcphoto?who=gul&face=1&s=256", "", "Visitor  \xC2\xB7  a seagull sailor", "Gulliver");
-        // the parts found are a gap (what he was given or stored is not read; the pockets show only a lower
-        // bound): no count in the band unless all 5 are in the pockets, and the discs unmarked
+        const std::string all = need ? "all " + std::to_string(need) : std::string{"all his"};
         band(1, part ? icon(part, 40) : "",
-             parts >= 5 ? "You have all 5 communicator parts: give them to him"
-                        : "Dig up his communicator parts for him");
+             (need && have >= need) || (!need && found < 0 && parts >= 5)
+                 ? "You have " + all + " communicator parts: give them to him"
+                 : "Dig up his communicator parts for him");
         // b09: the part's 20 Bells said nothing; where the parts are buried does
         facts({{"Where they are", "", part ? std::string{"in the cracks in the sand"} : ""}});
         pill("p1", "Before he leaves", "");
@@ -797,15 +796,21 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             const int now = s.h * 60 + s.mi, m = ((5 * 60 - now) % 1440 + 1440) % 1440;
             left = std::to_string(m / 60) + " h " + std::to_string(m % 60) + " min";
         }
-        // v5 visitors: the parts in your pockets (read, a lower bound of what you dug up) as "N of 5"
         // the parts are counted once, in section 2's note and its slots (b09: "0 of 5" in a tile and the slots)
         tiles({{"His thanks", "", "A souvenir", "in the mail the next day"},
                {"Time left", "", left, "he sails away at 5 AM"}});
-        pill("p2", part ? "Communicator parts" : "", part ? std::to_string(parts) + " of 5 in your pockets" : "");
+        // the discs: one per part he asks for when that is read; else one per part found (no guessed total); no
+        // disc to draw leaves section 2 out (no empty band). Nothing read from the save: the pockets' 5 as before
+        const std::string of = need ? " of " + std::to_string(need) : "";
+        const int discs = need ? need : found >= 0 ? found : 5; // neither read: the pockets as before (v5 visitors)
+        const bool sec2 = part && discs > 0;
+        pill("p2", sec2 ? "Communicator parts" : "",
+             !sec2        ? ""
+             : found >= 0 ? std::to_string(found) + of + " found"
+                          : std::to_string(parts) + of + " in your pockets");
         list(3, {}, "");
-        if (part)
-            for (int k = 0; k < 5; ++k)
-                slot_row.push_back({icon(part, 64), "", k < parts});
+        for (int k = 0; sec2 && k < discs; ++k)
+            slot_row.push_back({icon(part, 64), "", k < have});
         break;
     }
     default:
