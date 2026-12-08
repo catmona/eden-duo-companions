@@ -682,29 +682,51 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         break;
     }
     case 9: { // Label
-        const std::string h = hours(1); // the design's "Able Sisters open until 9 PM"
-        fact = "Able Sisters " + (h.rfind("until ", 0) == 0 ? "open " + h : h);
+        // shops11b (judge b08: the Able Sisters' hours in her header, "her theme", "Able Sisters" and zero tickets each
+        // said three times, "1 Label item" and "1 of 8 styles" not the game's): she visits, so the header says only
+        // that; the ticket's rule is her own words (TalkSNpc hgc/SP_hgc 041: "exchange it for an item that costs
+        // 3,000 Bells or less. Now, you can't use it at Timmy and Tommy's shop. ... I'll send my gift to you in the
+        // mail"), its price read from that line; her theme of the day is not read, so no card names it
+        fact = "Visiting today";
         const uint16_t tk = find_label("TailorTicket");
         const int p = count_in(tk, false), c = count_in(tk, true);
-        kind = std::string{"Ticket"} + kDot + "from Label";
+        std::string cap; // "3,000": the first number in her ticket line, as the game writes it in this language
+        if (const auto m = cat->Message(l, "TalkSNpc/hgc/SP_hgc")) {
+            const std::string t = m->Text("041");
+            for (size_t i = t.find_first_of("0123456789"); i != std::string::npos && i < t.size(); ++i) {
+                const char ch = t[i];
+                if (std::isdigit(static_cast<unsigned char>(ch)) ||
+                    ((ch == ',' || ch == '.' || ch == '\'') && i + 1 < t.size() &&
+                     std::isdigit(static_cast<unsigned char>(t[i + 1]))))
+                    cap += ch;
+                else
+                    break;
+            }
+        }
+        kind = std::string{"Her gift"} + kDot + "sent by mail";
         if (tk) {
             look_icon = icon(tk, 190);
             name = name_of(tk, 0);
         } else {
             nr = "Label's ticket is not read from the game";
         }
-        band = 0;
-        band_txt = "Trade it at the Able Sisters";
-        band_face = std::string{Key} + "icon/npc/hgc";
+        band = 2;
+        band_txt = "Use it at the Able Sisters";
+        if (!cap.empty()) { // the hero's fact line: what one ticket buys
+            segs.push_back({0, "One item up to", true});
+            segs.push_back({1, "", false});
+            segs.push_back({0, cap, false});
+        }
         s1 = 6;
-        // v5 visitors: her theme and the outfit are not read; the tickets you hold (read) and her rules fill the cards
         if (tk)
             t1.push_back({"Your tickets", std::to_string(p + c),
                           std::to_string(p) + " in your pockets, " + std::to_string(c) + " in storage", 2, icon(tk, 44)});
-        t1.push_back({"Match her theme", "1 or 2 tickets", "a closer fit earns more", 0, ""});
+        // SP_hgc 003 and 023-025: she names a fashion theme; the outfit needs at least a top and a bottom
+        t1.push_back({"To earn tickets", "Top and bottom", "dressed to the theme she names", 0, ""});
         s2 = 8;
-        u.push_back({"Her theme", "1 of 8 styles", "comfy, formal, sporty and more", 0, ""});
-        u.push_back({"A ticket buys", "1 Label item", "at the Able Sisters", 0, ""});
+        // SP_hgc 041 (not at Timmy and Tommy's) and 73 (what she brings is on show at the tailor shop the next day)
+        u.push_back({"Not taken at", "Nook's Cranny", "only at the tailor shop", 0, ""});
+        u.push_back({"Her own designs", "Next day", "on show at the tailor shop", 0, ""});
         break;
     }
     case 10: { // Mabel: the game's rules for her shop and for the Cranny's upgrade, never your progress
