@@ -1217,7 +1217,25 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             const std::string w = key.Str("w", "i");
             const char* t = w == "f" ? "StampFishA^s" : w == "o" ? "StampFossilA^s" : w == "a" ? "StampArtA^s"
                                                                                                : "StampIsectA^s";
-            out = draw::CropAlpha(draw::MaskTint(art.Tex("LMuseumStamp", t), key.Col("c", C("4f8f3a"))));
+            const Rgba c = key.Col("c", C("4f8f3a"));
+            out = draw::MaskTint(art.Tex("LMuseumStamp", t), c);
+            // shops14d (r5: the Art gallery stamp square beside three round ones): the game's square StampArtA is
+            // cut to the same disc, its frame redrawn as the round stamps' rim (12 px of 300)
+            if (w == "a" && !out.Empty()) {
+                const double cx = out.w / 2.0, cy = out.h / 2.0, r = std::min(out.w, out.h) / 2.0 - 1;
+                for (int y = 0; y < out.h; ++y)
+                    for (int x = 0; x < out.w; ++x) {
+                        uint8_t* q = out.At(x, y);
+                        const double d = std::hypot(x + 0.5 - cx, y + 0.5 - cy);
+                        if (d > r)
+                            q[3] = 0;
+                        else if (d > r - 12)
+                            q[0] = c.r, q[1] = c.g, q[2] = c.b, q[3] = 255;
+                        else if (d > r - 22)
+                            q[3] = 0;
+                    }
+            }
+            out = draw::CropAlpha(out);
         } else if (n == "box")
             out = draw::CropAlpha(art.Tex("LPostBtn", "Icon_Box^w"));
         else if (n == "timer") // the stopwatch before a Home bar countdown (FIX-online-r2, mock TIMER)
