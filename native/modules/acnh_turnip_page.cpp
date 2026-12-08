@@ -114,6 +114,10 @@ void Page::Facts(int64_t ms) {
     T("turn.buy", in.buy > 0 ? Grouped(in.buy, in.de) : "");
     I("turn.hasbuy", in.buy > 0);
     I("turn.line", -px(in.buy));
+    // a number that would sit on Daisy Mae's dashed line goes just above it (b06 turnips 2: the line struck "79"
+    // and "72"): y is the number's bottom over the chart's floor, tall its height, the line 4 px high at line
+    const int line = -px(in.buy);
+    const auto lift = [&](int y, int tall) { return in.buy > 0 && y - tall < line + 2 && y > line - 2 ? line - 6 : y; };
     for (int i = 0; i < 4; ++i)
         T(at("ax", i, ""), std::to_string(std::lround(to.top) * i / 3));
 
@@ -135,6 +139,7 @@ void Page::Facts(int64_t ms) {
         const std::string s = old ? std::to_string(p) : "";
         I(at("b", i, ".h"), h);
         I(at("b", i, ".y"), -h);
+        I(at("b", i, ".ly"), lift(-h, 22));
         T(at("b", i, ".s"), s);
         T(at("b", i, ".k"), Back(s, 19, 36));
 
@@ -161,6 +166,7 @@ void Page::Facts(int64_t ms) {
         I(at("r", i, ".h"), top - low);
         I(at("r", i, ".lo"), -low);
         I(at("r", i, ".hi"), -top);
+        I(at("r", i, ".ly"), lift(-top, 22));
         T(at("r", i, ".a"), tall ? hi : "");
         T(at("r", i, ".b"), tall ? lo : "");
         T(at("r", i, ".s"), both);
@@ -172,6 +178,7 @@ void Page::Facts(int64_t ms) {
     I("turn.cur.x", std::max(in.now, 0) * Step);
     I("turn.cur.h", cur_h);
     I("turn.cur.y", -cur_h);
+    I("turn.cur.ly", lift(-cur_h, 28));
     T("turn.cur.s", cur);
     T("turn.cur.k", Back(cur, 23, 42));
     I("turn.later", coming);
@@ -259,14 +266,32 @@ void Page::V5(const Values& v) {
         I("turn.o.e" + std::to_string(r), r == last ? 1 : 0);
     I("turn.o.known", known ? 1 : 0);
     I("turn.o.unk", known ? 0 : 1);
+    // prices that fit no pattern leave no odds: the line under the bar gives the week's best price so far
+    // and what it pays over Daisy Mae's (b06 turnips 3: two lines said the same non-answer over an empty band)
+    if (!known && has_price) {
+        int best = -1;
+        for (int i = 0; i <= in.now && i < 12; ++i)
+            if (in.price[static_cast<size_t>(i)] > 0 && (best < 0 || in.price[static_cast<size_t>(i)] > in.price[static_cast<size_t>(best)]))
+                best = i;
+        if (best >= 0) {
+            static const char* const DEn[6] = {"Mon.", "Tue.", "Wed.", "Thu.", "Fri.", "Sat."};
+            static const char* const DDe[6] = {"Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa."};
+            const int bp = in.price[static_cast<size_t>(best)], gain = bp - in.buy;
+            under = (de ? "Bester Preis bisher: " : "Best price so far: ") + Grouped(bp, de) + ", " +
+                    (de ? DDe[best / 2] : DEn[best / 2]) + " " + (best % 2 == 0 ? (de ? "vorm." : "AM") : (de ? "nachm." : "PM"));
+            if (in.buy > 0 && gain != 0)
+                under += std::string{" ("} + (gain > 0 ? "+" : "") + Grouped(gain, de) +
+                         (de ? " pro R\xc3\xbc" "be zu Daisy Mae)" : " a turnip on Daisy Mae's)");
+        }
+    }
     T("turn.o.under", under);
     // no odds made up: before a price is out and without last week's pattern the bar says so
-    T("turn.o.unk.s", known ? "" : has_price ? (de ? "Diese Preise passen zu keinem der vier Muster" : "These prices fit none of the four patterns")
+    T("turn.o.unk.s", known ? "" : has_price ? (de ? "Diese Preise passen zu keinem der vier Muster, also keine Chancen" : "These prices fit none of the four patterns, so no odds")
                                    : de ? "Muster der letzten Woche noch nicht gesehen: Chancen ab n\xc3\xa4" "chster Woche"
                                         : "Last week's pattern not seen yet: odds from next week");
     static const char* const EnLow[4] = {"up and down", "big spike", "falling", "small spike"};
     const std::string after = in.last >= 0 ? std::string{de ? De[in.last] : EnLow[in.last]} : "";
-    T("turn.o.say", has_price && !fits ? (de ? "Muster dieser Woche: Preise bitte im Spiel pr\xc3\xbc" "fen" : "This week's pattern: check the prices in the game")
+    T("turn.o.say", has_price && !fits ? (de ? "Muster dieser Woche" : "This week's pattern")
                     : in.last >= 0 ? (de ? "Muster dieser Woche, nach letzter Woche: " + after + (has_price ? " und den Preisen bisher" : "")
                                        : "This week's pattern, after last week's " + after + (has_price ? " and the prices so far" : ""))
                     : has_price ? (de ? "Muster dieser Woche, nach den Preisen bisher (letzte Woche nicht gesehen)"
@@ -282,7 +307,7 @@ void Page::V5(const Values& v) {
                                            : (de ? "bis 12 Uhr" : "till noon");
     } else {
         const int p = in.price[static_cast<size_t>(in.now)];
-        head = de ? "Nook kauft heute" : "Nook's buys today";
+        head = de ? "Nooks Laden zahlt heute" : "Nook's Cranny pays today";
         value = p > 0 ? Grouped(p, de) + (de ? " pro St\xc3\xbc" "ck" : " each") : "-";
         tail = p <= 0 ? (de ? "noch kein Preis" : "no price yet")
                       : in.now % 2 == 0 ? (de ? "bis 12 Uhr" : "till noon") : (de ? "bis 22 Uhr" : "till 10 PM");
@@ -298,6 +323,10 @@ void Page::V5(const Values& v) {
     static const char* const DayDe[6] = {"Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa."};
     int64_t made_all = 0;
     const size_t rows = std::min<size_t>(in.past.size(), 3);
+    // no past week yet: the first row is this week as it stands (turnips in the pockets, Daisy Mae's price, what
+    // they bring at today's price), so the card holds a true row instead of a heading over an empty panel (b06)
+    const bool here = rows == 0 && in.buy > 0;
+    const int now_p = in.now >= 0 ? in.price[static_cast<size_t>(in.now)] : 0;
     for (size_t j = 0; j < 3; ++j) {
         const std::string n = std::to_string(j);
         std::string line, made;
@@ -323,8 +352,13 @@ void Page::V5(const Values& v) {
             if (sold)
                 made_all += p.profit;
         }
-        I("turn.past.r" + n, j < rows ? 1 : 0);
-        T("turn.past.w" + n, j < rows ? in.past[j].week : "");
+        if (here && j == 0) {
+            line = in.owned > 0 ? Grouped(in.owned, de) + (de ? " in den Taschen, gekauft zu " : " in your pockets, bought at ") + Grouped(in.buy, de)
+                                : (de ? "keine in den Taschen (Daisy Mae: " : "none in your pockets (Daisy Mae: ") + Grouped(in.buy, de) + ")";
+            made = in.owned > 0 && now_p > 0 ? (now_p > in.buy ? "+" : "") + Grouped(static_cast<int64_t>(now_p - in.buy) * in.owned, de) : "-";
+        }
+        I("turn.past.r" + n, j < rows || (here && j == 0) ? 1 : 0);
+        T("turn.past.w" + n, j < rows ? in.past[j].week : here && j == 0 ? (de ? "Diese Woche" : "This week") : "");
         T("turn.past.s" + n, line);
         T("turn.past.p" + n, made);
     }
@@ -333,9 +367,10 @@ void Page::V5(const Values& v) {
     I("turn.past.dn", rows > 0 && made_all < 0 ? 1 : 0);
     const std::string weeks = std::to_string(rows) + (de ? (rows == 1 ? " Woche" : " Wochen") : rows == 1 ? " week" : " weeks");
     T("turn.past.t", rows == 0 ? "" : (made_all > 0 ? "+" : "") + Grouped(made_all, de) + (de ? " in " : " in ") + weeks);
-    T("turn.past.a", rows > 0 ? "" : de ? "Noch keine vergangenen Wochen" : "No past weeks yet");
-    T("turn.past.b", rows > 0 ? "" : de ? "Ab dieser Woche merkt sich die App, was du kaufst und verkaufst."
-                                        : "From this week on, what you buy and sell is kept here.");
+    T("turn.past.a", rows > 0 || here ? "" : de ? "Noch keine vergangenen Wochen" : "No past weeks yet");
+    T("turn.past.b", rows > 0 ? "" : here ? (de ? "Wenn die Woche endet, bleibt sie hier stehen." : "When the week ends, it stays here.")
+                                         : de ? "Ab dieser Woche merkt sich die App, was du kaufst und verkaufst."
+                                              : "From this week on, what you buy and sell is kept here.");
     T("turn.past.h", de ? "Vergangene Wochen" : "Past weeks");
     T("turn.v5.h", de ? "Diese Woche" : "This week");
     T("turn.v5.daisy", in.buy > 0 ? (de ? "Daisy Maes Preis: " : "Daisy Mae's price: ") + Grouped(in.buy, de) : "");

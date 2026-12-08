@@ -17,7 +17,7 @@
 // Able Sisters (SceneStructure 24, IdrTailor): the styles the residents wear.
 //   tailor.on                  1 inside Able Sisters, the pockets shut, not sent away with the Island button
 //   tailor.wallet              the pockets wallet
-//   tailor.c<j>.*              six style cells, most worn first: name, cnt ("3 residents", 2 or more), cx, none,
+//   tailor.c<j>.*              six style cells, most worn first: name, cnt ("3 residents", "1 resident"), cx, none,
 //                              nonetxt, n, f<k>.on/face/name/x (three faces at most, centred in the cell)
 // Not read: the shelf item the player points at in the shop (pmo-tailor).
 #include "acnh_publish.h"
@@ -317,7 +317,7 @@ void Publisher::BuildTailor(const live::LiveSnapshot& s) {
         const std::string p = "tailor.c" + std::to_string(j) + ".";
         const int n = static_cast<int>(w.size());
         o_tailor.T(p + "name", StyleWord[sx]);
-        o_tailor.T(p + "cnt", n >= 2 ? std::to_string(n) + " residents" : "");
+        o_tailor.T(p + "cnt", n >= 2 ? std::to_string(n) + " residents" : n == 1 ? "1 resident" : "");
         const int stw = DrawnW(widths, StyleWord[sx], 26); // 0 (unmeasured): hidden by the manifest (v5anchor)
         o_tailor.I(p + "cx", stw > 0 ? stw + 16 : 0);
         o_tailor.I(p + "none", n == 0 && !res.empty() ? 1 : 0);
