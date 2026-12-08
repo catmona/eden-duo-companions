@@ -98,7 +98,7 @@ int IdOf(std::string_view who) {
 const char* const kTitles[] = {"", "Nook Shopping", "Daisy Mae", "C.J.", "Flick", "Jolly Redd",
                                "Leif", "Kicks", "Saharah", "Label", "Mabel"};
 // the section titles, in the order of patch_v5shops2.py SEC1 / SEC2
-const char* const kSec1[] = {"If you order it", "If you buy now", "Next Sunday", "If you sell your fish to C.J.",
+const char* const kSec1[] = {"If you order today", "If you buy now", "Next Sunday", "If you sell your fish to C.J.",
                              "If you sell your bugs to Flick", "If you buy it", "Her theme today", "To open the Able Sisters",
                              "Nook Miles+ today"};
 const char* const kSec2[] = {"Orders today", "Selling them", "Sells best to C.J.", "Sells best to Flick",
@@ -223,6 +223,10 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         for (size_t i = 0; i < n; ++i) {
             if (it[i].Empty())
                 continue;
+            // shops11 (judge b07: a leaf with no name over "888"): an item with no name in the player's language is not
+            // one the shop shows, so it takes no slot
+            if (name_of(it[i].id, it[i].free).empty())
+                continue;
             const auto* ci = cat->FindItem(it[i].id);
             grid.push_back({it[i].id, it[i].free, 1, ci && ci->price > 0 ? ci->price : 0});
         }
@@ -346,8 +350,15 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                 u.clear(); // one task alone would leave half the row empty: the section shows its line instead
             if (u.empty() && s.stock_ok) { // no tasks read: the day's Nook Shopping selection, ordered here
                 stock_grid(s.stock_catalog.data(), s.stock_catalog.size());
-                if (grid_on)
+                if (grid_on) {
                     s2 = 10;
+                    if (s.clock_ok) {
+                        const int left = 24 * 60 - shops::DayMinute(s.h, s.mi);
+                        note = "new selection and tasks at 5 AM, in " +
+                               (left >= 60 ? std::to_string(left / 60) + " h " : std::string{}) +
+                               std::to_string(left % 60) + " min";
+                    }
+                }
             }
             if (t1.size() == 1 && s.wallet >= 0)
                 t1.insert(t1.begin(), {"In your wallet", Num(wallet), "to spend at the counter", 1, ""});
@@ -730,13 +741,15 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     // shop9: Nook Shopping has no looking-at card (no cursor is read); its tiles move up into the card's place (s2.y1)
     // and the daily selection fills the rest, all ten in four rows (patch_v5shop9: s2.look.card, s2.y1, s2.big)
     // shops11: Leif's stall (up to ten plants) takes the same tall card under his looking-at card; the first section
-    // goes (s2.sec1 0: its card, title and tiles), the band says the sum
-    const bool big = (id == 1 || id == 6) && grid_on, sec1 = !(id == 6 && big), lift = id == 1 || !sec1;
+    // goes (s2.sec1 0: its card, title and tiles), the band says the sum. The Nook Stop (judge b03: its Miles were
+    // nowhere, "If you order it" headed the wallet) keeps its Miles card and, with no tasks read, does the same
+    const bool cat_page = id == 1 && !nookstop_in, big = (id == 1 || id == 6) && grid_on,
+               sec1 = !((id == 6 || (id == 1 && nookstop_in)) && big), lift = cat_page || !sec1;
     if (!sec1) {
         t1.clear();
         s1 = -1;
     }
-    o_s2.I("s2.look.card", id == 1 ? 0 : 1);
+    o_s2.I("s2.look.card", cat_page ? 0 : 1);
     o_s2.I("s2.y1", lift ? -320 : 0);
     o_s2.I("s2.big", big ? 1 : 0);
     o_s2.I("s2.sec1", sec1 ? 1 : 0);
@@ -868,7 +881,9 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         o_s2.I(p + "l2", two ? 1 : 0);
         // a widget takes one y_bind: the slot's offset (the section shift; in the tall card the rows 23 px further
         // apart, so four rows fill it), and the name line's and the price line's (two lines: -16 / +10)
-        const int y = (lift ? -320 : 0) + (big ? (i / 3) * 23 : 0);
+        // three rows or fewer (a nameless item left out) spread over the card's four-row height, no band under them
+        const int rows = (std::min(static_cast<int>(grid.size()), kGridN) + 2) / 3;
+        const int y = (lift ? -320 : 0) + (big ? (i / 3) * (rows <= 3 ? 46 : 23) : 0);
         o_s2.I(p + "y", y);
         o_s2.I(p + "yn", y - (two ? 16 : 0));
         o_s2.I(p + "yp", y + (two ? 10 : 0));

@@ -357,7 +357,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             const int64_t sell = sell_of(h.id);
             facts({{"Stacks of", "", Num(mx)}, {"Nook's buys", bell34, sell > 0 ? Num(sell) : ""}});
             const int take = chest_read ? std::min(h.room, h.home) : 0;
-            pill("p1", chest_read ? (take > 0 && take == h.home ? "If you take all " + Num(take) + " out"
+            // shops11 (judge b08: "If you take 0 out" helped nothing): with nothing to take the pill names the stack
+            pill("p1", chest_read && take > 0 ? (take == h.home ? "If you take all " + Num(take) + " out"
                                                                 : "If you take " + Num(take) + " out")
                                   : "Your pocket stacks",
                  "");
@@ -378,7 +379,13 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                 rs.push_back({icon(h.id, 52), name_of(h.id, h.free) + " x" + Num(h.pockets), "",
                               (k == h.home ? "take all " : "take ") + Num(k), ""});
             }
-        list(3, rs, chest_read ? "Every stack in your pockets that storage also holds is full" : "Open a storage page to match it to your pockets", 0);
+        // shops11 (judge b08: "every stack is full" beside "room for 224 more"): the empty list says which is true
+        const bool roomy = std::any_of(hv.begin(), hv.end(), [](const Have& h) { return h.room > 0; });
+        list(3, rs,
+             !chest_read ? "Open a storage page to match it to your pockets"
+             : roomy     ? "Storage holds none of what your stacks have room for"
+                         : "Every stack in your pockets is full",
+             0);
         break;
     }
     case 2: { // cooking: the apple recipes and the apples in the pockets
