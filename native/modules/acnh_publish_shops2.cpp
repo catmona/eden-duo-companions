@@ -108,7 +108,6 @@ const char* const kSec2[] = {"Orders today", "Selling them", "Sells best to C.J.
                              "Nearest to done", "Done today"};
 constexpr int kNS1 = sizeof(kSec1) / sizeof(kSec1[0]);
 constexpr int kNS2 = sizeof(kSec2) / sizeof(kSec2[0]);
-constexpr int kOneRowDrop = 56; // the short card's one row: half the second row's height down (shops11b)
 constexpr int kGridN = 10; // grid slots: six, all ten of Nook Shopping's daily selection (patch_v5shop9 s2.g.6-9)
 
 const char* const kWday[] = {"Sun.", "Mon.", "Tue.", "Wed.", "Thu.", "Fri.", "Sat."};
@@ -257,6 +256,11 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             if (got >= 0) {
                 band = got > 0 ? 0 : 1;
                 band_txt = got > 0 ? "Today's login Miles: collected" : "Today's login Miles: not collected yet";
+                // shops14a (r5 nookstop: no streak; lab14 product gap): the game's own count of login days at the
+                // terminal, EventFlagsPlayerParam RcoMachineDailyLoginDays, said on the band when read
+                const int days = xs.daily[live::ExtraSnapshot::LoginDays];
+                if (days > 0)
+                    band_txt += std::string{kDot} + "login day " + std::to_string(days);
             }
             // a Bell voucher is 500 Miles here and sells for a quarter of its catalog price (acnh_publish_abd.cpp)
             if (abd_voucher < 0) {
@@ -268,7 +272,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                     }
             }
             if (s.miles >= 500 && abd_voucher > 0) {
-                segs.push_back({0, std::to_string(s.miles / 500) + " Bell vouchers", true});
+                // shops14a (r5 nookstop: "25 Bell vouchers 75,000" read as owned): what the Miles could buy
+                segs.push_back({0, "Could buy " + std::to_string(s.miles / 500) + " Bell vouchers", true});
                 segs.push_back({1, "", false});
                 segs.push_back({0, Num((s.miles / 500) * abd_voucher), false});
             }
@@ -356,7 +361,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                     s2 = 10;
                     if (s.clock_ok) {
                         const int left = 24 * 60 - shops::DayMinute(s.h, s.mi);
-                        note = "new selection and tasks at 5 AM, in " +
+                        // shops14a (r5 nookstop: "tasks at 5 AM" named tasks not shown): the list is the selection
+                        note = "new selection at 5 AM, in " +
                                (left >= 60 ? std::to_string(left / 60) + " h " : std::string{}) +
                                std::to_string(left % 60) + " min";
                     }
@@ -454,7 +460,9 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                 t1.push_back({"You could buy", Num(n), "at this week's price", 2, icon(kabu, 44)});
         }
         s2 = 1;
-        u.push_back({"Nook's Cranny buys them", "Mon. to Sat.", "a new price at noon", 0, ""});
+        // shops14a (r5 daisy: "a new price at noon" told half): TalkSNpc rcm/SP_rcm_10_Renual 011, "The price is set in
+        // the morning and afternoon": one price till noon, another after
+        u.push_back({"Nook's Cranny buys them", "Mon. to Sat.", "one price till noon, one after", 0, ""});
         if (s.clock_ok) {
             const int64_t sun = today - Wday(today) + 7; // the coming Sunday: this week's turnips spoil then
             u.push_back({"They spoil", DayWord(here ? sun : sun + 7),
@@ -501,10 +509,10 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             nf += k;
             // shops11b (judge b04): every kind held is listed, the best first; the one kept for the museum says so
             // (a kind held once and not donated: its price, "to donate", never added to the sum)
+            // shops14a (r5 M19: the kept Snail listed as a sale, "375 to donate" read as a fee): a kind held once and
+            // not donated is not for sale, so the list leaves it out; the hero's band and the tile's "kept" say it
             if (k > 0)
                 grid.push_back({g.id, g.free, k, g.each * 3 / 2, keep ? "+1 kept" : ""});
-            else if (keep)
-                grid.push_back({g.id, g.free, 1, g.each * 3 / 2, "to donate"});
         }
         // looking at: the cursor's catch, else the best one in the pockets
         const Slot* lk = nullptr;
@@ -583,7 +591,9 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         break;
     }
     case 5: { // Jolly Redd
-        fact = std::string{"On the beach today"} + kDot + "1 a day"; // the design's tail: one work a visit
+        // shops14a (r5 redd: "1 a day" cryptic): TalkSNpc fox/SP_fox 020, "a limit of one art piece per customer per day"
+        // shops14e: the line took two (it ran under the title); "Here today" as Flick's and C.J.'s, the game's own words
+        fact = std::string{"Here today"} + kDot + "one art piece a day";
         // shops11 (judge b07: "Jolly Redd", his boat's name, "on Redd's boat" and "On the boat today" said one thing four
         // times): his name stays in the title, the boat in the grid's title; the hero names what he sells
         kind = std::string{"Art"} + kDot + "real or fake";
@@ -664,7 +674,9 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         s2 = 4;
         note = "";
         // the boat's stock not read: the true rules of the visit in the bottom card, never a not-read line
-        u.push_back({"On his boat", "4 works", "and 2 pieces of furniture", 0, ""});
+        // shops14a (data gate: the device read Land.Shop 0x490C38 as 5 works and a chair, so "4 works and 2 pieces of
+        // furniture" was no rule): his own words, fox/SP_fox 001 "fine art and rare furniture", with no counts
+        u.push_back({"On his boat", "Fine art", "and rare furniture", 0, ""});
         u.push_back({"If it is fake", "Blathers refuses it", "a real one goes to the museum", 0, ""});
         if (s.stock_ok) { // Land.Shop 0x490C38: four works, then two pieces of furniture; a forgery has its own id
             if (real + fake > 0)
@@ -789,7 +801,9 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         // SP_hgc 003 and 023-025: she names a fashion theme; the outfit needs at least a top and a bottom
         // shops13b (FIX13-LEFT: her theme is not read): the tile names her theme in the not-read look, and its sub
         // keeps the rule (a top and a bottom), so the page does not read as if it knew today's theme
-        t1.push_back({"Her theme today", "", "wear a top and bottom to it", 0, ""});
+        // shops14a (r5 M14: the empty tile is a placeholder): the tile says what is true without the theme, her own
+        // rule (SP_hgc 002 "I'll call out a specific fashion theme", 023 "wear at least a top and bottom")
+        t1.push_back({"Her theme", "Called out today", "wear at least a top and bottom", 0, ""});
         s2 = 8;
         // SP_hgc 041 (not at Timmy and Tommy's) and 73 (what she brings is on show at the tailor shop the next day)
         u.push_back({"Not taken at", "Nook's Cranny", "Timmy and Tommy refuse it", 0, ""});
@@ -813,9 +827,12 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         if (xs.hgh_bought < 0 || xs.tailor_count < 0 || xs.tailor_ready < 0) { // flags not read: the known rules
             // shops13b (FIX13-LEFT: goals shown when her flags are not read): the same three tiles as a read, each in
             // the not-read look (a labelled tile with no value), since a failed read shows nothing of its own
-            t1.push_back({"On this visit", "", "bought from her", 0, ""});
-            t1.push_back({"Toward her shop", "", "the game's own count", 0, ""});
-            t1.push_back({"Her shop", "", "if she opens one", 0, ""});
+            // shops14a (r5 M14: three empty tiles are placeholders): her own words instead, TalkSNpc hgh/SP_hgh_00_Peddler
+            // 008 ("selling first thing in the morning until about 10 at night"), 010 ("different stuff each time I
+            // visit") and 003 ("open my own shop right here on the island ... build up a customer base first")
+            t1.push_back({"Her hours", "Till about 10 PM", "from first thing in the morning", 0, ""});
+            t1.push_back({"Her stock", "New each visit", "different clothes each time", 0, ""});
+            t1.push_back({"Her dream", "Her own shop", "once she has customers here", 0, ""});
         } else {
             t1.push_back({"On this visit", xs.hgh_bought ? "Bought" : "Nothing yet",
                           xs.hgh_bought ? "from her stall" : "buy from her stall", 0, ""});
@@ -825,9 +842,11 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         }
         s2 = 9;
         note = "and one visit from Mabel";
-        u.push_back({"Nook's Cranny open", xs.market_days < 0 ? "30 days" : "Day " + Num(xs.market_days),
-                     xs.market_days < 0 ? "since it was built" : "of the 30 it needs", 0, ""});
-        u.push_back({"Bells traded there", "200,000", "in sales to the Cranny", 1, ""});
+        // shops14a (r5 mabel: "30 days / since it was built" and "200,000 / in sales" read as the player's figures):
+        // each tile says it is a condition still to meet; the save's day count when read
+        u.push_back({"Cranny open at least", xs.market_days < 0 ? "30 days" : "Day " + Num(xs.market_days),
+                     xs.market_days < 0 ? "one condition for her shop" : "of the 30 it needs", 0, ""});
+        u.push_back({"Sold at the Cranny", "200,000", "Bells in all, another condition", 1, ""});
         break;
     }
     default:
@@ -959,6 +978,16 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         if (two) row_two[static_cast<size_t>(i / 3)] = 1;
         if (cnt && (!g.tag.empty() || two || nmw + 10 + cw > NameFits(GridNameW))) row_low[static_cast<size_t>(i / 3)] = 1;
     }
+    // shops14e: the cards' middle strips (20 px each) end under the last row: the tall card 6 a row and 3 (27 for four
+    // rows, as before), the short card 11 for two rows and 6 for one; the foot piece moves up with them
+    const int rows_n = (ng + 2) / 3;
+    bool two_any = false;
+    for (int r = 0; r < rows_n; ++r) two_any = two_any || (!big && row_two[static_cast<size_t>(r)] != 0);
+    const int bgn = std::min(27, 6 * std::max(rows_n, 1) + 3), sgn = rows_n == 1 ? 6 : 11;
+    o_s2.I("s2.bgn", bgn);
+    o_s2.I("s2.bgy", (bgn - 27) * 20);
+    o_s2.I("s2.sgn", sgn);
+    o_s2.I("s2.sgy", (sgn - 11) * 20);
     for (int i = 0; i < kGridN; ++i) {
         const std::string p = "s2.g." + std::to_string(i) + ".";
         if (i >= ng) {
@@ -992,17 +1021,16 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         o_s2.I(p + "l2", two ? 1 : 0);
         const bool rtwo = row_two[static_cast<size_t>(i / 3)] != 0;
         // a widget takes one y_bind: the slot's offset (the section shift; in the tall card the rows 23 px further
-        // apart, so four rows fill it), and the name line's and the price line's (two lines: -16 / +10)
-        // three rows or fewer (a nameless item left out) spread over the card's four-row height, no band under them
-        const int rows = (std::min(static_cast<int>(grid.size()), kGridN) + 2) / 3;
-        // shops11b: one row in the short card sits on its middle, not under the title with a band below
-        // places12b (judge: a 150 px band under three rows): in the tall card three rows or fewer take the four rows'
-        // span, rows 180 apart (97 + 83) from its top to its last row's place; one or two rows sit on its middle
-        const int span = big && rows <= 3 ? (3 - std::max(rows, 1)) * 90 : 0;
-        const int y = (lift ? -320 : 0) +
-                      (big ? span + (i / 3) * (rows <= 3 ? 83 : 23) : rows == 1 ? kOneRowDrop : 0);
+        // apart), and the name line's and the price line's (two lines: -16 / +10)
+        // shops14e (r5 M8: nookstop rows 180 apart for 70 of content, nookshopping 100 px under each row, cjflick's one
+        // row 90 px under its title): the rows keep their pitch (the tall card 120, the short 97) from the card's top
+        // and the card ends under its last row (s2.bgn / s2.sgn below). r5 M13 (redd): a two-line row in the short
+        // card moves up 8, so the grid sits as far from the card's foot as from its title
+        const int y = (lift ? -320 : 0) + (big ? (i / 3) * 23 : two_any ? -8 : 0);
         o_s2.I(p + "y", y);
-        o_s2.I(p + "yn", y - (rtwo ? 16 : 0));
+        // r5 M13 (redd, visitor-shop: a one-line name in a two-line row left a blank line over its price): it takes
+        // the two-line name's second line (32 px down), over its price like the others
+        o_s2.I(p + "yn", y - (rtwo ? (two ? 16 : -16) : 0));
         o_s2.I(p + "yp", y + (rtwo ? 10 : 0));
         o_s2.T(p + "count", cnt ? ct : "");
         o_s2.T(p + "txt", tx);

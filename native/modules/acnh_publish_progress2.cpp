@@ -447,7 +447,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         // lacks the Happy Home Paradise furniture icons): the globe's own item picture; the hotel mark when unread
         look(globe ? std::string{Key} + "icon/item/" + std::to_string(globe) + "?s=190&trim=1" : ui + "icon/hotel?s=190",
              "", // chrome13b (L02): no ticket on the status line
-             "Souvenir", globe ? name_of(globe) : "");
+             // shops14a (r5 M15: "Souvenir" three times on the page): the subtitle names the shop, the kicker the kind
+             "Furniture", globe ? name_of(globe) : "");
         if (globe && xs.collect_ok) // PlayerOther.ItemCollectBit: the items the catalog lists
             // places12: the hotel's mark on the status line; the ticket is the price's picture, not a status
             band(xs.Collected(globe) ? 2 : 3, "", // chrome13b (L02): the pill carries its words only
@@ -471,10 +472,23 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                                                : Fact{"Tickets short", ticket34, Num(tickets_price - have)});
         // visits13: the tickets held are no item in ItemParam (no HotelTicket label in the 11,445 items), so with no
         // balance read the row says what the price costs in room designs (200 tickets each, the game's constant)
-        if (have < 0 && tickets_price > 0)
-            fs.push_back({"Rooms to design", ui + "icon/hotel?s=34", Num((tickets_price + 199) / 200)});
-        facts(fs);
+        // shops14a (r5 hotel: "Rooms to design 1" unclear with no balance): the value says what it counts
+        if (have < 0 && tickets_price > 0) {
+            const int64_t r = (tickets_price + 199) / 200;
+            fs.push_back({"Earned by", ui + "icon/hotel?s=34", Num(r) + (r == 1 ? " room design" : " room designs")});
+        }
         static const char* const kOther[] = {"FtrHotelMug", "FtrHotelClockW", "FtrHotelTowelrackWall"};
+        // shops14a (r5 M8: the stats row's right third blank): the four souvenirs' sum, ItemParam.Price / 100 each
+        int64_t all4 = tickets_price, cheaper = 0;
+        for (const char* lab : kOther)
+            if (const uint16_t id = by_label(lab))
+                if (const auto* ci = cat->FindItem(id); ci && ci->price > 0) {
+                    all4 += ci->price / 100;
+                    cheaper += ci->price / 100 < tickets_price ? 1 : 0;
+                }
+        if (fs.size() < 3 && tickets_price > 0 && all4 > tickets_price)
+            fs.push_back({"All four", ticket34, Num(all4)});
+        facts(fs);
         // visits13: when the three agree, the section's note says it once ("none in your catalog yet") and the tiles
         // keep their line for the one that differs only (it said "Not in catalog" three times under the globe's band)
         int listed = 0, known = 0;
@@ -482,8 +496,10 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             if (const uint16_t id = by_label(kOther[k]); id && xs.collect_ok)
                 ++known, listed += xs.Collected(id) ? 1 : 0;
         const bool same = known == 3 && (listed == 0 || listed == 3);
-        section('T', 0, "Other souvenirs",
-                same ? (listed == 0 ? "none in your catalog yet" : "all three in your catalog") : "");
+        // shops14a (r5 M19 and M15: "Other souvenirs" copied the shop list, "catalog" said three times): the list is
+        // what costs fewer tickets than the globe (each one's ItemParam price), and its note says it once
+        section('T', 0, cheaper == 3 ? "For fewer tickets" : "Also at the desk",
+                same ? (listed == 0 ? "you have had none yet" : "you have had all three") : "");
         for (int k = 0; k < 3; ++k) {
             const uint16_t id = by_label(kOther[k]);
             const auto* ci = id ? cat->FindItem(id) : nullptr;
