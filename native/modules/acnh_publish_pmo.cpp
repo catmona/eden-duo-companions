@@ -76,11 +76,11 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     const auto book = [&](uint16_t item) {
         for (int k = 0; k < 3; ++k)
             for (const auto& c : cat->Critters(k))
-                if (c.item == item)
+                if (c.item == item && !c.res.empty()) // shops10: the fish table's art-less "Stone" row is no catch
                     return k;
         return -1;
     };
-    static const uint32_t kFruit = Crc32("Kind_Fruit");
+    static const uint32_t kFruit = Crc32("Fruit"); // shops10: ItemKind is the CRC32 of the bare word
     const auto each = [&](uint16_t item) -> int64_t {
         const auto* ci = cat->FindItem(item);
         if (!ci || ci->price <= 0)
