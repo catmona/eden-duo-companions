@@ -905,6 +905,12 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         tips.push_back(false);
         after.push_back(false); // v5 pagesb: no "?" after the words, the row already says when
     }
+    // collect12b (lead, Dec 8): the header's "Next: Dec. 24, in 17 days" is the first labelled day after today; a
+    // one-day mark on that day says only its name in the legend, the countdown is said once
+    int64_t next_day = -1;
+    for (int d = 1; d <= mo.days && next_day < 0; ++d)
+        if (first + d - 1 > today && FirstLabelled(mo.day[static_cast<size_t>(d)]))
+            next_day = first + d - 1;
     for (const auto& [mk, d] : legend) {
         // b05 cal 1: the legend repeated the cells word for word; the row now tells what the cell cannot, how far
         // the day is from today
@@ -918,7 +924,9 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         const Date end = DateOf(mk.to);
         const std::string until = L(" until ", " bis ") + n.date(end.m, end.d);
         krows.push_back({mk.pic.empty() ? "" : KeyPic(mk.pic),
-                         mk.to > 0 ? mk.legend + until : mk.dated ? mk.legend + " " + when : mk.legend});
+                         mk.to > 0                                ? mk.legend + until
+                         : mk.dated && first + d - 1 != next_day ? mk.legend + " " + when
+                                                                  : mk.legend});
         tips.push_back(mk.tip);
         after.push_back(mk.after);
     }
