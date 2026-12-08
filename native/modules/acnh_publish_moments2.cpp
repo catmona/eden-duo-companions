@@ -34,6 +34,8 @@
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
 #include "acnh_lang.h"
+#include "acnh_msbt.h"
+#include "acnh_remake.h"
 
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
 #include <sys/system_properties.h>
@@ -512,8 +514,20 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                    {"Colours not made yet", "", "", colours > 0 ? "of the " + Num(colours) : ""}});
         else
             tiles({});
-        pill("p2", it_id ? "Colours" : "", "");
-        list(2, {}, "Its colours are not read yet");
+        // the game's colour names (String/Remake/STR_Remake_BodyColor, labels "<kind>_<id>_<index>"), in index order
+        std::vector<std::pair<int, std::string>> names;
+        if (it_id)
+            if (const auto msg = cat->Message(l, "String/Remake/STR_Remake_BodyColor"))
+                for (const auto& [label, raw] : msg->All())
+                    if (const int n = RemakeColourIndex(label, it_id); n >= 0)
+                        names.emplace_back(n, Msbt::ToUtf8(raw));
+        std::sort(names.begin(), names.end());
+        std::vector<Row> rs;
+        for (const auto& [n, name] : names)
+            rs.push_back(Row{.n = name});
+        pill("p2", it_id ? "Colours" : "",
+             rs.size() > 4 ? "4 of the game's " + Num(static_cast<int64_t>(rs.size())) : "");
+        list(2, rs, "Its colours are not read yet");
         break;
     }
     case 5: { // Orville at the desk: the Nook Miles Tickets in the pockets
