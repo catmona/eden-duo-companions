@@ -3,7 +3,8 @@
 
 // ACNH companion publishing: the Wardrobe page (v5, mock context/mocks/pilot3/wardrobe.png). It opens
 // while the game's pocket menu cursor rests on a piece of clothing and shows that piece: its colours
-// in storage, the residents who wear its style, and (a gap: not read) the outfit the player wears.
+// you have (storage and pockets) and the residents who wear its style. The outfit the player wears is not read, so
+// the page has no panel for it (wave 10: its empty seats were a hole).
 //
 // Every value comes from the game: the item's name, price and styles (ItemParam), its outfit group
 // and the colours' names (String/Outfit/GroupColor), storage (ItemChest), the residents and the
@@ -141,7 +142,23 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
             ++held[it.id];
         }
     }
-    o_ward.T("txt.ward.sub", std::to_string(total) + (total == 1 ? " piece of clothing in storage" : " clothes in storage"));
+    // the pockets' clothes too: the piece shown is most often in them, and "0 in storage" beside it read as a wrong
+    // count (wave 10, b06)
+    std::unordered_map<uint16_t, int> pheld;
+    int ptotal = 0;
+    for (const auto& pk : s.pockets) {
+        if (pk.Empty())
+            continue;
+        auto f = is_cloth.find(pk.id);
+        if (f == is_cloth.end())
+            f = is_cloth.emplace(pk.id, cat->OutfitOf(lg, pk.id, tmp)).first;
+        if (f->second) {
+            ++ptotal;
+            ++pheld[pk.id];
+        }
+    }
+    o_ward.T("txt.ward.sub", std::to_string(total) + (total == 1 ? " piece of clothing" : " clothes") + " in storage, " +
+                                 std::to_string(ptotal) + " in your pockets");
 
     // the piece
     const Catalog::Item* item = cat->FindItem(id);
@@ -189,39 +206,59 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     o_ward.T("txt.ward.price", price >= 0 ? std::to_string(price) : std::string{});
     o_ward.I("ward.price.x", W(facts, 4) + 8 + 30 + 6);
 
-    // the colours: column width = its label + an equal share of the spare room (at least 30)
+    // the colours you have (storage or pockets): column width = its label + an equal share of the spare room; a row
+    // too wide at 26 takes its names at 20, and past that equal columns (8 colours: the eighth was cut at x 1200)
     const int n = std::min<int>(static_cast<int>(of.colours.size()), MaxCols);
     int stored = 0, cur = 0;
     std::vector<std::string> lab(static_cast<size_t>(n));
     std::vector<int> lw(static_cast<size_t>(n));
-    int sum = 0;
+    const auto count = [](const std::unordered_map<uint16_t, int>& m, uint16_t c) {
+        const auto f = m.find(c);
+        return f == m.end() ? 0 : f->second;
+    };
     for (int i = 0; i < n; ++i) {
         const uint16_t c = of.colours[static_cast<size_t>(i)];
-        const int k = held.contains(c) ? held[c] : 0;
+        const int k = count(held, c) + count(pheld, c);
         stored += k > 0;
         if (c == id)
             cur = i;
         lab[i] = of.colour_names[static_cast<size_t>(i)] + (k >= 2 ? " x" + std::to_string(k) : std::string{});
-        lw[i] = std::max(W(lab[i], 4), 68);
-        sum += lw[i];
     }
-    const int spare = n ? std::max(30, (E - X - sum) / n) : 0;
+    const auto widths_at = [&](int scale) {
+        int sum = 0;
+        for (int i = 0; i < n; ++i)
+            sum += lw[i] = std::max(W(lab[i], scale), 68);
+        return sum;
+    };
+    int sum = widths_at(4);
+    const bool csmall = n && sum + n * 16 > E - X;
+    if (csmall)
+        sum = widths_at(3);
+    if (n && sum + n * 8 > E - X) { // equal columns
+        for (int i = 0; i < n; ++i)
+            lw[i] = (E - X) / n;
+        sum = lw[0] * n;
+    }
+    const int spare = n ? std::max(0, (E - X - sum) / n) : 0;
     o_ward.I("ward.n", n);
+    o_ward.I("ward.csmall", csmall ? 1 : 0);
     o_ward.T("txt.ward.nof", std::to_string(stored) + " of " + std::to_string(n));
     int x = X;
     for (int i = 0; i < MaxCols; ++i) {
         const std::string p = "ward.c" + std::to_string(i) + ".";
         if (i >= n) {
             o_ward.T("txt." + p + "name", "");
+            o_ward.T("txt." + p + "sname", "");
             continue;
         }
         const uint16_t c = of.colours[static_cast<size_t>(i)];
         const int sw = lw[i] + spare, cx = x + sw / 2;
-        const bool have = held.contains(c);
+        const bool have = held.contains(c) || pheld.contains(c);
         o_ward.I(p + "cx", cx);
         o_ward.I(p + "dx", cx - 34);
         o_ward.T(p + "disc", std::string{"module:acnh/ui/ward/"} + (have ? "disc" : "ring") + "?d=68&id=" + std::to_string(c));
-        o_ward.T("txt." + p + "name", lab[i]);
+        o_ward.T("txt." + p + "name", csmall ? std::string{} : lab[i]);
+        o_ward.T("txt." + p + "sname", csmall ? lab[i] : std::string{});
         if (i == cur) {
             o_ward.I("ward.cur.x", x + 4 - 6); // the ring is drawn 6 px into its picture
             o_ward.T("ward.cur", "module:acnh/ui/ward/cur?w=" + std::to_string(sw - 8) + "&h=134&cw=400");
@@ -243,7 +280,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         for (const int st : r->st)
             if (st)
                 wmax = std::max(wmax, W(StyleWord[st], 4));
-        if (nb >= MaxBig || tx + wmax > 760)
+        if (nb >= MaxBig || tx + wmax > E)
             break;
         const std::string p = "ward.w" + std::to_string(nb) + ".";
         o_ward.I(p + "fx", fx);
@@ -276,10 +313,13 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         small.insert(small.begin(), big[j]); // no room: drawn small (still listed)
     o_ward.I("ward.wn", nb);
     o_ward.T("txt.ward.wear", nb ? "Wear its style" : "Nobody here wears its style");
-    const int sep = nb ? fx - 20 : 48;
+    // the others: a row of their own under the wearers across the card's full width (wave 10: the card took the
+    // place of the empty "Your outfit" one); with no wearer the row moves up to the card's middle
+    const int sep = 40;
     o_ward.I("ward.sep", sep);
     const int ns = std::min<int>(static_cast<int>(small.size()), MaxSmall);
     o_ward.I("ward.sn", ns);
+    o_ward.I("ward.oy", nb ? 0 : -110);
     o_ward.T("txt.ward.others", ns && nb ? "The others wear" : "");
     const int share = ns ? (E - sep) / ns : 0;
     for (int k = 0; k < ns; ++k) {
