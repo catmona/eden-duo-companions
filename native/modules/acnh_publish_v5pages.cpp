@@ -5,10 +5,12 @@
 // companion's own tab (crit_kind) picks the kind; the page lists what is not caught yet:
 //   crit.v5.left               "41 fish still to catch"
 //   crit.v5.hn / crit.v5.tn    the notes of "Here now" and "Tonight"
-//   crit.h.<i>.*  (i < 4)      out now, at this hour: name, price, pic, line (where, hours, months),
+//   crit.h.<i>.*  (i < 5)      out now, at this hour: name, price, pic, line (where, hours, months),
 //                              leave (the pill when it is gone next month) and its x / w, shadow word,
 //                              oval key and x, hours bar key and the now marker's x
-//   crit.t.<j>.*  (j < 3)      out later today: name, place, hours, price, pic
+//   crit.t.<j>.*  (j < 2)      out later today, before midnight: the same fields as a Here now row
+// "Later today" ends at midnight: a critter whose next hour is after midnight is counted "from tomorrow", never
+// listed as today (FIX b05 2).
 // Every fact comes from the game's tables (appear params, StatusParam, ItemParam price, the game's
 // own month names); none is typed in.
 
@@ -94,7 +96,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         bool leaving;
     };
     std::vector<Row> now, later;
-    int nm = 0;
+    int nm = 0, nt = 0;
     if (s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12)
         for (const int i : todo) {
             const uint32_t m = CritterHours(*cat, k, all[i].item, s.mo, s.hemi);
@@ -104,41 +106,56 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
             const bool leaving = !CritterHours(*cat, k, all[i].item, s.mo % 12 + 1, s.hemi);
             if ((m >> s.h) & 1)
                 now.push_back({i, m, leaving});
-            else
+            else if ((m & 0xffffff) >> (s.h + 1))       // an hour still to come today, before midnight
                 later.push_back({i, m, leaving});
+            else
+                ++nt;                                       // its next hour is after midnight: tomorrow
         }
     // the ones that leave after this month first, then the book's order
     std::stable_sort(now.begin(), now.end(), [](const Row& a, const Row& b) { return a.leaving > b.leaving; });
     // later today: the soonest first
     const auto wait = [&](uint32_t m) {
-        for (int d = 1; d < 24; ++d)
-            if ((m >> ((s.h + d) % 24)) & 1)
+        for (int d = 1; s.h + d < 24; ++d)
+            if ((m >> (s.h + d)) & 1)
                 return d;
         return 24;
     };
     std::stable_sort(later.begin(), later.end(),
                      [&](const Row& a, const Row& b) { return wait(a.hours) < wait(b.hours); });
-    const int nh = static_cast<int>(now.size());
-    o_crit.T("crit.v5.hn", !s.clock_ok ? ""
-                           : de       ? std::to_string(nh) + " von " + std::to_string(nm) + " diesen Monat"
-                                      : std::to_string(nh) + " of the " + std::to_string(nm) +
-                                      " to catch this month");
-    o_crit.T("crit.v5.tn", !s.clock_ok ? ""
-                           : de       ? "die anderen " + std::to_string(nm - nh) + " von " + std::to_string(nm)
-                                      : "the other " + std::to_string(nm - nh) + " of " + std::to_string(nm));
-    o_crit.I("crit.h.n", std::min(nh, 4));
-    // the cpedia moment's subtitle: "6 this month  ·  41 in all"
+    const int nh = static_cast<int>(now.size()), nl = static_cast<int>(later.size());
+    constexpr int HereRows = 5, LaterRows = 2, LaterRowsC = 3; // the crit page's rows; the cpedia moment's Later rows
+    const auto N = [](int n) { return std::to_string(n); };
+    // every count says what the rows under it show (FIX b05 1, b02): "5 of 7 here now" when rows are left out
+    o_crit.T("crit.v5.hn", !s.clock_ok      ? ""
+                           : nh <= HereRows ? (de ? N(nh) + " von " + N(nm) + " diesen Monat"
+                                                  : N(nh) + " of the " + N(nm) + " to catch this month")
+                           : de             ? N(HereRows) + " von " + N(nh) + " jetzt da  Â·  " + N(nm) + " diesen Monat"
+                                            : N(HereRows) + " of " + N(nh) + " here now  Â·  " + N(nm) + " this month");
+    const auto later_note = [&](int rows) {
+        std::string t;
+        if (nl > 0)
+            t = nl <= rows ? (de ? N(nl) + " noch vor Mitternacht" : N(nl) + " more before midnight")
+                           : (de ? N(rows) + " von " + N(nl) + " vor Mitternacht" : N(rows) + " of " + N(nl) + " before midnight");
+        if (nt > 0)
+            t += (t.empty() ? "" : "  Â·  ") + (de ? N(nt) + " ab morgen" : N(nt) + " from tomorrow");
+        return t;
+    };
+    o_crit.T("crit.v5.tn", !s.clock_ok ? "" : later_note(LaterRows));
+    o_crit.I("crit.h.n", std::min(nh, HereRows));
+    // the cpedia moment's subtitle: "5 of 7 out now  ·  41 in all"
+    const std::string out_now = nh <= HereRows ? (de ? N(nh) + " jetzt da" : N(nh) + " out now")
+                                               : (de ? N(HereRows) + " von " + N(nh) + " jetzt da" : N(HereRows) + " of " + N(nh) + " out now");
     o_crit.T("crit.v5.stc", !s.clock_ok ? ""
-                            : de       ? std::to_string(nm) + " diesen Monat  ·  " + std::to_string(left) + " insgesamt"
-                                       : std::to_string(nm) + " this month  ·  " + std::to_string(left) + " in all");
-    o_crit.I("crit.t.n", std::min<int>(static_cast<int>(later.size()), 3));
+                            : de       ? out_now + "  Â·  " + N(left) + " insgesamt"
+                                       : out_now + "  Â·  " + N(left) + " in all");
+    o_crit.I("crit.t.n", std::min(nl, LaterRows));
     o_crit.T("crit.h.empty", nh ? ""
                              : !s.clock_ok ? (de ? "Die Uhrzeit ist noch nicht gelesen" : "The time is not read yet")
                              : de          ? "Gerade ist nichts Neues draußen"
                                            : "Nothing new is out right now");
     o_crit.T("crit.t.empty", !later.empty() ? ""
-                             : de          ? "Heute kommt nichts mehr dazu"
-                                           : "Nothing more comes out today");
+                             : de          ? "Vor Mitternacht kommt nichts mehr dazu"
+                                           : "Nothing more comes out before midnight");
     // water under the silhouette: 0 river, 1 pond, 2 sea, 3 land (insects)
     const auto water = [&](const CritterInfo& info) {
         if (k == 0)
@@ -196,89 +213,17 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     constexpr int TextX = 262, Right = 1180, BarX = 564, BarW = 436;
     // the hour axis over the bars (mocks/p3/cpedia.png): shown when any row draws a bar
     int axis = 0;
-    for (int r = 0; r < std::min(nh, 4); ++r)
+    for (int r = 0; r < std::min(nh, HereRows); ++r)
         axis |= (now[r].hours & 0xffffff) != 0xffffff;
     o_crit.I("crit.ax.on", axis);
     o_crit.T("crit.ax.a", de ? "0 Uhr" : "12 AM");
     o_crit.T("crit.ax.n", de ? "12 Uhr" : "noon");
     o_crit.T("crit.ax.b", de ? "24 Uhr" : "12 AM");
-    for (int r = 0; r < 4; ++r) {
-        const std::string p = "crit.h." + std::to_string(r) + ".";
-        if (r >= nh) {
-            for (const char* q : {"on", "leave.on", "sh.on", "bar.on", "leave.w"})
-                o_crit.I(p + q, 0);
-            continue;
-        }
-        const Row& row = now[r];
-        const CritterInfo info = FindCritterInfo(*cat, k, all[row.i].item);
-        o_crit.I(p + "on", 1);
-        o_crit.T(p + "name", name(row.i));
-        const std::string pr = price(row.i);
-        o_crit.T(p + "price", pr);
-        o_crit.I(p + "bellx", Right - tw(pr, 4) - 24 - 15);
-        o_crit.I(p + "bellx5", Right - DrawnW(widths, pr, 34) - 10 - 30); // the price at 34 px, the bell 10 px before it (the anchor rule)
-        o_crit.I(p + "bellx6", Right - tw(pr, TypeScale(34)) - 10 - 34); // the row price at 34 px (FIX-crit 4; the type table scale)
-        o_crit.T(p + "pic", pic(row.i, info, 150, 68));
-        const std::string hrs = HoursText(row.hours, de);
-        std::string line = std::string{info.place[de]} + sep + hrs;
-        std::string pill;
-        if (row.leaving) {
-            const int last = cal::MonthDays(s.y, s.mo);
-            pill = de ? "Bis " + std::to_string(last) + ". " + mon(s.mo) : "Until " + mon(s.mo) + " " + std::to_string(last);
-        } else {
-            line += sep + months(row.i);
-        }
-        o_crit.T(p + "line", line);
-        const int lx = TextX + tw(line, 4);
-        o_crit.T(p + "leave", pill);
-        o_crit.I(p + "leave.on", pill.empty() ? 0 : 1);
-        const int pw = tw(pill, 4) + 28;
-        o_crit.I(p + "leave.x", lx + 16);
-        o_crit.I(p + "leave.w", pill.empty() ? 0 : pw);
-        o_crit.I(p + "leave.cx", lx + 16 + pw / 2);
-        o_crit.I(p + "tip.x", lx + 16 + pw + 28);
-        const int sh = k == 0 ? -1 : info.shadow;
-        std::string word;
-        if (sh >= 0 && sh < 8)
-            word = de ? std::string{"Schatten: "} + ShDe[sh] : std::string{ShEn[sh]} + " shadow";
-        o_crit.T(p + "sh", word);
-        o_crit.I(p + "sh.on", word.empty() ? 0 : 1);
-        if (!word.empty()) {
-            const int ew = Oval[sh][0], eh = Oval[sh][1];
-            o_crit.T(p + "oval", std::string{Key} + "ui/crit/oval?w=60&h=18&ew=" + std::to_string(ew) + "&eh=" + std::to_string(eh));
-            // FIX-pages1-r2 2: the word right-aligned at the price's edge, its 60 px oval 12 px before it
-            o_crit.I(p + "ovx", Right - tw(word, 4) - 12 - 60);
-        }
-        // the bar only for set hours: an all-day critter says "All day" alone
-        const bool bar = (row.hours & 0xffffff) != 0xffffff;
-        o_crit.I(p + "bar.on", bar ? 1 : 0);
-        char mask[8];
-        std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(row.hours & 0xffffff));
-        // the bar ticks every 3 hours (the key's default), as the design p3/cpedia.png
-        o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24");
-        const double step = (BarW - 24) / 24.0;
-        o_crit.I(p + "now.x", 12 + static_cast<int>((s.h + s.mi / 60.0) * step) - 5);
-    }
-    for (int j = 0; j < 3; ++j) {
-        const std::string p = "crit.t." + std::to_string(j) + ".";
-        if (j >= static_cast<int>(later.size())) {
-            o_crit.I(p + "on", 0);
-            continue;
-        }
-        const Row& row = later[j];
-        const CritterInfo info = FindCritterInfo(*cat, k, all[row.i].item);
-        o_crit.I(p + "on", 1);
-        o_crit.T(p + "name", name(row.i));
-        o_crit.T(p + "place", info.place[de]);
-        o_crit.T(p + "hours", HoursText(row.hours, de));
-        o_crit.T(p + "price", price(row.i));
-        o_crit.T(p + "pic", pic(row.i, info, 120, 114));
-    }
     // the cpedia moment's rows (mocks/p3/cpedia.png): Here now and Later today the same, each line 2 "River ·
     // 9 AM - 4 PM · Dec. - Mar." with the design's short place ("River (clifftop)") and a leaving one's last day as
     // plain text ("leaves Dec. 31"), the shadow as its size word alone
-    //   crit.h.<r>.mline / .msh             the Here now rows' line and word (r < 4)
-    //   crit.l.<r>.* (r < 2), crit.l.n      Later today: on, name, price, bellx5, pic, mline, msh, sh.on, oval,
+    //   crit.h.<r>.mline / .msh             the Here now rows' line and word (r < 5)
+    //   crit.l.<r>.* (r < 3), crit.l.n      Later today: on, name, price, bellx5, pic, mline, msh, sh.on, oval,
     //                                        bar, now.x
     const auto short_place = [&](const CritterInfo& info) {
         std::string p = info.place[de];
@@ -289,6 +234,69 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         }
         return p;
     };
+    const auto mshadow = [&](const CritterInfo& info) {
+        const int sh = k == 0 ? -1 : info.shadow;
+        return sh >= 0 && sh < 8 ? std::string{(de ? ShDe : ShEn)[sh]} : std::string{};
+    };
+    // one row of the crit page (Here now and Later today alike, FIX b05 2 / 4): line 1 name and price, line 2
+    // "River (clifftop)  ·  4 PM - 9 AM  ·  Dec. - Mar." (or the leaving pill), the shadow's size word at the right
+    const auto put_row = [&](const std::string& p, const Row* row) {
+        if (!row) {
+            for (const char* q : {"on", "leave.on", "sh.on", "bar.on", "leave.w"})
+                o_crit.I(p + q, 0);
+            return;
+        }
+        const CritterInfo info = FindCritterInfo(*cat, k, all[row->i].item);
+        o_crit.I(p + "on", 1);
+        o_crit.T(p + "name", name(row->i));
+        const std::string pr = price(row->i);
+        o_crit.T(p + "price", pr);
+        o_crit.I(p + "bellx", Right - tw(pr, 4) - 24 - 15);
+        o_crit.I(p + "bellx5", Right - DrawnW(widths, pr, 34) - 10 - 30); // the price at 34 px, the bell 10 px before it (the anchor rule)
+        o_crit.I(p + "bellx6", Right - tw(pr, TypeScale(34)) - 10 - 34); // the row price at 34 px (FIX-crit 4; the type table scale)
+        o_crit.T(p + "pic", pic(row->i, info, 150, 68));
+        const std::string hrs = HoursText(row->hours, de);
+        std::string line = short_place(info) + sep + hrs;
+        std::string pill;
+        if (row->leaving) {
+            const int last = cal::MonthDays(s.y, s.mo);
+            pill = de ? "Bis " + std::to_string(last) + ". " + mon(s.mo) : "Until " + mon(s.mo) + " " + std::to_string(last);
+        } else {
+            line += sep + months(row->i);
+        }
+        o_crit.T(p + "line", line);
+        const int lx = TextX + tw(line, 4);
+        o_crit.T(p + "leave", pill);
+        o_crit.I(p + "leave.on", pill.empty() ? 0 : 1);
+        const int pw = tw(pill, 4) + 28;
+        o_crit.I(p + "leave.x", lx + 16);
+        o_crit.I(p + "leave.w", pill.empty() ? 0 : pw);
+        o_crit.I(p + "leave.cx", lx + 16 + pw / 2);
+        o_crit.I(p + "tip.x", lx + 16 + pw + 28);
+        // the size word alone beside its oval (as the cpedia moment), so line 2 keeps one line
+        const std::string word = mshadow(info);
+        o_crit.T(p + "sh", word);
+        o_crit.I(p + "sh.on", word.empty() ? 0 : 1);
+        if (!word.empty()) {
+            const int sh = info.shadow;
+            o_crit.T(p + "oval", std::string{Key} + "ui/crit/oval?w=60&h=18&ew=" + std::to_string(Oval[sh][0]) + "&eh=" + std::to_string(Oval[sh][1]));
+            // FIX-pages1-r2 2: the word right-aligned at the price's edge, its 60 px oval 12 px before it
+            o_crit.I(p + "ovx", Right - tw(word, 4) - 12 - 60);
+        }
+        // the bar only for set hours: an all-day critter says "All day" alone
+        const bool bar = (row->hours & 0xffffff) != 0xffffff;
+        o_crit.I(p + "bar.on", bar ? 1 : 0);
+        char mask[8];
+        std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(row->hours & 0xffffff));
+        // the bar ticks every 3 hours (the key's default), as the design p3/cpedia.png
+        o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24");
+        const double step = (BarW - 24) / 24.0;
+        o_crit.I(p + "now.x", 12 + static_cast<int>((s.h + s.mi / 60.0) * step) - 5);
+    };
+    for (int r = 0; r < HereRows; ++r)
+        put_row("crit.h." + std::to_string(r) + ".", r < nh ? &now[r] : nullptr);
+    for (int j = 0; j < LaterRows; ++j)
+        put_row("crit.t." + std::to_string(j) + ".", j < nl ? &later[j] : nullptr);
     const auto mline = [&](const Row& row, const CritterInfo& info) {
         std::string line = short_place(info) + sep + HoursText(row.hours, de) + sep;
         if (row.leaving) {
@@ -299,11 +307,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         }
         return line;
     };
-    const auto mshadow = [&](const CritterInfo& info) {
-        const int sh = k == 0 ? -1 : info.shadow;
-        return sh >= 0 && sh < 8 ? std::string{(de ? ShDe : ShEn)[sh]} : std::string{};
-    };
-    for (int r = 0; r < 4; ++r) {
+    for (int r = 0; r < HereRows; ++r) {
         const std::string p = "crit.h." + std::to_string(r) + ".";
         if (r >= nh) {
             o_crit.T(p + "mline", "");
@@ -314,11 +318,11 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.T(p + "mline", mline(now[r], info));
         o_crit.T(p + "msh", mshadow(info));
     }
-    const int nl = std::min<int>(static_cast<int>(later.size()), 2);
-    o_crit.I("crit.l.n", nl);
-    for (int r = 0; r < 2; ++r) {
+    const int nlc = std::min(nl, LaterRowsC);
+    o_crit.I("crit.l.n", nlc);
+    for (int r = 0; r < LaterRowsC; ++r) {
         const std::string p = "crit.l." + std::to_string(r) + ".";
-        if (r >= nl) {
+        if (r >= nlc) {
             for (const char* q : {"on", "sh.on", "bar.on"})
                 o_crit.I(p + q, 0);
             continue;
@@ -351,9 +355,10 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     // the card of a tapped row (mocks/p3/critter-card.png): price, where, shadow, museum, hours and the
     // months it is out, all from the same row facts as the list
     const int c = crit_card;
-    const Row* cr = c >= 0 && c < 4 && c < nh                                    ? &now[c]
-                    : c >= 4 && c - 4 < static_cast<int>(later.size()) && c < 7 ? &later[c - 4]
-                                                                                 : nullptr;
+    // 0..4 the Here now rows, 5..6 the Later today rows (the crit page's taps crit.card.<n>)
+    const Row* cr = c >= 0 && c < HereRows && c < nh                                ? &now[c]
+                    : c >= HereRows && c - HereRows < std::min(nl, LaterRows)        ? &later[c - HereRows]
+                                                                                     : nullptr;
     o_crit.I("crit.c.on", cr ? 1 : 0);
     if (!cr)
         return;
