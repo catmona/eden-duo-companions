@@ -408,15 +408,18 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             const auto* ci = id ? cat->FindItem(id) : nullptr;
             o.T("pg2.t" + std::to_string(k) + ".n", id ? name_of(id) : "");
             o.T("pg2.t" + std::to_string(k) + ".v", ci && ci->price > 0 ? Num(ci->price / 100) : "");
+            // places11 (b03): the souvenir's picture, the game's item icon (the tiles showed names only)
+            o.T("pg2.t" + std::to_string(k) + ".i",
+                id ? std::string{Key} + "icon/item/" + std::to_string(id) + "?s=72&trim=1" : std::string{});
         }
         // the rooms designed are not read: the section says what the player's tickets buy at the hotel desk, a
         // room design for 200 (the game's price, as the hotel island page)
         if (have >= 0) {
             section('C', 1, "Your tickets buy", "200 Hotel Tickets a room design");
             rows('C', 1, {{ui + "icon/hotel?s=64", "Room designs", Num(have / 200)}});
-        } else {
-            section('C', 0, "", "");
-            rows('C', 0, {});
+        } else { // the pockets not read: the desk's price alone, never an empty card (places11, b03)
+            section('C', 1, "At the hotel desk", "");
+            rows('C', 1, {{ui + "icon/hotel?s=64", "A room design", "200 Hotel Tickets"}});
         }
         break;
     }
