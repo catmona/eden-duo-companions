@@ -270,8 +270,9 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         for (const live::Item& it : s.chest)
             stored += it.Empty() ? 0 : 1;
         title("Your house", "Tom Nook's loans and your storage");
-        // the map's own house mark (LMapIconPlayerHouse P_Icon_00, 52 x 36) at the hero's size
-        look(std::string{Key} + "map/icon/playerhouse?w=190&h=132&s=190", std::string{Key} + "icon/npc/rco?s=34",
+        // the game's home mark (IconCatHome, ui/icon/house): the map's house mark (map/icon/playerhouse) is not drawn
+        // off the map page (places11: the judges saw it missing)
+        look(ui + "icon/house?s=190", std::string{Key} + "icon/npc/rco?s=34",
              "Built by Tom Nook",
              lv >= 1 ? house::Stage(lv) : "Rooms not read");
         // each value once (places11, b09: the storage twice, the loan three times): the band the loan left, the
@@ -292,7 +293,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         if (cap > 0)
             rs.push_back({ui + "icon/box?s=64", "Items stored", of(stored, cap), permille(stored, cap)});
         if (lv >= 1 && !top) {
-            rs.push_back({std::string{Key} + "map/icon/playerhouse?w=64&h=44&s=64",
+            rs.push_back({ui + "icon/plyhs?s=64",
                           "Next: " + std::string{house::Next(lv)}, Num(house::Loan(lv)) + " Bells"});
             // the storage the next room brings, against what is stored now
             rs.push_back({ui + "icon/box?s=64", "Storage after it", of(stored, house::Storage(lv + 1)),
@@ -378,8 +379,9 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         const uint16_t globe = by_label("FtrHotelSnowglobe");
         const auto* gi = globe ? cat->FindItem(globe) : nullptr;
         const int64_t tickets_price = gi && gi->price > 0 ? gi->price / 100 : 0;
-        // places11 (b03): the globe's item icon (its model picture, icon/itemart, is not in the romfs: the Leaf stood in)
-        look(globe ? std::string{Key} + "icon/item/" + std::to_string(globe) + "?s=190&trim=1" : ui + "icon/hotel?s=190", ui + "icon/ticket?s=34",
+        // places11 (b03): the hotel's own mark. The souvenirs' pictures are in the Happy Home Paradise content, which
+        // the module does not read (icon/item and icon/itemart fell back to the game's leaf: a leaf says nothing)
+        look(ui + "icon/hotel?s=190", ui + "icon/ticket?s=34",
              "Souvenir", globe ? name_of(globe) : "");
         if (globe && xs.collect_ok) // PlayerOther.ItemCollectBit: the items the catalog lists
             band(xs.Collected(globe) ? 2 : 3, ui + "icon/ticket?s=36",
@@ -409,9 +411,6 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             const auto* ci = id ? cat->FindItem(id) : nullptr;
             o.T("pg2.t" + std::to_string(k) + ".n", id ? name_of(id) : "");
             o.T("pg2.t" + std::to_string(k) + ".v", ci && ci->price > 0 ? Num(ci->price / 100) : "");
-            // places11 (b03): the souvenir's picture, the game's item icon (the tiles showed names only)
-            o.T("pg2.t" + std::to_string(k) + ".i",
-                id ? std::string{Key} + "icon/item/" + std::to_string(id) + "?s=72&trim=1" : std::string{});
         }
         // the rooms designed are not read: the section says what the player's tickets buy at the hotel desk, a
         // room design for 200 (the game's price, as the hotel island page)
