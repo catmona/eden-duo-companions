@@ -8,6 +8,8 @@
 //   device  with <files>/acnh-lab/ present at start (absent: one stat, nothing else), each sample reads the prop
 //           debug.acnh.lab (a step number); a new step loads <files>/acnh-lab/<step>.json instead of reading the game
 //           and logs "ACNH lab: step <n> id=<id> ok|bad <why>". Without the directory the module never looks again.
+// The device side is in diagnostics builds only (EDEN_ACNH_LAB): the scenarios' debug.acnh.* props are read only there,
+// and a release module carries none of the lab (its parser and snapshot copies were 1.2 MB of the module file).
 #pragma once
 
 #include <cstdint>
@@ -17,8 +19,15 @@
 #include <utility>
 #include <vector>
 
+#include "acnh_config.h"
 #include "acnh_live.h"
 #include "acnh_live_extra.h"
+
+#if EDEN_ACNH_DIAGNOSTICS || !defined(__ANDROID__)
+#define EDEN_ACNH_LAB 1 ///< the lab is compiled in: the host harness and Android diagnostics builds
+#else
+#define EDEN_ACNH_LAB 0
+#endif
 
 namespace acnh::lab {
 

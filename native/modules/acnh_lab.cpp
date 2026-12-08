@@ -15,6 +15,7 @@
 #include <sys/system_properties.h>
 #endif
 
+#if EDEN_ACNH_LAB
 namespace acnh {
 namespace live {
 extern std::atomic<int64_t> now_offset_ms; // acnh_live.cpp (NowMs adds it; 0 on the device)
@@ -620,3 +621,4 @@ void AdvanceMs(int64_t ms) {
 
 } // namespace lab
 } // namespace acnh
+#endif // EDEN_ACNH_LAB

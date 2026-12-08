@@ -129,8 +129,11 @@ std::atomic<int64_t> now_offset_ms{0};
 uint64_t NowMs() {
     return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
                                      std::chrono::steady_clock::now().time_since_epoch())
-                                     .count() +
-                                 now_offset_ms.load(std::memory_order_relaxed));
+                                     .count()
+#if EDEN_ACNH_LAB
+                                 + now_offset_ms.load(std::memory_order_relaxed)
+#endif
+    );
 }
 
 // ---- guest reads ----------------------------------------------------------------------------
@@ -1548,11 +1551,13 @@ public:
     std::vector<uint8_t> jpeg;
     uint64_t jpeg_rev = 0, jpeg_hash = 0, jpeg_last_ms = 0;
     std::atomic<int> lang{-1};
+#if EDEN_ACNH_LAB
     /// the lab (acnh_lab.h): the device switch directory, empty = off (one stat at start); the scenario in use
     std::string lab_dir = lab::SwitchDir();
     bool lab_host = false; ///< LiveLabSet: the host harness feeds one scenario
     int lab_step = -1;
     lab::Scenario lab_scn;
+#endif
 };
 
 Live* LiveCreate(const EdenDsmodHostApi& host, const Services& services) {
@@ -1567,6 +1572,7 @@ void LiveDestroy(Live* live) {
     delete live;
 }
 
+#if EDEN_ACNH_LAB
 namespace {
 /// The lab's sample (acnh_lab.h): the scenario instead of the game. On the device a new debug.acnh.lab step loads
 /// <switch dir>/<step>.json and runs its actions once.
@@ -1614,6 +1620,7 @@ void LiveLabSet(Live* live, const lab::Scenario& scenario) {
     for (const auto& [name, arg] : scenario.actions)
         live->publisher.Action(name.c_str(), arg);
 }
+#endif // EDEN_ACNH_LAB
 
 void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
     if (!live)
@@ -1624,7 +1631,11 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
 #endif
     live::Guest g{host};
     const live::Need need = live->publisher.WhatToRead();
+#if EDEN_ACNH_LAB
     const bool lab = (live->lab_host || !live->lab_dir.empty()) && LabSample(*live, host);
+#else
+    constexpr bool lab = false; // release: no lab, the game is read as before
+#endif
     if (!lab)
         live->reader.Sample(g, need, live->snap);
     nav::Log(host, live->snap);
