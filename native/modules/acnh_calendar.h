@@ -88,6 +88,7 @@ struct Names {
     std::function<std::string(int wday)> weekday;  // "Thursday"
     std::function<std::string(int m, int d)> date; // "Feb 24"
     std::function<std::string()> me;               // the player
+    std::function<int(const std::string&)> width;  // drawn width at 26 px (text_scale 4); empty = not measured
 };
 
 struct Weather { // today's, now < 0 = unknown

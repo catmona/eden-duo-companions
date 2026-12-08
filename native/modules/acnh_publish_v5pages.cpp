@@ -86,9 +86,9 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
                                : std::to_string(left) + " " + KindEn[k] + " still to catch";
     o_crit.T("crit.v5.left", sub);
     // the "?" after the subtitle (FIX-crit 4, FIX-mofix4 1): the 46 px disc's centre 10 px after the subtitle's drawn
-    // ink (the label at x 393, 26 px); an empty or unmeasured subtitle puts it where the subtitle starts, never at x 0
+    // ink (the label at x 430, 26 px; it moved from 393 and the disc covered "catch", r5 M11); an empty or unmeasured subtitle puts it where the subtitle starts, never at x 0
     const int subw = sub.empty() ? 0 : DrawnW(widths, sub, 26);
-    o_crit.I("crit.v5.tipx", 393 + (subw > 0 ? subw + 10 : 0) + 23);
+    o_crit.I("crit.v5.tipx", 430 + (subw > 0 ? subw + 10 : 0) + 23);
     o_crit.I("crit.v5.ok", s.clock_ok && s.hemi >= 0 ? 1 : 0);
     static const char* const MoEn[] = {"Jan.", "Feb.", "Mar.", "Apr.", "May", "June",
                                        "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."};
@@ -349,7 +349,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         // collect12 (Fable: the Mole cricket's line shrank): a line too wide for its 918 px at 26 px closes its gaps
         // to one space first, so "Underground, dig where it chirps  ·  All day  ·  Nov. - May" keeps its size
         const bool tight = tw(short_place(info) + sep + hrs + (row->leaving ? std::string{} : sep + months(row->i)), 4) > 918;
-        const std::string sep = tight ? std::string{" Â· "} : sep0;
+        const std::string sep = tight ? std::string{" · "} : sep0; // pages14: was double-encoded
         std::string line = short_place(info) + sep + hrs;
         std::string pill;
         if (row->leaving) {
@@ -423,14 +423,74 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.T("crit.nx.names", when);
         o_crit.T("crit.nx.pic", nn ? pic(nx[0], FindCritterInfo(*cat, k, all[nx[0]].item), 150, 68) : "");
     }
+    // pages14b (r5 M12: Honeybee "Not today: new in Mar." read as one of the Later today rows, 600 px empty right of
+    // it): the row wears a "Coming next" pill at the card's right edge, as the leaving rows wear "Until Dec. 31"
+    const auto tag = [&](const std::string& p, const std::string& t) {
+        const int w = DrawnW(widths, t, 26) + 32;
+        o_crit.T(p, t);
+        o_crit.I(p + ".w", w);
+        o_crit.I(p + ".x", Right - w);
+        o_crit.I(p + ".cx", Right - w / 2);
+    };
+    tag("crit.nx.tag", de ? "Kommt als N\xc3\xa4" "chstes" : "Coming next");
+    // pages14b (r5 M12 / page foot: crit at night 130 px empty under the Later card, y955-1080): with fewer than
+    // five Here rows the Later card keeps its height and its third slot shows the first critter of tomorrow, the
+    // one the note names - "Common butterfly" / "Flying about  ·  4 AM - 7 PM  ·  Sept. - June", pill "Tomorrow"
+    {
+        const bool slot1 = nl >= LaterRows || nn > 0;
+        const bool tm = here_dy <= -86 && nt > 0 && slot1;
+        o_crit.I("crit.tm.on", tm ? 1 : 0);
+        o_crit.I("crit.v5.tdy", here_dy + (tm ? 86 : 0));
+        o_crit.I("crit.v5.tf0", 176 + (tm ? 86 : 0));
+        o_crit.I("crit.v5.tf1", 183 + (tm ? 86 : 0));
+        tag("crit.tm.tag", de ? "Morgen" : "Tomorrow");
+        if (tm) {
+            const int i = tmr[0].first;
+            const CritterInfo info = FindCritterInfo(*cat, k, all[i].item);
+            o_crit.T("crit.tm.head", name(i));
+            o_crit.T("crit.tm.pic", pic(i, info, 150, 68));
+            const std::string hrs = HoursText(tmr[0].second, de), place = short_place(info), one = " · ";
+            const int room = Right - (DrawnW(widths, de ? "Morgen" : "Tomorrow", 26) + 32) - 24 - 228;
+            const auto fits = [&](const std::string& t) { return DrawnW(widths, t, 26) <= room; };
+            std::string line = place + sep + hrs + sep + months(i);
+            if (!fits(line))
+                line = place + one + hrs + one + months(i);
+            if (!fits(line))
+                line = place + sep + hrs;
+            const size_t comma = place.find(',');
+            if (!fits(line) && comma != std::string::npos)
+                line = place.substr(0, comma) + sep + hrs;
+            o_crit.T("crit.tm.names", line);
+            // the row names tomorrow's first one, so the note keeps the count of tonight's
+            o_crit.T("crit.v5.tn", nl <= 0           ? ""
+                                   : nl <= LaterRows ? (de ? N(nl) + " noch vor Mitternacht" : N(nl) + " more before midnight")
+                                   : de ? N(LaterRows) + " von " + N(nl) + " vor Mitternacht"
+                                        : N(LaterRows) + " of " + N(nl) + " before midnight");
+        } else {
+            o_crit.T("crit.tm.head", "");
+            o_crit.T("crit.tm.pic", "");
+            o_crit.T("crit.tm.names", "");
+        }
+    }
+    // pages14 (r5 M12: the Mole cricket's where-line drew at 20 px, the others at 26): a line too wide for the
+    // 702 px column closes its gaps to one space, then keeps the place's first words ("Underground"), so fit_text
+    // never shrinks it (the runtime font is about 6% wider than the table)
     const auto mline = [&](const Row& row, const CritterInfo& info) {
-        std::string line = short_place(info) + sep + HoursText(row.hours, de) + sep;
+        std::string tail;
         if (row.leaving) {
             const int last = cal::MonthDays(s.y, s.mo);
-            line += de ? "bis " + std::to_string(last) + ". " + mon(s.mo) : "leaves " + mon(s.mo) + " " + std::to_string(last);
+            tail = de ? "bis " + std::to_string(last) + ". " + mon(s.mo) : "leaves " + mon(s.mo) + " " + std::to_string(last);
         } else {
-            line += months(row.i);
+            tail = months(row.i);
         }
+        const std::string place = short_place(info), hrs = HoursText(row.hours, de), one = " · ";
+        const auto fits = [&](const std::string& t) { return tw(t, 4) * 106 / 100 <= 702; };
+        std::string line = place + sep + hrs + sep + tail;
+        if (!fits(line))
+            line = place + one + hrs + one + tail;
+        const size_t comma = place.find(',');
+        if (!fits(line) && comma != std::string::npos)
+            line = place.substr(0, comma) + one + hrs + one + tail;
         return line;
     };
     for (int r = 0; r < HereRows; ++r) {
@@ -541,6 +601,55 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     o_crit.I("crit.c.leave.x", px);
     o_crit.I("crit.c.leave.w", pill.empty() ? 0 : pw);
     o_crit.I("crit.c.leave.cx", px + pw / 2);
+    // pages14b (r5 M8 critter-card: the right third x880-1140, y340-640 blank): a box beside the facts, as tall as
+    // the picture, says when to catch it - "Out now" / "until 7 PM", the day's hours bar with the now mark, and the
+    // season's end "Through June" - when every fact line ends before it (a long place such as "Underground, dig
+    // where it chirps" keeps the whole width and no box)
+    {
+        int end = std::max({DrawnW(widths, pr.empty() ? std::string{} : de ? "Verkauf: " + pr : "Sells for " + pr, 34),
+                            DrawnW(widths, info.place[de], 34), DrawnW(widths, word, 34),
+                            DrawnW(widths, de ? "Eugen braucht es noch" : "Blathers still needs it", 34),
+                            DrawnW(widths, hrs, 34) + (pill.empty() ? 0 : 16 + DrawnW(widths, pill, 34) + 28)});
+        end += 522;
+        const bool box = end <= 870 && s.clock_ok;
+        o_crit.I("crit.c.box.on", box ? 1 : 0);
+        const uint32_t m = cr->hours & 0xffffff;
+        const auto at = [&](int h) {
+            h %= 24;
+            return de ? std::to_string(h) + " Uhr" : std::to_string(h % 12 == 0 ? 12 : h % 12) + (h < 12 ? " AM" : " PM");
+        };
+        std::string st1, st2;
+        const bool here = (m >> s.h) & 1;
+        int h0 = s.h;
+        if (!here)
+            while (h0 < 24 && !((m >> h0) & 1))
+                ++h0;
+        if (m == 0xffffff) {
+            st1 = de ? "Jetzt da" : "Out now";
+            st2 = de ? "den ganzen Tag" : "all day long";
+        } else {
+            int h1 = h0;
+            while (h1 < h0 + 24 && ((m >> (h1 % 24)) & 1))
+                ++h1;
+            st1 = here ? (de ? "Jetzt da" : "Out now") : (de ? "Ab " : "Out at ") + at(h0);
+            st2 = (de ? "bis " : "until ") + at(h1);
+        }
+        int e = s.mo, n = 0;
+        while (n < 12 && CritterHours(*cat, k, all[cr->i].item, e % 12 + 1, s.hemi)) {
+            e = e % 12 + 1;
+            ++n;
+        }
+        const std::string st3 = n >= 11  ? (de ? "Das ganze Jahr" : "All year")
+                                : n == 0 ? (de ? "Letzter Monat" : "Last month")
+                                         : (de ? "Bis " : "Through ") + mon(e);
+        o_crit.T("crit.c.st1", box ? st1 : "");
+        o_crit.T("crit.c.st2", box ? st2 : "");
+        o_crit.T("crit.c.st3", box ? st3 : "");
+        char mk[8];
+        std::snprintf(mk, sizeof mk, "%06x", static_cast<unsigned>(m));
+        o_crit.T("crit.c.bar", std::string{Key} + "ui/crit/hours?m=" + mk + "&w=220&h=24");
+        o_crit.I("crit.c.now.x", 12 + static_cast<int>((s.h + s.mi / 60.0) * (220 - 24) / 24.0) - 5);
+    }
     for (int mo = 1; mo <= 12; ++mo) {
         o_crit.I("crit.c.mo." + std::to_string(mo), CritterHours(*cat, k, all[cr->i].item, mo, s.hemi) ? 1 : 0);
         static const char* const En3[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",

@@ -289,7 +289,10 @@ void Page::V5(const Values& v) {
     }
     T("turn.o.under", under);
     // no odds made up: before a price is out and without last week's pattern the bar says so
-    T("turn.o.unk.s", known ? "" : has_price ? (de ? "Diese Preise passen zu keinem der vier Muster, also keine Chancen" : "These prices fit none of the four patterns, so no odds")
+    // pages14 (r5 turnips: "so no odds" was a label without a fact): with no odds the band says what to do instead
+    const std::string tops = in.buy > 0 ? Grouped(in.buy, de) : "";
+    T("turn.o.unk.s", known ? "" : has_price ? (tops.empty() ? (de ? "Kein Muster passt zu diesen Preisen: verkauf, wenn er steigt" : "No pattern fits these prices: sell when the price climbs")
+                                                             : (de ? "Kein Muster passt: verkauf ü" "ber Daisy Maes " + tops : "No pattern fits: sell above Daisy Mae's " + tops))
                                    : de ? "Muster der letzten Woche noch nicht gesehen: Chancen ab n\xc3\xa4" "chster Woche"
                                         : "Last week's pattern not seen yet: odds from next week");
     static const char* const EnLow[4] = {"up and down", "big spike", "falling", "small spike"};
@@ -342,9 +345,10 @@ void Page::V5(const Values& v) {
             const PastWeek& p = in.past[j - off];
             const std::string at = p.buy > 0 ? (de ? " zu " : " at ") + Grouped(p.buy, de) : "";
             if (p.count <= 0) {
-                line = de ? "keine gekauft" : "none bought";
+                // pages14 (r5 M14: "none bought (Daisy Mae: 97)" read stale): a plain sentence of what that week was
+                line = de ? "keine gekauft" : "You bought none";
                 if (p.buy > 0)
-                    line += de ? " (Daisy Mae: " + Grouped(p.buy, de) + ")" : " (Daisy Mae: " + Grouped(p.buy, de) + ")";
+                    line += de ? ", Daisy Mae nahm " + Grouped(p.buy, de) : ", Daisy Mae asked " + Grouped(p.buy, de);
             } else {
                 line = Grouped(p.count, de) + (de ? " gekauft" : " bought") + at;
                 if (p.best > 0 && p.half >= 0 && p.half < 12) {
@@ -410,7 +414,9 @@ void Page::V5(const Values& v) {
                                               : "From this week on, what you buy and sell is kept here.");
     // pages13 (r4 turnips: a "This week" row under "Past weeks"; the row is the owner's pick, LOST-REPORT ASK row 3)
     // and its pill fits the words (r4: about 420 px for "Past weeks"): turn.past.nar picks the 264 px pill
-    T("turn.past.h", here ? (rows > 0 ? (de ? "Woche für Woche" : "Week by week") : (de ? "Deine Rüben" : "Your turnips"))
+    // pages14 (r5 section 3 item 1: the device has a past week, so it drew "Week by week"): the card is your
+    // turnips first, this week then the weeks before, so its pill says so whether or not a past week is kept
+    T("turn.past.h", here ? (de ? "Deine Rü" "ben" : "Your turnips")
                           : (de ? "Vergangene Wochen" : "Past weeks"));
     I("turn.past.nar", !de || (here && rows == 0) ? 1 : 0);
     I("turn.past.wide", !de || (here && rows == 0) ? 0 : 1);
