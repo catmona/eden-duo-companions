@@ -138,6 +138,7 @@ public:
         ready_shown = g.ready, prewarm_done = g.warm, cover_all = g.cover_all;
         ui_nav = (g.nav > 0 ? g.nav : 0) + 1;
     }
+    bool LabNoteReady() const { return note.Ready(); } ///< the lab holds note_write until the kept notebook is in
 
 private:
     struct Out {
