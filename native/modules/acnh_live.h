@@ -63,6 +63,10 @@ inline constexpr uint32_t StockCranny = 0x48EF48, StockCrannyStride = 0x200, Sto
 inline constexpr uint32_t Museum = 0x491220;   // MuseumLevel, Date[1024], Item[1024]
 inline constexpr uint32_t MuseumItems = 0x492224, MuseumCount = 1024;
 inline constexpr uint32_t VisitorNpc = 0x494624; // s32[7]
+// GSavePlayerHouseList (NHSE MainSaveOffsets30 0x110 + 0x33cad0), one PlayerHouse2 (0x28A28) per player: HouseLevel u32
+// (+0, 1 tent .. 8 basement), Loan EncryptedInt32 (+0x10, Bells still owed), the loans paid in all EncryptedInt32 (+0x18;
+// 644,000 = 98,000 + 198,000 + 348,000 on the owner's level-4 save, checked on the 12-06 backup)
+inline constexpr uint32_t PlayerHouses = 0x33CBE0, PlayerHouseStride = 0x28A28;
 } // namespace M
 namespace P {
 inline constexpr uint32_t Size = 0x74A40;
@@ -83,6 +87,7 @@ inline constexpr uint32_t ItemBag = 0x37BF0, ItemPocket = 0x37CA8; // Item[20] +
 inline constexpr uint32_t BagFav = 0x37C94, PocketFav = 0x37D4C;   // s8[20] `_7c3cae33` each
 inline constexpr uint32_t Wallet = 0x37D60, ExpandBaggage = 0x37D68;
 inline constexpr uint32_t Chest = 0x37D6C, ChestCount = 9000;
+inline constexpr uint32_t ChestOpen = Chest + ChestCount * 8; // u32: the storage slots in use (NHSE ItemChestCount; 240 on the owner's save)
 inline constexpr uint32_t Savings = 0x6527C;
 inline constexpr uint32_t RecipeCollect = 0x6528C, RecipeMade = 0x6538C, RecipeNew = 0x6548C,
                           RecipeFav = 0x6558C;
@@ -157,6 +162,10 @@ struct LiveSnapshot {
     uint16_t tool_id = 0xFFFE; ///< the held tool's item id (personal+0x12C0), 0xFFFE none
     bool tool_ok = false;      ///< the 8 bytes were read this sample
     int64_t wallet = -1, miles = -1, bank = -1;
+    int house_level = -1;       ///< PlayerHouse.HouseLevel of the local player (1 tent .. 8 basement), -1 unread
+    int64_t house_loan = -1;    ///< Bells still owed on the house loan, -1 unread
+    int64_t house_paid = -1;    ///< Bells paid on all house loans so far, -1 unread
+    int chest_cap = -1;         ///< storage slots the house gives (80 .. 5000), -1 unread
     std::vector<Item> chest; ///< storage (ItemChest, read only while the DIY page needs it)
     uint64_t chest_hash = 0;
     uint8_t birth_m = 0, birth_d = 0;

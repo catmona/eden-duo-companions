@@ -1400,6 +1400,21 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
         }
         if (g.Read(per + P::Savings, s, sizeof s))
             out.bank = DecodeEncryptedInt(s, v) ? v : -1;
+        // the house: its stage, the loan owed and paid (main.dat house list, by player), the storage it gives (personal)
+        out.house_level = -1, out.house_loan = out.house_paid = -1, out.chest_cap = -1;
+        uint8_t h[0x20];
+        if (main_dat && out.player_no >= 0 && out.player_no < 8 &&
+            g.Read(main_dat + M::PlayerHouses + static_cast<uint64_t>(out.player_no) * M::PlayerHouseStride, h, sizeof h)) {
+            uint32_t lv = 0;
+            std::memcpy(&lv, h, 4);
+            if (lv >= 1 && lv <= 8) {
+                out.house_level = static_cast<int>(lv);
+                out.house_loan = DecodeEncryptedInt(h + 0x10, v) && v >= 0 && v < 10000000 ? v : -1;
+                out.house_paid = DecodeEncryptedInt(h + 0x18, v) && v >= 0 && v < 100000000 ? v : -1;
+            }
+        }
+        if (uint32_t cap = 0; g.Get(per + P::ChestOpen, cap) && cap >= 1 && cap <= P::ChestCount)
+            out.chest_cap = static_cast<int>(cap);
     }
     if (need.critters) {
         // Fish[100] u16 + NewFlag[13] + Count u8 | Insect[100] + [13] + Count | Dive[60] + [8] +
