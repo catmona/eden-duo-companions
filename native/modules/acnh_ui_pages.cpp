@@ -1020,7 +1020,23 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         // tile=w (FIX-island-button): the design's NookPhone app tile (r3-pilot.py app_tile): the fffbe9 squircle
         // with the map-and-pin icon at 74 %, not the green phone button
         const Image map_icon = key.Int("tile", 0) ? art.Tex("LMenuDeviceBtn", "DeviceIconMap^x") : Image{};
-        if (!map_icon.Empty()) {
+        if (key.Int("tile", 0) == 2) {
+            // tile=2 (home14b, r5 M17: the Pages button wore the Critterpedia app alone, a small orange square read
+            // as Critterpedia): the same cream squircle as the island button holding four NookPhone apps 2 x 2 (Map,
+            // Critterpedia, DIY, Nook Miles), a page of apps, sized ts as before (the word keeps its room)
+            const int ts = std::clamp(key.Int("ts", 42), 24, 42);
+            Image sq = Card(art, ts, ts, C("fffbe9"), ts * 13 / 42);
+            static constexpr int apps[4] = {5, 19, 2, 1};
+            const double cell = (ts - 7) / 2.0;
+            for (int k = 0; k < 4; ++k) {
+                Image a;
+                if (!BuildAppButton(art, apps[k], a))
+                    continue;
+                draw::PasteC(sq, draw::Fit(a, cell, cell), 2.5 + cell * (k % 2 + 0.5) + (k % 2) * 2,
+                             2.5 + cell * (k / 2 + 0.5) + (k / 2) * 2);
+            }
+            draw::Composite(out, sq, M + 10, M + dy + (fh - ts) / 2);
+        } else if (!map_icon.Empty()) {
             Image sq = Card(art, 42, 42, C("fffbe9"), 13);
             draw::PasteC(sq, draw::Fit(draw::CropAlpha(map_icon), 31, 31), 21, 21);
             draw::Composite(out, sq, M + 10, M + dy + (fh - 42) / 2);
