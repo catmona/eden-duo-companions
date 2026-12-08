@@ -797,15 +797,18 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         // the parts are counted once, in section 2's note and its slots (b09: "0 of 5" in a tile and the slots)
         tiles({{"His thanks", "", "A souvenir", "in the mail the next day"},
                {"Time left", "", left, "he sails away at 5 AM"}});
+        // the discs: one per part he asks for when that is read; else one per part found (no guessed total); no
+        // disc to draw leaves section 2 out (no empty band). Nothing read from the save: the pockets' 5 as before
         const std::string of = need ? " of " + std::to_string(need) : "";
-        pill("p2", part || found >= 0 ? "Communicator parts" : "",
-             found >= 0 ? std::to_string(found) + of + " found"
-             : part     ? std::to_string(parts) + of + " in your pockets"
-                        : "");
+        const int discs = need ? need : found >= 0 ? found : 5; // neither read: the pockets as before (v5 visitors)
+        const bool sec2 = part && discs > 0;
+        pill("p2", sec2 ? "Communicator parts" : "",
+             !sec2        ? ""
+             : found >= 0 ? std::to_string(found) + of + " found"
+                          : std::to_string(parts) + of + " in your pockets");
         list(3, {}, "");
-        if (part && (need || found < 0))
-            for (int k = 0; k < slots; ++k)
-                slot_row.push_back({icon(part, 64), "", k < have});
+        for (int k = 0; sec2 && k < discs; ++k)
+            slot_row.push_back({icon(part, 64), "", k < have});
         break;
     }
     default:
