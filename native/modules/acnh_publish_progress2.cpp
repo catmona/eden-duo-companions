@@ -242,7 +242,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         else if (museum && donated)
             band(2, std::string{Key} + "icon/npc/owl?s=36&trim=1", "Blathers has this one");
         else if (counter > 0) // visitors11 (b13): the facts give both prices and the day; the band says what they do not
-            band(1, ui + "icon/box?s=36", "The box takes it at any hour, even when the shop is closed");
+            band(1, ui + "icon/box?s=36", "The box takes it at any hour");
         else
             band(1, ui + "icon/pocket?s=36", "Nook's Cranny does not buy this one");
         facts({{"The box pays", bell34, counter > 0 ? Num(box) : ""},
