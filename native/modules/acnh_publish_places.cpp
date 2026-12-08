@@ -129,10 +129,11 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
     switch (kind) {
     case 1:
         rib = "Your island";
+        // home13b: each line fits its tile on one line (three-line text ran out of the tile on the device)
         ta = "On this page"; // places12: the bar says "Waiting for the game"; the list is what Home shows then
-        a = {{"module:acnh/ui/icon/island?s=44", "Your residents", "Their houses on the map", "", "", 0, 0, 1},
-             {Face("slo", 44), "Visitors and shops", "Who is here, and until when", "", "", 0, 0, 1},
-             {Menu("PlaneTicket"), "Nook Miles+", "Your tasks and their miles", "", "", 0, 0, 1}};
+        a = {{"module:acnh/ui/icon/island?s=44", "Your residents", "Houses on the map", "", "", 0, 0, 1},
+             {Face("slo", 44), "Visitors and shops", "Who is here today", "", "", 0, 0, 1},
+             {Menu("PlaneTicket"), "Nook Miles+", "Tasks and miles", "", "", 0, 0, 1}};
         place_bar_lab = "Waiting for the game";
         place_bar_ic = "module:acnh/icon/menu/Timer?s=48";
         break;

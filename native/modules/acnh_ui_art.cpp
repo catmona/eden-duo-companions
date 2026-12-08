@@ -601,6 +601,15 @@ void NightIcon(Image& img) {
 bool Art::Build(const ArtKey& key, Image& out) {
     // dark and AMOLED: the key's own theme; a picture inside another is built from its own key
     const int night = key.params.contains("th") ? std::clamp(key.Int("th", 0), 0, 3) : 0;
+    // home13b: ?nc=<rgb> is the colour in the dark themes (a resident's disk on Home: the themed cream turned
+    // the card's navy and a navy head sat under 3:1 on it); the day picture in that colour, unthemed
+    if (night && key.params.contains("nc")) {
+        ArtKey lit = key;
+        lit.params["c"] = key.Str("nc");
+        lit.params.erase("nc");
+        lit.params.erase("th");
+        return BuildKey(lit, out);
+    }
     if (night == 3 && theme::NightIconKey(key)) {
         ArtKey day = key;
         day.params.erase("th");

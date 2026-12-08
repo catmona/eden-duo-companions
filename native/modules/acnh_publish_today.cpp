@@ -36,13 +36,23 @@ using namespace pub;
 // checklist slice 4: the chk.ms time an auto item turned done (0 -> 1 while published); an item
 // first seen done, or not done, gets NoPopMs so the page's age is huge and nothing pops
 constexpr int64_t NoPopMs = -1000000000;
+// home13b: an item open for under 3 s (its first reads, while the save's data comes in, as the device lab's first
+// samples) does not pop when it turns done: the "+200" stood over an unfinished Sell Weeds on the device
+constexpr uint64_t ChkOpenMs = 3000;
 int64_t Publisher::ChkAutoMs(const std::string& key, bool on) {
-    auto [it, fresh] = chk_auto.try_emplace(key, ChkAuto{on, NoPopMs});
-    if (!fresh && on && !it->second.on)
-        it->second.ms = static_cast<int64_t>(live::NowMs() % 100000000ULL);
-    else if (!on)
-        it->second.ms = NoPopMs;
-    it->second.on = on;
+    const uint64_t now = live::NowMs();
+    auto [it, fresh] = chk_auto.try_emplace(key, ChkAuto{on, NoPopMs, now});
+    ChkAuto& c = it->second;
+    if (fresh)
+        return c.ms;
+    if (on && !c.on) // turned done: a pop only after 3 s seen open
+        c.ms = now - c.off_at >= ChkOpenMs ? static_cast<int64_t>(now % 100000000ULL) : NoPopMs;
+    else if (!on) {
+        if (c.on)
+            c.off_at = now;
+        c.ms = NoPopMs;
+    }
+    c.on = on;
     return it->second.ms;
 }
 
