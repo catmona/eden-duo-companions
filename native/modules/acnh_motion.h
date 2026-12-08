@@ -17,8 +17,9 @@ namespace acnh::motion {
 // ---- durations, ms (h/patch_motion.py reads "inline constexpr int Name = N;")
 inline constexpr int TabMs = 260;        ///< tab layers slide (main: tab_map, tab_bag), ease_in_out
 inline constexpr int TabTailMs = 100;    ///< a tab stays sent this long after it left the sim's screen
-inline constexpr int PageFadeMs = 90;    ///< Critterpedia, DIY, Collection tabs and back: fade
-inline constexpr int GrowMs = 280;       ///< a card grows into its page, ease_out
+inline constexpr int PageOpenMs = 267;   ///< every page that fades in or back (a game moment, Home, art / flowers),
+                                         ///< ease_in_out: MOTION-SPEC MenuBook_In / Post_ListIn / Fade_In, 8 frames
+inline constexpr int GrowMs = 280;       ///< a card or Pages tile grows into its page (DIY, Critterpedia too), ease_out
 inline constexpr int ShrinkMs = 260;     ///< the page closes into its card, ease_in_out
 inline constexpr int BootPageMs = 260;   ///< waiting <-> title <-> main, ease_in_out
 inline constexpr int SheetMs = 250;      ///< the theme sheet, from the bottom, ease_out
@@ -71,12 +72,12 @@ inline constexpr GroupTiming Groups[] = {
 
 // ---- manifest page transitions on ui.pg, by kind (h/patch_motion.py reads the rows)
 struct PageTiming {
-    const char* kind; ///< "fade" (equals 0 and 9: BootPageMs), "grow", "shrink"
+    const char* kind; ///< "fade" (equals 0 and 9: BootPageMs), "grow", "shrink" (h/patch_v5mapmo8.py: every fade)
     int ms;
     Easing easing;
 };
 inline constexpr PageTiming Pages[] = {
-    {"fade", PageFadeMs, Easing::Out},
+    {"fade", PageOpenMs, Easing::InOut},
     {"boot", BootPageMs, Easing::InOut},
     {"grow", GrowMs, Easing::Out},
     {"shrink", ShrinkMs, Easing::InOut},

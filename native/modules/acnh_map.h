@@ -118,7 +118,7 @@ MapView ZoomBaseView();
 /// Tile t = ty * 4 + tx of zoom level z (2 or 3) incl. kZoomMargin px on every side.
 MapView ZoomTileView(int z, int t);
 /// Renders the page's base (cached, incremental: IslandMapGenerator) or a tile (z >= 2,
-/// one-off), with the acre grid dashes under the island. False for a bad z / t.
+/// one-off), with no acre grid (owner, Dec 7). False for a bad z / t.
 bool GenerateZoomImage(Romfs& romfs, const IslandInput& in, int z, int t, Image& out);
 /// The hotel's pier art (LMapIconHotel, the island's stage / side) drawn INTO a render of `view` at
 /// its map size (kHotelW x kHotelH layout units at 0.8 per world unit): the pier art lies on the
@@ -141,7 +141,7 @@ inline constexpr float IconBandScale(int b) {
 }
 /// The hotel icon inside its pier composite (MapIcon w / h of the hotel = the composite).
 inline constexpr float kHotelIconOfComposite[2] = {64.0f / 196.0f, 64.0f / 136.0f};
-/// The acre grid dashes under the island pixels of `im` (a render of `view`).
+/// The acre grid dashes under the island pixels of `im` (a render of `view`); unused since v5.
 void ZoomGridUnder(Image& im, const MapView& view);
 
 // ---- icons ----------------------------------------------------------------------------------
