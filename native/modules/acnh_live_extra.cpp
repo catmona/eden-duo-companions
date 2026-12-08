@@ -262,7 +262,10 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
         int got = 0;
         bool all = id_ok;
         for (size_t v = 0; v < out.talked.size(); ++v) {
-            out.talked[v] = -1;
+            out.talked[v] = out.friendship[v] = out.moving[v] = -1;
+            uint8_t mt = 0; // MoveType (NHSE Villager2 0x1267a; MovingOut = bit 2)
+            if (s.save_ok && s.main_dat && g.Get(s.main_dat + 0x120 + v * 0x13230 + 0x1267a, mt))
+                out.moving[v] = (mt & 2) != 0;
             for (int k = 0; id_ok && k < 8; ++k) {
                 std::array<uint8_t, IdSize + 0x80> r;
                 if (!g.Read(s.main_dat + 0x120 + v * 0x13230 + 4 + k * 0x5F0u, r.data(), r.size())) {
@@ -273,6 +276,7 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
                     continue;
                 const uint8_t* f = r.data() + IdSize;
                 out.talked[v] = (f[0x0B] | f[0x0C] | f[0x2C] | f[0x7B]) != 0;
+                out.friendship[v] = f[0x0A]; // Friendship
                 got += f[0x3C] != 0; // GotRecipeorMaterial
                 break;
             }

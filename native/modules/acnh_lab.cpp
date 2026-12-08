@@ -538,6 +538,8 @@ constexpr Field<S> ExtraFields[] = {
          }},
         {"daily", [](ExtraSnapshot& x, const J& v) { Nums(v, x.daily); }},
         {"talked", [](ExtraSnapshot& x, const J& v) { Nums(v, x.talked); }},
+        {"friendship", [](ExtraSnapshot& x, const J& v) { Nums(v, x.friendship); }},
+        {"moving", [](ExtraSnapshot& x, const J& v) { Nums(v, x.moving); }},
         {"place", [](ExtraSnapshot& x, const J& v) { Nums(v, x.place); }},
     };
 } // namespace xf
