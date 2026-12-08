@@ -429,6 +429,10 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         if (have >= 0 && tickets_price > 0)
             fs.push_back(have >= tickets_price ? Fact{"After buying", ticket34, Num(have - tickets_price)}
                                                : Fact{"Tickets short", ticket34, Num(tickets_price - have)});
+        // visits13: the tickets held are no item in ItemParam (no HotelTicket label in the 11,445 items), so with no
+        // balance read the row says what the price costs in room designs (200 tickets each, the game's constant)
+        if (have < 0 && tickets_price > 0)
+            fs.push_back({"Rooms to design", ui + "icon/hotel?s=34", Num((tickets_price + 199) / 200)});
         facts(fs);
         static const char* const kOther[] = {"FtrHotelMug", "FtrHotelClockW", "FtrHotelTowelrackWall"};
         // visits13: when the three agree, the section's note says it once ("none in your catalog yet") and the tiles

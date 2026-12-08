@@ -777,6 +777,13 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
         std::snprintf(label, sizeof label, "%s%02d", race->Str(rs.species, Bcsv::Key("Label", "string8")).c_str(), rs.variant);
         res.emplace_back(label);
     }
+    // visits13: no resident read from the save, the villagers out on the island now (their live actors' labels)
+    // fill the grid instead of an empty card; with neither, tk.chat.res keeps the section off (A85)
+    if (chat && res.empty())
+        for (const auto& v : s.villagers)
+            if (v.label[0] && res.size() < 10)
+                res.emplace_back(v.label);
+    t.I("tk.chat.res", chat && !res.empty() ? 1 : 0);
     const bool five = res.size() > 6;
     for (int j = 0; j < 10; ++j) {
         const std::string p = "tk.c" + std::to_string(j) + ".";
