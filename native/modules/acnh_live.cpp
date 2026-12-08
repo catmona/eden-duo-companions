@@ -16,6 +16,7 @@
 #include <initializer_list>
 #include <limits>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string_view>
 #include <tuple>
@@ -129,8 +130,11 @@ std::atomic<int64_t> now_offset_ms{0};
 uint64_t NowMs() {
     return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
                                      std::chrono::steady_clock::now().time_since_epoch())
-                                     .count() +
-                                 now_offset_ms.load(std::memory_order_relaxed));
+                                     .count()
+#if EDEN_ACNH_LAB
+                                 + now_offset_ms.load(std::memory_order_relaxed)
+#endif
+    );
 }
 
 // ---- guest reads ----------------------------------------------------------------------------
@@ -1548,11 +1552,13 @@ public:
     std::vector<uint8_t> jpeg;
     uint64_t jpeg_rev = 0, jpeg_hash = 0, jpeg_last_ms = 0;
     std::atomic<int> lang{-1};
+#if EDEN_ACNH_LAB
     /// the lab (acnh_lab.h): the device switch directory, empty = off (one stat at start); the scenario in use
     std::string lab_dir = lab::SwitchDir();
     bool lab_host = false; ///< LiveLabSet: the host harness feeds one scenario
     int lab_step = -1;
     lab::Scenario lab_scn;
+#endif
 };
 
 Live* LiveCreate(const EdenDsmodHostApi& host, const Services& services) {
@@ -1567,15 +1573,21 @@ void LiveDestroy(Live* live) {
     delete live;
 }
 
+#if EDEN_ACNH_LAB
 namespace {
 /// The lab's sample (acnh_lab.h): the scenario instead of the game. On the device a new debug.acnh.lab step loads
 /// <switch dir>/<step>.json and runs its actions once.
 /// False = no lab step yet (the device then reads the game as usual).
 bool LabSample(Live& live, const EdenDsmodHostApi& host) {
     const int step = live.lab_host ? live.lab_step : lab::StepProp();
-    if (step < 0 && live.lab_step < 0)
+    if (step < 0) { // no step, or the prop was cleared: the game again (the last scenario is not kept on screen)
+        if (live.lab_step >= 0) {
+            live.lab_step = -1;
+            live.publisher.LabExtra(nullptr);
+        }
         return false;
-    if (step >= 0 && step != live.lab_step) {
+    }
+    if (step != live.lab_step) {
         live.lab_step = step;
         std::string text, why;
         if (std::FILE* f = std::fopen((live.lab_dir + std::to_string(step) + ".json").c_str(), "rb")) {
@@ -1588,6 +1600,12 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
         const bool ok = !text.empty() && lab::Parse(text, next, why);
         if (ok) {
             live.lab_scn = std::move(next);
+            // a fresh Publisher per step, as the host harness has one per scenario: no page, card, selection, new-day
+            // card or flower-watch layer (lab_field_rev) is left from the last step. A throw here ends the process.
+            const Publisher::LabGates gates = live.publisher.LabGatesNow();
+            std::destroy_at(&live.publisher);
+            [&]() noexcept { ::new (static_cast<void*>(&live.publisher)) Publisher{live.services}; }();
+            live.publisher.LabGatesSet(gates);
             for (const auto& [name, arg] : live.lab_scn.actions)
                 live.publisher.Action(name.c_str(), arg);
         }
@@ -1614,6 +1632,7 @@ void LiveLabSet(Live* live, const lab::Scenario& scenario) {
     for (const auto& [name, arg] : scenario.actions)
         live->publisher.Action(name.c_str(), arg);
 }
+#endif // EDEN_ACNH_LAB
 
 void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
     if (!live)
@@ -1624,8 +1643,12 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
 #endif
     live::Guest g{host};
     const live::Need need = live->publisher.WhatToRead();
-    const bool lab = (live->lab_host || !live->lab_dir.empty()) && LabSample(*live, host);
-    if (!lab)
+#if EDEN_ACNH_LAB
+    const bool lab_on = (live->lab_host || !live->lab_dir.empty()) && LabSample(*live, host);
+#else
+    constexpr bool lab_on = false; // release: no lab, the game is read as before
+#endif
+    if (!lab_on)
         live->reader.Sample(g, need, live->snap);
     nav::Log(host, live->snap);
     if (live->snap.lang_ok) {
@@ -1633,7 +1656,8 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
         live->lang.store(l == Lang::Count ? -1 : static_cast<int>(l));
     }
     // passport photo: refresh the copy at most every 5 s while the Today page wants it
-    if (need.profile && live->snap.personal_ok) {
+    // (not in the lab: the scenario's personal_ok must not make it read the real game)
+    if (need.profile && live->snap.personal_ok && !lab_on) {
         const uint64_t now = live::NowMs();
         if (now - live->jpeg_last_ms > 5000) {
             live->jpeg_last_ms = now;
@@ -1657,10 +1681,12 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
     constexpr int64_t us = 0;
 #endif
     live->publisher.Publish(host, live->snap, us);
-    // after the publisher: while the bag drive runs it owns the shared pdrv.* button gates
-    live->bag.Sample(host, g, live->snap, live->reader.roots.phone_root,
-                     live->publisher.Page() == 2, live->publisher.PhoneDriveBusy(),
-                     live->publisher.BagSel());
+    // after the publisher: while the bag drive runs it owns the shared pdrv.* button gates. Not in the lab: the
+    // scenario's flags with the real game memory could open the bag's write gate on the real pockets.
+    if (!lab_on)
+        live->bag.Sample(host, g, live->snap, live->reader.roots.phone_root,
+                         live->publisher.Page() == 2, live->publisher.PhoneDriveBusy(),
+                         live->publisher.BagSel());
 }
 
 void LiveSetWriteApi(Live* live, const EdenDsmodHostWriteApi& api) {

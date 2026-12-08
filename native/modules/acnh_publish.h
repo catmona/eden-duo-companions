@@ -111,6 +111,18 @@ public:
     void LabExtra(const live::ExtraSnapshot* xs) {
         lab_xs = xs;
     }
+    /// The lab's fresh Publisher per step takes the start gates the game already passed (the ready hold, the
+    /// picture prewarm), so a step opens on its page and not on "waiting" for about a second.
+    struct LabGates {
+        bool ready = false, warm = false;
+        uint64_t cover_all = 0;
+    };
+    LabGates LabGatesNow() const {
+        return {ready_shown, prewarm_done, cover_all};
+    }
+    void LabGatesSet(const LabGates& g) {
+        ready_shown = g.ready, prewarm_done = g.warm, cover_all = g.cover_all;
+    }
 
 private:
     struct Out {
