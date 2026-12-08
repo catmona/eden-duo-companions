@@ -563,7 +563,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                     : kits >= cost     ? Plural(kits - cost, "kit", "kits") + " left after it"
                                        : "you need " + Num(cost - kits) + " more"},
                    {"A kit costs", kit_buy > 0 ? bell44 : "", kit_buy > 0 ? Num(kit_buy) : "",
-                    kit_buy > 0 ? "Bells to buy" : ""}});
+                    kit_buy > 0 ? "Bells, its price" : ""}});
         else
             tiles({});
         // the game's colour names (String/Remake/STR_Remake_BodyColor, labels "<kind>_<id>_<index>"), in index order
@@ -575,14 +575,18 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                         names.emplace_back(n, Msbt::ToUtf8(raw));
         std::sort(names.begin(), names.end());
         // shops11c (b08): each colour with the game's own picture of the item in it (Layout_FtrIcon_<res>_Remake_<n>_0,
-        // the name the item icon resolver uses for colour 0), six to a card
+        // the name the item icon resolver uses for colour 0), six to a card; a colour whose picture the romfs does
+        // not have keeps its name only (no placeholder)
         const auto* ici = it_id ? cat->FindItem(it_id) : nullptr;
         const std::string res = ici ? ici->res_name : "";
         std::vector<Row> rs;
-        for (const auto& [n, name] : names)
-            rs.push_back(Row{.i = res.empty() ? "" : std::string{Key} + "icon/ftr/" + res + "_Remake_" + std::to_string(n) +
-                                                     "_0?s=48&trim=1",
+        for (const auto& [n, name] : names) {
+            const std::string pic = res.empty() ? "" : "Layout_FtrIcon_" + res + "_Remake_" + std::to_string(n) + "_0";
+            rs.push_back(Row{.i = !pic.empty() && cat->HasModel(pic)
+                                      ? std::string{Key} + "icon/ftr/" + pic.substr(15) + "?s=48&trim=1"
+                                      : "",
                              .n = name});
+        }
         pill("p2", it_id ? "Colours" : "",
              rs.size() > 6 ? Num(6) + " of " + Num(static_cast<int64_t>(rs.size())) : ""); // the count is in the facts
         list(3, rs, "Its colours are not read yet");

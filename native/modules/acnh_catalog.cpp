@@ -325,6 +325,10 @@ std::vector<std::string> Catalog::ItemIcons(uint16_t id, bool big) {
     return out;
 }
 
+bool Catalog::HasModel(std::string_view archive) {
+    return !archive.empty() && romfs.Exists("Model/" + std::string{archive} + ".Nin_NX_NVN.zs");
+}
+
 const std::vector<Catalog::Critter>& Catalog::Critters(int kind) {
     static const std::vector<Critter> none;
     std::scoped_lock lock{mutex};
