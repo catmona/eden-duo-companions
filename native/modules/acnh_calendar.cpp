@@ -692,7 +692,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             t = wx.night && t == 1 ? 0 : std::clamp(t, 0, 7);
             return L(en[t], dt[t]);
         };
-        top.pic = "module:acnh/ui/today/wx/" + std::to_string(wx.now) + "?s=124&sky=1" + (wx.night ? "&n=1" : "");
+        top.pic = "module:acnh/ui/today/wx/" + std::to_string(wx.night && wx.now == 1 ? 0 : wx.now) + "?s=124&sky=1" + (wx.night ? "&n=1" : "");
         top.name = word(wx.now);
         if (wx.next >= 0) {
             const int h = wx.hour % 24;
@@ -806,7 +806,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
                 w = wx.night && w == 1 ? 0 : std::clamp(w, 0, 7);
                 return L(en[w], dt[w]);
             };
-            t.pic = "module:acnh/ui/today/wx/" + std::to_string(wx.now) + "?s=96&sky=1" + (wx.night ? "&n=1" : ""); // the moon at 9:30 PM (b05 cal 4)
+            t.pic = "module:acnh/ui/today/wx/" + std::to_string(wx.night && wx.now == 1 ? 0 : wx.now) + "?s=96&sky=1" + (wx.night ? "&n=1" : ""); // the moon at 9:30 PM (b05 cal 4); a night "Clear" without the sunny cloud (b05 cal 3)
             t.name = word(wx.now);
             if (wx.next >= 0) {
                 const int h = wx.hour % 24;
@@ -814,7 +814,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
                         (de ? std::to_string(h) + " Uhr"
                             : std::to_string(h % 12 == 0 ? 12 : h % 12) + (h < 12 ? " AM" : " PM"));
             } else {
-                t.sub = L("All day", "Den ganzen Tag");
+                t.sub = wx.night ? L("All night", "Die ganze Nacht") : L("All day", "Den ganzen Tag"); // not "All day" at 9:30 PM (b05 cal 3)
             }
         } else if (!tl.empty()) {
             t = Tell(tl[0], tday, n, 96);
