@@ -5,6 +5,7 @@
 // (ev.live.*); EventCard gives the lines a speaker's talk card shows for it; UpdateMuseum counts the
 // museum for Blathers' card. Read-only: only values the snapshot already reads.
 
+#include "acnh_bar_time.h"
 #include "acnh_fortune.h"
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
@@ -450,6 +451,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         o.T("ev.live.0.left", "");
         o.I("ev.live.0.left.w", 0);
         o.T("ev.live.0.timer", "");
+        o.I("ev.live.0.urg", 0);
         o.I("ev.live.0.go", place_bar_who.empty() ? 0 : 1); // "Waiting for the game" opens nothing: no chevron
     }
     if (!cat)
@@ -577,7 +579,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         // the time left, on a line that ends within 6 h (mock pilot3 home.py BAR: "2 h 50 min left");
         // "left" only for things ending (map-BRIEF)
         const int left = ends(i) - now_m;
-        const bool timed = !no_left && s.clock_ok && left > 0 && left <= 6 * 60;
+        const bool timed = bar_time::Timed(s.clock_ok, no_left, left);
         if (timed)
             right = de ? "noch " + hm_text(left) : hm_text(left) + " left";
         // one line, never two (critique maphome): the fact (26, text_scale 4, x 122) stops 16 before the time
@@ -598,6 +600,8 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         // a countdown has the game's stopwatch just before it (mock bar_line4 TIMER, FIX-online-r2)
         o.I(p + "left.w", widths.Measure(right));
         o.T(p + "timer", timed ? std::string{Key} + "ui/icon/timer?s=28" : std::string{});
+        // the last hour: the time is orange (critique maphome row 11); the stopwatch stays, so not colour alone
+        o.I(p + "urg", bar_time::Urgent(s.clock_ok, no_left, left) ? 1 : 0);
     }
 }
 
