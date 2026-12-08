@@ -20,7 +20,7 @@
 //   pg2.sA|sB|sC, pg2.pX / pX t / pX n            a section's card (its height), pill, title and note
 //   pg2.r<j>.i / .l / .v / .b, pg2.<X><j>b|n|t     gate rows: icon, label, value, bar (0..1000); on with or
 //                                                  without a bar, and its "?" mark
-//   pg2.t<k>.n / .v                                the hotel's other souvenirs: name, price in tickets
+//   pg2.t<k>.n / .v / .i                           the hotel's other souvenirs: name, price in tickets, picture
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -432,6 +432,9 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             const auto* ci = id ? cat->FindItem(id) : nullptr;
             o.T("pg2.t" + std::to_string(k) + ".n", id ? name_of(id) : "");
             o.T("pg2.t" + std::to_string(k) + ".v", ci && ci->price > 0 ? Num(ci->price / 100) : "");
+            // shops11c: the souvenir's own picture (its ResName's Layout_FtrIcon_, as the globe above)
+            o.T("pg2.t" + std::to_string(k) + ".i",
+                id ? std::string{Key} + "icon/item/" + std::to_string(id) + "?s=72&trim=1" : std::string{});
         }
         // the rooms designed are not read: the section says what the player's tickets buy at the hotel desk, a
         // room design for 200 (the game's price, as the hotel island page)

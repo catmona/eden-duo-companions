@@ -209,6 +209,8 @@ void Publisher::BuildBag(const live::LiveSnapshot& s) {
     key = Mix(key, static_cast<uint64_t>(s.chest_hash) ^ (s.chest.empty() ? 0 : 1));
     key = MixBytes(key, s.recipe_collect.data(), 0x100);
     key = Mix(key, static_cast<uint64_t>(PlayerFlag(s, "HasLookMyHouseExplain") + 2));
+    // shops11c: the storage meter's room (house::Cap reads the level and the save's capacity)
+    key = Mix(key, (uint64_t(uint32_t(s.house_level + 2)) << 32) | uint32_t(s.chest_cap + 2));
     key = Mix(key, (uint64_t(s.donated.size()) << 32) | s.fruit);
     for (uint16_t id : s.donated)
         key = Mix(key, id);
@@ -1258,51 +1260,57 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     o_bag.T("pk.v.l.sell", de ? "Verkaufspreis" : "Sells for");   // the game's own sell words, not "Nook's buys" (b04)
     o_bag.T("pk.v.l.held", de ? "In den Taschen" : "In pockets");
     o_bag.T("pk.v.l.stor", de ? "Im Lager" : "In storage");
-    // the bag's state (wave 10, b04: the six-pile storage strip was arbitrary): three facts, each a tile -
-    // what it all sells for (or "Pockets full"), the cheapest thing to drop when full, the storage spaces in use
+    // the bag's state (wave 10, b04: the six-pile storage strip was arbitrary): three facts, each a tile.
+    // shops11c (b04): the header says "37 of 40" already, so the first tile is what the pockets sell for at Nook's
+    // (each slot's ItemParam price / 4, a fruit of the island / 20, times its stack), its frame red when full
     const int free_ = std::max(0, s.pocket_slots - used);
-    // collect11c (FIX b05 pockets: the count said twice, with the header's "37 of 40"): the first tile says what the
-    // whole of the pockets sells for, at the same sell rule as the selected item; "Pockets full" leads it when full
-    int64_t worth = 0;
-    for (int i = 0; i < s.pocket_slots && i < 40; ++i) {
-        const live::Item& it = s.pockets[i];
-        const int n = it.Empty() ? 0 : StackCount(cat, it);
-        const auto* ci = n > 0 ? cat.FindItem(it.id) : nullptr;
-        if (ci && ci->price > 0)
-            worth += static_cast<int64_t>(n) * (it.id == s.fruit ? ci->price / 20 : ci->price / 4);
-    }
-    o_bag.T("pk.b.l.free", s.pocket_slots > 0 && free_ == 0 ? (de ? "Taschen voll, alles bringt" : "Pockets full, all of it sells for")
-                                                            : (de ? "Alles zusammen bringt" : "All of it sells for"));
-    o_bag.T("pk.b.free", s.pocket_slots <= 0 ? "-" : Num(worth) + (de ? " Sternis" : " Bells"));
-    o_bag.I("pk.b.full", s.pocket_slots > 0 && free_ == 0 ? 1 : 0);
+    const bool full = s.pocket_slots > 0 && free_ == 0;
+    int64_t total = 0;
     int64_t low = -1;
     uint16_t low_id = 0xFFFE;
     int low_n = 0;
     for (int i = 0; i < s.pocket_slots && i < 40; ++i) {
         const live::Item& it = s.pockets[i];
-        if (it.Empty() || StackCount(cat, it) <= 0)
+        const int n = it.Empty() ? 0 : StackCount(cat, it);
+        if (n <= 0)
             continue;
         const auto* ci = cat.FindItem(it.id);
         const int64_t v = ci && ci->price > 0 ? (it.id == s.fruit ? ci->price / 20 : ci->price / 4) : 0;
-        if (v > 0 && (low < 0 || v < low)) {
-            low = v;
+        total += v * n;
+        // the cheapest space to free is the slot worth least as a whole stack (b04: "Tree branches 5 Bells" was one
+        // branch of fourteen)
+        if (v > 0 && (low < 0 || v * n < low)) {
+            low = v * n;
             low_id = it.id;
-            low_n = StackCount(cat, it);
+            low_n = n;
         }
     }
+    o_bag.T("pk.b.l.free", full ? (de ? "Taschen voll · Wert" : "Pockets full · they sell for")
+                                : (de ? "Alles verkauft bringt" : "Your pockets sell for"));
+    o_bag.T("pk.b.free", s.pocket_slots <= 0 ? "-" : total > 0 ? Num(total) + (de ? " Sternis" : " Bells")
+                                                             : (de ? "Nichts zu verkaufen" : "Nothing to sell"));
+    o_bag.I("pk.b.full", full ? 1 : 0);
     o_bag.T("pk.b.l.drop", de ? "Am billigsten" : "Cheapest to drop");
     o_bag.I("pk.b.drop.on", low > 0 ? 1 : 0);
     o_bag.T("pk.b.drop", low > 0 ? ItemTitle(s, low_id, 0, low_n > 1) : (de ? "Nichts zu verkaufen" : "Nothing to sell"));
-    o_bag.T("pk.b.drop.v", low > 0 ? Num(low) + (de ? " Sternis" : " Bells") : "");
+    o_bag.T("pk.b.drop.v", low <= 0     ? ""
+                           : low_n > 1  ? Num(low) + (de ? " Sternis für alle " : " Bells for all ") + Num(low_n)
+                                        : Num(low) + (de ? " Sternis" : " Bells"));
     o_bag.T("pk.b.drop.pic", low > 0 ? std::string{Key} + "icon/item/" + std::to_string(low_id) + "?s=72&trim=1" : "");
     o_bag.T("pk.b.l.stor", de ? "Lager" : "Storage");
     int slots = 0;
     for (const auto& c : s.chest)
         slots += c.Empty() ? 0 : 1;
-    // the spaces in use, as read (the house's full room is not read)
-    o_bag.T("pk.b.stor", chest ? Num(slots) + (de ? (slots == 1 ? " Platz belegt" : " Plätze belegt")
-                                                    : (slots == 1 ? " space used" : " spaces used"))
-                               : (de ? "Noch nicht gelesen" : "Not read yet"));
+    // shops11c (b04): the spaces in use of the house's room (house::Cap: the save's capacity when the level allows
+    // it, else the level's table), with a meter; the count alone when the room is not read
+    const int cap = chest ? house::Cap(s) : -1;
+    const bool meter = chest && cap > 0;
+    o_bag.T("pk.b.stor", !chest  ? (de ? "Noch nicht gelesen" : "Not read yet")
+                         : meter ? Num(slots) + (de ? " von " : " of ") + Num(cap)
+                                 : Num(slots) + (de ? (slots == 1 ? " Platz belegt" : " Plätze belegt")
+                                                    : (slots == 1 ? " space used" : " spaces used")));
+    o_bag.I("pk.b.stor.m", meter ? 1 : 0);
+    o_bag.I("pk.b.stor.b", meter ? static_cast<int>(std::min<int64_t>(1000, int64_t{slots} * 1000 / cap)) : 0);
     o_bag.T("pk.b.stor.s", chest ? "" : (de ? "Öffne den Lagerplatz einmal" : "Open your storage once to read it"));
 }
 
