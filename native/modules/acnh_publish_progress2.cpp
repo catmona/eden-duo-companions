@@ -271,8 +271,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 ++things;
             }
             if (things > 1 && all > box)
-                rs.push_back({ui + "icon/box?s=64", "All " + std::to_string(things) + " that sell in your pockets",
-                              "The box pays " + Num(all) + " Bells for them tomorrow"});
+                rs.push_back({ui + "icon/box?s=64", "The box pays tomorrow for all " + std::to_string(things) + " in your pockets",
+                              Num(all) + " Bells"});
         }
         section('A', static_cast<int>(rs.size()), "Instead", "");
         rows('A', 3, rs);
