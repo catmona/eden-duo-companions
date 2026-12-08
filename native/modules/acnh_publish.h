@@ -216,7 +216,7 @@ public:
         float fixed_gap = 0;
         /// map11 (judge b02, b11: pins over houses, shops, the museum): the structure icons' centres; a pin's head
         /// (icon_up above its tip) stays icon_gap from each, all in world units
-        std::vector<std::pair<float, float>> icons;
+        std::vector<std::array<float, 4>> icons; ///< map13: boxes (centre x, z, half w, half h)
         float icon_gap = 0, icon_up = 0;
     };
     float pin_x = NAN, pin_z = NAN; ///< the player's pin as last published (PublishPin), NaN: none
@@ -571,6 +571,7 @@ private:
     void BuildTailor(const live::LiveSnapshot& s);
     Out o_place; ///< map places (acnh_publish_places.cpp): place.kind, place.rib, place.a.*, place.b.*
     int place_kind = 0;
+    int hold_tool = 0; ///< map13: the held tool's class (held::Tool), for the bar's museum line
     std::string place_bar_lab, place_bar_ic, place_bar_who; ///< the bar's first line there (BuildEvents sheet 12)
     void BuildPlace(const live::LiveSnapshot& s);
 
@@ -717,6 +718,7 @@ private:
     /// the Map page's icon list (BuildMap)
     std::unordered_map<int, std::pair<float, float>> pin_anchor;
     std::vector<std::pair<float, float>> icon_spots; ///< map11: every drawn structure icon's centre, world units
+    std::pair<float, float> plaza_spot{NAN, NAN}; ///< map13: the plaza (Resident Services or its tent), world units
     std::vector<std::array<float, 4>> icon_box; ///< map12: every drawn structure icon: centre x, z, half w, half h (world)
     std::unordered_map<std::string, int> flag_uid; ///< "<table>/<key>" -> UniqueID
     live::ExtraReader extra; ///< data lane: Critterpedia mirror, NM+ x5, special visitors

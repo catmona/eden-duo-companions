@@ -144,6 +144,13 @@ int SpecialKind(std::string_view label) { // 1 roams, -1 stays, 0 watch it
             return -1;
     return 0;
 }
+/// map13 (owner A38, Dec 6: "show still visitors with a smaller badge"; judge L02: Leif had no pin, all heads 50 px):
+/// the plaza's stall visitors stand still, so they get the small badge, at their live spot or, not seen yet, at
+/// the plaza (where the bar says they are)
+bool StillVisitor(std::string_view label) {
+    const std::string_view b = label.substr(0, 3);
+    return b == "hgh" || b == "skk" || b == "slo" || b == "tkk";
+}
 /// Badges that would cover each other stand side by side: each moves sideways just far enough, its
 /// head `gap` from the next (world units). Who stands left is kept until one has clearly walked past
 /// the other, and a change of place glides, so nobody flips back and forth. They also stand clear of
@@ -193,11 +200,9 @@ void SideBySide(Publisher::NpcRow& r, std::vector<B>& b, float gap, uint64_t now
         // (houses side by side block one stretch together: the pin goes to that stretch's nearer end)
         for (size_t i = 0; i < p.size(); ++i) {
             std::vector<std::pair<float, float>> no;
-            for (const auto& [ix, iz] : r.icons) {
-                const float dz = p[i]->z - r.icon_up - iz, g = r.icon_gap;
-                if (std::abs(dz) < g)
-                    no.emplace_back(ix - std::sqrt(g * g - dz * dz), ix + std::sqrt(g * g - dz * dz));
-            }
+            for (const auto& ic : r.icons) // map13 (judge L02, r4: a head on the museum's icon): the icon's own box
+                if (std::abs(p[i]->z - r.icon_up - ic[1]) < ic[3] + r.icon_gap)
+                    no.emplace_back(ic[0] - ic[2] - r.icon_gap, ic[0] + ic[2] + r.icon_gap);
             std::sort(no.begin(), no.end());
             for (size_t j = 0; j < no.size(); ++j) {
                 float lo = no[j].first, hi = no[j].second;
@@ -226,8 +231,9 @@ void SideBySide(Publisher::NpcRow& r, std::vector<B>& b, float gap, uint64_t now
         for (const auto& [fx, fz] : r.fixed)
             if (!std::isnan(fx))
                 keep_off(fx, p[i]->z - fz, r.fixed_gap);
-        for (const auto& [ix, iz] : r.icons)
-            keep_off(ix, p[i]->z - r.icon_up - iz, r.icon_gap);
+        for (const auto& ic : r.icons)
+            if (std::abs(p[i]->z - r.icon_up - ic[1]) < ic[3] + r.icon_gap)
+                no.emplace_back(ic[0] - ic[2] - r.icon_gap, ic[0] + ic[2] + r.icon_gap);
         const float lo = std::min(p[i]->x, 200.f), hi = std::max(p[i]->x, 1240.f);
         const auto free = [&](float x) {
             return x >= lo && x <= hi && std::none_of(no.begin(), no.end(), [&](const std::pair<float, float>& n) {
@@ -377,6 +383,7 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
         std::string label;
         float x, z;
         int cat, e;
+        bool still = false;
     };
     std::vector<Badge> b;
     const auto entry_of = [&](std::string_view label) {
@@ -395,6 +402,11 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
             continue;
         }
         const int k = SpecialKind(lab);
+        if (StillVisitor(lab)) {
+            b.push_back({std::string{lab}, n.x, n.z, 3, -1, true});
+            out_now.emplace(lab);
+            continue;
+        }
         if (k < 0)
             continue;
         const auto [it, fresh] = sp_first.try_emplace(std::string{lab}, n.x, n.z);
@@ -425,6 +437,11 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
             if (std::isnan(home_spread[e].first))
                 home_spread[e] = mres_home[e];
     }
+    // still visitors on today's list but not seen (the map not up outdoors yet): at the plaza, side by side
+    if (island && !std::isnan(plaza_spot.first))
+        for (const auto& v : vis_today)
+            if (StillVisitor(v) && !out_now.contains(v))
+                b.push_back({v, plaza_spot.first, plaza_spot.second + 40.f, 3, -1, true});
     if (island)
         for (const size_t e : AtHome(mres_label, mres_home, out_now))
             b.push_back({mres_label[e], home_spread[e].first, home_spread[e].second, 2, static_cast<int>(e)});
@@ -452,8 +469,12 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
         if (!std::isnan(pin_x))
             npc_row.fixed.emplace_back(pin_x, pin_z);
         npc_row.fixed_gap = static_cast<float>((big ? 70 : 56) / ppw);
-        npc_row.icons = icon_spots;
-        npc_row.icon_gap = static_cast<float>((big ? 62 : 48) / ppw);
+        // map13: each icon's box as drawn at this zoom (the icons grow 1.4x on the large map), the head's half + 4 px off
+        const float grow = static_cast<float>((big ? 1.4 : 1.0) * kZoomPpu / ppw);
+        npc_row.icons.clear();
+        for (const auto& ib : icon_box)
+            npc_row.icons.push_back({ib[0], ib[1], ib[2] * grow, ib[3] * grow});
+        npc_row.icon_gap = static_cast<float>((big ? 39 : 29) / ppw);
         npc_row.icon_up = static_cast<float>((big ? 48 : 34) / ppw);
     }
     SideBySide(npc_row, b, static_cast<float>((ppw >= 1.5 * kZoomPpu ? 118 : 84) / ppw), live::NowMs());
@@ -481,7 +502,7 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
                            (x.cat == 2 ? "&in=" + std::to_string(head * 2 / 5) : std::string{}) + look +
                            "&npc=" + x.label;
                 };
-                key = make(head, x.cat == 3 ? "&rim=f7cf46&fill=fff3c4" : "");
+                key = make(x.still ? head * 4 / 5 : head, x.cat == 3 ? "&rim=f7cf46&fill=fff3c4" : "");
                 hkey = make(head * 6 / 5, "&ring=ed9a21&fill=ed9a21");
             }
             host.publish_text(host.userdata, (p + name).c_str(), key.c_str());
@@ -672,6 +693,11 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
         pin_anchor.clear();
         icon_spots.clear(); // map11: the buildings' icons the badges keep off (PublishVillagers)
         icon_box.clear();   // map12: and the player's pin keeps off (PublishPin)
+        plaza_spot = {NAN, NAN}; // map13: where the stall visitors stand (Resident Services, else its tent)
+        for (const auto& ic : all_icons)
+            if ((ic.kind == MapIconKind::Office || (ic.kind == MapIconKind::InfoTent && std::isnan(plaza_spot.first))))
+                plaza_spot = {static_cast<float>(ic.x / kMapView.px_per_unit + kMapView.x0),
+                              static_cast<float>(ic.y / kMapView.px_per_unit + kMapView.z0)};
         for (const auto& ic : all_icons)
             if (!ic.key.empty() && ic.kind <= MapIconKind::PlayerHouse && ic.kind != MapIconKind::Hotel) {
                 icon_spots.emplace_back(ic.x / kMapView.px_per_unit + kMapView.x0,

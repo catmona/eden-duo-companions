@@ -1364,6 +1364,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
 #endif
         status.I("hold.item", hid);
         status.I("hold.tool", tool);
+        hold_tool = tool;
     }
     PublishPin(host, s);
     PublishVillagers(host, s);
