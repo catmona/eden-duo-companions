@@ -379,9 +379,10 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         const uint16_t globe = by_label("FtrHotelSnowglobe");
         const auto* gi = globe ? cat->FindItem(globe) : nullptr;
         const int64_t tickets_price = gi && gi->price > 0 ? gi->price / 100 : 0;
-        // places11 (b03): the hotel's own mark. The souvenirs' pictures are in the Happy Home Paradise content, which
-        // the module does not read (icon/item and icon/itemart fell back to the game's leaf: a leaf says nothing)
-        look(ui + "icon/hotel?s=190", ui + "icon/ticket?s=34",
+        // shops11b (b12 device shot: the real snow globe is drawn there, the leaf is the PC lab only, whose romfs
+        // lacks the Happy Home Paradise furniture icons): the globe's own item picture; the hotel mark when unread
+        look(globe ? std::string{Key} + "icon/item/" + std::to_string(globe) + "?s=190&trim=1" : ui + "icon/hotel?s=190",
+             ui + "icon/ticket?s=34",
              "Souvenir", globe ? name_of(globe) : "");
         if (globe && xs.collect_ok) // PlayerOther.ItemCollectBit: the items the catalog lists
             band(xs.Collected(globe) ? 2 : 3, ui + "icon/ticket?s=36",
