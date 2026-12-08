@@ -474,7 +474,7 @@ using live::ExtraSnapshot;
 namespace xf {
 using S = ExtraSnapshot;
 constexpr Field<S> ExtraFields[] = {
-        LAB_B(collect_ok), LAB_B(nmp_ok), LAB_B(visitors_ok), LAB_B(online), LAB_B(kk_ok),
+        LAB_B(collect_ok), LAB_B(nmp_ok), LAB_B(visitors_ok), LAB_B(online), LAB_B(kk_ok), LAB_I(online_players),
         LAB_B(houses_ok), LAB_B(field_ok),
         LAB_I(five_quest), LAB_I(houses_rev), LAB_I(hotel_state), LAB_I(office_construction1),
         LAB_I(market_construction2), LAB_I(shop_level_map), LAB_I(tailor_level), LAB_I(museum_level),

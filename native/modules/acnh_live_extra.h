@@ -52,6 +52,9 @@ struct ExtraSnapshot {
     bool visitors_ok = false;
     std::vector<std::string> visitors; ///< NPC labels: "ows" Celeste, "boc" Daisy Mae, "spn" Harvey
     bool online = false;
+    /// players in the online session, the host included: u8 [[[main+0x527d558]]+0x476], the count the pocket
+    /// menu refuses on (0x307c33c, acnh_bag_pins.inc:47); read only while `online`, else -1 (unread shows nothing)
+    int online_players = -1;
     /// K.K. inputs: Land.EventFlag u16[640] (main.dat 0x22ED00, save handle +0xe75f0),
     /// Land.EventFlagTemp u16[128] (main.dat 0x5785A0, save handle +0x205208 = 0x2643000's node),
     /// and per island player (AccountTable 0x1E34C0 + 0x48 p, AccountUid != 0) the player flag
