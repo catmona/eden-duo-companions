@@ -18,6 +18,7 @@
 //                              list slots s2.g.<i>.* (as shop.b.*), s2.u.on with two tiles s2.u.<i>.*, or s2.m.on with
 //                              one line s2.m.txt (what the module cannot read, said); s2.g.<i>.cx2 (a count after the
 //                              price) and .l2 (a name on two lines, the price under it)
+//   s2.g.<i>.y/yn/yp           the slot's, name line's and price line's y offsets (s2.y1 and rows; -16/+10 two lines)
 //   s2.look.card, s2.y1, s2.big  Nook Shopping (shop9): no looking-at card, the sections 320 px up, and the daily
 //                              selection's ten slots (s2.g.0-9, four rows) in a card down to the screen's foot
 // Read from the save (Land.Shop, acnh_live.h M::Stock*): Nook Shopping's daily selection, Redd's boat (real or fake by
@@ -814,6 +815,9 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             o_s2.I(p + "cx", 0);
             o_s2.I(p + "cx2", 0);
             o_s2.I(p + "l2", 0);
+            o_s2.I(p + "y", 0);
+            o_s2.I(p + "yn", 0);
+            o_s2.I(p + "yp", 0);
             continue;
         }
         const Slot& g = grid[static_cast<size_t>(i)];
@@ -831,6 +835,12 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         o_s2.I(p + "cx", cnt && !low ? nmw + 10 : 0);
         o_s2.I(p + "cx2", low && tw > 0 ? tw + 10 : 0);
         o_s2.I(p + "l2", two ? 1 : 0);
+        // a widget takes one y_bind: the slot's offset (the section shift; in the tall card the rows 23 px further
+        // apart, so four rows fill it), and the name line's and the price line's (two lines: -16 / +10)
+        const int y = (id == 1 ? -320 : 0) + (big ? (i / 3) * 23 : 0);
+        o_s2.I(p + "y", y);
+        o_s2.I(p + "yn", y - (two ? 16 : 0));
+        o_s2.I(p + "yp", y + (two ? 10 : 0));
         o_s2.T(p + "count", cnt ? ct : "");
         o_s2.T(p + "txt", tx);
     }
