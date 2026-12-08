@@ -122,10 +122,10 @@ MapView ZoomTileView(int z, int t);
 /// the rivers?"). The RT leaves rivers and ponds alpha 0, so the page's sea panel showed through them: its wave
 /// marks as dark spots, and at night its night blue. Every see-through pixel of the island's land gets the
 /// day sea (ui::SeaLive #7fd8c1, flat, as the game's map draws its rivers) under it: the whole inner land
-/// (world X 288..1152, Z 288..992: the sea never reaches it) and, outside it, a pixel with land on both sides
-/// within kWaterSpan world units along its row or its column (the river mouths through the beach). The open sea
+/// (world X 288..1152, Z 288..992: the sea never reaches it) and, joined to it, pixels with land on both sides
+/// within kWaterSpan world units along their row or column (the river mouths through the beach). The open sea
 /// stays see-through, so the page's themed sea shows there. Runs before the hotel's pier is drawn.
-inline constexpr float kWaterSpan = 80.f;
+inline constexpr float kWaterSpan = 64.f;
 inline void ZoomFillWater(Image& im, const MapView& v) {
     constexpr int kR = 0x7f, kG = 0xd8, kB = 0xc1;
     const int w = im.w, h = im.h;
@@ -152,23 +152,45 @@ inline void ZoomFillWater(Image& im, const MapView& v) {
         line(w, [&](int x) { return opaque(x, y); }, [&](int x) { bank[size_t(y) * w + x] = 1; });
     for (int x = 0; x < w; ++x)
         line(h, [&](int y) { return opaque(x, y); }, [&](int y) { bank[size_t(y) * w + x] = 1; });
+    // water = see-through pixels of the inner land, and those reached from it through banked ones (the river
+    // mouths); a banked pixel the rivers never reach (the sea in a bend of the coast) stays see-through
+    std::vector<uint8_t> water(size_t(w) * h, 0);
+    std::vector<int> todo;
     for (int y = 0; y < h; ++y) {
         const float wz = v.z0 + (static_cast<float>(y) + 0.5f) / v.px_per_unit;
         for (int x = 0; x < w; ++x) {
-            const size_t i = size_t(y) * w + x;
-            uint8_t* p = im.rgba.data() + i * 4;
-            if (p[3] == 255)
-                continue;
             const float wx = v.x0 + (static_cast<float>(x) + 0.5f) / v.px_per_unit;
-            const bool inner = wx >= 288.f && wx < 1152.f && wz >= 288.f && wz < 992.f;
-            if (!inner && !bank[i])
-                continue;
-            const int a = p[3];
-            p[0] = static_cast<uint8_t>((p[0] * a + kR * (255 - a) + 127) / 255);
-            p[1] = static_cast<uint8_t>((p[1] * a + kG * (255 - a) + 127) / 255);
-            p[2] = static_cast<uint8_t>((p[2] * a + kB * (255 - a) + 127) / 255);
-            p[3] = 255;
+            const int i = y * w + x;
+            if (!opaque(x, y) && wx >= 288.f && wx < 1152.f && wz >= 288.f && wz < 992.f) {
+                water[i] = 1;
+                todo.push_back(i);
+            }
         }
+    }
+    while (!todo.empty()) {
+        const int i = todo.back();
+        todo.pop_back();
+        const int x = i % w, y = i / w;
+        const int nb[4][2] = {{x - 1, y}, {x + 1, y}, {x, y - 1}, {x, y + 1}};
+        for (const auto& q : nb) {
+            if (q[0] < 0 || q[1] < 0 || q[0] >= w || q[1] >= h)
+                continue;
+            const int j = q[1] * w + q[0];
+            if (!water[j] && bank[j] && !opaque(q[0], q[1])) {
+                water[j] = 1;
+                todo.push_back(j);
+            }
+        }
+    }
+    for (size_t i = 0; i < water.size(); ++i) {
+        uint8_t* p = im.rgba.data() + i * 4;
+        if (!water[i])
+            continue;
+        const int a = p[3];
+        p[0] = static_cast<uint8_t>((p[0] * a + kR * (255 - a) + 127) / 255);
+        p[1] = static_cast<uint8_t>((p[1] * a + kG * (255 - a) + 127) / 255);
+        p[2] = static_cast<uint8_t>((p[2] * a + kB * (255 - a) + 127) / 255);
+        p[3] = 255;
     }
 }
 /// Renders the page's base (cached, incremental: IslandMapGenerator) or a tile (z >= 2,
