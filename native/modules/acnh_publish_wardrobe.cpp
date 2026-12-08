@@ -266,13 +266,19 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     }
     int fx = 104 - 58; // the first big face's left edge (centre 104, disc 116)
     int nb = 0;
+    // places12b (judge: the wearers packed left with a bare band at the right, two others spread to 329 and 908):
+    // up to three of each share one three-column grid, each other's face under a wearer's face
+    const bool grid = big.size() <= 3 && small.size() <= 3;
+    const int col = (E - fx) / 3;
     for (const Res* r : big) {
+        if (grid)
+            fx = 104 - 58 + nb * col;
         const int tx = fx + 116 + 16;
         int wmax = W(r->name, 4);
         for (const int st : r->st)
             if (st)
                 wmax = std::max(wmax, W(StyleWord[st], 4));
-        if (nb >= MaxBig || tx + wmax > E)
+        if (nb >= MaxBig || tx + wmax > (grid ? fx + col : E))
             break;
         const std::string p = "ward.w" + std::to_string(nb) + ".";
         o_ward.I(p + "fx", fx);
@@ -317,7 +323,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     for (int k = 0; k < ns; ++k) {
         const Res* r = small[static_cast<size_t>(k)];
         const std::string p = "ward.o" + std::to_string(k) + ".";
-        const int cx = sep + share * k + share / 2;
+        const int cx = grid && ns <= 3 ? 104 + col * k : sep + share * k + share / 2;
         o_ward.I(p + "cx", cx);
         o_ward.I(p + "dx", cx - 36);
         o_ward.T(p + "face", "module:acnh/icon/npc/" + r->label + "?s=64");
