@@ -257,7 +257,8 @@ bool BuildSectionArt(Art& art, const ArtKey& key, const std::string& piece, Imag
     // the stitched line under the plate (pg-check): whole dashes from x 21, one per 25.15 px while they
     // fit in w-42; each column keeps only the game dash's cover (its own colour greys the edge rows),
     // laid across 3 rows at .26/.85/.31 of the seam colour b8a56c
-    const Rgba seam = night ? Mix(theme::Draw(Hex(0xb8a56c)), Hex(s->hue), 0.3) : Hex(0xb8a56c); // the look's seam colour (theme table), a third of the hue
+    // night: a light tan ink (the flowers night ink d6ceb4, a quarter of the hue) so the stitch reads 3:1 or better on the night paper (was 1.1:1)
+    const Rgba seam = night ? Mix(Hex(0xd6ceb4), Hex(s->hue), 0.25) : Hex(0xb8a56c);
     const Image one = gameicons::Dashes(gameicons::From(art), 25, 3, 25, seam);
     const int span = w - 42;
     if (!one.Empty() && span > 24) {

@@ -77,6 +77,7 @@ void Page::Set(const PageInput& next, int64_t ms, bool still) {
     const Forecast f = Predict(in.buy, known, in.last);
     to = {};
     has_price = std::any_of(known.begin(), known.end(), [](int p) { return p > 0; });
+    fits = f.ok;
     int most = in.buy;
     for (size_t i = 0; i < 12; ++i) {
         most = std::max(most, known[i]);
@@ -88,7 +89,9 @@ void Page::Set(const PageInput& next, int64_t ms, bool still) {
     }
     for (size_t i = 0; i < 4; ++i)
         to.percent[i] = f.percent[i];
-    to.top = most > 600 ? 750 : 600;
+    // the scale follows the week (b06 turnips 4: 0-600 left bars under 165 in the bottom quarter): the highest
+    // price or range end with a tenth of air, up to whole 150s so the three grid steps stay round numbers
+    to.top = std::clamp(static_cast<int>(std::ceil(most * 1.1 / 150.0)) * 150, 300, 750);
     to.sell = static_cast<double>(price_now(in)) * in.owned;
     to.profit = in.buy > 0 ? static_cast<double>(price_now(in) - in.buy) * in.owned : 0;
 }
@@ -216,8 +219,10 @@ void Page::V5(const Values& v) {
     double total = 0;
     for (const double p : v.percent)
         total += std::max(p, 0.0);
-    // known odds: last week's pattern was seen (the game's table row), or prices of this week are out
-    const bool known = in.last >= 0 || has_price;
+    // known odds: last week's pattern was seen (the game's table row), or prices of this week are out. Prices that
+    // fit none of the four patterns leave Predict with the long-run odds alone: those are not "from the prices so
+    // far", so the bar says what happened instead of showing them (b06 turnips 1)
+    const bool known = (in.last >= 0 || has_price) && (fits || !has_price);
     int x = 0, last = known ? 0 : -1;
     std::string under;
     std::array<int, 4> w{};
@@ -256,11 +261,13 @@ void Page::V5(const Values& v) {
     I("turn.o.unk", known ? 0 : 1);
     T("turn.o.under", under);
     // no odds made up: before a price is out and without last week's pattern the bar says so
-    T("turn.o.unk.s", known ? "" : de ? "Muster der letzten Woche noch nicht gesehen: Chancen ab n\xc3\xa4" "chster Woche"
-                                     : "Last week's pattern not seen yet: odds from next week");
+    T("turn.o.unk.s", known ? "" : has_price ? (de ? "Diese Preise passen zu keinem der vier Muster" : "These prices fit none of the four patterns")
+                                   : de ? "Muster der letzten Woche noch nicht gesehen: Chancen ab n\xc3\xa4" "chster Woche"
+                                        : "Last week's pattern not seen yet: odds from next week");
     static const char* const EnLow[4] = {"up and down", "big spike", "falling", "small spike"};
     const std::string after = in.last >= 0 ? std::string{de ? De[in.last] : EnLow[in.last]} : "";
-    T("turn.o.say", in.last >= 0 ? (de ? "Muster dieser Woche, nach letzter Woche: " + after + (has_price ? " und den Preisen bisher" : "")
+    T("turn.o.say", has_price && !fits ? (de ? "Muster dieser Woche: Preise bitte im Spiel pr\xc3\xbc" "fen" : "This week's pattern: check the prices in the game")
+                    : in.last >= 0 ? (de ? "Muster dieser Woche, nach letzter Woche: " + after + (has_price ? " und den Preisen bisher" : "")
                                        : "This week's pattern, after last week's " + after + (has_price ? " and the prices so far" : ""))
                     : has_price ? (de ? "Muster dieser Woche, nach den Preisen bisher (letzte Woche nicht gesehen)"
                                       : "This week's pattern, from the prices so far (last week not seen)")
