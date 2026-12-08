@@ -90,6 +90,15 @@ int Publisher::Moment2Of(const live::LiveSnapshot& s) const {
         if (p == "cFtrWorkbenchThinking" && c == "cItemMenu")
             return 3;
     }
+    // Tom Nook's desk: the player sits on the chair in front of it (IdrOffice01, x about 140-150) and the talk runs as
+    // cDemoSitSpeak with no talker label (owner's walk 12-07, states.log 22:45:23-22:45:37): the same page as the talk
+    // he starts himself (talk=rco). An emotion during the sit-down keeps it
+    if (s.player_ok && live::SceneStructure(s.stage_name) == 20) {
+        const std::string& p = s.player.name;
+        if (p.rfind("cChairSit", 0) == 0 || p == "cChairStandupAction" || p == "cDemoSitSpeak" ||
+            (p == "cEmotionEffectAction" && m2_was == 6))
+            return 6;
+    }
     if (NookStopAt(s))
         return 0; // the terminal is the shop page's (page_priority NookStop), not Tom Nook's desk
     return MomentOfTalk(m2_who);

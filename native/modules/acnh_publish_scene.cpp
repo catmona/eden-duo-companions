@@ -51,8 +51,8 @@ constexpr CardRole CardRoles[] = {
      "8 - 22 Uhr"},
     {"rco", 3, "Resident Services", "Bürgerservice", 5, "Home loans and island plans",
      "Hauskredite und Inselpläne", 0, "", ""},
-    {"sza", 3, "Resident Services", "Bürgerservice", 24, "Island rating and tune",
-     "Inselbewertung und Inselmelodie", 0, "", ""},
+    {"sza", 3, "Resident Services", "Bürgerservice", 24, "Rates your island",
+     "Bewertet deine Insel", 6, "Changes the island flag and tune", "Ändert Inselflagge und Inselmelodie"},
     {"doc", 3, "Airport", "Flughafen", 22, "Flights and mail", "Flüge und Post", 0, "", ""},
     {"hgh", 2, "Able Sisters", "Schneiderei", 17, "Clothes and accessories",
      "Kleidung und Accessoires", 3, "9 AM - 9 PM", "9 - 21 Uhr"},
@@ -256,6 +256,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             int kind = 1;
             std::string name, kick;
             tk_mode = 0; // the v5 talk page (tk.*): 1 a villager's card, 2 talking with someone not named
+            tk_staff = false;
             bool tk_res = false; // who lives here
             struct R {
                 int icon = 0, type = 0; ///< 1 one line, 2 two lines, 3 date + days, 4 owned, 5 pockets, 6 luck, 7 museum
@@ -343,6 +344,12 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                         if (name == Msg("String/Npc/STR_SNpcName", e.lab))
                             role = &e;
                 kind = role ? role->kind : has_day && who != "dod" ? 4 : 3;
+                // Isabelle has no moment of her own: her talk is the v5 talk page (TalkLive), not the standing ABD
+                // page of the building she works in (owner's walk 12-07, states.log talk=sza claims=- pg=30)
+                if (who == "sza") {
+                    tk_mode = 1;
+                    tk_staff = true;
+                }
                 kick = has_day ? day_kick : role ? L(role->kick_en, role->kick_de) : VisitWhat(who, de);
                 if (kick.empty())
                     kick = L("Guest", "Gast");
@@ -697,6 +704,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     t.T("tk.sub", island.empty() ? std::string{}
                   : chat         ? (de ? "Jemand auf " : "Someone on ") + island
                   : tk_house     ? (de ? "Zu Hause auf " : "At home on ") + island
+                  : tk_staff     ? (de ? "Arbeitet auf " : "Works on ") + island
                   : resident     ? (de ? "Wohnt auf " : "A resident of ") + island
                                  : (de ? "Zu Besuch auf " : "Visiting ") + island);
     t.T("tk.title", tk_house ? (de ? "Zu Hause" : "At home") : (de ? "Gespräch" : "Talking")); // the pill

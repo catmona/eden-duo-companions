@@ -584,6 +584,7 @@ private:
     std::string house_who; ///< inside a villager's house (stage NpcHouse<N>): the owner's label (NpcHouseList), "" elsewhere
     std::string house_closed; ///< the owner whose house card was closed with its Island button (cleared when the house is left)
     bool tk_house = false;  ///< the v5 talk page is up for the house, not for a talk
+    bool tk_staff = false;  ///< the v5 talk page is for someone who works here (Isabelle), not a visitor
     bool tk_live = false;   ///< the talk page is up for a talk or a villager's card (not the house): a moment (acnh_page_priority.h)
     uint32_t claims = 0;    ///< the pages that want the screen (page_priority::Bit), set once a tick by UpdateClaims
     statelog::Watch sl_watch; ///< the published values the ui.pg chain reads (Emit feeds it)
