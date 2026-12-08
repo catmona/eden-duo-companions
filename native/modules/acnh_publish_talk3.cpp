@@ -142,7 +142,7 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
     o.T("txt.ev3.sub", DLong(xe) + "  \xC2\xB7  " + InDays(xe - today, true));
     o.T("txt.ev3.l1", today < r2s ? "Festive recipes from " + DLong(r2s) + ", " + InDays(r2s - today, false)
                                   : "Festive recipes now, until " + DLong(r2e - 1));
-    o.T("txt.ev3.l2", "Shake trees in those days for ornaments");
+    o.T("txt.ev3.l2", today < r2s ? "From then on, shaken trees drop ornaments" : "Shaken trees drop ornaments until then");
     // the festive set: RecipeCraftParam rows whose CraftUnlock (raw column 0x34a742ad) is
     // SeasonChristmasOrnament, matched to the catalog's recipes by UniqueID
     const Bcsv* rt = cat->Table("RecipeCraftParam");
@@ -169,8 +169,9 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
     std::stable_sort(set.begin(), set.end(), [&](const Catalog::Recipe* a, const Catalog::Recipe* b) {
         return orn(a) != orn(b) ? orn(a) < orn(b) : a->serial < b->serial;
     });
-    o.T("txt.ev3.note", std::to_string(learned) + " of " + std::to_string(set.size()) +
-                            " learned  \xC2\xB7  fewest ornaments first");
+    // the note counts what the six tiles are (the shown share of the set), then the learned ones of the whole set
+    o.T("txt.ev3.note", std::to_string(std::min<size_t>(set.size(), 6)) + " of " + std::to_string(set.size()) +
+                            ", fewest ornaments first  \xC2\xB7  " + std::to_string(learned) + " learned");
     std::unordered_map<uint16_t, int> have_p, have_s;
     for (int i = 0; i < s.pocket_slots && i < 40; ++i)
         if (!s.pockets[i].Empty())
@@ -216,7 +217,7 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
     o.I("ev3.alert", craft > 0 ? 2 : 1);
     o.T("txt.ev3.alert", craft > 0 ? std::to_string(craft) + " of these can" +
                                          " be crafted now"
-                         : held_orn == 0 ? "Nothing to craft yet: each needs ornaments, you hold none"
+                         : held_orn == 0 ? "Nothing to craft yet: every one of these needs ornaments"
                                          : "Nothing to craft yet: more ornaments needed");
     std::stable_sort(mats.begin(), mats.end(), [](uint16_t a, uint16_t b) {
         return IsOrnament(a) != IsOrnament(b) ? IsOrnament(a) : a < b;
@@ -327,9 +328,9 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
         rows.push_back({npc + s.visitor_label + "?s=80",
                         Msg("String/Npc/STR_SNpcName", s.visitor_label, s.visitor_label) + " is on the plaza today",
                         VisitWhat(s.visitor_label, de)});
-    // the nearest resident birthday in the next 30 days
+    // the nearest resident birthday this week (a month ahead is not news on a morning card)
     if (const Bcsv* race = cat->Table("NmlNpcRaceParam")) {
-        int64_t best = 31;
+        int64_t best = 8;
         std::string who;
         for (const auto& r : s.residents) {
             if (!r.present || r.species >= race->Rows())
@@ -395,8 +396,8 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
             else if (at < 0 && hours[std::max(s.h, 5)] >= 0 && hours[std::max(s.h, 5)] <= 3) {
                 const int t0 = hours[std::max(s.h, 5)];
                 rows.push_back({std::string{Key} + "ui/today/wx/" + std::to_string(t0) + "?s=48&sky=1",
-                                snow ? "No snow today" : "No rain today",
-                                std::string{"Today's forecast: "} + (t0 == 0 ? "clear" : t0 == 1 ? "sunny" : t0 == 2 ? "cloudy" : "overcast")});
+                                std::string{t0 == 0 ? "Clear" : t0 == 1 ? "Sunny" : t0 == 2 ? "Cloudy" : "Overcast"} + " all day",
+                                snow ? "No snow today" : "No rain today"});
             }
         }
     }

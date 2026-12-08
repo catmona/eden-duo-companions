@@ -238,7 +238,9 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
     for (const auto& [id, k] : sold_rows) {
         rows.push_back({id, k, unit(id) * k});
     }
-    std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.v > b.v; });
+    // visits13: equal values keep one order on every read (the item id; sold_from's own order is not fixed)
+    std::stable_sort(rows.begin(), rows.end(),
+                     [](const Row& a, const Row& b) { return a.v != b.v ? a.v > b.v : a.id < b.id; });
     const int nr = static_cast<int>(rows.size());
     const int shown = nr > 4 ? 4 : nr; // five or more kinds: four rows and an "and N more" row
     // shops10 (judge b03): the debug sale sells the whole pockets on paper, so its total is the rows' sum and the wallet

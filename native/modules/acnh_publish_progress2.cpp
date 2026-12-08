@@ -355,9 +355,10 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         const auto* ci = cat->FindItem(by_label("BridgeStone"));
         const int64_t price = ci ? ci->price : 0;
         if (price > 0 && s.bank >= 0 && s.wallet >= 0)
-            band(s.bank >= price ? 2 : s.bank + s.wallet >= price ? 1 : 3, bell34,
-                 s.bank >= price          ? "Your savings cover it"
-                 : s.bank + s.wallet >= price ? "Savings and wallet together cover it"
+            // visits13: the kit is paid in cash at the counter, so the band says what to take out of the bank
+            band(s.wallet >= price ? 2 : s.bank + s.wallet >= price ? 2 : 3, bell34,
+                 s.wallet >= price            ? "Your wallet covers it"
+                 : s.bank + s.wallet >= price ? "Withdraw " + Num(price - s.wallet) + " Bells at the ATM to buy it"
                                               : Num(price - s.bank - s.wallet) + " Bells short");
         else
             band(0, "", "");
@@ -396,6 +397,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         static const char* const kC[] = {"4f8f3a", "3a74a8", "8a5a2e", "a8486a"};
         std::vector<Row> rs;
         bool read = true;
+        int all = 0;
         for (int w = 0; w < 4; ++w) {
             int n = 0;
             for (int k = 1; k <= 3; ++k) {
@@ -404,10 +406,12 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                     read = false;
                 n += f > 0 ? 1 : 0;
             }
+            all += n;
             rs.push_back({ui + "icon/stamp?s=64&w=" + kW[w] + "&c=" + (n > 0 ? kC[w] : "b09a64"), kLab[w],
                           read ? of(n, 3) : "", read ? permille(n, 3) : -1}); // b13: no lone "?" on the first
         }
-        section('B', 4, "Stamps found today", "the card starts again each day");
+        // visits13: "today" is in the title, so the note counts the card (it said the daily reset a second time)
+        section('B', 4, "Stamps found today", read ? std::to_string(all) + " of 12 on the card" : "");
         rows('B', 4, rs);
         break;
     }
@@ -442,9 +446,21 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         if (have >= 0 && tickets_price > 0)
             fs.push_back(have >= tickets_price ? Fact{"After buying", ticket34, Num(have - tickets_price)}
                                                : Fact{"Tickets short", ticket34, Num(tickets_price - have)});
+        // visits13: the tickets held are no item in ItemParam (no HotelTicket label in the 11,445 items), so with no
+        // balance read the row says what the price costs in room designs (200 tickets each, the game's constant)
+        if (have < 0 && tickets_price > 0)
+            fs.push_back({"Rooms to design", ui + "icon/hotel?s=34", Num((tickets_price + 199) / 200)});
         facts(fs);
-        section('T', 0, "Other souvenirs", "");
         static const char* const kOther[] = {"FtrHotelMug", "FtrHotelClockW", "FtrHotelTowelrackWall"};
+        // visits13: when the three agree, the section's note says it once ("none in your catalog yet") and the tiles
+        // keep their line for the one that differs only (it said "Not in catalog" three times under the globe's band)
+        int listed = 0, known = 0;
+        for (int k = 0; k < 3; ++k)
+            if (const uint16_t id = by_label(kOther[k]); id && xs.collect_ok)
+                ++known, listed += xs.Collected(id) ? 1 : 0;
+        const bool same = known == 3 && (listed == 0 || listed == 3);
+        section('T', 0, "Other souvenirs",
+                same ? (listed == 0 ? "none in your catalog yet" : "all three in your catalog") : "");
         for (int k = 0; k < 3; ++k) {
             const uint16_t id = by_label(kOther[k]);
             const auto* ci = id ? cat->FindItem(id) : nullptr;
@@ -455,7 +471,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             o.T("pg2.t" + std::to_string(k) + ".i",
                 id ? std::string{Key} + "icon/item/" + std::to_string(id) + "?s=120&trim=1" : std::string{});
             o.T("pg2.t" + std::to_string(k) + ".c",
-                id && xs.collect_ok ? (xs.Collected(id) ? "In your catalog" : "Not in catalog") : "");
+                id && xs.collect_ok && !same ? (xs.Collected(id) ? "In your catalog" : "Not in catalog") : "");
         }
         // save11b C2: the rooms the hotel has open, Land.EventFlag HotelUnlockNormalRoomNumber (EventFlagsLandParam
         // uid 558, 0..8), read on every page; which rooms are designed is not in any save layout known, so the row
