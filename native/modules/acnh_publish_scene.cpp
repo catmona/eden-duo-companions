@@ -104,7 +104,7 @@ constexpr CardPiece CardPieces[] = {
 };
 static_assert(std::size(CardPieces) == PcCount && PcCount == Publisher::CardPieceCount);
 constexpr int CardX = 620, CardY = 482; // the card's centre on the screen
-constexpr int CardAlphaSteps = 64, CardOutMs = motion::CardOutMs;
+constexpr int CardAlphaSteps = 64, CardOutMs = motion::CardOutMs, CardLeadMs = motion::CardLeadMs;
 constexpr float CardOutScale = 0.92f;
 constexpr int CardInMs = [] { // the last piece's delay + dur
     int ms = 0;
@@ -771,7 +771,7 @@ void Publisher::CardAnim(Out& o, bool wanted) {
         cc.phase = 1, cc.t0 = now;
     else if (!wanted && (cc.phase == 1 || cc.phase == 2))
         cc.phase = 3, cc.t0 = now, cc.from = cc.at;
-    else if (cc.phase == 1 && now - cc.t0 >= static_cast<uint64_t>(CardInMs))
+    else if (cc.phase == 1 && now - cc.t0 >= static_cast<uint64_t>(CardLeadMs + CardInMs))
         cc.phase = 2;
     else if (cc.phase == 3 && now - cc.t0 >= static_cast<uint64_t>(CardOutMs))
         cc.phase = 0;
@@ -786,7 +786,8 @@ void Publisher::CardAnim(Out& o, bool wanted) {
             ticks = 0, sum = 0, mx = 0;
     }
 #endif
-    const float t = static_cast<float>(now - cc.t0);
+    // in: the pieces wait CardLeadMs, so their drop plays on the talk page (ui.pg 22), not under its fade's start
+    const float t = static_cast<float>(now - cc.t0) - (cc.phase == 1 ? CardLeadMs : 0);
     // out: the whole card's scale about its centre, and its alpha
     float out_s = 1, out_a = 1;
     if (cc.phase == 3) {
@@ -822,6 +823,24 @@ void Publisher::CardAnim(Out& o, bool wanted) {
         const auto [x, y] = tc_base[i];
         o.I("tc.x." + n, x + toward(CardX, x + pc.px));
         o.I("tc.y." + n, y + idy + toward(CardY, y + pc.py));
+        o.I("tc.dy." + n, idy); // the talk page's pieces: an offset from where they rest (h/patch_v5talkdrop.py)
+    }
+    // the talk page's labels take no tint: each shows once its piece is half in, and only on its layout
+    // (tk.card, tk.l1 .. tk.l4 from TalkPage): tk.card.name / tk.card.kick, tk.lL.fK for row K of L
+    const auto held = [this](std::string_view b) {
+        for (const auto& [n, v] : tc_out.ints)
+            if (n == b)
+                return v != 0;
+        return false;
+    };
+    const auto half = [&now_at](size_t i) { return now_at[i].first >= 0.5f; };
+    const bool card = held("tk.card");
+    o.I("tk.card.name", card && half(PcName));
+    o.I("tk.card.kick", card && half(PcKick));
+    for (int l = 1; l <= 4; ++l) {
+        const bool on = held("tk.l" + std::to_string(l));
+        for (int k = 0; k < l; ++k)
+            o.I("tk.l" + std::to_string(l) + ".f" + std::to_string(k), on && half(PcFact0 + k));
     }
     for (const CardLabel& l : tc_labels) {
         const auto [a, dy] = now_at[l.piece];
