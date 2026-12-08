@@ -1592,6 +1592,7 @@ public:
     int lab_step = -1;
     lab::Scenario lab_scn;
     decltype(lab::Scenario::actions) lab_retry; ///< actions refused before the step's first publish (cal_open needs the day)
+    std::vector<int64_t> lab_press; ///< pr_f flag writes still to run, one per publish (the last reset, the step's press)
 #endif
 };
 
@@ -1618,6 +1619,8 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
         if (live.lab_step >= 0) {
             live.lab_step = -1;
             live.publisher.LabExtra(nullptr);
+            live.lab_press = std::move(live.lab_scn.reset); // the last step's kept flags back before the game shows
+            live.lab_scn.reset.clear();
         }
         return false;
     }
@@ -1633,6 +1636,9 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
         lab::Scenario next;
         const bool ok = !text.empty() && lab::Parse(text, next, why);
         if (ok) {
+            // the last step's kept flags first, then this step's own flag writes
+            live.lab_press = std::move(live.lab_scn.reset);
+            live.lab_press.insert(live.lab_press.end(), next.press.begin(), next.press.end());
             live.lab_scn = std::move(next);
             // a fresh Publisher per step, as the host harness has one per scenario: no page, card, selection, new-day
             // card or flower-watch layer (lab_field_rev) is left from the last step. A throw here ends the process.
@@ -1692,6 +1698,11 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
 #endif
     if (!lab_on)
         live->reader.Sample(g, need, live->snap);
+#if EDEN_ACNH_LAB
+    // one lab flag write per publish (the publish carries one pr.go); a nav-gated one waits for ui.nav
+    if (!live->lab_press.empty() && live->publisher.Action("pr_f", live->lab_press.front()))
+        live->lab_press.erase(live->lab_press.begin());
+#endif
     nav::Log(host, live->snap);
     if (live->snap.lang_ok) {
         const Lang l = LangFromFolder(live->snap.lang_folder, Lang::Count);
