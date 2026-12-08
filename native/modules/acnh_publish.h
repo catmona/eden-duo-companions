@@ -166,7 +166,6 @@ private:
 
     void BuildStatic(const live::LiveSnapshot& s); ///< txt.* in the game language
     void BuildClock(const live::LiveSnapshot& s);
-    std::string clock_last; ///< the clock's time at its last good read (v5 bar-states: the stale clock)
     void BuildMap(const live::LiveSnapshot& s);
     // the Map page's Shops panel (acnh_publish_shops.cpp, hours in acnh_shops.h)
     bool map_shops = false; ///< the board beside the map: false residents, true shops
@@ -440,7 +439,6 @@ private:
 
     // the Nook's Cranny moment (acnh_publish_shop.cpp)
     Out o_shop;
-    Out o_shop_good; ///< the last good read's values, re-sent while stale (the snapshot is cleared every tick)
     bool shop_dismissed = false; ///< the Island button sent it away until the next visit
     bool shop_in = false;        ///< the player is inside Nook's Cranny (WhatToRead reads its values)
     static bool ShopInside(const live::LiveSnapshot& s);
@@ -514,12 +512,6 @@ private:
     int pg2_was = 0, pg2_scr = 0;
     int Pg2Of(const live::LiveSnapshot& s) const;
     void BuildProgress2(const live::LiveSnapshot& s);
-    // the stale state of the shop and the Wardrobe: when a read fails after a good one, the old values stay on the
-    // page (faded by the package) and the header says when they were read. hm = h * 60 + min of the last good read,
-    // -2 read with no clock, -1 never read on this visit
-    int shop_read_hm = -1, ward_read_hm = -1;
-    static bool StaleForced(); ///< diagnostics: debug.acnh.stale 1 acts as if every pockets read failed
-    static std::string LastRead(int hm);
     // the Wardrobe page (acnh_publish_wardrobe.cpp): up while the pocket cursor rests on clothing
     Out o_ward;
     bool ward_dismissed = false; ///< the Island button closed it until the pockets close

@@ -408,7 +408,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     key = Mix(key, (static_cast<uint64_t>(wx_now + 2) << 16) | (static_cast<uint64_t>(wx_to + 2) << 8) |
                        static_cast<uint64_t>(wx_h + 2));
     key = Mix(key, static_cast<uint64_t>(kk_state));
-    key = Mix(key, (static_cast<uint64_t>(s.clock_ok) << 1) | static_cast<uint64_t>(clock_last.empty()));
+    key = Mix(key, static_cast<uint64_t>(s.clock_ok));
     key = MixStr(key, kat);
     key = Mix(key, (static_cast<uint64_t>(tourney) << 8) | static_cast<uint64_t>(season)); // Today line labels
     key = Mix(key, (static_cast<uint64_t>(s.kabu_sun) << 20) | static_cast<uint64_t>(now_m)); // the bar's time left
@@ -422,8 +422,6 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     o_events.key = key;
     Out& o = o_events;
     o.I("ev.live.n", static_cast<int64_t>(live.size())); // Today line: ev.live.<i> = sheet id
-    // bar-states 4: the clock is stale, the rows are last known: Home's bar fades (the veil's hide_bind)
-    o.I("v5.bar.fade", !s.clock_ok && !clock_last.empty() ? static_cast<int64_t>(live.size()) : 0);
     { // map-fishing: the Museum row of Home's bar opens Wanted now (n * 10 + row + 1 of the n-row card)
         const size_t n = std::min<size_t>(live.size(), 3);
         int64_t mr = 0;
