@@ -778,7 +778,17 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         else
             ev_t = mk.legend;
     }
-    o.I("cal.sh.ev.on", ev != nullptr);
+    // b13 cal-add 1: a day with no mark left an 85 px bare band under the date; it now says so and names the next
+    // mark of the month (a true fact for picking the day), with that mark's picture
+    if (!ev && g.y == mo.y && g.m == mo.m)
+        for (int d = static_cast<int>(g.d) + 1; d <= mo.days && ev_t.empty(); ++d)
+            if (const Entry* e = FirstLabelled(mo.day[static_cast<size_t>(d)])) {
+                const Mark mk = MarkOf(*e, n);
+                ev_p = mk.pic.empty() ? "" : Pic(mk.pic, 44) + "&trim=1";
+                ev_t = L("Nothing marked that day. Next: ", "An dem Tag ist nichts. Als N00e4chstes: ") +
+                       (e->kind == Kind::Birthday ? n.villager(e->who) : mk.legend) + ", " + n.date(mo.m, d);
+            }
+    o.I("cal.sh.ev.on", ev != nullptr || !ev_t.empty());
     o.T("cal.sh.ev", ev_t);
     o.T("cal.sh.ev.pic", ev_p);
     const bool room = v.Loaded() && v.FreeSlot(today) >= 0;
@@ -881,8 +891,9 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     // grid gets its row, FIX-pages1-r3 cal 1); cal.k.N.qa = a "?" tip after the words
     std::stable_sort(legend.begin(), legend.end(),
                      [](const auto& a, const auto& b) { return (a.first.key == "bday") > (b.first.key == "bday"); });
-    // every legend picture in one 36 px box, its empty margin dropped (FIX-pages1-r4 1: one size a row, not per icon)
-    const auto KeyPic = [](const std::string& k) { return Pic(k, 36) + "&trim=1"; };
+    // every legend picture in one 40 px box, its empty margin dropped (FIX-pages1-r4 1: one size a row, not per icon;
+    // b05 cal 2: near the cells' 44 px so a mark reads as the same mark)
+    const auto KeyPic = [](const std::string& k) { return Pic(k, 40) + "&trim=1"; };
     std::vector<std::array<std::string, 2>> krows;
     std::vector<bool> tips, after;
     if (daisy) {
@@ -896,7 +907,15 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         after.push_back(false); // v5 pagesb: no "?" after the words, the row already says when
     }
     for (const auto& [mk, d] : legend) {
-        krows.push_back({mk.pic.empty() ? "" : KeyPic(mk.pic), mk.dated ? mk.legend + ", " + n.date(mo.m, d) : mk.legend});
+        // b05 cal 1: the legend repeated the cells word for word; the row now tells what the cell cannot, how far
+        // the day is from today
+        const int64_t gap = first + d - 1 - today;
+        const std::string when = gap == 0 ? L("today", "heute") : gap == 1 ? L("tomorrow", "morgen")
+            : gap == -1 ? L("yesterday", "gestern")
+            : gap > 1 ? L("in ", "in ") + std::to_string(gap) + L(" days", " Tagen")
+                      : std::to_string(-gap) + L(" days ago", " Tage her"); // "Countdown in 24 days" fits the 298 px row
+        krows.push_back({mk.pic.empty() ? "" : KeyPic(mk.pic),
+                         mk.dated ? mk.legend + " " + when : mk.legend}); // the cell already gives the day
         tips.push_back(mk.tip);
         after.push_back(mk.after);
     }
