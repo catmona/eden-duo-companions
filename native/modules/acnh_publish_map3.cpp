@@ -443,28 +443,32 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         o.T(p + "head", ok ? std::to_string(rows.size()) + " " + (de ? De : En)[k] +
                                  (de ? " nie gefangen, jetzt da" : " never caught, out now")
                            : "");
-        // as many names as fit the card's one line (668 px at 20 px), the rest counted
+        // as many names as fit the card's one line (668 px at 20 px), the rest counted; with more than the 8 pictures,
+        // the line names the ones without a picture, so the pictures and the line add up to the count (collect12)
+        constexpr size_t Pics = 8;
+        const size_t from = rows.size() > Pics ? Pics : 0;
+        const std::string lead = from ? (de ? "Ohne Bild: " : "Not pictured: ") : "";
         std::string names;
-        for (size_t n = rows.size(); n > 0; --n) {
-            names.clear();
-            for (size_t i = 0; i < n; ++i)
-                names += (i ? ", " : "") + ItemTitle(s, rows[i].item);
+        for (size_t n = rows.size(); n > from; --n) {
+            names = lead;
+            for (size_t i = from; i < n; ++i)
+                names += (i > from ? ", " : "") + ItemTitle(s, rows[i].item);
             if (n < rows.size())
                 names += (de ? " und " : " and ") + std::to_string(rows.size() - n) + (de ? " weitere" : " more");
             if (DrawnW(widths, names, 20) <= 600) // 668 room, about 10% kept for the runtime font
                 break;
         }
         o.T(p + "names", names);
-        const size_t pn = std::min<size_t>(rows.size(), 8);
+        const size_t pn = std::min<size_t>(rows.size(), Pics);
         o.I(p + "pn", static_cast<int64_t>(pn));
         for (size_t i = 0; i < 8; ++i)
             o.T(p + std::to_string(i) + ".pic",
                 i < pn ? std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" + std::to_string(rows[i].uid) +
                              "?w=56&h=56"
                        : std::string{});
-        o.T(p + "icon", rows.empty() ? std::string{}
-                                     : std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" +
-                                           std::to_string(rows[0].uid) + "?w=96&h=58");
+        // the card's header picture is the tool for the kind (the game's menu icons), not the first row's again
+        static const char* const Tool[] = {"Net", "Fishingrod", "ShellFishAsari"};
+        o.T(p + "icon", ok ? std::string{Key} + "icon/menu/" + Tool[k] + "?s=58" : std::string{});
     }
     o.T("mz.home.icon", std::string{Key} + "icon/npc/" + NpcLabel("Wilbur") + "?s=96");
     o.T("mz.home.name", Msg("String/Npc/STR_SNpcName", NpcLabel("Wilbur"), "Wilbur"));
@@ -475,8 +479,8 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         free += s.pockets[i].Empty() ? 1 : 0;
     const bool pk = on && cat && s.pockets_ok;
     o.I("mz.pk", pk ? 1 : 0);
-    o.T("mz.pk.free", !pk ? "" : de ? std::to_string(free) + (free == 1 ? " freier Platz" : " freie Plätze")
-                                    : std::to_string(free) + (free == 1 ? " free space" : " free spaces"));
+    std::string free_t = !pk ? "" : de ? std::to_string(free) + (free == 1 ? " freier Platz" : " freie Plätze")
+                                       : std::to_string(free) + (free == 1 ? " free space" : " free spaces");
     struct Tool {
         const char* kind;
         const char* en;
@@ -499,9 +503,18 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         const uint16_t id = got ? got : any;
         o.T(q + "icon", id ? std::string{Key} + "icon/item/" + std::to_string(id) + "?s=64&trim=1" : std::string{});
         o.T(q + "name", !pk ? "" : got ? ItemTitle(s, got) : de ? kTools[t].de : kTools[t].en);
-        o.T(q + "sub", !pk ? "" : got ? (de ? "dabei" : "with you") : (de ? "nicht dabei" : "not with you"));
+        // only a missing tool says so; the carried ones are counted once in the pockets line (collect12: "with you"
+        // was said six times)
+        o.T(q + "sub", !pk || got ? "" : (de ? "nicht dabei" : "not with you"));
+        o.I(q + "dy", pk && got ? 17 : 0); // a name with no line under it sits on the 64 px picture's middle
     }
     o.I("mz.t.with", with);
+    if (pk) {
+        const std::string w6 = std::to_string(with) + (de ? " von 6 " : " of 6 ");
+        const std::string longer = free_t + "  ·  " + w6 + (de ? "Werkzeugen dabei" : "tools with you");
+        free_t = DrawnW(widths, longer, 20) <= 330 ? longer : free_t + "  ·  " + w6 + (de ? "Werkzeuge" : "tools");
+    }
+    o.T("mz.pk.free", free_t);
 }
 
 } // namespace acnh
