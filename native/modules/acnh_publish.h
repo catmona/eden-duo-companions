@@ -86,6 +86,9 @@ inline int DrawnW(TextWidth& w, const std::string& text, int px) {
 /// The three-column item grids (shops2 s2.g.#, the Cranny's shop.b.#): the width a name may take on its line, the
 /// pipeline's patch_v5shop9.py NAME_W. A wider name takes two lines (".l2"), its price line moves down under them.
 inline constexpr int GridNameW = 285;
+/// shops11 (judges b07/b08: a name measured to fit wrapped on the device and ran into the price): the runtime wraps
+/// at the drawn size, where glyph advances round up, so a name past 94 % of its line already takes two lines.
+constexpr int NameFits(int wrap) { return wrap * 94 / 100; }
 
 class Publisher {
 public:
@@ -111,6 +114,7 @@ public:
     /// The lab (acnh_lab.h): the data lane takes `xs` instead of reading the game; null = normal run.
     void LabExtra(const live::ExtraSnapshot* xs) {
         lab_xs = xs;
+        fw_loaded = fw_loaded || xs; // the lab has no kept flags: the day's island counts start empty
     }
     /// The lab's fresh Publisher per step takes the start gates the game already passed (the ready hold, the
     /// picture prewarm), so a step opens on its page and not on "waiting" for about a second.
@@ -685,6 +689,7 @@ private:
     /// the lab (acnh_lab.h): when set, the data lane takes this instead of reading the game; null on a normal run
     const live::ExtraSnapshot* lab_xs = nullptr;
     uint32_t lab_field_rev = 0; ///< the lab island layer last handed to the flower watch (field_rev + 1)
+    uint32_t lab_field_n = 0;   ///< times that layer was handed over: twice, as the watch takes a layer seen twice
 };
 
 } // namespace acnh

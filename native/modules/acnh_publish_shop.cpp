@@ -222,7 +222,8 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         // fit after the name goes after the price (cx2 = the price's drawn width + 10), never over the next column
         const std::string tx = Num(g.each * g.count), ct = "x" + std::to_string(g.count);
         const int64_t nw = DrawnW(widths, nm, 26), cw = DrawnW(widths, ct, 26), tw = DrawnW(widths, tx, 34);
-        const bool cnt = g.count > 1 && nw > 0, two = nw > GridNameW, low = cnt && (two || nw + 10 + cw > GridNameW);
+        const bool cnt = g.count > 1 && nw > 0, two = nw > NameFits(GridNameW),
+                   low = cnt && (two || nw + 10 + cw > NameFits(GridNameW));
         o_shop.I(p + "cx", cnt && !low ? nw + 10 : 0);
         o_shop.I(p + "cx2", low && tw > 0 ? tw + 10 : 0);
         o_shop.I(p + "l2", two ? 1 : 0);
@@ -254,13 +255,13 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         bool row2 = false;
         for (int k = 0; k < have; ++k)
             row2 = row2 || DrawnW(widths, ItemTitle(s, on[static_cast<size_t>(k)]->id, on[static_cast<size_t>(k)]->free,
-                                                    false), 26) > 270;
+                                                    false), 26) > NameFits(270);
         o_shop.I("shop.s.yr", row2 ? -10 : 0);
         o_shop.I("shop.s.yp", row2 ? 20 : 0);
         for (int k = 0; k < kShelfN; ++k) {
             const std::string p = "shop.s." + std::to_string(k) + ".";
             const live::Item* it = k < have ? on[static_cast<size_t>(k)] : nullptr;
-            const bool two = it && DrawnW(widths, ItemTitle(s, it->id, it->free, false), 26) > 270;
+            const bool two = it && DrawnW(widths, ItemTitle(s, it->id, it->free, false), 26) > NameFits(270);
             o_shop.I(p + "yn", !row2 ? 0 : two ? -10 : 5);
             const auto* ci = it ? cat->FindItem(it->id) : nullptr;
             const int64_t pr = ci && ci->price > 0 ? ci->price : 0;

@@ -241,8 +241,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             band(3, std::string{Key} + "icon/npc/owl?s=36&trim=1", "Blathers still wants this one");
         else if (museum && donated)
             band(2, std::string{Key} + "icon/npc/owl?s=36&trim=1", "Blathers has this one");
-        else if (counter > 0) // no museum word for it: the box's terms (FIX-dropoff 2, no empty gap)
-            band(1, ui + "icon/bellc?s=36", "The box pays 80% of the counter, the next morning");
+        else if (counter > 0) // visitors11 (b13): the facts give both prices and the day; the band says what they do not
+            band(1, ui + "icon/box?s=36", "The box takes it at any hour");
         else
             band(1, ui + "icon/pocket?s=36", "Nook's Cranny does not buy this one");
         facts({{"The box pays", bell34, counter > 0 ? Num(box) : ""},
@@ -252,7 +252,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         if (wanted)
             rs.push_back({std::string{Key} + "map/icon/museum?s=60", "Give it to Blathers", "Donate it at the museum"}); // nightc7: the museum building, as the design
         if (counter > 0)
-            rs.push_back({ui + "icon/bellr?s=64", "Sell it at the counter", Num(counter - box) + " Bells more"});
+            // the counter's price is in the facts (b13: "120 Bells more" was the fourth way of saying it): its hours
+            rs.push_back({ui + "icon/bellr?s=64", "Sell it at the counter", "Open 8 AM to 10 PM"});
         section('A', static_cast<int>(rs.size()), "Instead", "");
         rows('A', 2, rs);
         break;
@@ -261,18 +262,25 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         // PlayerHouse.HouseLevel and the loan (main.dat 0x33CBE0 + player x 0x28A28, +0 and +0x10), the loans taken
         // (+0x18), the storage capacity (PlayerOther +0x496AC): acnh_live.cpp. "House" is said once, in the title
         const int lv = s.house_level;
-        const int64_t loan = s.house_loan, paid = house::Paid(s);
-        const int cap = s.chest_cap > 0 ? s.chest_cap : lv >= 1 && lv < house::Top ? house::Storage(lv) : -1;
+        // places11: the loan and the storage only as the level read allows them (house::LoanLeft / Cap): wave 11's
+        // judges saw a loan bigger than the level's and a capacity five levels up on one page
+        const int64_t loan = house::LoanLeft(s), paid = house::Paid(s);
+        const int cap = house::Cap(s);
         const bool top = lv == house::Top;
         int64_t stored = 0;
         for (const live::Item& it : s.chest)
             stored += it.Empty() ? 0 : 1;
         title("Your house", "Tom Nook's loans and your storage");
-        look(std::string{Key} + "map/icon/playerhouse?s=190", std::string{Key} + "icon/npc/rco?s=34",
+        // the game's home mark (IconCatHome, ui/icon/house): the map's house mark (map/icon/playerhouse) is not drawn
+        // off the map page (places11: the judges saw it missing)
+        look(ui + "icon/house?s=190", std::string{Key} + "icon/npc/rco?s=34",
              "Built by Tom Nook",
              lv >= 1 ? house::Stage(lv) : "Rooms not read");
+        // each value once (places11, b09: the storage twice, the loan three times): the band the loan left, the
+        // facts what is paid, the savings and the rooms, the rows the storage and what the next room brings
         if (loan > 0)
-            band(3, bell34, Num(loan) + " Bells left on the loan, paid at the ATM");
+            band(3, bell34, Num(loan) + " Bells left on the loan" +
+                                (s.bank >= loan ? ": your savings cover it" : ", paid at the ATM"));
         else if (loan == 0 && !top && lv >= 1)
             band(2, bell34, std::string{"Loan paid off: "} + house::Next(lv) + " is next");
         else if (loan == 0 && top)
@@ -280,19 +288,17 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         else
             band(0, "", "");
         facts({{"Loans paid", bell34, paid >= 0 ? Num(paid) : ""},
-               {"Storage", ui + "icon/box?s=34", cap > 0 ? Num(cap) : ""},
-               {"Upgrades", ui + "icon/plyhs?s=34", lv >= 1 ? of(lv - 1, house::Top - 1) : ""}}); // the bank is in the rows
+               {"In savings", bell34, s.bank >= 0 ? Num(s.bank) : ""},
+               {"Upgrades", ui + "icon/plyhs?s=34", lv >= 1 ? of(lv - 1, house::Top - 1) : ""}});
         std::vector<Row> rs;
         if (cap > 0)
             rs.push_back({ui + "icon/box?s=64", "Items stored", of(stored, cap), permille(stored, cap)});
         if (lv >= 1 && !top) {
-            const int64_t next = house::Loan(lv);
             rs.push_back({ui + "icon/plyhs?s=64",
-                          "Next: " + std::string{house::Next(lv)} + ", storage " + Num(house::Storage(lv + 1)),
-                          Num(next) + " Bells"});
-            if (s.bank >= 0) // what the bank would pay of its loan: the bar fills as the savings grow
-                rs.push_back({ui + "icon/bellr?s=64", "Your bank toward its loan", of(std::min(s.bank, next), next),
-                              permille(std::min(s.bank, next), next)});
+                          "Next: " + std::string{house::Next(lv)}, Num(house::Loan(lv)) + " Bells"});
+            // the storage the next room brings, against what is stored now
+            rs.push_back({ui + "icon/box?s=64", "Storage after it", of(stored, house::Storage(lv + 1)),
+                          permille(stored, house::Storage(lv + 1))});
         } else if (top && cap > 0) {
             const int done = house::ExpansionsDone(cap);
             rs.push_back({ui + "icon/box?s=64", "Storage upgrades", of(done, 6), permille(done, 6)});
@@ -307,7 +313,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     }
     case 3: { // the stone bridge kit, bridges and inclines built
         title("Bridges and inclines", "Tom Nook's construction kits");
-        look(std::string{Key} + "icon/menu/Bridge?s=190", std::string{Key} + "icon/npc/rco?s=34",
+        look(std::string{Key} + "icon/menu/Bridge?s=190", std::string{Key} + "icon/npc/rco?s=34&trim=1", // b12: tiny
              "Bridge kit \xC2\xB7 Resident Services", "Stone bridge");
         const auto* ci = cat->FindItem(by_label("BridgeStone"));
         const int64_t price = ci ? ci->price : 0;
@@ -331,16 +337,15 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             bridges += uid == 26 ? 1 : 0;
             slopes += uid == 27 ? 1 : 0;
         }
-        // a third row (wave 10, b03: two rows left about 200 px empty under the card): what can still be built
-        section('A', read ? 3 : 0, "Built on your island", "each adds 15 points to your island rating");
+        // a third row (wave 10, b03: two rows left about 200 px empty under the card). visitors11 (b12): "Still to
+        // build" said the two counts again; the third row is the rating each one adds (it was the pill's note). The
+        // game allows 10 of each since version 2.0 (8 before)
+        constexpr int kMax = 10;
+        section('A', read ? 3 : 0, "Built on your island", "");
         if (read) {
-            const int bl = std::max(0, 8 - bridges), sl = std::max(0, 8 - slopes);
-            const std::string left = bl + sl == 0 ? std::string{"Every bridge and incline is built"}
-                                                  : std::to_string(bl) + (bl == 1 ? " bridge" : " bridges") + " and " +
-                                                        std::to_string(sl) + (sl == 1 ? " incline" : " inclines");
-            rows('A', 3, {{std::string{Key} + "icon/menu/Bridge?s=64", "Bridges", of(bridges, 8), permille(bridges, 8), true},
-                          {std::string{Key} + "icon/menu/Slope?s=64", "Inclines", of(slopes, 8), permille(slopes, 8)},
-                          {std::string{Key} + "icon/npc/rco?s=64", "Still to build", left}});
+            rows('A', 3, {{std::string{Key} + "icon/menu/Bridge?s=64", "Bridges", of(bridges, kMax), permille(bridges, kMax)},
+                          {std::string{Key} + "icon/menu/Slope?s=64", "Inclines", of(slopes, kMax), permille(slopes, kMax)},
+                          {ui + "icon/island?s=64", "Island rating", "15 points for each one built"}});
         } else
             rows('A', 2, {});
         break;
@@ -363,7 +368,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 n += f > 0 ? 1 : 0;
             }
             rs.push_back({ui + "icon/stamp?s=64&w=" + kW[w] + "&c=" + (n > 0 ? kC[w] : "b09a64"), kLab[w],
-                          read ? of(n, 3) : "", read ? permille(n, 3) : -1, w == 0});
+                          read ? of(n, 3) : "", read ? permille(n, 3) : -1}); // b13: no lone "?" on the first
         }
         section('B', 4, "Stamps found today", "the card starts again each day");
         rows('B', 4, rs);
@@ -374,7 +379,9 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         const uint16_t globe = by_label("FtrHotelSnowglobe");
         const auto* gi = globe ? cat->FindItem(globe) : nullptr;
         const int64_t tickets_price = gi && gi->price > 0 ? gi->price / 100 : 0;
-        look(globe ? std::string{Key} + "icon/itemart/" + std::to_string(globe) + "?s=190&trim=1" : ui + "icon/hotel?s=190", ui + "icon/ticket?s=34",
+        // places11 (b03): the hotel's own mark. The souvenirs' pictures are in the Happy Home Paradise content, which
+        // the module does not read (icon/item and icon/itemart fell back to the game's leaf: a leaf says nothing)
+        look(ui + "icon/hotel?s=190", ui + "icon/ticket?s=34",
              "Souvenir", globe ? name_of(globe) : "");
         if (globe && xs.collect_ok) // PlayerOther.ItemCollectBit: the items the catalog lists
             band(xs.Collected(globe) ? 2 : 3, ui + "icon/ticket?s=36",
@@ -410,9 +417,9 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         if (have >= 0) {
             section('C', 1, "Your tickets buy", "200 Hotel Tickets a room design");
             rows('C', 1, {{ui + "icon/hotel?s=64", "Room designs", Num(have / 200)}});
-        } else {
-            section('C', 0, "", "");
-            rows('C', 0, {});
+        } else { // the pockets not read: the desk's price alone, never an empty card (places11, b03)
+            section('C', 1, "At the hotel desk", "");
+            rows('C', 1, {{ui + "icon/hotel?s=64", "A room design", "200 Hotel Tickets"}});
         }
         break;
     }

@@ -183,7 +183,7 @@ const OwnWord Own[] = {
     {"v5.tdrop", "Tree drops", "Von Bäumen"},
     {"v5.gul", "Gulliver", "Gulliver"},
     {"v5.res", "Residents", "Bewohner"},
-    {"v5.notes", "To-dos and notes", "Aufgaben und Notizen"},
+    {"v5.notes", "To-dos & notes", "Aufgaben & Notizen"},
     {"v5.cal", "Calendar", "Kalender"},
     {"v5.todo", "To-dos", "Aufgaben"},
     {"v5.turn", "Turnips", "Rüben"},
@@ -1442,7 +1442,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         const bool flowers_up = coll_open && coll_tab == 15; // a planted flower shows within two seconds
         const bool often = page == 5 || warm || flowers_up || !fw.Counts().ok_rocks;
         if (fw_loaded && s.clock_ok &&
-            (lab_xs ? std::exchange(lab_field_rev, xs.field_rev + 1) != xs.field_rev + 1
+            (lab_xs ? (std::exchange(lab_field_rev, xs.field_rev + 1) != xs.field_rev + 1 ? (lab_field_n = 1) : lab_field_n++ < 2)
                     : extra.SampleField(live::Guest{host}, s, often ? 2000 : 20000, xs))) {
             const bool ok = xs.field_ok;
             fw.Update(GameDay(s), DaysFromCivil(xs.field_y, xs.field_m, xs.field_d), xs.land_id, ok,

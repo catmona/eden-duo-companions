@@ -12,6 +12,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <initializer_list>
 #include <limits>
@@ -1690,6 +1691,19 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
     constexpr int64_t us = 0;
 #endif
     live->publisher.Publish(host, live->snap, us);
+#if EDEN_ACNH_LAB
+    if (lab_on) // the scenario's "force": runtime-owned outputs pinned after the publish (acnh_lab.h)
+        for (const auto& [bind, v] : live->lab_scn.force) {
+            char* end = nullptr;
+            const long long n = std::strtoll(v.c_str(), &end, 10);
+            if (!v.empty() && end && *end == 0) {
+                if (host.publish_i64)
+                    host.publish_i64(host.userdata, bind.c_str(), n);
+            } else if (host.publish_text) {
+                host.publish_text(host.userdata, bind.c_str(), v.c_str());
+            }
+        }
+#endif
     // after the publisher: while the bag drive runs it owns the shared pdrv.* button gates. Not in the lab: the
     // scenario's flags with the real game memory could open the bag's write gate on the real pockets.
     if (!lab_on)

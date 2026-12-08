@@ -228,10 +228,14 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
         // the count after the name's drawn ink (26 px); an unmeasured name gives 0, which the manifest hides (v5anchor)
         const int nmw = DrawnW(widths, nm, 26);
         o_sold.I(p + "kx", nmw > 0 ? nmw + 12 : 0);
-        o_sold.T(p + "v", r.v > 0 ? Num(r.v) : "");
-        o_sold.I(p + "vb", r.v > 0 ? 1 : 0);
+        // shops11 (judge b04: "388,800" said twice, and missing on a night row whose half-day price was not read): one
+        // kind sold is the total itself, so its row names it and the total above says the Bells once
+        const bool v_on = r.v > 0 && nr > 1;
+        o_sold.T(p + "v", v_on ? Num(r.v) : "");
+        o_sold.I(p + "vb", v_on ? 1 : 0);
         // the bell sits left of the value: its width at scale 4 (Measure is scale 10)
-        o_sold.I(p + "bx", -(static_cast<int64_t>(widths.Measure(Num(r.v))) * 4 / 10));
+        // shops11 (the owner's "5[bag]0"): the device draws digits up to 6 % wider than measured, so the bell keeps clear
+        o_sold.I(p + "bx", -(static_cast<int64_t>(widths.Measure(Num(r.v))) * 4 * 106 / 1000));
     }
     const int rest = nr - shown;
     // shops10 (judge b03: "and 6 more" was an empty stub): the row shows the rest's pictures and their Bells together
@@ -249,7 +253,7 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
     }
     o_sold.T("sold.more.v", rest_v > 0 ? Num(rest_v) : "");
     o_sold.I("sold.more.vb", rest && rest_v > 0 ? 1 : 0);
-    o_sold.I("sold.more.bx", -(static_cast<int64_t>(widths.Measure(Num(rest_v))) * 4 / 10));
+    o_sold.I("sold.more.bx", -(static_cast<int64_t>(widths.Measure(Num(rest_v))) * 4 * 106 / 1000));
     o_sold.T("sold.more", more);
     o_sold.I("sold.more.on", rest ? 1 : 0);
     o_sold.I("sold.more.off", rest ? 0 : 1);
