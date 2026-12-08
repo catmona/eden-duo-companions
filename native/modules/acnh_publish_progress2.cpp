@@ -286,8 +286,9 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             rs.push_back({ui + "icon/box?s=64", "Items stored", of(stored, cap), permille(stored, cap)});
         if (lv >= 1 && !top) {
             const int64_t next = house::Loan(lv);
-            rs.push_back({ui + "icon/plyhs?s=64", "Next: " + std::string{house::Next(lv)}, Num(next) + " Bells"});
-            rs.push_back({ui + "icon/box?s=64", "Storage after it", Num(house::Storage(lv + 1)) + " items"});
+            rs.push_back({ui + "icon/plyhs?s=64",
+                          "Next: " + std::string{house::Next(lv)} + ", storage " + Num(house::Storage(lv + 1)),
+                          Num(next) + " Bells"});
             if (s.bank >= 0) // what the bank would pay of its loan: the bar fills as the savings grow
                 rs.push_back({ui + "icon/bellr?s=64", "Your bank toward its loan", of(std::min(s.bank, next), next),
                               permille(std::min(s.bank, next), next)});
@@ -297,9 +298,10 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             if (done < 6)
                 rs.push_back({ui + "icon/box?s=64", "Next storage", Num(house::Expansions[done]) + " items"});
         }
-        section('A', static_cast<int>(std::min<size_t>(rs.size(), 4)),
+        // three rows: layout A has a third row (patch_v5home9) and the three-row card ends at 1056 of 1080
+        section('A', static_cast<int>(std::min<size_t>(rs.size(), 3)),
                 top ? "Your storage" : "Storage and the next room", "");
-        rows('A', 4, rs);
+        rows('A', 3, rs);
         break;
     }
     case 3: { // the stone bridge kit, bridges and inclines built
