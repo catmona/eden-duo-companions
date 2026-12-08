@@ -145,10 +145,13 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
              {Menu("Haniwa"), "Gyroid island", "gyroids to dig up"},
              {Menu("BottleRecipe"), "Produce island", "a recipe in a bottle"},
              {Menu("PltVine"), "Vine island", "vines and moss"},
-             {Menu("StarPiece"), "Rare island", "rare bugs and fish"},
-             {Menu("OreStone"), "Other islands", "fruit or flowers"}};
-        tb = "On every island";
-        b = {{Menu("HaniwaPiece"), "Gyroid fragment", "dig them up"},
+             {Menu("Fishingrod"), "Rare island", "rare bugs and fish"},
+             {Menu("Pear"), "Other islands", "fruit or flowers"}};
+        // map14 (r5 kappn): "Money tree / on some islands" sat under "On every island", and the gyroid was said
+        // twice ("gyroids to dig up", "dig them up"): the heading says what both rows are, the fragment says what
+        // it is for (plant it, water it: a gyroid grows). Icons: a rod for the rare fish, a fruit for fruit islands
+        tb = "Also to find";
+        b = {{Menu("HaniwaPiece"), "Gyroid fragment", "plant it, water it"},
              {Menu("MoneyBag010"), "Money tree", "on some islands"}};
         place_bar_lab = "Kapp'n: at the dock";
         place_bar_ic = Face("kpp");

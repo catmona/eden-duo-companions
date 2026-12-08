@@ -440,6 +440,15 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
             if (std::isnan(home_spread[e].first))
                 home_spread[e] = mres_home[e];
     }
+    // map14 (r5 kappn, FIX13-LEFT: the dock badge never drew): Kapp'n is not always among the actors read (the lab,
+    // a scene where he is not loaded yet), but he never leaves his dock: while the player talks to him his badge
+    // stands on the jetty (MapJettySpot), where the bar's "at the dock" and the pier art say he is
+    if (island && place_kind == 2 && std::none_of(out_now.begin(), out_now.end(),
+                                                   [](const std::string& l) { return l.substr(0, 3) == "kpp"; })) {
+        float jx = 0, jz = 0;
+        if (MapJettySpot(s.field_blocks, jx, jz))
+            b.push_back({"kpp", jx, jz, 3, -1, true});
+    }
     // still visitors on today's list but not seen (the map not up outdoors yet): at the plaza, side by side
     if (island && !std::isnan(plaza_spot.first))
         for (const auto& v : vis_today)
@@ -1187,9 +1196,16 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     o.T("fw.more", more);
     // pockets not donated: one icon per item with its count
     int pk = 0;
+    // map14 (r5 map-fishing: Snail, a bug, in the rod's pockets): the rod screen lists fish only
+    std::set<uint16_t> fish;
+    if (cat)
+        for (const auto& c : cat->Critters(1))
+            fish.insert(c.item);
     for (const uint16_t id : mus_give) {
         if (pk >= 6)
             break;
+        if (!fish.empty() && !fish.count(id))
+            continue;
         int cnt = 0;
         for (int i = 0; i < slots; ++i)
             cnt += !s.pockets[i].Empty() && s.pockets[i].id == id;
@@ -1366,6 +1382,9 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
         } else if (i == shown - 1 && total > shown) {
             // the rest's count and how much they bring at most: short enough for the dive card's 232 px at 26 px
             nm = std::to_string(total - i) + (de ? " weitere" : " more");
+            // map14 (r5 map-net: the row kept an empty icon slot): the first of the rest shows in it
+            icon = std::string{Key} + "ui/crit/pic/" + std::to_string(kind) + "/" + std::to_string(rows[i].uid) +
+                   "?w=64&h=64";
             if (rows[i].price) {
                 nm += de ? ", billiger" : ", cheaper";
                 sub = (de ? "bis " : "up to ") + Num(rows[i].price);
@@ -1395,7 +1414,8 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
             price = r.price ? Num(r.price) : "";
         }
         ToolRow t{icon, nm, sub, price, size, !price.empty()};
-        ToolFit(widths, t, kind == 2 ? 232 : 302);
+        // map14 (r5 map-dive: "large shadow, / fast"): the size column left in map13b, so the sea line has the bugs' room
+        ToolFit(widths, t, 302);
         return t;
     };
     const auto card_rows = [&](int card, int shown, const std::vector<Row>& rows) {
@@ -1495,12 +1515,16 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
                             de ? "Sternis eingraben: ein Geldbaum" : "bury Bells there for a money tree",
                             Num(1000), true});
             count = std::max(count, 0) + 1;
+        } else if (w.ok_spot) { // map14 (r5 map-dig: no money-spot row): one a day, so a dug spot says so
+            rows.push_back({"icon/menu/MoneyBag010", de ? "Leuchtende Stelle" : "Glowing spot",
+                            de ? "heute schon ausgegraben" : "dug up today", ""});
         }
         if (xs.field_ok) {
             const int g = chk_field.gyroids;
             rows.push_back({"icon/menu/HaniwaPiece", de ? "Gyroid-Fragmente" : "Gyroid fragments",
+                            // map14 (r5: "the day after rain" was true every day): what the ground holds today
                             g ? (de ? "heute vergraben" : "buried today")
-                              : (de ? "am Tag nach Regen" : "the day after rain"),
+                              : (de ? "heute keine in der Erde" : "none in the ground today"),
                             g ? num(g) : ""});
             count = std::max(count, 0) + g;
         }
@@ -1534,7 +1558,9 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
         if (w.ok_trees) {
             const int n = left(2, w.trees);
             rows.push_back({"icon/menu/Leaf", de ? "Möbelbäume" : "Furniture trees",
-                            n ? (de ? "Möbel fallen heraus" : "drop furniture")
+                            // map14 (r5: "Furniture trees / drop furniture" said it twice)
+                            n == 2   ? (de ? "je ein Stück, schütteln" : "one piece in each, shake them")
+                            : n == 1 ? (de ? "einer noch zu schütteln" : "one still to shake")
                               : (de ? "beide heute geschüttelt" : "both shaken today"),
                             n ? num(n) : ""});
             count = std::max(count, 0) + n;
@@ -1553,7 +1579,8 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
                             chk_field.watered == 0 ? (de ? "noch keine gegossen" : "none watered yet")
                             : de ? num(chk_field.watered) + " schon gegossen"
                                  : num(chk_field.watered) + " watered already",
-                            num(n)});
+                            // map14 (r5 map-water: "67" said twice): the number left is the header's alone
+                            ""});
             count = n;
         }
         if (!rain_now && rain_from >= 0) {
@@ -1570,6 +1597,7 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
     // map13b (judge: "Also today" said "Rocks / Rocks", "Trees left / Wasp nests"): the line under this round's
     // title on the other daily screens says what is left in it, from the same rows: "3 rocks, the money rock"
     std::string sum;
+    bool cut = false;
     {
         std::vector<std::string> parts;
         const auto part = [&](int k, const char* en1, const char* en, const char* de1, const char* dek) {
@@ -1595,8 +1623,15 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
                  "Möbelbäume");
             break;
         default:
-            if (!rows.empty())
-                sum = rows[0].sub; // "none watered yet", "every flower is watered", "it waters every flower"
+            // map14 (r5: "Not watered 67" over "none watered yet"): the line says the number and what it counts
+            if (!rain_now && xs.field_ok && chk_field.flowers > 0) {
+                const int k = left(chk_field.flowers, chk_field.watered);
+                if (k > 0)
+                    parts.push_back(k == 1 ? (de ? "eine Blume zu gießen" : "a flower to water")
+                                           : num(k) + (de ? " Blumen zu gießen" : " flowers to water"));
+            } else if (!rows.empty()) {
+                sum = rows[0].sub; // "every flower is watered", "it waters every flower"
+            }
             break;
         }
         // map13b: one caption line of 244 px (about 10% kept for the runtime font): the parts that fit, then "and more"
@@ -1604,7 +1639,8 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
             sum.clear();
             for (size_t k = 0; k < m; ++k)
                 sum += (k ? ", " : "") + parts[k];
-            if (m < parts.size())
+            cut = m < parts.size();
+            if (cut)
                 sum += de ? " und mehr" : " and more";
             if (DrawnW(widths, sum, 20) <= 220)
                 break;
@@ -1613,6 +1649,9 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
             sum = de ? "heute alles erledigt" : "all done today";
     }
     o.T(P + "sum", sum);
+    // map14 (r5 map-dig: an unlabelled 7 on "Shake trees"): the Also row's number only when its line was cut short;
+    // else the line says each count with its word ("5 nests, 2 furniture trees")
+    o.T(P + "ac", cut && count > 0 ? std::to_string(count) : "");
     o.I(P + "ok", n > 0 ? 1 : 0);
     o.I(P + "n0", n);
     o.I(P + "n1", 0);

@@ -202,7 +202,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     for (int j = 0; j < 4; ++j) {
         const std::string p = "mm.give." + std::to_string(j) + ".";
         if (j >= give) {
-            for (const char* f : {"icon", "name", "kind", "n"})
+            for (const char* f : {"icon", "name", "kind", "n", "line"})
                 o.T(p + f, "");
             continue;
         }
@@ -214,6 +214,8 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         o.T(p + "name", name(id));
         o.T(p + "kind", KindWord(std::max(wing_of(id), 0), de));
         o.T(p + "n", cnt > 1 ? "x" + std::to_string(cnt) : "");
+        // map14e: the map pockets card names each item on its own row, the count after the name ("Pearl x2")
+        o.T(p + "line", name(id) + (cnt > 1 ? " x" + std::to_string(cnt) : ""));
     }
     o.I("mm.give.n", ok ? give : -1);
     o.T("mm.give.more", ok && mus_give.size() > 4
