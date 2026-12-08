@@ -442,12 +442,15 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     for (size_t i = 0; i < live.size(); ++i)
         o.I("ev.live." + std::to_string(i), live[i]);
     if (!live.empty() && live[0] == 12) { // the place line needs no catalog (nothing read yet)
-        o.T("ev.live.0.label", place_bar_lab);
-        o.I("ev.live.0.label.w", widths.Measure(place_bar_lab));
+        // the places file's line is English only: the bar says the waiting line in the game's language
+        const std::string pl = place_kind == 1 ? L("Waiting for the game", "Warte auf das Spiel") : place_bar_lab;
+        o.T("ev.live.0.label", pl);
+        o.I("ev.live.0.label.w", widths.Measure(pl));
         o.T("ev.live.0.icon", place_bar_ic);
         o.T("ev.live.0.left", "");
         o.I("ev.live.0.left.w", 0);
         o.T("ev.live.0.timer", "");
+        o.I("ev.live.0.go", place_bar_who.empty() ? 0 : 1); // "Waiting for the game" opens nothing: no chevron
     }
     if (!cat)
         return;
@@ -508,10 +511,15 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             break;
         }
         case 3:
-            lab = tourney == 1 ? L("Tourney", "Turnier") : L("Bug-Off", "Turnier");
+            // the game's own names and where it is held (critique maphome: a bare "Tourney" said neither)
+            lab = tourney == 1 ? L("Fishing Tourney: in the plaza", "Angelturnier: auf dem Platz")
+                               : L("Bug-Off: in the plaza", "Insektenturnier: auf dem Platz");
             ic = std::string{Key} + "icon/item/" + (tourney == 1 ? "2377" : "2376") + "?s=48";
             break;
-        case 4: lab = npc("ows"); ic = face("ows", 48); break;
+        case 4: // Celeste is out at night only (critique maphome: a bare name said nothing)
+            lab = npc("ows") + L(": out tonight", ": heute Nacht da"); // the line only shows 8 PM-4 AM
+            ic = face("ows", 48);
+            break;
         case 5: {
             lab = npc("tkkA") + L(": in the plaza", ": auf dem Platz");
             ic = face("tkkA", 48);
@@ -539,9 +547,15 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             ic = face("owl", 48);
             break;
         }
-        case 10: lab = kat.empty() ? "Katrina" : npc(kat); ic = kat.empty() ? std::string{} : face(kat, 48); break;
+        case 10: // Katrina sits in the plaza (critique maphome: name only, no where)
+            lab = (kat.empty() ? std::string{"Katrina"} : npc(kat)) + L(": in the plaza", ": auf dem Platz");
+            ic = kat.empty() ? std::string{} : face(kat, 48);
+            break;
         case 8: lab = L("Airport", "Flughafen"); ic = face("dod", 48); break;
-        case 12: lab = place_bar_lab, ic = place_bar_ic, no_left = true; break;
+        case 12:
+            lab = place_kind == 1 ? L("Waiting for the game", "Warte auf das Spiel") : place_bar_lab;
+            ic = place_bar_ic, no_left = true;
+            break;
         case 9:
             lab = cat->VillagerName(l, res[bday].label) + L(": birthday today", ": hat heute Geburtstag");
             ic = face(res[bday].label, 48);
@@ -560,15 +574,26 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         default: break;
         }
         const std::string p = "ev.live." + std::to_string(i) + ".";
-        o.T(p + "label", lab);
-        o.I(p + "label.w", widths.Measure(lab));
-        o.T(p + "icon", ic);
         // the time left, on a line that ends within 6 h (mock pilot3 home.py BAR: "2 h 50 min left");
         // "left" only for things ending (map-BRIEF)
         const int left = ends(i) - now_m;
         const bool timed = !no_left && s.clock_ok && left > 0 && left <= 6 * 60;
         if (timed)
             right = de ? "noch " + hm_text(left) : hm_text(left) + " left";
+        // one line, never two (critique maphome): the fact (26, text_scale 4, x 122) stops 16 before the time
+        // (20, text_scale 3, right edge 712) and its stopwatch (28 + 8); widths are at text_scale 10. Too long:
+        // the part after the colon goes (the name stays), as the owner's "shortened to 1 line"
+        {
+            const int room = 712 - 122 - 16 - (right.empty() ? 0 : widths.Measure(right) * 3 / 10 + (timed ? 36 : 0));
+            const size_t colon = lab.find(": ");
+            if (widths.Measure(lab) * 4 / 10 > room && colon != std::string::npos)
+                lab.resize(colon);
+        }
+        o.T(p + "label", lab);
+        o.I(p + "label.w", widths.Measure(lab));
+        o.T(p + "icon", ic);
+        // a line whose tap opens a card shows the chevron (the weather and "waiting" lines open nothing)
+        o.I(p + "go", i < ev_live_who.size() && !ev_live_who[i].empty() ? 1 : 0);
         o.T(p + "left", right);
         // a countdown has the game's stopwatch just before it (mock bar_line4 TIMER, FIX-online-r2)
         o.I(p + "left.w", widths.Measure(right));
