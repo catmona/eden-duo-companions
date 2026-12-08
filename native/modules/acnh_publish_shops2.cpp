@@ -630,14 +630,13 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                 lo = lo && lo < g.each ? lo : g.each;
                 hi = std::max(hi, g.each);
             }
-            if (grid_on && all > 0) { // "If you buy it": the whole stall, and the wallet after it (true sums)
+            if (grid_on && all > 0) {
+                // shops11 (judge b08: "10 plants" over a list of 6, the wallet twice, "stall" three times): Leif's
+                // whole stock shows in the tall card (as Nook Shopping's), so "If you buy it" goes and the band says
+                // the sum once
                 const int n = static_cast<int>(grid.size());
                 band = 2;
-                band_txt = std::to_string(n) + " on his stall today, " + Num(lo) + " to " + Num(hi) + " Bells each";
-                t1.push_back({"All of it", Num(all), "for " + std::to_string(n) + (n == 1 ? " plant" : " plants"), 1, ""});
-                if (wallet_ok)
-                    t1.push_back({wallet >= all ? "Wallet after" : "Short by", Num(wallet >= all ? wallet - all : all - wallet),
-                                  "from " + Num(wallet) + " in your wallet", 1, ""});
+                band_txt = "All " + std::to_string(n) + " for " + Num(all) + " Bells, " + Num(lo) + " to " + Num(hi) + " each";
             } else
                 t1.push_back({"He comes back", "Next week or later", back, 0, ""});
         }
@@ -730,10 +729,17 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.T("s2.fact", fact);
     // shop9: Nook Shopping has no looking-at card (no cursor is read); its tiles move up into the card's place (s2.y1)
     // and the daily selection fills the rest, all ten in four rows (patch_v5shop9: s2.look.card, s2.y1, s2.big)
-    const bool big = id == 1 && grid_on;
+    // shops11: Leif's stall (up to ten plants) takes the same tall card under his looking-at card; the first section
+    // goes (s2.sec1 0: its card, title and tiles), the band says the sum
+    const bool big = (id == 1 || id == 6) && grid_on, sec1 = !(id == 6 && big), lift = id == 1 || !sec1;
+    if (!sec1) {
+        t1.clear();
+        s1 = -1;
+    }
     o_s2.I("s2.look.card", id == 1 ? 0 : 1);
-    o_s2.I("s2.y1", id == 1 ? -320 : 0);
+    o_s2.I("s2.y1", lift ? -320 : 0);
     o_s2.I("s2.big", big ? 1 : 0);
+    o_s2.I("s2.sec1", sec1 ? 1 : 0);
     // looking at
     o_s2.I("s2.look.on", look_icon.empty() ? 0 : 1);
     o_s2.I("s2.look.wt", look_bg.empty() ? 0 : 1);
@@ -819,8 +825,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             o_s2.I(p + "nr", !t.lab.empty() && t.val.empty() ? 1 : 0);
         }
     };
-    o_s2.I("s2.t.n2", t1.size() <= 2 ? 1 : 0);
-    o_s2.I("s2.t.n3", t1.size() == 3 ? 1 : 0);
+    o_s2.I("s2.t.n2", sec1 && t1.size() <= 2 ? 1 : 0);
+    o_s2.I("s2.t.n3", sec1 && t1.size() == 3 ? 1 : 0);
     // per layout (s2.t2.* / s2.t3.*): a tile's bell or picture needs one point, so the other layout's stay 0
     tiles("s2.t2.", t1.size() <= 2 ? t1 : std::vector<Tile>{}, 2);
     tiles("s2.t3.", t1.size() == 3 ? t1 : std::vector<Tile>{}, 3);
@@ -862,7 +868,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         o_s2.I(p + "l2", two ? 1 : 0);
         // a widget takes one y_bind: the slot's offset (the section shift; in the tall card the rows 23 px further
         // apart, so four rows fill it), and the name line's and the price line's (two lines: -16 / +10)
-        const int y = (id == 1 ? -320 : 0) + (big ? (i / 3) * 23 : 0);
+        const int y = (lift ? -320 : 0) + (big ? (i / 3) * 23 : 0);
         o_s2.I(p + "y", y);
         o_s2.I(p + "yn", y - (two ? 16 : 0));
         o_s2.I(p + "yp", y + (two ? 10 : 0));
