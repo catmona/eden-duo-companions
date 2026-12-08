@@ -104,6 +104,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     };
     std::vector<Row> now, later;
     int nm = 0, nt = 0;
+    std::vector<std::pair<int, uint32_t>> tmr; // collect12: the ones from tomorrow, so the note can name them
     if (s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12)
         for (const int i : todo) {
             const uint32_t m = CritterHours(*cat, k, all[i].item, s.mo, s.hemi);
@@ -115,8 +116,10 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
                 now.push_back({i, m, leaving});
             else if ((m & 0xffffff) >> (s.h + 1))       // an hour still to come today, before midnight
                 later.push_back({i, m, leaving});
-            else
+            else {
                 ++nt;                                       // its next hour is after midnight: tomorrow
+                tmr.push_back({i, m});
+            }
         }
     // the ones that leave after this month first, then the book's order
     std::stable_sort(now.begin(), now.end(), [](const Row& a, const Row& b) { return a.leaving > b.leaving; });
@@ -140,20 +143,35 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
                                             : N(HereRows) + " of " + N(nh) + " here now  ·  " + N(nm) + " this month");
     const auto later_note = [&](int rows) {
         std::string t;
-        if (nl > 0)
+        // collect12: when every Later row is shown the rows are the count, so the note keeps its room for tomorrow
+        if (nl > 0 && (nl > rows || nt == 0))
             t = nl <= rows ? (de ? N(nl) + " noch vor Mitternacht" : N(nl) + " more before midnight")
                            : (de ? N(rows) + " von " + N(nl) + " vor Mitternacht" : N(rows) + " of " + N(nl) + " before midnight");
-        if (nt > 0)
-            t += (t.empty() ? "" : "  ·  ") + (de ? N(nt) + " ab morgen" : N(nt) + " from tomorrow");
+        // collect12 (Fable: "1 from tomorrow" with no row for it): the note names the first one and its hour,
+        // "Tarantula tomorrow from 7 PM" or "2 from tomorrow, first Tarantula at 7 PM"
+        if (nt > 0) {
+            const uint32_t m = tmr[0].second & 0xffffff;
+            int h0 = 0;
+            while (h0 < 24 && !((m >> h0) & 1))
+                ++h0;
+            const std::string at = de ? std::to_string(h0) + " Uhr"
+                                      : std::to_string(h0 % 12 == 0 ? 12 : h0 % 12) + (h0 < 12 ? " AM" : " PM");
+            const std::string who = ItemTitle(s, all[tmr[0].first].item);
+            t += (t.empty() ? "" : "  ·  ") +
+                 (nt == 1 ? (de ? who + " morgen ab " + at : who + " tomorrow from " + at)
+                          : (de ? N(nt) + " ab morgen, zuerst " + who + " um " + at
+                                : N(nt) + " from tomorrow, first " + who + " at " + at));
+        }
         return t;
     };
     o_crit.T("crit.v5.tn", !s.clock_ok ? "" : later_note(LaterRows));
-    // the cpedia moment's subtitle: "5 of 7 out now  ·  41 insects still to catch" (collect11b: names the kind)
+    // the cpedia moment's subtitle: "5 of 7 out now  ·  41 insects" (collect11b: names the kind; collect12: the title
+    // above already says "Still to catch", so the line gives the numbers only)
     const std::string out_now = nh <= HereRows ? (de ? N(nh) + " jetzt da" : N(nh) + " out now")
                                                : (de ? N(HereRows) + " von " + N(nh) + " jetzt da" : N(HereRows) + " of " + N(nh) + " out now");
     o_crit.T("crit.v5.stc", !s.clock_ok ? ""
-                            : de       ? out_now + "  ·  noch " + N(left) + " " + KindDe[k] + " zu fangen"
-                                       : out_now + "  ·  " + N(left) + " " + KindEn[k] + " still to catch");
+                            : de       ? out_now + "  ·  " + N(left) + " " + KindDe[k]
+                                       : out_now + "  ·  " + N(left) + " " + KindEn[k]);
     o_crit.I("crit.t.n", std::min(nl, LaterRows));
     o_crit.T("crit.h.empty", nh ? ""
                              : !s.clock_ok ? (de ? "Die Uhrzeit ist noch nicht gelesen" : "The time is not read yet")
@@ -302,6 +320,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     };
     // one row of the crit page (Here now and Later today alike, FIX b05 2 / 4): line 1 name and price, line 2
     // "River (clifftop)  ·  4 PM - 9 AM  ·  Dec. - Mar." (or the leaving pill), the shadow's size word at the right
+    const std::string& sep0 = sep;
     const auto put_row = [&](const std::string& p, const Row* row) {
         if (!row) {
             for (const char* q : {"on", "leave.on", "sh.on", "bar.on", "leave.w"})
@@ -318,6 +337,10 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.I(p + "bellx6", Right - tw(pr, TypeScale(34)) - 10 - 34); // the row price at 34 px (FIX-crit 4; the type table scale)
         o_crit.T(p + "pic", pic(row->i, info, 150, 68));
         const std::string hrs = HoursText(row->hours, de);
+        // collect12 (Fable: the Mole cricket's line shrank): a line too wide for its 918 px at 26 px closes its gaps
+        // to one space first, so "Underground, dig where it chirps  ·  All day  ·  Nov. - May" keeps its size
+        const bool tight = tw(short_place(info) + sep + hrs + (row->leaving ? std::string{} : sep + months(row->i)), 4) > 918;
+        const std::string sep = tight ? std::string{" Â· "} : sep0;
         std::string line = short_place(info) + sep + hrs;
         std::string pill;
         if (row->leaving) {
@@ -375,14 +398,20 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     const int nn = static_cast<int>(nx.size());
     o_crit.I("crit.nx.on", nn > 0 && nl < LaterRows ? 1 : 0);
     o_crit.I("crit.nx.onc", nn > 0 && nl < LaterRowsC ? 1 : 0);
-    o_crit.T("crit.nx.head", nn ? (de ? "Neu ab " : "New in ") + mon(nmo) : "");
     {
+        // collect12 (Fable: "New in Mar." sat at the row's name size, the critters at the small line size): the row
+        // reads like the rows above it - the critters at name size beside the first one's picture, and the line
+        // under them says when: "Honeybee" / "New in Mar., not out before then"
         std::string names;
-        for (int j = 0; j < std::min(nn, 3); ++j)
+        for (int j = 0; j < std::min(nn, 2); ++j)
             names += (j ? sep : std::string{}) + name(nx[j]);
-        if (nn > 3)
-            names += sep + "+" + N(nn - 3) + (de ? " weitere" : " more");
-        o_crit.T("crit.nx.names", names);
+        std::string when = nn ? (de ? "Neu ab " : "New in ") + mon(nmo) : "";
+        if (nn > 2)
+            when += sep + "+" + N(nn - 2) + (de ? " weitere" : " more");
+        else if (nn)
+            when += de ? ", vorher nicht da" : ", not out before then";
+        o_crit.T("crit.nx.head", names);
+        o_crit.T("crit.nx.names", when);
         o_crit.T("crit.nx.pic", nn ? pic(nx[0], FindCritterInfo(*cat, k, all[nx[0]].item), 150, 68) : "");
     }
     const auto mline = [&](const Row& row, const CritterInfo& info) {

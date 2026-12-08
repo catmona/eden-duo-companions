@@ -323,7 +323,12 @@ void Page::Facts(int64_t ms) {
         T(c + "a", crop(Pic(species, r.a.colour, true, 76, 76)));
         T(c + "b", crop(Pic(species, r.b.colour, true, 76, 76)));
         T(c + "c", crop(Pic(species, r.colour, true, 76, 76)));
-        const double pct = Percent(r);
+        // the line says how many children wear the colour (white x red roses: pink 28 and 31, 1 in 2), not the odds of
+        // the one genotype a later step keeps (b06: "1 in 4 will be pink")
+        const std::array<double, 81> kids = Children(r.a.gene, r.b.gene);
+        double pct = 0;
+        for (int g = 0; g < 81; ++g)
+            pct += ColourOf(species, g) == r.colour ? kids[g] * 100 : 0;
         const long in = pct > 0 ? std::max(1L, std::lround(100 / pct)) : 0;
         T(c + "line", (comma ? "1 von " : "1 in ") + std::to_string(in) + (comma ? " wird " : " will be ") + word(r.colour, false));
         const bool sa = seed(r.a), sb = seed(r.b);
@@ -346,8 +351,10 @@ void Page::Facts(int64_t ms) {
     }
     for (int j = shown; j < 3; ++j)
         I("p." + std::to_string(j) + ".on", 0);
-    T("v5.pnote", shown == 0 ? "" : seeds ? (comma ? "Eltern aus Samen" : "parents from seed bags")
-                                          : (comma ? "Samen- und gezüchtete Eltern" : "seed-bag and bred parents"));
+    // the empty-tile rule is about the pairs, so it sits on their card (b05: it was under "Next goal")
+    const std::string tile = comma ? " · neben jedem Paar ein Feld frei" : " · an empty tile beside each pair";
+    T("v5.pnote", shown == 0 ? "" : (seeds ? (comma ? "Eltern aus Samen" : "parents from seed bags")
+                                           : (comma ? "Samen- und gezüchtete Eltern" : "seed-bag and bred parents")) + tile);
     I("v5.goal", goal >= 0 ? 1 : 0);
     if (goal >= 0) {
         const data::StepRow& r = st.p[goal];
@@ -357,6 +364,12 @@ void Page::Facts(int64_t ms) {
         const std::string what = Upper(word(r.colour, false)) + ": ";
         // with no pair ready, the goal says what makes one, not "0 pairs ready"
         const bool shownGoal = std::find(pick, pick + shown, goal) != pick + shown;
+        const std::string steps = std::to_string(ahead) + (comma ? (ahead == 1 ? " Schritt entfernt" : " Schritte entfernt")
+                                                                 : (ahead == 1 ? " step away" : " steps away"));
+        const std::string from = (comma ? "aus " : "from ") + both(r.a.colour, r.b.colour) +
+                                 (r.a.special || r.b.special ? (comma ? ", dafür gezüchtet" : " bred for it") : "");
+        // the line under it says what the line above does not: the pair that makes it, or how far it is
+        T("v5.goal.sub", !ok ? "" : pairs == 0 && !shownGoal ? from : pairs == 0 ? steps : from);
         T("v5.goal.line", !ok          ? what + (comma ? "die seltenste Farbe" : "the rarest color")
                           : pairs == 0 && !shownGoal ? what + std::to_string(ahead) + (comma ? (ahead == 1 ? " Schritt entfernt" : " Schritte entfernt")
                                                                                              : (ahead == 1 ? " step away" : " steps away"))
@@ -366,6 +379,7 @@ void Page::Facts(int64_t ms) {
     } else {
         T("v5.goal.pic", Pic(species, s.order[n - 1], true, 56, 56));
         T("v5.goal.line", comma ? "Alle Farben gezüchtet" : "Every color grown");
+        T("v5.goal.sub", "");
     }
 }
 

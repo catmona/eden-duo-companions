@@ -252,6 +252,19 @@ bool BuildCollectionArt(Art& art, const ArtKey& key, const std::string& piece, c
         BuildBadge(art, key, out);
         return true;
     }
+    if (piece == "mat") {
+        // the cream mat behind the chosen work (art page, collect12): k = the work's place in the list * 4 + the looks;
+        // it hugs the photo frame that ui/coll/pic draws in the same w x h place, so a wide painting no longer sits in
+        // a box far taller than itself
+        const int at = key.Int("k", -1) / 4;
+        if (at < 0 || at >= static_cast<int>(coll::Artworks.size()))
+            return false;
+        const coll::Place b = coll::FitIn(coll::Artworks[static_cast<size_t>(at)], w, h);
+        const double top = std::max(0.0, b.y - coll::Frame - 10), bot = std::min<double>(h, b.y + b.h + coll::Frame + 14);
+        out = Image(w, h);
+        Shape(out, 1, theme::Fill(C(243, 232, 200)), [&](double x, double y) { return Box(x, y, 0, top, w, bot, 16); });
+        return true;
+    }
     const coll::Artwork* a = Find(key.Int("id", 0));
     if (!a)
         return false;

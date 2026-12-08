@@ -584,6 +584,7 @@ struct Mark {
     bool tip = false;
     bool dated = false; // the legend says the day
     bool after = false; // a "?" tip after the legend's words (p3/cal.png: a season that runs for weeks)
+    int64_t to = 0;     // a season's last day (collect12: the legend says when it ends, the cell says when it starts)
 };
 
 Mark MarkOf(const Entry& e, const Names& n) {
@@ -868,6 +869,8 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             const auto& list = mo.day[static_cast<size_t>(d)];
             if (const Entry* e = FirstLabelled(list)) {
                 mk = MarkOf(*e, n);
+                if (e->kind == Kind::Season)
+                    mk.to = e->to;
                 if (std::none_of(legend.begin(), legend.end(), [&](const auto& x) { return x.first.key == mk.key; }))
                     legend.emplace_back(mk, d);
             }
@@ -910,8 +913,12 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             : gap == -1 ? L("yesterday", "gestern")
             : gap > 1 ? L("in ", "in ") + std::to_string(gap) + L(" days", " Tagen")
                       : std::to_string(-gap) + L(" days ago", " Tage her"); // "Countdown in 24 days" fits the 298 px row
+        // collect12 (Fable r3): a season's row said "Snowflakes in 4 days", the cell's start and the header's
+        // "Next: ..., in 4 days" a third time; it now says what neither shows, the season's last day
+        const Date end = DateOf(mk.to);
+        const std::string until = L(" until ", " bis ") + n.date(end.m, end.d);
         krows.push_back({mk.pic.empty() ? "" : KeyPic(mk.pic),
-                         mk.dated ? mk.legend + " " + when : mk.legend}); // the cell already gives the day
+                         mk.to > 0 ? mk.legend + until : mk.dated ? mk.legend + " " + when : mk.legend});
         tips.push_back(mk.tip);
         after.push_back(mk.after);
     }
