@@ -26,6 +26,7 @@
 #include "acnh_lang_grammar.h"
 #include "acnh_map.h"
 #include "acnh_msbt.h"
+#include "acnh_nm_short.h"
 #include "acnh_romfs.h"
 
 namespace acnh {
@@ -273,6 +274,43 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                                            static_cast<uint16_t>(item), 1, s.case_table.get());
                 if (title.empty())
                     title = Msg("System/NookMilage/NookMilagePlus_Title", lab);
+                // FIX-home 2 (titles in full, never shrunk): the title's room up to the miles (26 px = 0.4 x the
+                // scale-10 width; the ticket and gaps 38, the label's 244 cap)
+                const double room1 = std::min(244.0, 316.0 - widths.Measure(Num(reward)) * 0.4 - 38.0);
+                // nmshort (owner, Dec 7 10:40 PM: "shortened to 1 line not ever two"): widths with the runtime's 6 %
+                // on top; a title wider than one line at 26 px takes its short title (acnh_nm_short.h, in the game's
+                // own words); a title with an item name ("Catch an Olive Flounder") first drops the article / gender
+                // words, the closing "." / "!" and the CJK "campaign" word, then (bare name) the verb
+                const auto w26 = [&](const std::string& t) { return widths.Measure(t) * 0.4 * 1.06; };
+                const auto w20 = [&](const std::string& t) { return widths.Measure(t) * 0.3 * 1.06; };
+                if (w26(title) > room1) {
+                    const std::string full = title;
+                    if (item != 0xFFFE && item != 0xFFFF) {
+                        const auto m = cat->Message(l, "System/NookMilage/NookMilagePlus_Title");
+                        const std::u16string* raw = m ? m->Raw(lab) : nullptr;
+                        if (raw) {
+                            const auto articles = cat->Message(l, "String/STR_Article");
+                            const ItemNameRaw name = FindItemNameRaw(*cat, l, static_cast<uint16_t>(item));
+                            const auto compose = [&](const std::u16string& msg) {
+                                return ComposeItemMessage(l, msg, name, 1, articles.get(), s.case_table.get());
+                            };
+                            const std::string bare = compose(NmShortItemMessage(*raw, false));
+                            const std::string only = compose(NmShortItemMessage(*raw, true));
+                            if (!bare.empty() && w26(bare) <= room1)
+                                title = bare;
+                            else if (w20(full) <= room1 + 12.0)
+                                title = full;
+                            else if (!bare.empty() && w20(bare) <= room1 + 12.0)
+                                title = bare;
+                            else if (!only.empty() && w26(only) <= room1)
+                                title = only;
+                            else if (!only.empty() && w20(only) <= room1 + 12.0)
+                                title = only;
+                        }
+                    } else if (const std::string_view sh = NmShortTitle(title); !sh.empty()) {
+                        title = std::string(sh);
+                    }
+                }
                 o_today.T(p + "title", title);
                 // two lines of 228 px at text_scale 4, else this title takes the smaller step
                 std::string line;
@@ -297,11 +335,10 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                 const std::string o_today_cnt = goal >= 100 ? std::to_string(int64_t(prog) * 100 / goal) + " %"
                                                             : std::to_string(prog) + " / " + std::to_string(goal);
                 o_today.T(p + "cnt", o_today_cnt);
-                // FIX-home 2 (titles in full, never shrunk): a title wider than its room up to the miles (26 px =
-                // 0.4 x the scale-10 width; the ticket and gaps 38, the label's 244 cap) runs on to a second line in
-                // place of the bar (bar + 4); words split greedily, line 1 up to the miles
-                const double room1 = std::min(244.0, 316.0 - widths.Measure(Num(reward)) * 0.4 - 38.0);
-                const bool two_lines = widths.Measure(title) * 0.4 > room1;
+                // a title still wider than one line at 26 px takes the 20 px line (home8, below); only a title too
+                // wide for that too (a few long bug / fish names) runs on to a second line in place of the bar
+                // (bar + 4); words split greedily, line 1 up to the miles
+                const bool two_lines = w26(title) > room1;
                 // ans1 (owner 16): line 2 sits in the bar's place, up to the count (190 px with the x2 tab, else 240).
                 // A title whose second line is wider than that at 26 px (scale 4, factor 0.4) drops ONE text step to
                 // 20 px (scale 3, factor 0.3) and still takes two lines: bar + 8 draws l1 / l2 at the small size
@@ -365,7 +402,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                 // 20 px (scale 3, factor 0.3, the runtime's 6 % on top) from x RX + 78 (12 px further left) up to 6 px
                 // before the miles' ticket (room1 + 12): bar 24 + k, the title itself (patch_v5home8.py). Only a title
                 // still wider than that keeps the two-line tiers below
-                const bool one_small = two_lines && widths.Measure(title) * 0.3 * 1.06 <= room1 + 12.0;
+                const bool one_small = two_lines && w20(title) <= room1 + 12.0;
                 if (two_lines && !one_small) {
                     std::string l1, rest;
                     split(0.4, false, l1, rest);
