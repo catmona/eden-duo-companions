@@ -116,7 +116,7 @@ inline Image NamePlate(Art& art, int w, int h, Rgba c, bool shadow) {
 
 // Paper (acnh_ui_paper.cpp)
 /// The game's paper grain (LBookDetail#TexPaper^r) over what is drawn; nothing when it is missing.
-void PaperGrain(Art& art, Image& out);
+void PaperGrain(Art& art, Image& out, bool recipe = false); // recipe: the DIY app's MenuRecipe paper
 /// The game's own button stripe, tone on tone, for every key with stripe=1 (the pictures under a tap).
 void ButtonStripe(Art& art, Image& out);
 /// The Critterpedia's dashed ring for a critter not caught yet, `s` px.

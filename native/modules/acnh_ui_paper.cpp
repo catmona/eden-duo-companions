@@ -24,13 +24,15 @@ struct Grain {
     double mean = 0;
 };
 
-const Grain* PaperTile(Art& art) {
+/// recipe: MenuRecipe P_Tex_00 (the DIY app's recipe paper), else the book page's paper (LBookDetail).
+const Grain* PaperTile(Art& art, bool recipe = false) {
     static std::mutex lock;
-    static Grain g;
+    static Grain grains[2];
     const std::lock_guard guard{lock};
+    Grain& g = grains[recipe ? 1 : 0];
     if (!g.tile.Empty())
         return &g;
-    const Image t = art.Tex("LBookDetail", "TexPaper^r");
+    const Image t = art.Tex(recipe ? "MenuRecipe" : "LBookDetail", "TexPaper^r");
     if (t.w < 64 || t.h < 64)
         return nullptr;
     std::array<int, 256> count{};
@@ -60,8 +62,8 @@ const Grain* PaperTile(Art& art) {
 
 /// Only for what is paper in the game (a book's page, a recipe, a pinned note), never on buttons, rows, boards or
 /// cloth, and never over another pattern (owner, Dec 3: case by case, the paper was overused).
-void PaperGrain(Art& art, Image& out) {
-    const Grain* g = PaperTile(art);
+void PaperGrain(Art& art, Image& out, bool recipe) {
+    const Grain* g = PaperTile(art, recipe);
     if (!g)
         return;
     // the lightest fifth of the paper stays as it is, the rest gets a little darker
@@ -394,6 +396,9 @@ Image Beak(Art& art, int s, Rgba c) {
 bool BuildPaper(Art& art, const ArtKey& key, std::string_view n, Image& out) {
     if (n == "card") {
         out = Card(art, key.Num("w", 612), key.Num("h", 310), key.Col("c", C("fefbea")), key.Num("r", 22));
+    } else if (n == "recipe") { // the DIY recipe card: a card on the game's recipe paper (owner, Dec 8, restore11)
+        out = Card(art, key.Num("w", 612), key.Num("h", 310), key.Col("c", C("fefbea")), key.Num("r", 22));
+        PaperGrain(art, out, true);
     } else if (n == "band") {
         out = Band(art, key.Num("w", 584), key.Num("h", 52), key.Col("c", C("f7ecce")));
     } else if (n == "dots") {
