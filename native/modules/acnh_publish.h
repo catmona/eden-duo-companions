@@ -710,6 +710,7 @@ private:
     /// the Map page's icon list (BuildMap)
     std::unordered_map<int, std::pair<float, float>> pin_anchor;
     std::vector<std::pair<float, float>> icon_spots; ///< map11: every drawn structure icon's centre, world units
+    std::vector<std::array<float, 4>> icon_box; ///< map12: every drawn structure icon: centre x, z, half w, half h (world)
     std::unordered_map<std::string, int> flag_uid; ///< "<table>/<key>" -> UniqueID
     live::ExtraReader extra; ///< data lane: Critterpedia mirror, NM+ x5, special visitors
     live::ExtraSnapshot xs;
