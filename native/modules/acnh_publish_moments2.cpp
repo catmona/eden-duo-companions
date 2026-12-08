@@ -453,14 +453,17 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const int n_tart = can(*tart);
         look(art(tart->item, 190), "", "", "Dish \xC2\xB7 from your apple recipes", name_of(tart->item));
         // places11 (b08): "enough for" counts every material, and names the ones missing (it counted the apples only)
-        std::string short_of;
+        std::vector<std::string> lack;
         for (const auto& [m, n] : tart->materials)
             if (m != apple && in_pockets(m) < n)
-                short_of += (short_of.empty() ? "" : ", ") + lower(name_of(m));
+                lack.push_back(lower(name_of(m)));
+        std::string short_of; // "flour or sugar", "flour, sugar or butter"
+        for (size_t k = 0; k < lack.size(); ++k)
+            short_of += (k == 0 ? "" : k + 1 == lack.size() ? " or " : ", ") + lack[k];
         band(1, icon(apple, 40),
              "Takes " + Num(need) + " " + (need == 1 ? "apple" : "apples") + ": you have " + Num(apples) +
                  (n_tart > 0 || short_of.empty() || w26(short_of) > 300 ? ", enough for " + Num(n_tart)
-                                                                         : ", and no " + short_of));
+                                                                         : ", but no " + short_of));
         const int64_t sell = sell_of(tart->item);
         facts({{"Nook's buys one", bell34, sell > 0 ? Num(sell) : ""}});
         pill("p1", n_tart > 0 ? "If you cook all " + Num(n_tart) : "If you cook one", "");
@@ -546,7 +549,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                               Plural(kits / cost, "change", "changes")
                            : "You have " + Plural(kits, "kit", "kits") + " in your pockets");
         const int64_t sell = it_id ? sell_of(it_id) : kit ? sell_of(kit) : 0;
-        facts({{"Each colour takes", "", cost > 0 ? Num(cost) : ""}, {"Nook's buys", bell34, sell > 0 ? Num(sell) : ""}});
+        facts({{"Colours", "", colours > 0 ? Num(colours) : ""}, {"Nook's buys", bell34, sell > 0 ? Num(sell) : ""}});
         pill("p1", it_id ? "If you customize it" : "", "");
         // the colour made now and the colours made before are not read: "Colours not made yet" keeps its label with
         // the value absent (gap rule), the line says how many colours there are
@@ -556,8 +559,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                     cost > 0 && kits >= cost ? "after this change"
                     : cost > 0               ? Num(cost - kits) + " short of a change"
                                              : "at your workbench"},
-                   // the colours made before are not read: the tile gives the count the game has (ItemRemake)
-                   {"Colours", "", colours > 0 ? Num(colours) : "", colours > 0 ? "to pick from" : ""}});
+                   // the colours made before are not read: the tile gives what one change costs (ItemRemake), once
+                   {"Each change takes", kit ? icon(kit, 44) : "", cost > 0 ? Num(cost) : "",
+                    cost > 0 ? (cost == 1 ? "kit" : "kits") : ""}});
         else
             tiles({});
         // the game's colour names (String/Remake/STR_Remake_BodyColor, labels "<kind>_<id>_<index>"), in index order
@@ -572,7 +576,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         for (const auto& [n, name] : names)
             rs.push_back(Row{.n = name});
         pill("p2", it_id ? "Colours" : "",
-             rs.size() > 4 ? "4 of the game's " + Num(static_cast<int64_t>(rs.size())) : "");
+             rs.size() > 4 ? std::string{"the first 4"} : ""); // the count is in the facts
         list(2, rs, "Its colours are not read yet");
         break;
     }
@@ -661,7 +665,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         pill("p1", "Your money", "");
         tiles({{"In the bank", bell44, s.bank >= 0 ? Num(s.bank) : "",
                 s.bank < 0 || loan <= 0 ? "your savings"
-                : s.bank >= loan        ? "covers the loan"
+                : s.bank >= loan        ? Num(s.bank - loan) + " after paying it"
                                         : Num(loan - s.bank) + " short of the loan"},
                {"In your wallet", bell44, wallet, "on you"},
                {"Nook Miles", mile44, miles, "for the Nook Stop"}});

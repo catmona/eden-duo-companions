@@ -378,7 +378,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         const uint16_t globe = by_label("FtrHotelSnowglobe");
         const auto* gi = globe ? cat->FindItem(globe) : nullptr;
         const int64_t tickets_price = gi && gi->price > 0 ? gi->price / 100 : 0;
-        look(globe ? std::string{Key} + "icon/itemart/" + std::to_string(globe) + "?s=190&trim=1" : ui + "icon/hotel?s=190", ui + "icon/ticket?s=34",
+        // places11 (b03): the globe's item icon (its model picture, icon/itemart, is not in the romfs: the Leaf stood in)
+        look(globe ? std::string{Key} + "icon/item/" + std::to_string(globe) + "?s=190&trim=1" : ui + "icon/hotel?s=190", ui + "icon/ticket?s=34",
              "Souvenir", globe ? name_of(globe) : "");
         if (globe && xs.collect_ok) // PlayerOther.ItemCollectBit: the items the catalog lists
             band(xs.Collected(globe) ? 2 : 3, ui + "icon/ticket?s=36",
