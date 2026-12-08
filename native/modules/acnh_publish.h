@@ -205,6 +205,10 @@ public:
         /// tips in world units; set by the caller before SideBySide
         std::vector<std::pair<float, float>> fixed;
         float fixed_gap = 0;
+        /// map11 (judge b02, b11: pins over houses, shops, the museum): the structure icons' centres; a pin's head
+        /// (icon_up above its tip) stays icon_gap from each, all in world units
+        std::vector<std::pair<float, float>> icons;
+        float icon_gap = 0, icon_up = 0;
     };
     float pin_x = NAN, pin_z = NAN; ///< the player's pin as last published (PublishPin), NaN: none
 
@@ -679,6 +683,7 @@ private:
     /// r9 indoor: StructureInfoParam UniqueID -> its map icon centre in world units (x, z), from
     /// the Map page's icon list (BuildMap)
     std::unordered_map<int, std::pair<float, float>> pin_anchor;
+    std::vector<std::pair<float, float>> icon_spots; ///< map11: every drawn structure icon's centre, world units
     std::unordered_map<std::string, int> flag_uid; ///< "<table>/<key>" -> UniqueID
     live::ExtraReader extra; ///< data lane: Critterpedia mirror, NM+ x5, special visitors
     live::ExtraSnapshot xs;

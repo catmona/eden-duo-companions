@@ -182,6 +182,26 @@ void SideBySide(Publisher::NpcRow& r, std::vector<B>& b, float gap, uint64_t now
                 if (std::abs(d) < need)
                     at[i] = fx + (d >= 0 ? need : -need);
             }
+        // map11 (judge b02, b11): the head stands off the houses', shops' and museum's icons, and a pin pushed along
+        // the row stops on the land (acres x 160..1280) unless its own spot is out at sea
+        // (houses side by side block one stretch together: the pin goes to that stretch's nearer end)
+        for (size_t i = 0; i < p.size(); ++i) {
+            std::vector<std::pair<float, float>> no;
+            for (const auto& [ix, iz] : r.icons) {
+                const float dz = p[i]->z - r.icon_up - iz, g = r.icon_gap;
+                if (std::abs(dz) < g)
+                    no.emplace_back(ix - std::sqrt(g * g - dz * dz), ix + std::sqrt(g * g - dz * dz));
+            }
+            std::sort(no.begin(), no.end());
+            for (size_t j = 0; j < no.size(); ++j) {
+                float lo = no[j].first, hi = no[j].second;
+                while (j + 1 < no.size() && no[j + 1].first <= hi)
+                    hi = std::max(hi, no[++j].second);
+                if (at[i] > lo && at[i] < hi)
+                    at[i] = at[i] - lo < hi - at[i] ? lo : hi;
+            }
+            at[i] = std::clamp(at[i], std::min(p[i]->x, 200.f), std::max(p[i]->x, 1240.f));
+        }
     }
     const float k = now - r.ms > 500 ? 1.f : 1.f - std::exp(-static_cast<float>(now - r.ms) / 90.f);
     r.ms = now;
@@ -392,6 +412,9 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
         if (!std::isnan(pin_x))
             npc_row.fixed.emplace_back(pin_x, pin_z);
         npc_row.fixed_gap = static_cast<float>((big ? 70 : 56) / ppw);
+        npc_row.icons = icon_spots;
+        npc_row.icon_gap = static_cast<float>((big ? 62 : 48) / ppw);
+        npc_row.icon_up = static_cast<float>((big ? 48 : 34) / ppw);
     }
     SideBySide(npc_row, b, static_cast<float>((ppw >= 1.5 * kZoomPpu ? 118 : 84) / ppw), live::NowMs());
     std::string sig;
@@ -595,6 +618,11 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
         const auto all_icons = MapIcons(in, kMapView, services.romfs);
         // r9 indoor: where the pin goes while the player is inside a building (PublishPin)
         pin_anchor.clear();
+        icon_spots.clear(); // map11: the buildings' icons the badges keep off (PublishVillagers)
+        for (const auto& ic : all_icons)
+            if (!ic.key.empty() && ic.kind <= MapIconKind::PlayerHouse && ic.kind != MapIconKind::Hotel)
+                icon_spots.emplace_back(ic.x / kMapView.px_per_unit + kMapView.x0,
+                                        ic.y / kMapView.px_per_unit + kMapView.z0);
         for (const auto& ic : all_icons)
             if (ic.structure_id != 0 && !pin_anchor.contains(ic.structure_id))
                 pin_anchor[ic.structure_id] = {ic.x / kMapView.px_per_unit + kMapView.x0,
@@ -773,10 +801,21 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
             static constexpr const char* Labels[10] = {"cbr16", "ant00", "bea00", "brd00", "bul00",
                                                        "cat00", "chn00", "cow00", "crd00", "der00"};
             const std::vector<Entry> real = entries;
+            // map11 (judge b02: twelve heads piled in one village): a fake villager takes a real villager's house
+            // once; past the island's own count it has no house on the map (no face at anyone else's door)
+            std::vector<const Entry*> homes;
+            for (const Entry& r : real)
+                if (!r.label.empty() && r.house)
+                    homes.push_back(&r);
             entries.clear();
             for (int i = 0; i < fake_players + fake_villagers; ++i) {
                 Entry e = real[static_cast<size_t>(i) % real.size()];
                 const int v = i - fake_players;
+                if (v >= 0) {
+                    e.house = v < static_cast<int>(homes.size());
+                    if (e.house)
+                        e.wx = homes[static_cast<size_t>(v)]->wx, e.wz = homes[static_cast<size_t>(v)]->wz;
+                }
                 if (v < 0) {
                     e.name = Names[i];
                     e.label.clear();
