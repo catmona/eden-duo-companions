@@ -184,6 +184,17 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     const auto of = [&](int64_t n, int64_t m) { return Num(n) + " of " + Num(m); };
     const auto permille = [&](int64_t n, int64_t m) { return m > 0 ? static_cast<int>(n * 1000 / m) : 0; };
 
+    // shops13 (r4): the house stage as a whole title ("A house with a left room", not the fragment "With a left room")
+    const auto StageTitle = [](int lv) -> std::string {
+        const std::string st = house::Stage(lv);
+        if (st.rfind("With ", 0) == 0)
+            return "A house w" + st.substr(1);
+        if (st == "One room")
+            return "A one-room house";
+        if (st == "A bigger room")
+            return "A house with a bigger room";
+        return st;
+    };
     switch (want) {
     case 1: { // drop-off: the pockets item under the cursor (or the first that sells)
         title("Drop-off box", "Outside Nook's Cranny");
@@ -252,11 +263,12 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         if (wanted)
             rs.push_back({std::string{Key} + "map/icon/museum?s=60", "Give it to Blathers", "Donate it at the museum"}); // nightc7: the museum building, as the design
         if (counter > 0)
-            // the counter's price is in the facts (b13: "120 Bells more" was the fourth way of saying it): its hours
-            rs.push_back({ui + "icon/bellr?s=64", "Sell it at the counter", "Open 8 AM to 10 PM"});
+            // shops13 (r4): the row leads with what the counter adds over the box, its hours on the label line
+            rs.push_back({ui + "icon/bellr?s=64", "Sell it at the counter, open 8 AM to 10 PM",
+                          Num(counter - box) + " Bells more"});
         // home12 (newday/drop-off hole): what the box pays for all the pockets hold that sells, tools and Bells left out
         {
-            int64_t all = 0;
+            int64_t all = 0, all_counter = 0;
             int things = 0;
             static const uint32_t kKeep[] = {Crc32("Axe"),     Crc32("AxeStone"),  Crc32("Net"),
                                              Crc32("FishingRod"), Crc32("Shovel"), Crc32("Slingshot"),
@@ -268,13 +280,18 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 if (!pi || pi->price <= 0 || std::find(std::begin(kKeep), std::end(kKeep), pi->kind) != std::end(kKeep))
                     continue;
                 all += pi->price / 4 * StackCount(*cat, s.pockets[i]) * 8 / 10;
+                all_counter += pi->price / 4 * StackCount(*cat, s.pockets[i]);
                 ++things;
             }
-            if (things > 1 && all > box)
-                rs.push_back({ui + "icon/box?s=64", "The box pays tomorrow for all " + std::to_string(things) + " in your pockets",
+            // shops13 (r4): the whole pockets as the alternatives (it repeated "the box pays tomorrow" as a row), the box
+            // and the counter, so the card fills the page
+            if (things > 1 && all > box) {
+                rs.push_back({ui + "icon/box?s=64", "Or drop off all " + std::to_string(things) + " things you carry",
                               Num(all) + " Bells"});
+                rs.push_back({ui + "icon/bellr?s=64", "Or sell them all at the counter", Num(all_counter) + " Bells"});
+            }
         }
-        section('A', static_cast<int>(rs.size()), "Instead", "");
+        section('A', static_cast<int>(std::min<size_t>(rs.size(), 3)), "Instead", "");
         rows('A', 3, rs);
         break;
     }
@@ -290,16 +307,16 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         int64_t stored = 0;
         for (const live::Item& it : s.chest)
             stored += it.Empty() ? 0 : 1;
-        title("Your house", "Tom Nook's loans and your storage");
+        title("Your house", "Its loans and rooms"); // shops13 (r4): Tom Nook is named once, in the kicker
         // the game's home mark (IconCatHome, ui/icon/house): the map's house mark (map/icon/playerhouse) is not drawn
         // off the map page (places11: the judges saw it missing)
         look(ui + "icon/house?s=190", std::string{Key} + "icon/npc/rco?s=34",
              "Built by Tom Nook",
-             lv >= 1 ? house::Stage(lv) : "Rooms not read");
+             lv >= 1 ? StageTitle(lv) : "Rooms not read");
         // each value once (places11, b09: the storage twice, the loan three times): the band the loan left, the
         // facts what is paid, the savings and the rooms, the rows the storage and what the next room brings
         if (loan > 0)
-            band(3, bell34, Num(loan) + " Bells left on the loan" +
+            band(s.bank >= loan ? 2 : 3, bell34, Num(loan) + " Bells left on the loan" + // shops13: covered is good news
                                 (s.bank >= loan ? ": your savings cover it" : ", paid at the ATM"));
         else if (loan == 0 && !top && lv >= 1)
             band(2, bell34, std::string{"Loan paid off: "} + house::Next(lv) + " is next");
@@ -309,16 +326,16 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             band(0, "", "");
         facts({{"Loans paid", bell34, paid >= 0 ? Num(paid) : ""},
                {"In savings", bell34, s.bank >= 0 ? Num(s.bank) : ""},
-               {"Upgrades", ui + "icon/plyhs?s=34", lv >= 1 ? of(lv - 1, house::Top - 1) : ""}});
+               {"Upgrades", ui + "icon/house?s=34", lv >= 1 ? of(lv - 1, house::Top - 1) : ""}});
         std::vector<Row> rs;
         if (cap > 0)
             rs.push_back({ui + "icon/box?s=64", "Items stored", of(stored, cap), permille(stored, cap)});
         if (lv >= 1 && !top) {
-            rs.push_back({ui + "icon/plyhs?s=64",
+            // shops13 (r4): the game's home mark (the flat black plyhs read as a mask by day); the next room's storage
+            // as its gain, the stored count is said once (row 1)
+            rs.push_back({ui + "icon/house?s=64",
                           "Next: " + std::string{house::Next(lv)}, Num(house::Loan(lv)) + " Bells"});
-            // the storage the next room brings, against what is stored now
-            rs.push_back({ui + "icon/box?s=64", "Storage after it", of(stored, house::Storage(lv + 1)),
-                          permille(stored, house::Storage(lv + 1))});
+            rs.push_back({ui + "icon/box?s=64", "Then it holds", Num(house::Storage(lv + 1)) + " items"});
         } else if (top && cap > 0) {
             const int done = house::ExpansionsDone(cap);
             rs.push_back({ui + "icon/box?s=64", "Storage upgrades", of(done, 6), permille(done, 6)});

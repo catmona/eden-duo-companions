@@ -369,7 +369,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                        : take > 0      ? (take == h.home ? "If you take all " + Num(take) + " out"
                                                          : "If you take " + Num(take) + " out")
                        : h.home > 0    ? "Your stack is full"
-                                       : "Your pocket stack",
+                                       : "Your stack and your storage",
                  "");
             const int after = h.pockets + take;
             const int stacks = mx > 0 ? (after + mx - 1) / mx : 0;
@@ -466,13 +466,13 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         for (const auto& [m, n] : tart->materials)
             if (m != apple && in_pockets(m) < n)
                 lack.push_back(lower(name_of(m)));
-        std::string short_of; // "flour or sugar", "flour, sugar or butter"
+        std::string short_of; // "flour and sugar", "flour, sugar and butter"
         for (size_t k = 0; k < lack.size(); ++k)
-            short_of += (k == 0 ? "" : k + 1 == lack.size() ? " or " : ", ") + lack[k];
+            short_of += (k == 0 ? "" : k + 1 == lack.size() ? " and " : ", ") + lack[k];
+        // shops13 (r4): what is missing is said once, in the "Still to get" tile
         band(1, icon(apple, 40),
              "Takes " + Num(need) + " " + (need == 1 ? "apple" : "apples") + ": you have " + Num(apples) +
-                 (n_tart > 0 || short_of.empty() || w26(short_of) > 300 ? ", enough for " + Num(n_tart)
-                                                                         : ", but no " + short_of));
+                 (n_tart > 0 || lack.empty() ? ", enough for " + Num(n_tart) : ""));
         const int64_t sell = sell_of(tart->item);
         facts({{"Nook's buys one", bell34, sell > 0 ? Num(sell) : ""}});
         // shops13 (r4): with none to cook the section says what one still needs (it promised "If you cook one" of a
@@ -495,12 +495,12 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             tiles({{"Apples used", icon(apple, 44), Num(used),
                     apples >= used ? Num(apples - used) + " left over" : "of " + Num(apples) + " in your pockets"},
                    gain});
+        else if (!lack.empty())
+            tiles({{"Still to get", "", Num(static_cast<int64_t>(lack.size())),
+                    w26(short_of) <= 300 ? short_of : lack[0] + " and " + Num(static_cast<int64_t>(lack.size() - 1)) + " more"},
+                   gain});
         else
-            tiles({{"Apples it takes", icon(apple, 44), Num(need),
-                    apples >= need ? "you have " + Num(apples) : "you have " + Num(apples) + ", " + Num(need - apples) + " short"},
-                   lack.empty() ? gain
-                   : Tile{"Still to get", "", Num(static_cast<int64_t>(lack.size())),
-                          w26(short_of) <= 300 ? short_of : lack[0] + " and " + Num(static_cast<int64_t>(lack.size() - 1)) + " more"}});
+            tiles({{"Apples it takes", icon(apple, 44), Num(need), Num(need - apples) + " more than you have"}, gain});
         std::vector<Row> rs;
         for (const auto& r : recipes) {
             if (r.data_type != kCooking)
@@ -712,12 +712,12 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         pill("p1", "Your money", "");
         tiles({{"In the bank", bell44, s.bank >= 0 ? Num(s.bank) : "",
                 s.bank < 0 || loan <= 0 ? "your savings"
-                : s.bank >= loan        ? Num(s.bank - loan) + " after the loan" // shops13 (r4): one line, says what it leaves
+                : s.bank >= loan        ? Num(s.bank - loan) + " once paid" // shops13 (r4): one line, says what it leaves
                                         : Num(loan - s.bank) + " short"},
                {"In your wallet", bell44, wallet, "on you"},
                // shops13 (r4): the third tile is the next loan to set the money against (Nook Miles were off the desk's
                // subject); with no next room it stays the miles
-               lv >= 1 && !top && loan == 0 ? Tile{"The next loan", bell44, Num(house::Loan(lv)), "no interest"}
+               lv >= 1 && !top ? Tile{"The next loan", bell44, Num(house::Loan(lv)), "no interest"}
                                             : Tile{"Nook Miles", mile44, miles, "for the Nook Stop"}});
         int stored = 0;
         for (const live::Item& it : s.chest)
@@ -730,10 +730,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             // shops13 (r4): "It adds" under the pill "The next room" (it said "Next room" twice); the loan row gives way
             // to the spaces gained when the loan is a tile
             rs.push_back({ui + "icon/house?s=52", "It adds", "", house::Next(lv), "", ""});
-            if (loan != 0)
-                rs.push_back({ui + "icon/bellc?s=52", "Its loan, no interest", "", Num(house::Loan(lv)) + " Bells", "", ""});
             rs.push_back({ui + "icon/box?s=52", "Storage after it", "", Num(house::Storage(lv + 1)) + " items", "", ""});
-            if (loan == 0 && cap > 0 && house::Storage(lv + 1) > cap)
+            if (cap > 0 && house::Storage(lv + 1) > cap)
                 rs.push_back({ui + "icon/box?s=52", "Spaces it adds", "", "+" + Num(house::Storage(lv + 1) - cap), "", ""});
         } else if (top && cap > 0) {
             const int done = house::ExpansionsDone(cap);
