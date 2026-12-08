@@ -13,6 +13,7 @@
 #pragma once
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -200,7 +201,12 @@ public:
         std::vector<std::string> order;
         std::map<std::string, float, std::less<>> shift;
         uint64_t ms = 0;
+        /// where the badges must not stand (home10): the small faces at home and the player's pin, as tail
+        /// tips in world units; set by the caller before SideBySide
+        std::vector<std::pair<float, float>> fixed;
+        float fixed_gap = 0;
     };
+    float pin_x = NAN, pin_z = NAN; ///< the player's pin as last published (PublishPin), NaN: none
 
 private:
     NpcRow npc_row;
