@@ -90,8 +90,9 @@ void Page::Set(const PageInput& next, int64_t ms, bool still) {
     for (size_t i = 0; i < 4; ++i)
         to.percent[i] = f.percent[i];
     // the scale follows the week (b06 turnips 4: 0-600 left bars under 165 in the bottom quarter): the highest
-    // price or range end with a tenth of air, up to whole 150s so the three grid steps stay round numbers
-    to.top = std::clamp(static_cast<int>(std::ceil(most * 1.1 / 150.0)) * 150, 300, 750);
+    // price or range end with a tenth of air, up to whole 30s so the three grid steps stay round tens (pages13,
+    // r4 turnips: a 141 peak drew under a 300 top, its upper two thirds empty; now 180)
+    to.top = std::clamp(static_cast<int>(std::ceil(most * 1.1 / 30.0)) * 30, 120, 750);
     to.sell = static_cast<double>(price_now(in)) * in.Held();
     to.profit = in.buy > 0 ? static_cast<double>(price_now(in) - in.buy) * in.Held() : 0;
 }
@@ -279,6 +280,8 @@ void Page::V5(const Values& v) {
             const int bp = in.price[static_cast<size_t>(best)], gain = bp - in.buy;
             under = (de ? "Bester Preis bisher: " : "Best price so far: ") + Grouped(bp, de) + ", " +
                     (de ? DDe[best / 2] : DEn[best / 2]) + " " + (best % 2 == 0 ? (de ? "vorm." : "AM") : (de ? "nachm." : "PM"));
+            if (best == in.now) // pages13 (r4 turnips: 141 said three times): today's price is the best, said once in the fact card
+                under = de ? "Der Preis heute ist der beste der Woche" : "Today's price is the week's best so far";
             if (in.buy > 0 && gain != 0)
                 under += std::string{" ("} + (gain > 0 ? "+" : "") + Grouped(gain, de) +
                          (de ? " pro R\xc3\xbc" "be zu Daisy Mae)" : " a turnip on Daisy Mae's)");
@@ -353,7 +356,7 @@ void Page::V5(const Values& v) {
                 }
             }
             const bool sold = p.best > 0;
-            made = !sold ? "-" : (p.profit > 0 ? "+" : "") + Grouped(p.profit, de);
+            made = !sold ? "" : (p.profit > 0 ? "+" : "") + Grouped(p.profit, de); // pages13: no stray "-" (A85)
             if (sold)
                 made_all += p.profit;
         }
@@ -374,7 +377,7 @@ void Page::V5(const Values& v) {
             else
                 line = own + (de ? ", jetzt " : ", sell now ") + Grouped(static_cast<int64_t>(now_p) * held, de);
             const int64_t gain = static_cast<int64_t>(now_p - in.buy) * held;
-            made = held > 0 && now_p > 0 && in.buy > 0 ? (gain > 0 ? "+" : "") + Grouped(gain, de) : "-";
+            made = held > 0 && now_p > 0 && in.buy > 0 ? (gain > 0 ? "+" : "") + Grouped(gain, de) : "";
         }
         I("turn.past.r" + n, past || (here && j == 0) ? 1 : 0);
         T("turn.past.w" + n, past ? in.past[j - off].week : here && j == 0 ? (de ? "Diese Woche" : "This week") : "");
@@ -382,15 +385,24 @@ void Page::V5(const Values& v) {
         T("turn.past.p" + n, made);
     }
     I("turn.past.none", rows == 0 && !here ? 1 : 0);
-    I("turn.past.up", rows > 0 && made_all >= 0 ? 1 : 0);
-    I("turn.past.dn", rows > 0 && made_all < 0 ? 1 : 0);
+    // pages13 (r4 turnips: "0 in 1 week" unclear): the Bells the past weeks made, said as Bells, only when a sale was seen
+    int sold_weeks = 0;
+    for (size_t j = 0; j < rows; ++j)
+        sold_weeks += in.past[j].best > 0 ? 1 : 0;
+    I("turn.past.up", sold_weeks > 0 && made_all >= 0 ? 1 : 0);
+    I("turn.past.dn", sold_weeks > 0 && made_all < 0 ? 1 : 0);
     const std::string weeks = std::to_string(rows) + (de ? (rows == 1 ? " Woche" : " Wochen") : rows == 1 ? " week" : " weeks");
-    T("turn.past.t", rows == 0 ? "" : (made_all > 0 ? "+" : "") + Grouped(made_all, de) + (de ? " in " : " in ") + weeks);
+    T("turn.past.t", sold_weeks == 0 ? "" : (made_all > 0 ? "+" : "") + Grouped(made_all, de) + (de ? " Sternis in " : " Bells in ") + weeks);
     T("turn.past.a", rows > 0 || here ? "" : de ? "Noch keine vergangenen Wochen" : "No past weeks yet");
     T("turn.past.b", rows > 0 ? "" : here ? (de ? "Wenn die Woche endet, bleibt sie hier stehen." : "When the week ends, it stays here.")
                                          : de ? "Ab dieser Woche merkt sich die App, was du kaufst und verkaufst."
                                               : "From this week on, what you buy and sell is kept here.");
-    T("turn.past.h", de ? "Vergangene Wochen" : "Past weeks");
+    // pages13 (r4 turnips: a "This week" row under "Past weeks"; the row is the owner's pick, LOST-REPORT ASK row 3)
+    // and its pill fits the words (r4: about 420 px for "Past weeks"): turn.past.nar picks the 264 px pill
+    T("turn.past.h", here ? (rows > 0 ? (de ? "Woche für Woche" : "Week by week") : (de ? "Diese Woche" : "This week"))
+                          : (de ? "Vergangene Wochen" : "Past weeks"));
+    I("turn.past.nar", !de || (here && rows == 0) ? 1 : 0);
+    I("turn.past.wide", !de || (here && rows == 0) ? 0 : 1);
     T("turn.v5.h", de ? "Diese Woche" : "This week");
     T("turn.v5.daisy", in.buy > 0 ? (de ? "Daisy Maes Preis: " : "Daisy Mae's price: ") + Grouped(in.buy, de) : "");
     T("turn.f.sh", de ? "Sie verderben" : "They spoil");

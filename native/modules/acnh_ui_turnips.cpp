@@ -129,7 +129,11 @@ bool Game(Art& art, const ArtKey& key, const std::string& n, Image& out) {
         return true;
     }
     if (n == "dash") { // the recipes' long dashes, one every 20 px
-        const Image t = Mask(art, "KitchenInfo", "WorkBenchDotLineBold^s", key.Col("c", C(203, 185, 140)));
+        // pages13 (r4 turnips night: Daisy Mae's line was dark brown on purple, barely seen): on the night grounds
+        // the dashes are her light gold, drawn as is (over 3:1 on the dark and AMOLED cards)
+        const bool dark = theme::Mode() != 0;
+        const theme::Scope raw{dark ? 0 : theme::Mode()};
+        const Image t = Mask(art, "KitchenInfo", "WorkBenchDotLineBold^s", dark ? C(240, 198, 110) : key.Col("c", C(203, 185, 140)));
         if (t.Empty())
             return false;
         const Image ink = draw::CropAlpha(t, 140); // five dashes

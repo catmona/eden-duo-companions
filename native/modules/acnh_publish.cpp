@@ -280,10 +280,10 @@ const OwnWord Own[] = {
     {"chk.hold", "Hold a to-do to remove it", "Aufgabe gedrückt halten zum Löschen"},
     {"chk.full", "Up to 3 to-dos. Hold to remove.", "Höchstens 3. Halten zum Löschen."},
     {"chk.td.1", "Breed flowers", "Blumen züchten"},
-    {"chk.td.2", "Shake the trees", "Bäume schütteln"},
+    {"chk.td.2", "Decorate", "Einrichten"}, // pages13: Trees and Water flowers are automatic rows
     {"chk.td.3", "Buy a rug", "Teppich kaufen"},
     {"chk.td.4", "Shooting stars", "Sterne beobachten"},
-    {"chk.td.5", "Water flowers", "Blumen gießen"},
+    {"chk.td.5", "Rare fish", "Seltene Fische"},
     {"chk.td.6", "Plant and dig", "Pflanzen & graben"},
     {"chk.td.7", "Plant a tree", "Baum pflanzen"},
     {"chk.td.8", "Gold roses", "Goldrosen"},
