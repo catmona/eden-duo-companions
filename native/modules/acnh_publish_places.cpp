@@ -148,7 +148,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
              {Menu("StarPiece"), "Rare island", "rare bugs and fish"},
              {Menu("OreStone"), "Other islands", "fruit or flowers"}};
         tb = "On every island";
-        b = {{Menu("HaniwaPiece"), "Gyroid fragment", "buried, bring a shovel"},
+        b = {{Menu("HaniwaPiece"), "Gyroid fragment", "dig them up"},
              {Menu("MoneyBag010"), "Money tree", "on some islands"}};
         place_bar_lab = "Kapp'n: at the dock";
         place_bar_ic = Face("kpp");
@@ -175,7 +175,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         };
         static constexpr Stall kStall[] = {{6, "Tortimer", "home storage"},     {2, "Kicks", "shoes and bags"},
                                            {3, "Saharah", "rugs and wallpaper"}, {4, "Cyrus", "remakes, with Reese"},
-                                           {7, "Redd", "art and furniture"},     {5, "Leif", "plants and shrubs"}};
+                                           {7, "Redd", "art, 4,980 Bells"}, {5, "Leif", "plants and shrubs"}};
         struct Sorted {
             Row r;
             int order;
@@ -210,12 +210,20 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         else
             place_bar_lab = "Harv's island";
         place_bar_ic = std::string{Key} + "ui/icon/island?s=48"; // Harv's face is not in the game's face table (device)
-        // Redd's stock at Harv's is not read: the card gives his fixed art price (v5 visitors)
-        tb = "Redd's art";
+        // map13b (FIX13-LEFT harv): Katrina and Harriet sit on the plaza too. Their hours are in no game table this
+        // module reads (acnh_shops.h), so their rows give no time (absent, never typed); Katrina's row says whether
+        // she has moved in (Land.EventFlag). Redd's art price is on his own row above (one Redd, not three).
+        tb = "Also on the plaza";
         {
-            const std::string fox = NpcLabel("Redd");
-            b = {{fox.empty() ? std::string{} : Face(fox, 44), "Art for sale", "4,980 Bells a work", "", "", 0,
-                  0, 1}};
+            const std::string kat = NpcLabel("Katrina"), har = NpcLabel("Harriet");
+            const int in = xs.place[live::ExtraSnapshot::Katrina];
+            Row k{kat.empty() ? std::string{} : Face(kat, 44), Msg("String/Npc/STR_SNpcName", kat, "Katrina"),
+                  in == 0 ? "not on the plaza yet" : "fortunes"};
+            k.face = 1, k.dim = in == 0 ? 1 : 0;
+            Row h{har.empty() ? std::string{} : Face(har, 44), Msg("String/Npc/STR_SNpcName", har, "Harriet"),
+                  "hairstyles"};
+            h.face = 1;
+            b = {std::move(k), std::move(h)};
         }
         break;
     }

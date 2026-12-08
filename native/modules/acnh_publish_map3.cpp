@@ -188,14 +188,14 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
                 return k;
         return -1;
     };
-    // the header: the wing
-    int wk = 1;
-    if (ok && !mus_give.empty())
-        wk = std::max(wing_of(mus_give[0]), 0);
-    const int all = ok ? static_cast<int>(wings[wk].items.size()) : 0;
-    o.T("mm.wing", ok ? KindWord(wk, de) + std::string{wk < 4 && wk != 1 && !de ? "s" : ""} : "");
-    o.T("mm.wing.n", ok ? std::to_string(wings[wk].got) + " / " + std::to_string(all) : "");
-    o.I("mm.wing.pct", ok && all ? wings[wk].got * 1000 / all : 0);
+    // the header: map13b (judge map-museum: "Fish 43 / 80" stood over a list of bugs and sea creatures too): the
+    // critter wings together (bugs, fish, sea creatures), as the lists under it; the fossils have their own card
+    int got = 0, all = 0;
+    for (int k = 0; ok && k < 3; ++k)
+        got += wings[k].got, all += static_cast<int>(wings[k].items.size());
+    o.T("mm.wing", ok ? (de ? "Tiere" : "Critters") : "");
+    o.T("mm.wing.n", ok ? std::to_string(got) + " / " + std::to_string(all) : "");
+    o.I("mm.wing.pct", ok && all ? got * 1000 / all : 0);
     // pockets to donate
     const int slots = std::min<int>(s.pocket_slots, 40);
     const int give = ok ? std::min<int>(static_cast<int>(mus_give.size()), 4) : 0;
@@ -275,6 +275,13 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         o.T("mm.bar", t);
         o.I("mm.bar.ok", t.empty() ? 0 : 1);
     }
+    // map13b (judge map-museum: Stringfish, Barreleye and Pearl in two lists): a critter on the "Rare, not caught"
+    // card is not listed again under "Out now"
+    const size_t rr = xs.collect_ok ? std::min<size_t>(rare.size(), 3) : 0;
+    std::erase_if(now, [&](const Row& r) {
+        return std::any_of(rare.begin(), rare.begin() + static_cast<std::ptrdiff_t>(rr),
+                           [&](const Row& q) { return q.item == r.item; });
+    });
     const size_t rows = std::min<size_t>(now.size(), 5);
     for (size_t i = 0; i < 5; ++i) {
         const std::string p = "mm.out." + std::to_string(i) + ".";
@@ -356,7 +363,6 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
                                                (de ? " weitere" : " more")
                                          : "");
     // never caught, still out this game day, dearest first
-    const size_t rr = std::min<size_t>(rare.size(), 3);
     for (size_t i = 0; i < 3; ++i) {
         const std::string p = "mm.rare." + std::to_string(i) + ".";
         if (i >= rr) {
@@ -369,7 +375,8 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         const std::string when = WhenText(r.hrs, s.h, de, &on);
         o.T(p + "icon", pic(r, 96, 58));
         o.T(p + "name", name(r.item));
-        o.T(p + "sub", std::string{KindWord(r.k, de)} + ", " + (on ? (de ? "jetzt, " : "now, ") : "") + when);
+        // map13b (judge: the hours wrapped, "AM" under the divider): the kind and the hours, no "now, " before them
+        o.T(p + "sub", std::string{KindWord(r.k, de)} + ", " + when);
     }
     o.I("mm.rare.n", clk && xs.collect_ok ? static_cast<int64_t>(rr) : -1);
 }
@@ -502,7 +509,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         // the card's header picture is the tool for the kind (the game's menu icons), not the first row's again
         // visits13b (judge: net, rod and clam drawn at three sizes): trim=1 drops each texture's own margin first
         static const char* const Tool[] = {"Net", "Fishingrod", "ShellFishAsari"};
-        o.T(p + "icon", ok ? std::string{Key} + "icon/menu/" + Tool[k] + "?s=58&trim=1" : std::string{});
+        o.T(p + "icon", ok ? std::string{Key} + "icon/menu/" + Tool[k] + "?s=58&trim=1" : std::string{});  // map13b: patch_v5map13b draws the shell in the same 48 px box
     }
     o.T("mz.home.icon", std::string{Key} + "icon/npc/" + NpcLabel("Wilbur") + "?s=96");
     o.T("mz.home.name", Msg("String/Npc/STR_SNpcName", NpcLabel("Wilbur"), "Wilbur"));

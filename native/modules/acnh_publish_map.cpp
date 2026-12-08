@@ -402,7 +402,9 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
             continue;
         }
         const int k = SpecialKind(lab);
-        if (StillVisitor(lab)) {
+        // map13b (FIX13-LEFT kappn): Kapp'n stays at his dock and never shows, but while the player talks to him
+        // (place kind 2, Home's "Boat tour" cards) his small badge marks the dock where he stands
+        if (StillVisitor(lab) || (place_kind == 2 && lab.substr(0, 3) == "kpp")) {
             b.push_back({std::string{lab}, n.x, n.z, 3, -1, true});
             out_now.emplace(lab);
             continue;
@@ -1372,8 +1374,13 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
             nm = name(r.item);
             if (r.from >= 0)
                 sub = (de ? "ab " : "from ") + hour(r.from);
-            else if (kind == 2)
-                sub = info.speed >= 0 && info.speed <= 5 ? (de ? SpDe : SpEn)[info.speed] : "";
+            else if (kind == 2) {
+                // map13b (judge: the size word stood alone 5 px from the tile's edge): "large shadow, slow"
+                if (info.shadow >= 0 && info.shadow < 8)
+                    sub = de ? std::string{"Schatten "} + ShDe[info.shadow] : std::string{ShEn[info.shadow]} + " shadow";
+                if (info.speed >= 0 && info.speed <= 5)
+                    sub += (sub.empty() ? "" : ", ") + std::string{(de ? SpDe : SpEn)[info.speed]};
+            }
             else {
                 sub = info.place[de ? 1 : 0];
                 if (!sub.empty() && sub[0] >= 'A' && sub[0] <= 'Z')
@@ -1382,8 +1389,6 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
                     sub += de ? ", bei Regen" : ", in the rain";
             }
             price = r.price ? Num(r.price) : "";
-            if (kind == 2 && info.shadow >= 0 && info.shadow < 8)
-                size = (de ? ShDe : ShEn)[info.shadow];
         }
         ToolRow t{icon, nm, sub, price, size, !price.empty()};
         ToolFit(widths, t, kind == 2 ? 232 : 302);
@@ -1478,7 +1483,7 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
             rows.push_back({"icon/menu/Fossil", de ? "Fossilien" : "Fossils",
                             n ? (de ? "noch in der Erde, für Eugen" : "still in the ground, for Blathers")
                               : (de ? "alle 4 ausgegraben" : "all 4 dug up today"),
-                            num(n)});
+                            n ? num(n) : ""}); // map13b: a done row says so in words, no "0" (judge: zero twice)
             count = n;
         }
         if (w.ok_spot && w.spot == 0) {
@@ -1491,7 +1496,7 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
             const int g = chk_field.gyroids;
             rows.push_back({"icon/menu/HaniwaPiece", de ? "Gyroid-Fragmente" : "Gyroid fragments",
                             g ? (de ? "heute vergraben" : "buried today")
-                              : (de ? "kommen am Tag nach Regen" : "they come up the day after rain"),
+                              : (de ? "am Tag nach Regen" : "the day after rain"),
                             g ? num(g) : ""});
             count = std::max(count, 0) + g;
         }
@@ -1503,11 +1508,11 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
             rows.push_back({"icon/menu/OreStone", de ? "Steine" : "Rocks",
                             n ? (de ? num(hit) + " von 5 heute geschlagen" : num(hit) + " of 5 hit today")
                               : (de ? "alle 5 geschlagen" : "all 5 hit today"),
-                            num(n)});
+                            n ? num(n) : ""});
             rows.push_back({"icon/menu/MoneyBag010", de ? "Geldstein" : "Money rock",
                             w.money ? (de ? "heute geschlagen" : "hit today")
                                     : (de ? "einer gibt Sternis statt Material" : "one rock a day gives Bells"),
-                            w.money ? "0" : "1"}); // a count like the rocks row's (judge b11: the row had none)
+                            w.money ? "" : "1"}); // a count like the rocks row's (judge b11); done: words, no "0"
             count = n + (w.money ? 0 : 1);
         }
         break;
@@ -1517,13 +1522,17 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
             const int n = left(5, w.nests);
             // the wasp's own item icon (FtrInsectHachi, item 643): the romfs has no menu icon "InsHachi" (labB)
             rows.push_back({"icon/item/643", de ? "Wespennester" : "Wasp nests",
-                            de ? "erst das Netz in die Hand" : "have the net out first", num(n)});
+                            n ? (de ? "erst das Netz in die Hand" : "have the net out first")
+                              : (de ? "alle 5 heute gefunden" : "all 5 found today"),
+                            n ? num(n) : ""});
             count = n;
         }
         if (w.ok_trees) {
             const int n = left(2, w.trees);
             rows.push_back({"icon/menu/Leaf", de ? "Möbelbäume" : "Furniture trees",
-                            de ? "je ein Möbelstück" : "a piece of furniture each", num(n)});
+                            n ? (de ? "Möbel fallen heraus" : "drop furniture")
+                              : (de ? "beide heute geschüttelt" : "both shaken today"),
+                            n ? num(n) : ""});
             count = std::max(count, 0) + n;
         }
         break;
@@ -1554,10 +1563,56 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
     }
     // nothing read: ok 0 and no rows; the screen stays shut and Home's column shows (patch_v5mapmom)
     const int n = std::min<int>(static_cast<int>(rows.size()), 4);
+    // map13b (judge: "Also today" said "Rocks / Rocks", "Trees left / Wasp nests"): the line under this round's
+    // title on the other daily screens says what is left in it, from the same rows: "3 rocks, the money rock"
+    std::string sum;
+    {
+        std::vector<std::string> parts;
+        const auto part = [&](int k, const char* en1, const char* en, const char* de1, const char* dek) {
+            if (k > 0)
+                parts.push_back(k == 1 ? std::string{de ? de1 : en1} : num(k) + " " + (de ? dek : en));
+        };
+        switch (screen) {
+        case 0:
+            part(w.ok_fossils ? left(4, w.fossils) : 0, "a fossil", "fossils", "ein Fossil", "Fossilien");
+            part(w.ok_spot && w.spot == 0 ? 1 : 0, "the glowing spot", "", "die leuchtende Stelle", "");
+            part(xs.field_ok ? chk_field.gyroids : 0, "a gyroid fragment", "gyroid fragments", "ein Gyroid-Fragment",
+                 "Gyroid-Fragmente");
+            break;
+        case 1: {
+            const int hit = std::max(w.rocks - (w.money ? 1 : 0), 0);
+            part(w.ok_rocks ? left(5, hit) : 0, "a rock", "rocks", "ein Stein", "Steine");
+            part(w.ok_rocks && !w.money ? 1 : 0, "the money rock", "", "der Geldstein", "");
+            break;
+        }
+        case 2:
+            part(w.ok_nests ? left(5, w.nests) : 0, "a nest", "nests", "ein Nest", "Nester");
+            part(w.ok_trees ? left(2, w.trees) : 0, "a furniture tree", "furniture trees", "ein Möbelbaum",
+                 "Möbelbäume");
+            break;
+        default:
+            if (!rows.empty())
+                sum = rows[0].sub; // "none watered yet", "every flower is watered", "it waters every flower"
+            break;
+        }
+        // map13b: one caption line of 244 px (about 10% kept for the runtime font): the parts that fit, then "and more"
+        for (size_t m = parts.size(); m > 0; --m) {
+            sum.clear();
+            for (size_t k = 0; k < m; ++k)
+                sum += (k ? ", " : "") + parts[k];
+            if (m < parts.size())
+                sum += de ? " und mehr" : " and more";
+            if (DrawnW(widths, sum, 20) <= 220)
+                break;
+        }
+        if (sum.empty() && n > 0)
+            sum = de ? "heute alles erledigt" : "all done today";
+    }
+    o.T(P + "sum", sum);
     o.I(P + "ok", n > 0 ? 1 : 0);
     o.I(P + "n0", n);
     o.I(P + "n1", 0);
-    o.T(P + "c0", count >= 0 ? std::to_string(count) : "");
+    o.T(P + "c0", count > 0 ? std::to_string(count) : ""); // map13b: nothing left, no "0" over the rows
     o.T(P + "c1", "");
     std::vector<ToolRow> tr;
     for (int i = 0; i < n; ++i) {
