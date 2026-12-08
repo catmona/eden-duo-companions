@@ -355,6 +355,8 @@ private:
     // checklist: ui.nav counts ui_open calls (from 1), so a checklist opened under one count closes
     // when any tab is tapped; chk_day mirrors chk.day for chk.stamp (day * 1e8 + ms clock)
     int64_t ui_nav = 1;
+    int64_t ui_back = 0; ///< motion12e: the ui_nav of a return to Home that left a Pages page (ui.back): the
+                         ///< chooser reopens under its shrink, so the page lands on a tile you can see
     uint64_t clock_press_ms = 0; ///< v5 Home: the Clock's press dip runs, then the Calendar opens (0 = none)
     int64_t chk_day = 0;
     // checklist slice 4: when an auto item (Nook Miles+ task, turnip slot) turned done, in the
