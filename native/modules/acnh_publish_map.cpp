@@ -402,7 +402,9 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
             continue;
         }
         const int k = SpecialKind(lab);
-        if (StillVisitor(lab)) {
+        // map13b (FIX13-LEFT kappn): Kapp'n stays at his dock and never shows, but while the player talks to him
+        // (place kind 2, Home's "Boat tour" cards) his small badge marks the dock where he stands
+        if (StillVisitor(lab) || (place_kind == 2 && lab.substr(0, 3) == "kpp")) {
             b.push_back({std::string{lab}, n.x, n.z, 3, -1, true});
             out_now.emplace(lab);
             continue;
