@@ -306,6 +306,11 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                                 title = only;
                             else if (!only.empty() && w20(only) <= room1 + 12.0)
                                 title = only;
+                            // nmshort2: a bug / fish name too wide even alone at 20 px (79 of 2,240: "Queen Alexandra's
+                            // birdwing", "Escarabajo hércules de Darwin") takes its hand-written short name
+                            // (acnh_nm_short.h, keyed by the item name with its tags out), the name players use
+                            else if (const std::string_view sn = NmShortTitle(Msbt::ToUtf8(name.singular)); !sn.empty())
+                                title = std::string(sn);
                         }
                     } else if (const std::string_view sh = NmShortTitle(title); !sh.empty()) {
                         title = std::string(sh);
@@ -335,138 +340,16 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                 const std::string o_today_cnt = goal >= 100 ? std::to_string(int64_t(prog) * 100 / goal) + " %"
                                                             : std::to_string(prog) + " / " + std::to_string(goal);
                 o_today.T(p + "cnt", o_today_cnt);
-                // a title still wider than one line at 26 px takes the 20 px line (home8, below); only a title too
-                // wide for that too (a few long bug / fish names) runs on to a second line in place of the bar
-                // (bar + 4); words split greedily, line 1 up to the miles
-                const bool two_lines = w26(title) > room1;
-                // ans1 (owner 16): line 2 sits in the bar's place, up to the count (190 px with the x2 tab, else 240).
-                // A title whose second line is wider than that at 26 px (scale 4, factor 0.4) drops ONE text step to
-                // 20 px (scale 3, factor 0.3) and still takes two lines: bar + 8 draws l1 / l2 at the small size
-                const double room2 = (bonus || five) ? 190.0 : 240.0;
-                // pieces of the title (ans3r2): words split at spaces, every CJK character its own piece (no spaces in
-                // Japanese, Chinese, Korean titles), with hyphens = true also after a '-' ("Group-" / "Stretching");
-                // glue = no space before the piece, so it joins the line without one
-                struct Piece {
-                    std::string text;
-                    bool glue;
-                };
-                auto pieces = [&](bool hyphens) {
-                    std::vector<Piece> v;
-                    std::string cur;
-                    bool cur_glue = false;
-                    auto flush = [&] {
-                        if (!cur.empty())
-                            v.push_back({cur, cur_glue});
-                        cur.clear();
-                    };
-                    for (size_t i = 0; i < title.size();) {
-                        const unsigned char c = static_cast<unsigned char>(title[i]);
-                        const size_t n = std::min<size_t>(c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4, title.size() - i);
-                        const std::string ch = title.substr(i, n);
-                        const bool glued = i > 0 && title[i - 1] != ' ';
-                        const uint32_t cp = n == 3 ? ((c & 0x0Fu) << 12) | ((static_cast<unsigned char>(title[i + 1]) & 0x3Fu) << 6) |
-                                                         (static_cast<unsigned char>(title[i + 2]) & 0x3Fu)
-                                                   : n == 4 ? 0x10000u : 0u;
-                        if (ch == " ") {
-                            flush();
-                        } else if (n >= 3 && cp >= 0x2E80 && !(cp >= 0xE000 && cp <= 0xF8FF)) {
-                            flush();
-                            v.push_back({ch, glued});
-                        } else {
-                            if (cur.empty())
-                                cur_glue = glued;
-                            cur += ch;
-                            if (hyphens && ch == "-" && i + 1 < title.size() && title[i + 1] != ' ')
-                                flush();
-                        }
-                        i += n;
-                    }
-                    flush();
-                    return v;
-                };
-                auto split = [&](double f, bool hyphens, std::string& l1, std::string& rest, double slack = 0.0) {
-                    l1.clear();
-                    rest.clear();
-                    for (const Piece& pc : pieces(hyphens)) {
-                        const std::string& cur = rest.empty() ? l1 : rest;
-                        const std::string sep = (cur.empty() || pc.glue) ? "" : " ";
-                        const std::string next = l1 + sep + pc.text;
-                        if (rest.empty() && (l1.empty() || widths.Measure(next) * f <= room1 + slack))
-                            l1 = next;
-                        else
-                            rest += sep + pc.text;
-                    }
-                };
-                bool small_step = false, wide = false, cnt_hidden = false;
-                // home8 (owner, Dec 7 10:45 PM: "1 line not ever two"): a title too wide at 26 px first tries ONE line at
-                // 20 px (scale 3, factor 0.3, the runtime's 6 % on top) from x RX + 78 (12 px further left) up to 6 px
-                // before the miles' ticket (room1 + 12): bar 24 + k, the title itself (patch_v5home8.py). Only a title
-                // still wider than that keeps the two-line tiers below
-                const bool one_small = two_lines && w20(title) <= room1 + 12.0;
-                if (two_lines && !one_small) {
-                    std::string l1, rest;
-                    split(0.4, false, l1, rest);
-                    // a first word wider than line 1 (Russian "Индивидуализируй") also takes the step down
-                    if (widths.Measure(rest) * 0.4 > room2 || widths.Measure(l1) * 0.4 > room1 + 0.5) {
-                        small_step = true;
-                        split(0.3, false, l1, rest);
-                        if (widths.Measure(rest) * 0.3 > room2) {
-                            std::string h1, h2;
-                            split(0.3, true, h1, h2); // a hyphen break may balance the two lines
-                            if (widths.Measure(h2) * 0.3 < widths.Measure(rest) * 0.3) {
-                                l1 = h1;
-                                rest = h2;
-                            }
-                        }
-                    }
-                    // ans3 / ans3r2 (owner 17, Dec 7): a second line that is still too wide at the small step takes the
-                    // wide tier (bar 16 + k, patch_v5ans3r2.py): both lines start 12 px further left (x RX + 78, 4 px from
-                    // the disc) and line 1 may run 10 px past its room as before (+ the 12). Line 2 first runs on up to the
-                    // count (room: 316 + 12 less the count's width, at least 48, and 4 of air, less the x2 tab's 38 moved 12
-                    // right to hang near the card edge); if it is still too wide the count gives its room up (cnt_hidden,
-                    // bar + 4; the tab, when shown, still takes 30)
-                    if (small_step && widths.Measure(rest) * 0.3 > room2) {
-                        constexpr double kShift = 12.0;
-                        // ans3r3: on a wide row the x2 tab hangs kTabShift px right of its plain place (28: it overhangs
-                        // the card's edge by 10 px, like the game's corner tab), so it keeps only 14 px of line 2's room
-                        // (42 - kTabShift) and the count sits 50 - kTabShift left of the edge
-                        constexpr double kTabShift = 28.0;
-                        const bool tab = bonus || five;
-                        const double cw = widths.Measure(o_today_cnt) * 0.3;
-                        const double room2s = 316.0 + kShift - (cw > 48.0 ? cw : 48.0) - 4.0 - (tab ? 50.0 - kTabShift : 0.0);
-                        const double room2h = 316.0 + kShift - (tab ? 42.0 - kTabShift : 4.0);
-                        std::string w1, w2;
-                        bool fits = false, hid = false;
-                        for (const bool h : {false, true}) {
-                            for (const double extra : {kShift, kShift + 10.0}) {
-                                split(0.3, false, w1, w2, extra);
-                                if (widths.Measure(w2) * 0.3 <= (h ? room2h : room2s)) {
-                                    fits = true;
-                                    hid = h;
-                                    break;
-                                }
-                            }
-                            if (fits)
-                                break;
-                        }
-                        if (fits || widths.Measure(w2) < widths.Measure(rest)) {
-                            l1 = w1;
-                            rest = w2;
-                            wide = true;
-                            cnt_hidden = fits ? hid : true;
-                        }
-                    }
-                    o_today.T(p + "l1", l1);
-                    o_today.T(p + "l2", rest);
-                }
-                o_today.I(p + "bar", ((bonus || five) ? 2 : 0) + (prog >= goal ? 1 : 0) +
-                                         (one_small ? 24 : wide ? 16 + (cnt_hidden ? 4 : 0) : (two_lines ? 4 : 0) + (small_step ? 8 : 0)));
-                // ans3r2: the x2 tab sits 12 px nearer the card edge on a wide-tier row (x2w), the count drops out when
-                // line 2 takes its room (cnth), and the plain tab (x2n) hides then
-                o_today.I(p + "x2n", ((bonus || five) && !wide) ? 1 : 0);
-                o_today.I(p + "x2w", ((bonus || five) && wide) ? 1 : 0);
-                o_today.I(p + "cnth", cnt_hidden ? 1 : 0);
-                o_today.I(p + "cntx", (bonus || five) ? (wide ? 22 : 50) : 0); // the count sits this far left of the card edge (wide: tab hung 28 right, 50 - 28)
+                // home8 / nmshort2 (owner, Dec 7 10:45 PM: "1 line not ever two"): a title still wider than one line at
+                // 26 px takes ONE line at 20 px (scale 3, factor 0.3, the runtime's 6 % on top) from x RX + 78 (12 px
+                // further left) up to 6 px before the miles' ticket (room1 + 12): bar 24 + k (patch_v5home8.py). Every
+                // title of every language fits one of the two (nmshort.py); the two-line tiers (bar 4..23, l1 / l2)
+                // are gone
+                const bool one_small = w26(title) > room1;
+                o_today.I(p + "bar", ((bonus || five) ? 2 : 0) + (prog >= goal ? 1 : 0) + (one_small ? 24 : 0));
+                o_today.I(p + "x2n", (bonus || five) ? 1 : 0);
+                o_today.I(p + "cnth", 0); // the count label's hide bind: never hidden now
+                o_today.I(p + "cntx", (bonus || five) ? 50 : 0); // the count sits this far left of the card edge
                 // checklist judge fix 3: the count pill sizes from its text (text_scale 4 = 0.4 x
                 // the scale-10 width) with 16 px each side, never under the T9d 110 nor past the
                 // 220 card's 10 px rims ("5000/5000")
