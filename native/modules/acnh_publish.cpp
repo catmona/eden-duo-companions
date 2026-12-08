@@ -1317,6 +1317,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     status.T("scene.player.state", s.player_ok ? s.player.name : "");
     status.T("scene.camera.state", s.camera_ok ? s.camera.name : "");
     status.I("ui.phone.pg", phone_pg);
+    // motion12c (G14): 0 for QuickMs after another DIY filter, the card's content group fades out and back in
+    status.I("diy.flt.on", diy_flt_ms && live::NowMs() - diy_flt_ms < motion::QuickMs ? 0 : 1);
     // the map pin (world units: the map widget's player marker, x = X, y = Z; indoors the
     // building's icon: acnh_publish_map.cpp)
     // 1: the map is zoomed in far enough for the large pins. The host has "@view_zoom:" only once the
@@ -1849,6 +1851,8 @@ bool Publisher::Action(const char* action, int64_t a) {
         return true;
     }
     if (n == "diy_filter") {
+        if (std::clamp(v, 0, 3) != diy_filter)
+            diy_flt_ms = live::NowMs(); // motion12c: the recipe card's content dips and fades back (diy.flt.on)
         diy_filter = std::clamp(v, 0, 3);
         diy_sel = 0;
         ++diy_list;

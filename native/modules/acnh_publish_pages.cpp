@@ -473,6 +473,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     key = Mix(key, s.order_ok);
     key = Mix(key, s.case_table != nullptr);
     key = Mix(key, static_cast<uint64_t>(s.h));
+    key = Mix(key, static_cast<uint64_t>(CritCaughtPhase() + 1)); // motion12c: the caught row's phases
     if (o_crit.key == key)
         return;
     o_crit.Clear();
