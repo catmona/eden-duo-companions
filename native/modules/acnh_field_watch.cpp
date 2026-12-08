@@ -78,10 +78,15 @@ const DayCounts& Watch::Update(int64_t game_day, int64_t made_day, uint32_t isla
         last = {};
         return out;
     }
-    if (t != last) {
+    // map14 (rocks "Also today"): the first good read of a day is taken at once; after that a change counts
+    // only when two reads in a row say the same. Waiting for the second read left a page opened in the first
+    // two seconds of a sample without its daily rows (the device samples the field every 2 s).
+    const bool first = !out.ok_rocks;
+    if (t != last && !first) {
         last = t;
         return out;
     }
+    last = t;
     Raise(most_fossils, t.fossils, MostFossils);
     Raise(most_nests, t.nests, NestsADay);
     Raise(most_trees, t.furniture, FurnitureADay);

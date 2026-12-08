@@ -34,8 +34,9 @@ Tiles Scan(const uint8_t* items, size_t bytes);
 class Watch {
 public:
     /// `game_day`: days since 1970 by the game's clock, changing at 5 AM. `made_day`: the game day the
-    /// island's tiles were made for (main.dat 0x1E3700). `island`: its id. A count changes only after
-    /// two reads in a row that say the same, and never goes back on the same day.
+    /// island's tiles were made for (main.dat 0x1E3700). `island`: its id. The day's first good read
+    /// counts at once; later a count changes only after two reads in a row that say the same, and never
+    /// goes back on the same day.
     const DayCounts& Update(int64_t game_day, int64_t made_day, uint32_t island, bool read_ok,
                             const Tiles& t);
     const DayCounts& Counts() const {
