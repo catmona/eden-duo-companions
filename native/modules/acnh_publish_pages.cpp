@@ -1247,42 +1247,46 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
         o_bag.T("pk.v.held", Num(held));
         o_bag.T("pk.v.stor", chest ? Num(stor) : "-");
     }
-    o_bag.T("pk.v.l.sell", de ? "Nook kauft für" : "Nook's buys");
+    o_bag.T("pk.v.l.sell", de ? "Verkaufspreis" : "Sells for");   // the game's own sell words, not "Nook's buys" (b04)
     o_bag.T("pk.v.l.held", de ? "In den Taschen" : "In pockets");
     o_bag.T("pk.v.l.stor", de ? "Im Lager" : "In storage");
-    o_bag.T("pk.st.title", de ? "Im Lager" : "In storage");
-    // storage: what is in it, its six biggest piles by count
-    o_bag.I("pk.st.on", chest ? 1 : 0);
-    std::unordered_map<uint16_t, int> pile;
+    // the bag's state (wave 10, b04: the six-pile storage strip was arbitrary): three facts, each a tile -
+    // the free spaces (or "Pockets full"), the cheapest thing to drop when full, the storage spaces in use
+    const int free_ = std::max(0, s.pocket_slots - used);
+    o_bag.T("pk.b.l.free", de ? "Freie Plätze" : "Free spaces");
+    o_bag.T("pk.b.free", s.pocket_slots <= 0 ? "-"
+                         : free_ == 0       ? (de ? "Taschen voll" : "Pockets full")
+                                            : std::to_string(free_) + (de ? " von " : " of ") + std::to_string(s.pocket_slots));
+    o_bag.I("pk.b.full", s.pocket_slots > 0 && free_ == 0 ? 1 : 0);
+    int64_t low = -1;
+    uint16_t low_id = 0xFFFE;
+    int low_n = 0;
+    for (int i = 0; i < s.pocket_slots && i < 40; ++i) {
+        const live::Item& it = s.pockets[i];
+        if (it.Empty() || StackCount(cat, it) <= 0)
+            continue;
+        const auto* ci = cat.FindItem(it.id);
+        const int64_t v = ci && ci->price > 0 ? (it.id == s.fruit ? ci->price / 20 : ci->price / 4) : 0;
+        if (v > 0 && (low < 0 || v < low)) {
+            low = v;
+            low_id = it.id;
+            low_n = StackCount(cat, it);
+        }
+    }
+    o_bag.T("pk.b.l.drop", de ? "Am billigsten" : "Cheapest to drop");
+    o_bag.I("pk.b.drop.on", low > 0 ? 1 : 0);
+    o_bag.T("pk.b.drop", low > 0 ? ItemTitle(s, low_id, 0, low_n > 1) : (de ? "Nichts zu verkaufen" : "Nothing to sell"));
+    o_bag.T("pk.b.drop.v", low > 0 ? Num(low) + (de ? " Sternis" : " Bells") : "");
+    o_bag.T("pk.b.drop.pic", low > 0 ? std::string{Key} + "icon/item/" + std::to_string(low_id) + "?s=72&trim=1" : "");
+    o_bag.T("pk.b.l.stor", de ? "Lager" : "Storage");
     int slots = 0;
     for (const auto& c : s.chest)
-        if (!c.Empty()) {
-            ++slots;
-            pile[c.id] += StackCount(cat, c);
-        }
-    // v5 pagesb: the spaces in use, as read ("N of 2,400" claimed the full house's room, which the module does not read)
-    const std::string sth = chest ? Num(slots) + (de ? (slots == 1 ? " Platz belegt" : " Plätze belegt")
-                                                     : (slots == 1 ? " space used" : " spaces used"))
-                                  : "";
-    o_bag.T("pk.st.head", sth);
-    o_bag.I("pk.st.head.qx", widths.Measure(sth) * 4 / 10 + 28);
-    o_bag.I("pk.st.nr", chest ? 0 : 1);   // storage not read yet: the not-read line shows
-    std::vector<std::pair<int, uint16_t>> top;
-    for (const auto& [id, n] : pile)
-        top.push_back({n, id});
-    std::sort(top.begin(), top.end(), [](const auto& a, const auto& b) {
-        return a.first != b.first ? a.first > b.first : a.second < b.second;
-    });
-    const int n = std::min<int>(6, static_cast<int>(top.size()));
-    for (int j = 0; j < n; ++j) {
-        const std::string p = "pk.st." + std::to_string(j) + ".";
-        o_bag.T(p + "t", ItemTitle(s, top[j].second, 0, top[j].first > 1));
-        o_bag.T(p + "v", Num(top[j].first));
-        o_bag.T(p + "pic", std::string{Key} + "icon/item/" + std::to_string(top[j].second) + "?s=40&trim=1");
-    }
-    o_bag.I("pk.st.n", n);
-    o_bag.I("pk.st.none", chest && n == 0 ? 1 : 0);
-    o_bag.T("pk.st.empty", de ? "Das Lager ist leer" : "Storage is empty");
+        slots += c.Empty() ? 0 : 1;
+    // the spaces in use, as read (the house's full room is not read)
+    o_bag.T("pk.b.stor", chest ? Num(slots) + (de ? (slots == 1 ? " Platz belegt" : " Plätze belegt")
+                                                    : (slots == 1 ? " space used" : " spaces used"))
+                               : (de ? "Noch nicht gelesen" : "Not read yet"));
+    o_bag.T("pk.b.stor.s", chest ? "" : (de ? "Öffne den Lagerplatz einmal" : "Open your storage once to read it"));
 }
 
 } // namespace acnh
