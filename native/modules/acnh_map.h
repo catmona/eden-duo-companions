@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -26,6 +27,7 @@
 #include <vector>
 
 #include "acnh_map_core.h"
+#include "acnh_map_pin.h" // the zoom box, pin sizes and spots, the night shade
 
 namespace acnh {
 
@@ -81,38 +83,6 @@ inline constexpr MapView kGameMapView{80.f, 0.f, 0.5f, 640, 640, false};
 
 inline float MapPx(float world, float origin, float scale) {
     return (world - origin) * scale;
-}
-
-// ---- zoomable page view (mapzoom lane) ---------------------------------------------------------
-// The Map page shows the island box world X 60..1388 x Z 68..1213 (acres 1..8 / 1..7 plus the
-// coast, wide enough for the hotel on its pier on either side: its icon's centre is at about
-// X 122 in the south-west and X 1324 in the south-east, so both have 62..64 units to the edge) in a
-// runtime map widget of the ratio 804 x 693, pinch/drag zoomable. The runtime draws pictures
-// nearest-neighbour and publishes no zoom value, so sharpness at every zoom comes from pictures
-// rendered at the displayed resolution: the base (zoom 1, exactly 1:1) and square tiles of the same
-// box at 2x and 3x, which the page shows from a zoom threshold on (map widget groups with
-// min_zoom). World positions on the page: x = world X, y = -world Z (y up).
-inline constexpr float kZoomX0 = 60.f, kZoomZ0 = 68.f, kZoomW = 1328.f, kZoomH = 1145.f;
-inline constexpr int kZoomBaseW = 804, kZoomBaseH = 693; // canvas px of the box at zoom 1
-inline constexpr float kZoomPpu = 804.f / 1328.f;        // canvas px per world unit, zoom 1
-inline constexpr float kZoomTile = 332.f;                // world units per tile side
-inline constexpr int kZoomTilesX = 4, kZoomTilesY = 4;   // tiles per level (last row overhangs)
-inline constexpr int kZoomMargin = 4;                    // px rendered past each tile edge
-/// A moving pin as it is drawn at zoom 1, in px around the spot it points at: half its width, what
-/// stands above the spot and below it. Zoomed in, the pins take less of the world than at zoom 1.
-struct MapPinSize {
-    float half, up, down;
-};
-inline constexpr MapPinSize kPinPlayer{23.f, 60.f, 3.f}; // map/icon/player 44 x 59 and its shadow
-inline constexpr MapPinSize kPinBadge{31.f, 71.f, 3.f};  // ui/map/marker, the tapped one (1.2 x 50)
-/// The spot a moving pin is drawn at: its own, or the nearest one where the whole pin is on the map
-/// (swimming, a boat, another island's coordinates). Below -9000 = an empty slot, left as it is.
-inline std::array<double, 2> PinOnMap(double x, double z, const MapPinSize& pin) {
-    if (x <= -9000.0 || z <= -9000.0)
-        return {x, z};
-    const auto in = [](double v, double lo, double hi) { return v < lo ? lo : v > hi ? hi : v; };
-    return {in(x, kZoomX0 + pin.half / kZoomPpu, kZoomX0 + kZoomW - pin.half / kZoomPpu),
-            in(z, kZoomZ0 + pin.up / kZoomPpu, kZoomZ0 + kZoomH - pin.down / kZoomPpu)};
 }
 /// The base view (zoom 1): 804 x 693 px of the box.
 MapView ZoomBaseView();

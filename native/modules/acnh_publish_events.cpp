@@ -198,7 +198,11 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
                 season_in = k;
     // e-6 museum: something in the pockets can be donated
     UpdateMuseum(s);
-    bool museum = !mus_give.empty();
+    // map13 (judge c09-c11: the museum said twice): the bar's museum line is said where nothing else says it. A tool
+    // screen (rod, net, shovel, axe, can) ends in its "In pockets, not donated" card, the museum's own list; away from
+    // the island (a boat-tour island, Harv's, the hotel, a friend's) there is no museum to walk to
+    const bool away = place_kind >= 3 && place_kind <= 6, tool_card = hold_tool >= 1 && hold_tool <= 5;
+    bool museum = !mus_give.empty() && !away && !tool_card;
     // e-1 visitors: today's visitor as read (TodayVisitor) or a special visitor
     // map12 (judge: Daisy Mae on a Monday at 9:30 PM): a visitor with set hours is on the island only in them;
     // Daisy Mae comes Sunday 5 AM-noon (the list keeps her name past noon, the game sends her away)
@@ -240,11 +244,13 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
 #if EDEN_ACNH_DIAGNOSTICS
     if (const SheetFake f = ReadSheetFake(); f.sheet) {
         const auto on = [&f](int sh) { return f.sheet == 1 || f.sheet == sh; };
-        if (on(3))
+        // map13 (judge bar: the Fishing Tourney and K.K. "in the plaza" on a Monday): "every sheet" (1) keeps the two
+        // dated ones to their own day (the lines above read it); only their own sheet number forces them
+        if (f.sheet == 3)
             tourney = std::clamp(f.variant, 1, 2), tour_state = std::clamp(f.state, 1, 2);
         if (on(4))
             celeste = true;
-        if (on(5))
+        if (f.sheet == 5)
             kk_state = std::clamp(f.sheet == 5 ? f.variant : 2, 2, 4);
         if (on(6))
             season = std::clamp(f.variant, 1, 5), season_in = std::max(f.state, 0);

@@ -41,6 +41,17 @@ namespace {
 
 constexpr int RowsA = 6, RowsB = 3;
 
+// map13: a row's picture key at `px` (its s=N); the islet on the map column draws the place's pictures larger
+std::string Resized(std::string k, int px) {
+    const size_t q = k.find("s=");
+    if (q == std::string::npos || q == 0 || (k[q - 1] != '?' && k[q - 1] != '&'))
+        return k;
+    size_t e = q + 2;
+    while (e < k.size() && k[e] >= '0' && k[e] <= '9')
+        ++e;
+    return k.replace(q + 2, e - q - 2, std::to_string(px));
+}
+
 // Diagnostics only: `adb shell setprop debug.acnh.place <kind>` shows that place's page (shots); -1 or unset: the game's
 int ForcedPlace() {
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
@@ -188,8 +199,16 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             rows.push_back({std::move(r), order});
         }
         std::stable_sort(rows.begin(), rows.end(), [](const Sorted& x, const Sorted& y) { return x.order < y.order; });
+        int open = 0;
         for (auto& r : rows)
-            a.push_back(std::move(r.r));
+            open += r.r.dim ? 0 : 1, a.push_back(std::move(r.r));
+        // map13 (judge c11: the bar said the museum on Harv's island): the bar's line is the plaza, as at the dock
+        if (s.clock_ok)
+            place_bar_lab = open ? std::to_string(open) + (open == 1 ? " stall open at Harv's" : " stalls open at Harv's")
+                                 : "Harv's stalls are closed";
+        else
+            place_bar_lab = "Harv's island";
+        place_bar_ic = std::string{Key} + "ui/icon/island?s=48"; // Harv's face is not in the game's face table (device)
         // Redd's stock at Harv's is not read: the card gives his fixed art price (v5 visitors)
         tb = "Redd's art";
         {
@@ -245,6 +264,9 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         // "enough for N designs" (which read as a price)
         static constexpr int kTicketsPerDesign = 200;
         tb = "Room designs";
+        // map13 (judge c11: the bar said the museum at the hotel): the bar's line is the player's tickets here
+        place_bar_lab = have >= 0 ? "Hotel Tickets in your pockets: " + Num(have) : "At the hotel";
+        place_bar_ic = std::string{Key} + "ui/icon/ticket?s=48";
         b = {{std::string{Key} + "ui/icon/ticket?s=44", "Hotel tickets",
               std::to_string(kTicketsPerDesign) + " earned for each room you design", have >= 0 ? Num(have) : ""}};
         break;
@@ -308,6 +330,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             const Row r = i < static_cast<int>(v.size()) ? v[static_cast<size_t>(i)] : Row{};
             const std::string p = c + std::to_string(i) + ".";
             o_place.T(p + "pic", r.pic);
+            o_place.T(p + "big", Resized(r.pic, 64));
             o_place.T(p + "name", r.name);
             o_place.T(p + "sub", r.sub);
             // the sub (26 px, wrap 302: card x 890 to 1192) takes a second line when its drawn width passes the wrap
