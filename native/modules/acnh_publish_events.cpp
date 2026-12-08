@@ -200,12 +200,19 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     UpdateMuseum(s);
     bool museum = !mus_give.empty();
     // e-1 visitors: today's visitor as read (TodayVisitor) or a special visitor
+    // map12 (judge: Daisy Mae on a Monday at 9:30 PM): a visitor with set hours is on the island only in them;
+    // Daisy Mae comes Sunday 5 AM-noon (the list keeps her name past noon, the game sends her away)
+    const auto in_hours = [&](const std::string& v) {
+        if (v.rfind("boc", 0) == 0)
+            return s.clock_ok && gw == 0 && s.h >= 5 && s.h < 12;
+        return true;
+    };
     std::string vis;
-    if (s.visitor_ok && s.visitor_today > 0 && !s.visitor_label.empty())
+    if (s.visitor_ok && s.visitor_today > 0 && !s.visitor_label.empty() && in_hours(s.visitor_label))
         vis = s.visitor_label;
     else if (xs.visitors_ok)
         for (const auto& v : xs.visitors)
-            if (v != "ows" && !(kk > 0 && v == "spn")) {
+            if (v != "ows" && !(kk > 0 && v == "spn") && in_hours(v)) {
                 vis = v;
                 break;
             }
@@ -218,7 +225,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         vis_all.push_back(vis);
     if (xs.visitors_ok)
         for (const auto& v : xs.visitors)
-            if (v != "ows" && v != "fox" && !(kk > 0 && v == "spn") &&
+            if (v != "ows" && v != "fox" && !(kk > 0 && v == "spn") && in_hours(v) &&
                 std::find(vis_all.begin(), vis_all.end(), v) == vis_all.end())
                 vis_all.push_back(v);
     vis_today = vis_all; // map-visitors (map3): the same list, in the bar's order

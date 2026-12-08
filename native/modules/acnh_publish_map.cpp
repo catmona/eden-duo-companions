@@ -96,6 +96,14 @@ void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapsho
             return;
         x = a->second.first, z = a->second.second;
     }
+    // map12 (judge b02: the player's pin half hid a house): outdoors, a pin whose tip stands on a building's icon
+    // points at the icon's top edge instead, so the pin stands above the house and the whole icon shows
+    if (scene == "MainField")
+        for (const auto& [cx, cz, hw, hh] : icon_box)
+            if (std::abs(x - cx) < hw + kPinPlayer.half / kZoomPpu / 2 && z > cz - hh && z < cz + hh) {
+                z = cz - hh;
+                break;
+            }
     const auto at = PinOnMap(x, z, kPinPlayer);
     pin_x = static_cast<float>(at[0]), pin_z = static_cast<float>(at[1]);
     host.publish_f64(host.userdata, "player.x", at[0]);
@@ -202,6 +210,40 @@ void SideBySide(Publisher::NpcRow& r, std::vector<B>& b, float gap, uint64_t now
             }
             at[i] = std::clamp(at[i], std::min(p[i]->x, 200.f), std::max(p[i]->x, 1240.f));
         }
+    }
+    // map12 (judge b01, b02: heads still over pins, faces and houses): the passes above move a pin off one kind of
+    // spot at a time, so the last (the icons) could put it back on a pin or a face. One last solve per pin, in row
+    // order, over every spot at once: the pins already placed, the faces at home and the player's pin, the icons;
+    // the pin goes to the free place nearest where the passes left it (it stays put when none is in reach)
+    for (size_t i = 0; i < p.size(); ++i) {
+        std::vector<std::pair<float, float>> no;
+        const auto keep_off = [&](float cx, float dz, float g) {
+            if (std::abs(dz) < g) {
+                const float w = std::sqrt(g * g - dz * dz);
+                no.emplace_back(cx - w, cx + w);
+            }
+        };
+        for (size_t j = 0; j < i; ++j)
+            keep_off(at[j], p[i]->z - p[j]->z, gap);
+        for (const auto& [fx, fz] : r.fixed)
+            if (!std::isnan(fx))
+                keep_off(fx, p[i]->z - fz, r.fixed_gap);
+        for (const auto& [ix, iz] : r.icons)
+            keep_off(ix, p[i]->z - r.icon_up - iz, r.icon_gap);
+        const float lo = std::min(p[i]->x, 200.f), hi = std::max(p[i]->x, 1240.f);
+        const auto free = [&](float x) {
+            return x >= lo && x <= hi && std::none_of(no.begin(), no.end(), [&](const std::pair<float, float>& n) {
+                       return x > n.first + 0.01f && x < n.second - 0.01f;
+                   });
+        };
+        if (free(at[i]))
+            continue;
+        float best = at[i], dist = 1e9f;
+        for (const auto& [a, b2] : no)
+            for (const float c : {a, b2})
+                if (free(c) && std::abs(c - at[i]) < dist)
+                    best = c, dist = std::abs(c - at[i]);
+        at[i] = best;
     }
     const float k = now - r.ms > 500 ? 1.f : 1.f - std::exp(-static_cast<float>(now - r.ms) / 90.f);
     r.ms = now;
@@ -628,10 +670,15 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
         // r9 indoor: where the pin goes while the player is inside a building (PublishPin)
         pin_anchor.clear();
         icon_spots.clear(); // map11: the buildings' icons the badges keep off (PublishVillagers)
+        icon_box.clear();   // map12: and the player's pin keeps off (PublishPin)
         for (const auto& ic : all_icons)
-            if (!ic.key.empty() && ic.kind <= MapIconKind::PlayerHouse && ic.kind != MapIconKind::Hotel)
+            if (!ic.key.empty() && ic.kind <= MapIconKind::PlayerHouse && ic.kind != MapIconKind::Hotel) {
                 icon_spots.emplace_back(ic.x / kMapView.px_per_unit + kMapView.x0,
                                         ic.y / kMapView.px_per_unit + kMapView.z0);
+                icon_box.push_back({icon_spots.back().first, icon_spots.back().second,
+                                    static_cast<float>(ic.w / 2 / kMapView.px_per_unit),
+                                    static_cast<float>(ic.h / 2 / kMapView.px_per_unit)});
+            }
         for (const auto& ic : all_icons)
             if (ic.structure_id != 0 && !pin_anchor.contains(ic.structure_id))
                 pin_anchor[ic.structure_id] = {ic.x / kMapView.px_per_unit + kMapView.x0,
@@ -817,20 +864,28 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
                 if (!r.label.empty() && r.house)
                     homes.push_back(&r);
             entries.clear();
+            // map12 (judge: five gold visitor rings for two listed visitors): the island's own villagers keep their
+            // rows, so a villager walking outside stays a resident on the map; the fakes only fill the rest
+            size_t fl = 0;
             for (int i = 0; i < fake_players + fake_villagers; ++i) {
                 Entry e = real[static_cast<size_t>(i) % real.size()];
                 const int v = i - fake_players;
-                if (v >= 0) {
-                    e.house = v < static_cast<int>(homes.size());
-                    if (e.house)
-                        e.wx = homes[static_cast<size_t>(v)]->wx, e.wz = homes[static_cast<size_t>(v)]->wz;
+                if (v >= 0 && v < static_cast<int>(homes.size())) {
+                    entries.push_back(*homes[static_cast<size_t>(v)]);
+                    continue;
                 }
+                if (v >= 0)
+                    e.house = false;
                 if (v < 0) {
                     e.name = Names[i];
                     e.label.clear();
                     e.icon = real.front().icon;
                 } else {
-                    e.label = Labels[v];
+                    while (fl + 1 < std::size(Labels) &&
+                           std::any_of(homes.begin(), homes.end(), [&](const Entry* h) { return h->label == Labels[fl]; }))
+                        ++fl;
+                    e.label = Labels[fl % std::size(Labels)];
+                    ++fl;
                     e.name = cat->VillagerName(static_cast<Lang>(std::max(lang, 0)), e.label);
                     e.icon = std::string{Key} + "icon/npc/" + e.label + "?s=86";
                 }

@@ -157,8 +157,15 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     const bool force = Prop("debug.acnh.museum");
     const bool ok = cat && lang >= 0 && mus_known && !wings[0].items.empty();
     const bool clk = ok && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12;
+    // map12 (judge map-museum: the plain Home inside the museum): the page follows the player in (the stage name
+    // the game reads, or debug.acnh.museum); each arrival is a new visit, so the page shows again after Back
+    const bool here = force || s.stage_name.starts_with("IdrMuseum");
+    if (here && !mm_was)
+        mm_visit = (mm_visit + 1) % 900;
+    mm_was = here;
     uint64_t key = Mix(0x3a43, static_cast<uint64_t>(lang + 2));
-    key = Mix(key, (uint64_t(ok) << 1) | uint64_t(clk) | (uint64_t(force) << 2));
+    key = Mix(key, (uint64_t(ok) << 1) | uint64_t(clk) | (uint64_t(force) << 2) | (uint64_t(here) << 3) |
+                       (uint64_t(mm_visit) << 4));
     key = Mix(key, clk ? (uint64_t(s.mo) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = Mix(key, mus_key);
     key = Mix(key, xs.collect_ok ? MixBytes(1, xs.collect_bits.data(), xs.collect_bits.size()) : 0);
@@ -169,6 +176,8 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     Out& o = o_mm;
     o.I("mm.force", force ? 1 : 0);
     o.I("mm.ok", ok ? 1 : 0);
+    o.I("mm.here", here ? 1 : 0);
+    o.I("mm.visit", mm_visit);
     const bool de = lang == static_cast<int>(Lang::EUde);
     const Lang l = static_cast<Lang>(std::max(lang, 0));
     const auto name = [&](uint16_t id) { return ItemTitle(s, id); };
@@ -245,6 +254,27 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         return std::string{Key} + "ui/crit/pic/" + std::to_string(r.k) + "/" + std::to_string(r.uid) +
                "?w=" + std::to_string(w) + "&h=" + std::to_string(h);
     };
+    { // map12 (judge map-fishing: the museum said twice, the bar's line and the card's pockets): while the fish card is
+      // open, the bar's Museum line says what that card does not, the bugs and sea creatures out now not donated
+        const auto out_k = [&](int k) { return std::count_if(now.begin(), now.end(), [k](const Row& r) { return r.k == k; }); };
+        const auto nb = out_k(0), ns = out_k(2);
+        std::string t;
+        if (clk && (nb || ns)) {
+            t = "Museum: ";
+            if (nb)
+                t += std::to_string(nb) + (de ? " Insekten" : nb == 1 ? " bug" : " bugs");
+            if (nb && ns)
+                t += ", ";
+            if (ns)
+                t += std::to_string(ns) + (de ? " Meerestiere" : ns == 1 ? " sea creature" : " sea creatures");
+            t += de ? " jetzt da" : " out now";
+        } else if (clk) {
+            t = de ? "Museum: alle Insekten und Meerestiere von jetzt gespendet"
+               : "Museum: all bugs and sea creatures out now donated";
+        }
+        o.T("mm.bar", t);
+        o.I("mm.bar.ok", t.empty() ? 0 : 1);
+    }
     const size_t rows = std::min<size_t>(now.size(), 5);
     for (size_t i = 0; i < 5; ++i) {
         const std::string p = "mm.out." + std::to_string(i) + ".";

@@ -492,6 +492,8 @@ private:
     Out o_mz; ///< map-mystery (v5 map3): mz.* on a mystery tour island, what is worth catching there
     void BuildMystery(const live::LiveSnapshot& s);
     bool mz_was = false;
+    bool mm_was = false; // map12: the player was in the museum on the last build
+    int mm_visit = 0;     // map12: each museum arrival (the page follows the player in; Back puts it away)
     int mz_visit = 0;
     // talk3 (acnh_publish_talk3.cpp): the event page and the 5 AM new-day card
     Out o_ev3, o_nd;
@@ -715,6 +717,7 @@ private:
     /// the Map page's icon list (BuildMap)
     std::unordered_map<int, std::pair<float, float>> pin_anchor;
     std::vector<std::pair<float, float>> icon_spots; ///< map11: every drawn structure icon's centre, world units
+    std::vector<std::array<float, 4>> icon_box; ///< map12: every drawn structure icon: centre x, z, half w, half h (world)
     std::unordered_map<std::string, int> flag_uid; ///< "<table>/<key>" -> UniqueID
     live::ExtraReader extra; ///< data lane: Critterpedia mirror, NM+ x5, special visitors
     live::ExtraSnapshot xs;
