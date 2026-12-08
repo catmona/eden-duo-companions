@@ -107,6 +107,7 @@ const char* const kSec2[] = {"Orders today", "Selling them", "Sells best to C.J.
                              "Nearest to done", "Done today"};
 constexpr int kNS1 = sizeof(kSec1) / sizeof(kSec1[0]);
 constexpr int kNS2 = sizeof(kSec2) / sizeof(kSec2[0]);
+constexpr int kOneRowDrop = 56; // the short card's one row: half the second row's height down (shops11b)
 constexpr int kGridN = 10; // grid slots: six, all ten of Nook Shopping's daily selection (patch_v5shop9 s2.g.6-9)
 
 const char* const kWday[] = {"Sun.", "Mon.", "Tue.", "Wed.", "Thu.", "Fri.", "Sat."};
@@ -491,8 +492,12 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             tot += k * g.each * 3 / 2;
             nk += k * g.each;
             nf += k;
+            // shops11b (judge b04): every kind held is listed, the best first; the one kept for the museum says so
+            // (a kind held once and not donated: its price, "to donate", never added to the sum)
             if (k > 0)
-                grid.push_back({g.id, g.free, k, g.each * 3 / 2});
+                grid.push_back({g.id, g.free, k, g.each * 3 / 2, keep ? "+1 kept" : ""});
+            else if (keep)
+                grid.push_back({g.id, g.free, 1, g.each * 3 / 2, "to donate"});
         }
         // looking at: the cursor's catch, else the best one in the pockets
         const Slot* lk = nullptr;
@@ -544,10 +549,6 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             segs.push_back({2, "", false});
             segs.push_back({0, "Nook's Cranny", true});
         }
-        if (lk) { // shops10 (judge b04): the hero is not shown again in the grid under it
-            const uint16_t hid = lk->id;
-            grid.erase(std::remove_if(grid.begin(), grid.end(), [&](const Slot& g) { return g.id == hid; }), grid.end());
-        }
         s1 = id == 3 ? 3 : 4;
         t1.push_back({std::string{"All your "} + what, slots ? Num(tot) : "",
                       "for " + std::to_string(nf) + (id == 3 ? " fish" : nf == 1 ? " bug" : " bugs"), 1, ""});
@@ -558,8 +559,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                          [](const Slot& a, const Slot& b) { return a.each * a.count > b.each * b.count; });
         grid_on = !grid.empty();
         if (!grid_on)
-            msg = lk ? std::string{"No other "} + what + " to sell in your pockets"
-                     : std::string{"No "} + what + " to sell in your pockets";
+            msg = std::string{"No "} + what + " to sell in your pockets";
         break;
     }
     case 5: { // Jolly Redd
@@ -913,7 +913,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         // apart, so four rows fill it), and the name line's and the price line's (two lines: -16 / +10)
         // three rows or fewer (a nameless item left out) spread over the card's four-row height, no band under them
         const int rows = (std::min(static_cast<int>(grid.size()), kGridN) + 2) / 3;
-        const int y = (lift ? -320 : 0) + (big ? (i / 3) * (rows <= 3 ? 46 : 23) : 0);
+        // shops11b: one row in the short card sits on its middle, not under the title with a band below
+        const int y = (lift ? -320 : 0) + (big ? (i / 3) * (rows <= 3 ? 46 : 23) : rows == 1 ? kOneRowDrop : 0);
         o_s2.I(p + "y", y);
         o_s2.I(p + "yn", y - (two ? 16 : 0));
         o_s2.I(p + "yp", y + (two ? 10 : 0));
