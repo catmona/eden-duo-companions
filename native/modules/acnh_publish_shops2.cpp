@@ -830,9 +830,11 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             // shops14a (r5 M14: three empty tiles are placeholders): her own words instead, TalkSNpc hgh/SP_hgh_00_Peddler
             // 008 ("selling first thing in the morning until about 10 at night"), 010 ("different stuff each time I
             // visit") and 003 ("open my own shop right here on the island ... build up a customer base first")
-            t1.push_back({"Her hours", "Till about 10 PM", "from first thing in the morning", 0, ""});
-            t1.push_back({"Her stock", "New each visit", "different clothes each time", 0, ""});
-            t1.push_back({"Her dream", "Her own shop", "once she has customers here", 0, ""});
+            // shops14f (r5 M14; PC lab: the three values cut to "Till about...", "New eac...", "Her own..."): two wide
+            // tiles in the card's two-tile layout, each value whole: her stall today (008, 010) and the shop she means
+            // to open (003 "build up a customer base first"), the card's own subject
+            t1.push_back({"Her stall today", "Till about 10 PM", "new clothes on each visit", 0, ""});
+            t1.push_back({"Her own shop", "Needs customers", "buying from her stall counts", 0, ""});
         } else {
             t1.push_back({"On this visit", xs.hgh_bought ? "Bought" : "Nothing yet",
                           xs.hgh_bought ? "from her stall" : "buy from her stall", 0, ""});
@@ -1021,8 +1023,12 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         const int y = (lift ? -320 : 0) +
                       (big ? span + (i / 3) * (rows <= 3 ? 83 : 23) : rows == 1 ? kOneRowDrop : 0);
         o_s2.I(p + "y", y);
-        o_s2.I(p + "yn", y - (rtwo ? 16 : 0));
-        o_s2.I(p + "yp", y + (rtwo ? 10 : 0));
+        // shops14f (r5 visitor-shop: one-line names a blank line above their price, the lone last row 16 px lower
+        // with its price 26 px closer): Leif's list puts every price on the two-line price line when any name wraps,
+        // and a one-line name sits on the line just above its price, so all ten cells keep one pitch
+        const bool leif = id == 6 && big && std::find(row_two.begin(), row_two.end(), 1) != row_two.end();
+        o_s2.I(p + "yn", leif ? y + (two ? -16 : 10) : y - (rtwo ? 16 : 0));
+        o_s2.I(p + "yp", y + (rtwo || leif ? 10 : 0));
         o_s2.T(p + "count", cnt ? ct : "");
         o_s2.T(p + "txt", tx);
     }
