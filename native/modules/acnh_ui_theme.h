@@ -56,6 +56,8 @@ enum class Kind { Parts, Surface, Picture };
 /// Parts: the colours of its primitives are mapped. Surface: a texture without text, mapped pixel by
 /// pixel. Picture: keeps its colours.
 Kind KindOf(const ArtKey& key);
+/// A game icon (icon/...) or a small game picture: at C2 a mostly dark one takes a cream sticker edge (Art::Build).
+bool NightIconKey(const ArtKey& key);
 void MapSurface(Image& img, bool page = false);
 /// C2 only: the wallpaper's dot grain (alpha 0.10) on the pixels of the card face colour.
 void Grain(Image& img);

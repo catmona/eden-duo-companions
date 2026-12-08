@@ -249,7 +249,8 @@ void PublishText(void* userdata, const char* name, const char* value) {
         return;
     }
     if (const int m = g_active.load(std::memory_order_relaxed);
-        m && value && std::string_view{value}.starts_with("module:acnh/ui/")) {
+        m && value && (std::string_view{value}.starts_with("module:acnh/ui/") ||
+                       (m == 3 && std::string_view{value}.starts_with("module:acnh/icon/")))) {
         next(userdata, name, Themed(value, m).c_str());
         return;
     }
@@ -363,6 +364,16 @@ Kind KindOf(const ArtKey& key) {
     return Kind::Parts;
 }
 
+bool NightIconKey(const ArtKey& key) {
+    const auto& p = key.parts;
+    if (p.size() < 2)
+        return false;
+    if (p[0] == "icon")
+        return true;
+    return p[0] == "ui" && KindOf(key) == Kind::Picture &&
+           !OneOf(p[1], {"map", "tex", "title", "ribbon", "swatch", "sparkle", "cursor", "tpin", "close"});
+}
+
 Rgba Page(int mode, double x, double y) {
     if (mode == 3) { // the Original wallpaper at night: wall 1c2148, its 6 px dots (40 x 20) DOTC times the wall tint
         const double dx = std::fmod(x + 0.5, 40.0), dy = std::fmod(y + 0.5, 20.0);
@@ -455,8 +466,11 @@ std::string Themed(std::string_view key, int mode) {
     if (mode <= 0 || !key.starts_with(head))
         return out;
     ArtKey parsed;
-    if (!ArtKey::Parse(key.substr(head.size()), parsed) || parsed.params.contains("th") ||
-        KindOf(parsed) == Kind::Picture)
+    if (!ArtKey::Parse(key.substr(head.size()), parsed) || parsed.params.contains("th"))
+        return out;
+    // game icons and small pictures keep their colours; only C2's dark ones take a sticker edge (Art::Build), so
+    // only C2 asks
+    if (NightIconKey(parsed) ? mode != 3 : KindOf(parsed) == Kind::Picture)
         return out;
     out += key.find('?') == std::string_view::npos ? "?th=" : "&th=";
     out += static_cast<char>('0' + mode);

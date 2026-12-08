@@ -546,9 +546,70 @@ bool Art::Load(std::string_view key_text, Image& out) {
     return true;
 }
 
+namespace {
+// C2 night (A63): a game icon that is mostly dark (most of its pixels under 3:1 on the night wall 1c2148) is lost on
+// the dark wells, so it gets the in-game sticker edge: the icon a little smaller and a cream fff6dc ring round its
+// shape (15:1 on the wall). Light icons stay as they are. One rule for every icon key with th=3.
+double Lum(const uint8_t* p) {
+    const auto f = [](uint8_t v) { const double c = v / 255.0; return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(p[0]) + 0.7152 * f(p[1]) + 0.0722 * f(p[2]);
+}
+void NightIcon(Image& img) {
+    if (img.w < 12 || img.h < 12)
+        return;
+    int shown = 0, dark = 0;
+    for (int y = 0; y < img.h; ++y)
+        for (int x = 0; x < img.w; ++x)
+            if (const uint8_t* p = img.At(x, y); p[3] >= 128) {
+                ++shown;
+                dark += (Lum(p) + 0.05) / (0.0173 + 0.05) < 3.0; // 1c2148: relative luminance 0.0173
+            }
+    if (!shown || dark * 5 < shown * 2) // under 40 % dark: it reads on the dark as it is
+        return;
+    const int r = std::max(2, (std::min(img.w, img.h) + 16) / 24);
+    const Image small = draw::ResizeArea(img, img.w - 2 * r, img.h - 2 * r);
+    Image out{img.w, img.h};
+    for (int y = 0; y < small.h; ++y)
+        for (int x = 0; x < small.w; ++x)
+            std::memcpy(out.At(x + r, y + r), small.At(x, y), 4);
+    const Image src = out;
+    for (int y = 0; y < out.h; ++y)
+        for (int x = 0; x < out.w; ++x) {
+            uint8_t* q = out.At(x, y);
+            if (q[3] >= 250)
+                continue;
+            int a = 0;
+            for (int dy = -r; dy <= r; ++dy)
+                for (int dx = -r; dx <= r; ++dx) {
+                    const int qx = x + dx, qy = y + dy;
+                    if (dx * dx + dy * dy <= r * r + r && qx >= 0 && qy >= 0 && qx < out.w && qy < out.h)
+                        a = std::max<int>(a, src.At(qx, qy)[3]);
+                }
+            if (a <= q[3])
+                continue;
+            // the ring under the icon's own edge pixels: cream at the ring's alpha, the icon over it
+            const double k = q[3] / 255.0;
+            q[0] = static_cast<uint8_t>(std::lround(q[0] * k + 0xff * (1 - k)));
+            q[1] = static_cast<uint8_t>(std::lround(q[1] * k + 0xf6 * (1 - k)));
+            q[2] = static_cast<uint8_t>(std::lround(q[2] * k + 0xdc * (1 - k)));
+            q[3] = static_cast<uint8_t>(a);
+        }
+    img = std::move(out);
+}
+} // namespace
+
 bool Art::Build(const ArtKey& key, Image& out) {
     // dark and AMOLED: the key's own theme; a picture inside another is built from its own key
     const int night = key.params.contains("th") ? std::clamp(key.Int("th", 0), 0, 3) : 0;
+    if (night == 3 && theme::NightIconKey(key)) {
+        ArtKey day = key;
+        day.params.erase("th");
+        if (!BuildKey(day, out))
+            return false;
+        if (out.w <= 120 && out.h <= 120) // icons, not pictures
+            NightIcon(out);
+        return true;
+    }
     const auto kind = night ? theme::KindOf(key) : theme::Kind::Picture;
     const theme::Scope scope{kind == theme::Kind::Parts ? night : 0};
     if (kind == theme::Kind::Surface) {
