@@ -990,7 +990,7 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
                 e = (e + 1) % 24, ++n;
             const int end = (e + 1) % 24;
             const int h12 = end % 12 == 0 ? 12 : end % 12;
-            sub += (sub.empty() ? "" : " \xc2\xb7 ") + std::string{de ? "bis " : "until "} +
+            sub += (sub.empty() ? "" : " \xc2\xb7 ") + std::string{de ? "bis " : "to "} +
                    (de ? std::to_string(end) + " Uhr" : std::to_string(h12) + (end < 12 ? " AM" : " PM"));
         }
         o.T(p + "sub", sub);
@@ -999,16 +999,10 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     }
     std::string more;
     if (rows.size() > shown) {
-        more = std::to_string(rows.size() - shown) + (de ? " weitere, billiger: " : " more, cheaper: ");
-        for (size_t i = shown; i < rows.size(); ++i) {
-            if (i > shown)
-                more += ", ";
-            if (i >= shown + 3) {
-                more += "...";
-                break;
-            }
-            more += name(rows[i].item);
-        }
+        // one line: the rest's count and their best price (three names were cut at the card's edge)
+        more = std::to_string(rows.size() - shown) + (de ? " weitere, billiger" : " more, cheaper");
+        if (rows[shown].price)
+            more += (de ? ", bis " : ", up to ") + Num(rows[shown].price);
     }
     o.T("fw.more", more);
     // pockets not donated: one icon per item with its count
@@ -1104,32 +1098,27 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
         a = std::min(std::max(nw, 1), 7 - std::min(nl, 2));
         b = std::min(nl, 7 - a);
     }
-    o.I(P + "n0", ok ? a : 1); // not read: one row that says so
+    o.I(P + "n0", ok ? a : 0); // not read: no rows, the screen stays shut (patch_v5mapmom)
     o.I(P + "n1", ok ? b : 0);
     o.T(P + "c0", ok ? std::to_string(nw) : "");
     o.T(P + "c1", ok && nl ? std::to_string(nl) : "");
-    o.I(P + "ly", 128 + 108 + 88 * (ok ? a : 1) + 24);
+    o.I(P + "ly", 128 + 108 + 88 * (ok ? a : 0) + 24);
     const auto put = [&](int card, int slots, int shown, const std::vector<Row>& rows) {
         for (int i = 0; i < slots; ++i) {
             const std::string q = P + std::to_string(card) + "." + std::to_string(i) + ".";
             std::string icon, nm, sub, price, size;
             const int total = static_cast<int>(rows.size());
             if (!ok) {
-                if (card == 0 && i == 0) {
-                    nm = de ? "Noch nicht gelesen" : "Not read yet";
-                    sub = de ? "Uhr, Halbkugel oder Museum fehlen" : "the clock, hemisphere or museum is missing";
-                }
             } else if (i >= shown) {
             } else if (card == 0 && total == 0) {
-                nm = de ? "Gerade nichts" : "Nothing out now";
-                sub = kind == 0 ? (de ? "jedes Insekt jetzt ist gespendet" : "every bug out now is donated")
-                                : (de ? "jedes Meerestier jetzt ist gespendet" : "every sea creature out now is donated");
+                nm = de ? "Alles gespendet" : "All donated";
+                sub = kind == 0 ? (de ? "jedes Insekt, das jetzt da ist" : "every bug out at this hour")
+                                : (de ? "jedes Meerestier, das jetzt da ist" : "every sea creature out now");
             } else if (i == shown - 1 && total > shown) {
                 nm = std::to_string(total - i) + (de ? " weitere" : " more");
-                for (int j = i; j < total && j < i + 3; ++j)
-                    sub += (j > i ? ", " : "") + name(rows[j].item);
-                if (total - i > 3)
-                    sub += ", ...";
+                // one line: how much the rest bring at most (the names did not fit the row)
+                if (rows[i].price)
+                    sub = (de ? "billiger, bis " : "cheaper, up to ") + Num(rows[i].price);
             } else {
                 const Row& r = rows[i];
                 const CritterInfo info = FindCritterInfo(*cat, kind, r.item);
@@ -1283,11 +1272,9 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
         break;
     }
     }
-    if (rows.empty())
-        rows.push_back({"", de ? "Noch nicht gelesen" : "Not read yet",
-                        de ? "die Insel ist noch nicht gelesen" : "the island is not read yet", ""});
+    // nothing read: ok 0 and no rows; the screen stays shut and Home's column shows (patch_v5mapmom)
     const int n = std::min<int>(static_cast<int>(rows.size()), 4);
-    o.I(P + "ok", 1);
+    o.I(P + "ok", n > 0 ? 1 : 0);
     o.I(P + "n0", n);
     o.I(P + "n1", 0);
     o.T(P + "c0", count >= 0 ? std::to_string(count) : "");
