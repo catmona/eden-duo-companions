@@ -405,7 +405,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
              ui + "icon/ticket?s=34",
              "Souvenir", globe ? name_of(globe) : "");
         if (globe && xs.collect_ok) // PlayerOther.ItemCollectBit: the items the catalog lists
-            band(xs.Collected(globe) ? 2 : 3, ui + "icon/ticket?s=36",
+            // places12: the hotel's mark on the status line; the ticket is the price's picture, not a status
+            band(xs.Collected(globe) ? 2 : 3, ui + "icon/hotel?s=36",
                  xs.Collected(globe) ? "In your catalog" : "Not in your catalog yet");
         else
             band(0, "", "");
@@ -440,17 +441,18 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         // uid 558, 0..8), read on every page; which rooms are designed is not in any save layout known, so the row
         // says open, not designed. The tickets' room designs (200 each, the hotel desk) move to the note
         const int open = xs.place[live::ExtraSnapshot::HotelRooms];
-        const std::string buy = have >= 0 ? "your tickets buy " + Num(have / 200) + (have / 200 == 1 ? " design" : " designs")
-                                          : "200 Hotel Tickets a room design";
+        // places12: designing a room earns the tickets (mocks/p3/NOTES-mo.md 3.1: 200 a design, up to 2 rooms a day);
+        // "your tickets buy N designs" read as a price
+        const std::string buy = "each room you design earns 200";
         if (open >= 0 && open <= 8) {
             section('C', 1, "Hotel rooms", buy);
             rows('C', 1, {{ui + "icon/hotel?s=64", "Rooms open", of(open, 8), permille(open, 8)}});
         } else if (have >= 0) {
-            section('C', 1, "Your tickets buy", "200 Hotel Tickets a room design");
-            rows('C', 1, {{ui + "icon/hotel?s=64", "Room designs", Num(have / 200)}});
+            section('C', 1, "Your tickets", buy);
+            rows('C', 1, {{ui + "icon/ticket?s=64", "Hotel Tickets", Num(have)}});
         } else { // the pockets not read: the desk's price alone, never an empty card (places11, b03)
             section('C', 1, "At the hotel desk", "");
-            rows('C', 1, {{ui + "icon/hotel?s=64", "A room design", "200 Hotel Tickets"}});
+            rows('C', 1, {{ui + "icon/hotel?s=64", "Each room you design earns", "200 Hotel Tickets"}});
         }
         break;
     }

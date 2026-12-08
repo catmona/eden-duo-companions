@@ -240,15 +240,13 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         }
         if (a.empty())
             ta.clear();
-        // 200 Hotel Tickets buy one room design: the game's price, no table read holds it (research wave2-web-facts,
-        // slice1-places-npcs; the mock's PER_DESIGN)
+        // 200 Hotel Tickets for each room designed: the game's constant, no table read holds it (research wave2-web-facts,
+        // slice1-places-npcs; mocks/p3/NOTES-mo.md 3.1). places12: designing earns them, so the line says earned, not
+        // "enough for N designs" (which read as a price)
         static constexpr int kTicketsPerDesign = 200;
         tb = "Room designs";
         b = {{std::string{Key} + "ui/icon/ticket?s=44", "Hotel tickets",
-              have >= kTicketsPerDesign ? "enough for " + Num(have / kTicketsPerDesign) +
-                                              (have / kTicketsPerDesign == 1 ? " design" : " designs")
-                                        : std::to_string(kTicketsPerDesign) + " for a room design",
-              have >= 0 ? Num(have) : ""}};
+              std::to_string(kTicketsPerDesign) + " earned for each room you design", have >= 0 ? Num(have) : ""}};
         break;
     }
     case 6: {
