@@ -205,6 +205,7 @@ const OwnWord Own[] = {
     {"v5.fnone", "Every fish out now is donated", "Alle Fische, die jetzt da sind, sind gespendet"},
     {"v5.fpk", "In pockets, not donated", "Ungespendet in der Tasche"},
     {"v5.fpk0", "Nothing to donate", "Nichts zu spenden"},
+    {"v5.mom.also", "Also today", "Auch heute"},
     {"v5.mom.vfor", "For you today", "Heute für dich"},
     {"v5.mom.vnone", "No visitors today", "Heute kein Besuch"},
     {"v5.mom.mpk", "Donate now, from your pockets", "Jetzt spenden, aus der Tasche"},
