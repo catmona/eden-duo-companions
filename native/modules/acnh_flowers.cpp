@@ -309,7 +309,7 @@ void Page::Facts(int64_t ms) {
         if (!ok)
             note = "";
         else if (a && b)
-            note = comma ? "Beide stehen auf deiner Insel" : "Both stand on your island";
+            note = comma ? "Beide auf deiner Insel" : "Both on your island";
         else {
             const char need = !a ? r.a.colour : r.b.colour;
             note = (comma ? "Es fehlt: " : "Plant a ") + word(need, false) + (comma ? "" : " first");
