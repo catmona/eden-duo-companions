@@ -528,6 +528,7 @@ private:
     std::unordered_map<uint16_t, int> sold_base, sold_from; ///< pockets counts before the last wallet change, before the sale
     std::vector<std::pair<uint16_t, int>> sold_rows;
     int64_t sold_wallet = 0, sold_total = 0;
+    int64_t sold_forced_last = 0; ///< the debug sale last opened (per publisher, so a new one opens its sheet again)
     uint64_t sold_at = 0, sold_drop_at = 0;
     void BuildSold(const live::LiveSnapshot& s);
     Out o_tailor;

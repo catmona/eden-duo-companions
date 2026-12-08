@@ -97,7 +97,10 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     }
     const Lang l = static_cast<Lang>(lang);
     // stale: the pockets read failed after a good one this visit; the old values stay (faded), the header says when
-    const bool good = s.pockets_ok && !StaleForced();
+    // shops10 (lab3: the stale shot drew nothing): the forced stale with no earlier good read this visit used to fall
+    // through to a fresh page; with pockets read it now builds the page and marks it stale at the end (shot only)
+    const bool force_stale = StaleForced() && s.pockets_ok && shop_read_hm == -1;
+    const bool good = s.pockets_ok && (!StaleForced() || force_stale);
     if (good)
         shop_read_hm = s.clock_ok ? s.h * 60 + s.mi : -2;
     const bool stale = !good && shop_read_hm != -1;
@@ -107,7 +110,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         o_shop = o_shop_good;
         o_shop.SetI("shop.on", on);
         o_shop.SetI("shop.stale", 1);
-        o_shop.SetT("shop.hours", LastRead(shop_read_hm));
+        o_shop.SetT("shop.hours", "Old figures, l" + LastRead(shop_read_hm).substr(1));  // shops10: alert ink in the manifest
         return;
     }
     o_shop.I("shop.stale", 0);
@@ -124,11 +127,14 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     o_shop.T("shop.wallet", s.wallet >= 0 ? Num(s.wallet) : "");
 
     // what one of an item fetches at the counter, 0 = not fish, bug or fruit
-    static const uint32_t kFruit = Crc32("Kind_Fruit");
+    // shops10: ItemParam.ItemKind is the CRC32 of the bare word ("Fruit", acnh_publish_moments2); "Kind_Fruit" matched
+    // nothing, so fruit was never counted. The fish table's extra rows without art (uid 136 "Stone", the junk a rod
+    // pulls up) are no catch: Stone x24 was summed as fish under "tools and materials kept" (judge b03)
+    static const uint32_t kFruit = Crc32("Fruit");
     const auto kind_of = [&](uint16_t id) -> int { // 0 bug, 1 fish, 2 fruit, -1 other
         for (int k = 0; k < 2; ++k)
             for (const auto& c : cat->Critters(k))
-                if (c.item == id)
+                if (c.item == id && !c.res.empty())
                     return k;
         const auto* ci = cat->FindItem(id);
         return ci && ci->kind == kFruit ? 2 : -1;
@@ -242,9 +248,20 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         const bool shelf_on = have > 0;
         o_shop.I("shop.shelf.on", shelf_on ? 1 : 0);
         o_shop.T("shop.shelf.t", shelf_on ? "On the shelf today" : "");
+        // shops10 (judge b03: "First-anniversary cake" was set smaller to fit one line): a name wider than its cell
+        // (270) takes two lines at the one name size. Then the whole row makes room: the pictures move up 10, every
+        // price moves down 20, a one-line name sits in the middle of the two-line space (+5), a two-line one at -10
+        bool row2 = false;
+        for (int k = 0; k < have; ++k)
+            row2 = row2 || DrawnW(widths, ItemTitle(s, on[static_cast<size_t>(k)]->id, on[static_cast<size_t>(k)]->free,
+                                                    false), 26) > 270;
+        o_shop.I("shop.s.yr", row2 ? -10 : 0);
+        o_shop.I("shop.s.yp", row2 ? 20 : 0);
         for (int k = 0; k < kShelfN; ++k) {
             const std::string p = "shop.s." + std::to_string(k) + ".";
             const live::Item* it = k < have ? on[static_cast<size_t>(k)] : nullptr;
+            const bool two = it && DrawnW(widths, ItemTitle(s, it->id, it->free, false), 26) > 270;
+            o_shop.I(p + "yn", !row2 ? 0 : two ? -10 : 5);
             const auto* ci = it ? cat->FindItem(it->id) : nullptr;
             const int64_t pr = ci && ci->price > 0 ? ci->price : 0;
             const std::string tx = pr ? Num(pr) : std::string{};
@@ -269,9 +286,24 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     }
     // the Cranny's upgrade rule, as the game's rule (the save counts neither the days nor the Bells traded; Nookipedia,
     // Nook's Cranny), with no bar and no counter
-    o_shop.T("shop.rule.1", "To upgrade Nook's Cranny: open 30 days,");
-    o_shop.T("shop.rule.2", "about 200,000 Bells traded, Mabel visited once.");
+    // shops10 (judge b06: the rule was the same whatever the shop): the shop's stage (Land.Shop level, the map's
+    // xs.shop_level_map: 2 the first Cranny, 3 the upgraded one) picks the line; a renovation under way says so
+    const int stage = xs.shop_level_map;
+    if (stage >= 3) {
+        o_shop.T("shop.rule.1", "Nook's Cranny is upgraded: two floors,");
+        o_shop.T("shop.rule.2", "the most a shop on this island grows to.");
+    } else if (stage == 2 && xs.market_construction2 > 0) {
+        o_shop.T("shop.rule.1", "Nook's Cranny is being upgraded:");
+        o_shop.T("shop.rule.2", "it opens again with two floors tomorrow.");
+    } else {
+        o_shop.T("shop.rule.1", "To upgrade Nook's Cranny: open 30 days,");
+        o_shop.T("shop.rule.2", "about 200,000 Bells traded, Mabel visited once.");
+    }
     o_shop_good = o_shop;
+    if (force_stale) {
+        o_shop.SetI("shop.stale", 1);
+        o_shop.SetT("shop.hours", "Old figures, l" + LastRead(shop_read_hm).substr(1));  // shops10: alert ink in the manifest
+    }
 }
 
 } // namespace acnh

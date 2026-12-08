@@ -533,6 +533,10 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             segs.push_back({2, "", false});
             segs.push_back({0, "Nook's Cranny", true});
         }
+        if (lk) { // shops10 (judge b04): the hero is not shown again in the grid under it
+            const uint16_t hid = lk->id;
+            grid.erase(std::remove_if(grid.begin(), grid.end(), [&](const Slot& g) { return g.id == hid; }), grid.end());
+        }
         s1 = id == 3 ? 3 : 4;
         t1.push_back({std::string{"All your "} + what, slots ? Num(tot) : "",
                       "for " + std::to_string(nf) + (id == 3 ? " fish" : nf == 1 ? " bug" : " bugs"), 1, ""});
@@ -543,7 +547,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                          [](const Slot& a, const Slot& b) { return a.each * a.count > b.each * b.count; });
         grid_on = !grid.empty();
         if (!grid_on)
-            msg = std::string{"No "} + what + " to sell in your pockets";
+            msg = lk ? std::string{"No other "} + what + " to sell in your pockets"
+                     : std::string{"No "} + what + " to sell in your pockets";
         break;
     }
     case 5: { // Jolly Redd
@@ -599,20 +604,36 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         const int shop = id == 6 ? 5 : id == 7 ? 2 : 3;
         fact = std::string{"On the plaza today"} + kDot + hours(shop);
         kind = id == 6 ? "Plants" : id == 7 ? "Shoes and bags" : "Rug";
-        kind += std::string{kDot} + kTitles[id] + (id == 8 ? "'s carpet" : "'s stall");
+        kind += std::string{kDot} + (id == 8 ? "her carpet" : "his stall"); // shops10: his name once, in the grid title
         // v5 visitors: the visitor's face and stall lead the hero (no not-read look); the wallet is a tile, said once
         look_icon = std::string{Key} + "icon/npc/" + (id == 6 ? "slo" : id == 7 ? "skk" : "cml") + "?s=190&trim=1";
-        name = kTitles[id];
+        // shops10 (judge b04: "Leif" four times, "Shrubs and seeds" twice): the stall's goods are the hero's name
+        name = id == 6 ? "Shrubs and seeds" : id == 7 ? "Shoes and bags" : kTitles[id];
         s1 = 5;
+        if (id == 6 && s.stock_ok) // Leif's stall: Land.Shop 0x490B38 (Kicks' and Saharah's stock is not found)
+            stock_grid(s.stock_leif.data(), s.stock_leif.size());
         const char* back = "one visit a week at most";
         if (id == 8) { // her band fills the hero: the wallet is a tile beside her tickets
             if (wallet_ok)
                 t1.push_back({"In your wallet", Num(wallet), "to spend at her carpet", 1, ""});
         } else { // Leif and Kicks: the wallet leads the hero's fact line; what he sells and his return are the tiles
             wallet_segs();
-            t1.push_back({"He sells", id == 6 ? "Shrubs and seeds" : "Shoes and bags",
-                          id == 6 ? "flower seeds and shrub starts" : "socks and hats too", 0, ""});
-            t1.push_back({"He comes back", "Next week or later", back, 0, ""});
+            int64_t all = 0, lo = 0, hi = 0;
+            for (const auto& g : grid) {
+                all += g.each;
+                lo = lo && lo < g.each ? lo : g.each;
+                hi = std::max(hi, g.each);
+            }
+            if (grid_on && all > 0) { // "If you buy it": the whole stall, and the wallet after it (true sums)
+                const int n = static_cast<int>(grid.size());
+                band = 2;
+                band_txt = std::to_string(n) + " on his stall today, " + Num(lo) + " to " + Num(hi) + " Bells each";
+                t1.push_back({"All of it", Num(all), "for " + std::to_string(n) + (n == 1 ? " plant" : " plants"), 1, ""});
+                if (wallet_ok)
+                    t1.push_back({wallet >= all ? "Wallet after" : "Short by", Num(wallet >= all ? wallet - all : all - wallet),
+                                  "from " + Num(wallet) + " in your wallet", 1, ""});
+            } else
+                t1.push_back({"He comes back", "Next week or later", back, 0, ""});
         }
         if (id == 8) {
             const uint16_t tk = find_label("RollanTicket");
@@ -640,8 +661,6 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             u.push_back({"Mystery set", "Wall and floor", "she picks the design", 0, ""});
             u.push_back({"She comes back", "Next week or later", back, 0, ""});
         }
-        if (id == 6 && s.stock_ok) // Leif's stall: Land.Shop 0x490B38 (Kicks' and Saharah's stock is not found)
-            stock_grid(s.stock_leif.data(), s.stock_leif.size());
         if (grid_on)
             u.clear();
         break;

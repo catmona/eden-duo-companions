@@ -272,11 +272,21 @@ std::vector<std::string> Catalog::ItemIcons(uint16_t id, bool big) {
     const Item* it = FindItem(id);
     if (!it)
         return out;
-    if (big && !it->res_name.empty())
+    // v5 shops10: furniture's pocket icon is the game's generic leaf (Layout_MenuIcon_Leaf) or a dish cloche, so
+    // a shelf, a stall or a sold row of leaves says nothing (judges b03/b04, Dec 8): a furniture item ("Ftr..."
+    // resource) or a leaf item shows its own picture first at every size. The game names a remakeable item's
+    // picture "<family><res>_Remake_0_0" (item icon resolver 0x19f6a60), so that name is tried first.
+    const bool own = big || it->res_name.starts_with("Ftr") || it->menu_icon == "Layout_MenuIcon_Leaf";
+    if (own && !it->res_name.empty())
         for (const char* fam :
              {"Layout_FtrIcon_", "Layout_ClosetIcon_", "Layout_DIYRecipeIcon_",
-              "Layout_CookingIcon_", "Layout_GardeningIcon_", "Layout_DoorOrnamentIcon_"})
+              "Layout_CookingIcon_", "Layout_GardeningIcon_", "Layout_DoorOrnamentIcon_"}) {
+            if (!big && std::string_view{fam} == "Layout_DIYRecipeIcon_")
+                continue; // a recipe card's picture is the crafted item, not the item in the pocket
+            if (it->remake >= 0)
+                out.push_back(fam + it->res_name + "_Remake_0_0");
             out.push_back(fam + it->res_name);
+        }
     if (!it->menu_icon.empty())
         out.push_back(it->menu_icon);
     return out;
