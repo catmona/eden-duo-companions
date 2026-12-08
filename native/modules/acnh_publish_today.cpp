@@ -816,7 +816,12 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
             // a91: gst is Wisp, gul is Gulliver and gulB his pirate Gullivarrr in the game's STR_SNpcName (the old titles
             // had Gulliver on gst and Gullivarrr on gul): the title says the name the table gives this visitor; a failed
             // read shows no row
-            const std::string nm = Msg("String/Npc/STR_SNpcName", lab, v.named ? std::string{} : lab);
+            std::string nm = Msg("String/Npc/STR_SNpcName", lab, v.named ? std::string{} : lab);
+            if (nm.empty() && lab.size() == 4 && lab.back() == 'A') { // the table keeps Wisp as gstB only
+                std::string alt = lab;
+                alt.back() = 'B';
+                nm = Msg("String/Npc/STR_SNpcName", alt);
+            }
             if (nm.empty())
                 continue;
             own.push_back({v.named ? (de ? nm + " helfen" : "Help " + nm) : std::string{de ? v.de : v.en}, nm,
