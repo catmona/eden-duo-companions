@@ -15,6 +15,7 @@
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
+#include "acnh_lang_grammar.h"
 #include "acnh_lang.h"
 
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
@@ -142,7 +143,8 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
     o.T("txt.ev3.sub", DLong(xe) + "  \xC2\xB7  " + InDays(xe - today, true));
     o.T("txt.ev3.l1", today < r2s ? "Festive recipes from " + DLong(r2s) + ", " + InDays(r2s - today, false)
                                   : "Festive recipes now, until " + DLong(r2e - 1));
-    o.T("txt.ev3.l2", today < r2s ? "From then on, shaken trees drop ornaments" : "Shaken trees drop ornaments until then");
+    // the game's own words (rei/SP_rei.msbt 024: "you can shake a decorated cedar tree to find those [ornaments]")
+    o.T("txt.ev3.l2", today < r2s ? "From then on, decorated cedars drop ornaments" : "Decorated cedars drop ornaments until then");
     // the festive set: RecipeCraftParam rows whose CraftUnlock (raw column 0x34a742ad) is
     // SeasonChristmasOrnament, matched to the catalog's recipes by UniqueID
     const Bcsv* rt = cat->Table("RecipeCraftParam");
@@ -183,7 +185,7 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
     const size_t n = std::min<size_t>(set.size(), 6);
     o.I("ev3.n", static_cast<int64_t>(n));
     std::vector<uint16_t> mats;
-    int craft = 0;
+    int craft = 0, lshown = 0;
     // tile geometry (p3_talk.py): L 24, P 18, G 24, LW 1192, cw = (LW - 2P - G) / 2, name at x + 92
     const int cw = (1192 - 36 - 24) / 2;
     for (size_t k = 0; k < 6; ++k) {
@@ -192,7 +194,14 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
         if (k >= n)
             continue;
         const auto* r = set[k];
-        craft += CanCraft(*r, have_p, have_s, storage) ? 1 : 0;
+        // each row its own item picture and whether the recipe is learned (r5: six identical recipe cards, no row
+        // said learned); only a learned recipe counts as craftable
+        const bool lrn = r->uid < 2048 && (s.recipe_collect[r->uid >> 3] >> (r->uid & 7)) & 1;
+        lshown += lrn ? 1 : 0;
+        craft += lrn && CanCraft(*r, have_p, have_s, storage) ? 1 : 0;
+        o.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(r->item) + "?s=64&trim=1");
+        o.I(p + "lrn", lrn ? 1 : 0);
+        o.T("txt." + p + "lr", lrn ? "Learned" : "Not learned");
         o.T("txt." + p + "name", ItemTitle(s, r->item));
         int mx = 24 + 18 + static_cast<int>(k % 2) * (cw + 24) + 92;
         for (size_t j = 0; j < 3; ++j) {
@@ -217,6 +226,7 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
     o.I("ev3.alert", craft > 0 ? 2 : 1);
     o.T("txt.ev3.alert", craft > 0 ? std::to_string(craft) + " of these can" +
                                          " be crafted now"
+                         : lshown == 0 ? "Nothing to craft yet: none of these is learned"
                          : held_orn == 0 ? "Nothing to craft yet: every one of these needs ornaments"
                                          : "Nothing to craft yet: more ornaments needed");
     std::stable_sort(mats.begin(), mats.end(), [](uint16_t a, uint16_t b) {
@@ -272,6 +282,12 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
         key = Mix(key, (uint64_t(s.kabu_ok) << 50) | (uint64_t(s.kabu[2 + std::clamp(Weekday(today) - 1, 0, 5) * 2]) << 16) |
                            (uint64_t(xs.field_ok) << 12) | (uint64_t(w.ok_fossils) << 11) | (uint64_t(w.ok_rocks) << 10) |
                            (uint64_t(w.ok_spot) << 9) | (uint64_t(w.money) << 8) | (uint64_t(w.spot) << 4) | uint64_t(w.fossils));
+        // visits14: the Nook Miles+ and savings rows
+        key = Mix(key, uint64_t(s.bank));
+        key = MixBytes(key, s.nmp_order.data(), s.nmp_order.size() * sizeof(s.nmp_order[0]));
+        for (const uint16_t id : s.nmp_order)
+            if (id < 512)
+                key = Mix(key, (uint64_t(id) << 24) | (uint64_t(s.nmp_reward[id]) << 16) | s.nmp_flags[id]);
     }
     if (o_nd.key == key)
         return;
@@ -328,9 +344,11 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
         rows.push_back({npc + s.visitor_label + "?s=80",
                         Msg("String/Npc/STR_SNpcName", s.visitor_label, s.visitor_label) + " is on the plaza today",
                         VisitWhat(s.visitor_label, de)});
-    // the nearest resident birthday this week (a month ahead is not news on a morning card)
+    // the nearest resident birthday: this week among the news; a later one only fills the card's last rows (visits14,
+    // r5 "six rows each with its own content")
+    Row later;
     if (const Bcsv* race = cat->Table("NmlNpcRaceParam")) {
-        int64_t best = 8;
+        int64_t best = 367;
         std::string who;
         for (const auto& r : s.residents) {
             if (!r.present || r.species >= race->Rows())
@@ -351,8 +369,8 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
             }
         }
         if (!who.empty())
-            rows.push_back({npc + who + "?s=80", cat->VillagerName(l, who) + "'s birthday: " + DLong(today + best),
-                            InDays(best, true)});
+            (best < 8 ? rows.emplace_back() : later) = {npc + who + "?s=80", cat->VillagerName(l, who) + "'s birthday: " +
+                                                       DLong(today + best), InDays(best, true)};
     }
     // the festive recipes (the event page's run)
     {
@@ -401,6 +419,50 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
             }
         }
     }
+    // visits14: the day's standing news fills the card to six rows, each its own fact read from the save: today's
+    // Nook Miles+ tasks (EventFlagsLifeSupportDailyParam, as Today), the savings' interest on the 1st (abd.int:
+    // a 0.05 % rate, Bank / 2000), then the next birthday beyond the week
+    if (const Bcsv* nmp = cat->Table("EventFlagsLifeSupportDailyParam"); nmp && rows.size() < 6 && !s.nmp_order.empty()) {
+        int open = 0, all = 0;
+        std::string first;
+        for (const uint16_t id : s.nmp_order) {
+            if (all >= 5 || id >= 512)
+                break;
+            for (size_t r = 0; r < nmp->Rows(); ++r) {
+                if (nmp->U(r, Bcsv::Key("UniqueID", "u16")) != id)
+                    continue;
+                ++all;
+                const uint32_t goal = nmp->U(r, Bcsv::Key("MaxValue", "u16"));
+                if (s.nmp_reward[id] || s.nmp_flags[id] >= goal)
+                    break;
+                ++open;
+                if (first.empty()) {
+                    char lab[8];
+                    std::snprintf(lab, sizeof lab, "%03u", static_cast<unsigned>(nmp->U(r, Bcsv::Key("MsID", "u16"))));
+                    const uint32_t item = nmp->U(r, Bcsv::Key("ItemNameUniqueID", "u16"));
+                    if (item != 0xFFFE && item != 0xFFFF)
+                        first = ComposeItemMessage(*cat, l, "System/NookMilage/NookMilagePlus_Title", lab,
+                                                   static_cast<uint16_t>(item), 1, s.case_table.get());
+                    if (first.empty())
+                        first = Msg("System/NookMilage/NookMilagePlus_Title", lab);
+                }
+                break;
+            }
+        }
+        if (all > 0)
+            rows.push_back({std::string{Key} + "ui/icon/milepict?s=56",
+                            open == 0 ? "Nook Miles+: all " + std::to_string(all) + " done today"
+                                      : "Nook Miles+: " + std::to_string(open) + " of " + std::to_string(all) + " to do today",
+                            open == 0 ? std::string{"New tasks come with each one done"} : "First: " + first});
+    }
+    if (s.bank >= 2000 && rows.size() < 6) {
+        const int64_t first = DaysFromCivil(g.m == 12 ? g.y + 1 : g.y, g.m % 12 + 1, 1);
+        rows.push_back({std::string{Key} + "icon/menu/MoneyBag010?s=56",
+                        "Interest on " + std::string{MonAp[g.m % 12]} + " 1: about " + Num(s.bank / 2000) + " Bells",
+                        "On your savings of " + Num(s.bank) + ", " + InDays(first - today, false)});
+    }
+    if (!later.icon.empty() && rows.size() < 6)
+        rows.push_back(later);
     if (rows.size() > 6)
         rows.resize(6);
     o.I("nd.n", static_cast<int64_t>(rows.size()));

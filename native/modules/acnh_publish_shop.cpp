@@ -264,14 +264,16 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     // shops10 (judge b06: the rule was the same whatever the shop): the shop's stage (Land.Shop level, the map's
     // xs.shop_level_map: 2 the first Cranny, 3 the upgraded one) picks the line; a renovation under way says so
     const int stage = xs.shop_level_map;
+    // the game's words (SP_PublicAnnouncement_10_Rco_Once 132: "The shop interior has expanded and they sell even
+    // more products than before"): no "floors" (r5 item 10)
     if (stage >= 3) {
-        o_shop.T("shop.rule.1", "Nook's Cranny is upgraded: two floors,");
+        o_shop.T("shop.rule.1", "Nook's Cranny is upgraded: a bigger shop,");
         o_shop.T("shop.rule.2", "the most a shop on this island grows to.");
     } else if (stage == 2 && xs.market_construction2 > 0) {
         // pop12 (judge r3 sold-record: "being upgraded" beside "Open until 10 PM"): this page shows only inside, so the
-        // shop is open today; the game shuts it tomorrow for the work and it opens with two floors the day after
+        // shop is open today; the game shuts it tomorrow for the work and it opens bigger the day after
         o_shop.T("shop.rule.1", "Nook's Cranny closes tomorrow for its upgrade:");
-        o_shop.T("shop.rule.2", "it opens again with two floors the day after.");
+        o_shop.T("shop.rule.2", "it opens again bigger, more on its shelves.");
     } else {
         o_shop.T("shop.rule.1", "To upgrade Nook's Cranny: open 30 days,");
         o_shop.T("shop.rule.2", "about 200,000 Bells traded, Mabel visited once.");

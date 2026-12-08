@@ -258,7 +258,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
         if (key != tc_key) {
             tc_key = key;
             const bool de = lang == static_cast<int>(Lang::EUde);
-            auto L = [de](const char* en, const char* ger) { return std::string{de ? ger : en}; };
+            auto L = [de](const std::string& en, const std::string& ger) { return de ? ger : en; };
             int kind = 1;
             std::string name, kick;
             tk_mode = 0; // the v5 talk page (tk.*): 1 a villager's card, 2 talking with someone not named
@@ -698,12 +698,19 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                             e.b[0] = static_cast<char>(e.b[0] - 0x20);
                     } else if (r.type == 4) { // the photo and the poster: collected or not, in words
                         const bool ph = item[0] >= 0, po = item[1] >= 0, hp = (own & 1) != 0, hq = (own & 2) != 0;
-                        e.one = ph && po ? (hp && hq   ? L("Photo and poster collected", "Foto und Poster gesammelt")
-                                            : hp       ? L("Photo collected, no poster yet", "Foto gesammelt, noch kein Poster")
-                                            : hq       ? L("Poster collected, no photo yet", "Poster gesammelt, noch kein Foto")
-                                                       : L("No photo or poster yet", "Noch kein Foto oder Poster"))
-                                : ph     ? (hp ? L("Photo collected", "Foto gesammelt") : L("No photo yet", "Noch kein Foto"))
-                                         : (hq ? L("Poster collected", "Poster gesammelt") : L("No poster yet", "Noch kein Poster"));
+                        // visits14 (r5 talk: "No photo or poster yet" beside his poster art read as a contradiction):
+                        // the row names the items by their owner, as the game's item names do ("Jeremiah's poster")
+                        const std::string pn = name + "'s ", dn = " von " + name;
+                        const auto both = [&](const char* en, const char* de) { return L(pn + "photo and poster: " + en, "Foto und Poster" + dn + ": " + de); };
+                        const auto one = [&](const char* it, const char* itd, const char* en, const char* de) {
+                            return L(pn + it + ": " + en, std::string{itd} + dn + ": " + de);
+                        };
+                        e.one = ph && po ? (hp && hq   ? both("collected", "gesammelt")
+                                            : hp       ? L(pn + "photo collected, poster not yet", "Foto" + dn + " gesammelt, Poster noch nicht")
+                                            : hq       ? L(pn + "poster collected, photo not yet", "Poster" + dn + " gesammelt, Foto noch nicht")
+                                                       : both("still to collect", "noch zu sammeln"))
+                                : ph     ? one("photo", "Foto", hp ? "collected" : "still to collect", hp ? "gesammelt" : "noch zu sammeln")
+                                         : one("poster", "Poster", hq ? "collected" : "still to collect", hq ? "gesammelt" : "noch zu sammeln");
                     } else if (r.type == 1 || r.type == 2) {
                         e.one = r.b.empty() ? r.a : r.a + " " + r.b;
                     } else {
