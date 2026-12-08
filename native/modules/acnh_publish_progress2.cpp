@@ -43,6 +43,14 @@ using namespace pub;
 
 namespace {
 
+// shops14b: "A right room" mid-line reads "a right room" (r5: the capital A in "Next: A right room")
+std::string Lower1(std::string t) {
+    if (!t.empty() && t[0] >= 'A' && t[0] <= 'Z')
+        t[0] = static_cast<char>(t[0] - 'A' + 'a');
+    return t;
+}
+
+
 int ForcedPg2() {
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
     char b[PROP_VALUE_MAX] = {};
@@ -131,6 +139,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         o.T("pg2.bicon", type > 0 && !txt.empty() ? bicon : std::string{});
         o.T("pg2.btxt", type > 0 ? txt : std::string{});
         o.I("pg2.bx", bicon.empty() ? -38 : 0);
+        // shops14d (r5: the "g" of "Stone bridge" ended 1-2 px above the band): the band 6 px lower under a name
+        o.I("pg2.by", want == 2 || want == 3 ? 6 : 0);
         for (int k = 1; k <= 3; ++k) // nightc5: the words' colour at C2 by band type (total / done cream, alert gold)
             o.I("pg2.bk" + std::to_string(k), type == k && !txt.empty() ? 1 : 0);
     };
@@ -172,6 +182,14 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             o.T(p + "l", r.l);
             o.T(p + "v", r.v);
             o.I(p + "b", std::clamp(r.bar, 0, 1000));
+            // shops14d (r5 M8: own-house, bridge and stamp-rally rows held their words in the left quarter): there the
+            // value ends at the tile's right edge (1176, the icon's 18 px mirrored) on the label's line, both centred
+            // in the space over the bar; drop-off and the hotel keep the stacked rows (offsets 0)
+            const bool right = has && (want == 2 || want == 3 || want == 4) && !r.v.empty();
+            const bool bar = r.bar >= 0;
+            o.I(p + "vx", right ? std::max(0, 1028 - w44(r.v)) : 0);
+            o.I(p + "vy", !right ? 0 : X == 'B' ? (bar ? -44 : -42) : (bar ? -30 : -39));
+            o.I(p + "ly", !right ? 0 : X == 'B' ? (bar ? 8 : 15) : (bar ? 22 : 17));
             for (const char Y : {'A', 'B', 'C'}) {
                 const std::string q = std::string{"pg2."} + Y + std::to_string(j);
                 const bool here = has && Y == X && j < max;
@@ -264,8 +282,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             rs.push_back({std::string{Key} + "map/icon/museum?s=60", "Give it to Blathers", "Donate it at the museum"}); // nightc7: the museum building, as the design
         if (counter > 0)
             // shops13 (r4): the row leads with what the counter adds over the box, its hours on the label line
-            rs.push_back({ui + "icon/bellr?s=64", "Sell it at the counter, open 8 AM to 10 PM",
-                          Num(counter - box) + " Bells more"});
+            // shops14b (r5 M15: 480 and 600 in the facts, then "120 Bells more"): the row says when, not the sum again
+            rs.push_back({ui + "icon/bellr?s=64", "Or sell it at the counter today", "8 AM to 10 PM"});
         // home12 (newday/drop-off hole): what the box pays for all the pockets hold that sells, tools and Bells left out
         {
             int64_t all = 0, all_counter = 0;
@@ -286,12 +304,14 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             // shops13 (r4): the whole pockets as the alternatives (it repeated "the box pays tomorrow" as a row), the box
             // and the counter, so the card fills the page
             if (things > 1 && all > box) {
-                rs.push_back({ui + "icon/box?s=64", "Or drop off all " + std::to_string(things) + " things you carry",
-                              Num(all) + " Bells"});
-                rs.push_back({ui + "icon/bellr?s=64", "Or sell them all at the counter", Num(all_counter) + " Bells"});
+                // shops14b (r5 M19: the rows were about all 28 things, not the item): one row, named as the whole
+                // pockets with this item among them
+                rs.push_back({ui + "icon/box?s=64",
+                              "With the " + std::to_string(things - 1) + " other things you carry: box " + Num(all) + " Bells",
+                              "counter " + Num(all_counter)});
             }
         }
-        section('A', static_cast<int>(std::min<size_t>(rs.size(), 3)), "Instead", "");
+        section('A', static_cast<int>(std::min<size_t>(rs.size(), 3)), "Other ways to part with it", "");
         rows('A', 3, rs);
         break;
     }
@@ -319,22 +339,22 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             band(s.bank >= loan ? 2 : 3, bell34, Num(loan) + " Bells left on the loan" + // shops13: covered is good news
                                 (s.bank >= loan ? ": your savings cover it" : ", paid at the ATM"));
         else if (loan == 0 && !top && lv >= 1)
-            band(2, bell34, std::string{"Loan paid off: "} + house::Next(lv) + " is next");
+            band(2, bell34, std::string{"Loan paid off: "} + Lower1(house::Next(lv)) + " is next");
         else if (loan == 0 && top)
             band(2, bell34, "Every loan paid off and every room built");
         else
             band(0, "", "");
         facts({{"Loans paid", bell34, paid >= 0 ? Num(paid) : ""},
                {"In savings", bell34, s.bank >= 0 ? Num(s.bank) : ""},
-               {"Upgrades", ui + "icon/house?s=34", lv >= 1 ? of(lv - 1, house::Top - 1) : ""}});
+               {"Upgrades", "", lv >= 1 ? of(lv - 1, house::Top - 1) : ""}}); // shops14b (r5: house glyph x3)
         std::vector<Row> rs;
         if (cap > 0)
             rs.push_back({ui + "icon/box?s=64", "Items stored", of(stored, cap), permille(stored, cap)});
         if (lv >= 1 && !top) {
             // shops13 (r4): the game's home mark (the flat black plyhs read as a mask by day); the next room's storage
             // as its gain, the stored count is said once (row 1)
-            rs.push_back({ui + "icon/house?s=64",
-                          "Next: " + std::string{house::Next(lv)}, Num(house::Loan(lv)) + " Bells"});
+            rs.push_back({ui + "icon/bellr?s=64",
+                          "Next: " + Lower1(house::Next(lv)), Num(house::Loan(lv)) + " Bells"});
             rs.push_back({ui + "icon/box?s=64", "Then it holds", Num(house::Storage(lv + 1)) + " items"});
         } else if (top && cap > 0) {
             const int done = house::ExpansionsDone(cap);
@@ -383,7 +403,10 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         if (read) {
             rows('A', 3, {{std::string{Key} + "icon/menu/Bridge?s=64", "Bridges", of(bridges, kMax), permille(bridges, kMax)},
                           {std::string{Key} + "icon/menu/Slope?s=64", "Inclines", of(slopes, kMax), permille(slopes, kMax)},
-                          {ui + "icon/island?s=64", "Island rating", "15 points for each one built"}});
+                          // shops14b (r5: the biggest type was the static "15 points for each one built"): the
+                          // value is what the built ones add, the rule on the label line
+                          {ui + "icon/island?s=64", "Island rating, 15 points each",
+                           "+" + Num(15 * (bridges + slopes)) + " points"}});
         } else
             rows('A', 2, {});
         break;
