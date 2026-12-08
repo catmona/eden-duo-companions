@@ -600,6 +600,13 @@ dsmod_add_module(dsmod-acnh EXCLUDE_FROM_ALL
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(dsmod-acnh PRIVATE "-ffile-prefix-map=${EDEN_SOURCE_ROOT}=."
         "-ffile-prefix-map=${CMAKE_CURRENT_LIST_DIR}=native/modules")
+    # The runtime refuses a module file over 64 MiB, and it counts the unstripped debug sections
+    # (about 62 MB of a 66.9 MB diagnostics build). The diagnostics build keeps only line tables,
+    # which still give file:line for a crash address; code is unchanged (-g level does not change
+    # codegen). The release keeps its full debug info.
+    if(EDEN_ACNH_BUILD_DIAGNOSTICS)
+        target_compile_options(dsmod-acnh PRIVATE -gline-tables-only)
+    endif()
 endif()
 if(BUILD_TESTING AND NOT ANDROID)
     # the lab's scenario loader (acnh_lab.h); the host harness itself is native/lab/lab_host.cpp
