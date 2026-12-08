@@ -221,7 +221,8 @@ const OwnWord Own[] = {
     {"v5.mom.zfish", "Fish, with a rod", "Fische, mit der Angel"},
     {"v5.mom.zsea", "Sea creatures, diving", "Meerestiere, tauchend"},
     {"v5.mom.z0", "Nothing here you have not caught", "Hier nichts, was du nicht schon hast"},
-    {"v5.mom.zlast", "Last look", "Letzter Blick"},
+    {"v5.mom.zlast", "Going home", "Heimreise"},
+    {"v5.mom.zpk", "Your pockets", "Deine Taschen"},
     {"v5.mom.zhome", "Talk to him at the dock to go home", "Sprich am Steg mit ihm, um heimzukehren"},
     {"map.shops", "Shops", "Läden"},
     {"crit.todo", "Not Caught", "Nicht gefangen"}, // Critters: the third filter chip
