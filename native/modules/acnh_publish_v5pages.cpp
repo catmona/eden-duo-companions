@@ -129,15 +129,15 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     o_crit.T("crit.v5.hn", !s.clock_ok      ? ""
                            : nh <= HereRows ? (de ? N(nh) + " von " + N(nm) + " diesen Monat"
                                                   : N(nh) + " of the " + N(nm) + " to catch this month")
-                           : de             ? N(HereRows) + " von " + N(nh) + " jetzt da  Â·  " + N(nm) + " diesen Monat"
-                                            : N(HereRows) + " of " + N(nh) + " here now  Â·  " + N(nm) + " this month");
+                           : de             ? N(HereRows) + " von " + N(nh) + " jetzt da  ·  " + N(nm) + " diesen Monat"
+                                            : N(HereRows) + " of " + N(nh) + " here now  ·  " + N(nm) + " this month");
     const auto later_note = [&](int rows) {
         std::string t;
         if (nl > 0)
             t = nl <= rows ? (de ? N(nl) + " noch vor Mitternacht" : N(nl) + " more before midnight")
                            : (de ? N(rows) + " von " + N(nl) + " vor Mitternacht" : N(rows) + " of " + N(nl) + " before midnight");
         if (nt > 0)
-            t += (t.empty() ? "" : "  Â·  ") + (de ? N(nt) + " ab morgen" : N(nt) + " from tomorrow");
+            t += (t.empty() ? "" : "  ·  ") + (de ? N(nt) + " ab morgen" : N(nt) + " from tomorrow");
         return t;
     };
     o_crit.T("crit.v5.tn", !s.clock_ok ? "" : later_note(LaterRows));
@@ -146,8 +146,8 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     const std::string out_now = nh <= HereRows ? (de ? N(nh) + " jetzt da" : N(nh) + " out now")
                                                : (de ? N(HereRows) + " von " + N(nh) + " jetzt da" : N(HereRows) + " of " + N(nh) + " out now");
     o_crit.T("crit.v5.stc", !s.clock_ok ? ""
-                            : de       ? out_now + "  Â·  " + N(left) + " insgesamt"
-                                       : out_now + "  Â·  " + N(left) + " in all");
+                            : de       ? out_now + "  ·  " + N(left) + " insgesamt"
+                                       : out_now + "  ·  " + N(left) + " in all");
     o_crit.I("crit.t.n", std::min(nl, LaterRows));
     o_crit.T("crit.h.empty", nh ? ""
                              : !s.clock_ok ? (de ? "Die Uhrzeit ist noch nicht gelesen" : "The time is not read yet")
