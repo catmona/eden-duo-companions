@@ -9,6 +9,8 @@
 //
 //   lab_host <out dir> <romfs root>[;<root>...] <scenario.json>...
 //     writes <out dir>/<id>.values.json per scenario; prints "LAB <id> pg=<n> binds=<n> ms=<n>" per scenario.
+//   lab_host <out file> <romfs root>[;<root>...] --tables
+//     writes the game tables the scenarios draw their data from (items, critters, villagers, villager races) as JSON
 // The roots are tried in order for every romfs file (the first that has it wins). Built by acnh-v3/lab/lab.py.
 
 #include <algorithm>
@@ -24,6 +26,7 @@
 #include <variant>
 #include <vector>
 
+#include "acnh_bcsv.h"
 #include "acnh_catalog.h"
 #include "acnh_font.h"
 #include "acnh_lab.h"
@@ -194,6 +197,47 @@ int main(int argc, char** argv) {
     services.romfs = &romfs;
     services.catalog = &catalog;
     services.fonts = &fonts;
+    if (std::string{argv[3]} == "--tables") { // acnh-v3/lab/make_base.py: ids and labels for believable scenarios
+        catalog.Load();
+        std::ofstream o(out_dir, std::ios::binary);
+        const auto q = [](const std::string& t) {
+            std::string r = "\"";
+            for (const char c : t)
+                r += c == '"' || c == '\\' ? std::string{"\\"} + c : std::string(1, c);
+            return r + "\"";
+        };
+        o << "{\"items\":[";
+        bool first = true;
+        for (const auto& it : catalog.Items()) {
+            o << (first ? "" : ",") << "[" << it.id << "," << q(it.label) << "," << it.price << "," << it.stack_max
+              << "," << it.kind << "]";
+            first = false;
+        }
+        o << "],\"critters\":[";
+        for (int k = 0; k < 3; ++k) {
+            o << (k ? "," : "") << "[";
+            first = true;
+            for (const auto& c : catalog.Critters(k)) {
+                o << (first ? "" : ",") << "[" << c.uid << "," << c.item << "," << q(c.label) << "]";
+                first = false;
+            }
+            o << "]";
+        }
+        o << "],\"villagers\":[";
+        first = true;
+        for (const auto& v : catalog.Villagers()) {
+            o << (first ? "" : ",") << "[" << q(v.label) << "," << int{v.personality} << "," << int{v.birth_month}
+              << "," << int{v.birth_day} << "]";
+            first = false;
+        }
+        o << "],\"races\":[";
+        if (const acnh::Bcsv* race = catalog.Table("NmlNpcRaceParam"))
+            for (size_t r = 0; r < race->Rows(); ++r)
+                o << (r ? "," : "") << q(race->Str(r, acnh::Bcsv::Key("Label", "string8")));
+        o << "]}";
+        std::printf("LAB tables %zu items\n", catalog.Items().size());
+        return 0;
+    }
     int bad = 0;
     for (int a = 3; a < argc; ++a) {
         const auto ts = std::chrono::steady_clock::now();
