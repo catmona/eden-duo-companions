@@ -33,6 +33,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "acnh_bcsv.h"
@@ -567,20 +568,69 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         // shops11 (judge b07: "Jolly Redd", his boat's name, "on Redd's boat" and "On the boat today" said one thing four
         // times): his name stays in the title, the boat in the grid's title; the hero names what he sells
         kind = std::string{"Art"} + kDot + "real or fake";
-        // v5 visitors: no not-read hero; his face leads, the art price is the game's fixed 4,980
+        // v5 visitors: no not-read hero; his face leads. save11c (C13): the price is the game's own, ItemParam.Price of
+        // each real work on the boat (a forgery is sold at its real twin's price), never a constant (the owner's tables
+        // may be modded); without the boat's stock there is no price
         look_icon = std::string{Key} + "icon/npc/fox?s=190&trim=1";
         name = "Paintings and statues";
-        constexpr int64_t kArt = 4980;
+        // real or fake from the game's item table: a forgery is the item labelled "<real label>Fake"; a work of art is
+        // an item of a kind (ItemParam.ItemKind) that has forgeries, so the works that are always real count too
+        std::unordered_map<std::string, const Catalog::Item*> by_label;
+        std::vector<uint32_t> art_kinds;
+        if (s.stock_ok) {
+            stock_grid(s.stock_redd.data(), s.stock_redd.size());
+            for (const auto& ci : cat->Items())
+                if (!ci.label.empty())
+                    by_label.emplace(ci.label, &ci);
+            for (const auto& [l, ci] : by_label) {
+                if (l.size() <= 4 || l.compare(l.size() - 4, 4, "Fake") != 0)
+                    continue;
+                const auto f = by_label.find(l.substr(0, l.size() - 4));
+                if (f != by_label.end() && std::find(art_kinds.begin(), art_kinds.end(), f->second->kind) == art_kinds.end())
+                    art_kinds.push_back(f->second->kind);
+            }
+        }
+        int real = 0, fake = 0;
+        int64_t lo = 0, hi = 0;
+        for (auto& g : grid) {
+            const auto* ci = cat->FindItem(g.id);
+            if (!ci || ci->label.empty())
+                continue;
+            const std::string& l = ci->label;
+            const Catalog::Item* twin = nullptr;
+            if (l.size() > 4 && l.compare(l.size() - 4, 4, "Fake") == 0) {
+                const auto f = by_label.find(l.substr(0, l.size() - 4));
+                if (f == by_label.end())
+                    continue;
+                twin = f->second;
+                g.tag = "fake", ++fake;
+            } else if (std::find(art_kinds.begin(), art_kinds.end(), ci->kind) != art_kinds.end()) {
+                twin = ci;
+                g.tag = "real", ++real;
+            } else {
+                continue;
+            }
+            // shops11 (judge b07: a fake at "0"): he asks a forgery's real twin's price
+            g.each = twin->price > 0 ? twin->price : 0;
+            if (g.each > 0) {
+                lo = lo == 0 ? g.each : std::min(lo, g.each);
+                hi = std::max(hi, g.each);
+            }
+        }
         // the hero's yellow band (judge b07: an empty band under the title): the one rule that matters before buying
         band = 2;
         band_txt = "Blathers takes only the real ones";
         segs.push_back({0, "A work of art", true});
-        segs.push_back({1, "", false});
-        segs.push_back({0, Num(kArt), false});
+        if (hi > 0) {
+            segs.push_back({1, "", false});
+            segs.push_back({0, lo == hi ? Num(hi) : Num(lo) + " to " + Num(hi), false});
+        }
         s1 = 5;
-        if (wallet_ok)
-            t1.push_back({wallet >= kArt ? "Wallet after" : "Short by", Num(wallet >= kArt ? wallet - kArt : kArt - wallet),
+        if (wallet_ok && hi > 0 && lo == hi)
+            t1.push_back({wallet >= hi ? "Wallet after" : "Short by", Num(wallet >= hi ? wallet - hi : hi - wallet),
                           "from " + Num(wallet) + " in your wallet", 1, ""});
+        else if (wallet_ok)
+            t1.push_back(wallet_tile);
         if (s.donated_ok) {
             int done = 0;
             for (const auto& w : coll::Artworks)
@@ -595,19 +645,6 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         u.push_back({"On his boat", "4 works", "and 2 pieces of furniture", 0, ""});
         u.push_back({"If it is fake", "Blathers refuses it", "a real one goes to the museum", 0, ""});
         if (s.stock_ok) { // Land.Shop 0x490C38: four works, then two pieces of furniture; a forgery has its own id
-            stock_grid(s.stock_redd.data(), s.stock_redd.size());
-            int real = 0, fake = 0;
-            for (auto& g : grid)
-                for (const auto& w : coll::Artworks) {
-                    if (g.id == w.id)
-                        g.tag = "real", ++real;
-                    else if (w.fake && g.id == w.fake)
-                        g.tag = "fake", ++fake;
-                    else
-                        continue;
-                    g.each = kArt; // shops11 (judge b07: a fake at "0"): he asks the same 4,980 for a forgery
-                    break;
-                }
             if (real + fake > 0)
                 note = std::to_string(real) + " real, " + std::to_string(fake) + " fake";
             if (!grid.empty())
