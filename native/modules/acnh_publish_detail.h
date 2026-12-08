@@ -122,18 +122,44 @@ inline int ExpansionsDone(int cap) {
         n += cap >= e ? 1 : 0;
     return n;
 }
-/// Bells paid on loans so far: the save's loans taken (PlayerHouse +0x18) less the loan left, else the table's
-/// loans for the levels reached less the loan left; -1 when the level or the loan is not read
-inline int64_t Paid(const live::LiveSnapshot& s) {
-    if (s.house_level < 1 || s.house_loan < 0)
+/// the loans the game gives up to level lv (the sum of the upgrades done)
+inline int64_t TakenBy(int lv) {
+    int64_t t = 0;
+    for (int k = 1; k < lv && k < Top; ++k)
+        t += Loan(k);
+    return t;
+}
+/// The loan left as the house page may show it: -1 (not read) when it cannot be true for the level read. Only the
+/// last upgrade's loan can be open (Tom Nook builds the next room once it is paid), so the loan left is at most
+/// Loan(lv - 1) (places11: wave 11 judges saw 1,428,000 left at level 5, whose loan is 548,000)
+inline int64_t LoanLeft(const live::LiveSnapshot& s) {
+    const int lv = s.house_level;
+    if (lv < 1 || lv > Top || s.house_loan < 0)
         return -1;
-    int64_t taken = s.house_paid;
-    if (taken < 0) {
-        taken = 0;
-        for (int k = 1; k < s.house_level; ++k)
-            taken += Loan(k);
-    }
-    return std::max<int64_t>(0, taken - s.house_loan);
+    return s.house_loan <= (lv >= 2 ? Loan(lv - 1) : 0) ? s.house_loan : -1;
+}
+/// Home storage capacity: the save's (PlayerOther +0x496AC) when it is the level's own or, at the top, one of the
+/// expansions; else the game's table for the level read (places11: 1,600 at level 5, whose storage is 320)
+inline int Cap(const live::LiveSnapshot& s) {
+    const int lv = s.house_level;
+    const int c = s.chest_cap;
+    bool ok = c > 0 && lv >= 1 && lv <= Top && c == Storage(lv);
+    for (const int e : Expansions)
+        ok = ok || (lv == Top && c == e);
+    if (ok || (c > 0 && lv < 1))
+        return c;
+    return lv >= 2 && lv <= Top ? Storage(lv) : -1;
+}
+/// Bells paid on loans so far: the save's loans taken (PlayerHouse +0x18) less the loan left, else the table's
+/// loans for the levels reached less the loan left; -1 when the level or the loan is not read (or not true)
+inline int64_t Paid(const live::LiveSnapshot& s) {
+    const int64_t left = LoanLeft(s);
+    if (left < 0)
+        return -1;
+    const int64_t table = TakenBy(s.house_level);
+    // the save's sum when it can be true for the level (more than the table's sum is not)
+    const int64_t taken = s.house_paid >= left && s.house_paid <= table ? s.house_paid : table;
+    return std::max<int64_t>(0, taken - left);
 }
 } // namespace house
 

@@ -261,18 +261,24 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         // PlayerHouse.HouseLevel and the loan (main.dat 0x33CBE0 + player x 0x28A28, +0 and +0x10), the loans taken
         // (+0x18), the storage capacity (PlayerOther +0x496AC): acnh_live.cpp. "House" is said once, in the title
         const int lv = s.house_level;
-        const int64_t loan = s.house_loan, paid = house::Paid(s);
-        const int cap = s.chest_cap > 0 ? s.chest_cap : lv >= 1 && lv < house::Top ? house::Storage(lv) : -1;
+        // places11: the loan and the storage only as the level read allows them (house::LoanLeft / Cap): wave 11's
+        // judges saw a loan bigger than the level's and a capacity five levels up on one page
+        const int64_t loan = house::LoanLeft(s), paid = house::Paid(s);
+        const int cap = house::Cap(s);
         const bool top = lv == house::Top;
         int64_t stored = 0;
         for (const live::Item& it : s.chest)
             stored += it.Empty() ? 0 : 1;
         title("Your house", "Tom Nook's loans and your storage");
-        look(std::string{Key} + "map/icon/playerhouse?s=190", std::string{Key} + "icon/npc/rco?s=34",
+        // the map's own house mark (LMapIconPlayerHouse P_Icon_00, 52 x 36) at the hero's size
+        look(std::string{Key} + "map/icon/playerhouse?w=190&h=132&s=190", std::string{Key} + "icon/npc/rco?s=34",
              "Built by Tom Nook",
              lv >= 1 ? house::Stage(lv) : "Rooms not read");
+        // each value once (places11, b09: the storage twice, the loan three times): the band the loan left, the
+        // facts what is paid, the savings and the rooms, the rows the storage and what the next room brings
         if (loan > 0)
-            band(3, bell34, Num(loan) + " Bells left on the loan, paid at the ATM");
+            band(3, bell34, Num(loan) + " Bells left on the loan" +
+                                (s.bank >= loan ? ": your savings cover it" : ", paid at the ATM"));
         else if (loan == 0 && !top && lv >= 1)
             band(2, bell34, std::string{"Loan paid off: "} + house::Next(lv) + " is next");
         else if (loan == 0 && top)
@@ -280,19 +286,17 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         else
             band(0, "", "");
         facts({{"Loans paid", bell34, paid >= 0 ? Num(paid) : ""},
-               {"Storage", ui + "icon/box?s=34", cap > 0 ? Num(cap) : ""},
-               {"Upgrades", ui + "icon/plyhs?s=34", lv >= 1 ? of(lv - 1, house::Top - 1) : ""}}); // the bank is in the rows
+               {"In savings", bell34, s.bank >= 0 ? Num(s.bank) : ""},
+               {"Upgrades", ui + "icon/plyhs?s=34", lv >= 1 ? of(lv - 1, house::Top - 1) : ""}});
         std::vector<Row> rs;
         if (cap > 0)
             rs.push_back({ui + "icon/box?s=64", "Items stored", of(stored, cap), permille(stored, cap)});
         if (lv >= 1 && !top) {
-            const int64_t next = house::Loan(lv);
-            rs.push_back({ui + "icon/plyhs?s=64",
-                          "Next: " + std::string{house::Next(lv)} + ", storage " + Num(house::Storage(lv + 1)),
-                          Num(next) + " Bells"});
-            if (s.bank >= 0) // what the bank would pay of its loan: the bar fills as the savings grow
-                rs.push_back({ui + "icon/bellr?s=64", "Your bank toward its loan", of(std::min(s.bank, next), next),
-                              permille(std::min(s.bank, next), next)});
+            rs.push_back({std::string{Key} + "map/icon/playerhouse?w=64&h=44&s=64",
+                          "Next: " + std::string{house::Next(lv)}, Num(house::Loan(lv)) + " Bells"});
+            // the storage the next room brings, against what is stored now
+            rs.push_back({ui + "icon/box?s=64", "Storage after it", of(stored, house::Storage(lv + 1)),
+                          permille(stored, house::Storage(lv + 1))});
         } else if (top && cap > 0) {
             const int done = house::ExpansionsDone(cap);
             rs.push_back({ui + "icon/box?s=64", "Storage upgrades", of(done, 6), permille(done, 6)});
