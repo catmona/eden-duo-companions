@@ -458,7 +458,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             uint16_t uid, item;
             int64_t price;
         };
-        std::vector<Row> rows;
+        std::vector<Row> rows, finds;
         if (ok)
             for (const auto& c : cat->Critters(k)) {
                 if (xs.Collected(c.item) || !(CritterHours(*cat, k, c.item, s.mo, s.hemi) & (1u << s.h)))
@@ -470,6 +470,13 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
                         continue;
                 }
                 const auto* it = cat->FindItem(c.item);
+                // visits14b: the dive table (SeafoodStatusParam) also holds the Pearl (ResName UnitIconPearl) and the
+                // communicator part (UnitIconPirateQuest); ItemParam names the 40 creatures "FtrDiveFish.." (as the
+                // catch test in acnh_catalog.cpp). Those two are finds, not creatures: named after them, not counted
+                if (k == 2 && it && !it->res_name.starts_with("FtrDiveFish")) {
+                    finds.push_back({c.uid, c.item, 0});
+                    continue;
+                }
                 rows.push_back({c.uid, c.item, it && it->price > 0 ? it->price / 4 : 0});
             }
         std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.price > b.price; });
@@ -483,18 +490,23 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         o.T(p + "head", ok ? std::to_string(rows.size()) + " " + (de ? De : En)[k] +
                                  (top > 0 ? (de ? ", bis " : ", up to ") + Num(top) + (de ? " Sternis" : " Bells") : "")
                            : "");
-        // as many names as fit the card's one line (668 px at 20 px), the rest counted; with more than the 8 pictures,
-        // the line names the ones without a picture, so the pictures and the line add up to the count (collect12)
+        // as many names as fit the card's one line (668 px at 20 px), the rest counted. visits14b (r5: bugs and fish
+        // named the creatures pictured, the sea card only "Also: Sea anemone"): every card names its own rows from the
+        // first, in the pictures' order; the sea card then names what diving finds besides (the Pearl)
         constexpr size_t Pics = 8;
-        const size_t from = rows.size() > Pics ? Pics : 0;
-        const std::string lead = from ? (de ? "Dazu: " : "Also: ") : "";
-        std::string names;
-        for (size_t n = rows.size(); n > from; --n) {
-            names = lead;
-            for (size_t i = from; i < n; ++i)
-                names += (i > from ? ", " : "") + ItemTitle(s, rows[i].item);
+        std::string tail;
+        for (size_t i = 0; i < finds.size(); ++i)
+            tail += (i ? ", " : (de ? (rows.empty() ? "Beim Tauchen: " : ". Beim Tauchen auch: ")
+                                    : (rows.empty() ? "Diving finds: " : ". Diving also finds: "))) +
+                    ItemTitle(s, finds[i].item);
+        std::string names = tail;
+        for (size_t n = rows.size(); n > 0; --n) {
+            names.clear();
+            for (size_t i = 0; i < n; ++i)
+                names += (i ? ", " : "") + ItemTitle(s, rows[i].item);
             if (n < rows.size())
                 names += (de ? " und " : " and ") + std::to_string(rows.size() - n) + (de ? " weitere" : " more");
+            names += tail;
             if (DrawnW(widths, names, 20) <= 600) // 668 room, about 10% kept for the runtime font
                 break;
         }

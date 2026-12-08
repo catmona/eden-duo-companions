@@ -839,7 +839,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                  : "Dig up his communicator parts for him");
         // b09: the part's 20 Bells said nothing; where the parts are buried does
         // c06: not "the cracks" (those are the fossils'): his parts lie buried along the beach
-        facts({{"Where they are", "", part ? std::string{"buried in the sand on your beach"} : ""}});
+        facts({{"Where they are", "", part ? std::string{"buried in the sand"} : ""}});
         pill("p1", "Before he leaves", "");
         std::string left;
         if (s.clock_ok) {
@@ -855,7 +855,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const int discs = need ? need : found >= 0 ? found : 5; // neither read: the pockets as before (v5 visitors)
         // c06: none found yet (the count read, the total not) is said in a line, not left as an empty band
         const bool sec2 = part && (discs > 0 || found == 0);
-        pill("p2", sec2 ? "Communicator parts" : "",
+        pill("p2", sec2 ? "Found so far" : "", // visits14 (r5 M15): the parts are named once, in the band
              !sec2 || discs == 0 ? ""
              : found >= 0        ? std::to_string(found) + of + " found"
                                  : std::to_string(parts) + of + " in your pockets");
