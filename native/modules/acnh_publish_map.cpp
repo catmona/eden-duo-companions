@@ -182,6 +182,26 @@ void SideBySide(Publisher::NpcRow& r, std::vector<B>& b, float gap, uint64_t now
                 if (std::abs(d) < need)
                     at[i] = fx + (d >= 0 ? need : -need);
             }
+        // map11 (judge b02, b11): the head stands off the houses', shops' and museum's icons, and a pin pushed along
+        // the row stops on the land (acres x 160..1280) unless its own spot is out at sea
+        // (houses side by side block one stretch together: the pin goes to that stretch's nearer end)
+        for (size_t i = 0; i < p.size(); ++i) {
+            std::vector<std::pair<float, float>> no;
+            for (const auto& [ix, iz] : r.icons) {
+                const float dz = p[i]->z - r.icon_up - iz, g = r.icon_gap;
+                if (std::abs(dz) < g)
+                    no.emplace_back(ix - std::sqrt(g * g - dz * dz), ix + std::sqrt(g * g - dz * dz));
+            }
+            std::sort(no.begin(), no.end());
+            for (size_t j = 0; j < no.size(); ++j) {
+                float lo = no[j].first, hi = no[j].second;
+                while (j + 1 < no.size() && no[j + 1].first <= hi)
+                    hi = std::max(hi, no[++j].second);
+                if (at[i] > lo && at[i] < hi)
+                    at[i] = at[i] - lo < hi - at[i] ? lo : hi;
+            }
+            at[i] = std::clamp(at[i], std::min(p[i]->x, 200.f), std::max(p[i]->x, 1240.f));
+        }
     }
     const float k = now - r.ms > 500 ? 1.f : 1.f - std::exp(-static_cast<float>(now - r.ms) / 90.f);
     r.ms = now;
@@ -392,6 +412,9 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
         if (!std::isnan(pin_x))
             npc_row.fixed.emplace_back(pin_x, pin_z);
         npc_row.fixed_gap = static_cast<float>((big ? 70 : 56) / ppw);
+        npc_row.icons = icon_spots;
+        npc_row.icon_gap = static_cast<float>((big ? 62 : 48) / ppw);
+        npc_row.icon_up = static_cast<float>((big ? 48 : 34) / ppw);
     }
     SideBySide(npc_row, b, static_cast<float>((ppw >= 1.5 * kZoomPpu ? 118 : 84) / ppw), live::NowMs());
     std::string sig;
@@ -595,6 +618,11 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
         const auto all_icons = MapIcons(in, kMapView, services.romfs);
         // r9 indoor: where the pin goes while the player is inside a building (PublishPin)
         pin_anchor.clear();
+        icon_spots.clear(); // map11: the buildings' icons the badges keep off (PublishVillagers)
+        for (const auto& ic : all_icons)
+            if (!ic.key.empty() && ic.kind <= MapIconKind::PlayerHouse && ic.kind != MapIconKind::Hotel)
+                icon_spots.emplace_back(ic.x / kMapView.px_per_unit + kMapView.x0,
+                                        ic.y / kMapView.px_per_unit + kMapView.z0);
         for (const auto& ic : all_icons)
             if (ic.structure_id != 0 && !pin_anchor.contains(ic.structure_id))
                 pin_anchor[ic.structure_id] = {ic.x / kMapView.px_per_unit + kMapView.x0,
@@ -773,10 +801,21 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
             static constexpr const char* Labels[10] = {"cbr16", "ant00", "bea00", "brd00", "bul00",
                                                        "cat00", "chn00", "cow00", "crd00", "der00"};
             const std::vector<Entry> real = entries;
+            // map11 (judge b02: twelve heads piled in one village): a fake villager takes a real villager's house
+            // once; past the island's own count it has no house on the map (no face at anyone else's door)
+            std::vector<const Entry*> homes;
+            for (const Entry& r : real)
+                if (!r.label.empty() && r.house)
+                    homes.push_back(&r);
             entries.clear();
             for (int i = 0; i < fake_players + fake_villagers; ++i) {
                 Entry e = real[static_cast<size_t>(i) % real.size()];
                 const int v = i - fake_players;
+                if (v >= 0) {
+                    e.house = v < static_cast<int>(homes.size());
+                    if (e.house)
+                        e.wx = homes[static_cast<size_t>(v)]->wx, e.wz = homes[static_cast<size_t>(v)]->wz;
+                }
                 if (v < 0) {
                     e.name = Names[i];
                     e.label.clear();
@@ -931,7 +970,7 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
 
 // map-fishing (map-BRIEF, mocks/p3/map-fishing.png): Wanted now = every fish out at this hour and month in the
 // island's hemisphere (FishAppear*Param through CritterHours) that is not donated yet, Nook's price (ItemParam.Price
-// / 4) highest first; squid and sea butterfly (sea creatures) and the mitten crab (a fish) count as fish. fw.n is the
+// / 4) highest first; rod catches only (the mitten crab is a fish; squid and sea butterfly are dived, map-dive). fw.n is the
 // whole count; at night (7 PM - 6 AM) 5 rows show and fw.more names the rest, by day up to 8. Pockets not donated:
 // mus_give (UpdateMuseum). Values are kept every tick; fw.ok 0 while the clock, hemisphere or museum is not read.
 void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
@@ -969,15 +1008,14 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     std::vector<Row> rows;
     if (ok) {
         std::unordered_set<uint16_t> donated(s.donated.begin(), s.donated.end());
-        for (int k : {1, 2})
+        // rod catches only: squid and sea butterfly are sea creatures, dived for (map-dive's list, b02)
+        for (int k : {1})
             for (const auto& c : cat->Critters(k)) {
                 if (donated.contains(c.item))
                     continue;
-                if (k == 2) {
-                    const std::string en = cat->ItemName(Lang::USen, c.item);
-                    if (en != "squid" && en != "sea butterfly")
-                        continue;
-                }
+                // the fish table holds the two dived ones too (the lab's romfs: "Sea butterfly", Sea, tiny)
+                if (const std::string en = cat->ItemName(Lang::USen, c.item); en == "squid" || en == "sea butterfly")
+                    continue;
                 if (!(CritterHours(*cat, k, c.item, s.mo, s.hemi) & (1u << s.h)))
                     continue;
                 const auto* it = cat->FindItem(c.item);
@@ -1005,9 +1043,10 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
         o.T(p + "icon", std::string{Key} + "ui/crit/pic/" + std::to_string(r.k) + "/" + std::to_string(r.uid) +
                             "?w=96&h=58");
         o.T(p + "name", name(r.item));
-        std::string sub = info.place[de ? 1 : 0];
+        std::string place = info.place[de ? 1 : 0];
         if (r.k == 2)
-            sub = de ? "Tauchen" : "Diving";
+            place = de ? "Tauchen" : "Diving";
+        std::string when;
         // until when this month's hours run out today: the last hour of the run that holds now
         const uint32_t hrs = CritterHours(*cat, r.k, r.item, s.mo, s.hemi);
         if (hrs != 0xffffffu) {
@@ -1016,12 +1055,28 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
                 e = (e + 1) % 24, ++n;
             const int end = (e + 1) % 24;
             const int h12 = end % 12 == 0 ? 12 : end % 12;
-            sub += (sub.empty() ? "" : " \xc2\xb7 ") + std::string{de ? "bis " : "to "} +
+            when = std::string{de ? "bis " : "to "} +
                    (de ? std::to_string(end) + " Uhr" : std::to_string(h12) + (end < 12 ? " AM" : " PM"));
         }
+        const std::string size = info.shadow >= 0 && info.shadow < 8 ? (de ? ShDe : ShEn)[info.shadow] : "";
+        // the place and hour share the line with the size (right): the row is 286 px at 26 px, about 10% kept for
+        // the runtime font; "River (clifftop)" gives way to "River" before the hour does, the hour last
+        const int room = (286 - (size.empty() ? 0 : DrawnW(widths, size, 26) + 14)) * 9 / 10;
+        const std::string head = place.substr(0, std::min(place.find_first_of(",("), place.size()));
+        const auto join = [](std::string a, const std::string& b) {
+            while (!a.empty() && a.back() == ' ')
+                a.pop_back();
+            return a.empty() ? b : b.empty() ? a : a + " \xc2\xb7 " + b;
+        };
+        std::string sub = join(place, when);
+        for (const std::string& c : {join(place, when), join(head, when), join(head, ""), join("", when)})
+            if (DrawnW(widths, c, 26) <= room) {
+                sub = c;
+                break;
+            }
         o.T(p + "sub", sub);
         o.T(p + "price", r.price ? Num(r.price) : "");
-        o.T(p + "size", info.shadow >= 0 && info.shadow < 8 ? (de ? ShDe : ShEn)[info.shadow] : "");
+        o.T(p + "size", size);
     }
     std::string more;
     if (rows.size() > shown) {
@@ -1055,6 +1110,68 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     o.I("fw.pk.n", mus_known ? pk : -1);
 }
 
+// The tool lists' rows (patch_v5tools.py, patch_v5map11.py): a row is 80 tall with its name at 26 on one line and
+// its line at 20 under it. A name wider than its room by the price takes a second line (a "\n" here; the label wraps at
+// the full 318) and a line wider than its room takes two, so nothing ends in "..."; the row grows by ToolNameE and
+// ToolSubE and the rows under it and the card's end move down by the published y offsets (q.y the row, q.sy its line
+// and right column, q.iy the icon, q.by the tint's lower half, q.bx the bell left of the price).
+namespace {
+constexpr int ToolTextW = 318, ToolNameE = 32, ToolSubE = 30, ToolColEnd = 1056, ToolCardEMax = 112;
+// the text with a "\n" at the last space that leaves its first line at most `room` wide at `px`; unchanged when it fits
+std::string ToolSplit(TextWidth& w, const std::string& t, int px, int room) {
+    if (t.empty() || DrawnW(w, t, px) <= room)
+        return t;
+    size_t best = std::string::npos;
+    for (size_t k = t.find(' '); k != std::string::npos; k = t.find(' ', k + 1)) {
+        if (DrawnW(w, t.substr(0, k), px) > room)
+            break;
+        best = k;
+    }
+    return best == std::string::npos ? t : t.substr(0, best) + "\n" + t.substr(best + 1);
+}
+struct ToolRow {
+    std::string icon, name, sub, price, size;
+    bool bell = false;
+    int e = 0; // the row's growth: ToolNameE for a 2-line name, ToolSubE for a 2-line line
+};
+// splits a row's name and line to their rooms and sets its growth; `sw` the line's room
+void ToolFit(TextWidth& w, ToolRow& r, int sw) {
+    const int pw = r.price.empty() ? 0 : DrawnW(w, r.price, 26) + (r.bell ? 28 : 12);
+    r.name = ToolSplit(w, r.name, 26, ToolTextW - 16 - pw);
+    r.sub = ToolSplit(w, r.sub, 26, sw); // every .sub widget draws at text_scale 4 (26 px)
+    r.e = (r.name.find('\n') != std::string::npos ? ToolNameE : 0) +
+          (r.sub.find('\n') != std::string::npos ? ToolSubE : 0);
+}
+// publishes card c's rows under P (P.c.i.*); each row's y offset from its slot, `base` added (the Later card's top)
+template <class O>
+void ToolPut(O& o, TextWidth& w, const std::string& P, int c, int slots, const std::vector<ToolRow>& rows, int base) {
+    int e = 0;
+    for (int i = 0; i < slots; ++i) {
+        const std::string q = P + std::to_string(c) + "." + std::to_string(i) + ".";
+        const ToolRow r = i < static_cast<int>(rows.size()) ? rows[static_cast<size_t>(i)] : ToolRow{};
+        o.T(q + "icon", r.icon);
+        o.T(q + "name", r.name);
+        o.T(q + "sub", r.sub);
+        o.T(q + "price", r.price);
+        o.I(q + "bell", r.bell && !r.price.empty() ? 1 : 0);
+        o.I(q + "bx", r.price.empty() ? 0 : -DrawnW(w, r.price, 26));
+        o.T(q + "size", r.size);
+        const int nt = r.name.find('\n') != std::string::npos ? ToolNameE : 0;
+        o.I(q + "y", base + e);
+        o.I(q + "sy", base + e + nt);
+        o.I(q + "iy", base + e + r.e / 2);
+        o.I(q + "by", base + e + r.e);
+        e += r.e;
+    }
+}
+int ToolE(const std::vector<ToolRow>& rows) {
+    int e = 0;
+    for (const auto& r : rows)
+        e += r.e;
+    return e;
+}
+} // namespace
+
 // map-net / map-dive (tools-BRIEF, mocks/p3/map-net.png, map-dive.png): the same rule as map-fishing for bugs
 // (kind 0) and sea creatures (kind 2): Wanted now = out at this hour and month in the island's hemisphere and not
 // donated, Nook's price highest first; Later today = out this month at a later hour today, also highest first.
@@ -1068,12 +1185,27 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
     uint64_t key = Mix(0x7001 + kind, static_cast<uint64_t>(lang + 2));
     key = Mix(key, ok ? (uint64_t(s.mo) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = MixBytes(key, s.donated.data(), s.donated.size() * 2);
+    key = Mix(key, static_cast<uint64_t>(s.weather_today + 2));
     if (o.key == key)
         return;
     o.Clear();
     o.key = key;
     const std::string P = std::string{px} + ".";
     o.I(P + "ok", ok ? 1 : 0);
+    // the day's weather by hour (0 clear .. 7 heavy snow): a bug that comes out in one weather only (the snail in the
+    // rain) is out when that hour's weather is its own; unknown weather keeps every bug
+    std::vector<int> wx;
+    if (kind == 0 && cat && s.weather_today >= 0)
+        wx = cat->WeatherHours(s.weather_today);
+    const auto wx_ok = [&](uint16_t item, int h) {
+        if (wx.size() != 24)
+            return true;
+        const int need = FindCritterInfo(*cat, kind, item).weather;
+        if (need <= 0 || need == 7)
+            return true;
+        const int t = wx[static_cast<size_t>(h)];
+        return (need & (t <= 1 ? 1 : t <= 3 ? 2 : 4)) != 0;
+    };
     const bool de = lang == static_cast<int>(Lang::EUde);
     struct Row {
         uint16_t uid, item;
@@ -1086,20 +1218,15 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
         for (const auto& c : cat->Critters(kind)) {
             if (donated.contains(c.item))
                 continue;
-            if (kind == 2) { // squid and sea butterfly are on map-fishing's list
-                const std::string en = cat->ItemName(Lang::USen, c.item);
-                if (en == "squid" || en == "sea butterfly")
-                    continue;
-            }
             const uint32_t hrs = CritterHours(*cat, kind, c.item, s.mo, s.hemi);
             const auto* it = cat->FindItem(c.item);
             const int64_t price = it && it->price > 0 ? it->price / 4 : 0;
-            if (hrs & (1u << s.h)) {
+            if ((hrs & (1u << s.h)) && wx_ok(c.item, s.h)) {
                 now.push_back({c.uid, c.item, price, -1});
                 continue;
             }
             for (int h = s.h + 1; h < 24; ++h)
-                if (hrs & (1u << h)) {
+                if ((hrs & (1u << h)) && wx_ok(c.item, h)) {
                     later.push_back({c.uid, c.item, price, h});
                     break;
                 }
@@ -1128,58 +1255,84 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
         a = std::min(std::max(nw, 1), 7 - std::min(nl, 2));
         b = std::min(nl, 7 - a);
     }
+    const auto content = [&](int card, int i, int shown, const std::vector<Row>& rows) {
+        std::string icon, nm, sub, price, size;
+        const int total = static_cast<int>(rows.size());
+        if (!ok) {
+        } else if (i >= shown) {
+        } else if (card == 0 && total == 0) {
+            nm = de ? "Alles gespendet" : "All donated";
+            sub = kind == 0 ? (de ? "jedes Insekt, das jetzt da ist" : "every bug out at this hour")
+                            : (de ? "jedes Meerestier, das jetzt da ist" : "every sea creature out now");
+        } else if (i == shown - 1 && total > shown) {
+            // the rest's count and how much they bring at most: short enough for the dive card's 232 px at 26 px
+            nm = std::to_string(total - i) + (de ? " weitere" : " more");
+            if (rows[i].price) {
+                nm += de ? ", billiger" : ", cheaper";
+                sub = (de ? "bis " : "up to ") + Num(rows[i].price);
+            }
+        } else {
+            const Row& r = rows[i];
+            const CritterInfo info = FindCritterInfo(*cat, kind, r.item);
+            icon = std::string{Key} + "ui/crit/pic/" + std::to_string(kind) + "/" + std::to_string(r.uid) +
+                   "?w=64&h=64";
+            nm = name(r.item);
+            if (r.from >= 0)
+                sub = (de ? "ab " : "from ") + hour(r.from);
+            else if (kind == 2)
+                sub = info.speed >= 0 && info.speed <= 5 ? (de ? SpDe : SpEn)[info.speed] : "";
+            else {
+                sub = info.place[de ? 1 : 0];
+                if (!sub.empty() && sub[0] >= 'A' && sub[0] <= 'Z')
+                    sub[0] = static_cast<char>(sub[0] - 'A' + 'a');
+                if (info.weather == 4)
+                    sub += de ? ", bei Regen" : ", in the rain";
+            }
+            price = r.price ? Num(r.price) : "";
+            if (kind == 2 && info.shadow >= 0 && info.shadow < 8)
+                size = (de ? ShDe : ShEn)[info.shadow];
+        }
+        ToolRow t{icon, nm, sub, price, size, !price.empty()};
+        ToolFit(widths, t, kind == 2 ? 232 : 302);
+        return t;
+    };
+    const auto card_rows = [&](int card, int shown, const std::vector<Row>& rows) {
+        std::vector<ToolRow> v;
+        for (int i = 0; i < shown; ++i)
+            v.push_back(content(card, i, shown, rows));
+        return v;
+    };
+    // the rows' growth moves what is under them: a card past ToolCardEMax or a column past ToolColEnd shows a row less
+    // (the Later card first), its last row then an "N more" row
+    std::vector<ToolRow> r0, r1;
+    for (;;) {
+        r0 = ok ? card_rows(0, a, now) : std::vector<ToolRow>{};
+        r1 = ok ? card_rows(1, b, later) : std::vector<ToolRow>{};
+        const int e0 = ToolE(r0), e1 = ToolE(r1);
+        const int end0 = 128 + 108 + 88 * a + e0, end = b ? end0 + 24 + 108 + 88 * b + e1 : end0;
+        if (!ok || (end <= ToolColEnd && e0 <= ToolCardEMax && e1 <= ToolCardEMax))
+            break;
+        if (b > 1 && (e1 > ToolCardEMax || e0 <= ToolCardEMax))
+            --b;
+        else if (a > 1)
+            --a;
+        else
+            break;
+    }
+    const int e0 = ToolE(r0), e1 = ToolE(r1), ly = 128 + 108 + 88 * (ok ? a : 0) + e0 + 24;
     o.I(P + "n0", ok ? a : 0); // not read: no rows, the screen stays shut (patch_v5mapmom)
     o.I(P + "n1", ok ? b : 0);
     o.T(P + "c0", ok ? std::to_string(nw) : "");
     o.T(P + "c1", ok && nl ? std::to_string(nl) : "");
-    o.I(P + "ly", 128 + 108 + 88 * (ok ? a : 0) + 24);
-    const auto put = [&](int card, int slots, int shown, const std::vector<Row>& rows) {
-        for (int i = 0; i < slots; ++i) {
-            const std::string q = P + std::to_string(card) + "." + std::to_string(i) + ".";
-            std::string icon, nm, sub, price, size;
-            const int total = static_cast<int>(rows.size());
-            if (!ok) {
-            } else if (i >= shown) {
-            } else if (card == 0 && total == 0) {
-                nm = de ? "Alles gespendet" : "All donated";
-                sub = kind == 0 ? (de ? "jedes Insekt, das jetzt da ist" : "every bug out at this hour")
-                                : (de ? "jedes Meerestier, das jetzt da ist" : "every sea creature out now");
-            } else if (i == shown - 1 && total > shown) {
-                nm = std::to_string(total - i) + (de ? " weitere" : " more");
-                // one line: how much the rest bring at most (the names did not fit the row)
-                if (rows[i].price)
-                    sub = (de ? "billiger, bis " : "cheaper, up to ") + Num(rows[i].price);
-            } else {
-                const Row& r = rows[i];
-                const CritterInfo info = FindCritterInfo(*cat, kind, r.item);
-                icon = std::string{Key} + "ui/crit/pic/" + std::to_string(kind) + "/" + std::to_string(r.uid) +
-                       "?w=64&h=64";
-                nm = name(r.item);
-                if (r.from >= 0)
-                    sub = (de ? "ab " : "from ") + hour(r.from);
-                else if (kind == 2)
-                    sub = info.speed >= 0 && info.speed <= 5 ? (de ? SpDe : SpEn)[info.speed] : "";
-                else {
-                    sub = info.place[de ? 1 : 0];
-                    if (!sub.empty() && sub[0] >= 'A' && sub[0] <= 'Z')
-                        sub[0] = static_cast<char>(sub[0] - 'A' + 'a');
-                    if (info.weather == 4)
-                        sub += de ? ", bei Regen" : ", in the rain";
-                }
-                price = r.price ? Num(r.price) : "";
-                if (kind == 2 && info.shadow >= 0 && info.shadow < 8)
-                    size = (de ? ShDe : ShEn)[info.shadow];
-            }
-            o.T(q + "icon", icon);
-            o.T(q + "name", nm);
-            o.T(q + "sub", sub);
-            o.T(q + "price", price);
-            o.I(q + "bell", static_cast<int64_t>(price.size())); // the bell sits by the price: its length places it
-            o.T(q + "size", size);
-        }
-    };
-    put(0, 9, a, now);
-    put(1, 6, b, later);
+    o.I(P + "ly", ly);
+    // the cards' growth: patch_v5map11 draws a card's lower end again, p.xb{c} down, when p.e{c} > 0
+    o.I(P + "e0", e0);
+    o.I(P + "e1", b ? e1 : 0);
+    o.I(P + "xb0", 108 + 88 * a + e0 - 196);
+    o.I(P + "xb1", ly + 108 + 88 * b + e1 - 196);
+    o.I(P + "end", b ? ly + 108 + 88 * b + e1 : ly - 24);
+    ToolPut(o, widths, P, 0, 9, r0, 0);
+    ToolPut(o, widths, P, 1, 6, r1, ly);
 }
 
 // map-dig, map-rocks, map-trees, map-water (tools-BRIEF, mocks/p3/map-dig.png ...): one card of what is left today,
@@ -1261,7 +1414,7 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
             rows.push_back({"icon/menu/MoneyBag010", de ? "Geldstein" : "Money rock",
                             w.money ? (de ? "heute geschlagen" : "hit today")
                                     : (de ? "einer gibt Sternis statt Material" : "one rock a day gives Bells"),
-                            w.money ? "" : "1"});
+                            w.money ? "0" : "1"}); // a count like the rocks row's (judge b11: the row had none)
             count = n + (w.money ? 0 : 1);
         }
         break;
@@ -1288,8 +1441,11 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
         } else if (xs.field_ok && chk_field.flowers > 0) {
             const int n = left(chk_field.flowers, chk_field.watered);
             rows.push_back({"icon/menu/Rose7", de ? "Blumen" : "Flowers",
-                            de ? num(chk_field.watered) + " von " + num(chk_field.flowers) + " gegossen"
-                               : num(chk_field.watered) + " of " + num(chk_field.flowers) + " watered",
+                            // the number left is the row's value and the header's: the line says what is done
+                            // (judge b11: "0 of 67 watered" put 67 on the card three times)
+                            chk_field.watered == 0 ? (de ? "noch keine gegossen" : "none watered yet")
+                            : de ? num(chk_field.watered) + " schon gegossen"
+                                 : num(chk_field.watered) + " watered already",
                             num(n)});
             count = n;
         }
@@ -1309,17 +1465,21 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
     o.I(P + "n1", 0);
     o.T(P + "c0", count >= 0 ? std::to_string(count) : "");
     o.T(P + "c1", "");
-    o.I(P + "ly", 0);
-    for (int i = 0; i < 4; ++i) {
-        const std::string q = P + "0." + std::to_string(i) + ".";
-        const Row r = i < n ? rows[static_cast<size_t>(i)] : Row{};
-        o.T(q + "icon", r.icon.empty() ? "" : std::string{Key} + r.icon + "?s=64");
-        o.T(q + "name", r.name);
-        o.T(q + "sub", r.sub);
-        o.T(q + "price", r.val);
-        o.I(q + "bell", r.bell ? static_cast<int64_t>(r.val.size()) : 0);
-        o.T(q + "size", "");
+    std::vector<ToolRow> tr;
+    for (int i = 0; i < n; ++i) {
+        const Row& r = rows[static_cast<size_t>(i)];
+        ToolRow t{r.icon.empty() ? "" : std::string{Key} + r.icon + "?s=64", r.name, r.sub, r.val, "", r.bell};
+        ToolFit(widths, t, 302);
+        tr.push_back(t);
     }
+    const int e0 = ToolE(tr);
+    o.I(P + "ly", 0);
+    o.I(P + "e0", e0);
+    o.I(P + "e1", 0);
+    o.I(P + "xb0", 108 + 88 * n + e0 - 196);
+    o.I(P + "xb1", 0);
+    o.I(P + "end", 128 + 108 + 88 * n + e0);
+    ToolPut(o, widths, P, 0, 4, tr, 0);
 }
 
 } // namespace acnh

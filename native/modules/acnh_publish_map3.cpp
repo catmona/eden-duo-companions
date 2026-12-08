@@ -13,6 +13,7 @@
 #include <unordered_set>
 #include <vector>
 
+#include "acnh_bcsv.h"
 #include "acnh_catalog.h"
 #include "acnh_critters.h"
 #include "acnh_lang.h"
@@ -385,7 +386,9 @@ void Publisher::BuildVisitorsToday(const live::LiveSnapshot& s) {
 
 // map-mystery: on a mystery tour island (the stage name the game reads, or debug.acnh.mystery), what is worth
 // catching there now: bugs, fish and sea creatures out at this hour and month never caught, dearest first. The
-// islet's layout, its name, rocks, fruit, dig spots and bottles have no reader: absent.
+// islet's layout, its name, rocks, fruit, dig spots and bottles have no reader: absent. Per kind: the names fitted to
+// the card's one line ("and N more", never "..."), the dearest 8 pictures under them (mz.k.pn, mz.k.i.pic). The right
+// column's second card (map11b, b02): the free pocket spaces and the trip tools, each in the pockets or not.
 void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     const bool force = Prop("debug.acnh.mystery");
@@ -398,6 +401,10 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     key = Mix(key, (uint64_t(on) << 1) | uint64_t(clk) | (uint64_t(mz_visit) << 2));
     key = Mix(key, clk ? (uint64_t(s.mo) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = Mix(key, xs.collect_ok ? MixBytes(1, xs.collect_bits.data(), xs.collect_bits.size()) : 0);
+    const int slots = std::min<int>(s.pocket_slots, 40);
+    key = Mix(key, s.pockets_ok ? 1 : 0);
+    for (int i = 0; i < slots; ++i)
+        key = Mix(key, s.pockets[i].Empty() ? 0 : s.pockets[i].id + 1);
     if (o_mz.key == key)
         return;
     o_mz.Clear();
@@ -419,6 +426,12 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             for (const auto& c : cat->Critters(k)) {
                 if (xs.Collected(c.item) || !(CritterHours(*cat, k, c.item, s.mo, s.hemi) & (1u << s.h)))
                     continue;
+                // the rod's junk is in the fish table: never "worth doing"; the two dived ones are counted as sea creatures
+                if (k == 1) {
+                    const std::string en = cat->ItemName(Lang::USen, c.item);
+                    if (en == "boot" || en == "old tire" || en == "empty can" || en == "squid" || en == "sea butterfly")
+                        continue;
+                }
                 const auto* it = cat->FindItem(c.item);
                 rows.push_back({c.uid, c.item, it && it->price > 0 ? it->price / 4 : 0});
             }
@@ -430,18 +443,74 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         o.T(p + "head", ok ? std::to_string(rows.size()) + " " + (de ? De : En)[k] +
                                  (de ? " nie gefangen, jetzt da" : " never caught, out now")
                            : "");
+        // as many names as fit the card's one line (668 px at 20 px), the rest counted
         std::string names;
-        for (size_t i = 0; i < rows.size() && i < 3; ++i)
-            names += (i ? ", " : "") + ItemTitle(s, rows[i].item);
-        if (rows.size() > 3)
-            names += de ? " ..." : ", ...";
+        for (size_t n = rows.size(); n > 0; --n) {
+            names.clear();
+            for (size_t i = 0; i < n; ++i)
+                names += (i ? ", " : "") + ItemTitle(s, rows[i].item);
+            if (n < rows.size())
+                names += (de ? " und " : " and ") + std::to_string(rows.size() - n) + (de ? " weitere" : " more");
+            if (DrawnW(widths, names, 20) <= 600) // 668 room, about 10% kept for the runtime font
+                break;
+        }
         o.T(p + "names", names);
+        const size_t pn = std::min<size_t>(rows.size(), 8);
+        o.I(p + "pn", static_cast<int64_t>(pn));
+        for (size_t i = 0; i < 8; ++i)
+            o.T(p + std::to_string(i) + ".pic",
+                i < pn ? std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" + std::to_string(rows[i].uid) +
+                             "?w=56&h=56"
+                       : std::string{});
         o.T(p + "icon", rows.empty() ? std::string{}
                                      : std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" +
                                            std::to_string(rows[0].uid) + "?w=96&h=58");
     }
     o.T("mz.home.icon", std::string{Key} + "icon/npc/" + NpcLabel("Wilbur") + "?s=96");
     o.T("mz.home.name", Msg("String/Npc/STR_SNpcName", NpcLabel("Wilbur"), "Wilbur"));
+    // your pockets: the free spaces to bring things home in, and the tools the islet's work needs (ItemParam.ItemKind;
+    // the moments' Orville checklist), each named by the one carried or else by its kind
+    int free = 0;
+    for (int i = 0; i < slots; ++i)
+        free += s.pockets[i].Empty() ? 1 : 0;
+    const bool pk = on && cat && s.pockets_ok;
+    o.I("mz.pk", pk ? 1 : 0);
+    o.T("mz.pk.free", !pk ? "" : de ? std::to_string(free) + (free == 1 ? " freier Platz" : " freie Plätze")
+                                    : std::to_string(free) + (free == 1 ? " free space" : " free spaces"));
+    struct Tool {
+        const char* kind;
+        const char* en;
+        const char* de;
+    };
+    static const Tool kTools[] = {{"Net", "Net", "Kescher"},        {"FishingRod", "Fishing rod", "Angel"},
+                                  {"Shovel", "Shovel", "Schaufel"}, {"Axe", "Axe", "Axt"},
+                                  {"Ladder", "Ladder", "Leiter"},   {"Slingshot", "Slingshot", "Schleuder"}};
+    static const uint32_t kAxeStone = Crc32("AxeStone");
+    int with = 0;
+    for (int t = 0; t < 6; ++t) {
+        const std::string q = "mz.t." + std::to_string(t) + ".";
+        const uint32_t kind = Crc32(kTools[t].kind);
+        uint16_t got = 0, any = 0;
+        if (pk) {
+            for (int i = 0; i < slots && !got; ++i)
+                if (const live::Item& it = s.pockets[i]; !it.Empty())
+                    if (const auto* ci = cat->FindItem(it.id);
+                        ci && (ci->kind == kind || (t == 3 && ci->kind == kAxeStone)))
+                        got = it.id;
+            if (!got)
+                for (const auto& it : cat->Items())
+                    if (it.kind == kind) {
+                        any = it.id;
+                        break;
+                    }
+        }
+        with += got ? 1 : 0;
+        const uint16_t id = got ? got : any;
+        o.T(q + "icon", id ? std::string{Key} + "icon/item/" + std::to_string(id) + "?s=64&trim=1" : std::string{});
+        o.T(q + "name", !pk ? "" : got ? ItemTitle(s, got) : de ? kTools[t].de : kTools[t].en);
+        o.T(q + "sub", !pk ? "" : got ? (de ? "dabei" : "with you") : (de ? "nicht dabei" : "not with you"));
+    }
+    o.I("mz.t.with", with);
 }
 
 } // namespace acnh
