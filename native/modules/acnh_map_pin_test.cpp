@@ -34,12 +34,18 @@ int main() {
     // no icons: the spot as it is
     at = PinOffIcons(1, 2, {}, kPinPlayer);
     CHECK(at[0] == 1 && at[1] == 2);
-    // the night shade: drawn pixels dim, blue the least; see-through ones stay as they are
-    Image im{2, 1};
-    im.rgba = {0x7f, 0xd8, 0xc1, 255, 9, 9, 9, 0};
+    // the night shade: the island's water takes the page's night sea (home14), land dims, blue the least;
+    // see-through pixels stay as they are
+    Image im{3, 1};
+    im.rgba = {0x7f, 0xd8, 0xc1, 255, 9, 9, 9, 0, 100, 160, 60, 255};
+    Image dk = im;
     NightIsland(im);
-    CHECK(im.rgba[0] == 70 && im.rgba[1] == 134 && im.rgba[2] == 164 && im.rgba[3] == 255);
+    CHECK(im.rgba[0] == 0x3a && im.rgba[1] == 0x5a && im.rgba[2] == 0x9a && im.rgba[3] == 255);
     CHECK(im.rgba[4] == 9 && im.rgba[7] == 0);
+    CHECK(im.rgba[8] == 55 && im.rgba[9] == 99 && im.rgba[10] == 51);
+    // the dark look: its own deep sea under the island
+    NightIsland(dk, 2);
+    CHECK(dk.rgba[0] == 0x26 && dk.rgba[1] == 0x46 && dk.rgba[2] == 0x5a);
     std::printf(fails ? "acnh_map_pin_test FAIL %d\n" : "acnh_map_pin_test PASS\n", fails);
     return fails ? 1 : 0;
 }
