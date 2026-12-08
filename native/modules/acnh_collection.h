@@ -28,13 +28,14 @@ struct Place {
 /// The white photo frame round every picture (ui/coll/pic): its width outside the picture.
 inline constexpr double Frame = 15;
 
-/// Where the picture itself is drawn inside its w x h place: room for the frame and its shadow.
-inline Place FitIn(const Artwork& a, int w, int h) {
+/// Where the picture itself is drawn inside its w x h place: room for the frame and its shadow;
+/// `top` = at the top of the place, level with a text column beside it (art page, fix14).
+inline Place FitIn(const Artwork& a, int w, int h, bool top = false) {
     const double m = Frame + 6;
     (void)a.statue;
     const double k = std::min((w - 2 * m) / a.w, (h - 2 * m) / a.h);
     const double pw = std::round(a.w * k), ph = std::round(a.h * k);
-    return {std::round((w - pw) / 2), std::round((h - ph) / 2), pw, ph};
+    return {std::round((w - pw) / 2), top ? m - 6 : std::round((h - ph) / 2), pw, ph};
 }
 
 class ArtPage {
