@@ -584,6 +584,15 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
                       [&](const char* n, const std::string& v) { o_map.T(n, v); },
                       [&](const char* n, int64_t v) { o_map.I(n, v); });
         o_map.I("island.rev", island_rev_sent);
+        // home12 (b12 home-empty): the island's bytes not read yet, so no map to draw: the water panel says what
+        // comes there instead of standing empty (main: the note card, need_bind map.none)
+        {
+            const bool de = lang == static_cast<int>(Lang::EUde);
+            o_map.I("map.none", island_rev_sent ? 0 : 1);
+            o_map.T("map.none.t", de ? "Die Inselkarte wird gelesen" : "Reading your island's map");
+            o_map.T("map.none.s", de ? "Sie erscheint hier, sobald das Spiel die Insel geladen hat: Häuser, Läden und Besuch"
+                                     : "It shows here once the game has loaded the island: houses, shops and visitors");
+        }
         if (island_rev_sent) {
             const std::string isl =
                 std::string{Key} + "map/island/" + std::to_string(island_rev_sent);
@@ -971,7 +980,7 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
 // map-fishing (map-BRIEF, mocks/p3/map-fishing.png): Wanted now = every fish out at this hour and month in the
 // island's hemisphere (FishAppear*Param through CritterHours) that is not donated yet, Nook's price (ItemParam.Price
 // / 4) highest first; rod catches only (the mitten crab is a fish; squid and sea butterfly are dived, map-dive). fw.n is the
-// whole count; at night (7 PM - 6 AM) 5 rows show and fw.more names the rest, by day up to 8. Pockets not donated:
+// whole count; up to 8 rows show, day and night (home12), and fw.more names the rest. Pockets not donated:
 // mus_give (UpdateMuseum). Values are kept every tick; fw.ok 0 while the clock, hemisphere or museum is not read.
 void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
@@ -998,8 +1007,7 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     o.I("fw.force", force ? 1 : 0);
     o.I("fw.ok", ok ? 1 : 0);
     const bool de = lang == static_cast<int>(Lang::EUde);
-    const bool night = s.h < 6 || s.h >= 19;
-    const int rows_max = night ? 5 : 8;
+    const int rows_max = 8; // home12: 8 rows at night too (the 5-row night cap left a 230 px hole in the card)
     struct Row {
         int k;
         uint16_t uid, item;

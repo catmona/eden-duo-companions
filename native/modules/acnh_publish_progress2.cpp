@@ -254,8 +254,28 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         if (counter > 0)
             // the counter's price is in the facts (b13: "120 Bells more" was the fourth way of saying it): its hours
             rs.push_back({ui + "icon/bellr?s=64", "Sell it at the counter", "Open 8 AM to 10 PM"});
+        // home12 (newday/drop-off hole): what the box pays for all the pockets hold that sells, tools and Bells left out
+        {
+            int64_t all = 0;
+            int things = 0;
+            static const uint32_t kKeep[] = {Crc32("Axe"),     Crc32("AxeStone"),  Crc32("Net"),
+                                             Crc32("FishingRod"), Crc32("Shovel"), Crc32("Slingshot"),
+                                             Crc32("Ladder"),  Crc32("Watering"),  Crc32("Money")};
+            for (int i = 0; i < slots; ++i) {
+                if (s.pockets[i].Empty())
+                    continue;
+                const auto* pi = cat->FindItem(s.pockets[i].id);
+                if (!pi || pi->price <= 0 || std::find(std::begin(kKeep), std::end(kKeep), pi->kind) != std::end(kKeep))
+                    continue;
+                all += pi->price / 4 * StackCount(*cat, s.pockets[i]) * 8 / 10;
+                ++things;
+            }
+            if (things > 1 && all > box)
+                rs.push_back({ui + "icon/box?s=64", "All " + std::to_string(things) + " that sell in your pockets",
+                              "The box pays " + Num(all) + " Bells for them tomorrow"});
+        }
         section('A', static_cast<int>(rs.size()), "Instead", "");
-        rows('A', 2, rs);
+        rows('A', 3, rs);
         break;
     }
     case 2: { // own house: the stage, the loan, the storage and the next room, all from the save (home9)

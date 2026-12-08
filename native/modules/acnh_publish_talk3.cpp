@@ -267,6 +267,10 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
         key = Mix(key, xs.kk_ok ? MixBytes(1, xs.kk_land.data(), xs.kk_land.size() * sizeof(xs.kk_land[0])) : 0);
         for (const auto& r : s.residents)
             key = Mix(key, (uint64_t(r.present) << 16) | (uint64_t(r.species) << 8) | r.variant);
+        const auto& w = fw.Counts();
+        key = Mix(key, (uint64_t(s.kabu_ok) << 50) | (uint64_t(s.kabu[2 + std::clamp(Weekday(today) - 1, 0, 5) * 2]) << 16) |
+                           (uint64_t(xs.field_ok) << 12) | (uint64_t(w.ok_fossils) << 11) | (uint64_t(w.ok_rocks) << 10) |
+                           (uint64_t(w.ok_spot) << 9) | (uint64_t(w.money) << 8) | (uint64_t(w.spot) << 4) | uint64_t(w.fossils));
     }
     if (o_nd.key == key)
         return;
@@ -296,6 +300,11 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
         rows.push_back({std::string{Key} + "icon/item/7734?s=80&trim=1", Msg("String/Npc/STR_SNpcName", "boc", "Daisy Mae") + ": " +
                                               std::to_string(s.kabu_sun) + " till noon",
                         "Turnips for the week, on the plaza"});
+    // home12: the morning's turnip price, Monday to Saturday (the save holds the week's prices from Sunday)
+    if (const int wd = Weekday(today); wd >= 1 && wd <= 6 && s.kabu_ok && s.kabu[2 + (wd - 1) * 2] > 0)
+        rows.push_back({std::string{Key} + "icon/item/7734?s=80&trim=1",
+                        "Turnips sell for " + Num(s.kabu[2 + (wd - 1) * 2]) + " this morning",
+                        "At Nook's Cranny, 8 AM to noon"});
     // K.K.: the game's own rule (KkDay) on each of the next 7 game days
     {
         live::LiveSnapshot c = s;
@@ -352,6 +361,22 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
                             "Festive recipes from " + DLong(r2s),
                             InDays(r2s - today, true) + "  \xC2\xB7  Toy Day is " + DLong(xe)});
     }
+    // home12: the day's fresh dailies on the island, from the field read (field_watch: 4 fossils a day, the money
+    // rock, the glowing spot), only those the read can tell
+    {
+        const auto& w = fw.Counts();
+        if (xs.field_ok && w.ok_fossils && w.fossils < 4) {
+            std::string also;
+            if (w.ok_rocks && !w.money)
+                also = "the money rock";
+            if (w.ok_spot && !w.spot)
+                also += (also.empty() ? "" : " and ") + std::string{"the glowing spot"};
+            const int left = 4 - w.fossils;
+            rows.push_back({std::string{Key} + "icon/menu/Fossil?s=56",
+                            std::to_string(left) + (left == 1 ? " fossil" : " fossils") + " to dig up",
+                            also.empty() ? std::string{"Buried overnight"} : "Also new today: " + also});
+        }
+    }
     // the weather: the first wet hour still ahead today (WeatherHours; snow on a snow day)
     if (s.weather_today >= 0) {
         const auto hours = cat->WeatherHours(s.weather_today);
@@ -366,6 +391,13 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
                 rows.push_back({std::string{Key} + "ui/today/wx/" + std::to_string(t) + "?s=48&sky=1",
                                 std::string{words[t]} + (at <= std::max(s.h, 5) ? " this morning" : " from " + Hour12(at)),
                                 "Today's forecast"});
+            // home12: a dry day says so (the same hours: nothing wet from now to midnight)
+            else if (at < 0 && hours[std::max(s.h, 5)] >= 0 && hours[std::max(s.h, 5)] <= 3) {
+                const int t0 = hours[std::max(s.h, 5)];
+                rows.push_back({std::string{Key} + "ui/today/wx/" + std::to_string(t0) + "?s=48&sky=1",
+                                snow ? "No snow today" : "No rain today",
+                                std::string{"Today's forecast: "} + (t0 == 0 ? "clear" : t0 == 1 ? "sunny" : t0 == 2 ? "cloudy" : "overcast")});
+            }
         }
     }
     if (rows.size() > 6)
