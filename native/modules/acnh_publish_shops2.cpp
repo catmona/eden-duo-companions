@@ -956,7 +956,11 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         // three rows or fewer (a nameless item left out) spread over the card's four-row height, no band under them
         const int rows = (std::min(static_cast<int>(grid.size()), kGridN) + 2) / 3;
         // shops11b: one row in the short card sits on its middle, not under the title with a band below
-        const int y = (lift ? -320 : 0) + (big ? (i / 3) * (rows <= 3 ? 46 : 23) : rows == 1 ? kOneRowDrop : 0);
+        // places12b (judge: a 150 px band under three rows): in the tall card three rows or fewer take the four rows'
+        // span, rows 180 apart (97 + 83) from its top to its last row's place; one or two rows sit on its middle
+        const int span = big && rows <= 3 ? (3 - std::max(rows, 1)) * 90 : 0;
+        const int y = (lift ? -320 : 0) +
+                      (big ? span + (i / 3) * (rows <= 3 ? 83 : 23) : rows == 1 ? kOneRowDrop : 0);
         o_s2.I(p + "y", y);
         o_s2.I(p + "yn", y - (two ? 16 : 0));
         o_s2.I(p + "yp", y + (two ? 10 : 0));
