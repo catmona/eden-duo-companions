@@ -223,6 +223,40 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 if (item[k] >= 0 && xs.Collected(static_cast<uint16_t>(item[k])))
                     own |= 1 << k;
         }
+        // visits14c offer: what came into the pockets during this talk is what the villager handed over (a gift, a
+        // DIY card, a purchase); the pockets and the catalog bits when the talk rose are the "before"
+        if (Catalog* cat = services.catalog) {
+            const auto counts = [&] {
+                std::vector<std::pair<uint32_t, int>> c;
+                for (int i = 0; i < std::min<int>(s.pocket_slots, 40); ++i) {
+                    const auto& it = s.pockets[i];
+                    const auto* ci = it.Empty() ? nullptr : cat->FindItem(it.id);
+                    if (!ci)
+                        continue;
+                    const bool card = ci->label == "DIYRecipe";
+                    const uint32_t k = uint32_t(it.id) << 16 | (card ? it.free & 0xFFFF : 0);
+                    auto f = std::find_if(c.begin(), c.end(), [k](const auto& p) { return p.first == k; });
+                    (f == c.end() ? c.emplace_back(k, 0) : *f).second += card ? 1 : pub::StackCount(*cat, it);
+                }
+                return c;
+            };
+            const bool talking = up && !at_home;
+            if (!talking || gift_rise != talk.rises) {
+                gift_rise = talking ? talk.rises : ~0u;
+                gift_ok = talking && s.pockets_ok;
+                gift_id = 0xFFFE;
+                gift_base = gift_ok ? counts() : decltype(gift_base){};
+                gift_collect = xs.collect_ok ? xs.collect_bits : std::vector<uint8_t>{};
+            } else if (gift_ok && s.pockets_ok && gift_id == 0xFFFE) {
+                for (const auto& [k, n] : counts()) {
+                    auto f = std::find_if(gift_base.begin(), gift_base.end(), [k = k](const auto& p) { return p.first == k; });
+                    if (n > (f == gift_base.end() ? 0 : f->second)) {
+                        gift_id = static_cast<uint16_t>(k >> 16), gift_free = k & 0xFFFF;
+                        break;
+                    }
+                }
+            }
+        }
         std::string day_kick;
         std::vector<CardLine> day;
         const bool has_day = EventCard(s, who, day_kick, day);
@@ -231,7 +265,8 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
         for (const CardLine& c : day)
             key += "/" + c.text;
         for (size_t k = 0; k < 10; ++k) // the save's memory facts (save11a)
-            key += "/" + std::to_string(xs.friendship[k]) + "," + std::to_string(xs.talked[k]) + "," + std::to_string(xs.moving[k]);
+            key += "/" + std::to_string(xs.friendship[k]) + "," + std::to_string(xs.talked[k]) + "," + std::to_string(xs.moving[k]) + "," + std::to_string(xs.gave[k]);
+        key += "/g" + std::to_string(gift_id) + "." + std::to_string(gift_free);
         key += at_home ? "/h" : "/t"; // the talked-today row is the house's only
         if (s.pockets_ok) // the gift ideas follow the pockets
             for (const auto& it : s.pockets)
@@ -448,6 +483,35 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                                                       "Cute",   "Active",   "Elegant"};
                 static const char* const StyleDe[] = {"Schlicht", "Prä" "chtig", "Cool",
                                                       "Niedlich", "Aktiv",             "Elegant"};
+                // visits14c offer: the item this talk put in the pockets, and whether it is new to the catalog (the
+                // bits when the talk rose) or, for a DIY card, its recipe learned (recipe_collect); else the save's
+                // GotRecipeorMaterial: a DIY or material from them today. Nothing read, no row.
+                if (gift_id != 0xFFFE && cat) {
+                    const Lang gl = static_cast<Lang>(std::max(lang, 0));
+                    const std::string nm = cat->PocketItemName(gl, gift_id, gift_free);
+                    const auto* gi = cat->FindItem(gift_id);
+                    std::string st;
+                    if (gi && gi->label == "DIYRecipe") {
+                        if (s.save_ok && gift_free < 2048)
+                            st = (s.recipe_collect[gift_free >> 3] >> (gift_free & 7)) & 1 ? L("Recipe already learned", "Rezept schon gelernt")
+                                                                                         : L("New recipe", "Neues Rezept");
+                    } else if ((gift_id >> 3) < gift_collect.size()) {
+                        st = gift_collect[gift_id >> 3] >> (gift_id & 7) & 1 ? L("Already in your catalog", "Schon im Katalog")
+                                                                             : L("New to your catalog", "Neu im Katalog");
+                    }
+                    if (!nm.empty() && !st.empty()) {
+                        R r;
+                        r.icon = 21;
+                        r.type = 3;
+                        r.a = L("Got ", "Bekommen: ") + nm;
+                        r.cap = st;
+                        rows.push_back(std::move(r));
+                    } else if (!nm.empty()) {
+                        text_row(21, L("Got ", "Bekommen: ") + nm);
+                    }
+                } else if (at(xs.gave) == 1) {
+                    text_row(20, L("Gave you a DIY or material today", "Gab dir heute DIY oder Material"));
+                }
                 if (moving == 1)
                     text_row(5, L("Packed up to move away", "Packt für den Umzug"));
                 // talked to today: news only at home (a talk in progress has always talked), so a talk drops it

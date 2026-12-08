@@ -795,6 +795,66 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
         add(4, L(what_en[ev.season], what_de[ev.season]));
         return true;
     }
+    // visits14c (T13): Pascal, Lottie, Wendell. Pascal (TalkSNpc seo/SP_seo 002 "about that scallop of yours, can I have
+    // it?", 006 "I left you something ... and I put a pearl in there too"): the save's SeoExchangeItemToday (Player
+    // flag 1074) or the scallops in the pockets (ItemParam FtrDiveFishHotate), and the mermaid DIYs learned (recipes
+    // whose ItemParam label holds "Mermaid", recipe_collect). Lottie and Wendell stay at the hotel as VIP guests
+    // (TalkSNpc <lab>/SP_<lab>_HotelGuest, String "VIP room" 2004; stages IdrHotelVipRoom0-7); Lottie elsewhere is
+    // Paradise Planning ("FHA", STR_OutfitGroupName_Tops 1417) with the five OtgTipsComplete*Build Player flags.
+    const std::string& st = s.stage_name;
+    if (who == "seo") {
+        kick = L("Asks for a scallop", "Möchte eine Kammmuschel");
+        static int sc = -1;
+        if (sc < 0 && cat)
+            for (const auto& it : cat->Items())
+                if (it.label == "FtrDiveFishHotate") {
+                    sc = it.id;
+                    break;
+                }
+        if (PlayerFlag(s, "SeoExchangeItemToday") > 0) {
+            add(11, L("Traded a scallop with you today", "Hat heute eine Kammmuschel getauscht"));
+        } else if (s.pockets_ok && cat && sc >= 0) {
+            int n = 0;
+            for (int i = 0; i < std::min<int>(s.pocket_slots, 40); ++i)
+                if (s.pockets[i].id == sc)
+                    n += StackCount(*cat, s.pockets[i]);
+            const std::string nm = cat->ItemName(static_cast<Lang>(std::max(lang, 0)), static_cast<uint16_t>(sc), n != 1);
+            if (!nm.empty())
+                add(18, n == 0 ? L("No scallop in your pockets", "Keine Kammmuschel in den Taschen")
+                               : std::to_string(n) + " " + nm + L(" in your pockets", " in den Taschen"));
+        }
+        add(21, L("For it: a gift and a pearl", "Dafür: ein Geschenk und eine Perle"));
+        if (s.save_ok && cat) {
+            int all = 0, got = 0;
+            for (const auto& r : cat->Recipes())
+                if (const auto* it = cat->FindItem(r.item); it && it->label.find("Mermaid") != std::string::npos) {
+                    ++all;
+                    got += r.uid < 2048 && (s.recipe_collect[r.uid >> 3] >> (r.uid & 7)) & 1;
+                }
+            if (all)
+                add(20, L("Mermaid DIYs learned ", "Nixen-DIYs gelernt: ") + std::to_string(got) + L(" of ", " von ") + std::to_string(all));
+        }
+        return true;
+    }
+    const bool otg = who == "otg" || who == "otgB";
+    if ((otg || who == "wrl") && (st.rfind("IdrHotel", 0) == 0 || st.rfind("Hotel", 0) == 0)) {
+        kick = L("VIP guest", "VIP-Gast");
+        add(5, st.rfind("IdrHotelVipRoom", 0) == 0 ? L("Staying in this VIP room", "Wohnt in diesem VIP-Zimmer")
+                                                  : L("Staying in a VIP room at the hotel", "Wohnt im VIP-Zimmer des Hotels"));
+        return true;
+    }
+    if (otg) {
+        kick = L("Paradise Planning", "FHA");
+        int n = 0;
+        for (const char* f : {"OtgTipsCompleteSchoolBuild", "OtgTipsCompleteCafeBuild", "OtgTipsCompleteRestaulantBuild",
+                              "OtgTipsCompleteHospitalBuild", "OtgTipsCompleteBoutiqueBuild"}) {
+            const int v = PlayerFlag(s, f);
+            n = n < 0 || v < 0 ? -1 : n + (v > 0);
+        }
+        if (n >= 0)
+            add(2, L("Facilities built: ", "Einrichtungen gebaut: ") + std::to_string(n) + L(" of 5", " von 5"));
+        return true;
+    }
     if (who == ev.vis) {
         const Vis* v = nullptr;
         for (const auto& e : Visits)

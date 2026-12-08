@@ -262,7 +262,7 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
         int got = 0;
         bool all = id_ok;
         for (size_t v = 0; v < out.talked.size(); ++v) {
-            out.talked[v] = out.friendship[v] = out.moving[v] = -1;
+            out.talked[v] = out.friendship[v] = out.moving[v] = out.gave[v] = -1;
             uint8_t mt = 0; // MoveType (NHSE Villager2 0x1267a; MovingOut = bit 2)
             if (s.save_ok && s.main_dat && g.Get(s.main_dat + 0x120 + v * 0x13230 + 0x1267a, mt))
                 out.moving[v] = (mt & 2) != 0;
@@ -278,6 +278,7 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
                 out.talked[v] = (f[0x0B] | f[0x0C] | f[0x2C] | f[0x7B]) != 0;
                 out.friendship[v] = f[0x0A]; // Friendship
                 got += f[0x3C] != 0; // GotRecipeorMaterial
+                out.gave[v] = f[0x3C] != 0;
                 break;
             }
         }
