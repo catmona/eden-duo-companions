@@ -299,16 +299,21 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         put_row("crit.t." + std::to_string(j) + ".", j < nl ? &later[j] : nullptr);
     // collect11c (FIX b05 crit, b02 cpedia: the empty band under Later today): the freed last Later slot names what
     // arrives next month and is not caught yet - "New in Jan." and "Tarantula  ·  Snowflake  ·  +2 more"
+    // the first month ahead that brings one (a northern December brings no insect in January, so March is named)
     std::vector<int> nx;
+    int nmo = 0;
     if (s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12)
-        for (const int i : todo)
-            if (!CritterHours(*cat, k, all[i].item, s.mo, s.hemi) &&
-                CritterHours(*cat, k, all[i].item, s.mo % 12 + 1, s.hemi))
-                nx.push_back(i);
+        for (int d = 1; d < 12 && nx.empty(); ++d) {
+            nmo = (s.mo - 1 + d) % 12 + 1;
+            for (const int i : todo)
+                if (!CritterHours(*cat, k, all[i].item, s.mo, s.hemi) &&
+                    CritterHours(*cat, k, all[i].item, nmo, s.hemi))
+                    nx.push_back(i);
+        }
     const int nn = static_cast<int>(nx.size());
     o_crit.I("crit.nx.on", nn > 0 && nl < LaterRows ? 1 : 0);
     o_crit.I("crit.nx.onc", nn > 0 && nl < LaterRowsC ? 1 : 0);
-    o_crit.T("crit.nx.head", nn ? (de ? "Neu ab " : "New in ") + mon(s.mo % 12 + 1) : "");
+    o_crit.T("crit.nx.head", nn ? (de ? "Neu ab " : "New in ") + mon(nmo) : "");
     {
         std::string names;
         for (int j = 0; j < std::min(nn, 3); ++j)
@@ -414,7 +419,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     }
     o_crit.T("crit.c.leave", pill);
     o_crit.I("crit.c.leave.on", pill.empty() ? 0 : 1);
-    const int pw = tw(pill, 4) + 28, px = 522 + tw(hrs, 4) + 16; // the 26 px rows
+    const int pw = tw(pill, 5) + 28, px = 522 + tw(hrs, 5) + 16; // the 34 px rows (collect11c: the facts fill the right third)
     o_crit.I("crit.c.leave.x", px);
     o_crit.I("crit.c.leave.w", pill.empty() ? 0 : pw);
     o_crit.I("crit.c.leave.cx", px + pw / 2);
