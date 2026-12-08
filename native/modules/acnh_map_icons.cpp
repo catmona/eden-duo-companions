@@ -1094,7 +1094,7 @@ bool MapLoadImage(Romfs& rf, std::string_view key, Image& out) {
         return false;
     // the zoom page's pictures only (the whole-island picture without ?z= had no reader left)
     const int z = q.Int("z", 0), t = q.Int("t", 0);
-    const bool night = q.Int("n", 0) != 0; // map13: the night shade (NightIsland)
+    const int night = q.Int("n", 0); // map13: the night shade (NightIsland); home14: 1 C2, 2 dark, 3 black
     if (z < 1)
         return false;
     // ?z=1 base (804 x 693 px of the island box, cached), ?z=2|3&t=<0..15> a tile
@@ -1107,7 +1107,7 @@ bool MapLoadImage(Romfs& rf, std::string_view key, Image& out) {
         if (z == 1 && s.have_base && s.base_rev == s.rev && rev <= s.rev) {
             out = s.base;
             if (night)
-                NightIsland(out);
+                NightIsland(out, night);
             return true;
         }
         zin = s.in;
@@ -1122,7 +1122,7 @@ bool MapLoadImage(Romfs& rf, std::string_view key, Image& out) {
         s.have_base = true;
     }
     if (night)
-        NightIsland(out);
+        NightIsland(out, night);
     return true;
 }
 

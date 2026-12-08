@@ -259,7 +259,11 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                                              : "Enough for " + Num(nmt) + (nmt == 1 ? " ticket" : " tickets"))
                                        : (de ? "Nächstes Ticket" : "Next ticket"));
         o_today.T("nmp.nmt.n", "");
-        o_today.T("nmp.nmt.sub", nmt > 0 ? (de ? "Nook-Meilen-Tickets, je 2.000 Meilen" : "Nook Miles Tickets, 2,000 miles each")
+        // home14 (r5 M4: "Nook Miles" and "tickets" said twice, the sub wrapped to an orphan "miles each"): the
+        // sub is the price alone, one line; the caption under the balance says what the number is without the
+        // header's "Nook Miles" again (nmp.cap)
+        o_today.T("nmp.cap", de ? "Meilen zum Ausgeben" : "miles to spend");
+        o_today.T("nmp.nmt.sub", nmt > 0 ? (de ? "je 2.000 Meilen" : "2,000 miles each")
                                          : Num(2000 - s.miles) + (de ? " Meilen fehlen noch" : " miles to go"));
     }
     {   // home10 (judge b01: the ticket over "Nook Miles+", the plate over the "1" of 12,650): Home's header in

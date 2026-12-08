@@ -554,7 +554,7 @@ double Lum(const uint8_t* p) {
     const auto f = [](uint8_t v) { const double c = v / 255.0; return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4); };
     return 0.2126 * f(p[0]) + 0.7152 * f(p[1]) + 0.0722 * f(p[2]);
 }
-void NightIcon(Image& img) {
+void NightIcon(Image& img, bool force = false) {
     if (img.w < 12 || img.h < 12)
         return;
     int shown = 0, dark = 0;
@@ -564,7 +564,7 @@ void NightIcon(Image& img) {
                 ++shown;
                 dark += (Lum(p) + 0.05) / (0.0173 + 0.05) < 3.0; // 1c2148: relative luminance 0.0173
             }
-    if (!shown || dark * 5 < shown * 2) // under 40 % dark: it reads on the dark as it is
+    if (!force && (!shown || dark * 5 < shown * 2)) // under 40 % dark: it reads on the dark as it is
         return;
     const int r = std::max(2, (std::min(img.w, img.h) + 16) / 24);
     const Image small = draw::ResizeArea(img, img.w - 2 * r, img.h - 2 * r);
@@ -609,6 +609,19 @@ bool Art::Build(const ArtKey& key, Image& out) {
         lit.params.erase("nc");
         lit.params.erase("th");
         return BuildKey(lit, out);
+    }
+    // home14 (r5 M4): ?edge=1 asks for the sticker edge in every dark look, whatever the 40 % rule says (Home's
+    // Nook Miles ticket: its navy body is under 3:1 on the night card's plum 3b3872, which the rule, measured on
+    // the wall 1c2148, does not see)
+    if (night && key.params.contains("edge")) {
+        ArtKey day = key;
+        day.params.erase("th");
+        day.params.erase("edge");
+        if (!BuildKey(day, out))
+            return false;
+        if (out.w <= 120 && out.h <= 120)
+            NightIcon(out, true);
+        return true;
     }
     if (night == 3 && theme::NightIconKey(key)) {
         ArtKey day = key;

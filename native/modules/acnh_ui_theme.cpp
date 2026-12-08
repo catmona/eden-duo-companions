@@ -276,8 +276,16 @@ Scope::~Scope() {
 /// C2's night column for the hard-coded day accents (FIX-night-c2 item 5; the manifest side's twin is
 /// h/type_table.py C2_ACCENT): the map card's sea frame, the peach band, the brown "?" badge.
 bool C2Accent(Rgba c, Rgba& out) {
-    if (!t_c2)
+    if (!t_c2) {
+        // home14 (r5 M5 b): the dark and black looks kept the day mint sea under the map (the page's sea, the map
+        // card's frame, the tool maps); they take a deep sea of their own (the island's water: acnh_map_pin.h)
+        if (t_mode && OneOfNum(Num(c), {0x94d6c2, 0x7fdcc4, 0x7fd8c1})) {
+            out = H(t_mode == 2 ? 0x0c2230 : 0x26465a);
+            out.a = c.a;
+            return true;
+        }
         return false;
+    }
     static constexpr std::pair<uint32_t, uint32_t> kAccent[] = {
         {0x94d6c2, 0x3a5a9a}, {0x7fdcc4, 0x3a5a9a}, {0xfbe3d2, 0x7a3a5e}, {0x7a6444, 0xc8c4f0},
         // nightc3: the green and yellow bands take the night mocks' colours; the stitched seam (98bfa5), the plates
