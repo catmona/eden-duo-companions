@@ -74,6 +74,11 @@ struct ExtraSnapshot {
     /// not read)
     int office_construction1 = -1, market_construction2 = -1;
     int museum_construction[3] = {-1, -1, -1};
+    /// Mabel and the Cranny (Land EventFlag values, -1 not read; the table's own notes): days since the small
+    /// Cranny opened (CountMarket1AfterBuild), the tailor's build-condition counter (CountTailorBuild, max 99),
+    /// the build conditions met (EnableTailorBuild), someone bought from Mabel on this visit
+    /// (HghPeddlerPurchaceToday)
+    int market_days = -1, tailor_count = -1, tailor_ready = -1, hgh_bought = -1;
     /// map page residents (mapzoom lane): the island's players = Land.PlayerVillagerAccountTable
     /// entries with a non-zero AccountUid (main.dat 0x1e34c0 + 0x48 k), name from that entry's
     /// PlayerId, PastDaysFromMade (personal.dat 0x1352e) from the player's loaded personal data
@@ -135,6 +140,8 @@ public:
     int land_office_c1 = -1,
         land_market_c2 = -1;             ///< land OfficeConstruction1 / MarketConstruction2
     int land_museum_c[3] = {-1, -1, -1}; ///< land MuseumConstruction1/2/3
+    /// land CountMarket1AfterBuild, CountTailorBuild, EnableTailorBuild, HghPeddlerPurchaceToday
+    int land_shop_gate[4] = {-1, -1, -1, -1};
     std::array<int, ExtraSnapshot::DailyCount> flag_daily = {-1, -1, -1, -1, -1, -1, -1};
     std::array<int, ExtraSnapshot::PlaceCount> land_place = {-1, -1, -1, -1};
 

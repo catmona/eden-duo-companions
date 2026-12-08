@@ -729,27 +729,35 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         u.push_back({"Her own designs", "Next day", "on show at the tailor shop", 0, ""});
         break;
     }
-    case 10: { // Mabel: the game's rules for her shop and for the Cranny's upgrade, never your progress
-        // The save counts neither her visits, nor what was bought from her, nor the days since the Cranny opened, nor
-        // the Bells traded there (acnh-event-flag-tables: no such flags), and the game's tables hold no such numbers.
-        // These are the known rules (Nookipedia: Able Sisters, Nook's Cranny), shown as rules: no bar, no counter.
-        // the Able Sisters is not built while she visits: the header says so, not the shop's hours (judge b03)
-        fact = "Able Sisters not built yet";
+    case 10: { // Mabel: the game's rules for her shop and for the Cranny's upgrade, with what the save counts
+        // shops11b: the Land EventFlag table names its own counters (EventFlagsLandParam notes): CountMarket1AfterBuild
+        // "the small shop, which day since it opened", CountTailorBuild "the tailor shop's build-condition counter"
+        // (max 99), EnableTailorBuild "build conditions met", HghPeddlerPurchaceToday "on this visit, did someone on
+        // the island buy her goods". The 30 days and 200,000 Bells stay the known rules (Nookipedia: Nook's Cranny).
+        const bool ready = xs.tailor_ready > 0;
+        fact = ready ? "Able Sisters: ready to be built" : "Able Sisters not built yet";
         kind = std::string{"Clothes"} + kDot + "Mabel's stall";
-        // the looking-at card is Mabel herself (her face, the game's icon), with what you can spend on her wares
-        look_icon = std::string{Key} + "icon/npc/hgh";
+        look_icon = std::string{Key} + "icon/npc/hgh?s=190&trim=1";
         name = "Visiting today";
         band = 2; // the design's yellow band: where to find her until the shop opens
         band_txt = "Find her in the plaza";
         wallet_segs();
-        // the rules, worded as the game's conditions (never as a count: the save keeps none)
         s1 = 7;
-        t1.push_back({"Buy from her", "5 items", "over her visits", 0, ""});
-        t1.push_back({"Spend in all", "5,000", "on her wares", 1, ""});
-        t1.push_back({"She decides on", "3rd visit", "to open her shop", 0, ""});
+        if (xs.hgh_bought < 0 || xs.tailor_count < 0 || xs.tailor_ready < 0) { // flags not read: the known rules
+            t1.push_back({"Buy from her", "5 items", "over her visits", 0, ""});
+            t1.push_back({"Spend in all", "5,000", "on her wares", 1, ""});
+            t1.push_back({"She decides on", "3rd visit", "to open her shop", 0, ""});
+        } else {
+            t1.push_back({"On this visit", xs.hgh_bought ? "Bought" : "Nothing yet",
+                          xs.hgh_bought ? "from her stall" : "buy from her stall", 0, ""});
+            t1.push_back({"Toward her shop", Num(xs.tailor_count), "the game's own count", 0, ""});
+            t1.push_back({"Her shop", ready ? "Ready" : "Not yet", ready ? "conditions met" : "she decides when", 0,
+                          ""});
+        }
         s2 = 9;
-        note = "and Mabel has visited once";
-        u.push_back({"Nook's Cranny open", "30 days", "since it was built", 0, ""});
+        note = "and one visit from Mabel";
+        u.push_back({"Nook's Cranny open", xs.market_days < 0 ? "30 days" : "Day " + Num(xs.market_days),
+                     xs.market_days < 0 ? "since it was built" : "of the 30 it needs", 0, ""});
         u.push_back({"Bells traded there", "200,000", "in sales to the Cranny", 1, ""});
         break;
     }
