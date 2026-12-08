@@ -1172,6 +1172,12 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     }
     o_diy.I("diy.v5.mn", mats);
     o_diy.I("diy.v5.on", diy_shown >= 0);
+    // restore11: the card opens with a pop (MenuRecipe_In, 267 ms) each time another recipe is shown
+    if (diy_shown != diy_popped) {
+        diy_pop_ms = diy_shown >= 0 ? static_cast<int64_t>(live::NowMs() % 100000000ULL) : -1000000000;
+        diy_popped = diy_shown;
+    }
+    o_diy.I("diy.v5.ms", diy_pop_ms);
     // rows 88 apart up to four materials (the marks key under them up to two), 64 apart beyond
     o_diy.I("diy.v5.dense", mats > 4);
     o_diy.I("diy.v5.keyon", diy_shown >= 0 && mats <= 2);
