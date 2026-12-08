@@ -739,7 +739,9 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
             const int am = (gw - 1) * 2;
             const bool pm_time = s.h >= 12 || s.h <= 4;
             const int asked = (s.kabu[am + 2] > 0) + (pm_time && s.kabu[am + 3] > 0);
-            rows.push_back({de ? "Rübenpreis fragen" : "Ask the turnip price", of(asked, pm_time ? 2 : 1),
+            // visitors11 (b13): the store has two prices a day (morning and afternoon), so the count is "of 2" at
+            // any hour (it read 1 of 1 by day, 2 of 2 at night); the tick still means "asked so far"
+            rows.push_back({de ? "Rübenpreis fragen" : "Ask the turnip price", of(asked, 2),
                             "icon/item/7734", asked >= (pm_time ? 2 : 1)});
         }
     }

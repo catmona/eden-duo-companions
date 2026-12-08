@@ -276,6 +276,10 @@ std::vector<std::string> Catalog::ItemIcons(uint16_t id, bool big) {
     // a shelf, a stall or a sold row of leaves says nothing (judges b03/b04, Dec 8): a furniture item ("Ftr..."
     // resource) or a leaf item shows its own picture first at every size. The game names a remakeable item's
     // picture "<family><res>_Remake_0_0" (item icon resolver 0x19f6a60), so that name is tried first.
+    // visitors11 (b09 music): a K.K. song ("mjk_<Name>") is its album cover (Model/Layout_Audio_mjk_<Name>, the
+    // picture the game's music player shows) at every size, not the menu's generic note
+    if (it->res_name.starts_with("mjk_"))
+        out.push_back("Layout_Audio_" + it->res_name);
     const bool own = big || it->res_name.starts_with("Ftr") || it->menu_icon == "Layout_MenuIcon_Leaf";
     if (own && !it->res_name.empty())
         for (const char* fam :

@@ -241,8 +241,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             band(3, std::string{Key} + "icon/npc/owl?s=36&trim=1", "Blathers still wants this one");
         else if (museum && donated)
             band(2, std::string{Key} + "icon/npc/owl?s=36&trim=1", "Blathers has this one");
-        else if (counter > 0) // no museum word for it: the box's terms (FIX-dropoff 2, no empty gap)
-            band(1, ui + "icon/bellc?s=36", "The box pays 80% of the counter, the next morning");
+        else if (counter > 0) // visitors11 (b13): the facts give both prices and the day; the band says what they do not
+            band(1, ui + "icon/box?s=36", "The box takes it at any hour");
         else
             band(1, ui + "icon/pocket?s=36", "Nook's Cranny does not buy this one");
         facts({{"The box pays", bell34, counter > 0 ? Num(box) : ""},
@@ -252,7 +252,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         if (wanted)
             rs.push_back({std::string{Key} + "map/icon/museum?s=60", "Give it to Blathers", "Donate it at the museum"}); // nightc7: the museum building, as the design
         if (counter > 0)
-            rs.push_back({ui + "icon/bellr?s=64", "Sell it at the counter", Num(counter - box) + " Bells more"});
+            // the counter's price is in the facts (b13: "120 Bells more" was the fourth way of saying it): its hours
+            rs.push_back({ui + "icon/bellr?s=64", "Sell it at the counter", "Open 8 AM to 10 PM"});
         section('A', static_cast<int>(rs.size()), "Instead", "");
         rows('A', 2, rs);
         break;
@@ -312,7 +313,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     }
     case 3: { // the stone bridge kit, bridges and inclines built
         title("Bridges and inclines", "Tom Nook's construction kits");
-        look(std::string{Key} + "icon/menu/Bridge?s=190", std::string{Key} + "icon/npc/rco?s=34",
+        look(std::string{Key} + "icon/menu/Bridge?s=190", std::string{Key} + "icon/npc/rco?s=34&trim=1", // b12: tiny
              "Bridge kit \xC2\xB7 Resident Services", "Stone bridge");
         const auto* ci = cat->FindItem(by_label("BridgeStone"));
         const int64_t price = ci ? ci->price : 0;
@@ -336,16 +337,15 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             bridges += uid == 26 ? 1 : 0;
             slopes += uid == 27 ? 1 : 0;
         }
-        // a third row (wave 10, b03: two rows left about 200 px empty under the card): what can still be built
-        section('A', read ? 3 : 0, "Built on your island", "each adds 15 points to your island rating");
+        // a third row (wave 10, b03: two rows left about 200 px empty under the card). visitors11 (b12): "Still to
+        // build" said the two counts again; the third row is the rating each one adds (it was the pill's note). The
+        // game allows 10 of each since version 2.0 (8 before)
+        constexpr int kMax = 10;
+        section('A', read ? 3 : 0, "Built on your island", "");
         if (read) {
-            const int bl = std::max(0, 8 - bridges), sl = std::max(0, 8 - slopes);
-            const std::string left = bl + sl == 0 ? std::string{"Every bridge and incline is built"}
-                                                  : std::to_string(bl) + (bl == 1 ? " bridge" : " bridges") + " and " +
-                                                        std::to_string(sl) + (sl == 1 ? " incline" : " inclines");
-            rows('A', 3, {{std::string{Key} + "icon/menu/Bridge?s=64", "Bridges", of(bridges, 8), permille(bridges, 8), true},
-                          {std::string{Key} + "icon/menu/Slope?s=64", "Inclines", of(slopes, 8), permille(slopes, 8)},
-                          {std::string{Key} + "icon/npc/rco?s=64", "Still to build", left}});
+            rows('A', 3, {{std::string{Key} + "icon/menu/Bridge?s=64", "Bridges", of(bridges, kMax), permille(bridges, kMax)},
+                          {std::string{Key} + "icon/menu/Slope?s=64", "Inclines", of(slopes, kMax), permille(slopes, kMax)},
+                          {ui + "icon/island?s=64", "Island rating", "15 points for each one built"}});
         } else
             rows('A', 2, {});
         break;
@@ -368,7 +368,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 n += f > 0 ? 1 : 0;
             }
             rs.push_back({ui + "icon/stamp?s=64&w=" + kW[w] + "&c=" + (n > 0 ? kC[w] : "b09a64"), kLab[w],
-                          read ? of(n, 3) : "", read ? permille(n, 3) : -1, w == 0});
+                          read ? of(n, 3) : "", read ? permille(n, 3) : -1}); // b13: no lone "?" on the first
         }
         section('B', 4, "Stamps found today", "the card starts again each day");
         rows('B', 4, rs);
