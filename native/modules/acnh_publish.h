@@ -276,6 +276,14 @@ private:
     uint64_t wing_ms = 0;
     unsigned wing_rise = ~0u;
     bool wing_known = false;
+    /// visits14c offer: the pockets (item, count; a recipe card keyed by its recipe) when this talk rose, and
+    /// what came into them since (the villager's hand-over: a gift, a DIY or a purchase); gift_id 0xFFFE none
+    std::vector<std::pair<uint32_t, int>> gift_base;
+    unsigned gift_rise = ~0u;
+    bool gift_ok = false;
+    uint16_t gift_id = 0xFFFE;
+    uint32_t gift_free = 0;
+    std::vector<uint8_t> gift_collect; ///< the catalog bits when the talk rose (empty: not read)
     void BuildPhone(const live::LiveSnapshot& s);
     /// The talk session and scene.sheet (0 none, 1 the talk card), acnh_publish_scene.cpp
     void BuildScene(const live::LiveSnapshot& s, bool ready, Out& o);

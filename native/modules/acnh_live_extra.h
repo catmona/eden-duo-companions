@@ -115,6 +115,9 @@ struct ExtraSnapshot {
     /// (EventFlagsNpcMemoryParam 10, 0..255), and MoveType bit 2 (villager +0x1267a: packed up to move away)
     std::array<int, 10> friendship = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     std::array<int, 10> moving = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    /// per villager slot (visits14c): their memory GotRecipeorMaterial (EventFlagsNpcMemoryParam 60, "got a DIY
+    /// recipe or material from them", a day flag): 1 they handed this player one today
+    std::array<int, 10> gave = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     /// residents whose memory says this player got a recipe or material from them today
     /// (GotRecipeorMaterial, a day flag)
     int recipes = -1;
