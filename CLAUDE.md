@@ -11,10 +11,9 @@ A fork of the Eden Duo companion packages. The ACNH companion draws the AYN Thor
 - ~/personal/eden-duo-build/acnh-v3/ - the private workspace: plans, mocks, the manifest pipeline (h/), the renderer (lab/), device runs (thor/)
 
 ## Traps (places the code misleads)
-- The main checkout is not the place to build or pack from (the pipeline's rule, check_all.py:19), but only the overnight run enforces it: the check and the render do run there. Do the work in a git worktree. Dated 2026-12-08.
-- check_all.py refuses to run without ACNH_REPO, and an overnight run refuses the main checkout: build and check from a git worktree. Dated 2026-12-08.
+- The main checkout is not the place to build or pack from: check_all.py refuses to run without ACNH_REPO and says so (check_all.py:19). But check.sh sets ACNH_REPO to the checkout it is run in and refuses the main checkout only in an overnight run, so the check and the render do run there. Do the work in a git worktree. Dated 2026-12-08.
 - A device round costs minutes of the Thor: it starts only after the check passes. Dated 2026-12-08.
 
 ## Not in this repo
-- This repo is public. Plans, mocks, notes, owner pages and their ARTIFACTS rows live in ~/personal/eden-duo-build/acnh-v3/.
+- This repo is public. Plans, mocks and notes live in ~/personal/eden-duo-build/acnh-v3/.
 - Push the branch to `fork` without asking once its check is green; never `origin`.
