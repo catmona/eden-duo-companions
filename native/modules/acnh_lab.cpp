@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The lab's scenario loader (acnh_lab.h): a small JSON reader and the snapshot fields a scenario can set.
 #include "acnh_lab.h"
 
 #include <atomic>
@@ -18,7 +17,7 @@
 #if EDEN_ACNH_LAB
 namespace acnh {
 namespace live {
-extern std::atomic<int64_t> now_offset_ms; // acnh_live.cpp (NowMs adds it; 0 on the device)
+extern std::atomic<int64_t> now_offset_ms;
 }
 
 namespace lab {
@@ -243,7 +242,6 @@ std::u16string U16(const std::string& s) {
     return o;
 }
 
-/// An item: a number (the id), [id, count] or {"id", "n" count, "sys", "add", "free", "fav"}.
 live::Item ItemOf(const J& v) {
     live::Item it;
     auto count = [&](int64_t n) { it.free = static_cast<uint32_t>(n > 0 ? n - 1 : 0); };
@@ -289,7 +287,6 @@ void Vec(const J& v, C& out) {
         out.push_back(static_cast<typename C::value_type>(x.I()));
 }
 
-/// {"index": value} into a flag array
 template <class C>
 void Indexed(const J& v, C& out) {
     for (const auto& [k, x] : v.o) {
@@ -299,7 +296,6 @@ void Indexed(const J& v, C& out) {
     }
 }
 
-/// a list of bit indices into a byte array
 template <size_t N>
 void Bits(const J& v, std::array<uint8_t, N>& out) {
     for (const J& x : v.a)
@@ -307,7 +303,6 @@ void Bits(const J& v, std::array<uint8_t, N>& out) {
             out[i >> 3] |= static_cast<uint8_t>(1u << (i & 7));
 }
 
-/// hex bytes ("0a1b...") for the island byte arrays
 std::vector<uint8_t> Hex(const std::string& s) {
     std::vector<uint8_t> o;
     auto h = [](char c) { return c <= '9' ? c - '0' : (c | 0x20) - 'a' + 10; };
@@ -317,8 +312,7 @@ std::vector<uint8_t> Hex(const std::string& s) {
 }
 
 using live::LiveSnapshot;
-// A field table is a static array of {name, plain function}: captureless lambdas, no std::function and no map
-// (each std::function lambda had its own __func type, vtable and relocations: about 6 MB of the module file).
+// WHY: each std::function lambda has its own __func type, vtable and relocations (about 6 MB of the module file), so field tables are captureless lambdas
 template <class S>
 struct Field {
     const char* name;
@@ -385,8 +379,6 @@ constexpr Field<S> SnapFields[] = {
              s.chest.clear();
              for (const J& x : v.a)
                  s.chest.push_back(ItemOf(x));
-             // places12: the reader always fills every storage space on a read (empty ones as 0xFFFE), so a
-             // scenario's short list is a storage with those items, never a storage not read
              while (s.chest.size() < live::P::ChestCount)
                  s.chest.push_back(live::Item{});
          }},
@@ -470,7 +462,7 @@ constexpr Field<S> SnapFields[] = {
     };
 
 using live::ExtraSnapshot;
-} // namespace
+}
 namespace xf {
 using S = ExtraSnapshot;
 constexpr Field<S> ExtraFields[] = {
@@ -547,7 +539,7 @@ constexpr Field<S> ExtraFields[] = {
         {"gave", [](ExtraSnapshot& x, const J& v) { Nums(v, x.gave); }},
         {"place", [](ExtraSnapshot& x, const J& v) { Nums(v, x.place); }},
     };
-} // namespace xf
+}
 namespace {
 
 #undef LAB_B
@@ -555,7 +547,7 @@ namespace {
 #undef LAB_F
 #undef LAB_S
 
-} // namespace
+}
 
 bool Parse(std::string_view json, Scenario& out, std::string& why) {
     J doc;
@@ -641,6 +633,6 @@ void AdvanceMs(int64_t ms) {
     live::now_offset_ms.fetch_add(ms, std::memory_order_relaxed);
 }
 
-} // namespace lab
-} // namespace acnh
-#endif // EDEN_ACNH_LAB
+}
+}
+#endif

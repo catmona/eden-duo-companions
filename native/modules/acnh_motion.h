@@ -1,12 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// One timing table and one easing family for every motion of the ACNH companion: the manifest's
-// widget groups and page transitions (h/patch_motion.py reads this file and rewrites every "ms",
-// "duration_ms" and "easing" from it; a group missing here stops the build) and the module's own
-// slides, cards and covers. The easing family is the runtime's cubic one (ApplyEasing,
-// mod_types_page.h): ease_in t^3, ease_out 1-(1-t)^3, ease_in_out the symmetric pair; the talk
-// card's pieces add one overshoot (BackOut) on top of ease_out. Header only.
+// WHY: h/patch_motion.py reads this file and rewrites the manifest's "ms", "duration_ms" and "easing" from it (a group missing here stops the build); the easing family is the runtime's cubic one (ApplyEasing, mod_types_page.h)
 #pragma once
 
 #include <algorithm>
@@ -14,7 +9,7 @@
 
 namespace acnh::motion {
 
-// ---- durations, ms (h/patch_motion.py reads "inline constexpr int Name = N;")
+// WHY: h/patch_motion.py reads the lines "inline constexpr int Name = N;"
 inline constexpr int TabMs = 260;        ///< tab layers slide (main: tab_map, tab_bag), ease_in_out
 inline constexpr int TabTailMs = 100;    ///< a tab stays sent this long after it left the sim's screen
 inline constexpr int PageOpenMs = 267;   ///< every page that fades in or back (a game moment, Home, art / flowers),
@@ -54,7 +49,7 @@ struct GroupTiming {
     Easing easing;
 };
 
-// ---- manifest widget groups (h/patch_motion.py reads the {"group", Name, Easing::X} rows)
+// WHY: h/patch_motion.py reads the {"group", Name, Easing::X} rows
 inline constexpr GroupTiming Groups[] = {
     {"tab_map", TabMs, Easing::InOut},
     {"tab_bag", TabMs, Easing::InOut},
@@ -76,7 +71,7 @@ inline constexpr GroupTiming Groups[] = {
     {"nohold", RevealMs, Easing::Out},
     {"equip", FromWidgetMs, Easing::Out},
     {"dfav", FromWidgetMs, Easing::Out},
-    // motion12 S2 (h/patch_v5motion12b.py applies these rows: the groups come after patch_motion runs)
+    // WHY: h/patch_v5motion12b.py applies these rows after patch_motion runs
     {"v5_nw", SectionMs, Easing::InOut},     ///< Home's tool sections (binds v5.nm / dm / fm / gm0-3) swap: MenuBook_Change
     {"v5_dw", SectionMs, Easing::InOut},
     {"v5_fish", SectionMs, Easing::InOut},
@@ -88,12 +83,12 @@ inline constexpr GroupTiming Groups[] = {
     {"v5_vis", LayerMs, Easing::InOut},       ///< the visitors layer
     {"v5_mompk", LayerMs, Easing::InOut},   ///< the Pockets moment layer
     {"bootcard", PageOpenMs, Easing::InOut}, ///< the waiting page's card: Fade_In
-    {"crit_lv*", ListOutMs, Easing::In},     ///< motion12c: the caught critter's row leaves (crit_lv<r>)
-    {"crit_band", PageOpenMs, Easing::InOut}, ///< motion12c: the caught band fades in (KEEP 267)
-    {"pmo_band", PageOpenMs, Easing::InOut},  ///< motion12c: Pockets' band (G18)
+    {"crit_lv*", ListOutMs, Easing::In},     ///< the caught critter's row leaves (crit_lv<r>)
+    {"crit_band", PageOpenMs, Easing::InOut}, ///< the caught band fades in
+    {"pmo_band", PageOpenMs, Easing::InOut},  ///< Pockets' band
 };
 
-// ---- manifest page transitions on ui.pg, by kind (h/patch_motion.py reads the rows)
+// WHY: h/patch_motion.py reads the page transition rows
 struct PageTiming {
     const char* kind; ///< "fade" (equals 0 and 9: BootPageMs), "grow", "shrink" (h/patch_v5mapmo8.py: every fade)
     int ms;
@@ -109,7 +104,7 @@ inline constexpr PageTiming Pages[] = {
 static_assert(LayerMs == PageOpenMs && SectionMs == CardLeadMs, "a layer fades as a page does, a section swaps in half");
 static_assert(CardLeadMs * 2 + 1 == PageOpenMs, "the talk card starts halfway through the page fade");
 
-// ---- the family, as the runtime applies it (mod_types_page.h ApplyEasing)
+// WHY: the easing family as the runtime applies it (mod_types_page.h ApplyEasing)
 inline double EaseIn(double t) {
     t = std::clamp(t, 0.0, 1.0);
     return t * t * t;
@@ -130,4 +125,4 @@ inline double BackOut(double t, double s) {
     return 1.0 + (s + 1.0) * q * q * q + s * q * q;
 }
 
-} // namespace acnh::motion
+}

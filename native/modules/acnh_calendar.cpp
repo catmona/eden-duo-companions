@@ -39,8 +39,6 @@ int MonthDays(int y, int m) {
     return static_cast<int>((m == 12 ? DayOf(y + 1, 1, 1) : DayOf(y, m + 1, 1)) - DayOf(y, m, 1));
 }
 
-// ---- events -------------------------------------------------------------------------------------
-
 namespace {
 
 constexpr uint32_t KeyType = 0x70703269, KeyYear = 0x805ce6d3, KeyKkRule = 0x8c2aec6a;
@@ -50,7 +48,6 @@ int U8(const Bcsv& t, size_t row, const std::string& c) {
     return t.Has(k) ? static_cast<int>(t.U(row, k)) : 0;
 }
 
-// first day of the row in year y, -1 = none
 int64_t StartOf(const Bcsv& t, size_t row, int y, const char* H) {
     int m = U8(t, row, "Month" + std::to_string(y)), d = U8(t, row, "Day" + std::to_string(y));
     if (m >= 1 && m <= 12 && d >= 1)
@@ -66,7 +63,6 @@ int64_t StartOf(const Bcsv& t, size_t row, int y, const char* H) {
     return m >= 1 && m <= 12 && d >= 1 ? DayOf(y, m, d) : -1;
 }
 
-// the run of days the row is on that contains `day`
 bool EventRun(const Bcsv& t, size_t row, int64_t day, const char* H, int64_t& from, int64_t& to) {
     const bool term = t.U(row, KeyType) == Crc32("Term");
     const int len = term ? std::max(U8(t, row, "MainDays"), 1) : 1;
@@ -84,11 +80,10 @@ bool EventRun(const Bcsv& t, size_t row, int64_t day, const char* H, int64_t& fr
 
 struct EventInfo {
     const char *label, *en, *de;
-    const char* pic; // the part behind module:acnh/
+    const char* pic;
     bool term;
 };
-// The table's own names are development labels. Rows that are not in here are not shown (shop and
-// region campaigns).
+// WHY: the game's event table names are development labels, so rows not listed here are not shown
 constexpr EventInfo Events[] = {
     {"FishingConventionSpring", "Fishing Tourney", "Angelturnier", "icon/item/2377", false},
     {"FishingConventionSummer", "Fishing Tourney", "Angelturnier", "icon/item/2377", false},
@@ -116,18 +111,16 @@ constexpr EventInfo Events[] = {
     {"JuneBride", "Wedding Season", "Hochzeitssaison", "icon/npc/alp", true},
 };
 
-// ---- seasons ------------------------------------------------------------------------------------
-
 enum Rule { InColumn, Fixed };
 struct SeasonInfo {
     const char *en, *de;
-    int item; // its picture
+    int item;
     Rule rule;
-    const char* col; // SeasonCalendar column, values lo..hi; a second column for the nuts
+    const char* col;
     int lo, hi;
     const char* col2;
     int lo2, hi2;
-    int n[4], s[4]; // Fixed: month, day, month, day
+    int n[4], s[4];
 };
 #define FIXED Fixed, nullptr, 0, 0, nullptr, 0, 0
 #define COL(c, a, b) InColumn, c, a, b, nullptr, 0, 0, {}, {}
@@ -163,7 +156,6 @@ constexpr SeasonInfo Seasons[] = {
 #undef FIXED
 #undef COL
 
-// a SeasonCalendar column spread over the days of a year: each row's value runs up to its date
 struct Column {
     bool ok = false;
     int v[13][32]{};
@@ -209,12 +201,12 @@ constexpr Todo TodoList[Todos + 1] = {
     {"Buy something", "Etwas kaufen", "ui/cal/bells"},
     {"Dig up fossils", "Fossilien graben", "ui/cal/fossil"},
     {"Buy art", "Kunst kaufen", "icon/npc/fox"},
-    {"K.K. Slider", "K.K. Slider", "icon/npc/tkkA"}, // nightc6: the design's cal-add tile words
+    {"K.K. Slider", "K.K. Slider", "icon/npc/tkkA"},
     {"Island trip", "Inselausflug", "icon/menu/PlaneTicket"},
     {"Send a gift", "Geschenk senden", "icon/menu/Present"},
     {"Craft a DIY", "Anleitung basteln", "icon/menu/BookRecipe"},
     {"Sell turnips", "Rüben verkaufen", "icon/menu/Kabu"},
-    // nightc6 (p3 cal-add KINDS): appended, so the ids saved in older reminders keep their meaning
+    // WHY: appended only: reminder ids are saved in kept flags and must keep their meaning
     {"A visitor", "Ein Besuch", "icon/menu/cml"},
     {"Water flowers", "Blumen gießen", "icon/menu/Watering"},
     {"Pay the loan", "Kredit abbezahlen", "icon/menu/MoneyBag010"},
@@ -224,17 +216,16 @@ std::string Pic(const std::string& path, int s) {
     return "module:acnh/" + path + "?s=" + std::to_string(s);
 }
 
-// v5 pagesb: a star sign's own star fragment (the game's Layout_MenuIcon_Starpiece<sign>), "" for any other item
 std::string SignPic(int item) {
     static constexpr const char* sign[] = {"Capricornus", "Aquarius", "Pisces", "Aries", "Taurus", "Gemini",
                                            "Cancer",      "Leo",      "Virgo",  "Libra", "Scorpio", "Sagittarius"};
     return item >= 5985 && item <= 5996 ? std::string{"icon/menu/Starpiece"} + sign[item - 5985] : "";
 }
 
-} // namespace
+}
 
 bool EventOn(const Bcsv& t, size_t row, int64_t day, int hemi) {
-    if (t.U(row, KeyYear) == Crc32("StopVer1_9")) // dropped with 1.9
+    if (t.U(row, KeyYear) == Crc32("StopVer1_9")) // WHY: the game marks rows it dropped in 1.9 with StopVer1_9
         return false;
     int64_t a, b;
     if (hemi >= 0)
@@ -253,7 +244,7 @@ bool ReminderOn(int64_t packed, int64_t day) {
         const Date a = DateOf(at), g = DateOf(day);
         return g.d == std::min(a.d, MonthDays(g.y, g.m));
     }
-    if (rep == Yearly) { // 29 February falls on the 28th in other years
+    if (rep == Yearly) {
         const Date a = DateOf(at), g = DateOf(day);
         return g.m == a.m && g.d == std::min(a.d, MonthDays(g.y, g.m));
     }
@@ -269,7 +260,7 @@ Month Compute(const Input& in) {
     o.lead = WeekdayOf(first);
     o.rows = o.lead + o.days > 35 ? 6 : 5;
     const Bcsv* ev = in.events;
-    std::vector<int> info; // row -> Events index
+    std::vector<int> info;
     const uint32_t kl = Bcsv::Key("LabelLong", "string64");
     if (ev && ev->Has(kl)) {
         info.assign(ev->Rows(), -1);
@@ -282,7 +273,6 @@ Month Compute(const Input& in) {
     }
     std::array<bool, 32> kk{};
     if (in.kk && ev) {
-        // every Saturday; on an event's day that row says what becomes of the concert
         for (int64_t sat = first - 13; sat < first + o.days; ++sat) {
             if (WeekdayOf(sat) != 6)
                 continue;
@@ -311,7 +301,6 @@ Month Compute(const Input& in) {
                 kk[static_cast<size_t>(d - first + 1)] = true;
         }
     }
-    // the seasons that touch the month, each with its whole window
     const Column cols[] = {ReadColumn(in.season, "Season", in.hemi), ReadColumn(in.season, "Sakura", in.hemi),
                            ReadColumn(in.season, "Snow", in.hemi), ReadColumn(in.season, "Bush", in.hemi)};
     const auto col = [&](const std::string& n) -> const Column& {
@@ -395,15 +384,12 @@ Month Compute(const Input& in) {
     return o;
 }
 
-// ---- what the player does -----------------------------------------------------------------------
-
 int View::FreeSlot(int64_t today) const {
     int old = -1;
     for (int i = 0; i < Slots; ++i) {
         const int64_t p = slot[static_cast<size_t>(i)];
         if (p <= 0)
             return i;
-        // all taken: a one-time reminder of a past day makes room, the oldest first
         if (p / 100 % 10 == Once && p / 1000 < today && (old < 0 || p < slot[static_cast<size_t>(old)]))
             old = i;
     }
@@ -415,7 +401,7 @@ bool View::Do(std::string_view n, int64_t a, int64_t today, int64_t now) {
         return false;
     n.remove_prefix(4);
     ++change;
-    if (n.substr(0, 5) == "load_") { // a kept flag, once after each start of the module
+    if (n.substr(0, 5) == "load_") {
         int i = 0;
         for (const char c : n.substr(5))
             i = c >= '0' && c <= '9' && i < Slots ? i * 10 + c - '0' : Slots;
@@ -449,15 +435,15 @@ bool View::Do(std::string_view n, int64_t a, int64_t today, int64_t now) {
         closed = open;
         open = sheet = false;
     } else if (!open) {
-        return true; // a tap that arrives after the page is gone
+        return true;
     } else if (n == "month") {
         const int to = ym + (a > 0 ? 1 : -1);
-        if (to < 2000 * 12 || to >= 2061 * 12) // the console's clock ends in 2060
+        if (to < 2000 * 12 || to >= 2061 * 12) // WHY: the console's clock ends in 2060
             return true;
         const int y = to / 12, m = to % 12 + 1;
         const Date t = DateOf(today);
         go(DayOf(y, m, t.y == y && t.m == m ? t.d : std::min(sel, MonthDays(y, m))));
-    } else if (n == "day") { // cell of the grid
+    } else if (n == "day") {
         const int y = ym / 12, m = ym % 12 + 1;
         const int d = static_cast<int>(a) - WeekdayOf(DayOf(y, m, 1)) + 1;
         if (d < 1 || d > MonthDays(y, m))
@@ -466,7 +452,7 @@ bool View::Do(std::string_view n, int64_t a, int64_t today, int64_t now) {
         sel_ms = press_ms = now;
     } else if (n == "sheet") {
         sheet = a != 0;
-        pick = SheetTodos[0]; // nightc6: the sheet's first tile (Send a gift)
+        pick = SheetTodos[0];
         rep = Once;
         date = std::max(today, DayOf(ym / 12, ym % 12 + 1, sel));
         pick_ms = 0;
@@ -487,10 +473,10 @@ bool View::Do(std::string_view n, int64_t a, int64_t today, int64_t now) {
             slot[static_cast<size_t>(at)] = p;
         sheet = false;
         go(date);
-    } else if (n == "remove") { // row of the list, 99 = the plate
+    } else if (n == "remove") {
         const int i = a == 99 ? plate_slot : a >= 0 && a < 6 ? row_slot[static_cast<size_t>(a)] : -1;
         if (i >= 0)
-            slot[static_cast<size_t>(i)] = 0; // a repeating one goes with all its days
+            slot[static_cast<size_t>(i)] = 0;
         plate_slot = -1;
         row_slot.fill(-1);
     } else {
@@ -520,13 +506,11 @@ Motion MotionOf(const View& v, int64_t now) {
     return m;
 }
 
-// ---- facts --------------------------------------------------------------------------------------
-
 namespace {
 
 struct Say {
     std::string pic, name, sub;
-    int look = 0; // plate: 0 sky, 1 birthday with garland, 2 event, 3 visitor, 4 reminder
+    int look = 0;
 };
 
 Say Tell(const Entry& e, int64_t day, const Names& n, int s) {
@@ -552,8 +536,7 @@ Say Tell(const Entry& e, int64_t day, const Names& n, int s) {
     case Kind::Season: {
         const SeasonInfo& i = Seasons[e.id];
         const std::string sign = SignPic(i.item);
-        if (!sign.empty()) // v5 pagesb: what the sign brings, star fragments, and for how long; collect10: the
-            // fragments go in the name ("Sagittarius star fragments"), the line keeps the dates whole at 20 px
+        if (!sign.empty())
             return {Pic(sign, s), n.de ? std::string{"Sternsplitter ("} + i.de + ")" : std::string{i.en} + " star fragments",
                     window(), 0};
         return {Pic("icon/item/" + std::to_string(i.item), s), L(i.en, i.de), window(), 0};
@@ -569,29 +552,26 @@ Say Tell(const Entry& e, int64_t day, const Names& n, int s) {
     }
 }
 
-// ---- v5 marks (pilot 3 cal.png) -----------------------------------------------------------------------
-// A labelled mark is a birthday, an event, a term or a season that starts; Daisy Mae and K.K. are faces
-// in their cells when nothing else is labelled, the companion's reminders stay on the To-dos page.
 bool Labelled(Kind k) {
     return k == Kind::Event || k == Kind::Term || k == Kind::Birthday || k == Kind::MyBirthday || k == Kind::Season;
 }
 
 struct Mark {
-    std::string pic;    // the part behind module:acnh/, empty = no game icon (a tip in its place)
-    std::string sub;    // the cell's short name
-    std::string key;    // one legend row per key
-    std::string legend; // the legend's words
+    std::string pic;
+    std::string sub;
+    std::string key;
+    std::string legend;
     bool tip = false;
-    bool dated = false; // the legend says the day
-    bool after = false; // a "?" tip after the legend's words (p3/cal.png: a season that runs for weeks)
-    int64_t to = 0;     // a season's last day (collect12: the legend says when it ends, the cell says when it starts)
+    bool dated = false;
+    bool after = false;
+    int64_t to = 0;
 };
 
 Mark MarkOf(const Entry& e, const Names& n) {
     const auto L = [&n](const char* a, const char* b) { return std::string{n.de ? b : a}; };
     switch (e.kind) {
     case Kind::Birthday:
-    case Kind::MyBirthday: // the game's menu cupcake (MenuIcon BdayCupcake)
+    case Kind::MyBirthday:
         return {"icon/menu/BdayCupcake", e.kind == Kind::Birthday ? n.villager(e.who) : L("You", "Du"), "bday",
                 L("A birthday", "Ein Geburtstag"), false, false};
     case Kind::Event:
@@ -603,10 +583,6 @@ Mark MarkOf(const Entry& e, const Names& n) {
     }
     case Kind::Season: {
         const SeasonInfo& i = Seasons[e.id];
-        // v5 pagesb: a star sign shows its own star fragment (no "?" disc in its place), and every season's legend
-        // row says the day it starts, as the cell does (it was a "?" disc after the words that nothing opened);
-        // the ornaments season keeps one name, the cell's "Ornaments" (collect10, b05 cal 3: the legend said
-        // "Festive recipes, Dec. 15" for the same mark and wrapped, its "15" alone on the next line)
         const std::string sign = SignPic(i.item);
         std::string pic = !sign.empty() ? sign : i.item == 5730 ? "icon/menu/ChristmasOrnamentA" : "icon/item/" + std::to_string(i.item);
         return {pic, L(i.en, i.de), std::string{"s:"} + i.en, L(i.en, i.de), false, true, false};
@@ -623,7 +599,7 @@ const Entry* FirstLabelled(const std::vector<Entry>& list) {
     return nullptr;
 }
 
-} // namespace
+}
 
 void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, const Names& n, Facts& o) {
     const bool de = n.de;
@@ -668,7 +644,6 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         o.I(p + "rsn", !extra.empty());
         o.I(p + "cake", cake);
     }
-    // the panel: the day's first entry on the plate, then what else is on, then the seasons
     const int64_t day = first + v.sel - 1;
     o.T("cal.p.title", n.weekday(WeekdayOf(day)) + (de ? ", " : " ") + std::to_string(v.sel) + (de ? "." : ""));
     const auto& list = mo.day[static_cast<size_t>(v.sel)];
@@ -685,7 +660,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
                                              "Rain",  "Heavy rain", "Snow",   "Heavy snow"};
         static constexpr const char* dt[] = {"Klar",  "Sonnig",     "Wolkig", "Bedeckt",
                                              "Regen", "Starkregen", "Schnee", "Starker Schnee"};
-        const auto word = [&](int t) { // collect10: no "Sunny" after dark
+        const auto word = [&](int t) {
             t = wx.night && t == 1 ? 0 : std::clamp(t, 0, 7);
             return L(en[t], dt[t]);
         };
@@ -697,7 +672,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
                       (de ? std::to_string(h) + " Uhr"
                           : std::to_string(h % 12 == 0 ? 12 : h % 12) + (h < 12 ? " AM" : " PM"));
         }
-    } else if (!list.empty()) { // a season starts
+    } else if (!list.empty()) {
         top = Tell(list[0], day, n, 124);
         next = 1;
     } else {
@@ -714,10 +689,10 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         return std::any_of(list.begin(), list.end(),
                            [&](const Entry& x) { return x.kind == e.kind && x.id == e.id; });
     };
-    for (const Entry& e : mo.seasons) // running: the one that ends first on top
+    for (const Entry& e : mo.seasons)
         if (day >= e.from && day <= e.to && !has(e))
             rows.push_back(e);
-    std::vector<Entry> later; // then what starts later in the month
+    std::vector<Entry> later;
     for (const Entry& e : mo.seasons)
         if (e.from > day)
             later.push_back(e);
@@ -738,7 +713,6 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         o.I(p + "rm", v.row_slot[i] >= 0);
     }
 
-    // the sheet
     for (int i = 1; i <= Todos; ++i) {
         o.T("cal.td." + std::to_string(i), L(TodoList[i].en, TodoList[i].de));
         o.T("cal.td." + std::to_string(i) + ".pic", Pic(TodoList[i].pic, 72));
@@ -749,10 +723,9 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     o.I("cal.sh.px", (v.pick - 1) % 6 * 197);
     o.I("cal.sh.py", (v.pick - 1) / 6 * 190);
     o.I("cal.sh.rep", v.rep);
-    // pilot 3 cal-add: "Mon. Dec. 7" (the weekday's first three letters, two in German)
     std::string wd = n.weekday(WeekdayOf(at));
     size_t cut = 0;
-    for (int k = 0; k < (de ? 2 : 3) && cut < wd.size(); ++k) // whole UTF-8 characters
+    for (int k = 0; k < (de ? 2 : 3) && cut < wd.size(); ++k)
         for (++cut; cut < wd.size() && (static_cast<unsigned char>(wd[cut]) & 0xC0) == 0x80;)
             ++cut;
     if (cut < wd.size())
@@ -760,7 +733,6 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     o.T("cal.sh.date", wd + " " + n.date(g.m, g.d) +
                            (g.y != n.year ? " " + std::to_string(g.y) : ""));
     o.I("cal.sh.back", at > today);
-    // nightc6 (p3 cal-add): the row under the date pill, the day's first labelled mark (cupcake + "Sterling's birthday")
     const Entry* ev = g.y == mo.y && g.m == mo.m && g.d >= 1 && g.d <= mo.days
                           ? FirstLabelled(mo.day[static_cast<size_t>(g.d)])
                           : nullptr;
@@ -775,14 +747,11 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         else
             ev_t = mk.legend;
     }
-    // b13 cal-add 1: a day with no mark left an 85 px bare band under the date; it now says so and names the next
-    // mark of the month (a true fact for picking the day), with that mark's picture
     if (!ev && g.y == mo.y && g.m == mo.m)
         for (int d = static_cast<int>(g.d) + 1; d <= mo.days && ev_t.empty(); ++d)
             if (const Entry* e = FirstLabelled(mo.day[static_cast<size_t>(d)])) {
                 const Mark mk = MarkOf(*e, n);
                 ev_p = mk.pic.empty() ? "" : Pic(mk.pic, 44) + "&trim=1";
-                // pages13 (r4 cal-add): the picture is the next mark's, so the line starts with it, not with "nothing"
                 ev_t = L("Next: ", "Als Nächstes: ") + (e->kind == Kind::Birthday ? n.villager(e->who) : mk.legend) +
                        ", " + n.date(mo.m, d) + L(" · this day is free", " · dieser Tag ist frei");
             }
@@ -793,9 +762,6 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     o.I("cal.sh.ok", room);
     o.I("cal.sh.full", v.Loaded() && !room);
 
-    // ---- v5 pagesb: the Today card beside the legend (it was "Last seen", a placeholder for visits the module
-    // cannot read): today's first entry or its weather, then up to two more things on or running today.
-    // When the month on show is not today's (after a reminder for a later month), the card tells the chosen day.
     {
         const bool here = today >= first && today < first + mo.days;
         const int64_t tday = here ? today : day;
@@ -810,11 +776,11 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
                                                  "Rain",  "Heavy rain", "Snow",   "Heavy snow"};
             static constexpr const char* dt[] = {"Klar",  "Sonnig",     "Wolkig", "Bedeckt",
                                                  "Regen", "Starkregen", "Schnee", "Starker Schnee"};
-            const auto word = [&](int w) { // collect10: no "Sunny" after dark
+            const auto word = [&](int w) {
                 w = wx.night && w == 1 ? 0 : std::clamp(w, 0, 7);
                 return L(en[w], dt[w]);
             };
-            t.pic = "module:acnh/ui/today/wx/" + std::to_string(wx.night && wx.now == 1 ? 0 : wx.now) + "?s=96&sky=1" + (wx.night ? "&n=1" : ""); // the moon at 9:30 PM (b05 cal 4); a night "Clear" without the sunny cloud (b05 cal 3)
+            t.pic = "module:acnh/ui/today/wx/" + std::to_string(wx.night && wx.now == 1 ? 0 : wx.now) + "?s=96&sky=1" + (wx.night ? "&n=1" : "");
             t.name = word(wx.now);
             if (wx.next >= 0) {
                 const int h = wx.hour % 24;
@@ -822,7 +788,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
                         (de ? std::to_string(h) + " Uhr"
                             : std::to_string(h % 12 == 0 ? 12 : h % 12) + (h < 12 ? " AM" : " PM"));
             } else {
-                t.sub = wx.night ? L("All night", "Die ganze Nacht") : L("All day", "Den ganzen Tag"); // not "All day" at 9:30 PM (b05 cal 3)
+                t.sub = wx.night ? L("All night", "Die ganze Nacht") : L("All day", "Den ganzen Tag");
             }
         } else if (!tl.empty()) {
             t = Tell(tl[0], tday, n, 96);
@@ -831,7 +797,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             t = {"module:acnh/ui/cal/calm?s=96", L("A quiet day", "Ein ruhiger Tag"), L("Nothing planned", "Nichts geplant"), 0};
         }
         std::vector<Entry> more(tl.begin() + static_cast<ptrdiff_t>(std::min(k, tl.size())), tl.end());
-        for (const Entry& e : mo.seasons) // running today, the one that ends first on top (mo.seasons is by end date)
+        for (const Entry& e : mo.seasons)
             if (tday >= e.from && tday <= e.to &&
                 std::none_of(more.begin(), more.end(), [&](const Entry& x) { return x.kind == e.kind && x.id == e.id; }) &&
                 !(k == 1 && tl[0].kind == e.kind && tl[0].id == e.id))
@@ -852,9 +818,8 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         }
     }
 
-    // ---- v5 (pilot 3 cal.png): 158 x 80 cells, a number, one labelled mark or a face, the legend
     bool daisy = false, kk = false;
-    std::vector<std::pair<Mark, int>> legend; // with its first day
+    std::vector<std::pair<Mark, int>> legend;
     for (int i = 0; i < 42; ++i) {
         const std::string p = "cal.v." + std::to_string(i) + ".";
         const int d = i - mo.lead + 1, w = i % 7;
@@ -883,16 +848,12 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             }
         }
         o.T(p + "sub", mk.sub);
-        o.T(p + "pic", mk.pic.empty() ? "" : Pic(mk.pic, 44) + "&trim=1"); // 44 px, its empty margin dropped (FIX-cal 1)
+        o.T(p + "pic", mk.pic.empty() ? "" : Pic(mk.pic, 44) + "&trim=1");
         o.I(p + "tip", mk.tip);
         o.T(p + "face", face);
     }
-    // the legend: the faces first, then the birthday, then the rest by day; eight rows at most (every mark in the
-    // grid gets its row, FIX-pages1-r3 cal 1); cal.k.N.qa = a "?" tip after the words
     std::stable_sort(legend.begin(), legend.end(),
                      [](const auto& a, const auto& b) { return (a.first.key == "bday") > (b.first.key == "bday"); });
-    // every legend picture in one 40 px box, its empty margin dropped (FIX-pages1-r4 1: one size a row, not per icon;
-    // b05 cal 2: near the cells' 44 px so a mark reads as the same mark)
     const auto KeyPic = [](const std::string& k) { return Pic(k, 40) + "&trim=1"; };
     std::vector<std::array<std::string, 2>> krows;
     std::vector<bool> tips, after;
@@ -904,28 +865,20 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     if (kk) {
         krows.push_back({KeyPic("icon/npc/tkkA"), n.npc("tkkA") + L(", Sat. night", ", Sa. abends")});
         tips.push_back(false);
-        after.push_back(false); // v5 pagesb: no "?" after the words, the row already says when
+        after.push_back(false);
     }
-    // collect12b (lead, Dec 8): the header's "Next: Dec. 24, in 17 days" is the first labelled day after today; a
-    // one-day mark on that day says only its name in the legend, the countdown is said once
     int64_t next_day = -1;
     for (int d = 1; d <= mo.days && next_day < 0; ++d)
         if (first + d - 1 > today && FirstLabelled(mo.day[static_cast<size_t>(d)]))
             next_day = first + d - 1;
     for (const auto& [mk, d] : legend) {
-        // b05 cal 1: the legend repeated the cells word for word; the row now tells what the cell cannot, how far
-        // the day is from today
         const int64_t gap = first + d - 1 - today;
         const std::string when = gap == 0 ? L("today", "heute") : gap == 1 ? L("tomorrow", "morgen")
             : gap == -1 ? L("yesterday", "gestern")
             : gap > 1 ? L("in ", "in ") + std::to_string(gap) + L(" days", " Tagen")
-                      : std::to_string(-gap) + L(" days ago", " Tage her"); // "Countdown in 24 days" fits the 298 px row
-        // collect12 (Fable r3): a season's row said "Snowflakes in 4 days", the cell's start and the header's
-        // "Next: ..., in 4 days" a third time; it now says what neither shows, the season's last day
+                      : std::to_string(-gap) + L(" days ago", " Tage her");
         const Date end = DateOf(mk.to);
-        // pages14 (r5 cal, known since r4: "Snowflakes until Feb. / 24", the day alone on line 2 of the 298 px row):
-        // the row is said in the words that fit one line, "until", then "to", then the date first, so the date
-        // never breaks; the runtime font is about 6% wider than the table
+        // WHY: the runtime font is about 6% wider than the width table, so the row picks the words that fit one line
         const auto fits = [&](const std::string& t) { return !n.width || n.width(t) * 106 / 100 <= 298; };
         std::string until = L(" until ", " bis ") + n.date(end.m, end.d);
         if (!fits(mk.legend + until))
@@ -982,4 +935,4 @@ std::string NextMark(const Month& a, const Month& b, int64_t today, const Names&
     return "";
 }
 
-} // namespace acnh::cal
+}

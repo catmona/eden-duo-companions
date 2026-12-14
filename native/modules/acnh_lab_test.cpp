@@ -1,8 +1,5 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The lab's scenario loader (acnh_lab.h): one JSON fills the snapshots, props, actions and settle time the host
-// harness and the device lab step publish. Build: cl /std:c++20 /EHsc /I native/modules /I native
-//   /I eden-duo/src native/modules/acnh_lab_test.cpp native/modules/acnh_lab.cpp
 
 #include <atomic>
 #include <cstdio>
@@ -10,7 +7,7 @@
 #include "acnh_lab.h"
 
 namespace acnh::live {
-std::atomic<int64_t> now_offset_ms{0}; // acnh_live.cpp owns it in the module
+std::atomic<int64_t> now_offset_ms{0};
 }
 
 static int fails = 0;
@@ -37,13 +34,13 @@ int main() {
         CHECK(Parse(j, s, why));
         CHECK(s.id == "pockets");
         CHECK(s.settle_ms == 1500);
-        CHECK(s.later_ms == -1 && s.later_props.empty()); // no "later": nothing changes partway
+        CHECK(s.later_ms == -1 && s.later_props.empty());
         CHECK(s.props["debug.acnh.shop"] == "1" && s.props["debug.acnh.res"] == "2");
         CHECK(s.f64["@view_zoom:acnh_map"] == 1.5);
         CHECK(s.actions.size() == 3 && s.actions[0].first == "ui_open" && s.actions[0].second == 5 &&
               s.actions[2].first == "diag_off" && s.actions[2].second == 0);
         CHECK(s.snap.save_ok && s.snap.clock_ok && s.snap.h == 21 && s.snap.mi == 7 && s.snap.wallet == 98000);
-        CHECK(s.snap.island_name.size() == 6 && s.snap.island_name[1] == u'\u014D'); // UTF-8 -> UTF-16
+        CHECK(s.snap.island_name.size() == 6 && s.snap.island_name[1] == u'\u014D');
         CHECK(s.snap.residents[0].present && s.snap.residents[0].species == 3 && s.snap.residents[0].born_ok &&
               s.snap.residents[0].born_m == 3 && s.snap.residents[0].born_d == 20);
         CHECK(!s.snap.residents[1].present);
@@ -57,22 +54,22 @@ int main() {
         Scenario l;
         CHECK(Parse(R"({"later":{"ms":1500,"props":{"debug.acnh.stale":"1","debug.acnh.res":2}}})", l, why));
         CHECK(l.later_ms == 1500 && l.later_props["debug.acnh.stale"] == "1" && l.later_props["debug.acnh.res"] == "2");
-        Scenario f; // "force": runtime-owned outputs, numbers kept as whole-number text
+        Scenario f;
         CHECK(Parse(R"({"force":{"ui.phone.pg":3,"acnh.build_ok":0,"ui.phone.app.txt":"Nook Miles+"}})", f, why));
         CHECK(f.force.size() == 3 && f.force["ui.phone.pg"] == "3" && f.force["acnh.build_ok"] == "0" &&
               f.force["ui.phone.app.txt"] == "Nook Miles+");
-        CHECK(!Parse(R"({"id":"x",)", s, why) && !why.empty()); // cut short
+        CHECK(!Parse(R"({"id":"x",)", s, why) && !why.empty());
         why.clear();
-        CHECK(!Parse("[1,2]", s, why) && !why.empty());           // not an object
+        CHECK(!Parse("[1,2]", s, why) && !why.empty());
         CHECK(!Parse("", s, why));
         Scenario t;
-        CHECK(Parse(R"({"snap":{"wallet":"lots","h":true}})", t, why)); // wrong types skipped, no crash
+        CHECK(Parse(R"({"snap":{"wallet":"lots","h":true}})", t, why));
         CHECK(t.settle_ms == 3000 && t.actions.empty());
     }
-    {   // the host clock moves only through AdvanceMs; the device never calls it
+    {
         acnh::lab::AdvanceMs(250);
         CHECK(acnh::live::now_offset_ms.load() == 250);
-        CHECK(acnh::lab::SwitchDir().empty() && acnh::lab::StepProp() == -1); // not Android
+        CHECK(acnh::lab::SwitchDir().empty() && acnh::lab::StepProp() == -1);
     }
     std::printf("%s acnh_lab_test (%d fail)\n", fails ? "FAIL" : "PASS", fails);
     return fails ? 1 : 0;

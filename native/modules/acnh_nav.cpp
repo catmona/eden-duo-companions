@@ -13,7 +13,7 @@
 namespace acnh::nav {
 namespace {
 
-constexpr float kMoveUnits = 4.f;      // a tile is 10 world units
+constexpr float kMoveUnits = 4.f;      // WHY: a tile is 10 world units
 constexpr uint64_t kMinGapMs = 100;
 constexpr uint64_t kPlaceEveryMs = 60000;
 
@@ -25,7 +25,7 @@ struct State {
     bool placed = false;
     std::string place_stage;
 };
-State st; // the module has one live reader; the sample runs on one thread
+State st;
 
 void Say(const EdenDsmodHostApi& host, const char* line) {
     if (host.log)
@@ -62,7 +62,7 @@ void LogPlaces(const EdenDsmodHostApi& host, const live::Guest& g, const live::L
     for (int i = 0; i < 47; ++i) {
         const uint8_t* e = s.structures.data() + i * 0x14;
         if (e[7] & 1)
-            continue; // invalid record
+            continue;
         const int uid = U16(e);
         char kb[16];
         const char* kind = KindName(uid, s.player_no, kb, sizeof kb);
@@ -73,7 +73,7 @@ void LogPlaces(const EdenDsmodHostApi& host, const live::Guest& g, const live::L
         int n = std::snprintf(line, sizeof line, "ACNH place %s x=%.1f z=%.1f door_face=%d", kind, x,
                               z, static_cast<int8_t>(e[6]) & 3);
         if (uid >= 9 && uid <= 18 && s.main_dat) {
-            // NpcHouseList.HouseList[i] (0x481D20, stride 0x12E8), +0x1C4 s8 = the owner's slot
+            // WHY: NpcHouseList.HouseList[i] (0x481D20, stride 0x12E8), +0x1C4 s8 = the owner's slot
             int8_t slot = -1;
             if (g.Get(s.main_dat + 0x481D20 + static_cast<uint64_t>(uid - 9) * 0x12E8 + 0x1C4, slot) &&
                 slot >= 0 && slot < static_cast<int>(s.residents.size())) {
@@ -87,7 +87,7 @@ void LogPlaces(const EdenDsmodHostApi& host, const live::Guest& g, const live::L
 }
 
 
-} // namespace
+}
 
 void Log(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
     if (!host.log || !s.pos_ok)
@@ -96,8 +96,7 @@ void Log(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
     const bool stage_changed = s.stage_name != st.stage;
     const float dx = s.px - st.x, dz = s.pz - st.z;
     const bool moved = dx * dx + dz * dz > kMoveUnits * kMoveUnits;
-    // The game keeps no facing in the position record, so face is the heading of the last move
-    // (0 = toward -z, clockwise, degrees), or -1 until the player has moved.
+    // WHY: the game keeps no facing in the position record, so face is the heading of the last move
     int face = st.face;
     if (moved)
         face = (static_cast<int>(std::lround(std::atan2(dx, -dz) * 57.29578f)) + 360) % 360;
@@ -116,4 +115,4 @@ void Log(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
     }
 }
 
-} // namespace acnh::nav
+}

@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// How a flower's icon is toned on the flowers page. Plain pixels, so the host test draws with the same rule.
-
 #pragma once
 
 #include <algorithm>
@@ -12,7 +10,7 @@
 
 namespace acnh::flowers {
 
-/// `fade`: the island does not have it, pale and nearly grey (on the night themes 75 % opaque: 4.2:1 on black, was 42 %, 2.6:1). On the night themes the greys move together and up, so a
+/// `fade`: the island does not have it, pale and nearly grey (on the night themes 75 % opaque: 4.2:1 on black). On the night themes the greys move together and up, so a
 /// black flower is as faint as a white one; and a flower in colour gets a thin light rim, the same for every colour.
 inline void Tone(uint8_t* px, int w, int h, bool fade, bool night) {
     if (fade) {
@@ -22,7 +20,6 @@ inline void Tone(uint8_t* px, int w, int h, bool fade, bool night) {
                 const double v = p[i] * 0.25 + grey * 0.75;
                 p[i] = static_cast<uint8_t>(std::lround(night ? 150 + v * 0.3 : v * 0.62));
             }
-            // by day a darker grey at 55 %: at 30 % the white, yellow and gold tiles vanished into the cream card (b05)
             p[3] = static_cast<uint8_t>(p[3] * (night ? 0.75 : 0.55));
         }
         return;
@@ -51,4 +48,4 @@ inline void Tone(uint8_t* px, int w, int h, bool fade, bool night) {
         }
 }
 
-} // namespace acnh::flowers
+}

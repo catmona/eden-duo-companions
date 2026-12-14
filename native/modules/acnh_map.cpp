@@ -1,8 +1,5 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
-//
-// ACNH island map generator. Every rule below is verified against the game's own rendering,
-// pixel-compared against captures from the game.
 
 #include "acnh_map.h"
 
@@ -25,7 +22,6 @@ namespace {
 
 using Bytes = std::vector<uint8_t>;
 
-// ---------------------------------------------------------------- little-endian helpers
 using bytes::F32;
 using bytes::Fits;
 using bytes::U8;
@@ -43,7 +39,7 @@ float Half(uint16_t h) {
         v = std::ldexp(static_cast<float>(m | 1024), static_cast<int>(e) - 25);
     return s ? -v : v;
 }
-// NX binary string: u16 length + bytes.
+// WHY: NX binary string: u16 length + bytes
 std::string_view Str(const Bytes& b, uint64_t o) {
     if (!o || !Fits(b, o, 2))
         return {};
@@ -57,9 +53,7 @@ uint64_t Fnv(uint64_t h, const void* p, size_t n) {
     return dsmod_sdk::Fnv1a64(static_cast<const uint8_t*>(p), n, h);
 }
 
-// ---------------------------------------------------------------- BCSV
-// Columns of the field tables (impl/map/COLORS.md "tables"), by their stored keys.
-constexpr uint32_t kColUniqueID = 0x54706054; // CRC32("UniqueID u16")
+constexpr uint32_t kColUniqueID = 0x54706054; // WHY: CRC32("UniqueID u16")
 constexpr uint32_t kColModelName = 0x39b5a93d;
 constexpr uint32_t kColDebugName = 0xab51a3cf;
 
@@ -77,13 +71,7 @@ bool IdToName(Romfs& rf, std::string_view table, std::unordered_map<uint16_t, st
     return true;
 }
 
-// ---------------------------------------------------------------- UI-map material rule
-// The compiled gsys_assign_user2 fragment programs of Park_UBER (COLORS.md 2):
-//   colour 201: rgb[a] = quadratic height gradient of const_color0/1/2 (c6 0xd0/0xe0/0xf0)
-//   colour 104: rgb = const_color4 (c6 0x110)
-//   alpha 1000 -> 1, 500 -> 0, 104 -> const_color4.w, 201 (with colour 201) -> gradient.w,
-//   201 (with colour 104) -> _c0.a * const_color4.w
-//   colour 1000: albedo-texture based -> not reproduced (Kind::Unsupported, skipped).
+// WHY: Park_UBER gsys_assign_user2 fragment programs: colour 201 = quadratic height gradient of const_color0/1/2 (c6 0xd0/0xe0/0xf0), 104 = const_color4 (c6 0x110); alpha 1000 -> 1, 500 -> 0, 104 -> const_color4.w, 201 -> gradient.w (or _c0.a * const_color4.w with colour 104); colour 1000 is albedo-based and not reproduced
 struct Rule {
     enum Col : uint8_t { Grad, Const4, Unsupported } col = Unsupported;
     enum Alp : uint8_t { One, Zero, Const4W, GradW, VtxConst4W, AlpUnsupported } alp = One;
@@ -91,9 +79,7 @@ struct Rule {
     std::string name;
 };
 
-// Gradient constants (gsys_user0 0x4a0/0x4a4 = UI-map height range): (0, 35) =
-// Param/Gfx/FieldUnitModelMgr.byml vec2 (mUIMapHeightParam), confirmed by the four live grass
-// tiers.
+// WHY: gradient constants (gsys_user0 0x4a0/0x4a4 = UI-map height range) (0, 35) from Param/Gfx/FieldUnitModelMgr.byml mUIMapHeightParam
 constexpr float kH0 = 0.f, kH1 = 35.f;
 
 std::array<float, 4> Shade(const Rule& r, float y, float va) {
@@ -133,18 +119,17 @@ std::array<float, 4> Shade(const Rule& r, float y, float va) {
     return o;
 }
 
-// ---------------------------------------------------------------- geometry store
 struct Tri {
     float x[3], y[3], z[3];
-    float va[3];   // _c0 alpha per vertex (1 when the shape has no _c0)
-    uint16_t rule; // index into rules
+    float va[3];
+    uint16_t rule;
 };
 
 struct ModelGeom {
     std::vector<Tri> tris;
 };
 
-// BFRES v0.9 (layout derived directly from the game's BFRES files)
+// WHY: BFRES v0.9, layout taken from the game's own files
 struct Bfres {
     const Bytes& b;
     uint64_t base = 0;
@@ -162,7 +147,6 @@ struct Bfres {
     }
 };
 
-// One material -> rule (nullopt = not drawn in the UI map / no UI-map options).
 bool MaterialRule(const Bfres& f, uint64_t mo, Rule& r) {
     const Bytes& b = f.b;
     r.name = std::string{Str(b, U64(b, mo + 8))};
@@ -191,7 +175,7 @@ bool MaterialRule(const Bfres& f, uint64_t mo, Rule& r) {
             continue;
         const int k = pn[i][11] - '0';
         const uint64_t e = pa + 0x20 * i;
-        if (k < 0 || k > 4 || U8(b, e + 0x10) != 0x0F) // float4
+        if (k < 0 || k > 4 || U8(b, e + 0x10) != 0x0F)
             continue;
         const uint16_t doff = U16(b, e + 0x12);
         for (int c = 0; c < 4; ++c)
@@ -213,8 +197,7 @@ bool MaterialRule(const Bfres& f, uint64_t mo, Rule& r) {
     return true;
 }
 
-// Reads one vertex attribute as float4 per vertex. fmt: 0x0518 float3, 0x0515 half4, 0x010b
-// unorm8x4.
+// WHY: vertex attribute formats: 0x0518 float3, 0x0515 half4, 0x010b unorm8x4
 bool ReadAttr(const Bfres& f, uint64_t vtx, std::string_view want, std::vector<float>& out,
               uint32_t& nvert) {
     const Bytes& b = f.b;
@@ -234,7 +217,6 @@ bool ReadAttr(const Bfres& f, uint64_t vtx, std::string_view want, std::vector<f
             bo += (U32(b, sizes + 0x10 * k) + 7) & ~7u;
         const uint32_t stride = U32(b, strides + 0x10 * bidx);
         const uint64_t start = f.base + bo;
-        // a stride of 0 would make any vertex count "fit" (and allocate nvert x 4 floats)
         if (stride == 0 || nvert > b.size() / stride || !Fits(b, start, uint64_t{stride} * nvert))
             return false;
         out.assign(size_t{nvert} * 4, 1.f);
@@ -262,9 +244,7 @@ bool ReadAttr(const Bfres& f, uint64_t vtx, std::string_view want, std::vector<f
     return false;
 }
 
-// ---------------------------------------------------------------- generator state
 constexpr std::array<std::string_view, 16> kUnitFiles{
-    // Model/FldUnit*.Nin_NX_NVN.zs (romfs file names; models are looked up by name inside)
     "FldUnit",
     "FldUnitCliff",
     "FldUnitRiver",
@@ -289,12 +269,12 @@ struct Block {
     uint64_t hash = 0;
     int px0 = 0, pz0 = 0, w = 0, h = 0;
     bool valid = false;
-    std::vector<float> depth;               // bake scratch: -inf = empty
-    std::vector<std::array<float, 4>> rgba; // bake scratch: linear RT value
-    std::vector<MapRtPx> rt;                // cached result: the UI-map RT of this acre (w*h)
+    std::vector<float> depth;
+    std::vector<std::array<float, 4>> rgba;
+    std::vector<MapRtPx> rt;
 };
 
-} // namespace
+}
 
 struct IslandMapGenerator::Impl {
     std::mutex mu;
@@ -303,16 +283,16 @@ struct IslandMapGenerator::Impl {
     uint8_t null_attr = 7;
     std::vector<Rule> rules;
     std::unordered_map<std::string, uint16_t> rule_ids;
-    std::unordered_map<std::string, ModelGeom> geom;            // model name -> triangles
-    std::unordered_map<std::string, bool> unit_loaded;          // unit file -> loaded
-    std::unordered_map<std::string, bool> outside_loaded;       // coast model file -> loaded
-    std::unordered_map<std::string, std::array<bool, 256>> pbc; // coast name -> owned tile [z*16+x]
-    std::vector<Block> blocks;                                  // kFieldW * kFieldH
+    std::unordered_map<std::string, ModelGeom> geom;
+    std::unordered_map<std::string, bool> unit_loaded;
+    std::unordered_map<std::string, bool> outside_loaded;
+    std::unordered_map<std::string, std::array<bool, 256>> pbc;
+    std::vector<Block> blocks;
     MapView block_view{};
     std::vector<std::string> unsupported;
     size_t geometry_bytes = 0;
     LMapLayers lmap;
-    Image composed; // last LMap composition (view `block_view`), patched per re-baked acre
+    Image composed;
     bool composed_valid = false;
 
     bool LoadTables(Romfs& rf) {
@@ -346,7 +326,6 @@ struct IslandMapGenerator::Impl {
         return rule_ids[key] = static_cast<uint16_t>(rules.size() - 1);
     }
 
-    // Extract every model of a BFRES archive (or only `only`).
     bool LoadModels(Romfs& rf, const std::string& file, std::string_view only = {}) {
         Bytes arc, fres;
         if (!rf.ReadZs("/Model/" + file + ".Nin_NX_NVN.zs", arc))
@@ -458,9 +437,7 @@ struct IslandMapGenerator::Impl {
         return it == geom.end() ? nullptr : &it->second;
     }
 
-    // Coast-acre collision (Model/<name>_pbc): 32x32 cells of 5 units, bytes 0x30..0x33 = the
-    // cell's 4 ColGroundAttributeParam ids; a land-making tile (2x2 cells) belongs to the
-    // land-making grid when all 16 ids are "Null". Missing pbc -> every tile owned.
+    // WHY: coast-acre collision Model/<name>_pbc: 32x32 cells of 5 units, bytes 0x30..0x33 = the cell's 4 ColGroundAttributeParam ids; a land-making tile (2x2 cells) belongs to the grid when all 16 are "Null"
     const std::array<bool, 256>& Pbc(Romfs& rf, const std::string& name) {
         if (auto it = pbc.find(name); it != pbc.end())
             return it->second;
@@ -507,7 +484,7 @@ struct Placed {
 };
 
 void Rot(int k, float x, float z, float& ox, float& oz) {
-    // k*90 degrees about Y: x'=z, z'=-x for k=1 (MAP.md 4: direction LEAD, continuity-checked)
+    // WHY: k*90 degrees about Y: x'=z, z'=-x for k=1 (direction a LEAD, continuity-checked)
     switch (k & 3) {
     case 0:
         ox = x, oz = z;
@@ -538,8 +515,7 @@ void RasterInto(Block& bl, const MapView& v, const Placed& pl, const std::vector
         }
         const float d = (X[1] - X[0]) * (Z[2] - Z[0]) - (X[2] - X[0]) * (Z[1] - Z[0]);
         if (!std::isfinite(d) || std::fabs(d) < 1e-12f)
-            continue; // also a NaN / infinite vertex (half floats can be): no float -> int UB below
-        // clamped as floats first: a huge coordinate must not overflow the int conversion
+            continue; // WHY: half floats can be NaN or infinite, and float-to-int of those is undefined
         const auto clampi = [](float v, int lo, int hi) {
             return static_cast<int>(std::clamp(v, static_cast<float>(lo), static_cast<float>(hi)));
         };
@@ -564,7 +540,7 @@ void RasterInto(Block& bl, const MapView& v, const Placed& pl, const std::vector
                 if (!(y > bl.depth[i]))
                     continue;
                 if (r.col == Rule::Unsupported)
-                    continue; // albedo-coloured material: not reproduced, does not occlude
+                    continue;
                 const float va = w0 * t.va[0] + w1 * t.va[1] + w2 * t.va[2];
                 bl.depth[i] = y;
                 bl.rgba[i] = Shade(r, y - pl.bias, va);
@@ -579,7 +555,7 @@ uint8_t LinToSrgb8(float x) {
     return static_cast<uint8_t>(std::lround(s * 255.f));
 }
 
-} // namespace
+}
 
 bool IslandInput::FromMainDat(std::span<const uint8_t> m) {
     if (m.size() < kSaveFieldBlockData + kFieldBlockSize)
@@ -613,9 +589,6 @@ bool IslandMapGenerator::GenerateOnce(Romfs& rf, const IslandInput& in, Image& o
         return false;
     std::lock_guard lk{impl->mu};
     Impl& I = *impl;
-    // the decoded geometry / rules are shared; the per-acre blocks, the composition and the LMap
-    // capture of the cached view are set aside and restored, so a zoom tile never evicts the
-    // page's base view (nor forces its next terraform update into a full recompose)
     std::vector<uint8_t> keep_cap;
     MapView keep_cap_view{};
     I.lmap.SwapCapture(keep_cap, keep_cap_view);
@@ -660,7 +633,6 @@ bool IslandMapGenerator::GenerateLocked(Romfs& rf, const IslandInput& in, Image&
     for (int az = 0; az < kFieldH; ++az)
         for (int ax = 0; ax < kFieldW; ++ax) {
             Block& bl = I.blocks[az * kFieldW + ax];
-            // pixel rows/cols whose centres fall inside this acre
             auto first = [&](float world, float o) {
                 return static_cast<int>(std::ceil((world - o) * v.px_per_unit - 0.5f));
             };
@@ -668,7 +640,6 @@ bool IslandMapGenerator::GenerateLocked(Romfs& rf, const IslandInput& in, Image&
             const int px1 = std::clamp(first((ax + 1) * kAcre, v.x0), 0, v.w);
             const int pz0 = std::clamp(first(az * kAcre, v.z0), 0, v.h);
             const int pz1 = std::clamp(first((az + 1) * kAcre, v.z0), 0, v.h);
-            // inputs of this block: 3x3 coast ids + land-making tiles within 1 tile of the acre
             uint64_t h = dsmod_sdk::Fnv1a64Basis;
             for (int dz = -1; dz <= 1; ++dz)
                 for (int dx = -1; dx <= 1; ++dx) {
@@ -693,7 +664,7 @@ bool IslandMapGenerator::GenerateLocked(Romfs& rf, const IslandInput& in, Image&
             dirty.push_back({bl.px0, bl.pz0, bl.px0 + bl.w, bl.pz0 + bl.h});
             if (bl.w <= 0 || bl.h <= 0)
                 continue;
-            // 1) coast acre models, row-major (the global draw order)
+            // WHY: the game draws coast acres row-major
             for (int dz = -1; dz <= 1; ++dz)
                 for (int dx = -1; dx <= 1; ++dx) {
                     const int nx = ax + dx, nz = az + dz;
@@ -710,7 +681,7 @@ bool IslandMapGenerator::GenerateLocked(Romfs& rf, const IslandInput& in, Image&
                                    {g, nx * kAcre + kAcre / 2, nz * kAcre + kAcre / 2, 0, 0, 0},
                                    I.rules);
                 }
-            // 2) land-making units: layer 0 terrain, then layer 1 roads (+0.02 depth bias)
+            // WHY: land-making units: layer 0 terrain, then layer 1 roads (+0.02 depth bias)
             for (int layer = 0; layer < 2; ++layer)
                 for (int x = std::max(tx0, 0); x < std::min(tx0 + 18, kLmX); ++x)
                     for (int z = std::max(tz0, 0); z < std::min(tz0 + 18, kLmZ); ++z) {
@@ -722,7 +693,6 @@ bool IslandMapGenerator::GenerateLocked(Romfs& rf, const IslandInput& in, Image&
                         if (layer == 1 && uid == 0)
                             continue;
                         if (layer == 0 && uid == 0) {
-                            // Base plane only where the coast acre's collision is all Null
                             const int cax = x / 16 + 1, caz = z / 16 + 1;
                             auto it = I.outside_names.find(acre_id(cax, caz));
                             if (it != I.outside_names.end() && !it->second.empty() &&
@@ -744,7 +714,6 @@ bool IslandMapGenerator::GenerateLocked(Romfs& rf, const IslandInput& in, Image&
                                     e[12] * kTier, ang, layer ? 0.02f : 0.f},
                                    I.rules);
                     }
-            // keep the acre's RT (linear colour, exact alpha code); empty = nothing drawn
             for (size_t i = 0; i < bl.depth.size(); ++i) {
                 if (bl.depth[i] == -std::numeric_limits<float>::infinity())
                     continue;
@@ -762,11 +731,10 @@ bool IslandMapGenerator::GenerateLocked(Romfs& rf, const IslandInput& in, Image&
     size_t cache_bytes = 0;
     for (const Block& bl : I.blocks)
         cache_bytes += bl.rt.size() * sizeof(MapRtPx);
-    // view pixel -> acre block (blocks tile the view without overlap)
     struct BlocksRt final : MapRtSource {
         const MapView& v;
         const std::vector<Block>& blocks;
-        std::vector<int16_t> col, row; // block column / row per view pixel
+        std::vector<int16_t> col, row;
         BlocksRt(const MapView& view, const std::vector<Block>& b) : v(view), blocks(b) {
             col.assign(v.w, -1);
             row.assign(v.h, -1);
@@ -796,9 +764,7 @@ bool IslandMapGenerator::GenerateLocked(Romfs& rf, const IslandInput& in, Image&
         out.w = v.w;
         out.h = v.h;
         out.rgba.assign(size_t(v.w) * v.h * 4, 0);
-        // raw_rt: the RT itself (sRGB-encoded colour, alpha as written). Otherwise (no LMap
-        // layout) the P_Map_00 colour rule alone: black #0a0a0a / white #ffffff in linear space,
-        // alpha 0 -> transparent.
+        // WHY: without an LMap layout: the P_Map_00 colour rule alone, black #0a0a0a / white #ffffff in linear space, alpha 0 transparent
         constexpr float kBlack = 10.f / 255.f;
         for (int y = 0; y < v.h; ++y)
             for (int x = 0; x < v.w; ++x) {
@@ -833,7 +799,6 @@ bool IslandMapGenerator::GenerateLocked(Romfs& rf, const IslandInput& in, Image&
     return true;
 }
 
-// ---- zoomable page view ------------------------------------------------------------------------
 MapView ZoomBaseView() {
     MapView v;
     v.x0 = kZoomX0;
@@ -848,19 +813,13 @@ MapView ZoomTileView(int z, int t) {
     MapView v;
     const int tx = t % kZoomTilesX, ty = t / kZoomTilesX;
     v.px_per_unit = kZoomPpu * static_cast<float>(z);
-    const int side = static_cast<int>(std::lround(kZoomTile * v.px_per_unit)); // 201 * z
+    const int side = static_cast<int>(std::lround(kZoomTile * v.px_per_unit));
     v.x0 = kZoomX0 + kZoomTile * static_cast<float>(tx) - kZoomMargin / v.px_per_unit;
     v.z0 = kZoomZ0 + kZoomTile * static_cast<float>(ty) - kZoomMargin / v.px_per_unit;
     v.w = v.h = side + 2 * kZoomMargin;
     return v;
 }
 
-// Not drawn since v5 (owner, Dec 7 night: "the grid lines on the map should be gone"): kept for a look
-// that wants it back. The acre grid under the island (the page's MapLineDot-style dashes, cream #f5f1d8 alpha 0xb0:
-// 2 canvas px wide, 8 px on / 8 px off at zoom 1, on the inner acre lines X 320..1120 / Z 320..960
-// from the box edge), scaled with the view, composited UNDER the island (sea pixels show it). Rivers
-// and ponds are see-through as well, so it stops where the land behind the beaches begins: two tiles
-// outside the inner acres, where the sea never reaches.
 void ZoomGridUnder(Image& im, const MapView& v) {
     const float half = 1.f / kZoomPpu, period = 16.f / kZoomPpu, on = 8.f / kZoomPpu;
     constexpr float kR = 0xf5, kG = 0xf1, kB = 0xd8, kA = 0xb0 / 255.f;
@@ -904,12 +863,12 @@ void ZoomGridUnder(Image& im, const MapView& v) {
 }
 
 bool GenerateZoomImage(Romfs& romfs, const IslandInput& in, int z, int t, Image& out) {
-    static IslandMapGenerator gen; // base view cached (terraform: 2 acres re-baked), tiles one-off
+    static IslandMapGenerator gen;
     if (z == 1) {
         const MapView v = ZoomBaseView();
         if (!gen.Generate(romfs, in, out, v))
             return false;
-        ZoomFillWater(out, v); // a copy of the cached base: the cache keeps its see-through rivers
+        ZoomFillWater(out, v);
         ZoomDrawHotel(romfs, in, v, out);
         return true;
     }
@@ -931,4 +890,4 @@ bool GenerateZoomImage(Romfs& romfs, const IslandInput& in, int z, int t, Image&
     return true;
 }
 
-} // namespace acnh
+}

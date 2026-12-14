@@ -12,8 +12,7 @@ constexpr uint16_t MessageBottle = 0x16A1;
 constexpr uint16_t GyroidFragment = 14546;
 constexpr int First = 60015, Last = 60521;
 
-// FgMainParam rows named PltFlw* (first id, last id). The ids between them are other plants. Left out:
-// 60609, the lily of the valley, so the row cannot get stuck on it.
+// WHY: FgMainParam PltFlw* rows (first id, last id), the ids between are other plants; 60609 (lily of the valley) is left out so the row cannot get stuck on it
 constexpr uint16_t Flowers[][2] = {
     {60015, 60020}, {60041, 60043}, {60151, 60159}, {60221, 60259}, {60260, 60286}, {60296, 60313},
     {60378, 60386}, {60388, 60405}, {60420, 60431}, {60433, 60447}, {60466, 60468}, {60472, 60472},
@@ -32,7 +31,7 @@ const Set& FlowerIds() {
     return ids;
 }
 
-} // namespace
+}
 
 void Scan(const uint8_t* p, size_t bytes, bool flowers, Count& c) {
     const Set& ids = FlowerIds();
@@ -43,13 +42,13 @@ void Scan(const uint8_t* p, size_t bytes, bool flowers, Count& c) {
         if (id >= First && id <= Last) {
             if (flowers && ids[id - First]) {
                 ++c.flowers;
-                c.watered += p[6] >> 7; // bytes 5-6: days watered, one bit per visitor, today
+                c.watered += p[6] >> 7; // WHY: item bytes 5-6: days watered, one bit per visitor, today
                 c.island.Add(id, p[4]);
             }
         } else if (id == MessageBottle) {
-            c.bottles += !(p[2] & 0x20); // 0x20: put down by a player
+            c.bottles += !(p[2] & 0x20); // WHY: flag 0x20: put down by a player
         } else if (id == GyroidFragment) {
-            c.gyroids += (p[2] & 0x24) == 0x04; // 0x04: in the ground
+            c.gyroids += (p[2] & 0x24) == 0x04; // WHY: flag 0x04: in the ground
         } else {
             c.turnips += Turnips(id);
         }
@@ -76,4 +75,4 @@ bool Bottle::Update(int64_t game_day, uint64_t save, bool read_ok, int bottles) 
     return done;
 }
 
-} // namespace acnh::field
+}

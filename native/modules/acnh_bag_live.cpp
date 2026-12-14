@@ -1,9 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// ACNH Bag page actions: the live writer (acnh_bag.h). Every address comes from the snapshot's
-// code-resolved roots (personal.dat, PlayerActor, UI root) and the pinned code below; every write
-// is one expect-guarded write_batch built from a read made in the same sample.
+// WHY: every write is one expect-guarded write_batch built from a read in the same sample, so a game change in between fails the batch
 
 #include <algorithm>
 #include <array>
@@ -21,7 +19,7 @@
 namespace acnh::bag {
 namespace {
 
-using BagPin = CodePin; // the generated .inc names the type BagPin
+using BagPin = CodePin; // WHY: the generated .inc names the type BagPin
 #include "acnh_bag_pins.inc"
 
 const BagPin* const AllPins[] = {
@@ -37,11 +35,10 @@ bool IsHeap(uint64_t p) {
     return p >= 0x1000 && p < (uint64_t{1} << 39) && (p & 7) == 0;
 }
 
-// Per-slot / per-position published names, built once (not ~100 strings every sample).
 struct PubNames {
-    std::array<std::string, 40> hok, fok; // bag.<i>.hok / .fok
+    std::array<std::string, 40> hok, fok;
     std::array<std::string, RingPositions> ring_slot, ring_eq,
-        ring_icon; // ring.<p>.slot / .eq / .icon
+        ring_icon;
 };
 const PubNames& Names() {
     static const PubNames n = [] {
@@ -61,77 +58,63 @@ const PubNames& Names() {
     return n;
 }
 
-// The shared button drive's gates (manifest enforce): press name -> pdrv.<press>
 constexpr std::pair<std::string_view, const char*> PdrvButtons[] = {
     {"a", "pdrv.a"},   {"b", "pdrv.b"},       {"x", "pdrv.x"},       {"zl", "pdrv.zl"},
     {"up", "pdrv.up"}, {"down", "pdrv.down"}, {"left", "pdrv.left"}, {"right", "pdrv.right"},
     {"l", "pdrv.l"},   {"r", "pdrv.r"}};
 
-// Addresses decoded from the pins (main-relative), index into Writer::addr (absolute).
 enum AddrId : size_t {
-    AKindGot,   ///< GOT -> kind table {u32 count, +8 u16[]} per ItemParam row (HoldCmd 0x307fb6c)
-    ASceneId,   ///< s16 current scene (HoldF2 0x19ddb50)
-    AMaskGot,   ///< GOT -> scene attribute masks u32[2] per scene id (HoldF2 0x19ddb7c)
-    ASession,   ///< session pointer (Session 0x307c32c)
-    ACycleGot,  ///< GOT -> pointer to the per-player tool records (CycleRec 0x2482f04)
-    AWrapColor, ///< u32[4] wrapping colours (WrapColor 0x1a03624)
-    AWrapTab1,  ///< u32[17] wrapping ids (EffItem 0x267d738)
-    AWrapTab4,  ///< u32[4] (EffItem 0x267d77c)
-    AOverride,  ///< pointer to the player records holding the override at +0x284 (NetRec 0x2447cb0)
-    AItemRowGot, ///< GOT -> pointer to the ItemParam table (ItemRow)
-    AOutfitGot,  ///< GOT -> hold-class table {u32 count, +8 u16[]} (OutfitRow)
-    AOutfitCls,  ///< pointer to the ItemOutfitInfo table object (OutfitClass)
-    AOutfitCls2, ///< outfit class table {u32 count, +8 u16[]} (OutfitClass2)
+    AKindGot,   // WHY: GOT -> kind table {u32 count, +8 u16[]} per ItemParam row (HoldCmd 0x307fb6c)
+    ASceneId,   // WHY: s16 current scene (HoldF2 0x19ddb50)
+    AMaskGot,   // WHY: GOT -> scene attribute masks u32[2] per scene id (HoldF2 0x19ddb7c)
+    ASession,   // WHY: session pointer (Session 0x307c32c)
+    ACycleGot,  // WHY: GOT -> pointer to the per-player tool records (CycleRec 0x2482f04)
+    AWrapColor, // WHY: u32[4] wrapping colours (WrapColor 0x1a03624)
+    AWrapTab1,  // WHY: u32[17] wrapping ids (EffItem 0x267d738)
+    AWrapTab4,  // WHY: u32[4] (EffItem 0x267d77c)
+    AOverride,  // WHY: pointer to the player records holding the override at +0x284 (NetRec 0x2447cb0)
+    AItemRowGot, // WHY: GOT -> pointer to the ItemParam table (ItemRow)
+    AOutfitGot,  // WHY: GOT -> hold-class table {u32 count, +8 u16[]} (OutfitRow)
+    AOutfitCls,  // WHY: pointer to the ItemOutfitInfo table object (OutfitClass)
+    AOutfitCls2, // WHY: outfit class table {u32 count, +8 u16[]} (OutfitClass2)
     ACount
 };
 static_assert(ACount <= 16);
 
-// Display index -> pocket-menu grid (10 columns; 0..19 = ItemPocket rows 1-2, 20..39 = ItemBag rows
-// 3-4, the menu's own focus index, PocketCursor pin).
+// WHY: the pocket menu grid is 10 columns: 0..19 = ItemPocket rows 1-2, 20..39 = ItemBag rows 3-4 (the menu's own focus index)
 constexpr int MenuCols = 10;
-// Pocket menu (PocketSm / PocketCmd pins): state machine at +0x1a8, command window [+0x218].
+// WHY: pocket menu: state machine at +0x1a8, command window [+0x218]
 constexpr uint32_t MenuSm = 0x1a8, MenuWindow = 0x218, MenuCursor = 0x1c515;
 constexpr uint32_t WinCount = 0x26d8, WinEntries = 0x238, WinCmdId = 0x168;
 constexpr uint32_t WinState = 0x1b0,
-                   WinOpen = 3;   ///< window state: 3 while the commands are shown (live), 1 closed
-constexpr uint32_t CmdHold = 0x6; ///< command id of "Hold" (builder 0x307fc70)
-// ItemParam row table (ItemRow pin).
+                   WinOpen = 3;   // WHY: window state 3 while the commands are shown, 1 closed
+constexpr uint32_t CmdHold = 0x6; // WHY: command id of "Hold" (builder 0x307fc70)
 constexpr uint32_t RowBase = 0x1f8, RowCount = 0x1d8, RowArray = 0x1e0;
-// Per-player tool record (CycleRec / CycleStart pins): stride, cursor, validity bytes.
 constexpr uint32_t RecStride = 0x13f0, RecCursor = 0x10, RecValid = 0x13d4, RecValid2 = 0x13d6;
-// The deferred tool request u32 R+0x4E0 (equip_trigger.md): read only by 0x244d010 (in 0x244cf54)
-// from EnterWait 0x226a88c, i.e. on the next return to cWait (L: cEntryFixDirWalkAction ->
-// cFixDirWalkWait
-// -> ReturnToFree); 1 = put the tool away, N >= 2 = the first global pocket slot whose outfit class
-// is N (0x244d080), then 0x2435300 (the game's own tool-change gates, cToolChange) and the store
-// wzr at 0x226a9fc. Not cleared when 0x2435300 refuses: the module clears it (expect = its class).
+// WHY: the game reads the tool request R+0x4E0 only in 0x244d010 from EnterWait 0x226a88c (next return to cWait); 1 = put away, N >= 2 = the first pocket slot of outfit class N; 0x2435300 does not clear it when it refuses, so the module does
 constexpr uint32_t RecRequest = 0x4e0;
-constexpr int ReqWaitMax = 150; ///< samples (~2.5 s) for the game to take the request after L
-// Held-item override record (NetRec pin): [g]+0x284+no*0xc {item 8 B, u16 flags}, active byte +9.
+constexpr int ReqWaitMax = 150;
+// WHY: held-item override record: [g]+0x284+no*0xc {item 8 B, u16 flags}, active byte +9
 constexpr uint32_t OverrideRec = 0x284, OverrideStride = 0xc;
 
-/// The blocking card's icon for a gate / refusal (bag.card): what the Pockets page shows over
-/// itself while its writes are gated (the game's own words and art in the manifest: the dialog
-/// window CmnDialog#CmnDialogWinBase^s with DIALOG_WherearenMsg 4009 "You can't do that right
-/// now.", an icon per reason).
 enum Card : int {
     CardNone = 0,
-    CardLoading = 1,  ///< the game is loading / no save or player yet (map loading icon)
-    CardMenu = 2,     ///< a game menu is open (Pockets icon, crossed)
-    CardPhone = 3,    ///< the NookPhone is open or driven (NookPhone icon, crossed)
-    CardOnline = 4,   ///< other players in the session (Best Friends app icon, crossed)
-    CardBusy = 5,     ///< the player is busy / an event holds the item (reaction "Hesitate")
-    CardRefused = 6,  ///< the last request was refused (reaction "Aha": the game's "!")
-    CardWorking = 7,  ///< a request drives the game's own menu (loading icon, no text)
-    CardUnusable = 8, ///< writes unavailable here (runtime / version / switched off: "?")
-    CardEvent = 9,    ///< an event holds the items (held-item override; text lane: its own line)
+    CardLoading = 1,
+    CardMenu = 2,
+    CardPhone = 3,
+    CardOnline = 4,
+    CardBusy = 5,
+    CardRefused = 6,
+    CardWorking = 7,
+    CardUnusable = 8,
+    CardEvent = 9,
 };
 int CardOf(const std::string& why) {
     if (why == "loading" || why == "save" || why == "player")
         return CardLoading;
     if (why == "menu open")
         return CardMenu;
-    if (why == "ring open") // the menu reason; bag.card.ring tells the page to show the ring's icon
+    if (why == "ring open")
         return CardMenu;
     if (why == "phone open" || why == "phone drive")
         return CardPhone;
@@ -141,37 +124,37 @@ int CardOf(const std::string& why) {
         return CardEvent;
     if (why == "busy")
         return CardBusy;
-    return CardUnusable; // "no write_batch", "off", "code"
+    return CardUnusable;
 }
-constexpr uint64_t CardAfterMs = 1000;   ///< a gate shows the card once it lasts this long
-constexpr uint64_t CardAttemptMs = 2500; ///< a refused attempt shows it this long
+constexpr uint64_t CardAfterMs = 1000;
+constexpr uint64_t CardAttemptMs = 2500;
 
 uint64_t Mix(uint64_t h, uint64_t v) {
     return (h ^ v) * 0x100000001b3ULL;
 }
 
-} // namespace
+}
 
 struct Writer::View {
     uint64_t per = 0, actor = 0, comp = 0, menu = 0, window = 0;
     Pockets p;
     Item8 comp_item{};
     bool comp_ok = false;
-    bool online = false, session_ok = false; ///< session gate (Session / SessionMode pins)
+    bool online = false, session_ok = false;
     bool override_on = false, override_ok = false;
-    uint64_t rec = 0; ///< this player's tool record (0 = none)
+    uint64_t rec = 0;
     int32_t cursor_rec = -1;
     int16_t scene = -1;
     uint64_t scene_mask = 0;
     bool scene_ok = false;
     uint32_t wrap_color[4]{}, tab1[17]{}, tab4[4]{};
     bool wrap_ok = false;
-    int cursor = -1; ///< pocket menu focus (0..39), -1 none
+    int cursor = -1;
     std::string menu_state;
     int win_count = 0;
     uint32_t win_first = 0, win_state = 0;
-    int ring_flag = -1; ///< EventFlag ItemRingEnable (-1 unknown)
-    uint32_t req = 0;   ///< R+0x4E0 (valid when rec != 0)
+    int ring_flag = -1;
+    uint32_t req = 0;
 };
 
 bool Writer::CheckPins(const live::Guest& g) {
@@ -197,7 +180,7 @@ bool Writer::CheckPins(const live::Guest& g) {
 }
 
 int Writer::Global(const Pockets& p, const Slot& sl) const {
-    // 0x2577ea0 / 0x2572f60: ItemPocket first (min(count, 20)), then ItemBag, contiguous
+    // WHY: the game's slot order (0x2577ea0 / 0x2572f60): ItemPocket first (min(count, 20)), then ItemBag, contiguous
     return sl.holder == 0 ? sl.index
                           : static_cast<int>(std::min<uint32_t>(p.Count(0), 20)) + sl.index;
 }
@@ -205,13 +188,12 @@ int Writer::Global(const Pockets& p, const Slot& sl) const {
 uint32_t Writer::ReqClassFor(const Pockets& p, int s, int& first) const {
     first = -1;
     if (s < 0 || s >= 40 || !slot_in[s] || !slot_used[s] || slot_cls[s] < 2)
-        return 0; // class 1 is "put away": never written for an item; 0 / unknown: no route
-    // the game's scan: global slots from 0 (ItemPocket first, then ItemBag, contiguous)
+        return 0; // WHY: class 1 is the game's put-away request, never an item's class
     int best = -1, best_g = 1 << 30;
     for (int i = 0; i < 40; ++i) {
         Slot sl;
         if (slot_cls[i] < 0 && slot_used[i])
-            return 0; // an unreadable slot could be the first of the class: do not guess
+            return 0;
         if (slot_cls[i] != slot_cls[s] || !SlotOf(p, i, sl))
             continue;
         const int gi = Global(p, sl);
@@ -233,16 +215,13 @@ bool Writer::ReadView(const live::Guest& g, const live::LiveSnapshot& s, uint64_
     v.actor = s.actor_at;
     if (!v.per || !IsHeap(v.per))
         return false;
-    // pockets + favourites + counts, torn-checked; ToolPack item and link
     std::array<uint8_t, Span> a{}, b{};
     if (!g.Read(v.per + ItemBag, a.data(), Span) || !g.Read(v.per + ToolItem, v.p.tool.data(), 8) ||
         !g.Read(v.per + ToolLink, v.p.link.data(), 2) || !g.Read(v.per + ItemBag, b.data(), Span) ||
         a != b)
         return false;
     v.p.raw = a;
-    // EventFlag ItemRingEnable (SetFav 0x2574f70 needs it for a position; the menu offers Favorite
-    // only with it): Player.EventFlag u16[UniqueID], UniqueID from EventFlagsPlayerParam (the
-    // publisher's rule)
+    // WHY: SetFav 0x2574f70 needs EventFlag ItemRingEnable for a position and the menu offers Favorite only with it (Player.EventFlag u16[UniqueID] from EventFlagsPlayerParam)
     if (ring_flag_uid == -2) {
         ring_flag_uid = -1;
         if (const Bcsv* t = catalog ? catalog->Table("EventFlagsPlayerParam") : nullptr) {
@@ -256,16 +235,14 @@ bool Writer::ReadView(const live::Guest& g, const live::LiveSnapshot& s, uint64_
     if (ring_flag_uid >= 0 && ring_flag_uid < 2048 &&
         g.Get(v.per + live::P::EventFlag + static_cast<uint64_t>(ring_flag_uid) * 2, flag))
         v.ring_flag = flag;
-    // hand: comp = [[actor+0x298]+0x1480] (ToolComp pin), item at +0xD4 (CompSetItem pin)
+    // WHY: hand: comp = [[actor+0x298]+0x1480], item at +0xD4
     uint64_t c1 = 0;
     v.comp_ok = v.actor && IsHeap(v.actor) && g.Get(v.actor + 0x298, c1) && IsHeap(c1) &&
                 g.Get(c1 + 0x1480, v.comp) && IsHeap(v.comp) &&
                 g.Read(v.comp + CompItem, v.comp_item.data(), 8);
     if (!v.comp_ok)
         v.comp = 0;
-    // session (Session / SessionMode pins): players in the session u8 [[s]+0x476] > 1 (the pocket
-    // menu's own refusal 0x307c33c), or a session mode u32 [s+0x80] != 0 (TodayVisitor 0x27d6bb0
-    // treats 1 as online; 2 / 3 unknown -> fail closed). Offline (live): [s+0x80] 0, [[s]+0x476] 0.
+    // WHY: session: players u8 [[s]+0x476] > 1 (the pocket menu's own refusal 0x307c33c) or mode u32 [s+0x80] != 0 (TodayVisitor 0x27d6bb0 treats 1 as online; 2 / 3 unknown, fail closed)
     uint64_t sess = 0, sobj = 0;
     if (addr[ASession] && g.Get(addr[ASession], sess)) {
         if (!sess) {
@@ -279,8 +256,7 @@ bool Writer::ReadView(const live::Guest& g, const live::LiveSnapshot& s, uint64_
             }
         }
     }
-    // per-player tool record: R = [[GOT]] + no*0x13f0 (0x2482d8c: offline index = player no when
-    // R+0x13d4 is set; 0x2223bf0 also needs +0x13d6), cursor u32 at +0x10
+    // WHY: tool record R = [[GOT]] + no*0x13f0 (0x2482d8c: offline index = player no when R+0x13d4 is set; 0x2223bf0 also needs +0x13d6), cursor u32 at +0x10
     uint64_t rgot = 0, r0 = 0;
     if (s.player_no >= 0 && s.player_no < 8 && addr[ACycleGot] && g.Get(addr[ACycleGot], rgot) &&
         rgot && g.Get(rgot, r0) && IsHeap(r0)) {
@@ -290,7 +266,6 @@ bool Writer::ReadView(const live::Guest& g, const live::LiveSnapshot& s, uint64_
             g.Get(rec + RecCursor, v.cursor_rec) && g.Get(rec + RecRequest, v.req))
             v.rec = rec;
     }
-    // scene id and its attribute mask (HoldF2 pin)
     uint64_t mbase = 0;
     if (addr[ASceneId] && addr[AMaskGot] && g.Get(addr[ASceneId], v.scene) &&
         g.Get(addr[AMaskGot], mbase) && mbase) {
@@ -307,7 +282,6 @@ bool Writer::ReadView(const live::Guest& g, const live::LiveSnapshot& s, uint64_
                 g.Read(addr[AWrapTab1], v.tab1, sizeof v.tab1) &&
                 g.Read(addr[AWrapTab4], v.tab4, sizeof v.tab4);
     v.override_on = OverrideActive(g, v, s.player_no, v.override_ok) && v.override_ok;
-    // pocket menu (PocketSlot / PocketVt / PocketSm / PocketCursor / PocketCmd pins)
     uint64_t root = 0, menu = 0, vt = 0;
     const uint64_t want_vt = PinData(g, PinPocketVt, 0, 1);
     if (ui_root && g.Get(ui_root, root) && IsHeap(root) && g.Get(root + 0x88, menu) &&
@@ -339,7 +313,7 @@ bool Writer::ReadView(const live::Guest& g, const live::LiveSnapshot& s, uint64_
 }
 
 namespace {
-/// BCSV row index of an in-memory row (the game's own computation, e.g. 0x19d79a4..0x19d79f8).
+// WHY: the game's own row index computation (0x19d79a4..0x19d79f8)
 bool RowIndex(const live::Guest& g, uint64_t r, uint32_t& out) {
     uint32_t back = 0, rows = 0, len = 0;
     uint16_t cols = 0;
@@ -359,14 +333,14 @@ bool RowIndex(const live::Guest& g, uint64_t r, uint32_t& out) {
     out = static_cast<uint32_t>(k);
     return true;
 }
-/// u16 [table+8][k] of a {u32 count, +8 u16*} table while k < count.
+// WHY: u16 [table+8][k] of a {u32 count, +8 u16*} table while k < count
 bool TableU16(const live::Guest& g, uint64_t table, uint32_t k, uint16_t& out) {
     uint32_t n = 0;
     uint64_t arr = 0;
     return table && g.Get(table, n) && k < n && g.Get(table + 8, arr) && arr &&
            g.Get(arr + uint64_t{k} * 2, out);
 }
-} // namespace
+}
 
 bool Writer::Facts(const live::Guest& g, const View& v, const Item8& it, ItemFacts& f,
                    std::string& why) {
@@ -375,7 +349,7 @@ bool Writer::Facts(const live::Guest& g, const View& v, const Item8& it, ItemFac
         why = "wrap table";
         return false;
     }
-    // effective id (0x267d6c4) -> ItemParam row (ItemRow pin)
+    // WHY: effective id (0x267d6c4) -> ItemParam row
     const uint16_t id = EffectiveId(it, v.wrap_color, v.tab1, v.tab4);
     uint64_t gp = 0, t = 0, arr = 0, row = 0;
     uint16_t base = 0;
@@ -391,11 +365,11 @@ bool Writer::Facts(const live::Guest& g, const View& v, const Item8& it, ItemFac
         return true;
     uint32_t r = 0;
     const bool r_ok = RowIndex(g, row, r);
-    // kind (HoldCmd pin: [GOT 0x4ac00c8] table)
+    // WHY: kind table [GOT 0x4ac00c8]
     uint64_t ktab = 0;
     f.kind_known =
         r_ok && addr[AKindGot] && g.Get(addr[AKindGot], ktab) && TableU16(g, ktab, r, f.kind);
-    // hold-class row (OutfitRow pin 0x19dab50): <= 0xa1, else 0; bad row 0
+    // WHY: hold-class row (0x19dab50): <= 0xa1, else 0; bad row 0
     uint64_t stab = 0;
     uint16_t outfit = 0;
     if (!addr[AOutfitGot] || !g.Get(addr[AOutfitGot], stab)) {
@@ -404,7 +378,7 @@ bool Writer::Facts(const live::Guest& g, const View& v, const Item8& it, ItemFac
     }
     if (!r_ok || !TableU16(g, stab, r, outfit) || outfit > 0xa1)
         outfit = 0;
-    // outfit class (0x19d78cc; inline in F2 0x19dd978..0x19ddac4): <= 0x74, else 0
+    // WHY: outfit class (0x19d78cc; inline in 0x19dd978..0x19ddac4): <= 0x74, else 0
     {
         uint64_t ot = 0;
         int32_t n1 = 0;
@@ -421,7 +395,7 @@ bool Writer::Facts(const live::Guest& g, const View& v, const Item8& it, ItemFac
                 g.Get(ot + 0x1b8, oarr) && oarr)
                 g.Get(oarr + uint64_t{n0 > outfit ? outfit : 0u} * 8, orow);
         } else {
-            // 0x19d7a2c: the table's own BCSV, row `outfit` (unless masked off at [+0xd0])
+            // WHY: 0x19d7a2c: the table's own BCSV, row `outfit`, unless masked off at [+0xd0]
             uint64_t bc = 0, b = 0, mask = 0;
             uint32_t mn = 0, rows = 0, len = 0;
             uint16_t cols = 0;
@@ -437,14 +411,13 @@ bool Writer::Facts(const live::Guest& g, const View& v, const Item8& it, ItemFac
         if (orow && RowIndex(g, orow, k) && TableU16(g, addr[AOutfitCls2], k, c) && c <= 0x74)
             f.cls = c;
     }
-    // ItemOutfitCategory row of that class (0x19d81b0: class, 0 when none / out of range), column
-    // Misc 0x42AD246A (u8) from the player's romfs: bit 4 = no Favorite (0x19dc088..0x19dc1a4)
+    // WHY: ItemOutfitCategory column Misc 0x42AD246A (u8): bit 4 = no Favorite (0x19dc088..0x19dc1a4)
     if (const Bcsv* cat_t = catalog ? catalog->Table("ItemOutfitCategory") : nullptr;
         cat_t && static_cast<size_t>(f.cls) < cat_t->Rows()) {
         const auto m = cat_t->Cell(static_cast<size_t>(f.cls), CategoryMiscKey);
         f.misc = m.empty() ? 0 : m[0];
     }
-    // Storage (ItemOutfitInfo row `outfit`, column 0xC89FB7AF) from the player's romfs
+    // WHY: Storage is ItemOutfitInfo column 0xC89FB7AF
     const Bcsv* table = catalog ? catalog->Table("ItemOutfitInfo") : nullptr;
     if (!table || outfit >= table->Rows()) {
         why = "outfit info";
@@ -468,7 +441,7 @@ Writer::Verdict Writer::HoldOf(const live::Guest& g, const View& v, const Item8&
         return out;
     }
     if (!Facts(g, v, it, f, out.why))
-        return out; // Unknown: the drive asks the game's own menu
+        return out;
     return HoldFrom(v, f);
 }
 
@@ -491,11 +464,7 @@ Writer::Verdict Writer::HoldFrom(const View& v, const ItemFacts& f) {
 }
 
 bool Writer::OverrideActive(const live::Guest& g, const View& v, int player_no, bool& ok) {
-    // 0x2447c90: rec = [g]+0x284+no*0xc; active when g, no <= 7, byte +9 set, the item has an
-    // ItemParam row and (hand-tool Storage or outfit class 0x1c). EquipTool then updates this
-    // record instead of the ToolPack (0x2371f6c) and the Hold request is refused (0x2437490). Set
-    // with flag 0x100 by 0xb515a0 (item 0xb0d) / 0xb7a440 and by EquipTool itself, cleared by
-    // 0x241a33c.
+    // WHY: 0x2447c90: the override is active when g, no <= 7, byte +9 set, the item has an ItemParam row and (hand-tool Storage or outfit class 0x1c); EquipTool then updates it instead of the ToolPack (0x2371f6c) and Hold is refused (0x2437490)
     ok = false;
     uint64_t gp = 0;
     if (!addr[AOverride] || !g.Get(addr[AOverride], gp))
@@ -516,9 +485,9 @@ bool Writer::OverrideActive(const live::Guest& g, const View& v, int player_no, 
     ItemFacts f;
     std::string w;
     if (!Facts(g, v, it, f, w))
-        return false; // unreadable: not ok -> gated (fail closed)
+        return false;
     ok = true;
-    // live: {FE FF.., flags 0x100} after the NookPhone offline -> no row -> not active
+    // WHY: after the NookPhone offline the record holds {FE FF.., flags 0x100}: no row, so not active
     return f.row && (StorageIsHandTool(f.storage) || f.cls == 0x1c);
 }
 
@@ -559,25 +528,20 @@ void Writer::Finish(int r, std::string m) {
     result = r;
     msg = std::move(m);
     msg_ms = live::NowMs();
-    if (r == 2 || r == 3) { // a refused / failed request: the card says so at once
+    if (r == 2 || r == 3) {
         attempt_ms = msg_ms;
         dismissed = false;
     }
 }
 
 int Writer::CardCode(uint64_t now) const {
-    if (DriveBusy()) // a request the game takes in about a second shows nothing; a longer drive the
-                     // card
+    if (DriveBusy())
         return drive.start_ms && now - drive.start_ms >= CardAfterMs ? CardWorking : CardNone;
     const bool recent = attempt_ms && now - attempt_ms < CardAttemptMs && !dismissed;
     if (!why.empty()) {
         const int c = CardOf(why);
-        // the game's own menu open (pocket menu, scene.bag): the page is covered at once, for as
-        // long as it is open (owner 2026-10-02: the page does not follow the game's pocket cursor)
         if (recent || c == CardMenu)
             return c;
-        // a lasting gate shows the card by itself (not the ones that never pass: runtime, version,
-        // off)
         if (c != CardUnusable && gate_ms && now - gate_ms >= CardAfterMs)
             return c;
         return CardNone;
@@ -605,17 +569,15 @@ void Writer::PublishNow() {
 
 bool Writer::Action(std::string_view name, int64_t arg, bool& handled) {
     handled = true;
-    // an immediate refusal from the last sample's read: the runtime plays the refused haptic
-    // instead of the drop's, and the note shows in this tick (the queued path re-checks with a
-    // fresh read)
+    // WHY: an immediate refusal makes the runtime play the refused haptic instead of the drop's
     auto refuse = [&](const std::string& code) {
-        Finish(2, code.empty() ? "busy" : code); // gates open, only the drive running (DriveBusy)
+        Finish(2, code.empty() ? "busy" : code);
         PublishNow();
         return false;
     };
     auto queue = [&](Kind k, int a, int b, const Item8& item = Item8{}) {
         if (req.kind != Kind::None || DriveBusy())
-            return refuse("busy"); // one request at a time
+            return refuse("busy");
         req = {k, a, b, item};
         return true;
     };
@@ -623,7 +585,7 @@ bool Writer::Action(std::string_view name, int64_t arg, bool& handled) {
         enabled = arg != 0;
         return true;
     }
-    if (name == "bag_card_tap") { // the refusal card tapped away (a lasting gate keeps it)
+    if (name == "bag_card_tap") {
         dismissed = true;
         PublishNow();
         return true;
@@ -655,7 +617,7 @@ bool Writer::Action(std::string_view name, int64_t arg, bool& handled) {
         PublishNow();
         return true;
     }
-    if (name == "bag_ring") { // a tap only selects; clear removes the highlighted favourite
+    if (name == "bag_ring") {
         if (!ring_open)
             return refuse("ring closed");
         if (arg >= 0 && arg < RingPositions) {
@@ -688,9 +650,7 @@ bool Writer::Action(std::string_view name, int64_t arg, bool& handled) {
                      slot_item[arg]);
     }
     if (name == "diy_fav") {
-        // the DIY page's star (r9 polish): argument = recipe uid * 2 + the wanted state (1 = star,
-        // 0 = clear), from diy.sel.favarg. The home grid allows this recipe-only write;
-        // native app content retains the gate to avoid racing its cached favourite bits.
+        // WHY: native app content caches its favourite bits, so the gate stays there to avoid racing them
         if (!can_diy)
             return refuse(why);
         if (arg < 0 || arg >= 0x800 * 2)
@@ -699,7 +659,7 @@ bool Writer::Action(std::string_view name, int64_t arg, bool& handled) {
     }
     if (name == "bag_move" || name.starts_with("bag_drop_")) {
         int from = -1, to = -1;
-        // range-checked before the int narrowing (an s64 argument must not alias a valid slot)
+        // WHY: the host's argument is s64: range-checked before the int narrowing so it cannot alias a valid slot
         if (name == "bag_move") {
             if (arg < 0 || arg >= 64 * 40)
                 return refuse("no such slot");
@@ -714,7 +674,7 @@ bool Writer::Action(std::string_view name, int64_t arg, bool& handled) {
                     return false;
                 to = (to < 0 ? 0 : to * 10) + (c - '0');
             }
-            if (arg == 100) { // the equipped circle dragged out onto the bag
+            if (arg == 100) {
                 if (!equipment_allowed)
                     return refuse("indoors");
                 if (!can_write)
@@ -727,8 +687,6 @@ bool Writer::Action(std::string_view name, int64_t arg, bool& handled) {
                 return refuse("no such slot");
             from = static_cast<int>(arg);
         }
-        // an item dropped back on its own slot: nothing to do -- accepted silently (no write, no
-        // refusal card, no reject haptic), whatever the gates
         if (from == to && from >= 0 && from < 40)
             return true;
         if (!can_write)
@@ -742,7 +700,6 @@ bool Writer::Action(std::string_view name, int64_t arg, bool& handled) {
     if (name == "bag_equip") {
         if (!equipment_allowed)
             return refuse("indoors");
-        // the held item dropped back on the circle: already held, so nothing to do (silently)
         if (arg >= 0 && arg < 40 && arg == linked && tool_out)
             return true;
         if (!(can_equip || can_drive))
@@ -766,7 +723,7 @@ bool Writer::Action(std::string_view name, int64_t arg, bool& handled) {
 
 void Writer::ReqFallback(const live::LiveSnapshot& s, const View& v) {
     if (!s.free || v.req != 0)
-        return; // native tool changes and foreign requests must finish before any fallback
+        return;
 
     std::vector<Op> ops;
     std::string w;
@@ -774,7 +731,7 @@ void Writer::ReqFallback(const live::LiveSnapshot& s, const View& v) {
         drive = {};
         Finish(r, m);
     };
-    if (drive.req_cls == 1) { // put away: EquipTool's stores with the empty item
+    if (drive.req_cls == 1) {
         if (!BuildUnequip(v.p, v.comp_item, ops, w))
             stop(2, w);
         else if (Apply(v, ops))
@@ -784,7 +741,7 @@ void Writer::ReqFallback(const live::LiveSnapshot& s, const View& v) {
         return;
     }
     const bool out = v.comp_ok && !IsEmpty(v.comp_item) && static_cast<int8_t>(v.p.link[1]) >= 0;
-    if (out) { // a tool in the hand: the direct swap (EquipTool + SetItem stores)
+    if (out) {
         if (!BuildEquip(v.p, drive.target, v.comp_item, true, ops, w))
             stop(2, w);
         else if (Apply(v, ops))
@@ -794,7 +751,7 @@ void Writer::ReqFallback(const live::LiveSnapshot& s, const View& v) {
         return;
     }
     drive.state =
-        v.rec ? Drive::CycleSet : Drive::Open; // empty hands: the D-pad cycle, then the menu
+        v.rec ? Drive::CycleSet : Drive::Open;
     drive.settle = drive.waiting = 0;
 }
 
@@ -817,7 +774,6 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
     const bool code = CheckPins(g);
     const bool view = code && s.personal_ok && ReadView(g, s, ui_root, v);
 
-    // ---- gates (bag.can_write / bag.why) ----
     why.clear();
     if (!have_write)
         why = "no write_batch";
@@ -832,10 +788,7 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
     else if (s.bag_open ||
              (!v.menu_state.empty() && v.menu_state != "cIdle" && v.menu_state != "cInit"))
         why = "menu open";
-    // a ring menu (tools / reactions): the player's machine waits in cMenuWait (player state table
-    // main+0x4808320 entry 25, the same wait the pocket menu uses) while the camera stays on the
-    // field (the pocket menu moves it to cItemMenu: bag_open above). LIVE round 7: DUp -> cMenuWait
-    // + cNormalField, R (reactions) -> the same, X -> cMenuWait + cItemMenu.
+    // WHY: ring menus put the player's machine in cMenuWait (state table main+0x4808320 entry 25, as the pocket menu) while the camera stays on cNormalField; the pocket menu moves it to cItemMenu
     else if (s.phone_open)
         why = "phone open";
     else if (s.player_ok && s.player.name == "cMenuWait")
@@ -859,12 +812,11 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
     }
     if (gates)
         gate_ms = 0;
-    else if (!gate_ms || DriveBusy()) // our own drive keeps the player busy: no card for its tail
+    else if (!gate_ms || DriveBusy())
         gate_ms = now;
     card_why = why;
     can_write = gates && !DriveBusy();
-    // The home grid has no recipe cache. Only RecipeFav can use this exception;
-    // inventory operations retain their existing gate, and queued writes recheck it.
+    // WHY: the phone's home grid has no recipe cache, so only RecipeFav may write there
     const bool phone_home = s.phone_ok && s.phone.name == "cExecDevice" && s.camera_ok &&
                             s.camera.name == "cSmaphoMenu" && s.player_ok &&
                             s.player.name == "cMenuWait";
@@ -872,8 +824,7 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
               (why == "phone open" && phone_home && v.session_ok && !v.online && v.override_ok &&
                !v.override_on && v.comp_ok && !phone_drive_busy && !DriveBusy());
     ring_enable = view && v.ring_flag > 0;
-    // scene attribute bit 0x19 ([GOT 0x4ac39f8][scene s16], 0x307f8xx): the menu offers no Favorite
-    // there; no scene (-1) is treated the same (conservative)
+    // WHY: scene attribute bit 0x19 ([GOT 0x4ac39f8][scene s16], 0x307f8xx): the menu offers no Favorite there
     ring_scene = view && v.scene_ok && v.scene >= 0 && ((v.scene_mask >> 0x19) & 1) == 0;
     tool_out = v.comp_ok && !IsEmpty(v.comp_item) && static_cast<int8_t>(v.p.link[1]) >= 0;
     equipment_allowed = !s.stage_name.empty() && live::SceneStructure(s.stage_name) == 0;
@@ -881,7 +832,6 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
     can_drive = equipment_allowed && can_write && v.comp_ok;
     linked = view ? LinkedSlot(v.p) : -1;
 
-    // ---- the Hold rule per slot (recomputed when the pockets or the scene change) ----
     if (view && (page_open || DriveBusy() || req.kind != Kind::None)) {
         uint64_t key = 0xcbf29ce484222325ULL;
         for (uint8_t c : v.p.raw)
@@ -896,8 +846,7 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
                 const Item8 it = slot_in[i] ? v.p.ItemAt(sl.holder, sl.index) : EmptyItem;
                 slot_item[i] = it;
                 slot_used[i] = slot_in[i] && !IsEmpty(it);
-                // one Facts read per slot: the Hold rule (HoldOf without the second read) and the
-                // Favorite rule's item part (0x19dbe40(item, 1, 0, 0, 1))
+                // WHY: the Favorite rule's item part mirrors 0x19dbe40(item, 1, 0, 0, 1)
                 ItemFacts f;
                 std::string w;
                 const bool facts = slot_used[i] && Facts(g, v, it, f, w);
@@ -908,8 +857,7 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
                 slot_fav[i] = facts && f.row && FavItemRule(f.storage, f.misc);
                 slot_cls[i] = !slot_used[i] ? 0 : facts ? (f.row ? f.cls : 0) : -1;
             }
-            // a table the game had not built yet (boot) is read again next sample, not kept until
-            // the pockets change
+            // WHY: the game builds its tables late at boot, so an unread table is read again next sample
             if (unread)
                 hold_key = 0;
         }
@@ -920,7 +868,6 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
         hold_key = 0;
     }
 
-    // ---- one queued request: rebuilt from this sample's read, applied as one batch ----
     if (req.kind != Kind::None) {
         const Request r = req;
         req = {};
@@ -931,7 +878,6 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
         } else if (!equipment_allowed && (r.kind == Kind::Equip || r.kind == Kind::Unequip)) {
             Finish(2, "indoors");
         } else if (r.kind == Kind::RecipeFav) {
-            // the DIY app's Favorite: the recipe's collect / favourite bytes read now, one op
             const unsigned uid = static_cast<unsigned>(r.a);
             uint8_t col = 0, fav = 0;
             if (!g.Get(v.per + RecipeCollectBits + (uid >> 3), col) ||
@@ -944,8 +890,7 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
             else
                 Finish(3, "changed meanwhile");
         } else if (r.kind == Kind::Fav || r.kind == Kind::RingMove) {
-            // the ring: re-check the menu's Favorite offer with this sample's read, then the 1-2
-            // SetFav stores (old owner of the position -> 0xFF, the slot -> position / 0xFF)
+            // WHY: SetFav stores: the position's old owner -> 0xFF, the slot -> position / 0xFF
             Slot sl;
             const bool slot_ok = SlotOf(v.p, r.a, sl);
             const Item8 it = slot_ok ? v.p.ItemAt(sl.holder, sl.index) : EmptyItem;
@@ -954,7 +899,7 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
             if (!slot_ok || IsEmpty(it)) {
                 Finish(2, "empty slot");
             } else if (it != r.item) {
-                Finish(2, "item moved"); // the slot changed between the picker tap and this read
+                Finish(2, "item moved");
             } else if ((!ring_enable || !ring_scene || !Facts(g, v, it, f, fw) || !f.row ||
                         !FavItemRule(f.storage, f.misc))) {
                 Finish(2, "no Favorite");
@@ -983,7 +928,7 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
             else
                 Finish(3, "changed meanwhile");
         } else if (r.kind == Kind::Unequip && can_drive && tool_out && v.rec && v.req == 0) {
-            // primary: the game's own put-away (R+0x4E0 = 1, then L -> cToolChange), as native
+            // WHY: the game's own put-away: R+0x4E0 = 1, then L -> cToolChange
             drive = {};
             drive.target = -1;
             drive.item = EmptyItem;
@@ -1007,13 +952,10 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
             } else if (LinkedSlot(v.p) == r.a && tool_out) {
                 Finish(2, "already held");
             } else if (vd.hold == Hold::No) {
-                Finish(2, vd.why); // the game's pocket menu has no Hold for it (rule from code)
+                Finish(2, vd.why);
             } else if (int first = -1; vd.hold == Hold::Yes && !vd.class43 && can_drive && v.rec &&
                                        v.req == 0 && ReqClassFor(v.p, r.a, first) != 0) {
-                // primary: the deferred tool request, taken by the game's own tool change on one L
-                // press (equip from empty hands and swap). The game takes the FIRST pocket item of
-                // the class: a later slot is swapped with that first one for the press and swapped
-                // back after
+                // WHY: the game's tool change takes the FIRST pocket item of the class, so a later slot is swapped with the first for the press and swapped back after
                 drive = {};
                 drive.target = r.a;
                 drive.item = it;
@@ -1022,7 +964,7 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
                 drive.start_ms = now;
                 drive.state = Drive::ReqSet;
             } else if (vd.hold == Hold::Yes && !vd.class43 && tool_out) {
-                // the hand already shows a tool: the 3 stores of EquipTool + SetItem, instantly
+                // WHY: a held tool changes with the 3 stores of EquipTool + SetItem
                 if (!BuildEquip(v.p, r.a, v.comp_item, true, ops, w))
                     Finish(2, w);
                 else if (Apply(v, ops))
@@ -1034,8 +976,7 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
                 drive.target = r.a;
                 drive.item = it;
                 drive.start_ms = live::NowMs();
-                // empty hands, a plain Hold item: the game's own D-pad tool cycle starting at our
-                // slot (one press, no menu); class 0x43 / scene rule unknown: the pocket menu
+                // WHY: class 0x43 and the scene rule are unknown, so those go through the pocket menu
                 if (vd.hold == Hold::Yes && !vd.class43 && !tool_out && v.rec)
                     drive.state = Drive::CycleSet;
                 else
@@ -1047,18 +988,14 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
     }
 
     if (!msg.empty() && !DriveBusy() && live::NowMs() - msg_ms > 5000)
-        msg.clear(); // a refusal is shown for a few seconds
-    // Keep the editor open across assignments and temporary game gates. Leaving Pockets closes it.
+        msg.clear();
     if (!page_open)
         ring_open = false;
     if (ring_center >= 0 &&
         (!slot_in[ring_center] || !slot_used[ring_center] || !slot_fav[ring_center]))
         ring_center = -1;
 
-    // ---- the empty-hands drive ----
     std::string press;
-    // what the page shows as held: while a drive runs, its result at once (one change, not one per
-    // game step); this sample's view is older than the drive's last write, so also in its last one
     const bool pending = DriveBusy();
     const Item8 shown_item = pending ? drive.item : v.p.tool;
     const int shown_slot = pending ? drive.target : linked;
@@ -1068,8 +1005,6 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
             drive.actor = v.actor;
             drive.record = v.rec;
         }
-        // The drive may open its own pocket menu or enter cToolChange; those are expected.
-        // External phone, scene, session, override and write gates must still stop progression.
         const bool forward = have_write && enabled && code && view && s.scene_ok && !s.loading &&
                              equipment_allowed && v.session_ok && !v.online && v.override_ok &&
                              !v.override_on && v.comp_ok && !s.phone_open && !phone_drive_busy &&
@@ -1077,7 +1012,6 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
         StepDrive(g, s, v, view, forward, press);
     }
 
-    // ---- publish ----
     auto I = [&](const char* n, int64_t x) {
         if (host.publish_i64)
             host.publish_i64(host.userdata, n, x);
@@ -1099,8 +1033,6 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
     T("bag.msg", msg);
     I("bag.card", CardCode(now));
     I("bag.card.ring", card_why == "ring open" ? 1 : 0);
-    // the held tool and the picker's gate on every page: a change made while Pockets is closed must
-    // be there when it opens again (the old check came back for a moment)
     const bool held = view && !IsEmpty(shown_item);
     I("equip.slot", held ? shown_slot : -1);
     I("equip.has", held ? 1 : 0);
@@ -1110,24 +1042,15 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
       held ? "module:acnh/icon/item/" + std::to_string(ItemId(shown_item)) + "?s=62" : "");
     I("ring.open", ring_open);
     if (page_open || DriveBusy()) {
-        // bag.{i}.hok: the held-item circle takes slot i (the manifest puts any other item's icon
-        // in a group the circle refuses, so a drop that would be refused never plays the drop
-        // haptic)
         const PubNames& pn = Names();
         for (int i = 0; i < 40; ++i) {
             const bool ok = slot_used[i] && slot_hold[i] != Hold::No && !(i == linked && tool_out);
             I(pn.hok[i].c_str(), ok ? 1 : 0);
         }
-        // r9 (owner): the selected item is one the circle would refuse (the Hold rule above; the
-        // item already held is not refused) -> the page dims the circle and its icon
         I("bag.sel.nohold",
           selected >= 0 && selected < 40 && slot_used[selected] && slot_hold[selected] == Hold::No
               ? 1
               : 0);
-        // the tool ring: bag.{i}.fok = the star button for slot i (the menu's Favorite offer: item
-        // rule, ItemRingEnable, scene bit 0x19); ring.{p}.* = the 8 positions (clockwise from the
-        // top) with their current tool; ring.open / .slot / .cur / .icon = the picker for the
-        // selected slot
         for (int i = 0; i < 40; ++i)
             I(pn.fok[i].c_str(), slot_fav[i] && ring_enable && ring_scene ? 1 : 0);
         const auto own =
@@ -1152,7 +1075,6 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
               : std::string{});
     }
     if (DriveBusy()) {
-        // the shared button drive (manifest enforce, gate pdrv.pending): this sample's one press
         I("pdrv.pending", press.empty() ? 0 : 1);
         I("pdrv.idle", 0);
         for (const auto& [b, name] : PdrvButtons)
@@ -1160,27 +1082,17 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
     }
 }
 
-// Empty hands. First the game's own D-pad tool cycle: its search starts AT the record's cursor
-// (0x2480808..0x2480a38, hands empty), so writing the target's slot there and pressing DRight once
-// makes the game pull that tool out itself (request 0x2435300 -> cToolPullout); when the target is
-// not one the cycle takes, the game pulls out the next one and a direct swap (EquipTool's stores)
-// finishes the Hold. No press taken / nothing cyclable -> the pocket menu: X opens it (player
-// free), the D-pad moves its focus (re-planned from the live focus byte each settled step), A opens
-// the item's command window, and A again only when that window's first command is Hold (command id
-// 6). Done when the hand holds the item (comp+0xD4) and the ToolPack links the slot. One press per
-// settled state, so a dropped press is simply retried; B backs out on any surprise.
+// WHY: the game's D-pad tool cycle searches from the record's cursor (0x2480808..0x2480a38): the target slot written there plus one DRight makes the game pull it out (0x2435300 -> cToolPullout)
 void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const View& v,
                        bool view_ok, bool forward_allowed, std::string& press) {
     (void)g;
     constexpr int Settle = 3, Retry = 45, RetryOpen = 240,
-                  CycleWaitMax = 150; // samples (~60 per second)
+                  CycleWaitMax = 150;
     constexpr uint64_t TimeoutMs = 25000;
     auto stop = [&](int r, const char* m) {
         drive = {};
         Finish(r, m);
     };
-    // the any-slot request route's swap back (expect-guarded, one batch): taken -> swap back + the
-    // tool cursor (= a native Hold of the target); not taken -> swap back + withdraw the request
     auto unswap = [&]() -> bool {
         if (!drive.req_swapped)
             return true;
@@ -1188,14 +1100,12 @@ void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const 
         if (!SlotOf(v.p, drive.target, target) || !SlotOf(v.p, drive.req_first, first) ||
             v.p.ItemAt(target.holder, target.index) != drive.displaced ||
             v.p.ItemAt(first.holder, first.index) != drive.item)
-            return false; // native edits now own this order; never swap unrelated items
+            return false;
         std::vector<Op> ops;
         std::string w;
         const bool taken = v.req == 0 && v.comp_ok && v.comp_item == drive.item &&
                            v.p.tool == drive.item && LinkedSlot(v.p) == drive.req_first;
         if (taken) {
-            // the tool cursor moved away from the first slot meanwhile (the player cycled tools):
-            // swap back without touching it rather than retrying a batch that can never apply
             if (!BuildReqSwapBack(v.p, drive.target, drive.req_first, v.cursor_rec, ops, w) &&
                 (w != "cursor" || !BuildMove(v.p, drive.target, drive.req_first, ops, w)))
                 return false;
@@ -1208,7 +1118,7 @@ void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const 
                 op.off = RecRequest;
                 op.size = 4;
                 std::memcpy(op.expect.data(), &drive.req_cls, 4);
-                ops.push_back(op); // value 0: withdraw
+                ops.push_back(op);
             }
         }
         if (!Apply(v, ops))
@@ -1221,23 +1131,19 @@ void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const 
         return true;
     };
     if (!view_ok) {
-        // nothing to read, so nothing to write: a swapped route gets the same 5 s of grace as below
-        // (the swapped pockets are a consistent order, item and link together), then the drive ends
-        // instead of holding DriveBusy for good (title return, scene reload)
         const uint64_t age = live::NowMs() - drive.start_ms;
         if (age > TimeoutMs + (drive.req_swapped ? 5000 : 0))
             stop(3, "timeout");
         return;
     }
     if (v.per != drive.personal || v.actor != drive.actor || v.rec != drive.record) {
-        stop(3, "player changed"); // old addresses belong to another scene/session; do not write
+        stop(3, "player changed"); // WHY: the game's addresses belong to the old scene or session after a player change
         return;
     }
     const uint64_t age = live::NowMs() - drive.start_ms;
     if (!forward_allowed || age > TimeoutMs || drive.steps > 60)
         drive.cancelled = true;
     if (drive.cancelled) {
-        // Closing a gate retires only our own request and temporary swap. Never equip as fallback.
         if (drive.req_swapped && !unswap()) {
             if (live::NowMs() - drive.start_ms < TimeoutMs + 5000)
                 return;
@@ -1267,7 +1173,6 @@ void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const 
     const bool menu_up = s.bag_open && v.menu && v.menu_state == "cPlay";
     const bool cmd_up = s.bag_open && v.menu && v.menu_state == "cCommandSelect" && v.window &&
                         v.win_count > 0 && v.win_state == WinOpen;
-    // done: the hand shows the item and the ToolPack links the target
     const bool req_route = drive.state == Drive::ReqSet || drive.state == Drive::ReqPress ||
                            drive.state == Drive::ReqWait;
     if (v.comp_ok && v.comp_item == drive.item && LinkedSlot(v.p) == drive.target && !s.bag_open &&
@@ -1290,12 +1195,10 @@ void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const 
         }
         if (!s.free || !v.rec)
             return;
-        if (v.req != 0) { // someone else's request pending: not ours to overwrite
-            return; // a foreign pending operation owns the tool; wait without a fallback write
+        if (v.req != 0) {
+            return;
         }
         if (drive.req_first >= 0) {
-            // a later slot of its class: swap it with the class's first slot and set the request in
-            // one batch (the scan then takes our item from the first slot)
             int first = -1;
             std::vector<Op> ops;
             std::string w;
@@ -1313,7 +1216,7 @@ void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const 
                 return;
             drive.displaced = v.p.ItemAt(first_slot.holder, first_slot.index);
             if (!Apply(v, ops))
-                return; // changed under us: read again
+                return;
             drive.req_owned = true;
             drive.req_swapped = true;
             drive.state = Drive::ReqPress;
@@ -1322,7 +1225,7 @@ void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const 
         const uint32_t zero = 0;
         if (!ApplyAbs(v.rec + RecRequest, reinterpret_cast<const uint8_t*>(&zero),
                       reinterpret_cast<const uint8_t*>(&drive.req_cls), 4))
-            return; // changed under us: read again
+            return;
         drive.req_owned = true;
         drive.state = Drive::ReqPress;
         return;
@@ -1331,7 +1234,7 @@ void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const 
         if (!s.free)
             return;
         press =
-            "l"; // cEntryFixDirWalkAction -> cFixDirWalkWait -> ReturnToFree -> EnterWait reads it
+            "l"; // WHY: cEntryFixDirWalkAction -> cFixDirWalkWait -> ReturnToFree -> EnterWait reads the request
         drive.state = Drive::ReqWait;
         ++drive.req_tries;
         drive.waiting = 0;
@@ -1341,13 +1244,8 @@ void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const 
             ReqFallback(s, v);
             return;
         }
-        // done (the check above) when the hand shows the item and the ToolPack links the target /
-        // is empty
         if (drive.req_swapped && v.req == 0 && v.comp_ok && v.comp_item == drive.item &&
             v.p.tool == drive.item && LinkedSlot(v.p) == drive.req_first) {
-            // taken (EquipTool ran in cToolChange's enter): swap back, the link follows to the
-            // target, and the tool cursor EquipTool stored for the first slot becomes the target's;
-            // the done check finishes it next sample (a failed batch is read again next sample)
             unswap();
             return;
         }
@@ -1355,13 +1253,10 @@ void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const 
             return;
         if (v.req == drive.req_cls && s.free && drive.req_tries < 2) {
             drive.state =
-                Drive::ReqPress; // not taken (e.g. right after the tool ring closed): once more
+                Drive::ReqPress;
             return;
         }
         if (drive.req_swapped) {
-            // not taken: withdraw the request and swap back in one batch (expect-guarded: when the
-            // game takes it meanwhile the batch fails and the taken branch runs next sample); the
-            // fallback then reads the pockets again next sample
             unswap();
             return;
         }
@@ -1369,7 +1264,7 @@ void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const 
             const uint32_t zero = 0;
             if (!ApplyAbs(v.rec + RecRequest, reinterpret_cast<const uint8_t*>(&drive.req_cls),
                           reinterpret_cast<const uint8_t*>(&zero), 4))
-                return; // taken meanwhile: the done check decides next sample
+                return;
         }
         ReqFallback(s, v);
         return;
@@ -1389,7 +1284,7 @@ void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const 
             std::memcpy(e, &v.cursor_rec, 4);
             std::memcpy(val, &want, 4);
             if (!ApplyAbs(v.rec + RecCursor, e, val, 4))
-                return; // changed under us: read again next sample
+                return;
         }
         drive.state = Drive::CyclePress;
         return;
@@ -1398,18 +1293,17 @@ void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const 
         if (!s.free)
             return;
         if (!IsEmpty(v.comp_item)) {
-            drive.state = Drive::CycleWait; // something is already out
+            drive.state = Drive::CycleWait;
             return;
         }
         press =
-            "right"; // pad trigger -> actor+0xed0 bit 5 -> 0x2223f64 -> the cycle from the cursor
+            "right"; // WHY: pad trigger -> actor+0xed0 bit 5 -> 0x2223f64 runs the cycle from the cursor
         drive.state = Drive::CycleWait;
         ++drive.cycle_tries;
         drive.waiting = 0;
         break;
     case Drive::CycleWait:
         if (!IsEmpty(v.comp_item) && s.free) {
-            // the cycle took another slot (the target is not one it takes): EquipTool's stores
             std::vector<Op> ops;
             std::string w;
             if (!slot_ok) {
@@ -1424,7 +1318,6 @@ void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const 
             return;
         }
         if (IsEmpty(v.comp_item) && s.free && ++drive.waiting > CycleWaitMax) {
-            // no tool came out: press once more, then the pocket menu
             if (drive.cycle_tries < 2)
                 drive.state = Drive::CycleSet;
             else
@@ -1435,17 +1328,17 @@ void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const 
         break;
     }
     if (drive.waiting) {
-        // X gets a long grace (a second X while the menu is still opening would close it again)
+        // WHY: a second X while the game's menu is still opening closes it again
         if (++drive.waiting < (drive.state == Drive::Open ? RetryOpen : Retry))
-            return;        // a press is in flight
-        drive.waiting = 0; // nothing changed: the press was dropped (e.g. the menu still appearing)
+            return;
+        drive.waiting = 0;
     }
     switch (drive.state) {
     case Drive::Open:
         if (menu_up) {
             drive.state = Drive::Cursor;
         } else if (!s.bag_open && s.free && drive.steps < 3) {
-            press = "x"; // (again when a press was dropped)
+            press = "x";
         } else if (!s.bag_open && s.free) {
             stop(3, "menu did not open");
             return;
@@ -1454,13 +1347,12 @@ void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const 
     case Drive::Cursor:
         if (!menu_up) {
             if (cmd_up)
-                press = "b"; // a command window we did not ask for
+                press = "b";
             else if (!s.bag_open)
                 stop(3, "menu closed");
             break;
         }
         if (v.cursor == drive.target) {
-            // the item there must still be the one we are after
             if (!slot_ok) {
                 press = "b";
                 drive.state = Drive::Wait;
@@ -1470,7 +1362,7 @@ void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const 
             press = "a";
             drive.state = Drive::Submenu;
         } else if (v.cursor < 0) {
-            press = "right"; // no focus yet: any move gives one
+            press = "right";
         } else {
             const int tr = drive.target / MenuCols, tc = drive.target % MenuCols;
             const int cr = v.cursor / MenuCols, cc = v.cursor % MenuCols;
@@ -1480,7 +1372,7 @@ void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const 
     case Drive::Submenu:
         if (cmd_up) {
             if (v.win_first == CmdHold && v.cursor == drive.target) {
-                press = "a"; // Hold (the window opens with its first command under the cursor)
+                press = "a"; // WHY: the game's command window opens with its first command under the cursor
                 drive.state = Drive::Hold;
             } else {
                 press = "b";
@@ -1488,16 +1380,14 @@ void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const 
                 Finish(3, "no Hold command");
             }
         } else if (menu_up) {
-            drive.state = Drive::Cursor; // the A was dropped: plan again
+            drive.state = Drive::Cursor;
         }
         break;
     case Drive::Hold:
-        // the menu closes and the player changes tools (cToolChange); the done check above ends it
         if (cmd_up)
             press = "a";
         break;
     case Drive::Wait:
-        // backing out after a refusal: close everything, then stop (result already set)
         if (cmd_up || menu_up) {
             press = "b";
         } else if (!s.bag_open) {
@@ -1514,4 +1404,4 @@ void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const 
     }
 }
 
-} // namespace acnh::bag
+}

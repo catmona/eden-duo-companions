@@ -1,18 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// ACNH UI layouts (Layout/<Name>.Nin_NX_NVN.zs: blyt/*.bflyt v9, anim/*.bflan,
-// timg/__Combined.bntx) for the companion's art recipes. Ported from BFLYT/BFLAN/BFRES decoders
-// (section layouts cross-checked against Switch-Toolbox, a LEAD, verified there by every section
-// size summing to the file size for all 960 layouts):
-//   - pane tree (pan1/pic1/txt1/wnd1/prt1/bnd1...), transforms, flags, alpha, pic1 vertex colours
-//   - materials: name, black/white colour, texture names of the texmaps
-//   - BFLAN pai1: FLVI (visibility), FLMC (material colour: targets 0-3 black RGBA, 4-7 white),
-//     FLTP (texture pattern index into the anim's texture list); value = last key <= frame
-//   - Compose(): draws a pane subtree like acnh_compose: translate/rotate/scale/size/origin,
-//     visibility (optionally from an anim frame), pane alpha, vertex colour and the material tint
-//     of the FIRST texmap. Not reproduced (as in the research tool): extra texmaps / TEV stages /
-//     combiner shaders, texture SRT, window panes, text, masks.
+// WHY: BFLYT v9 / BFLAN / BNTX section layouts cross-checked against Switch-Toolbox (a LEAD), every section size summing to the file size for all 960 layouts; FLMC targets 0-3 black RGBA, 4-7 white; anim value = last key <= frame; Compose tints only the FIRST texmap (no TEV stages, texture SRT, window panes, text, masks), as the research tool
 #pragma once
 
 #include <array>
@@ -121,4 +110,4 @@ private:
 /// Romfs-instance layout cache shared by art and map code (thread-safe).
 std::shared_ptr<Layout> LoadLayout(Romfs& romfs, std::string_view name);
 
-} // namespace acnh
+}

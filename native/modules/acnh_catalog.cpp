@@ -10,19 +10,18 @@
 
 namespace acnh {
 namespace {
-// Enum columns: their key scheme is unknown, so these are the raw keys found in the data; the
-// names in comments are leads (Treeki's spec), the joins they take part in are data-verified.
-constexpr uint32_t ColItemKind = 0x5270eb75;   // ItemParam "ItemKind"
-constexpr uint32_t ColItemMenu = 0x348d7b06;   // ItemParam "ItemMenu"
-constexpr uint32_t ColItemUi = 0x28297660;     // ItemParam "ItemUICategory"
-constexpr uint32_t ColPrice = 0x718b024d;      // ItemParam "Price s32" (net 400, cap 980)
-constexpr uint32_t ColRecipeType = 0xffe9b35b; // RecipeCraftParam "RecipeDataType" (u32 enum cell)
-constexpr uint32_t ColPersonality = 0x04f52f6a; // NmlNpcParam personality (u32 enum cell, CRC32 word)
-constexpr uint32_t ColHobby = 0x9eea1288;      // NmlNpcParam "Hobby" (u32 enum cell, CRC32 word)
-constexpr uint32_t ColStyle1 = 0x5ef86f1f;     // NmlNpcParam liked clothing style 1 (1..6)
-constexpr uint32_t ColStyle2 = 0x195815cf;     // NmlNpcParam liked clothing style 2 (1..6)
-constexpr uint32_t ColTaste1 = 0x164a5f24;     // ItemParam ItemNpcAiEquipTaste1 (CRC32 of the word)
-constexpr uint32_t ColTaste2 = 0x9ba040c2;     // ItemParam ItemNpcAiEquipTaste2 (1..6)
+// WHY: the enum columns' key scheme is unknown: these are the raw keys found in the data, the names beside them are leads (Treeki's spec), the joins are data-verified
+constexpr uint32_t ColItemKind = 0x5270eb75;   // WHY: ItemParam "ItemKind"
+constexpr uint32_t ColItemMenu = 0x348d7b06;   // WHY: ItemParam "ItemMenu"
+constexpr uint32_t ColItemUi = 0x28297660;     // WHY: ItemParam "ItemUICategory"
+constexpr uint32_t ColPrice = 0x718b024d;      // WHY: ItemParam "Price s32" (net 400, cap 980)
+constexpr uint32_t ColRecipeType = 0xffe9b35b; // WHY: RecipeCraftParam "RecipeDataType" (u32 enum cell)
+constexpr uint32_t ColPersonality = 0x04f52f6a; // WHY: NmlNpcParam personality (u32 enum cell, CRC32 word)
+constexpr uint32_t ColHobby = 0x9eea1288;      // WHY: NmlNpcParam "Hobby" (u32 enum cell, CRC32 word)
+constexpr uint32_t ColStyle1 = 0x5ef86f1f;     // WHY: NmlNpcParam liked clothing style 1 (1..6)
+constexpr uint32_t ColStyle2 = 0x195815cf;     // WHY: NmlNpcParam liked clothing style 2 (1..6)
+constexpr uint32_t ColTaste1 = 0x164a5f24;     // WHY: ItemParam ItemNpcAiEquipTaste1 (CRC32 of the word)
+constexpr uint32_t ColTaste2 = 0x9ba040c2;     // WHY: ItemParam ItemNpcAiEquipTaste2 (1..6)
 
 uint32_t K(std::string_view name, std::string_view type) {
     return Bcsv::Key(name, type);
@@ -41,7 +40,7 @@ bool ParseId(std::string_view label, uint32_t& kind_crc, int& id, bool& plural) 
     kind_crc = Crc32(label.substr(0, label.size() - 6));
     return true;
 }
-} // namespace
+}
 
 struct Catalog::Group {
     std::shared_ptr<const Archive> archive;
@@ -49,10 +48,8 @@ struct Catalog::Group {
 };
 
 struct Catalog::Names {
-    std::unordered_map<uint16_t, std::string> singular, plural; ///< UTF-8, tags removed
-    /// STR_ItemName_* strings with their control tags (the grammar composer, acnh_lang_grammar.h)
+    std::unordered_map<uint16_t, std::string> singular, plural;
     std::unordered_map<uint16_t, std::u16string> raw_singular, raw_plural;
-    /// clothing: id -> (fam, group), its colour's name, (fam, group) -> ids ascending
     std::unordered_map<uint16_t, std::pair<std::string, int>> outfit;
     std::unordered_map<uint16_t, std::string> colour;
     std::map<std::pair<std::string, int>, std::vector<uint16_t>> groups;
@@ -87,8 +84,6 @@ bool Catalog::LoadLocked() {
     const Bcsv* ip = Table("ItemParam");
     const Bcsv* ik = Table("ItemKind");
     const Bcsv* im = Table("ItemMenuIcon");
-    // Acquire every required table before publishing immutable vectors. Otherwise a
-    // transient missing table would become a permanently empty domain after loaded=true.
     const Bcsv* insect = Table("InsectStatusParam");
     const Bcsv* fish = Table("FishStatusParam");
     const Bcsv* seafood = Table("SeafoodStatusParam");
@@ -105,11 +100,7 @@ bool Catalog::LoadLocked() {
         menu[Crc32(label)] = im->Str(r, K("ResName", "string32"));
         menu_label[Crc32(label)] = label;
     }
-    // v5 collect11 (the device's "sprouts"): the Thor's item mod reuses 52 flower-bag rows of ItemMenuIcon
-    // for its own fruit, ore and tool items (label PltRose0 -> ResName Durian, PltAnemone0 -> PltLemon,
-    // PltPansi2 -> SBalloon, PltHyacinth0 -> None), so a rose or anemone sprout drew a durian or a balloon.
-    // A flower item ("Plt<Flower>..") on a flower row whose picture names another thing takes the row's own
-    // flower picture (Layout_MenuIcon_<Label>, the game's unmodded model) when that model is there.
+    // WHY: the Thor's item mod reuses 52 flower-bag rows of ItemMenuIcon for its own items (PltRose0 -> Durian, PltAnemone0 -> PltLemon, PltPansi2 -> SBalloon), so a flower item on a row whose picture names another thing takes the flower's own picture
     std::unordered_map<uint32_t, bool> flower_model;
     const auto flower_icon = [&](const std::string& item, uint32_t row) -> std::string {
         const auto l = menu_label.find(row);
@@ -123,7 +114,6 @@ bool Catalog::LoadLocked() {
             f->second = romfs.Exists("Model/Layout_MenuIcon_" + l->second + ".Nin_NX_NVN.zs");
         return f->second ? "Layout_MenuIcon_" + l->second : std::string{};
     };
-    // ItemParam.ItemSize enum labels and dimensions from the owned 3.0.3 table.
     static constexpr struct {
         const char* label;
         int w2, h2;
@@ -156,7 +146,7 @@ bool Catalog::LoadLocked() {
             it.width2 = f->second.first;
             it.height2 = f->second.second;
         }
-        { // clothing styles: the cell holds the word's CRC32 or the number itself
+        { // WHY: clothing style cells hold the word's CRC32 or the number itself
             static const uint32_t words[] = {Crc32("Simple"), Crc32("Gorgeous"), Crc32("Cool"),
                                              Crc32("Cute"),   Crc32("Active"),   Crc32("Elegant")};
             const auto taste = [&](uint32_t col) -> uint8_t {
@@ -240,7 +230,6 @@ bool Catalog::LoadLocked() {
             v.poster = static_cast<int16_t>(t->S(r, K("PosterItemID", "s16")));
             villagers.push_back(std::move(v));
         }
-    // optional: special NPC photos and posters (the talk card), never a reason to fail the load
     if (const Bcsv* t = Table("SpNpcParam"))
         for (size_t r = 0; r < t->Rows(); ++r) {
             SpecialNpc n;
@@ -295,17 +284,10 @@ std::vector<std::string> Catalog::ItemIcons(uint16_t id, bool big) {
     const Item* it = FindItem(id);
     if (!it)
         return out;
-    // v5 shops10: furniture's pocket icon is the game's generic leaf (Layout_MenuIcon_Leaf) or a dish cloche, so
-    // a shelf, a stall or a sold row of leaves says nothing (judges b03/b04, Dec 8): a furniture item ("Ftr..."
-    // resource) or a leaf item shows its own picture first at every size. The game names a remakeable item's
-    // picture "<family><res>_Remake_0_0" (item icon resolver 0x19f6a60), so that name is tried first.
-    // visitors11 (b09 music): a K.K. song ("mjk_<Name>") is its album cover (Model/Layout_Audio_mjk_<Name>, the
-    // picture the game's music player shows) at every size, not the menu's generic note
+    // WHY: furniture's pocket icon is the game's generic leaf or a cloche; a remakeable item's picture is "<family><res>_Remake_0_0" (item icon resolver 0x19f6a60); a K.K. song's is its album cover Layout_Audio_mjk_<Name>
     if (it->res_name.starts_with("mjk_"))
         out.push_back("Layout_Audio_" + it->res_name);
-    // v5 collect11: a caught critter is an item too ("FtrFish..", "FtrInsect..", "FtrDiveFish..") whose
-    // furniture picture is its tank or cage; pockets, the cranny and the visitor shop sell the critter, so
-    // its pocket icon (Layout_MenuIcon_Fish40, _Ins29, _Uni ...) comes first at small sizes (b03, b05, b08).
+    // WHY: a caught critter's furniture picture is its tank or cage, so its pocket icon (Layout_MenuIcon_Fish40, _Ins29, _Uni ...) comes first at small sizes
     const bool critter = it->res_name.starts_with("FtrFish") || it->res_name.starts_with("FtrInsect") ||
                          it->res_name.starts_with("FtrDiveFish");
     const bool own = big || (!critter && (it->res_name.starts_with("Ftr") ||
@@ -315,7 +297,7 @@ std::vector<std::string> Catalog::ItemIcons(uint16_t id, bool big) {
              {"Layout_FtrIcon_", "Layout_ClosetIcon_", "Layout_DIYRecipeIcon_",
               "Layout_CookingIcon_", "Layout_GardeningIcon_", "Layout_DoorOrnamentIcon_"}) {
             if (!big && std::string_view{fam} == "Layout_DIYRecipeIcon_")
-                continue; // a recipe card's picture is the crafted item, not the item in the pocket
+                continue;
             if (it->remake >= 0)
                 out.push_back(fam + it->res_name + "_Remake_0_0");
             out.push_back(fam + it->res_name);
@@ -358,7 +340,7 @@ const Catalog::Villager* Catalog::FindVillager(std::string_view label) {
 }
 
 const Catalog::SpecialNpc* Catalog::FindSpecialNpc(std::string_view label) {
-    Villagers(); // loads the catalog (special_npcs fills with it)
+    Villagers();
     std::scoped_lock lock{mutex};
     for (const auto& n : special_npcs)
         if (n.label == label)
@@ -367,7 +349,7 @@ const Catalog::SpecialNpc* Catalog::FindSpecialNpc(std::string_view label) {
 }
 
 namespace {
-// Minimal BYML (v2-v7, little endian) navigation: dictionaries by key string, arrays, strings.
+// WHY: BYML v2-v7, little endian: only dictionaries by key string, arrays and strings
 struct Byml {
     const std::vector<uint8_t>& b;
     std::vector<std::string> keys, strs;
@@ -410,7 +392,6 @@ struct Byml {
     uint32_t Root() const {
         return U32(0xC);
     }
-    /// dictionary node `d`: (type, value word offset) of `key`, or (-1, 0)
     std::pair<int, size_t> Get(uint32_t d, std::string_view key) const {
         if (Type(d) != 0xC1)
             return {-1, 0};
@@ -426,16 +407,15 @@ struct Byml {
         return {-1, 0};
     }
 };
-} // namespace
+}
 
 std::vector<int> Catalog::WeatherHours(int pattern) {
     std::scoped_lock lock{mutex};
     std::vector<uint8_t> pack, file;
-    // tried once the pack is read (an unreadable romfs is asked again next time)
     if (!weather_tried && romfs.Read("Pack/StaticParam.pack", pack)) {
         weather_tried = true;
         if (Romfs::SarcFind(pack, "Param/Weather/WeatherPattern.byml", file)) {
-            // WeatherType enum names as the game's string table (0x482fec8) spells them
+            // WHY: WeatherType enum names as the game's string table (0x482fec8) spells them
             static const char* const Types[] = {"\xE5\xBF\xAB\xE6\x99\xB4",
                                                 "\xE6\x99\xB4\xE3\x82\x8C",
                                                 "\xE6\x9B\x87\xE3\x82\x8A",
@@ -445,8 +425,7 @@ std::vector<int> Catalog::WeatherHours(int pattern) {
                                                 "\xE9\x9B\xAA",
                                                 "\xE5\xA4\xA7\xE9\x9B\xAA"};
             const Byml y{file};
-            // root {"b6717c2f" (WeatherPattern): {"4ead583d" (mParams): {<object>: {"20e90aef":
-            // label, "c1ac9e9e": [24 x WeatherType name]}}}} (key strings as stored in the file)
+            // WHY: root {"b6717c2f" (WeatherPattern): {"4ead583d" (mParams): {<object>: {"20e90aef": label, "c1ac9e9e": [24 x WeatherType name]}}}}, key strings as stored in the file
             const auto [t1, v1] = y.Get(y.Root(), "b6717c2f");
             const auto [t2, v2] =
                 t1 == 0xC1 ? y.Get(y.U32(v1), "4ead583d") : std::pair<int, size_t>{-1, 0};
@@ -505,7 +484,7 @@ std::shared_ptr<Catalog::Group> Catalog::GroupFor(Lang lang, std::string_view gr
         if (const auto it = groups.find(key); it != groups.end())
             return it->second;
     }
-    // decompressed outside the lock (MBs: the timing thread's lookups must not wait for it)
+    // WHY: decompressed outside the lock: archives are MBs and the timing thread's lookups must not wait
     auto arc = romfs.SarcFile("Message/" + key + ".sarc.zs");
     if (!arc)
         return nullptr;
@@ -562,11 +541,11 @@ std::shared_ptr<const Catalog::Names> Catalog::NamesFor(Lang lang) {
             return it->second;
     }
     auto n = std::make_shared<Names>();
-    std::map<std::pair<std::string, int>, std::string> group_name; // (kind suffix, group) -> name
+    std::map<std::pair<std::string, int>, std::string> group_name;
     std::unordered_map<uint16_t, std::pair<std::string, int>> outfit;
     const auto paths = MessagePaths(lang, "String");
     if (paths.empty())
-        return n; // romfs not readable (yet): empty, and not remembered
+        return n;
     for (const auto& path : paths) {
         const auto m = Message(lang, path);
         if (!m)
@@ -591,7 +570,7 @@ std::shared_ptr<const Catalog::Names> Catalog::NamesFor(Lang lang) {
         } else if (path.starts_with("String/Outfit/GroupColor/")) {
             const std::string fam = path.substr(path.rfind('_') + 1);
             for (const auto& [label, raw] : m->All()) {
-                // "<group>_<ItemKind>_<id:05d>"
+                // WHY: the game's item name label is "<group>_<ItemKind>_<id:05d>"
                 const auto u = label.find('_');
                 if (u == std::string::npos || label.size() < 7)
                     continue;
@@ -627,8 +606,7 @@ std::string Catalog::ItemName(Lang lang, uint16_t id, bool plural) {
 std::string Catalog::PocketItemName(Lang lang, uint16_t id, uint32_t contents, bool plural) {
     const auto* item = FindItem(id);
     if (item && item->label == "DIYRecipe") {
-        // Native recipe construction at 0x1a059d4 stores the recipe UID at Item+4.
-        // LIVE: pocket card 5794 / UID 471 is named "Woodland wall", recipe item 5223.
+        // WHY: native recipe construction (0x1a059d4) stores the recipe UID at Item+4
         for (const auto& recipe : Recipes()) {
             if (recipe.uid == static_cast<uint16_t>(contents)) {
                 const auto name = ItemName(lang, recipe.item);
@@ -673,4 +651,4 @@ std::string Catalog::VillagerName(Lang lang, std::string_view label) {
     return Text(lang, "String/Npc/STR_NNpcName", label);
 }
 
-} // namespace acnh
+}

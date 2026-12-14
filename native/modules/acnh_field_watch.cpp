@@ -11,29 +11,29 @@ namespace acnh::field_watch {
 
 namespace {
 
-// One tile is 8 bytes: u16 id, u8 state, u8, u8 data[4].
+// WHY: one tile is 8 bytes: u16 id, u8 state, u8, u8 data[4]
 constexpr uint16_t Empty = 0xFFFE;
 constexpr uint16_t Fossil = 2579, Bells1000 = 2114, Bells100 = 2105, WaspNest = 3263;
 constexpr uint8_t Buried = 0x04;
 constexpr uint16_t RockFirst = 60178, RockLast = 60182;
 
 constexpr int FossilsADay = 4, NestsADay = 5, FurnitureADay = 2, CoinsADay = 15;
-constexpr int MostFossils = 15, MostRocks = 15; ///< what Save() has room for
-/// With fewer trees the game cannot hide everything: then the day's number is the most that was seen.
+constexpr int MostFossils = 15, MostRocks = 15;
+// WHY: with fewer trees the game cannot hide everything, so the day's number is the most that was seen
 constexpr int EnoughTrees = CoinsADay + NestsADay + FurnitureADay;
-constexpr int SparseField = 1000; ///< an island has far more empty tiles than this
+constexpr int SparseField = 1000;
 
-/// Grown trees without fruit: data[0..1] is the item inside, 0 when there is none or it fell out.
+// WHY: grown trees without fruit: data[0..1] is the item inside, 0 when there is none or it fell out
 constexpr bool HoldsItems(uint16_t id) {
-    return id == 60000 || id == 60009 ||              // broadleaf, cedar
-           id == 60567 || id == 60570 || id == 61004; // decorated cedars, cherry blossom
+    return id == 60000 || id == 60009 ||              // WHY: broadleaf, cedar
+           id == 60567 || id == 60570 || id == 61004; // WHY: decorated cedars, cherry blossom
 }
 
 void Raise(int& n, int now, int cap) {
     n = std::max(n, std::clamp(now, 0, cap));
 }
 
-} // namespace
+}
 
 Tiles Scan(const uint8_t* p, size_t bytes) {
     Tiles t;
@@ -43,11 +43,11 @@ Tiles Scan(const uint8_t* p, size_t bytes) {
         if (id == Empty) {
             ++empty;
         } else if (id == Fossil) {
-            t.fossils += (p[2] & Buried) && (p[6] & 1); // one put back by a player lacks the 1
+            t.fossils += (p[2] & Buried) && (p[6] & 1); // WHY: a fossil put back by a player lacks the 1
         } else if (id == Bells1000) {
             t.spot += (p[2] & Buried) && (p[6] & 1);
         } else if (id >= RockFirst && id <= RockLast) {
-            const bool hit = p[5] || p[6]; // how often, and the Bells that came out
+            const bool hit = p[5] || p[6]; // WHY: rock bytes 5 and 6: hits and the Bells that came out
             t.rocks += hit;
             t.money |= hit && p[4] == 1;
         } else if (HoldsItems(id)) {
@@ -56,7 +56,7 @@ Tiles Scan(const uint8_t* p, size_t bytes) {
             t.nests += in == WaspNest;
             t.furniture += in && in != WaspNest && in != Bells100;
         } else if (id == 0) {
-            return {}; // not an island (yet)
+            return {};
         }
     }
     t.valid = bytes == field::LayerSize && empty >= SparseField;
@@ -73,14 +73,12 @@ const DayCounts& Watch::Update(int64_t game_day, int64_t made_day, uint32_t isla
         day = game_day;
         of = island;
     }
-    // After 5 AM the tiles are yesterday's until the game has made the new day.
+    // WHY: after 5 AM the tiles are yesterday's until the game has made the new day
     if (!read_ok || !t.valid || made_day != game_day) {
         last = {};
         return out;
     }
-    // map14 (rocks "Also today"): the first good read of a day is taken at once; after that a change counts
-    // only when two reads in a row say the same. Waiting for the second read left a page opened in the first
-    // two seconds of a sample without its daily rows (the device samples the field every 2 s).
+    // WHY: the device samples the field every 2 s, so a day's first good read counts at once and later changes need two reads in a row
     const bool first = !out.ok_rocks;
     if (t != last && !first) {
         last = t;
@@ -94,7 +92,7 @@ const DayCounts& Watch::Update(int64_t game_day, int64_t made_day, uint32_t isla
     const int nests = enough ? NestsADay : most_nests;
     const int trees = enough ? FurnitureADay : most_trees;
 
-    // Fossils of earlier days stay in the ground, so a day can start with more than four.
+    // WHY: fossils of earlier days stay in the ground, so a day can start with more than four
     Raise(out.fossils, std::max(most_fossils, FossilsADay) - t.fossils, FossilsADay);
     Raise(out.spot, t.spot == 0, 1);
     Raise(out.rocks, t.rocks, MostRocks);
@@ -102,7 +100,7 @@ const DayCounts& Watch::Update(int64_t game_day, int64_t made_day, uint32_t isla
     out.ok_fossils = out.ok_spot = out.ok_rocks = true;
     out.ok_nests |= nests > 0;
     Raise(out.nests, nests - t.nests, NestsADay);
-    // More than two: something of the season hangs in the trees too, so this row cannot be told.
+    // WHY: with more than two, seasonal items hang in the trees too, so this row cannot be told
     out.ok_trees = trees > 0 && t.furniture <= FurnitureADay;
     if (out.ok_trees)
         Raise(out.trees, trees - t.furniture, FurnitureADay);
@@ -131,7 +129,7 @@ int64_t Watch::Save() const {
 }
 
 void Watch::Load(int64_t v) {
-    if (v <= 0 || v >> 51 || day) // a run that already has a day keeps its own
+    if (v <= 0 || v >> 51 || day)
         return;
     const auto take = [&](int bits) {
         const int n = static_cast<int>(v & ((1 << bits) - 1));
@@ -154,4 +152,4 @@ void Watch::Load(int64_t v) {
     out.ok_fossils = out.ok_spot = out.ok_rocks = true;
 }
 
-} // namespace acnh::field_watch
+}

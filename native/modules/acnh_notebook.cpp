@@ -62,14 +62,12 @@ void Put(std::string& o, char32_t cp) {
         o += static_cast<char>(cp);
         return;
     }
-    const uint32_t v = IsSyl(cp) ? 0x4000 + (cp - 0xAC00) : cp & 0x7FFF; // U+FFxx as 0x7Fxx
+    const uint32_t v = IsSyl(cp) ? 0x4000 + (cp - 0xAC00) : cp & 0x7FFF;
     o += static_cast<char>(0x80 | (v >> 8));
     o += static_cast<char>(v & 0xFF);
 }
 
-} // namespace
-
-// ---------------------------------------------------------------- text helpers
+}
 
 std::string Notebook::ToUtf8(std::u32string_view s) {
     std::string o;
@@ -157,7 +155,7 @@ bool Notebook::DecodeText(const std::string& s, std::u32string& title, std::vect
                 return false;
             const uint32_t v = (static_cast<uint32_t>(b & 0x7F) << 8) | static_cast<unsigned char>(s[i++]);
             char32_t cp;
-            if (v >= 0x7F00) { // the wide ! and ?
+            if (v >= 0x7F00) {
                 cp = v | 0x8000;
                 if (!Accepts(cp))
                     return false;
@@ -197,8 +195,6 @@ int64_t Notebook::PackHeader(const std::string& bytes, int icon, int id, int cou
     return int64_t{kMagic} | (int64_t{kVersion} << 8) | (int64_t{id & 7} << 12) | (int64_t{icon & 7} << 15) |
            (static_cast<int64_t>(bytes.size()) << 18) | (int64_t{counter & 127} << 27) | (static_cast<int64_t>(Crc16(bytes)) << 34);
 }
-
-// ---------------------------------------------------------------- the list
 
 int Notebook::Bytes(const Note& n) const { return static_cast<int>(EncodeText(n.title, n.lines).size()); }
 int Notebook::BytesUsed(int i) const { const Note* n = At(i); return n ? Bytes(*n) : 0; }
@@ -329,8 +325,6 @@ bool Notebook::NextIcon() {
     return true;
 }
 
-// ---------------------------------------------------------------- editing
-
 bool Notebook::InsertHangul(Note& n, char32_t cp) {
     std::u32string& s = CurText(n);
     int& idx = caret_.index;
@@ -341,7 +335,7 @@ bool Notebook::InsertHangul(Note& n, char32_t cp) {
     if (IsSyl(p)) {
         const int S = p - 0xAC00, L = S / 588, V = (S % 588) / 28, T = S % 28;
         if (IsVow(cp)) {
-            if (T) { // the last consonant starts the next syllable
+            if (T) { // WHY: Hangul: the last consonant starts the next syllable
                 const Pair* sp = SPLIT(kCompT, kJong[T]);
                 int nl;
                 if (sp) {
@@ -412,7 +406,6 @@ void Notebook::Wrap(Note& n) {
         } else if (static_cast<size_t>(caret_.index) > cut) {
             caret_.index = static_cast<int>(cut);
         }
-        // the line below may be too wide as well (a long paste of words): the caret line is checked again
         if (caret_.line == static_cast<int>(li))
             return;
     }
@@ -458,7 +451,7 @@ bool Notebook::Key(Kind k, char32_t cp) {
         break;
     case Kind::Enter: {
         composing_ = false;
-        if (caret_.line < 0) { // from the title to the first line
+        if (caret_.line < 0) {
             caret_.line = 0;
             caret_.index = 0;
             return true;
@@ -520,7 +513,7 @@ bool Notebook::Key(Kind k, char32_t cp) {
                 }
             }
             changed = true;
-        } else if (caret_.line > 0) { // join with the line above
+        } else if (caret_.line > 0) {
             Line cur = n->lines[static_cast<size_t>(caret_.line)];
             Line& up = n->lines[static_cast<size_t>(caret_.line) - 1];
             const int at = static_cast<int>(up.text.size());
@@ -592,8 +585,6 @@ bool Notebook::Mod(Mark m) {
     return true;
 }
 
-// ---------------------------------------------------------------- loading
-
 int Notebook::Begin() {
     mirror_.fill(0);
     used_.fill(false);
@@ -614,7 +605,7 @@ bool Plausible(int64_t h) {
     return (h & 0xFF) == kMagic && ((h >> 8) & 15) == kVersion && ((h >> 12) & 7) < MaxNotes && len >= 2 && len <= MaxBytes;
 }
 bool Newer(int a, int b) { return a != b && ((a - b) & 127) < 64; }
-} // namespace
+}
 
 void Notebook::LoadAll() {
     struct Cand {
@@ -679,7 +670,6 @@ int Notebook::LoadIn(int slot, int64_t v) {
     if (phase_ == 0) {
         if (i % FlagsPerNote == 0 && i / FlagsPerNote < Areas - 1)
             return slot + FlagsPerNote;
-        // all headers are in: ask for the flags of the plausible ones only
         for (int a = 0; a < Areas; ++a) {
             const int64_t h = mirror_[static_cast<size_t>(a * FlagsPerNote)];
             if (Plausible(h))
@@ -699,14 +689,12 @@ int Notebook::LoadIn(int slot, int64_t v) {
             order_.push_back(s);
     caret_ = Caret{};
     loaded_ = true;
-    if (!zero_.empty()) { // free the broken and stale copies
+    if (!zero_.empty()) {
         dirty_any_ = true;
         flush_ = true;
     }
     return 0;
 }
-
-// ---------------------------------------------------------------- saving
 
 void Notebook::BuildSteps() {
     steps_.clear();
@@ -719,7 +707,7 @@ void Notebook::BuildSteps() {
         for (int j = 0; j < Group; ++j)
             sim[static_cast<size_t>(g * Group + j)] = st.words[static_cast<size_t>(j)];
     };
-    auto header = [&](int area, int64_t h) { // the group of the header with only that flag changed
+    auto header = [&](int area, int64_t h) {
         std::array<int64_t, Slots> t = sim;
         t[static_cast<size_t>(area * FlagsPerNote)] = h;
         step(area * FlagsPerNote / Group, t);
@@ -759,7 +747,7 @@ void Notebook::BuildSteps() {
             if (!live(a))
                 t = a;
         if (sim[static_cast<size_t>(t * FlagsPerNote)] != 0)
-            header(t, 0); // a broken copy: freed before anything is written into it
+            header(t, 0);
         std::array<int64_t, Slots> want = sim;
         for (int k = 1; k < FlagsPerNote; ++k) {
             int64_t w = 0;
@@ -779,7 +767,7 @@ void Notebook::BuildSteps() {
                 step(fg / Group, want);
         }
         const int ctr = (ctr_[static_cast<size_t>(s)] + 1) & 127;
-        header(t, PackHeader(bytes, n.icon, s, ctr)); // the commit
+        header(t, PackHeader(bytes, n.icon, s, ctr));
         const int old = area;
         area = t;
         ctr_[static_cast<size_t>(s)] = ctr;
@@ -832,4 +820,4 @@ void Notebook::Tick(int64_t now) {
     }
 }
 
-} // namespace acnh::note
+}

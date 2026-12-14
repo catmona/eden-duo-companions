@@ -1,9 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// ACNH 3.0.3 live reader: pins, root decoding and sampling (acnh_live.h). The module-facing seam
-// (LiveCreate ... in acnh_types.h) is at the bottom of this file; publishing is acnh_publish.cpp.
-
 #include "acnh_live.h"
 #include "acnh_ui_theme.h"
 
@@ -37,7 +34,7 @@
 namespace acnh::live {
 namespace {
 
-using Pin = CodePin; // the generated .inc names the type Pin
+using Pin = CodePin; // WHY: the generated .inc names the type Pin
 #include "acnh_live_pins.inc"
 
 const Pin* const AllPins[] = {
@@ -74,7 +71,6 @@ std::u16string Utf16(const uint8_t* p, size_t units) {
     return s;
 }
 
-// Pin -> domain: a pin mismatch closes only the domains that depend on it.
 enum Domain : uint32_t {
     DSave = 1,
     DClock = 2,
@@ -120,12 +116,11 @@ uint32_t PinDomains(const Pin* p) {
         return DPocketUi;
     if (p == &PinCaseTable)
         return DText;
-    return DPlayer | DCamera; // actor list, PlayerActor, player state machine
+    return DPlayer | DCamera;
 }
 
-} // namespace
+}
 
-/// The lab host's simulated time (acnh_lab.h AdvanceMs); the device never moves it.
 std::atomic<int64_t> now_offset_ms{0};
 
 uint64_t NowMs() {
@@ -138,9 +133,8 @@ uint64_t NowMs() {
     );
 }
 
-// ---- guest reads ----------------------------------------------------------------------------
 bool Guest::Read(uint64_t at, void* out, size_t n) const {
-    // read_memory checks the range itself (is_mapped first, MODULE_GUIDE 1.3): no second walk
+    // WHY: read_memory checks the range itself (is_mapped first, MODULE_GUIDE 1.3)
     if (!at || !n || at > std::numeric_limits<uint64_t>::max() - n || !host.read_memory)
         return false;
     return host.read_memory(host.userdata, at, out, n) != 0;
@@ -170,7 +164,6 @@ int Weekday(int y, int m, int d) {
     return (y + y / 4 - y / 100 + y / 400 + t[m - 1] + d) % 7;
 }
 
-// ---- resolve --------------------------------------------------------------------------------
 bool Reader::CheckPins(const Guest& g, std::string& diag) {
     dead_domains = 0;
     dead_pins.clear();
@@ -231,9 +224,8 @@ bool Reader::Resolve(const Guest& g, std::string& diag) {
     return true;
 }
 
-// ---- save -----------------------------------------------------------------------------------
 bool Reader::SaveData(const Guest& g, uint64_t& main_dat, std::string& diag) const {
-    // SaveMgr pin: mgr = [g]; set = [mgr+0x10]; obj = (mgr+0x453 & 1) ? [set+0x130] : [set].
+    // WHY: SaveMgr: mgr = [g]; set = [mgr+0x10]; obj = (mgr+0x453 & 1) ? [set+0x130] : [set]
     uint64_t mgr = 0, set = 0, obj = 0, vt = 0, slot2 = 0, slot7 = 0, data = 0, tree = 0;
     uint8_t alt = 0;
     if (!roots.save_mgr || !g.Get(roots.save_mgr, mgr) || !IsHeapPtr(mgr) ||
@@ -242,7 +234,7 @@ bool Reader::SaveData(const Guest& g, uint64_t& main_dat, std::string& diag) con
         AddDiag(diag, "save mgr");
         return false;
     }
-    // The object's vtable must be the class whose slot 2 / slot 7 are the pinned accessors.
+    // WHY: the save object's vtable slots 2 and 7 are the pinned accessors
     if (!g.Get(obj, vt) || !g.InMain(vt, 0x40) || !g.Get(vt + 0x10, slot2) ||
         !g.Get(vt + 0x38, slot7) || slot2 != roots.save_vt_slot2 || slot7 != roots.save_vt_slot7) {
         AddDiag(diag, "save vtable");
@@ -253,8 +245,7 @@ bool Reader::SaveData(const Guest& g, uint64_t& main_dat, std::string& diag) con
         AddDiag(diag, "save data");
         return false;
     }
-    // Cross-check with the game's field handles: tree+0x70 = the Land handle {vt, base, offset}
-    // (GSaveMain.Land at 0x110); its base must be the same bytes.
+    // WHY: tree+0x70 is the Land handle {vt, base, offset} (GSaveMain.Land at 0x110); its base must be the same bytes
     uint64_t hbase = 0, hoff = 0;
     if (!g.Get(tree + 0x78, hbase) || !g.Get(tree + 0x80, hoff) || hbase != data || hoff != 0x110) {
         AddDiag(diag, "save handle");
@@ -266,8 +257,7 @@ bool Reader::SaveData(const Guest& g, uint64_t& main_dat, std::string& diag) con
 }
 
 bool Reader::PersonalData(const Guest& g, int player_no, uint64_t& personal, int& slot) const {
-    // GetPersonal pin: first slot i with {id == player_no, valid == 1} at mgr+0x90+i*8, then
-    // [[mgr+0x10]+0x60+i*8]+0x10.
+    // WHY: GetPersonal: first slot i with {id == player_no, valid == 1} at mgr+0x90+i*8, then [[mgr+0x10]+0x60+i*8]+0x10
     uint64_t mgr = 0, set = 0, obj = 0, data = 0;
     if (player_no < 0 || player_no > 7 || !roots.save_mgr || !g.Get(roots.save_mgr, mgr) ||
         !IsHeapPtr(mgr))
@@ -298,7 +288,7 @@ int Reader::LocalPlayerNo(const Guest& g) const {
     if (roots.pno_session && g.Get(roots.pno_session, session) && IsHeapPtr(session) &&
         g.Get(session, x) && IsHeapPtr(x)) {
         int8_t idx = -1;
-        uint64_t from = roots.pno_local; // the GOT slot of the pin holds this same byte's address
+        uint64_t from = roots.pno_local; // WHY: the pin's GOT slot holds this same byte's address
         if (g.Get(x + 0x473, idx) && idx != -1) {
             const uint64_t ent =
                 x + 0x48 + (static_cast<uint8_t>(idx) < 8 ? uint64_t(uint8_t(idx)) << 7 : 0);
@@ -314,7 +304,6 @@ int Reader::LocalPlayerNo(const Guest& g) const {
     return -1;
 }
 
-// ---- clock / language / position ------------------------------------------------------------
 bool Reader::ReadClock(const Guest& g, LiveSnapshot& out) const {
     uint64_t tm = 0, a = 0, b2 = 0;
     if (!roots.time_mgr || !g.Get(roots.time_mgr, tm) || !IsHeapPtr(tm) || !g.Get(tm + 0x4060, a) ||
@@ -329,12 +318,7 @@ bool Reader::ReadClock(const Guest& g, LiveSnapshot& out) const {
     return true;
 }
 
-// Today's visitor, the way TodayVisitor (0x27d6b0c) decides it: the VisitorNpc s32[7] array is
-// the save field whose handle {base, off} sits at [save tree]+0x70+0x1bf240 (VisitorCall
-// 0x24aa650; must be main.dat+M::VisitorNpc); the day is TimeMgr+0x4068 when its year is set,
-// else the clock date where hours 0-4 still belong to the previous day; index = GetDayOfWeek
-// (0 = Sunday); during an online session nobody (0); values >= 12 (unsigned) are 0. The label
-// is the game's own table (VisitorLabel 0x24aa7cc), "gstA" for 4 (VisitorGst 0x24aa698).
+// WHY: TodayVisitor (0x27d6b0c): VisitorNpc s32[7] at the handle [save tree]+0x70+0x1bf240 (VisitorCall 0x24aa650); day = TimeMgr+0x4068 when its year is set, else the clock date with hours 0-4 in the previous day; index = weekday (0 Sunday); online nobody; values >= 12 are 0; labels VisitorLabel 0x24aa7cc, "gstA" for 4 (0x24aa698)
 void Reader::ReadVisitor(const Guest& g, LiveSnapshot& out) const {
     out.visitor_ok = false;
     out.visitor_today = -1;
@@ -345,7 +329,7 @@ void Reader::ReadVisitor(const Guest& g, LiveSnapshot& out) const {
     uint64_t hb = 0, ho = 0, main_dat = 0;
     if (!g.Get(save_tree + 0x70 + 0x1bf240, hb) || !g.Get(save_tree + 0x70 + 0x1bf248, ho))
         return;
-    // the handle is {offset, base} or {base, offset} (the code adds both); main.dat is the base
+    // WHY: the game's handle is {offset, base} or {base, offset} (the code adds both)
     main_dat = IsHeapPtr(hb) ? hb : ho;
     const uint64_t arr = hb + ho;
     if (arr != main_dat + M::VisitorNpc)
@@ -363,7 +347,7 @@ void Reader::ReadVisitor(const Guest& g, LiveSnapshot& out) const {
     } else {
         y = static_cast<int>(cal & 0xffff), m = (cal >> 16) & 0xff, d = (cal >> 24) & 0xff;
         const int h = static_cast<int8_t>((cal >> 32) & 0xff);
-        if (h <= 4) { // ToPosixTimeFromUtc - 86400 -> ToCalendarTimeInUtc
+        if (h <= 4) { // WHY: the game's day: ToPosixTimeFromUtc - 86400 -> ToCalendarTimeInUtc
             static constexpr int Mdays[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
             if (--d < 1) {
                 if (--m < 1)
@@ -406,10 +390,7 @@ void Reader::ReadVisitor(const Guest& g, LiveSnapshot& out) const {
     out.visitor_ok = true;
 }
 
-// The pocket menu's cursor (PocketSlot 0x32874e8: menu = [UI root]+0x88, vtable PocketVt; the
-// focus code PocketCursor 0x3087b60 stores the focused slot 0..39 = ItemPocket 0..19 then
-// ItemBag 0..19, our bag.{i} order, at menu+0x1c515, 0xff = none). Only while the menu is open
-// (camera cItemMenu); the object stays alive after closing with the last slot.
+// WHY: pocket menu = [UI root]+0x88 (PocketSlot 0x32874e8, vtable PocketVt); PocketCursor 0x3087b60 stores the focused slot 0..39 at menu+0x1c515, 0xff none; the object outlives the menu with its last slot, so it is read only while the camera is cItemMenu
 void Reader::ReadPocketCursor(const Guest& g, LiveSnapshot& out) const {
     out.bag_cursor = -1;
     if ((dead_domains & (DPocketUi | DApps)) || !out.bag_open || !roots.phone_root ||
@@ -472,10 +453,8 @@ bool Reader::ReadPosition(const Guest& g, int no, LiveSnapshot& out) const {
     return true;
 }
 
-// ---- scene ----------------------------------------------------------------------------------
 bool Reader::StateOf(const Guest& g, uint64_t sm, StateName& out) const {
-    // State machine (SmNames / SmChange pins): +8 current id, +0x38 name count, +0x40 names
-    // (16-byte SafeString: +8 C string in main's rodata).
+    // WHY: state machine: +8 current id, +0x38 name count, +0x40 names (16-byte SafeString, +8 C string in main's rodata)
     int32_t cur = -1;
     uint32_t count = 0;
     uint64_t names = 0, str = 0;
@@ -485,7 +464,7 @@ bool Reader::StateOf(const Guest& g, uint64_t sm, StateName& out) const {
     out.id = cur;
     out.name.clear();
     if (cur < 0)
-        return true; // no state (between machines)
+        return true;
     if (static_cast<uint32_t>(cur) >= count || !g.Get(names + cur * 16 + 8, str) ||
         !g.InMain(str, 1))
         return false;
@@ -498,10 +477,7 @@ bool Reader::StateOf(const Guest& g, uint64_t sm, StateName& out) const {
 }
 
 uint64_t Reader::FindPlayerActor(const Guest& g, std::string& why) const {
-    // ActorList pin: mgr = [g]; head node [mgr+0x10], count [mgr+0x20], node offset [mgr+0x24].
-    // Each entry is the list object at comp+0x290 of a component (ActorListComp pin: vtable,
-    // [comp+0x278] = comp+0x290); the component's owner actor is at comp+0x48. The player is the
-    // actor whose class name accessor (vtable slot 2) is the pinned "PlayerActor" one.
+    // WHY: ActorList: mgr = [g]; head [mgr+0x10], count [mgr+0x20], node offset [mgr+0x24]; an entry is comp+0x290 of a component whose owner actor is at comp+0x48; the player's class name accessor (vtable slot 2) is the pinned PlayerActor one
     uint64_t mgr = 0, node = 0;
     int32_t count = 0, nodeoff = 0;
     if (!roots.actor_list || !g.Get(roots.actor_list, mgr) || !IsHeapPtr(mgr) ||
@@ -530,12 +506,7 @@ uint64_t Reader::FindPlayerActor(const Guest& g, std::string& why) const {
         node = next;
     }
     if (players != 1) {
-        // A complete walk (`count` list components, then the end of the list) without a
-        // PlayerActor is a real game state, not a broken route: scenes the player is not part of,
-        // e.g. the title island and Isabelle's morning announcement on the first boot of a new
-        // game day (live 2026-10-02: ObjectOfficeDemoDrink, ObjectSeasonDeco, NpcActor, ...).
-        // ActorList pin: push-front of node {next, prev} at [mgr+0x10], the first node's prev =
-        // mgr+0x10; the last next is null or that head slot (live: circular through mgr+0x10).
+        // WHY: a complete walk without a PlayerActor is a real game state (the title island, Isabelle's morning announcement); the list is push-front {next, prev}, circular through mgr+0x10
         const uint64_t end = mgr + 0x10;
         uint64_t n = 0;
         bool whole = entries == count && g.Get(end, n);
@@ -549,9 +520,7 @@ uint64_t Reader::FindPlayerActor(const Guest& g, std::string& why) const {
 }
 
 uint64_t Reader::FindCamera(const Guest& g, uint64_t actor) const {
-    // Components ring: node at comp+0x38 ({next, prev}), owner at comp+0x48. Start at the state
-    // component [actor+0x70] (PlayerSm pin) and look for the camera component class (vtable slot
-    // 11 = the pinned CameraComp accessor); camera = [comp+0x298].
+    // WHY: components ring: node at comp+0x38 {next, prev}, owner comp+0x48; from [actor+0x70], the camera component's vtable slot 11 is the pinned CameraComp accessor; camera = [comp+0x298]
     uint64_t c0 = 0;
     if (!g.Get(actor + 0x70, c0) || !IsHeapPtr(c0))
         return 0;
@@ -575,14 +544,7 @@ uint64_t Reader::FindCamera(const Guest& g, uint64_t actor) const {
 
 std::string Reader::FindTalkPartner(const Guest& g, uint64_t player, std::string_view keep, std::string* nearest,
                                     std::string* probe) const {
-    // No pointer links the talking player and the NPC (LIVE t1/t2, Dec 1: player 0x800 bytes, its
-    // components and one deref, the NPC's 0x800 bytes and every other actor were scanned). The
-    // partner is the visible NpcActor in a talk state (cReaction, see below), else the nearest
-    // visible NpcActor: actors keep a world position at +0x160 (3
-    // floats; the player's matches the position record, LIVE t2) and an NpcActor its label inline
-    // at +0x3f4 ("dod" Orville, "doc" Wilbur, "seo" a hidden one at the origin). Hidden NPCs
-    // (state cInvisible) and ones past TalkReach are skipped, so a talk-state door prompt names
-    // nobody. Orville across his counter: 20.4 (LIVE t2).
+    // WHY: no pointer links the talking player and the NPC: the partner is the visible NpcActor in a talk state, else the nearest visible one; world position 3 floats at +0x160, NpcActor label inline at +0x3f4; Orville across his counter is 20.4
     constexpr float TalkReach = 40.f;
     float pp[3] = {};
     uint64_t mgr = 0, node = 0;
@@ -592,13 +554,10 @@ std::string Reader::FindTalkPartner(const Guest& g, uint64_t player, std::string
         !g.Get(mgr + 0x20, count) || !g.Get(mgr + 0x24, nodeoff) || count < 0 || count > 512 ||
         nodeoff < 0 || nodeoff > 0x1000)
         return {};
-    // +0x160 is where the actor was placed (scene load, a stall), not where it is now: outdoors the
-    // player's stayed at the arrival point while it walked to the plaza, and a walking villager's
-    // did not change for 15 s (LIVE r11, Dec 1). The player's live position is the position record.
+    // WHY: +0x160 is where the actor was placed, not where it is now; the player's live position is the position record
     if (live_ok)
         pp[0] = live_xz[0], pp[2] = live_xz[1];
-    // A villager's live position: 3 floats at *(npc + 0x108) + 0x16c (LIVE npcpos, Dec 1: moves while it
-    // walks, holds while it waits, same for 3 villagers). +0x160 is the walk's goal; it is the fallback.
+    // WHY: a villager's live position is 3 floats at *(npc + 0x108) + 0x16c; +0x160 is the walk's goal
     const auto live_pos = [&](uint64_t npc, float (&q)[3]) {
         uint64_t p = 0;
         if (g.Get(npc + 0x108, p) && IsHeapPtr(p) && g.Read(p + 0x16c, q, sizeof q) &&
@@ -607,11 +566,11 @@ std::string Reader::FindTalkPartner(const Guest& g, uint64_t player, std::string
         return g.Read(npc + 0x160, q, sizeof q);
     };
     const uint64_t want_vt = PinData(g, PinActorListComp, 0, 1);
-    std::vector<std::pair<float, std::string>> seen; // probe only
+    std::vector<std::pair<float, std::string>> seen;
     std::string best, talk;
     float best_d = TalkReach;
-    std::vector<TalkCand> cands;      // NPCs in a talk state of their own
-    std::vector<std::string> labs;    // their labels (cands[i].label points into this after the walk)
+    std::vector<TalkCand> cands;
+    std::vector<std::string> labs;
     for (int k = 0; k <= count && IsHeapPtr(node); ++k) {
         const uint64_t obj = node - nodeoff, comp = obj - 0x290;
         uint64_t vt = 0, back = 0, npc = 0, avt = 0, name_fn = 0, holder = 0, next = 0;
@@ -631,14 +590,10 @@ std::string Reader::FindTalkPartner(const Guest& g, uint64_t player, std::string
                                   return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
                                          (c >= '0' && c <= '9');
                               });
-            // an NPC in a talk state of its own is the partner at any distance (the nearest such
-            // if several): Mabel at her plaza stall and the villager Mira (rbt19) both go to
-            // cReaction for the whole talk (LIVE r11/r13, Dec 1), and a walking villager's old +0x160
-            // read was its walk goal, not its position (Mira read 203 while face to face). cConversationTalk, cGreetTalk and the like are the AI's talk states.
+            // WHY: NPCs stay in cReaction for the whole talk (Mabel at her stall, villagers), and cConversationTalk, cGreetTalk and the like are the AI's talk states
             const bool talky = sm.name == "cReaction" || sm.name.find("Talk") != std::string::npos ||
                                sm.name.find("Conversation") != std::string::npos;
             if (word && talky && d < 60.f && cands.size() < 16) {
-                // the group's partner is picked after the walk (PickTalkPartner): the one whose line is up
                 labs.emplace_back(lab, n);
                 cands.push_back({{}, d, true, sm.name == "cReaction"});
             }
@@ -655,7 +610,6 @@ std::string Reader::FindTalkPartner(const Guest& g, uint64_t player, std::string
         }
         else if (probe && vt == want_vt && back == obj && IsHeapPtr(npc) &&
                  live_pos(npc, q)) {
-            // the probe: an actor-list NPC entry that failed a check above (class, state, label)
             const float dx = q[0] - pp[0], dz = q[2] - pp[2];
             const float d = std::sqrt(dx * dx + dz * dz);
             if (d < 120.f) {
@@ -698,11 +652,7 @@ std::string Reader::FindTalkPartner(const Guest& g, uint64_t player, std::string
 }
 
 void Reader::ReadVillagers(const Guest& g, LiveSnapshot& out) const {
-    // Same actor-list walk as FindTalkPartner. A villager's live position is 3 floats at
-    // *(npc + 0x108) + 0x16c (LIVE npcpos, Dec 1: follows a walking villager, holds while it waits,
-    // three villagers). +0x160 is the walk's goal, so there is no fallback: a missing or implausible
-    // pointer hides the villager. Read fresh every sample, never cached (the object is rebuilt with
-    // the scene).
+    // WHY: the villager object is rebuilt with the scene, so positions are read fresh every sample
     out.villagers.clear();
     uint64_t mgr = 0, node = 0;
     int32_t count = 0, nodeoff = 0;
@@ -738,14 +688,13 @@ void Reader::ReadVillagers(const Guest& g, LiveSnapshot& out) const {
             }
         }
         if (!g.Get(node, next)) {
-            out.villagers_ok = false; // the walk stopped early: the list is partial
+            out.villagers_ok = false;
             break;
         }
         node = next;
     }
     if (out.villagers.size() >= 24)
         out.villagers_ok = false;
-    // one log line when the visible set changes and every 5 s (not per sample), so a device round can see it
     uint64_t sig = out.villagers.size() + 1;
     for (const auto& v : out.villagers)
         sig = sig * 1099511628211ull + std::hash<std::string_view>{}(v.label);
@@ -765,7 +714,7 @@ void Reader::ReadVillagers(const Guest& g, LiveSnapshot& out) const {
 
 #if EDEN_ACNH_DIAGNOSTICS
 namespace {
-// The class name a vtable's slot 2 returns when that slot is "adrp x0; add x0, x0; ret".
+// WHY: a vtable's slot 2 returns the class name when it is "adrp x0; add x0, x0; ret"
 std::string ClassName(const Guest& g, uint64_t vt) {
     uint64_t fn = 0;
     uint32_t w[3] = {};
@@ -790,7 +739,6 @@ std::string Printable(const char* p, size_t n) {
     return s;
 }
 
-// Every aligned qword in [lo, hi) equal to one of `want`, as (address, index into want).
 void ScanRange(const Guest& g, uint64_t lo, uint64_t hi, const std::vector<uint64_t>& want,
                std::vector<std::pair<uint64_t, size_t>>& hits, size_t cap) {
     constexpr size_t Chunk = 1 << 20, Sub = 1 << 14;
@@ -814,15 +762,9 @@ void ScanRange(const Guest& g, uint64_t lo, uint64_t hi, const std::vector<uint6
         }
     }
 }
-} // namespace
+}
 
 void Reader::TalkScan(const Guest& g, uint64_t player, const char* why) const {
-    // Diagnostics only (LIVE r10): who the player talks to when the actor list has no NpcActor
-    // near them (Mabel at her plaza stall, villagers outdoors). Logs "ACNH talkscan:" lines:
-    // (1) every actor-list entry's component and owner class, those within 200 in full;
-    // (2) every heap object whose vtable is NpcActor's or an Npc* class seen in (1): label +0x3f4,
-    //     distance, state; (3) for the nearest three of them, every heap / main qword pointing at
-    //     the object, with the nearest main vtable below that qword (the container's class).
     if (!g.host.log)
         return;
     const auto log = [&](const std::string& s) {
@@ -860,7 +802,6 @@ void Reader::TalkScan(const Guest& g, uint64_t player, const char* why) const {
                   placed[0], placed[1], state(player).c_str());
     log(line);
 
-    // (1) the actor list, every entry
     uint64_t mgr = 0, node = 0;
     int32_t count = 0, nodeoff = 0;
     std::map<std::string, int> classes;
@@ -908,7 +849,6 @@ void Reader::TalkScan(const Guest& g, uint64_t player, const char* why) const {
         log(hist.substr(i, 900));
     log("near: " + (near.empty() ? std::string{"-"} : near));
 
-    // (2) every object with an Npc vtable
     std::string vts = "npc vtables:";
     for (const uint64_t v : npc_vts) {
         std::snprintf(line, sizeof line, " %s@+0x%llx", ClassName(g, v).c_str(),
@@ -942,7 +882,6 @@ void Reader::TalkScan(const Guest& g, uint64_t player, const char* why) const {
     if (!list.empty())
         log(list);
 
-    // (3) who points at the nearest three
     std::vector<uint64_t> targets;
     for (size_t i = 0; i < objs.size() && targets.size() < 3; ++i)
         if (std::get<0>(objs[i]) < 80.f)
@@ -953,7 +892,7 @@ void Reader::TalkScan(const Guest& g, uint64_t player, const char* why) const {
         ScanRange(g, hlo, hhi, targets, refs, 192);
         std::string r;
         for (const auto& [at, k] : refs) {
-            // the nearest qword below that is a main vtable (its slot 0 points into main)
+            // WHY: a main vtable's slot 0 points into main
             std::string owner = "?";
             for (uint64_t p = at & ~uint64_t{7}, n = 0; n < 0x800 / 8; ++n, p -= 8) {
                 uint64_t v = 0, f = 0;
@@ -983,7 +922,7 @@ void Reader::TalkScan(const Guest& g, uint64_t player, const char* why) const {
 #endif
 
 void Reader::ReadScene(const Guest& g, LiveSnapshot& out) {
-    // NookPhone: device manager [g], sequence machine at +0x440 (pin reads +0x448 = its +8).
+    // WHY: NookPhone: device manager [g], sequence machine at +0x440 (the pin reads +0x448 = its +8)
     uint64_t dev = 0;
     out.phone_ok = !(dead_domains & DPhone) && roots.device_mgr && g.Get(roots.device_mgr, dev) &&
                    IsHeapPtr(dev) && StateOf(g, dev + 0x440, out.phone);
@@ -1008,8 +947,6 @@ void Reader::ReadScene(const Guest& g, LiveSnapshot& out) {
         out.talk_probe.clear();
         if (actor)
             (void)FindTalkPartner(g, actor, {}, nullptr, &out.talk_probe);
-        // talk scan (LIVE r10): at the start of every talk, again 6 s into it, and once on the
-        // first free sample (a baseline away from any talk)
         {
             const bool talking = actor && out.player_ok &&
                                  out.player.name.find("Talk") != std::string::npos;
@@ -1038,18 +975,14 @@ void Reader::ReadScene(const Guest& g, LiveSnapshot& out) {
     };
     out.phone_open = out.phone_ok && out.phone.id >= 0 && out.phone.name != "cIdle";
     out.bag_open = out.camera_ok && out.camera.name == "cItemMenu";
-    // Loading / transition: no player actor (scene being rebuilt), or the player's machine in a
-    // hidden / warp / stage (door, stairs) state.
+    // WHY: during a scene rebuild the player actor is missing, and doors and stairs put the player in hidden / warp / stage states
     out.loading = !out.player_ok || out.player.id < 0 || out.player.name.starts_with("cHide") ||
                   out.player.name.starts_with("cStage") ||
                   is(out.player, {"cWaitAfterWarp", "cWaitNoController"});
     out.free = !out.loading && !out.phone_open && out.camera_ok && out.player_ok &&
-               // cIdrRoom = the camera inside shops / facilities (LIVE r9 indoor: Nook's Cranny and
-               // Able Sisters; X switches it to cItemMenu as in rooms)
+               // WHY: cIdrRoom is the camera inside shops and facilities; X switches it to cItemMenu as in rooms
                is(out.camera, {"cNormalField", "cNormalRoom", "cIdrRoom"}) &&
                is(out.player, {"cWait", "cMove", "cTurn"});
-    // who the player talks to: read in a talk state and until control is back; before a talk the nearest
-    // NPC only, 4 times a second, so the pictures of the card are asked for before it rises
     static unsigned tick = 0;
     if (out.loading || out.phone_open || !out.actor_at)
         out.talk_near.clear();
@@ -1060,13 +993,11 @@ void Reader::ReadScene(const Guest& g, LiveSnapshot& out) {
     out.scene_ok = out.phone_ok || out.player_ok;
 }
 
-// ---- NookPhone apps ---------------------------------------------------------------------------
 void Reader::ReadPhone(const Guest& g, LiveSnapshot& out) {
     out.phone_ui = {};
     if (dead_domains & DApps)
         return;
-    // the app table (static initializer 0x2e59b80, AppTable pin) and the order list (AppOrder pin):
-    // read once the initializer has run (18 distinct ids 0..17)
+    // WHY: the app table (static initializer 0x2e59b80) is read once the initializer has run (18 distinct ids 0..17)
     if (app_defs.empty() && roots.app_table && roots.app_order && roots.app_frames) {
         int32_t order[18];
         float frames[18];
@@ -1100,7 +1031,7 @@ void Reader::ReadPhone(const Guest& g, LiveSnapshot& out) {
                 LiveSnapshot::AppDef d;
                 d.id = id;
                 const float frame = frames[id];
-                ok = std::isfinite(frame) && frame >= 0.0f && frame < 256.0f; // no UB float->int
+                ok = std::isfinite(frame) && frame >= 0.0f && frame < 256.0f; // WHY: float-to-int of an out-of-range value is undefined behaviour
                 d.frame = ok ? static_cast<int>(frame) : 0;
                 ok = ok && cstr(roots.app_table + e * 0x38 + 0x10, d.label) &&
                      cstr(roots.app_table + e * 0x38 + 0x20, d.flag) && d.label.size() == 4;
@@ -1114,11 +1045,11 @@ void Reader::ReadPhone(const Guest& g, LiveSnapshot& out) {
             app_defs = std::move(defs);
         app_defs_sent = false;
     }
-    if (!app_defs_sent) { // read once per resolve: copied into the snapshot once, not every sample
+    if (!app_defs_sent) {
         out.app_defs = app_defs;
         app_defs_sent = !app_defs.empty();
     }
-    // the home seq: [[root]+0x90] with the pinned vtable (exists while the home grid is built)
+    // WHY: home seq = [[root]+0x90] with the pinned vtable, present while the home grid is built
     uint64_t root = 0, seq = 0, vt = 0, arr = 0;
     if (!roots.phone_root || !g.Get(roots.phone_root, root) || !IsHeapPtr(root) ||
         !g.Get(root + 0x90, seq) || !IsHeapPtr(seq) || !g.Get(seq, vt) || vt != roots.phone_seq_vt)
@@ -1143,7 +1074,6 @@ void Reader::ReadPhone(const Guest& g, LiveSnapshot& out) {
     p.ok = true;
 }
 
-// ---- island bytes ---------------------------------------------------------------------------
 void Reader::ReadIsland(const Guest& g, uint64_t main_dat, LiveSnapshot& out) {
     const uint64_t now = NowMs();
     if (island_source != main_dat) {
@@ -1153,7 +1083,6 @@ void Reader::ReadIsland(const Guest& g, uint64_t main_dat, LiveSnapshot& out) {
     out.island_rev = island_rev;
     if (island_rev && now - island_last_ms < 1000)
         return;
-    // into kept buffers (no 150 KB of allocations a second), compared against the kept revision
     island_buf[0].resize(M::LandMakingSize);
     island_buf[1].resize(M::FieldBlockSize);
     island_buf[2].resize(M::StructureSize);
@@ -1165,7 +1094,7 @@ void Reader::ReadIsland(const Guest& g, uint64_t main_dat, LiveSnapshot& out) {
     if (island_rev && island_buf[0] == out.land_making && island_buf[1] == out.field_blocks &&
         island_buf[2] == island_structures)
         return;
-    // torn check: the structure list again (the cheap part a relocation touches)
+    // WHY: a relocation touches the structure list, so reading it again catches a torn read
     std::vector<uint8_t>& st2 = island_buf[3];
     st2.resize(M::StructureSize);
     if (!g.Read(main_dat + M::Structures, st2.data(), st2.size()) || st2 != island_buf[2])
@@ -1176,14 +1105,11 @@ void Reader::ReadIsland(const Guest& g, uint64_t main_dat, LiveSnapshot& out) {
     island_structures.swap(island_buf[2]);
 }
 
-// ---- sample ---------------------------------------------------------------------------------
 void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     ++out.serial;
     out.diag.clear();
     out.donated_ok = out.pockets_ok = out.tool_ok = false;
     out.wish = -1;
-    // nostale: nothing a page draws survives a failed read. Every value below is read again this sample
-    // or stays absent; no copy of an earlier sample is kept (the early returns below leave them empty).
     out.pocket_slots = 0;
     out.pockets.fill(Item{});
     out.wallet = out.miles = out.bank = -1;
@@ -1199,10 +1125,9 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
             out.order_ok = false;
             out.scene_id = -1;
             out.stage_name.clear();
-            // no stale write targets for the Bag page (acnh_bag_live.cpp ReadView)
             out.personal_at = out.actor_at = 0;
             out.player_no = -1;
-            out.chest.clear(); // nostale: nothing kept from before the lost pins
+            out.chest.clear();
             out.chest_hash = 0;
             chest_source = 0;
             return;
@@ -1220,7 +1145,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
 
     out.order_ok = !(dead_domains & DOrder);
     if (!case_table && !(dead_domains & DText) && roots.case_table) {
-        // the game's {lower, upper} pairs, sorted by lower (binary-searched by the text writer)
+        // WHY: the game's case table: {lower, upper} pairs sorted by lower
         std::vector<uint16_t> pairs(188 * 2);
         bool ok = g.Read(roots.case_table, pairs.data(), pairs.size() * 2) && pairs[0] == 'a' &&
                   pairs[1] == 'A';
@@ -1236,8 +1161,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     out.scene_id = -1;
     out.stage_name.clear();
     if (!(dead_domains & DPos)) {
-        // StageName pin: a SafeString object in main; +8 is its text, +0x10 its capacity.
-        // Read this independently of position, which is deliberately absent at the title.
+        // WHY: StageName: a SafeString object in main, +8 its text, +0x10 its capacity; position is absent at the title
         uint64_t object = 0, text = 0;
         uint16_t scene = 0, again = 0;
         char name[32]{};
@@ -1252,7 +1176,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     const int named_scene = out.scene_id;
     out.pos_ok = !(dead_domains & DPos) && ReadPosition(g, out.player_no, out);
     if (out.scene_id != named_scene)
-        out.stage_name.clear(); // fail closed if the stage changed during this sample
+        out.stage_name.clear();
 
     if (need.scene)
         ReadScene(g, out);
@@ -1270,11 +1194,10 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
         Probe(g, out);
 #endif
 
-    // ---- main.dat ----
     uint64_t main_dat = 0;
     out.save_ok = !(dead_domains & DSave) && SaveData(g, main_dat, out.diag);
     if (out.save_ok) {
-        // a cheap sanity read: the header's version words (GSaveMain.Version) start the blob
+        // WHY: the main.dat header's version words (GSaveMain.Version) start the blob
         uint32_t ver[2] = {};
         if (!g.Read(main_dat, ver, sizeof ver) || ver[0] != 0xA0002u || ver[1] != 0xA0028u) {
             out.save_ok = false;
@@ -1298,7 +1221,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
                 r = {};
                 if (g.Read(main_dat + M::Villager + i * M::VillagerStride, id, 3)) {
                     r.species = id[0], r.variant = id[1], r.personality = id[2];
-                    r.present = true; // emptiness is decided by the catalog join (publish)
+                    r.present = true;
                     uint8_t bd[4];
                     if (g.Read(main_dat + M::Villager + i * M::VillagerStride +
                                    M::VillagerBirthDate,
@@ -1338,7 +1261,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
                     to[i].sys = r[2];
                     to[i].add = r[3];
                     std::memcpy(&to[i].free, r + 4, 4);
-                    if (!to[i].id) // Redd's unused tail holds zeros
+                    if (!to[i].id) // WHY: Redd's unused tail holds zeros
                         to[i].id = 0xFFFE;
                 }
                 return true;
@@ -1364,14 +1287,13 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
         }
     }
 
-    // ---- personal.dat of the local player ----
     uint64_t per = 0;
     out.personal_ok = out.save_ok && PersonalData(g, out.player_no, per, out.personal_slot);
     out.personal_at = out.personal_ok ? per : 0;
     if (!out.personal_ok) {
         if (out.save_ok)
             AddDiag(out.diag, "personal");
-        out.chest.clear(); // nostale: no storage from another sample or another player
+        out.chest.clear();
         out.chest_hash = 0;
         chest_source = 0;
         return;
@@ -1382,17 +1304,14 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
             out.player_name = Utf16(id + 0x20, 10);
     }
     {
-        // the held tool: ToolPack.Tool.ItemName, 8 bytes, read twice (torn) like the pockets
         uint8_t a[8], b2[8];
         out.tool_ok = g.Read(per + P::ToolItem, a, 8) && g.Read(per + P::ToolItem, b2, 8) && std::memcmp(a, b2, 8) == 0;
         out.tool_id = out.tool_ok ? static_cast<uint16_t>(a[0] | a[1] << 8) : uint16_t{0xFFFE};
     }
     if (need.pockets || need.money || need.recipes) {
-        // ItemBag (+count), ItemPocket (+count), wallet, expand: one read, torn-checked
         constexpr uint32_t span = P::ExpandBaggage + 1 - P::ItemBag;
         uint8_t a[span], b2[span];
-        // nostale: a torn read (the player moving items) is read again until two reads agree, so the
-        // pockets are never dropped for a tick nor published half-written
+        // WHY: the player moving items tears the read, so the pockets are read again until two reads agree
         bool same = g.Read(per + P::ItemBag, a, span);
         for (int tries = 0; same && tries < 8; ++tries) {
             if (!g.Read(per + P::ItemBag, b2, span)) {
@@ -1439,7 +1358,6 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
         }
         if (g.Read(per + P::Savings, s, sizeof s))
             out.bank = DecodeEncryptedInt(s, v) ? v : -1;
-        // the house: its stage, the loan owed and paid (main.dat house list, by player), the storage it gives (personal)
         out.house_level = -1, out.house_loan = out.house_paid = -1, out.chest_cap = -1;
         uint8_t h[0x20];
         if (main_dat && out.player_no >= 0 && out.player_no < 8 &&
@@ -1456,8 +1374,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
             out.chest_cap = static_cast<int>(cap);
     }
     if (need.critters) {
-        // Fish[100] u16 + NewFlag[13] + Count u8 | Insect[100] + [13] + Count | Dive[60] + [8] +
-        // Count
+        // WHY: Fish[100] u16 + NewFlag[13] + Count u8, Insect[100] + [13] + Count, Dive[60] + [8] + Count
         uint8_t c[0x67DCD - P::Fish];
         if (g.Read(per + P::Fish, c, sizeof c)) {
             auto list = [&](uint32_t off, int n, uint32_t count_off, std::vector<uint16_t>& v) {
@@ -1500,7 +1417,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
                     std::memcpy(&it.free, &c[i * 8 + 4], 4);
                 }
                 out.chest_hash = dsmod_sdk::Fnv1a64(c.data(), c.size());
-            } else { // nostale: a failed read shows no storage, never the last one
+            } else {
                 out.chest.clear();
                 out.chest_hash = 0;
             }
@@ -1522,7 +1439,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
         uint8_t ls[0xE0D4 - P::LifeSupport];
         if (g.Read(per + P::LifeSupport, ls, sizeof ls)) {
             std::memcpy(out.nmp_flags.data(), ls, 0x400);
-            const uint8_t* entry = ls + (P::EntryDaily - P::LifeSupport); // EntryDaily u8[512]
+            const uint8_t* entry = ls + (P::EntryDaily - P::LifeSupport); // WHY: EntryDaily u8[512]
             std::memcpy(out.nmp_reward.data(), ls + (P::RewardDaily - P::LifeSupport), 512);
             std::memcpy(out.nmp_bonus.data(), ls + (P::BonusDaily - P::LifeSupport), 512);
             out.nmp_order.clear();
@@ -1532,7 +1449,6 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
                 if (id < 512 && entry[id])
                     out.nmp_order.push_back(id);
             }
-            // entries the order table does not list (should not happen) keep index order
             for (uint16_t id = 0; id < 512; ++id)
                 if (entry[id] && std::find(out.nmp_order.begin(), out.nmp_order.end(), id) ==
                                      out.nmp_order.end())
@@ -1566,9 +1482,8 @@ bool Reader::PassportJpeg(const Guest& g, std::vector<uint8_t>& jpeg) {
     return true;
 }
 
-} // namespace acnh::live
+}
 
-// ---- module seam (acnh_types.h) ---------------------------------------------------------------
 namespace acnh {
 
 class Live {
@@ -1580,22 +1495,21 @@ public:
     live::Reader reader;
     live::LiveSnapshot snap;
     Publisher publisher;
-    bag::Writer bag; ///< Bag page direct writes + the empty-hands pocket-menu drive (acnh_bag.h)
+    bag::Writer bag;
     std::mutex jpeg_mutex;
     std::vector<uint8_t> jpeg;
     uint64_t jpeg_rev = 0, jpeg_hash = 0, jpeg_last_ms = 0;
     std::atomic<int> lang{-1};
 #if EDEN_ACNH_LAB
-    /// the lab (acnh_lab.h): the device switch directory, empty = off (one stat at start); the scenario in use
     std::string lab_dir = lab::SwitchDir();
-    bool lab_host = false; ///< LiveLabSet: the host harness feeds one scenario
+    bool lab_host = false;
     int lab_step = -1;
     lab::Scenario lab_scn;
-    decltype(lab::Scenario::actions) lab_retry; ///< actions refused before the step's first publish (cal_open needs the day)
-    decltype(lab::Scenario::actions) lab_note; ///< note_write/note_list held until the kept notebook is in (lab14b)
-    int lab_note_wait = 0;                     ///< samples held so far; run anyway after LabNoteCap
-    std::vector<int64_t> lab_press; ///< pr_f flag writes still to run, one per publish (the last reset, the step's press)
-    bool lab_active = false; ///< the last sample published a scenario: LiveTick pins its "force" again
+    decltype(lab::Scenario::actions) lab_retry;
+    decltype(lab::Scenario::actions) lab_note;
+    int lab_note_wait = 0;
+    std::vector<int64_t> lab_press;
+    bool lab_active = false;
 #endif
 };
 
@@ -1613,9 +1527,7 @@ void LiveDestroy(Live* live) {
 
 #if EDEN_ACNH_LAB
 namespace {
-constexpr int LabNoteCap = 200; ///< samples (20 s) a held note action waits for the kept notebook
-/// The step's actions. note_write and note_list wait for the kept notebook (a fresh Publisher per step loads it
-/// again, about one kept slot a tick): before it is in, the Write button opens no note and raises no keyboard.
+constexpr int LabNoteCap = 200;
 void LabActions(Live& live) {
     live.lab_note.clear();
     live.lab_note_wait = 0;
@@ -1625,16 +1537,13 @@ void LabActions(Live& live) {
         else if (!live.publisher.Action(name.c_str(), arg))
             live.lab_retry.emplace_back(name, arg);
 }
-/// The lab's sample (acnh_lab.h): the scenario instead of the game. On the device a new debug.acnh.lab step loads
-/// <switch dir>/<step>.json and runs its actions once.
-/// False = no lab step yet (the device then reads the game as usual).
 bool LabSample(Live& live, const EdenDsmodHostApi& host) {
     const int step = live.lab_host ? live.lab_step : lab::StepProp();
-    if (step < 0) { // no step, or the prop was cleared: the game again (the last scenario is not kept on screen)
+    if (step < 0) {
         if (live.lab_step >= 0) {
             live.lab_step = -1;
             live.publisher.LabExtra(nullptr);
-            live.lab_press = std::move(live.lab_scn.reset); // the last step's kept flags back before the game shows
+            live.lab_press = std::move(live.lab_scn.reset);
             live.lab_scn.reset.clear();
         }
         return false;
@@ -1651,12 +1560,9 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
         lab::Scenario next;
         const bool ok = !text.empty() && lab::Parse(text, next, why);
         if (ok) {
-            // the last step's kept flags first, then this step's own flag writes
             live.lab_press = std::move(live.lab_scn.reset);
             live.lab_press.insert(live.lab_press.end(), next.press.begin(), next.press.end());
             live.lab_scn = std::move(next);
-            // a fresh Publisher per step, as the host harness has one per scenario: no page, card, selection, new-day
-            // card or flower-watch layer (lab_field_rev) is left from the last step. A throw here ends the process.
             const Publisher::LabGates gates = live.publisher.LabGatesNow();
             std::destroy_at(&live.publisher);
             [&]() noexcept { ::new (static_cast<void*>(&live.publisher)) Publisher{live.services}; }();
@@ -1669,13 +1575,13 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
                                      (ok ? " ok" : " bad " + (text.empty() ? std::string{"no file"} : why));
             host.log(host.userdata, 1, line.c_str());
         }
-    } else if (!live.lab_retry.empty()) { // once, after the step's first publish
+    } else if (!live.lab_retry.empty()) {
         for (const auto& [name, arg] : live.lab_retry)
             live.publisher.Action(name.c_str(), arg);
         live.lab_retry.clear();
     }
     if (!live.lab_note.empty() && (live.publisher.LabNoteReady() || ++live.lab_note_wait >= LabNoteCap)) {
-        for (const auto& [name, arg] : live.lab_note) // the notebook is in: the Write button raises the keyboard
+        for (const auto& [name, arg] : live.lab_note)
             live.publisher.Action(name.c_str(), arg);
         live.lab_note.clear();
     }
@@ -1685,9 +1591,7 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
     live.publisher.LabExtra(&live.lab_scn.xs);
     return true;
 }
-/// Publishes the scenario's "force" binds. Run after the sample's publish and again from the tick: the runtime sets
-/// module_ready/module_error at the start of each module call, so a forced module_error from the sample alone was
-/// overwritten by the tick before the page binds ran (the error row never reached its page).
+// WHY: the runtime sets module_ready/module_error at the start of each module call, so the forced binds run after the sample and again from the tick
 void LabForce(Live& live, const EdenDsmodHostApi& host) {
     for (const auto& [bind, v] : live.lab_scn.force) {
         char* end = nullptr;
@@ -1700,7 +1604,7 @@ void LabForce(Live& live, const EdenDsmodHostApi& host) {
         }
     }
 }
-} // namespace
+}
 
 void LiveLabSet(Live* live, const lab::Scenario& scenario) {
     if (!live)
@@ -1711,12 +1615,12 @@ void LiveLabSet(Live* live, const lab::Scenario& scenario) {
     live->lab_retry.clear();
     LabActions(*live);
 }
-#endif // EDEN_ACNH_LAB
+#endif
 
 void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
     if (!live)
         return;
-    const EdenDsmodHostApi host = theme::Wrap(raw_host); // picture keys get the dark theme
+    const EdenDsmodHostApi host = theme::Wrap(raw_host);
 #if EDEN_ACNH_DIAGNOSTICS
     const auto t0 = std::chrono::steady_clock::now();
 #endif
@@ -1725,12 +1629,11 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
 #if EDEN_ACNH_LAB
     const bool lab_on = (live->lab_host || !live->lab_dir.empty()) && LabSample(*live, host);
 #else
-    constexpr bool lab_on = false; // release: no lab, the game is read as before
+    constexpr bool lab_on = false;
 #endif
     if (!lab_on)
         live->reader.Sample(g, need, live->snap);
 #if EDEN_ACNH_LAB
-    // one lab flag write per publish (the publish carries one pr.go); a nav-gated one waits for ui.nav
     if (!live->lab_press.empty() && live->publisher.Action("pr_f", live->lab_press.front()))
         live->lab_press.erase(live->lab_press.begin());
 #endif
@@ -1739,8 +1642,6 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
         const Lang l = LangFromFolder(live->snap.lang_folder, Lang::Count);
         live->lang.store(l == Lang::Count ? -1 : static_cast<int>(l));
     }
-    // passport photo: refresh the copy at most every 5 s while the Today page wants it
-    // (not in the lab: the scenario's personal_ok must not make it read the real game)
     if (need.profile && live->snap.personal_ok && !lab_on) {
         const uint64_t now = live::NowMs();
         if (now - live->jpeg_last_ms > 5000) {
@@ -1767,11 +1668,9 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
     live->publisher.Publish(host, live->snap, us);
 #if EDEN_ACNH_LAB
     live->lab_active = lab_on;
-    if (lab_on) // the scenario's "force": runtime-owned outputs pinned after the publish (acnh_lab.h)
+    if (lab_on)
         LabForce(*live, host);
 #endif
-    // after the publisher: while the bag drive runs it owns the shared pdrv.* button gates. Not in the lab: the
-    // scenario's flags with the real game memory could open the bag's write gate on the real pockets.
     if (!lab_on)
         live->bag.Sample(host, g, live->snap, live->reader.roots.phone_root,
                          live->publisher.Page() == 2, live->publisher.PhoneDriveBusy(),
@@ -1798,8 +1697,7 @@ bool LiveAction(Live* live, const char* action, int64_t argument) {
         return false;
     const std::string_view name{action};
     if (name == "phone_open" && live->bag.DriveBusy())
-        return false; // one native-menu drive at a time
-    // motion12a: every tap stamps its press dip; a page change runs after the dip (acnh_press.h)
+        return false;
     if (bool queued_ok = false; live->publisher.PressQueue(name, argument, queued_ok))
         return queued_ok;
     bool handled = false;
@@ -1825,4 +1723,4 @@ int LiveLanguage(Live* live) {
     return live ? live->lang.load() : -1;
 }
 
-} // namespace acnh
+}

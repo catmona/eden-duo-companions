@@ -1,10 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Map page's board: a wooden board on an upright pin, the residents on one side and the shops on the other.
-// The publisher says what is written on each side and at which angle it stands; acnh_ui_board.cpp draws a whole
-// board (wood, texts, faces, thickness, knob, shadow) per angle, because the runtime cannot squeeze a picture in
-// width alone.
+// WHY: the runtime cannot squeeze a picture in width alone, so a whole board is drawn per angle
 #pragma once
 
 #include <array>
@@ -35,8 +32,6 @@ struct Side {
 /// Number of this content; another content gets another number and a number never comes back.
 int Put(const Side& s);
 
-// ---- the turn ------------------------------------------------------------------------------------
-/// Angles the board is drawn at, in degrees: 0 = residents, 180 = shops, a little past both for the swing.
 inline constexpr std::array<double, 21> Angles{-7, -3.5, 0,   8,   17,  28,  40,  52,    65,  78, 90,
                                                102, 115, 128, 140, 152, 163, 172, 180, 183.5, 187};
 inline constexpr int RestA = 2, Edge = 10, RestB = 18, Steps = 21;
@@ -64,7 +59,6 @@ bool Drawn(int k, int content, uint64_t now);
 /// The residents' side as the map last wrote it (publisher only): its content and how many it lists.
 inline int res_content = 0, res_count = 0;
 
-// ---- layout of the residents' side (board px, also the manifest's tap areas) ------------------------
 struct Cell {
     int x, y, w, h;
 };
@@ -77,8 +71,6 @@ constexpr int Class(int n) {
 inline constexpr std::array<int, 4> CellW{BoardW - 16, BoardW - 16, BoardW - 16, (BoardW - 20) / 2}; ///< per class
 Cell CellOf(int n, int i);
 
-// ---- drawing ---------------------------------------------------------------------------------------
-/// The game's own pictures the board is made of, out of the player's romfs; an empty one is drawn instead.
 struct Game {
     Image wood; ///< WorkBenchBG: the planks of the DIY workbench, BoardH high
     Image home; ///< IconCatHome, white
@@ -98,4 +90,4 @@ Image Face(const Env& env, const Side& s);
 Image Draw(const Image& face, int k, int mode, const Game& g);
 Image Ring(int w, int h);
 
-} // namespace acnh::board
+}

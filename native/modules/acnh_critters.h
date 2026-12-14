@@ -23,4 +23,4 @@ struct CritterInfo {
 /// kind: 0 insects, 1 fish, 2 sea creatures.
 CritterInfo FindCritterInfo(Catalog& cat, int kind, uint16_t item);
 
-} // namespace acnh
+}

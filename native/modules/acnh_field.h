@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// What lies on the island, counted from the field item layers of main.dat, and the two dailies that
-// follow from it: flowers watered today and the message bottle. No game memory in here.
 #pragma once
 
 #include <cstddef>
@@ -46,4 +44,4 @@ constexpr bool Watered(bool read_ok, const Count& c, bool rained) {
     return read_ok && c.flowers > 0 && (rained || c.watered >= c.flowers);
 }
 
-} // namespace acnh::field
+}

@@ -42,9 +42,9 @@ struct R {
     }
 };
 
-constexpr size_t MaxDepth = 64; ///< pane nesting (3.0.3: at most 15 levels over all 959 layouts)
+constexpr size_t MaxDepth = 64; // WHY: the 3.0.3 layouts nest panes at most 15 deep
 
-} // namespace
+}
 
 bool Bflyt::Parse(const std::vector<uint8_t>& b) {
     if (b.size() < 0x14 || std::memcmp(b.data(), "FLYT", 4) != 0)
@@ -79,10 +79,7 @@ bool Bflyt::Parse(const std::vector<uint8_t>& b) {
                     const uint16_t ti = r.U16(mo + 0x2C + 4 * t);
                     m.tex.push_back(ti < textures.size() ? textures[ti] : std::string{});
                 }
-                // the blend mode follows the flag-sized blocks: texmaps 4 B, tex SRT 20 B, tex
-                // coord gens 16 B (NX), TEV stages 4 B, alpha compare 8 B (bit 9). LPlayerIcon's
-                // P_Cheek_00 is reverse subtract, src alpha, one (romfs 3.0.3): the blush takes its
-                // colour out of the skin, it does not paint its own
+                // WHY: BFLYT material: flag-sized blocks texmaps 4 B, tex SRT 20 B, tex coord gens 16 B (NX), TEV stages 4 B, alpha compare 8 B (bit 9), then the blend mode; LPlayerIcon's P_Cheek_00 is reverse subtract, src alpha, one
                 if (flags & 0x400) {
                     const size_t bo = mo + 0x2C + 4 * (flags & 3) + 20 * ((flags >> 2) & 3) +
                                       16 * ((flags >> 4) & 3) + 4 * ((flags >> 6) & 7) +
@@ -126,7 +123,7 @@ bool Bflyt::Parse(const std::vector<uint8_t>& b) {
             last = idx;
         } else if (tag == "pas1") {
             if (stack.size() > MaxDepth)
-                return false; // Compose recurses per level: no unbounded nesting
+                return false;
             stack.push_back(last);
         } else if (tag == "pae1") {
             if (stack.size() > 1)
@@ -161,8 +158,7 @@ bool Bflan::Parse(const std::vector<uint8_t>& b) {
         if (size == 0 || o + size > b.size())
             break;
         if (std::memcmp(b.data() + o, "pai1", 4) == 0) {
-            // every table must lie inside the section: the counts alone (u16 x u8 x u8 x u16)
-            // would let a malformed file loop ~2^48 times
+            // WHY: the counts alone (u16 x u8 x u8 x u16) would let a malformed file loop ~2^48 times
             const size_t end = o + size;
             const auto inside = [&](size_t at, size_t n) { return at <= end && n <= end - at; };
             const uint16_t ntex = r.U16(o + 12), nent = r.U16(o + 14);
@@ -195,7 +191,7 @@ bool Bflan::Parse(const std::vector<uint8_t>& b) {
                         const size_t stride = tag.curve == 1 ? 8 : 12;
                         uint16_t nk = r.U16(te + 4);
                         if (!inside(te + ko, stride * nk))
-                            nk = 0; // keys outside the section: none
+                            nk = 0;
                         for (uint16_t q = 0; q < nk; ++q) {
                             if (tag.curve == 1)
                                 tag.keys.push_back(
@@ -230,7 +226,7 @@ std::optional<float> Bflan::At(std::string_view entry, std::string_view magic, i
             for (const auto& k : t.keys)
                 if (k.frame <= frame)
                     v = k.value;
-            out = v; // a later entry of the same name wins (dict semantics of the research tool)
+            out = v; // WHY: a later entry of the same name wins, as the research tool's dict
         }
     }
     return out;
@@ -274,8 +270,7 @@ std::shared_ptr<const Image> Layout::Texture(std::string_view name) const {
     }
     if (!bntx)
         return nullptr;
-    // decoded outside the texture-cache lock (milliseconds per texture: the timing thread's map
-    // layouts must not wait for the asset worker's decodes); the first one stored wins
+    // WHY: decoded outside the texture-cache lock: milliseconds per texture, and the timing thread's map layouts must not wait for the asset worker
     auto img = std::make_shared<Image>();
     if (!BntxDecode(*bntx, name, *img))
         return nullptr;
@@ -312,7 +307,7 @@ std::string Layout::AnimTexture(std::string_view anim, float frame,
     if (!a)
         return {};
     const auto v = a->At(material, "FLTP", 0, 0, frame);
-    if (!v || !(*v >= 0.0f && *v < static_cast<float>(a->textures.size()))) // also NaN: no UB cast
+    if (!v || !(*v >= 0.0f && *v < static_cast<float>(a->textures.size()))) // WHY: a NaN cast is undefined behaviour
         return {};
     const size_t i = static_cast<size_t>(*v);
     return i < a->textures.size() ? a->textures[i] : std::string{};
@@ -323,7 +318,7 @@ Image Layout::Compose(std::string_view root_name, const ComposeOptions& opt) con
     const int root = tree.Find(root_name);
     if (root < 0)
         return canvas;
-    using M = std::array<double, 6>; // [a b c; d e f]
+    using M = std::array<double, 6>;
     const auto mul = [](const M& p, const M& q) {
         return M{p[0] * q[0] + p[1] * q[3],        p[0] * q[1] + p[1] * q[4],
                  p[0] * q[2] + p[1] * q[5] + p[2], p[3] * q[0] + p[4] * q[3],
@@ -363,7 +358,7 @@ Image Layout::Compose(std::string_view root_name, const ComposeOptions& opt) con
                 if (plain) {
                     t = draw::Tint(*tex, mat.black, mat.white);
                 } else {
-                    // mean of the 4 vertex colours, float32 like numpy
+                    // WHY: the mean of the 4 vertex colours in float32, like numpy
                     float m[4] = {0, 0, 0, 0};
                     for (const auto& c : p.vtx) {
                         m[0] += c.r;
@@ -405,4 +400,4 @@ std::shared_ptr<Layout> LoadLayout(Romfs& romfs, std::string_view name) {
     return romfs.CachedLayout(name);
 }
 
-} // namespace acnh
+}

@@ -1,18 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// ACNH signal probe (diagnostics build only, Reader::Probe in acnh_live.h). "ACNH probe:" log lines
-// for finding what the game exposes while the player uses a piece of furniture or a menu:
-//  - every change of the stage name and the player / camera / NookPhone state names;
-//  - every change of the UI root's child objects (offset -> class);
-//  - a census of every state machine in the guest heap (found by shape: current id +8, previous
-//    +0x10, name count +0x38, SafeString names +0x40 whose first name is "c<Upper>..."), each name
-//    table once, then the machines' state changes between censuses and, sample by sample, the
-//    changes of every machine found (busy machines are muted);
-//  - the pocket menu's first bytes and cursor area, u32 by u32, against the last census.
-// A census runs 1.5 s after a stage / camera / phone / UI change (at most every 3 s) and whenever
-// `adb shell setprop debug.acnh.probe <tag>` changes (a tag starting with "full" lists every
-// machine, not only the differences). Read-only: nothing here touches the game.
+// WHY: the game's state machines are found by shape: current id +8, previous +0x10, name count +0x38, SafeString names +0x40 whose first name is "c<Upper>..."
 
 #include "acnh_config.h"
 #include "acnh_live.h"
@@ -46,7 +35,7 @@ std::string Hex(uint64_t v) {
     return b;
 }
 
-// The class name a vtable's slot 2 returns when that slot is "adrp x0; add x0, x0; ret".
+// WHY: a vtable's slot 2 returns the class name when it is "adrp x0; add x0, x0; ret"
 std::string ClassOf(const Guest& g, uint64_t vt) {
     uint64_t fn = 0;
     uint32_t w[3] = {};
@@ -67,7 +56,6 @@ std::string ClassOf(const Guest& g, uint64_t vt) {
     return s;
 }
 
-/// "Class" or "vt<offset in main>" of a heap object, "" when its first qword is no main vtable.
 std::string ObjClass(const Guest& g, uint64_t obj) {
     uint64_t vt = 0, f = 0;
     if (!HeapPtr(obj) || !g.Get(obj, vt) || !g.InMain(vt, 0x18) || !g.Get(vt, f) || !g.InMain(f, 4))
@@ -86,23 +74,21 @@ struct Machine {
 
 struct ProbeState {
     uint64_t t0 = 0;
-    std::map<std::string, std::string> last; ///< stage / player / camera / phone
-    std::map<uint64_t, std::string> ui;      ///< UI root offset -> child class
+    std::map<std::string, std::string> last;
+    std::map<uint64_t, std::string> ui;
     bool ui_seen = false;
-    // name tables: by content; names pointer -> table index (cache)
     std::vector<std::vector<std::string>> tables;
     std::map<std::string, int> table_by_key;
     std::map<uint64_t, int> table_by_ptr;
-    uint64_t sstr_vt = 0; ///< SafeString vtable (the player machine's first name)
-    // census
-    std::map<uint64_t, Machine> census; ///< by address, last census
+    uint64_t sstr_vt = 0;
+    std::map<uint64_t, Machine> census;
     std::vector<Machine> watch;
-    std::map<uint64_t, std::deque<uint64_t>> recent; ///< watched machine -> its last change times
+    std::map<uint64_t, std::deque<uint64_t>> recent;
     std::set<uint64_t> muted;
     int census_no = 0;
     uint64_t census_due = 0, census_ms = 0;
     std::string due_why, prop;
-    std::vector<uint8_t> pocket; ///< pocket menu bytes at the last census
+    std::vector<uint8_t> pocket;
 };
 
 void Log(const Guest& g, const std::string& s) {
@@ -117,7 +103,6 @@ void Log(const Guest& g, const std::string& s) {
     }
 }
 
-/// Logs `items` joined by spaces, a line per ~850 characters, each starting with `head`.
 void LogList(const Guest& g, const std::string& head, const std::vector<std::string>& items) {
     std::string line = head;
     for (const auto& it : items) {
@@ -142,7 +127,6 @@ std::string NameAt(const Guest& g, uint64_t names, uint32_t i) {
     return s;
 }
 
-/// The table index of a machine's names (logged the first time its content is seen).
 int TableOf(const Guest& g, ProbeState& st, uint64_t names, uint32_t count) {
     if (const auto it = st.table_by_ptr.find(names); it != st.table_by_ptr.end() &&
                                                      st.tables[it->second].size() == count)
@@ -177,7 +161,6 @@ std::string StateText(const ProbeState& st, const Machine& m, int32_t cur) {
     return st.tables[m.table][cur];
 }
 
-/// The nearest main vtable at or below `at` (within 0x800): "Class+0xdelta" (the machine's owner).
 std::string OwnerOf(const Guest& g, uint64_t at) {
     uint64_t buf[0x100];
     const uint64_t lo = at >= 0x800 ? at - 0x7f8 : at;
@@ -197,7 +180,6 @@ std::string OwnerOf(const Guest& g, uint64_t at) {
     return "?";
 }
 
-/// A state machine at `at` by shape (see the file comment); fills m.
 bool MachineAt(const Guest& g, const ProbeState& st, uint64_t at, Machine& m) {
     uint8_t b[0x48];
     if (!g.Read(at, b, sizeof b))
@@ -234,7 +216,7 @@ std::string Short(const ProbeState& st, const Machine& m) {
            StateText(st, m, m.cur);
 }
 
-} // namespace
+}
 
 void Reader::Probe(const Guest& g, const LiveSnapshot& out) {
     if (!probe)
@@ -246,7 +228,6 @@ void Reader::Probe(const Guest& g, const LiveSnapshot& out) {
     char ts[32];
     std::snprintf(ts, sizeof ts, "t=%.1f", (now - st.t0) / 1000.0);
 
-    // the three known machines: addresses (to skip them in the watch) and the SafeString vtable
     uint64_t sm_player = 0, sm_camera = 0, sm_phone = 0, holder = 0, dev = 0;
     if (out.actor_at && g.Get(out.actor_at + 0x70, holder) && HeapPtr(holder)) {
         sm_player = holder + 0x278;
@@ -263,7 +244,6 @@ void Reader::Probe(const Guest& g, const LiveSnapshot& out) {
     if (roots.device_mgr && g.Get(roots.device_mgr, dev) && HeapPtr(dev))
         sm_phone = dev + 0x440;
 
-    // (1) stage and the three known machines
     const std::string ctx = "| stage=" + out.stage_name + " player=" + out.player.name +
                             " cam=" + out.camera.name + " phone=" + out.phone.name + " " + ts;
     bool trigger = false;
@@ -284,7 +264,6 @@ void Reader::Probe(const Guest& g, const LiveSnapshot& out) {
     const std::string& pn = out.player.name;
     set("player", out.player_ok ? pn : "?",
         !(pn == "cWait" || pn == "cMove" || pn == "cTurn" || pn == "cRun" || pn == "cDash"));
-    // the machines' name tables, once each
     for (const uint64_t sm : {sm_player, sm_camera, sm_phone}) {
         uint32_t count = 0;
         uint64_t names = 0;
@@ -296,7 +275,6 @@ void Reader::Probe(const Guest& g, const LiveSnapshot& out) {
         }
     }
 
-    // (2) the UI root's children
     uint64_t root = 0;
     if (roots.phone_root && g.Get(roots.phone_root, root) && HeapPtr(root)) {
         uint64_t q[0x80] = {};
@@ -329,7 +307,6 @@ void Reader::Probe(const Guest& g, const LiveSnapshot& out) {
         st.ui = std::move(now_ui);
     }
 
-    // (3) the watched machines, sample by sample
     for (auto it = st.watch.begin(); it != st.watch.end();) {
         Machine& m = *it;
         int32_t cur = -2;
@@ -341,7 +318,7 @@ void Reader::Probe(const Guest& g, const LiveSnapshot& out) {
         uint32_t count = 0;
         if (!g.Get(m.at + 0x40, names) || names != m.names || !g.Get(m.at + 0x38, count) ||
             count != m.count || cur < -1 || cur >= int32_t(count)) {
-            it = st.watch.erase(it); // freed or reused
+            it = st.watch.erase(it);
             continue;
         }
         const int32_t was = m.cur;
@@ -363,7 +340,6 @@ void Reader::Probe(const Guest& g, const LiveSnapshot& out) {
                    " " + StateText(st, m, was) + " -> " + StateText(st, m, cur) + " " + ctx);
     }
 
-    // (4) the census: on a prop change, or 1.5 s after a trigger (at most every 3 s)
     std::string tag;
 #ifdef __ANDROID__
     char v[PROP_VALUE_MAX] = {};
@@ -471,7 +447,6 @@ void Reader::Probe(const Guest& g, const LiveSnapshot& out) {
     for (const auto& [at, m] : st.census)
         st.watch.push_back(m);
 
-    // the pocket menu's bytes against the last census (a mode field for storage / wardrobe?)
     uint64_t menu = 0, vt = 0;
     if (root && g.Get(root + 0x88, menu) && HeapPtr(menu) && g.Get(menu, vt) &&
         vt == roots.pocket_vt) {
@@ -495,5 +470,5 @@ void Reader::Probe(const Guest& g, const LiveSnapshot& out) {
     }
 }
 
-} // namespace acnh::live
+}
 #endif

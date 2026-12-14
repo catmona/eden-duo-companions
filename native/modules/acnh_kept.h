@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Takes the kept flags over after a start. The module cannot read flags at runtime 18 and an action's argument is a
-// constant in the manifest, so a flag's value comes bit by bit: `kf.at` names the slot wanted, the manifest answers in
-// the same tick with one kf_bit per set bit and then kf_next (build-v3/keptflags.py holds the other half).
+// WHY: the module cannot read flags at runtime 18 and an action's argument is a constant in the manifest, so a kept flag's value comes bit by bit (build-v3/keptflags.py holds the other half)
 #pragma once
 
 #include <cstdint>
@@ -23,7 +21,7 @@ struct KeptFlags {
     /// The actions kf_*. `take(slot, value)` gives the value to its owner and returns the next slot, 0 = done.
     template <class Take>
     bool Action(std::string_view n, int64_t a, Take&& take) {
-        if (!at || shown != at) // late, or twice in one tick
+        if (!at || shown != at)
             return true;
         if (n == "kf_bit") {
             if (a >= 0 && a < Bits)
@@ -37,4 +35,4 @@ struct KeptFlags {
     }
 };
 
-} // namespace acnh
+}

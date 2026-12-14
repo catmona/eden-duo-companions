@@ -1,18 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
-//
-// ACNH 3.0.3 island map generator (map lane). Re-does the game's NookPhone-map "photograph"
-// (FieldUnitMapDrawer UI-map pass) from the player's own romfs + the island bytes:
-//   * geometry: the real field models (FieldOutsideParts coast acres +
-//   FieldLandMakingUnitModelParam
-//     land-making units, layer 0 terrain + layer 1 roads) from Model/*.Nin_NX_NVN.zs (BFRES),
-//     raster top-down, highest surface wins (the pass's depth test);
-//   * colour: the compiled Park_UBER gsys_assign_user2 fragment programs (decoded directly):
-//     per-material const_color params, height gradient
-//     t = sat((y - 0) / 35);
-//   * composition: LMap P_Map_00 material black #0a0a0a / white #ffffff applied in linear space;
-//     RT alpha 0 (rivers, hidden coast rock) shows the page's sea (transparent pixel).
-// Nothing decoded is cached on disk or shipped.
+// WHY: re-does the game's NookPhone map photograph (FieldUnitMapDrawer UI-map pass): BFRES field models raster top-down, highest surface wins (its depth test); colour from Park_UBER gsys_assign_user2 with height gradient t = sat(y / 35); LMap P_Map_00 black #0a0a0a / white #ffffff in linear space; RT alpha 0 (rivers, hidden coast rock) is transparent
 #pragma once
 
 #include <algorithm>
@@ -27,33 +15,28 @@
 #include <vector>
 
 #include "acnh_map_core.h"
-#include "acnh_map_pin.h" // the zoom box, pin sizes and spots, the night shade
+#include "acnh_map_pin.h"
 
 namespace acnh {
 
-// ---- island input ---------------------------------------------------------------------------
-// GSaveMain (main.dat) offsets of the Smmh 655400_655362 schema = every 3.0.x save.
-// The live lane copies the same byte ranges from RAM.
+// WHY: GSaveMain offsets of the Smmh 655400_655362 schema = every 3.0.x save; the live lane copies the same byte ranges from RAM
 inline constexpr uint32_t kSaveLandMakingMap =
-    0x30AB00; // Land.MainField.LandMakingMap.Map[112][96]
+    0x30AB00; // WHY: Land.MainField.LandMakingMap.Map[112][96]
 inline constexpr std::size_t kLandMakingSize = 112u * 96u * 0xEu;
-inline constexpr uint32_t kSaveStructureList = 0x32F700; // MainFieldStructure.StructureList[47]
+inline constexpr uint32_t kSaveStructureList = 0x32F700; // WHY: MainFieldStructure.StructureList[47]
 inline constexpr std::size_t kStructureSize = 47u * 0x14u;
-inline constexpr uint32_t kSaveFieldBlockData = 0x32FAAC; // OutsideField.FieldBlockData 9x8 u16
+inline constexpr uint32_t kSaveFieldBlockData = 0x32FAAC; // WHY: OutsideField.FieldBlockData 9x8 u16
 inline constexpr std::size_t kFieldBlockSize = 0x90;
-inline constexpr uint32_t kSaveNpcHouseList = 0x481D20; // Land.NpcHouseList.HouseList[10]
-inline constexpr std::size_t kNpcHouseStride = 0x12E8;  // +0 u32 HouseLevel, +0x1C4 s8 NpcList[0]
+inline constexpr uint32_t kSaveNpcHouseList = 0x481D20; // WHY: Land.NpcHouseList.HouseList[10]
+inline constexpr std::size_t kNpcHouseStride = 0x12E8;  // WHY: +0 u32 HouseLevel, +0x1C4 s8 NpcList[0]
 inline constexpr std::size_t kNpcHouseListSize = 10 * kNpcHouseStride;
 
 struct IslandInput {
     std::vector<uint8_t>
-        land_making; // kLandMakingSize: x-major [112][96] x {PartsInfoList[2], CliffLevel}
-    std::vector<uint8_t> structures; // kStructureSize: 47 x 0x14
+        land_making; // WHY: x-major [112][96] x {PartsInfoList[2], CliffLevel}
+    std::vector<uint8_t> structures; // WHY: 47 x 0x14
     std::vector<uint8_t>
-        field_blocks; // kFieldBlockSize: [8 rows][9 cols] u16 FieldOutsideParts ids
-    // optional (icons only): NpcHouseList.HouseList (kNpcHouseListSize) -> villager house owner +
-    // level; hotel state from the island event flags (-1 unknown, 0 none, 1 HotelConstruction,
-    // 2 HotelBuilt)
+        field_blocks; // WHY: [8 rows][9 cols] u16 FieldOutsideParts ids
     std::vector<uint8_t> npc_houses;
     int hotel_state = -1;
     bool Valid() const {
@@ -64,14 +47,12 @@ struct IslandInput {
     bool FromMainDat(std::span<const uint8_t> main_dat);
 };
 
-// ---- output geometry ------------------------------------------------------------------------
-// The map image covers world X [64, 1376) x Z [64, 1216) at 0.625 px per world unit (820x720):
-// the 7x6 island acres (world 160..1280 x 160..1120) plus the coast ring incl. the pier.
+// WHY: the 7x6 island acres are world 160..1280 x 160..1120, the coast ring and the pier lie around them
 struct MapView {
     float x0 = 64.f, z0 = 64.f, px_per_unit = 0.625f;
     int w = 820, h = 720;
-    bool raw_rt = false; // true: emit the UI-map RT itself (colour sRGB-encoded, alpha as written)
-    bool lmap = true;    // apply the LMap layout passes (patterns, thresholds, warps)
+    bool raw_rt = false;
+    bool lmap = true;
     bool operator==(const MapView&) const = default;
 };
 inline constexpr MapView kMapView{};
@@ -88,9 +69,7 @@ inline float MapPx(float world, float origin, float scale) {
 MapView ZoomBaseView();
 /// Tile t = ty * 4 + tx of zoom level z (2 or 3) incl. kZoomMargin px on every side.
 MapView ZoomTileView(int z, int t);
-/// The island's own water (owner, Dec 7 night: "is that the background of the map screen showing up under
-/// the rivers?"). The RT leaves rivers and ponds alpha 0, so the page's sea panel showed through them: its wave
-/// marks as dark spots, and at night its night blue. Every see-through pixel of the island's land gets the
+/// The island's own water. The RT leaves rivers and ponds alpha 0, so the page's sea panel would show through them. Every see-through pixel of the island's land gets the
 /// day sea (ui::SeaLive #7fd8c1, flat, as the game's map draws its rivers) under it: the whole inner land
 /// (world X 288..1152, Z 288..992: the sea never reaches it) and, joined to it, pixels with land on both sides
 /// within kWaterSpan world units along their row or column (the river mouths through the beach). The open sea
@@ -102,8 +81,6 @@ inline void ZoomFillWater(Image& im, const MapView& v) {
     if (w <= 0 || h <= 0 || im.rgba.size() < size_t(w) * h * 4)
         return;
     auto opaque = [&](int x, int y) { return im.rgba[(size_t(y) * w + x) * 4 + 3] == 255; };
-    // no land drawn yet (a save without terrain, the lab's bare island): there is no inner land to hold water,
-    // and filling it would put a flat day-sea rectangle on the page's (night) sea
     bool any_land = false;
     for (size_t i = 3; i < im.rgba.size() && !any_land; i += 4)
         any_land = im.rgba[i] == 255;
@@ -111,7 +88,6 @@ inline void ZoomFillWater(Image& im, const MapView& v) {
         return;
     const int span = std::max(1, static_cast<int>(kWaterSpan * v.px_per_unit + 0.5f));
     const int far = std::min(span + 1, 65535);
-    // bank[i]: land on both sides within span px along the row or the column (one line of distances at a time)
     std::vector<uint8_t> bank(size_t(w) * h, 0);
     std::vector<uint16_t> fw(std::max(w, h)), bw(std::max(w, h));
     auto line = [&](int n, auto&& land, auto&& mark) {
@@ -129,8 +105,6 @@ inline void ZoomFillWater(Image& im, const MapView& v) {
         line(w, [&](int x) { return opaque(x, y); }, [&](int x) { bank[size_t(y) * w + x] = 1; });
     for (int x = 0; x < w; ++x)
         line(h, [&](int y) { return opaque(x, y); }, [&](int y) { bank[size_t(y) * w + x] = 1; });
-    // water = see-through pixels of the inner land, and those reached from it through banked ones (the river
-    // mouths); a banked pixel the rivers never reach (the sea in a bend of the coast) stays see-through
     std::vector<uint8_t> water(size_t(w) * h, 0);
     std::vector<int> todo;
     for (int y = 0; y < h; ++y) {
@@ -171,22 +145,15 @@ inline void ZoomFillWater(Image& im, const MapView& v) {
     }
 }
 /// Renders the page's base (cached, incremental: IslandMapGenerator) or a tile (z >= 2,
-/// one-off), with no acre grid (owner, Dec 7). False for a bad z / t.
+/// one-off), with no acre grid. False for a bad z / t.
 bool GenerateZoomImage(Romfs& romfs, const IslandInput& in, int z, int t, Image& out);
 /// The hotel's pier art (LMapIconHotel, the island's stage / side) drawn INTO a render of `view` at
 /// its map size (kHotelW x kHotelH layout units at 0.8 per world unit): the pier art lies on the
 /// island's jetty, so it has to zoom with the island. The hotel icon itself is a zoom-band marker
-/// like the other icons (r7 mapfix).
+/// like the other icons.
 void ZoomDrawHotel(Romfs& romfs, const IslandInput& in, const MapView& view, Image& im);
 
-// ---- icon zoom bands (r7 mapfix, owner 2026-10-02) ---------------------------------------------
-// Icons (houses, facilities, the hotel, bridges, inclines) and the selection highlight grow with
-// the map zoom like the island, capped at kIconCap x their zoom-1 size. Runtime 15 publishes no
-// zoom value and its map groups have only a min_zoom, and a world-sized marker (size_world) grows
-// without a cap, so the page stacks one constant-size marker per band: band b is shown from zoom
-// IconBandScale(b) on, at IconBandScale(b) x the zoom-1 size, drawn over the smaller bands (the
-// same art scaled about its centre covers them). Every band's picture is rendered at its displayed
-// size (no runtime scaling). Steps of 1/8 = 12.5 %.
+// WHY: runtime 15 publishes no zoom value, its map groups have only a min_zoom and a size_world marker grows without a cap, so the page stacks one constant-size marker per zoom band
 inline constexpr int kIconBands = 9;
 inline constexpr float kIconCap = 2.0f;
 inline constexpr float IconBandScale(int b) {
@@ -194,10 +161,9 @@ inline constexpr float IconBandScale(int b) {
 }
 /// The hotel icon inside its pier composite (MapIcon w / h of the hotel = the composite).
 inline constexpr float kHotelIconOfComposite[2] = {64.0f / 196.0f, 64.0f / 136.0f};
-/// The acre grid dashes under the island pixels of `im` (a render of `view`); unused since v5.
+/// The acre grid dashes under the island pixels of `im` (a render of `view`); no page draws it.
 void ZoomGridUnder(Image& im, const MapView& view);
 
-// ---- icons ----------------------------------------------------------------------------------
 enum class MapIconKind : uint8_t {
     Office,
     Museum,
@@ -215,21 +181,21 @@ enum class MapIconKind : uint8_t {
     Player,
     Count
 };
-std::string_view MapIconName(MapIconKind kind); // "office", "npchouse", ... (image key part)
+std::string_view MapIconName(MapIconKind kind);
 
 struct MapIcon {
     MapIconKind kind;
-    int slot;              // StructureList index
-    uint16_t structure_id; // StructureIndexUniqueID (StructureInfoParam UniqueID)
-    float x, y;            // centre in map px (view of MapIcons())
-    float w, h;    // the icon image's size in view px (rotated bounding box for bridges/inclines)
-    int angle;     // StructureList Angle (0..3, x 90 degrees)
-    float rot = 0; // icon rotation on screen, degrees counter-clockwise (nn::ui2d rotZ, y up)
-    int pattern = -1;  // bridges: BridgePattern 0..5 = 03,04,05,Diagonal025,030,035 (-1 unknown)
-    bool plan = false; // bridges / inclines: StructureList byte 7 bit 1 (planned: outline frame)
-    int stage = -1;    // Type frame (houses: HouseLevel, hotel: 0 plot / 1 / 2), -1 = most built
-    int owner = -1;    // villager houses: NpcHouseList.HouseList[i].NpcList[0] (villager slot)
-    std::string key;   // image key of this icon ("map/icon/<kind>?..."), drawn at w x h
+    int slot;
+    uint16_t structure_id; // WHY: StructureIndexUniqueID (StructureInfoParam UniqueID)
+    float x, y;
+    float w, h;
+    int angle;     // WHY: StructureList Angle (0..3, x 90 degrees)
+    float rot = 0; // WHY: nn::ui2d rotZ, degrees counter-clockwise, y up
+    int pattern = -1;  // WHY: BridgePattern 0..5 = 03,04,05,Diagonal025,030,035 (-1 unknown)
+    bool plan = false; // WHY: StructureList byte 7 bit 1 = planned
+    int stage = -1;    // WHY: Type frame (houses: HouseLevel, hotel: 0 plot / 1 / 2), -1 = most built
+    int owner = -1;    // WHY: NpcHouseList.HouseList[i].NpcList[0] (villager slot)
+    std::string key;
 };
 /// Buildings / bridges / inclines from StructureList, positions in `view` px (code: map world =
 /// BaseUnit * 5 + 2.5 for houses / facilities / inclines, bridges by their pattern).
@@ -237,10 +203,7 @@ struct MapIcon {
 std::vector<MapIcon> MapIcons(const IslandInput& in, const MapView& view = kMapView,
                               Romfs* romfs = nullptr);
 
-// ---- facility names (r7 mapfix) -------------------------------------------------------------
-/// Inputs of the Map app's facility name rule beyond the stage: the Land event flags its
-/// renovation test 0x2a60460 reads (int values; <= 0 / unknown = not under renovation) and the
-/// hotel flags. -1 = not read (treated as 0 / "not set").
+// WHY: the Map app's facility name rule reads Land event flags in its renovation test 0x2a60460 (<= 0 or unknown = not renovating)
 struct FacilityFlags {
     int office_construction1 = -1; ///< OfficeConstruction1 (> 0: Resident Services renovating)
     int market_construction2 = -1; ///< MarketConstruction2 (> 0 with shop stage 2)
@@ -267,12 +230,11 @@ inline int HotelTypeFrame(int hotel_state) {
     return hotel_state == 1 ? 0 : hotel_state >= 2 ? 1 : hotel_state;
 }
 
-// ---- generator ------------------------------------------------------------------------------
 struct MapStats {
     double ms_total = 0, ms_geometry = 0, ms_raster = 0, ms_compose = 0;
     int acres_baked = 0, acres_cached = 0;
     std::size_t geometry_bytes = 0, cache_bytes = 0;
-    std::vector<std::string> unsupported; // materials whose UI-map colour is albedo-based (skipped)
+    std::vector<std::string> unsupported;
 };
 
 /// Keeps decoded model geometry (compact triangles) and per-acre raster blocks between calls, so
@@ -307,9 +269,7 @@ bool MapIconImageStage(Romfs& romfs, MapIconKind kind, int stage, Image& out);
 bool MapIconImageColours(Romfs& romfs, MapIconKind kind, int stage, const Rgba* black,
                          const Rgba* white, Image& out);
 
-// ---- image keys (core dispatcher hook) ------------------------------------------------------
-/// The live lane hands over the island bytes for a revision (sample thread); MapLoadImage
-/// (asset worker) renders `map/island/<rev>?z=...` from the most recent submission.
+// WHY: the live lane submits island bytes on the sample thread; MapLoadImage runs on the asset worker
 void MapSubmitIsland(uint32_t rev, IslandInput in);
 /// Keys: "module:acnh/map/island/<rev>?z=1" (zoom base) / "?z=2|3&t=<tile>",
 /// "module:acnh/map/icon/<kind>" (the "module:acnh/" prefix is optional). Returns false for
@@ -324,4 +284,4 @@ int MapPierSide(const std::vector<uint8_t>& field_blocks);
 /// The jetty's spot in world units (Kapp'n's dock, the hotel's pier): false with no jetty acre.
 bool MapJettySpot(const std::vector<uint8_t>& field_blocks, float& wx, float& wz);
 
-} // namespace acnh
+}

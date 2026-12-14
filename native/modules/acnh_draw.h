@@ -1,11 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Raster primitives for the ACNH UI art recipes: a C++ port of a Python reference
-// implementation built on Pillow. Where Pillow's integer arithmetic is
-// cheap to reproduce it is reproduced exactly (alpha_composite, paste-with-mask, the material
-// tint's float32 rounding); resampling is Pillow's Lanczos-3 coefficient scheme on premultiplied
-// alpha, so resized art differs from the mock only by small rounding (tests document the bound).
+// WHY: a port of a Pillow-based Python reference: Pillow's integer arithmetic is reproduced exactly, resampling is Pillow's Lanczos-3 on premultiplied alpha
 #pragma once
 
 #include <string_view>
@@ -82,4 +78,4 @@ void FillRoundRect(Image& dst, double x0, double y0, double x1, double y1, doubl
 /// sx = inv[0]*x + inv[1]*y + inv[2], sy = inv[3]*x + inv[4]*y + inv[5].
 void AffineComposite(Image& dst, const Image& src, const double inv[6]);
 
-} // namespace acnh::draw
+}

@@ -1,25 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// ACNH companion, data lane: live values the main reader (acnh_live.h) does not sample, each from
-// its own pinned code (acnh_live_extra.cpp XPin*, a mismatch closes only that part).
-//
-//   Critterpedia  PlayerOther.ItemCollectBit (what the game's Critterpedia shows as caught).
-//                 (The open Critterpedia page's tab / focused entry reader, page =
-//                 [[[UI root]+0x90 home seq]+0x988]+0x12d0, tab page+0x38198, entry list+0x43c, was
-//                 removed in round 8: nothing read it.)
-//   Nook Miles+   BonusVDaily[512] (personal 0x12728) and player flag DailyQuestFivePointQuest:
-//                 the x5 task = IsFivePoint 0x269f560 = BonusDaily && (BonusVDaily || flag == uid).
-//   Visitors      the game's special-visitor list 0x24aa590 (after the day's VisitorNpc):
-//                 Celeste 0x27d6104 (game-day weekday == Land.VisitorNpc+0x74, not online),
-//                 Daisy Mae 0x27d4428 (Land.Shop.ShopLevel >= 2 on a calendar Sunday),
-//                 Harvey 0x27d6250 (Land flags SpnVisitMainField != 0, TodayGlobalEventId ==
-//                 0xffff, not online). K.K. (0x27d4550, round 7) needs the Land EventFlag array, the LandTemp
-//                 flag array and each player's TotakekeLiveCount / BirthdayLiveDate: the reader
-//                 collects them (kk_*), the publisher decides with the calendar table
-//                 (Publisher::KkDay) and drops Celeste / Harvey on a K.K. day.
-//   Map           Land.NpcHouseList (main.dat 0x481D20, schema) and the Land flags HotelBuilt /
-//                 HotelConstruction for the map lane's icons (owner, level, hotel stage).
+// WHY: each value has its own pinned code (XPin*), a mismatch closes only that part: Critterpedia PlayerOther.ItemCollectBit; Nook Miles+ x5 task = IsFivePoint 0x269f560 = BonusDaily && (BonusVDaily || flag == uid), BonusVDaily[512] at personal 0x12728; special visitors list 0x24aa590: Celeste 0x27d6104, Daisy Mae 0x27d4428, Harvey 0x27d6250, K.K. 0x27d4550 (Celeste and Harvey drop on a K.K. day); Map Land.NpcHouseList main.dat 0x481D20 and flags HotelBuilt / HotelConstruction
 #pragma once
 
 #include <array>
@@ -32,10 +14,7 @@
 namespace acnh::live {
 
 struct ExtraSnapshot {
-    // ---- caught critters as the game's Critterpedia shows them (round 7) ----
-    /// PlayerOther.ItemCollectBit (personal 0x49938, 0x754 bytes): bit (id & 7) of byte id >> 3 =
-    /// item id ever collected. LIVE A/B (r7-pages.md §5): the Critterpedia shows a sea creature
-    /// when its bit is set, whatever DiveFishCollection holds (list alone: not shown).
+    // WHY: PlayerOther.ItemCollectBit (personal 0x49938, 0x754 bytes): bit (id & 7) of byte id >> 3 = item ever collected; the Critterpedia shows a sea creature when its bit is set, whatever DiveFishCollection holds
     bool collect_ok = false;
     std::vector<uint8_t> collect_bits;
     bool Collected(uint16_t id) const {
@@ -43,12 +22,10 @@ struct ExtraSnapshot {
                (collect_bits[id >> 3] >> (id & 7) & 1);
     }
 
-    // ---- Nook Miles+ ----
     bool nmp_ok = false;
     std::array<uint8_t, 512> bonus_v{}; ///< BonusVDaily
     int five_quest = -1;                ///< DailyQuestFivePointQuest flag value (65535 = none)
 
-    // ---- special visitors (in the game's list order) ----
     bool visitors_ok = false;
     std::vector<std::string> visitors; ///< NPC labels: "ows" Celeste, "boc" Daisy Mae, "spn" Harvey
     bool online = false;
@@ -67,7 +44,6 @@ struct ExtraSnapshot {
     };
     std::vector<KkPlayer> kk_players;
 
-    // ---- map page: villager houses + hotel stage for the map icons (acnh_map.h IslandInput) ----
     bool houses_ok = false;
     std::vector<uint8_t> npc_houses; ///< main.dat Land.NpcHouseList.HouseList (0x481D20, 0xBD10)
     uint32_t houses_rev = 0;         ///< bumps when npc_houses changes (the map's cache key)
@@ -99,27 +75,23 @@ struct ExtraSnapshot {
     /// ShopTailor.TailorLevel, Museum.MuseumLevel, CampSite.CampSiteLevel (-1 = not read)
     int shop_level_map = -1, tailor_level = -1, museum_level = -1, camp_level = -1;
 
-    // ---- the island's first item layer (SampleField), shared by everything that scans it ----
     bool field_ok = false;             ///< the last read was whole and is the player's own island
     std::vector<uint8_t> field;        ///< main.dat 0x22F500, acnh_field.h LayerSize
     uint32_t field_rev = 0;            ///< bumps with every attempt, also a failed one
     int field_y = 0, field_m = 0, field_d = 0; ///< the game day its daily things were made for
     uint32_t land_id = 0;
 
-    // ---- checklist (-1 = not read) ----
-    /// player flags of today: GetEmoticonTodayFlag, RcoGotLoginBonusToday, IsGetMessageBottle,
-    /// SkkTalkTodayFlag, SkkPurchaseToday, BalloonShootCountToday, UsedCoinStone, RcoMachineDailyLoginDays (shops14a:
-    /// the Nook Stop's login-day count, EventFlagsPlayerParam)
+    // WHY: today's player flags (EventFlagsPlayerParam): GetEmoticonTodayFlag, RcoGotLoginBonusToday, IsGetMessageBottle, SkkTalkTodayFlag, SkkPurchaseToday, BalloonShootCountToday, UsedCoinStone, RcoMachineDailyLoginDays (the Nook Stop's login-day count)
     enum Daily { React, Stop, BottleGot, KicksTalk, KicksBuy, Balloon, Money, LoginDays, DailyCount };
     std::array<int, DailyCount> daily = {-1, -1, -1, -1, -1, -1, -1, -1};
     /// per villager slot: did this player talk to them today (their memory of this player:
     /// TalkCountToday and its three places)
     std::array<int, 10> talked = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
-    /// per villager slot (save11a, NHSE GSaveMemory / Villager2): their memory of this player's Friendship
+    /// per villager slot (NHSE GSaveMemory / Villager2): their memory of this player's Friendship
     /// (EventFlagsNpcMemoryParam 10, 0..255), and MoveType bit 2 (villager +0x1267a: packed up to move away)
     std::array<int, 10> friendship = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     std::array<int, 10> moving = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
-    /// per villager slot (visits14c): their memory GotRecipeorMaterial (EventFlagsNpcMemoryParam 60, "got a DIY
+    /// per villager slot: their memory GotRecipeorMaterial (EventFlagsNpcMemoryParam 60, "got a DIY
     /// recipe or material from them", a day flag): 1 they handed this player one today
     std::array<int, 10> gave = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     /// residents whose memory says this player got a recipe or material from them today
@@ -172,4 +144,4 @@ private:
     uint64_t save_mgr = 0, session = 0;
 };
 
-} // namespace acnh::live
+}

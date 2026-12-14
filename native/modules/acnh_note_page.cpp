@@ -12,13 +12,12 @@ namespace {
 
 constexpr int TurnMs = 320, CoverMs = 420, CrossMs = 220, PopMs = 140, PressMs = 150, BoardMs = 220, ScrollMs = 140, AskMs = 5000,
               BlinkMs = 530;
-// the languages, in the order of Lang (acnh_lang.h)
 enum { USen, USes, USfr, EUen, EUde, EUes, EUfr, EUit, EUnl, EUru, JPja, KRko, CNzh, TWzh };
 
 const char* const Icons[IconCount] = {"ui/icon/bell",  "icon/menu/Leaf",   "ui/icon/turnip",    "icon/menu/StarPiece",
                                          "ui/icon/daisy", "icon/menu/Fossil", "icon/menu/Present", "icon/menu/BookRecipe"};
 
-double Out3(double t) { // ease out
+double Out3(double t) {
     t = std::clamp(t, 0.0, 1.0);
     return 1 - std::pow(1 - t, 3);
 }
@@ -26,12 +25,11 @@ double InOut(double t) {
     t = std::clamp(t, 0.0, 1.0);
     return t * t * (3 - 2 * t);
 }
-double Pop(double t) { // from 0 over 1 and back to 1
+double Pop(double t) {
     t = std::clamp(t, 0.0, 1.0);
     return 1 + 2.7 * std::pow(t - 1, 3) + 1.7 * std::pow(t - 1, 2);
 }
 
-/// The UTF-8 text cut after `n` characters.
 size_t Cut(const std::string& s, int n) {
     size_t i = 0;
     for (; i < s.size() && n > 0; --n)
@@ -58,18 +56,17 @@ char32_t Upper(char32_t c) {
     return c;
 }
 
-// the kana board: ten columns, five rows, read row by row
 constexpr std::u32string_view Hira = U"あかさたなはまやらわいきしちにひみ、りをうくすつぬふむゆるんえけせてねへめ。れーおこそとのほもよろ？";
 constexpr std::u32string_view Kata = U"アカサタナハマヤラワイキシチニヒミ、リヲウクスツヌフムユルンエケセテネヘメ。レーオコソトノホモヨロ？";
 static_assert(Hira.size() == 50 && Kata.size() == 50);
 
-} // namespace
+}
 
 void Page::Use(std::function<int(const std::string&)> width, std::function<bool(char32_t)> drawn) {
     width_ = std::move(width), drawn_ = std::move(drawn);
 }
 
-void Page::Attach(Notebook& b) { // 6 % to spare: the app's letters are a little wider than measured
+void Page::Attach(Notebook& b) { // WHY: the app's letters are about 6 % wider than measured
     b.SetMeasure([this](std::u32string_view t) { return Width(Notebook::ToUtf8(t), 6) * 106 / 100; }, LineMax);
 }
 
@@ -79,7 +76,7 @@ int Page::Width(std::string_view utf8, int ts) const {
 
 std::pair<std::string, std::string> Page::TwoLines(const std::string& t) const {
     const auto fits = [&](const std::string& s) { return Width(s, 5) * 106 / 100 <= ListMax; };
-    const auto most = [&](const std::string& s, const char* end) { // the bytes of `s` that fit with `end` behind them
+    const auto most = [&](const std::string& s, const char* end) {
         int n = Chars(s);
         while (n > 1 && !fits(s.substr(0, Cut(s, n)) + end))
             --n;
@@ -91,13 +88,13 @@ std::pair<std::string, std::string> Page::TwoLines(const std::string& t) const {
     std::string one, two;
     if (const size_t sp = t.rfind(' ', cut); sp != std::string::npos && sp > 0) {
         one = t.substr(0, sp), two = t.substr(sp + 1);
-    } else { // one long word; letters are parted with a hyphen, kana, Hangul and signs without
+    } else {
         const bool letters = static_cast<uint8_t>(t[0]) < 0xE0;
         cut = most(t, letters ? "-" : "");
-        if (letters && Chars(t.substr(cut)) < 4) // no single letter on the second line
+        if (letters && Chars(t.substr(cut)) < 4)
             cut = Cut(t, Chars(t) - 4);
         while (letters && cut > 3 && (t[cut] == 'h' || t[cut] == 'k' || t[cut] == 'c') && (t[cut - 1] == 'c' || t[cut - 1] == 's'))
-            --cut; // "sch", "ch" and "ck" stay whole
+            --cut;
         one = t.substr(0, cut) + (letters ? "-" : ""), two = t.substr(cut);
     }
     if (!fits(two))
@@ -165,7 +162,6 @@ char32_t Page::Letter(int slot) const {
 }
 
 Page::At Page::Place(int slot) const {
-    // v5 (notebook.png): every key inside the keyboard card; row 2 starts after the wide shift key
     if (group_ == 2)
         return {KeyX + KeyPitch * (slot % 10), KeyY + 78 * (slot / 10), KeyW};
     const int wide = group_ == 1 ? 12 : 10, pitch = group_ == 1 ? 96 : KeyPitch, w = pitch - 12, row = slot / wide, i = slot % wide;
@@ -221,20 +217,19 @@ std::vector<int> Page::Listed(const Notebook& b) const {
     return out;
 }
 
-void Page::AutoShift(const Notebook& b) { // a capital where a line or the title begins; Korean shift means other letters
+void Page::AutoShift(const Notebook& b) {
     if (shift_ == 2 || signs_ || group_ == 2 || (lang_ == KRko && !latin_))
         return;
     shift_ = b.BeforeCaret().empty() ? 1 : 0;
 }
 
 void Page::Open(Notebook& b, int64_t ms) {
-    // an empty notebook stays empty: one "New note" pill and a bare sheet, the first note is made by that pill
     if (b.Open() < 0 && b.Count() > 0)
         b.OpenNote(0);
     ov_ = true;
     kb_ = false, signs_ = 0, shift_ = 0, latin_ = false, accent_slot_ = -1, ask_note_ = -1, top_ = 0, fresh_ = -1;
     kb_ms_ = turn_ms_ = cross_ms_ = pop_ms_ = press_ms_ = fn_ms_ = scroll_ms_ = -10000;
-    cover_ms_ = ms + 190; // while the page grows out of its door the book is still shut
+    cover_ms_ = ms + 190;
     Layout();
     Moves(ms, 190 + CoverMs);
 }
@@ -274,7 +269,7 @@ bool Page::Do(Notebook& b, std::string_view n, int64_t v, int64_t ms) {
             b.OpenNote(v >= 0 && v < b.Count() ? static_cast<int>(v) : 0);
         else if (!ov && b.Ready() && v >= 0 && v < b.Count() && v != b.Open())
             b.OpenNote(static_cast<int>(v));
-        if (!ov && b.Ready()) { // v5: straight to a new note, the keyboard up
+        if (!ov && b.Ready()) {
             Fresh(b);
             list_top_ = 0, popping_ = false, blink_ms_ = ms;
             Board(true, ms);
@@ -290,7 +285,7 @@ bool Page::Do(Notebook& b, std::string_view n, int64_t v, int64_t ms) {
     dirty_ = true;
     if (n != "note_accent" && n != "note_hold")
         accent_slot_ = -1;
-    const auto changed = [&] { // another note lies open
+    const auto changed = [&] {
         turn_ms_ = ms, top_ = 0, ask_note_ = -1, popping_ = false, cross_row_ = -1, blink_ms_ = ms;
         Moves(ms, TurnMs);
     };
@@ -320,7 +315,7 @@ bool Page::Do(Notebook& b, std::string_view n, int64_t v, int64_t ms) {
     }
     if (open < 0)
         return false;
-    if (n == "note_bin") { // 0 asks, 1 deletes, 2 leaves it
+    if (n == "note_bin") {
         if (v == 1 && ask_note_ == open) {
             b.Delete(open);
             if (b.Open() < 0 && b.Count() > 0)
@@ -332,7 +327,7 @@ bool Page::Do(Notebook& b, std::string_view n, int64_t v, int64_t ms) {
         }
         return true;
     }
-    if (n == "note_wtick") { // v5 list card: row v of the list
+    if (n == "note_wtick") {
         const std::vector<int> l = Listed(b);
         const int i = list_top_ + static_cast<int>(v);
         if (v < 0 || i >= static_cast<int>(l.size()))
@@ -343,7 +338,7 @@ bool Page::Do(Notebook& b, std::string_view n, int64_t v, int64_t ms) {
         Moves(ms, 420);
         return true;
     }
-    if (n == "note_wmore") { // v5 list card: the next four, then back to the top
+    if (n == "note_wmore") {
         const int count = static_cast<int>(Listed(b).size());
         list_top_ = list_top_ + ListRows < count ? list_top_ + ListRows : 0;
         Moves(ms, 120);
@@ -359,7 +354,7 @@ bool Page::Do(Notebook& b, std::string_view n, int64_t v, int64_t ms) {
         Moves(ms, ScrollMs);
         return true;
     }
-    if (n == "note_hole") { // a row of the paper, 1 = the first line shown
+    if (n == "note_hole") {
         const int line = top_ + static_cast<int>(v);
         if (v < 0 || line >= b.LineCount(open) || b.LineText(open, line).empty())
             return false;
@@ -372,7 +367,7 @@ bool Page::Do(Notebook& b, std::string_view n, int64_t v, int64_t ms) {
         const int row = static_cast<int>(v) / Cols, x = ColX + static_cast<int>(v) % Cols * ColW + ColW / 2 - TextX;
         int line = row ? top_ + row - 1 : -1;
         const int count = b.LineCount(open);
-        if (line >= count) { // below the last line: a new one, unless the last is still empty
+        if (line >= count) {
             b.SetCaret(count - 1, 1 << 20);
             if (count && !b.LineText(open, count - 1).empty())
                 b.Key(Kind::Enter);
@@ -404,7 +399,7 @@ bool Page::Do(Notebook& b, std::string_view n, int64_t v, int64_t ms) {
     if (n == "note_hold") {
         if (!kb_)
             return false;
-        if (v < 0) { // backspace held: the word before the caret
+        if (v < 0) {
             press_fn_ = 2, fn_ms_ = ms, blink_ms_ = ms, popping_ = false;
             b.Key(Kind::DeleteWord);
             Follow(b), AutoShift(b), Moves(ms, PressMs);
@@ -477,8 +472,8 @@ bool Page::Do(Notebook& b, std::string_view n, int64_t v, int64_t ms) {
         case 16:
             Type(b, U'?', ms);
             break;
-        case 14:   // v5 Save: the note is kept as written, back to the To-dos
-        case 15: { // v5 Cancel: the line being written is wiped first
+        case 14:
+        case 15: {
             if (v == 15 && b.GetCaret().line >= 0) {
                 const int line = b.GetCaret().line;
                 b.SetCaret(line, 1 << 20);
@@ -507,14 +502,13 @@ bool Page::Facts(Notebook& b, int64_t ms) {
     if (!dirty_ && caret == caret_shown_)
         return false;
     caret_shown_ = caret;
-    dirty_ = ms < until_; // the values at rest are written once, after the last motion
+    dirty_ = ms < until_;
     ints.clear(), texts.clear();
     const auto I = [&](std::string n, double v) { ints.emplace_back(std::move(n), static_cast<int64_t>(std::lround(v))); };
     const auto T = [&](std::string n, std::string v) { texts.emplace_back(std::move(n), std::move(v)); };
     const auto since = [&](int64_t from, int span) { return std::clamp(static_cast<double>(ms - from) / span, 0.0, 1.0); };
     const auto utf8 = [](char32_t c) { return c ? Notebook::ToUtf8(std::u32string_view{&c, 1}) : std::string{}; };
 
-    // the notes
     const int count = b.Count(), open = b.Open();
     I("note.n", count);
     I("note.new", b.CanNew());
@@ -534,7 +528,6 @@ bool Page::Facts(Notebook& b, int64_t ms) {
         I(p + "ty", t2.empty() ? 0 : -17);
     }
 
-    // the paper
     const Caret at = b.GetCaret();
     const int lines = open >= 0 ? b.LineCount(open) : 0;
     const std::string title = open >= 0 ? b.Title(open) : "";
@@ -546,13 +539,13 @@ bool Page::Facts(Notebook& b, int64_t ms) {
         const size_t cut = Cut(before, Chars(before) - 1);
         head = before.substr(0, cut), letter = before.substr(cut), tail = b.AfterCaret();
     }
-    const int row = at.line < 0 ? 0 : at.line - top_ + 1; // on the paper, 0 = the title
+    const int row = at.line < 0 ? 0 : at.line - top_ + 1;
     const bool seen = row >= 0 && row <= Visible() && (at.line < 0 || at.line >= top_);
     T("note.title", pop && at.line < 0 ? head : title);
     T("note.titleph", open >= 0 && title.empty() ? untitled_ : "");
     const int ts = at.line < 0 ? 7 : 6, hx = Width(head, ts);
     const bool ink = !(at.line >= 0 && open >= 0 && b.Crossed(open, at.line));
-    for (const int k : {7, 6}) { // the new letter and what stands after it, at the title's and at the lines' size
+    for (const int k : {7, 6}) {
         const std::string p = k == 7 ? "note.pt." : "note.pl.";
         const bool mine = pop && k == ts && seen;
         T(p + "c", mine && ink ? letter : "");
@@ -591,7 +584,6 @@ bool Page::Facts(Notebook& b, int64_t ms) {
     I("note.ask", ask_note_ >= 0);
     I("note.bin", open >= 0 && ask_note_ < 0);
 
-    // a sheet turns about its left edge; the same when the book opens
     const auto leaf = [&](const char* name, int64_t from, int span) {
         const double t = since(from, span), w = t < 1 ? std::cos(InOut(t) * 1.5708) : 0;
         I(std::string{"note."} + name, PaperW * w);
@@ -601,7 +593,6 @@ bool Page::Facts(Notebook& b, int64_t ms) {
     leaf("turn", turn_ms_, TurnMs);
     leaf("cov", cover_ms_, CoverMs);
 
-    // the keyboard
     const bool shown = kb_ || ms < kb_ms_ + BoardMs;
     I("note.kb", shown);
     I("note.kby", BoardY(ms));
@@ -635,8 +626,7 @@ bool Page::Facts(Notebook& b, int64_t ms) {
         const bool full = b.Full();
         T("note.room", !full && used * 10 >= MaxBytes * 6 ? std::to_string(used) + " / " + std::to_string(MaxBytes) : "");
         T("note.full", full ? full_ : "");
-        T("note.sp", full ? full_ : used * 10 >= MaxBytes * 6 ? std::to_string(used) : "空白"); // the kana space key
-        // the key under the finger: pressed at once, its letter rises back
+        T("note.sp", full ? full_ : used * 10 >= MaxBytes * 6 ? std::to_string(used) : "空白");
         const double t = since(press_ms_, PressMs);
         const bool on = press_slot_ >= 0 && t < 1;
         const At k = on ? Place(press_slot_) : At{0, 0, 0};
@@ -646,7 +636,7 @@ bool Page::Facts(Notebook& b, int64_t ms) {
         I("note.py", k.y + BoardY(ms));
         I("note.pty", k.y + BoardY(ms) - 12 * Out3(t) + 6);
         T("note.pc", on ? utf8(press_char_) : "");
-        const int f = ms - fn_ms_ < PressMs ? press_fn_ : 0; // the pressed key, on the boards that are shown
+        const int f = ms - fn_ms_ < PressMs ? press_fn_ : 0;
         I("note.f.g0", group_ == 0 ? f : 0), I("note.f.g1", group_ == 1 ? f : 0), I("note.f.g2", group_ == 2 ? f : 0);
         I("note.f.g01", group_ < 2 ? f : 0), I("note.f.ln", group_ < 2 && other ? f : 0), I("note.f.nl", group_ < 2 && !other ? f : 0);
     } else {
@@ -666,7 +656,6 @@ bool Page::Facts(Notebook& b, int64_t ms) {
         for (int i = 0; i < 8; ++i)
             T("note.a." + std::to_string(i), i < n ? utf8(accents_[static_cast<size_t>(i)]) : "");
     }
-    // v5 To-dos overview: the open note (else the first) as up to five lines, crossed ones marked
     I("note.ov", ov_);
     {
         const int vn = b.Open() >= 0 ? b.Open() : 0;
@@ -681,9 +670,8 @@ bool Page::Facts(Notebook& b, int64_t ms) {
                 ++k;
             }
         I("note.v.n", k);
-        for (int i = 0; i < 5; ++i) // the rule goes between lines, not after the last one
+        for (int i = 0; i < 5; ++i)
             I("note.v." + std::to_string(i) + ".d", i + 1 < k);
-        // v5 writing view (notebook.png): the list card and the line being written
         const std::vector<int> l = ov_ ? std::vector<int>{} : Listed(b);
         const int total = static_cast<int>(l.size()), top = std::min(list_top_, std::max(0, total - 1));
         const int shown = std::clamp(total - top, 0, ListRows);
@@ -699,7 +687,7 @@ bool Page::Facts(Notebook& b, int64_t ms) {
         T("note.w.moret", rest > 0 ? std::to_string(rest) + (rest == 1 ? " more note" : " more notes") : top > 0 ? "Back to the first notes" : "");
         T("note.w.head", ov_ ? "" : std::to_string(total) + (total == 1 ? " note" : " notes"));
         T("note.e.t", ov_ || at.line < 0 || open < 0 ? "" : b.LineText(open, at.line));
-        I("note.e.cx", Width(b.BeforeCaret(), 5)); // the editor line is drawn at the ROW size (scale 5)
+        I("note.e.cx", Width(b.BeforeCaret(), 5));
         I("note.e.c", caret && !ov_ && at.line >= 0);
         I("note.v.none", k == 0);
         T("note.v.title", b.Ready() && vn < b.Count() ? b.Title(vn) : "");
@@ -707,4 +695,4 @@ bool Page::Facts(Notebook& b, int64_t ms) {
     return true;
 }
 
-} // namespace acnh::note
+}

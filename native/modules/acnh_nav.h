@@ -1,11 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Navigation log lines for the PC tool thor/goto.py: the player's world position and the building
-// list, published into logcat through the host log (no page, no state, no per-tick work beyond a
-// few float compares).
-//   ACNH pos x=<world x> z=<world z> face=<degrees 0..359 or -1> stage=<stage name>
-//   ACNH place <kind> x=<world x> z=<world z> door_face=<0..3> [owner=<slot> sp=<n> var=<n>]
+// WHY: thor/goto.py parses these log lines: "ACNH pos x= z= face= stage=" and "ACNH place <kind> x= z= door_face= [owner= sp= var=]"
 
 #pragma once
 
@@ -18,4 +14,4 @@ namespace acnh::nav {
 /// once the structure list is read, again whenever the stage changes and every kPlaceEveryMs.
 void Log(const EdenDsmodHostApi& host, const live::LiveSnapshot& snap);
 
-} // namespace acnh::nav
+}

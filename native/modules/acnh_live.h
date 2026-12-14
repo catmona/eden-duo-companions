@@ -1,28 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Animal Crossing: New Horizons 3.0.3 live reader (live lane). Resolves the game's roots from its
-// own code (pinned instruction words in acnh_live_pins.inc, globals decoded from ADRP+ADD/LDR) and
-// samples them into a LiveSnapshot. Every domain fails closed on its own.
-//
-// Roots (main-relative code offsets of the 3.0.3 main, build ff1d1c05670db602...):
-//   save        SaveDataMgr singleton (accessor 0x6e19d8): mgr+0x10 = save set; set[0] (or, with
-//               mgr+0x453 bit 0, set+0x130) = GSaveMain object; its vtable slot 2 (0x260bd28,
-//               "ldr x0,[x0,#0x10]") is the decrypted main.dat the game reads and writes; slot 7
-//               (0x260bd50) the field-handle tree whose handles point at the same bytes.
-//   personal    GetPersonal (0x25f9208): mgr+0x90+i*8 {player id, valid} -> set+0x60+i*8 -> +0x10
-//   player no   0x679ad4: override byte / network session / local byte (offline: 0)
-//   clock       TimeMgr (0xef9754): CalendarTime (u16 y, u8 m, d, h, min, s) at +0x4060
-//   language    0x280720c: [[g]] u32 = index into the game's folder table (0x1adf0b0: "USen", ...)
-//   position    0x241b3c0: per-player record, world x,y,z at +0xc
-//   phone apps  app table 0x2e59d30 (main+0x55c6818, 18 x 0x38), display order list 0x2e5d6dc
-//               (main+0x55c67d0), install rule 0x2e5a0e0, Type frame table 0x2e5b21c
-//               (main+0x408148c); home seq = [[0x2b0c0a0 global]+0x90] (vtable 0x2e5a5c0): count
-//               +0x228, list +0x230, cursor +0x308, page +0x30c, pages +0x2b4 (0x2e5efb0)
-//   scene       NookPhone sequence state machine (0x2b74c10), the player's action state machine
-//               (0x2287068) and the camera's CamState machine (0x80499c / 0x7aa4e8); state names
-//               come from the machines' own name tables (0x3dbb0d8).
-// The save layouts (offsets below) are the game's Smmh 655400_655362 schema (romfs System/Smmh).
+// WHY: 3.0.3 main roots: SaveDataMgr 0x6e19d8 (mgr+0x10 set; set[0] or, with mgr+0x453 bit 0, set+0x130 = GSaveMain; vtable slot 2 0x260bd28 = main.dat, slot 7 0x260bd50 = field-handle tree); GetPersonal 0x25f9208; player no 0x679ad4; TimeMgr 0xef9754, CalendarTime at +0x4060; language 0x280720c into folder table 0x1adf0b0; position 0x241b3c0, x,y,z at +0xc; phone app table 0x2e59d30, order 0x2e5d6dc, install rule 0x2e5a0e0, frames 0x2e5b21c, home seq [[0x2b0c0a0]+0x90] (vtable 0x2e5a5c0, count +0x228, list +0x230, cursor +0x308, page +0x30c, pages +0x2b4); state machines 0x2b74c10 / 0x2287068 / 0x80499c, names 0x3dbb0d8; save layouts are the Smmh 655400_655362 schema (romfs System/Smmh)
 #pragma once
 
 #include <array>
@@ -38,62 +17,53 @@
 
 namespace acnh::live {
 
-// ---- save layout (GSaveMain = main.dat, GSavePersonal = personal.dat; 3.0.x schema) ----------
 namespace M {
 inline constexpr uint32_t Size = 0x9B0E90;
 inline constexpr uint32_t Villager = 0x120, VillagerStride = 0x13230, VillagerCount = 10;
-inline constexpr uint32_t VillagerBirthDate = 0x12674; // Animal.BirthDate GSaveDate {u16 y,u8 m,d}
-inline constexpr uint32_t IslandName = 0x1E393C;       // Land.LandId.Name char16[10]
-inline constexpr uint32_t Weather = 0x1E3700;          // Land.Weather
+inline constexpr uint32_t VillagerBirthDate = 0x12674; // WHY: Animal.BirthDate GSaveDate {u16 y,u8 m,d}
+inline constexpr uint32_t IslandName = 0x1E393C;       // WHY: Land.LandId.Name char16[10]
+inline constexpr uint32_t Weather = 0x1E3700;          // WHY: Land.Weather
 inline constexpr uint32_t WeatherToday = Weather + 0xC, WeatherArea = Weather + 0x14;
 inline constexpr uint32_t LandMaking = 0x30AB00, LandMakingSize = 112u * 96u * 0xEu;
 inline constexpr uint32_t Structures = 0x32F700, StructureSize = 47u * 0x14u;
 inline constexpr uint32_t FieldBlocks = 0x32FAAC, FieldBlockSize = 0x90;
-inline constexpr uint32_t ShopKabu = 0x490770; // KaburibaKabuka, ShopKabuka[14], Pattern
-// Land.Shop stocks (NHSE names none of them; found by diffing the saves of Dec 2-7 2026, readers2-RESEARCH.md):
-// 8-byte item records, the game's own order. Nook Shopping's daily selection (10, new at 5 AM), Leif's stall (10),
-// Redd's boat (4 works of art then 2 furniture; a forgery is its own item id).
+inline constexpr uint32_t ShopKabu = 0x490770; // WHY: KaburibaKabuka, ShopKabuka[14], Pattern
+// WHY: Land.Shop stocks, found by save diffing (NHSE names none): 8-byte item records in the game's order; Nook Shopping's daily selection (10, new at 5 AM), Leif's stall (10), Redd's boat (4 works of art then 2 furniture; a forgery is its own item id)
 inline constexpr uint32_t StockCatalog = 0x4907B4, StockCatalogN = 10;
 inline constexpr uint32_t StockLeif = 0x490B38, StockLeifN = 10;
 inline constexpr uint32_t StockRedd = 0x490C38, StockReddN = 6;
-// Nook's Cranny's shelf (found by decrypting saves of Dec 2-7 2026, shops7): seven arrays of 22 records, 0x200 apart, one
-// per weekday (Sunday first, [tested by save decode only]): four pieces of furniture, six flower bags, four walls, four
-// floors, an umbrella, wrapping paper, a wet suit, a balloon or party item. A new set is rolled once a week.
+// WHY: Nook's Cranny's shelf: seven arrays of 22 records, 0x200 apart, one per weekday (Sunday first, tested by save decode only): 4 furniture, 6 flower bags, 4 walls, 4 floors, an umbrella, wrapping paper, a wet suit, a balloon or party item; rolled once a week
 inline constexpr uint32_t StockCranny = 0x48EF48, StockCrannyStride = 0x200, StockCrannyN = 22, StockCrannyDays = 7;
-inline constexpr uint32_t Museum = 0x491220;   // MuseumLevel, Date[1024], Item[1024]
+inline constexpr uint32_t Museum = 0x491220;   // WHY: MuseumLevel, Date[1024], Item[1024]
 inline constexpr uint32_t MuseumItems = 0x492224, MuseumCount = 1024;
-inline constexpr uint32_t VisitorNpc = 0x494624; // s32[7]
-// GSavePlayerHouseList (NHSE MainSaveOffsets30 0x110 + 0x33cad0), one PlayerHouse2 (0x28A28) per player: HouseLevel u32
-// (+0, 1 tent .. 8 basement), Loan EncryptedInt32 (+0x10, Bells still owed), the loans paid in all EncryptedInt32 (+0x18;
-// 644,000 = 98,000 + 198,000 + 348,000 on the owner's level-4 save, checked on the 12-06 backup)
+inline constexpr uint32_t VisitorNpc = 0x494624; // WHY: s32[7]
+// WHY: GSavePlayerHouseList (NHSE MainSaveOffsets30 0x110 + 0x33cad0), one PlayerHouse2 (0x28A28) per player: HouseLevel u32 (+0, 1 tent .. 8 basement), Loan EncryptedInt32 (+0x10, Bells still owed), loans paid in all EncryptedInt32 (+0x18)
 inline constexpr uint32_t PlayerHouses = 0x33CBE0, PlayerHouseStride = 0x28A28;
-} // namespace M
+}
 namespace P {
 inline constexpr uint32_t Size = 0x74A40;
-inline constexpr uint32_t PlayerId = 0xC248;    // LandId (+4 name), BaseId (+0x20 name)
-inline constexpr uint32_t EventFlag = 0xC280;   // Player.EventFlag.Flags.ValueArray u16[2048]
-inline constexpr uint32_t LifeSupport = 0xD280; // FlagsDaily u16[512] ...
+inline constexpr uint32_t PlayerId = 0xC248;    // WHY: LandId (+4 name), BaseId (+0x20 name)
+inline constexpr uint32_t EventFlag = 0xC280;   // WHY: Player.EventFlag.Flags.ValueArray u16[2048]
+inline constexpr uint32_t LifeSupport = 0xD280; // WHY: FlagsDaily u16[512] ...
 inline constexpr uint32_t EntryDaily = 0xD680, RewardDaily = 0xDA80, BonusDaily = 0xDEC0;
-inline constexpr uint32_t DailyOrder = 0xE0C4; // u16[8] (unresolved name, LEAD)
+inline constexpr uint32_t DailyOrder = 0xE0C4; // WHY: u16[8], name unresolved (LEAD)
 inline constexpr uint32_t MilesNow = 0x12718, MilesTotal = 0x12720;
-// CharaMake look u8[12] (Smmh field e93442c6 at the head of the CharaMake struct): hair style, hair
-// colour, eye type, eye colour, nose, mouth, cheek type, cheek colour, skin colour, as the
-// LPlayerIcon loader 0x301f5c0 and its colour setter 0x301ff40 read them (bytes 9-11 unused there).
-inline constexpr uint32_t ToolItem = 0x12C0; // ToolPack.Tool.ItemName (8 B): the held tool (acnh_bag.h's ToolItem)
+// WHY: CharaMake look u8[12] (Smmh field e93442c6): hair style, hair colour, eye type, eye colour, nose, mouth, cheek type, cheek colour, skin colour, as the LPlayerIcon loader 0x301f5c0 and its colour setter 0x301ff40 read them (bytes 9-11 unused)
+inline constexpr uint32_t ToolItem = 0x12C0; // WHY: ToolPack.Tool.ItemName (8 B): the held tool
 inline constexpr uint32_t Look = 0x1E28, LookSize = 12;
 inline constexpr uint32_t JpegSize = 0x13550, Jpeg = 0x13554, JpegMax = 0x23000;
 inline constexpr uint32_t ProfileBirthday = 0x36598, ProfileFruit = 0x3659C, ProfileStamp = 0x3660C;
-inline constexpr uint32_t ItemBag = 0x37BF0, ItemPocket = 0x37CA8; // Item[20] + u32 count each
-inline constexpr uint32_t BagFav = 0x37C94, PocketFav = 0x37D4C;   // s8[20] `_7c3cae33` each
+inline constexpr uint32_t ItemBag = 0x37BF0, ItemPocket = 0x37CA8; // WHY: Item[20] + u32 count each
+inline constexpr uint32_t BagFav = 0x37C94, PocketFav = 0x37D4C;   // WHY: s8[20] `_7c3cae33` each
 inline constexpr uint32_t Wallet = 0x37D60, ExpandBaggage = 0x37D68;
 inline constexpr uint32_t Chest = 0x37D6C, ChestCount = 9000;
-inline constexpr uint32_t ChestOpen = Chest + ChestCount * 8; // u32: the storage capacity the house gives, not the slots in use (240 on the owner's level-4 save)
+inline constexpr uint32_t ChestOpen = Chest + ChestCount * 8; // WHY: u32: the storage capacity the house gives, not the slots in use
 inline constexpr uint32_t Savings = 0x6527C;
 inline constexpr uint32_t RecipeCollect = 0x6528C, RecipeMade = 0x6538C, RecipeNew = 0x6548C,
                           RecipeFav = 0x6558C;
 inline constexpr uint32_t Fish = 0x67BA0, Insect = 0x67C76,
-                          Dive = 0x67D4C; // u16 ids + flags + count
-} // namespace P
+                          Dive = 0x67D4C; // WHY: u16 ids + flags + count
+}
 
 struct Item {
     uint16_t id = 0xFFFE;
@@ -112,7 +82,6 @@ struct StateName {
 
 struct LiveSnapshot {
     uint64_t serial = 0;
-    // ---- readiness (each domain fails closed on its own) ----
     bool code_ok = false; ///< every pin matched
     bool save_ok = false; ///< main.dat located and sane
     bool personal_ok = false;
@@ -121,20 +90,16 @@ struct LiveSnapshot {
     bool order_ok =
         false;        ///< the game's list orders (Map residents, Critterpedia) are the pinned code
     std::string diag; ///< why something is not ready (short, ';'-separated)
-    // ---- diagnostics (acnh.diag.*: the hidden overlay and the log line, acnh_publish_diag.cpp) ----
     std::string dead_pins;     ///< the pins whose words did not match (',' separated)
     uint32_t dead_domains = 0; ///< live::Domain bits closed by those pins
     uint64_t main_base = 0, main_size = 0, heap_lo = 0, heap_hi = 0;
     uint64_t main_dat = 0; ///< main.dat's bytes (a heap object) when save_ok
     int64_t reloc = 0;     ///< the host's "__relocation_delta"
 
-    // ---- clock (TimeMgr CalendarTime = what the HUD shows) ----
     int y = 0, mo = 0, d = 0, h = 0, mi = 0, s = 0, wday = 0; ///< wday 0 = Sunday
 
-    // ---- language ----
     std::string lang_folder; ///< "USen" ... read from the game's table
 
-    // ---- island / players ----
     int player_no = -1, personal_slot = -1;
     std::u16string island_name, player_name;
     int hemi = -1; ///< Land.Weather.WeatherArea (0 north, 1 south: LEAD)
@@ -148,14 +113,12 @@ struct LiveSnapshot {
     std::array<Resident, M::VillagerCount> residents{};
     std::vector<uint8_t> structures; ///< StructureList (47 x 0x14) for house positions / icons
 
-    // ---- position ----
     float px = 0, py = 0, pz = 0;
     /// The game's current scene id (u16 at the PlayerPos pin's scene global; the position record
     /// carries the same id), -1 unread.
     int scene_id = -1;
     std::string stage_name; ///< current stage SafeString, read directly; empty when unavailable
 
-    // ---- pockets (display order: ItemPocket then ItemBag), money ----
     std::array<Item, 40> pockets{};
     int pocket_slots = 0; ///< 20 / 30 / 40 (ExpandBaggage)
     int bag_cursor = -1;  ///< the game's pocket menu cursor slot while it is open, else -1
@@ -173,22 +136,18 @@ struct LiveSnapshot {
     uint16_t reg_y = 0;
     uint8_t reg_m = 0, reg_d = 0;
 
-    // ---- critterpedia (catch order item ids) / museum ----
     std::array<std::vector<uint16_t>, 3> caught; ///< 0 insects, 1 fish, 2 sea creatures
     std::vector<uint16_t> donated;               ///< museum donation item ids
     /// read in this sample: an empty `donated` is a fresh museum only with donated_ok, else it is unread
     bool donated_ok = false, pockets_ok = false;
     int wish = -1; ///< wishes made today (need.wish), -1 unread
 
-    // ---- recipes (bit index = RecipeCraftParam.UniqueID) ----
     std::array<uint8_t, 0x100> recipe_collect{}, recipe_made{}, recipe_new{}, recipe_fav{};
 
-    // ---- Nook Miles+ ----
     std::vector<uint16_t> nmp_order;       ///< the 5 entries (u16 order table, LEAD)
     std::array<uint16_t, 512> nmp_flags{}; ///< FlagsDaily
     std::array<uint8_t, 512> nmp_reward{}, nmp_bonus{};
 
-    // ---- shop / weather / visitors ----
     uint32_t kabu_sun = 0;
     std::array<uint32_t, 14> kabu{};
     uint32_t kabu_pat = 4; ///< this week's pattern (save +0x3C: 0-3, acnh_turnips.h Pattern), above 3 = not read
@@ -209,12 +168,10 @@ struct LiveSnapshot {
     bool cranny_ok = false;
     std::array<std::array<Item, M::StockCrannyN>, M::StockCrannyDays> stock_cranny{};
 
-    // ---- island bytes for the map lane ----
     uint32_t island_rev = 0; ///< bumps when the terrain / structure / acre bytes change
     std::vector<uint8_t> land_making,
         field_blocks; ///< of revision island_rev (kept between samples)
 
-    // ---- NookPhone apps (code tables, read from the running game) ----
     struct AppDef {
         int id = -1;
         std::string label; ///< LayoutMsg/MenuDevice label ("0006")
@@ -230,15 +187,12 @@ struct LiveSnapshot {
         std::vector<int> ids; ///< the game's own installed list (phone order)
     } phone_ui;
 
-    // ---- guest addresses for the Bag page's direct writes (acnh_bag.h; 0 = not resolved) ----
     uint64_t personal_at = 0; ///< personal.dat bytes of the local player (GetPersonal)
     uint64_t actor_at = 0;    ///< the PlayerActor (ActorList / PlayerActorName)
 
-    // ---- text ----
-    /// The game's capitalisation table (CaseTable pin): u16 {lower, upper} x 188, null if unread.
+    // WHY: the game's capitalisation table (CaseTable pin): u16 {lower, upper} x 188
     std::shared_ptr<const std::vector<uint16_t>> case_table;
 
-    // ---- scene ----
     StateName phone, player, camera;
     /// The NPC the player is talking to, as its label ("dod" Orville, "cat07" a villager), read
     /// while the player's state is a talk (cDemoTalk); empty for none or unknown (FindTalkPartner).
@@ -266,7 +220,7 @@ struct LiveSnapshot {
 struct Need {
     bool pockets = true, money = true, critters = false, recipes = false, today = false,
          island = true, residents = true, scene = true, profile = false, chest = false,
-         phone = false, kabu = false, villagers = false, ///< kabu: the turnip prices alone (T9d Pockets stats)
+         phone = false, kabu = false, villagers = false, ///< kabu: the turnip prices alone
          museum = false, ///< the donation list alone (critters reads it too)
          wish = false;   ///< the one flag with today's wishes
 };
@@ -313,7 +267,6 @@ public:
     /// gets the copy, LivePassportJpeg).
     bool PassportJpeg(const Guest& g, std::vector<uint8_t>& jpeg);
 
-    // Decoded roots (absolute guest addresses).
     struct Roots {
         uint64_t save_mgr = 0;   ///< address of the SaveDataMgr pointer
         uint64_t time_mgr = 0;   ///< address of the TimeMgr pointer
@@ -385,7 +338,6 @@ private:
     std::array<uint8_t, M::MuseumCount * 8> museum_buf{};
     std::vector<uint8_t> chest_buf; ///< kept across the storage refreshes
 
-    // island change detection: the bytes of revision island_rev (land / blocks in the snapshot)
     std::vector<uint8_t> island_structures;
     std::array<std::vector<uint8_t>, 4> island_buf; ///< read buffers, kept between reads
     uint32_t island_rev = 0;
@@ -400,8 +352,6 @@ int Weekday(int y, int m, int d);
 /// Monotonic milliseconds.
 uint64_t NowMs();
 
-// ---- scenes (acnh_live_scene.cpp, r9 indoor) ----
-/// Island structure associated with a current-stage name; zero outside island buildings.
 int SceneStructure(std::string_view name);
 
-} // namespace acnh::live
+}

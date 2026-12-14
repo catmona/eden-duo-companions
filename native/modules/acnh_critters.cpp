@@ -1,9 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Where critters are found, from InsectStatusParam, FishStatusParam and SeafoodStatusParam.
-// The names of the tables' values are the game's own words (the cells hold their CRC32); the
-// places they stand for were checked against all 200 entries of the 1.6.0 tables.
+// WHY: the tables' values are the game's own words (cells hold their CRC32); the places were checked against all 200 entries of the 1.6.0 tables
 
 #include "acnh_critters.h"
 
@@ -16,7 +14,7 @@
 namespace acnh {
 namespace {
 
-// Columns of named values: CRC32 of "<column>.hshCstringRef".
+// WHY: named-value columns: CRC32 of "<column>.hshCstringRef"
 constexpr uint32_t ColShadow = 0xac0ebe24, ColFishPlace = 0x0de2a3be, ColInsectKind = 0x9b7aa0a0,
                    ColInsectWeather = 0xa103c985, ColCaptureLevel = 0xafeb1bf1, ColActionType = 0xfbace208;
 
@@ -30,11 +28,10 @@ constexpr Place FishPlaces[] = {{"River", "River", "Fluss"},
                                 {"Sea", "Sea", "Meer"},
                                 {"SeaBeachBridge", "Pier", "Pier"}};
 
-// InsectStatusParam.AppearFg: the things on the ground an insect sits on or flies around (the
-// classes of FgMainParam.InsectParam).
+// WHY: InsectStatusParam.AppearFg: the classes of FgMainParam.InsectParam
 enum Fg : uint32_t {
     White = 1 << 0,
-    Dark = 1 << 2, // blue, purple and black flowers
+    Dark = 1 << 2,
     Yellow = 1 << 4,
     Rock = 1 << 6,
     Oak = 1 << 11,
@@ -42,10 +39,9 @@ enum Fg : uint32_t {
 };
 struct InsectPlace {
     const char* kind;
-    uint32_t with, without; // bits that have to be there / must not be there
+    uint32_t with, without;
     const char *en, *de;
 };
-// The first row that fits counts.
 constexpr InsectPlace InsectPlaces[] = {
     {"Butterfly", Dark, Yellow, "By black, blue or purple flowers", "Bei schwarzen, blauen, lila Blumen"},
     {"Butterfly", Yellow, 0, "Flying by flowers", "Fliegt bei Blumen"},
@@ -81,9 +77,9 @@ constexpr InsectPlace InsectPlaces[] = {
     {"Flea", 0, 0, "On residents", "Auf Bewohnern"},
 };
 
-constexpr const char* Shadows[] = {"SS", "S", "M", "L", "LL", "LLL", "U", "J", "K"}; // J, K: a fin
+constexpr const char* Shadows[] = {"SS", "S", "M", "L", "LL", "LLL", "U", "J", "K"}; // WHY: shadow sizes J and K: a fin
 
-constexpr uint16_t Coelacanth = 2284; // the one fish with a weather; the game has that in its code
+constexpr uint16_t Coelacanth = 2284; // WHY: the coelacanth is the one fish with a weather rule, and the game has it in code, not in the table
 
 int Row(const Bcsv* t, uint16_t item) {
     const uint32_t key = Bcsv::Key("ItemID", "u16");
@@ -109,7 +105,7 @@ void Insect(const Bcsv& t, int row, CritterInfo& o) {
                     : w == Crc32("AppearInRain")    ? 4
                                                     : -1;
     }
-    const uint32_t fg_key = Bcsv::Key("AppearFg", "u8"); // three bytes
+    const uint32_t fg_key = Bcsv::Key("AppearFg", "u8");
     if (!t.Has(ColInsectKind) || !t.Has(fg_key))
         return;
     const auto cell = t.Cell(row, fg_key);
@@ -123,12 +119,12 @@ void Insect(const Bcsv& t, int row, CritterInfo& o) {
             break;
         }
     if ((fg & Dark) && !(fg & Yellow))
-        o.flowers = {2903, 2959, 2899}; // black tulips, blue roses, purple tulips
+        o.flowers = {2903, 2959, 2899}; // WHY: black tulips, blue roses, purple tulips
     else if ((fg & White) && !(fg & Yellow))
-        o.flowers = {2931, 2979, 2305}; // white roses, lilies, cosmos
+        o.flowers = {2931, 2979, 2305}; // WHY: white roses, lilies, cosmos
 }
 
-} // namespace
+}
 
 CritterInfo FindCritterInfo(Catalog& cat, int kind, uint16_t item) {
     static const char* const Tables[] = {"InsectStatusParam", "FishStatusParam", "SeafoodStatusParam"};
@@ -143,7 +139,7 @@ CritterInfo FindCritterInfo(Catalog& cat, int kind, uint16_t item) {
     }
     o.shadow = Shadow(*t, row);
     if (kind == 2) {
-        // how it swims when you dive at it: CaptureLevel '1'..'5', ActionType Stop = it stays where it is
+        // WHY: CaptureLevel '1'..'5' is how it swims when you dive at it; ActionType Stop = it stays where it is
         if (t->Has(ColActionType) && t->U(row, ColActionType) == Crc32("Stop"))
             o.speed = 0;
         else if (t->Has(ColCaptureLevel))
@@ -165,4 +161,4 @@ CritterInfo FindCritterInfo(Catalog& cat, int kind, uint16_t item) {
     return o;
 }
 
-} // namespace acnh
+}

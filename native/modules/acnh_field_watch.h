@@ -1,9 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The dailies the game keeps no flag for, told from the state of the island's tiles. No game memory in here.
-// The tiles themselves say what was done today (a hit rock is marked, a shaken tree lost its content), so
-// nothing that lies on the ground is looked at, and what happened while the companion was closed counts.
+// WHY: the game keeps no flag for these dailies: the tiles say what was done today (a hit rock is marked, a shaken tree lost its content)
 #pragma once
 
 #include <cstddef>
@@ -57,4 +55,4 @@ private:
     Tiles last;
 };
 
-} // namespace acnh::field_watch
+}

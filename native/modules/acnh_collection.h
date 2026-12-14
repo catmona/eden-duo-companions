@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Collection, opened from Pockets: its tabs, and the art guide's list, choice, motion and measures
-// (no game access, so a PC test can run it). Data: acnh_collection_data.h.
 #pragma once
 
 #include <algorithm>
@@ -29,7 +27,7 @@ struct Place {
 inline constexpr double Frame = 15;
 
 /// Where the picture itself is drawn inside its w x h place: room for the frame and its shadow;
-/// `top` = at the top of the place, level with a text column beside it (art page, fix14).
+/// `top` = at the top of the place, level with a text column beside it.
 inline Place FitIn(const Artwork& a, int w, int h, bool top = false) {
     const double m = Frame + 6;
     (void)a.statue;
@@ -108,7 +106,7 @@ public:
         const bool moving = ms - pop_ms < PopEnd || ms - hand_ms < HandMs || ms - list_ms < ListMs + 100;
         if (!dirty && !moving && !moved)
             return false;
-        moved = moving; // one more call after the motion writes the values at rest
+        moved = moving;
         dirty = false;
         ints.clear();
         texts.clear();
@@ -116,7 +114,7 @@ public:
         const auto T = [&](std::string n, std::string v) { texts.emplace_back(std::move(n), std::move(v)); };
         I("art.known", known);
         I("art.miss", known && missing);
-        I("art.all", known && !missing); // both 0 = unread: no filter
+        I("art.all", known && !missing);
         I("art.n", static_cast<double>(list.size()));
         T("art.count", std::to_string(Have()) + " / " + std::to_string(N));
         const double gone = Left(static_cast<double>(ms - list_ms), ListMs);
@@ -194,16 +192,13 @@ private:
         text("art.pic.fake", two ? key(true, PicW) : "");
         i64("art.pop", 1000 * (0.6 + 0.4 * Spring(gone, 0, 520)));
         i64("art.pop2", 1000 * (0.6 + 0.4 * Spring(gone, 70, 520)));
-        // green first, then red; the badge of each springs up when its ring is closed
         for (int side = 0; side < 2; ++side) {
             const double start = side ? 700 : 340;
             const std::string s = side ? "r" : "g";
             const int place = two ? PicW : OneW;
             const Place b = FitIn(a, place, PicH);
             i64("art." + s + ".badge", two || !side ? 1000 * Spring(gone, two ? start + 200 : 260, 300) : 0);
-            // inside the top right corner of the frame, as a sticker
             i64("art." + s + ".bx", b.x + b.w - 28 - Badge / 2.0);
-            // at the top right, or below when a spot of either picture is there
             bool low = false;
             for (const Spot& p : {a.spot[0], a.spot[1], a.spot_fake[0], a.spot_fake[1]})
                 low |= two && p.r > 0 && p.x > 0.6 && p.y < 0.3;
@@ -253,4 +248,4 @@ inline std::array<std::string, 3> Plaque(std::string_view text) {
     return {lines[0], at == 2 ? lines[1] : "", trim(artist)};
 }
 
-} // namespace acnh::coll
+}

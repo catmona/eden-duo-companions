@@ -1,10 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Drawn pictures kept packed. The host holds 64 MB of pictures, all pages together ask for more, so
-// it drops some and asks again when their page opens. Drawing one again takes tens of milliseconds,
-// unpacking it takes one or two, so a page never opens without its panels. The packing is lossless
-// (the QOI operations without its file frame): flat paper and flat panels shrink to a few percent.
+// WHY: the host holds 64 MB of pictures and drops some when all pages ask for more; drawing one again takes tens of ms and unpacking one or two, so drawn pictures are kept packed (the QOI operations without its file frame)
 #pragma once
 
 #include <cstdint>
@@ -158,4 +155,4 @@ private:
     const size_t budget;
 };
 
-} // namespace acnh
+}

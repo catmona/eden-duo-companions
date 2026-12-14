@@ -1,9 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// ACNH game fonts: bfttf decode, glyph atlases for the package font, text/glyph images for the UI
-// art recipes, BFFNT digit fonts. Format notes: acnh_font.h.
-
 #include "acnh_flavor.h"
 #include "acnh_font.h"
 
@@ -20,8 +17,7 @@
 #include "acnh_tex.h"
 #include "core/mods/modules/dsmod_module_sdk.h"
 
-// stb_truetype, private to this translation unit (static functions). Contraction off so the
-// rasteriser's float math is identical on x86-64 and AArch64.
+// WHY: stb_truetype stays private to this translation unit; contraction off so the rasteriser's float math is identical on x86-64 and AArch64
 #if defined(__clang__)
 #pragma clang fp contract(off)
 #endif
@@ -74,8 +70,7 @@ bool LatinSet(uint32_t cp) {
            (cp >= 0x2000 && cp <= 0x27BF) || (cp >= 0xE000 && cp <= 0xE2FF);
 }
 
-/// Same substitutions as the host's FallbackCodepoint (mod_ui_text.cpp), used for run slots the
-/// face lacks (a slot in the run shadows the host's own fallback).
+// WHY: the same substitutions as the host's FallbackCodepoint (mod_ui_text.cpp): a slot in the run shadows the host's own fallback
 uint32_t Fallback(uint32_t c) {
     static constexpr std::string_view latin1 =
         "AAAAAAACEEEEIIIIDNOOOOO*OUUUUYTSaaaaaaaceeeeiiiidnooooo/ouuuuyty";
@@ -106,13 +101,13 @@ struct Raster {
     std::vector<uint8_t> coverage;
     uint32_t ax{}, ay{};
 };
-} // namespace
+}
 
 struct Fonts::Face {
     std::vector<uint8_t> plain;
     stbtt_fontinfo info{};
     int units_per_em = 1000;
-    float cap_units = 0; ///< top of 'H' in font units
+    float cap_units = 0;
 };
 
 std::vector<uint8_t> DecodeBfttf(std::span<const uint8_t> file, uint32_t* key_out) {
@@ -175,7 +170,7 @@ std::shared_ptr<const Fonts::Face> Fonts::LoadFace(std::string_view face) {
     const int offset = stbtt_GetFontOffsetForIndex(f->plain.data(), 0);
     if (offset < 0 || !stbtt_InitFont(&f->info, f->plain.data(), offset))
         return nullptr;
-    // unitsPerEm (stb exposes it as the em-mapping scale)
+    // WHY: stb exposes unitsPerEm as the em-mapping scale
     f->units_per_em =
         static_cast<int>(std::lround(1.0 / stbtt_ScaleForMappingEmToPixels(&f->info, 1.0f)));
     for (const int probe : {'H', 'E', 'I'}) {
@@ -191,7 +186,7 @@ std::shared_ptr<const Fonts::Face> Fonts::LoadFace(std::string_view face) {
         stbtt_GetFontVMetrics(&f->info, &a, &d, &g);
         f->cap_units = static_cast<float>(a) * 0.7f;
     }
-    if (f->units_per_em <= 0 || !(f->cap_units > 0)) // every scale divides by these
+    if (f->units_per_em <= 0 || !(f->cap_units > 0))
         return nullptr;
     std::scoped_lock lock{mutex};
     faces[std::string{face}] = f;
@@ -249,8 +244,6 @@ std::shared_ptr<const FontAtlas> Fonts::Atlas(std::string_view spec_text) {
     if (lang_set) {
         if (!lang_cps)
             return nullptr;
-        // memoised per set: the provider parses every text of a language, and the module steps
-        // the cap down through several specs of the same set (01006F8002326000.cpp)
         {
             std::scoped_lock lock{mutex};
             if (const auto it = lang_sets.find(set); it != lang_sets.end())
@@ -258,7 +251,7 @@ std::shared_ptr<const FontAtlas> Fonts::Atlas(std::string_view spec_text) {
         }
         if (extra.empty()) {
             extra = lang_cps(set);
-            if (!extra.empty()) { // what the notebook's keyboard types, also where no game text uses it
+            if (!extra.empty()) {
                 const auto keys = [&](uint32_t a, uint32_t b) {
                     for (; a <= b; ++a)
                         extra.push_back(a);
@@ -280,9 +273,7 @@ std::shared_ptr<const FontAtlas> Fonts::Atlas(std::string_view spec_text) {
     }
     const auto main = LoadFace(face_name);
     const auto ext = LoadFace("parkext");
-    // "flavor" (acnh_flavor.h, the text-only font): every language's flavour lines, each CJK code
-    // point from the face of the language whose lines use it (Hangul KRko, Han only in CNzh / TWzh
-    // lines from those faces, Japanese lines from Seurat-B)
+    // WHY: each CJK code point comes from the face of the language whose lines use it (Hangul KRko, Han CNzh / TWzh, Japanese Seurat-B)
     const bool flavor_set = set == "flavor";
     const auto cjk = LoadFace(set == "CNzh"   ? "ui_cn"
                               : set == "TWzh" ? "ui_tw"
@@ -308,8 +299,7 @@ std::shared_ptr<const FontAtlas> Fonts::Atlas(std::string_view spec_text) {
         if (!all && !LatinSet(cp) &&
             !(lang_set && std::binary_search(extra.begin(), extra.end(), cp)))
             continue;
-        // ParkExt is the first face of every font pack; it wins for its symbols and picture
-        // glyphs (U+2000 up). Below that the main face is used (ParkExt has no Latin).
+        // WHY: ParkExt is the first face of every game font pack and has no Latin; it wins for its symbols and picture glyphs (U+2000 up)
         const Face* f = nullptr;
         float s = 0;
         int gi = 0;
@@ -362,8 +352,6 @@ std::shared_ptr<const FontAtlas> Fonts::Atlas(std::string_view spec_text) {
     }
     if (!by_cp.contains('A'))
         return nullptr;
-    // Shelf pack in code point order into the smallest power-of-two width (height <= 2x width),
-    // no glyph across a page of AtlasPageRows rows.
     uint32_t width = 0, height = 0;
     for (uint32_t w = 256; w <= MaxAtlas; w *= 2) {
         uint32_t x = 0, y = 0, shelf = 0;
@@ -381,7 +369,7 @@ std::shared_ptr<const FontAtlas> Fonts::Atlas(std::string_view spec_text) {
                 y += shelf;
                 shelf = 0;
             }
-            if (y % AtlasPageRows + ch > AtlasPageRows) { // would cross a page: next shelf/page
+            if (y % AtlasPageRows + ch > AtlasPageRows) {
                 if (x > 0) {
                     x = 0;
                     y += shelf;
@@ -396,7 +384,7 @@ std::shared_ptr<const FontAtlas> Fonts::Atlas(std::string_view spec_text) {
             shelf = std::max(shelf, ch);
         }
         const uint32_t h = y + shelf;
-        // the host takes module images up to 4096 x 4096 and 16 MiB of RGBA
+        // WHY: the host takes module images up to 4096 x 4096 and 16 MiB of RGBA
         if (fits && h <= std::min(MaxAtlas, 2 * w) &&
             uint64_t{w} * std::max<uint32_t>(h, 1) * 4 <= MaxAtlasBytes) {
             width = w;
@@ -487,9 +475,7 @@ bool Fonts::Text(std::string_view face_name, std::string_view utf8, double em_px
     std::vector<Placed> glyphs;
     float pen = 0;
     const int base = static_cast<int>(std::ceil(ascent * s)) + 2;
-    // A CJK face (DFP_GB / DFPT / AsiaKSDNR) has no Latin: what it lacks comes from Seurat-B at the
-    // same em size, as the atlas takes everything below the CJK range from the main face (a Latin
-    // villager name on a CNzh / TWzh / KRko island drew no text at all)
+    // WHY: the game's CJK faces (DFP_GB / DFPT / AsiaKSDNR) have no Latin: what they lack comes from Seurat-B at the same em size
     const auto fallback = face_name == "ui_cn" || face_name == "ui_tw" || face_name == "ui_kr"
                               ? LoadFace("ui")
                               : nullptr;
@@ -528,7 +514,7 @@ bool Fonts::Text(std::string_view face_name, std::string_view utf8, double em_px
                     maxx = std::max(maxx, g.x + x);
                     maxy = std::max(maxy, g.y + y);
                 }
-    // within the host's image limit before allocating (a long string at a large em size)
+    // WHY: the host's image limit is 4096 px, checked before allocating
     if (maxx < minx || maxx - minx >= 4096 || maxy - miny >= 4096)
         return false;
     out = Image{maxx - minx + 1, maxy - miny + 1};
@@ -598,8 +584,8 @@ std::shared_ptr<const BmpFont> Fonts::Bitmap(std::string_view name) {
     Image sheet;
     if (!BntxDecodeAny(d.data() + data, sheet_size, {}, sheet))
         return nullptr;
-    f->sheet = draw::FlipV(sheet); // stored bottom-up
-    // CMAP chain from FINF.ptrMap (each pointer = section start + 8)
+    f->sheet = draw::FlipV(sheet); // WHY: BFFNT sheets are stored bottom-up
+    // WHY: BFFNT CMAP chain from FINF.ptrMap (each pointer = section start + 8)
     size_t ptr = u32(finf + 0x1C);
     for (int guard = 0; ptr >= 8 && ptr <= d.size() && d.size() - ptr >= 0x10 && guard < 64;
          ++guard) {
@@ -638,8 +624,7 @@ bool Fonts::Number(std::string_view font, std::string_view text, double h, Rgba 
     const auto f = Bitmap(font);
     if (!f || text.empty() || h <= 0)
         return false;
-    // Ink-cropped glyph columns, overlapping 2 px (acnh_mock.BmpFont.render).
-    std::vector<std::pair<int, std::vector<float>>> gl; // width, column-major? row-major (h x w)
+    std::vector<std::pair<int, std::vector<float>>> gl;
     for (const char c : text) {
         std::vector<uint8_t> a;
         if (!f->Glyph(static_cast<unsigned char>(c), a))
@@ -674,7 +659,7 @@ bool Fonts::Number(std::string_view font, std::string_view text, double h, Rgba 
     int x = 0;
     for (const auto& [w, g] : gl) {
         for (int y = 0; y < f->cell_h; ++y)
-            for (int k = std::max(0, -x); k < w && x + k < wsum; ++k) { // 1 px glyphs step back
+            for (int k = std::max(0, -x); k < w && x + k < wsum; ++k) {
                 float& v = a[size_t(y) * wsum + x + k];
                 v = std::max(v, g[size_t(y) * w + k]);
             }
@@ -710,4 +695,4 @@ bool Fonts::Number(std::string_view font, std::string_view text, double h, Rgba 
     return true;
 }
 
-} // namespace acnh
+}

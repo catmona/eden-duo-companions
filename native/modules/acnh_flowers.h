@@ -1,10 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Flower breeding: the genes of a plant, what stands on the island, the odds of a pair, and what the
-// flowers page of the Collection shows. No game memory and no drawing in here.
-//
-// A genotype is r * 27 + y * 9 + w * 3 + s, each 0 to 2; a gene the species does not have is 0.
 #pragma once
 
 #include <array>
@@ -94,4 +90,4 @@ private:
     int lists = 0;
 };
 
-} // namespace acnh::flowers
+}

@@ -17,7 +17,6 @@ constexpr char Key[] = "module:acnh/";
 constexpr char Letters[] = "rwypoukbgd";
 constexpr const char* ColourKey[] = {"red",    "white", "yellow", "pink",  "orange",
                                      "purple", "black", "blue",   "green", "gold"};
-/// The v5 page's colour words, by place in "rwypoukbgd": English, its plural, German.
 struct Word {
     const char *en, *ens, *de;
 };
@@ -30,14 +29,12 @@ std::string Upper(std::string s) {
         s[0] = static_cast<char>(s[0] - 'a' + 'A');
     return s;
 }
-constexpr int64_t First = 120, Each = 140, Slide = 620, Pop = 600; // ms
-constexpr int Out = 960;                                          // a card waits right of the screen
+constexpr int64_t First = 120, Each = 140, Slide = 620, Pop = 600;
+constexpr int Out = 960;
 
-/// The spring of the companion's ticks: 0 to 1, a little over.
 double Spring(double x) {
     return x <= 0 ? 0 : x >= 1 ? 1 : 1 - std::exp(-6 * x) * std::cos(9 * x);
 }
-/// For the way of a whole card: it goes only some 1 % too far.
 double Settle(double x) {
     return x <= 0 ? 0 : x >= 1 ? 1 : 1 - std::exp(-7 * x) * std::cos(4 * x);
 }
@@ -75,13 +72,12 @@ int ItemOf(int species, char colour) {
 
 std::string Pic(int species, char colour, bool here, int w, int h) {
     const std::string id = std::to_string(ItemOf(species, colour));
-    if (id == "0") // a species without data
+    if (id == "0")
         return {};
     return std::string{Key} + (here ? "ui/flow/pic/" + id + "?w=" : "ui/flow/fade/" + id + "?w=") +
            std::to_string(w) + "&h=" + std::to_string(h);
 }
 
-/// Which parents of a step stand on the island. Two of the same kind need two plants.
 std::pair<bool, bool> Here(const data::StepRow& r, const Island& is) {
     const int order = is.Order();
     const auto have = [&](const data::Parent& p) -> int {
@@ -111,7 +107,6 @@ bool Done(const data::StepRow& r, const Island& is) {
     return false;
 }
 
-/// The mark of a flower that looks like others: 0 = none, -1 = from a seed bag, else the step it comes from.
 int Mark(const Steps& st, int n, const data::Parent& p) {
     if (!p.special)
         return 0;
@@ -131,7 +126,7 @@ std::string MarkPic(int mark) {
                       : std::string{Key} + "ui/flow/step?s=42&n=" + std::to_string(mark);
 }
 
-} // namespace
+}
 
 int ColourAt(char letter) {
     const char* at = std::strchr(Letters, letter);
@@ -146,7 +141,7 @@ char ColourOf(int species, int genotype) {
 std::array<double, 81> Children(int a, int b) {
     std::array<double, 81> out{};
     out[0] = 1;
-    for (const int m : {27, 9, 3, 1}) { // a parent gives one of its two alleles: value / 2 is its chance of a 1
+    for (const int m : {27, 9, 3, 1}) { // WHY: the game's breeding: a parent gives one of its two alleles, so value / 2 is its chance of a 1
         const double p = (a / m % 3) / 2.0, q = (b / m % 3) / 2.0;
         const double part[3] = {(1 - p) * (1 - q), p * (1 - q) + q * (1 - p), p * q};
         std::array<double, 81> next{};
@@ -227,7 +222,6 @@ void Page::Facts(int64_t ms) {
         T(c + "pic", Pic(species, s.order[i], !ok || have, 76, 76));
         T(c + "n", ok && have ? std::to_string(have) : "");
         T(c + "no", ok && !have ? "-" : "");
-        // it starts smaller, swells past its size and comes back, and the number hops once
         I(c + "pop", Milli(0.7 + 0.3 * (1 + 1.6 * (Spring(x) - 1))));
         I(c + "hop", x >= 0.5 ? 0 : -std::lround(14 * std::sin(6.2831853 * x)));
     }
@@ -240,7 +234,7 @@ void Page::Facts(int64_t ms) {
         const std::string c = "s." + std::to_string(i) + ".";
         const auto [a, b] = ok ? Here(r, island) : std::pair{true, true};
         const bool done = ok && Done(r, island);
-        const int row = std::min(i, 6); // what is below the screen comes with the last one
+        const int row = std::min(i, 6);
         const double in = static_cast<double>(ms - start - First - Each * row);
         I(c + "x", std::lround(Out * (1 - Settle(in / Slide))));
         T(c + "card", std::string{Key} + "ui/flow/card?w=864&h=146&on=" + (a && b ? "1" : "0"));
@@ -248,13 +242,13 @@ void Page::Facts(int64_t ms) {
         T(c + "b", Pic(species, r.b.colour, b, 84, 84));
         T(c + "am", MarkPic(Mark(st, i, r.a)));
         T(c + "bm", MarkPic(Mark(st, i, r.b)));
-        bool used = false; // a later step asks for exactly this flower
+        bool used = false;
         for (int k = i + 1; k < st.n; ++k)
             used |= Mark(st, k, st.p[k].a) == i + 1 || Mark(st, k, st.p[k].b) == i + 1;
         T(c + "cm", MarkPic(used ? i + 1 : 0));
         T(c + "c", Pic(species, r.colour, true, 84, 84));
         I(c + "pop", Milli(Spring((in - 240) / Pop)));
-        T(c + "name", ColourKey[ColourAt(r.colour)]); // the publisher puts the word in
+        T(c + "name", ColourKey[ColourAt(r.colour)]);
         T(c + "pct", PercentText(Percent(r), comma));
         I(c + "done", done);
         I(c + "tick", Milli(!done       ? 0
@@ -262,18 +256,16 @@ void Page::Facts(int64_t ms) {
                                         : Spring((in - 420) / Pop)));
     }
 
-    // v5 page (context/mocks/p3/flowers.png): grown colours, the next three pairs to try, the next goal
     int grown = 0;
     for (int i = 0; i < n; ++i) {
         const std::string c = "c." + std::to_string(i) + ".";
         const bool have = ok && island.colour[species][ColourAt(s.order[i])] > 0;
         grown += have;
         I(c + "on", have);
-        T(c + "name", ColourKey[ColourAt(s.order[i])]); // the publisher puts the word in
+        T(c + "name", ColourKey[ColourAt(s.order[i])]);
         T(c + "v5", Pic(species, s.order[i], !ok || have, 72, 72));
     }
     I("v5.grown", ok ? grown : -1);
-    // the tiles are laid out for 6, 7 and 9 colours: L<count>.<i> = 0 another layout, 1 grown, 2 not grown (yet)
     for (const int l : {6, 7, 9})
         for (int i = 0; i < l; ++i)
             I("L" + std::to_string(l) + "." + std::to_string(i),
@@ -287,7 +279,7 @@ void Page::Facts(int64_t ms) {
         return at && *at && s.seed[at - s.order] == p.gene;
     };
     const auto crop = [](std::string pic) { return pic.empty() ? pic : pic + "&crop=1"; };
-    const auto bought = [&](char colour) { // a colour sold as seeds: never a pair's aim, nor the goal
+    const auto bought = [&](char colour) {
         const char* at = std::strchr(s.order, colour);
         return at && *at && s.seed[at - s.order] >= 0;
     };
@@ -295,8 +287,6 @@ void Page::Facts(int64_t ms) {
         return x == y ? (comma ? "zwei " + word(x, false) : "two " + word(x, true))
                       : word(x, false) + (comma ? " und " : " and ") + word(y, false);
     };
-    // the pairs: first the steps that breed a colour no seed bag sells (roses: orange, pink, purple, black ...), then,
-    // when fewer than three are left, the hybrid steps (a special white or red on the way to blue)
     int pick[3], shown = 0, goal = -1;
     for (const bool pass : {true, false})
         for (int i = 0; i < st.n && shown < 3; ++i) {
@@ -305,26 +295,21 @@ void Page::Facts(int64_t ms) {
                 continue;
             pick[shown++] = i;
         }
-    // the goal is the far end of the chain: the last colour not grown that no seed bag sells (roses: blue), so it
-    // does not repeat the first pair above (b05); `ahead` counts the steps not done on the way to it
     int ahead = 0;
     for (int i = st.n - 1; i >= 0 && goal < 0; --i)
         if (!(ok && Done(st.p[i], island)) && !bought(st.p[i].colour))
             goal = i;
     for (int i = 0; i <= goal; ++i)
         ahead += !(ok && Done(st.p[i], island)) && !bought(st.p[i].colour);
-    bool seeds = true; // every pair shown is of seed-bag flowers
+    bool seeds = true;
     for (int k = 0; k < shown; ++k) {
         const data::StepRow& r = st.p[pick[k]];
         const std::string c = "p." + std::to_string(k) + ".";
         const auto [a, b] = ok ? Here(r, island) : std::pair{true, true};
         I(c + "on", 1);
-        // the parents in their own colours (what to look for), the flower filling its tile; the note says which are missing
         T(c + "a", crop(Pic(species, r.a.colour, true, 76, 76)));
         T(c + "b", crop(Pic(species, r.b.colour, true, 76, 76)));
         T(c + "c", crop(Pic(species, r.colour, true, 76, 76)));
-        // the line says how many children wear the colour (white x red roses: pink 28 and 31, 1 in 2), not the odds of
-        // the one genotype a later step keeps (b06: "1 in 4 will be pink")
         const std::array<double, 81> kids = Children(r.a.gene, r.b.gene);
         double pct = 0;
         for (int g = 0; g < 81; ++g)
@@ -342,7 +327,6 @@ void Page::Facts(int64_t ms) {
             const bool one = a || b;
             const char need = !a ? r.a.colour : r.b.colour;
             const bool buy = (!a ? sa : true) && (!b ? sb : true);
-            // seed bags: "Buy white seeds" for a pair of two whites, "Buy white and red seeds"
             const std::string what = one || (buy && r.a.colour == r.b.colour) ? word(need, false) : both(r.a.colour, r.b.colour);
             note = buy ? (comma ? "Samen: " + what : "Buy " + what + " seeds")
                        : (comma ? "Es fehlt: " + what : "Breed " + what + " first");
@@ -351,7 +335,6 @@ void Page::Facts(int64_t ms) {
     }
     for (int j = shown; j < 3; ++j)
         I("p." + std::to_string(j) + ".on", 0);
-    // the empty-tile rule is about the pairs, so it sits on their card (b05: it was under "Next goal")
     const std::string tile = comma ? " · neben jedem Paar ein Feld frei" : " · an empty tile beside each pair";
     T("v5.pnote", shown == 0 ? "" : (seeds ? (comma ? "Eltern aus Samen" : "parents from seed bags")
                                            : (comma ? "Samen- und gezüchtete Eltern" : "seed-bag and bred parents")) + tile);
@@ -362,13 +345,11 @@ void Page::Facts(int64_t ms) {
         const int ha = island.colour[species][ColourAt(r.a.colour)], hb = island.colour[species][ColourAt(r.b.colour)];
         const int pairs = r.a.colour == r.b.colour ? ha / 2 : std::min(ha, hb);
         const std::string what = Upper(word(r.colour, false)) + ": ";
-        // with no pair ready, the goal says what makes one, not "0 pairs ready"
         const bool shownGoal = std::find(pick, pick + shown, goal) != pick + shown;
         const std::string steps = std::to_string(ahead) + (comma ? (ahead == 1 ? " Schritt entfernt" : " Schritte entfernt")
                                                                  : (ahead == 1 ? " step away" : " steps away"));
         const std::string from = (comma ? "aus " : "from ") + both(r.a.colour, r.b.colour) +
                                  (r.a.special || r.b.special ? (comma ? ", dafür gezüchtet" : " bred for it") : "");
-        // the line under it says what the line above does not: the pair that makes it, or how far it is
         T("v5.goal.sub", !ok ? "" : pairs == 0 && !shownGoal ? from : pairs == 0 ? steps : from);
         T("v5.goal.line", !ok          ? what + (comma ? "die seltenste Farbe" : "the rarest color")
                           : pairs == 0 && !shownGoal ? what + std::to_string(ahead) + (comma ? (ahead == 1 ? " Schritt entfernt" : " Schritte entfernt")
@@ -383,4 +364,4 @@ void Page::Facts(int64_t ms) {
     }
 }
 
-} // namespace acnh::flowers
+}

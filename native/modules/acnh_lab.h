@@ -1,15 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Animal Crossing: New Horizons companion: the lab. A scenario (acnh-v3/lab/scenarios/<id>.json in the pipeline) is the
-// game state one screen needs: a LiveSnapshot, an ExtraSnapshot, the module actions that open the screen and the debug
-// props it forces. The same publish code runs on it in two places:
-//   host    lab_host.cpp (native/lab, MSVC) feeds one scenario per run and writes every bind as a values JSON;
-//   device  with <files>/acnh-lab/ present at start (absent: one stat, nothing else), each sample reads the prop
-//           debug.acnh.lab (a step number); a new step loads <files>/acnh-lab/<step>.json instead of reading the game
-//           and logs "ACNH lab: step <n> id=<id> ok|bad <why>". Without the directory the module never looks again.
-// The device side is in diagnostics builds only (EDEN_ACNH_LAB): the scenarios' debug.acnh.* props are read only there,
-// and a release module carries none of the lab (its parser and snapshot copies were 1.2 MB of the module file).
+// WHY: a release module carries none of the lab: its parser and snapshot copies are 1.2 MB of the module file
 #pragma once
 
 #include <cstdint>
@@ -61,10 +53,10 @@ int StepProp();
 /// Host only: moves live::NowMs forward (simulated time). The device never calls it (the offset stays 0).
 void AdvanceMs(int64_t ms);
 
-} // namespace acnh::lab
+}
 
 namespace acnh {
 class Live;
 /// Host lab: every later LiveSample publishes `scenario` instead of reading the game; its actions run now, once.
 void LiveLabSet(Live* live, const lab::Scenario& scenario);
-} // namespace acnh
+}

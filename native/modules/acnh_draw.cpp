@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Pillow-compatible raster helpers (see acnh_draw.h). Built with -ffp-contract=off (CMake) so
-// the float32 tint matches numpy bit for bit on x86-64 and AArch64.
+// WHY: built with -ffp-contract=off so the float32 tint matches numpy bit for bit on x86-64 and AArch64
 
 #include "acnh_draw.h"
 #include "acnh_ui_theme.h"
@@ -16,7 +15,7 @@
 
 namespace acnh::draw {
 namespace {
-constexpr int PrecisionBits = 32 - 8 - 2; // Pillow Resample.c, 8 bpc
+constexpr int PrecisionBits = 32 - 8 - 2; // WHY: Pillow Resample.c, 8 bpc
 
 inline uint8_t Clip8(int v) {
     return static_cast<uint8_t>(v < 0 ? 0 : v > 255 ? 255 : v);
@@ -38,15 +37,15 @@ int Hex(char c) {
     return -1;
 }
 int PyRound(double v) {
-    return static_cast<int>(std::nearbyint(v)); // round half to even, like Python's round()
+    return static_cast<int>(std::nearbyint(v)); // WHY: round half to even, like Python's round()
 }
 
-// Pillow ImagingConvert "RGBA" -> "RGBa" and back.
+// WHY: Pillow ImagingConvert "RGBA" -> "RGBa" and back
 Image Premultiply(const Image& in) {
     Image out = in;
     for (size_t p = 0; p < out.rgba.size(); p += 4) {
         const uint32_t a = out.rgba[p + 3];
-        if (a != 255) // Pillow 12: every pixel, alpha 0 included (-> black)
+        if (a != 255) // WHY: Pillow 12 premultiplies every pixel, alpha 0 included (-> black)
             for (int c = 0; c < 3; ++c)
                 out.rgba[p + c] = static_cast<uint8_t>(MulDiv255(out.rgba[p + c], a));
     }
@@ -73,8 +72,8 @@ double Lanczos(double x) {
 
 struct Coeffs {
     int ksize;
-    std::vector<int> bounds; // xmin, xcount per output pixel
-    std::vector<int> k;      // ksize per output pixel, fixed point
+    std::vector<int> bounds;
+    std::vector<int> k;
 };
 Coeffs Precompute(int in_size, int out_size) {
     const double scale = static_cast<double>(in_size) / out_size;
@@ -150,7 +149,7 @@ Image ResampleV(const Image& in, int h) {
     }
     return out;
 }
-} // namespace
+}
 
 Rgba Color(std::string_view hex) {
     if (hex.starts_with('#'))
@@ -210,7 +209,7 @@ Image TintVtx(const Image& img, Rgba black, Rgba white, const float v[4]) {
 }
 
 Image MaskTint(const Image& mask, Rgba colour, int alpha) {
-    colour = theme::Ink(colour); // dark and AMOLED (acnh_ui_theme.h); a no-op on the light look
+    colour = theme::Ink(colour);
     return Tint(mask, WithAlpha(colour, 0), WithAlpha(colour, alpha < 0 ? colour.a : alpha));
 }
 
@@ -261,8 +260,6 @@ uint8_t LinearToSrgb(float v) {
     const double s = c <= 0.0031308 ? c * 12.92 : 1.055 * std::pow(c, 1.0 / 2.4) - 0.055;
     return static_cast<uint8_t>(std::lround(s * 255.0));
 }
-// One separable area pass over a premultiplied linear float image (iw x ih -> ow x oh, only one
-// axis changing).
 std::vector<float> AreaPass(const std::vector<float>& in, int iw, int ih, int ow, int oh) {
     const bool horizontal = ow != iw;
     const int n_in = horizontal ? iw : ih, n_out = horizontal ? ow : oh;
@@ -288,7 +285,7 @@ std::vector<float> AreaPass(const std::vector<float>& in, int iw, int ih, int ow
     }
     return out;
 }
-} // namespace
+}
 
 Image ResizeArea(const Image& img, int w, int h) {
     w = std::max(1, w);
@@ -297,7 +294,7 @@ Image ResizeArea(const Image& img, int w, int h) {
         return Image{w, h};
     if (img.w == w && img.h == h)
         return img;
-    const int aw = std::min(w, img.w), ah = std::min(h, img.h); // area-shrunk size
+    const int aw = std::min(w, img.w), ah = std::min(h, img.h);
     if (aw == img.w && ah == img.h)
         return Resize(img, w, h);
     Image cur;
@@ -338,8 +335,6 @@ Image SizeTo(const Image& img, double s, double w, double h) {
     if (img.Empty())
         return img;
     if (s > 0 && (w > 0 || h > 0)) {
-        // both: the exact w x h (one alone keeps the aspect) centred on a transparent s x s box,
-        // never scaled to the box (a box smaller than the image crops it, centred)
         const Image sized = SizeTo(img, 0, w, h);
         if (sized.Empty())
             return {};
@@ -441,7 +436,7 @@ Image Rotate90(const Image& img) {
 }
 
 namespace {
-void Put(Image& dst, const Image& src, int x0, int y0) { // Pillow paste (no mask): replace
+void Put(Image& dst, const Image& src, int x0, int y0) { // WHY: Pillow paste without a mask replaces
     for (int y = 0; y < src.h; ++y)
         for (int x = 0; x < src.w; ++x) {
             const int dx = x + x0, dy = y + y0;
@@ -449,7 +444,7 @@ void Put(Image& dst, const Image& src, int x0, int y0) { // Pillow paste (no mas
                 std::memcpy(dst.At(dx, dy), src.At(x, y), 4);
         }
 }
-} // namespace
+}
 
 Image MirrorH(const Image& img) {
     Image out{img.w * 2, img.h};
@@ -492,7 +487,7 @@ Image Nine(const Image& src, int b, double wd, double hd, double rd) {
     const int r =
         static_cast<int>(std::min({rd, static_cast<double>(w / 2), static_cast<double>(h / 2)}));
     Image out{std::max(1, w), std::max(1, h)};
-    const int SW = src.w, SH = src.h; // non-square sources (the CmnDialog window is 586x325)
+    const int SW = src.w, SH = src.h; // WHY: the CmnDialog window is 586x325, not square
     const auto put = [&](int sx0, int sy0, int sx1, int sy1, int dx0, int dy0, int dx1, int dy1) {
         const Image part = Crop(src, sx0, sy0, sx1, sy1);
         Put(out, Resize(part, std::max(1, dx1 - dx0), std::max(1, dy1 - dy0)), dx0, dy0);
@@ -552,7 +547,7 @@ Image Tile(int w, int h, const Image& t, int off_x, int off_y) {
             const uint8_t* s = t.At(tx, ty);
             uint8_t* d = out.At(x, y);
             const uint32_t m = s[3];
-            // Pillow paste(t, xy, t) onto transparent: BLEND(mask, 0, in) = DIV255(in * mask)
+            // WHY: Pillow paste(t, xy, t) onto transparent: BLEND(mask, 0, in) = DIV255(in * mask)
             for (int c = 0; c < 4; ++c) {
                 const uint32_t tmp = uint32_t(s[c]) * m + 128;
                 d[c] = static_cast<uint8_t>(ShiftDiv255(tmp));
@@ -651,7 +646,6 @@ void FillRoundRect(Image& dst, double x0, double y0, double x1, double y1, doubl
     Image layer{std::max(1, ix1 - ix0), std::max(1, iy1 - iy0)};
     for (int y = iy0; y < iy1; ++y)
         for (int x = ix0; x < ix1; ++x) {
-            // 4x4 supersampled coverage of the rounded rect
             int hits = 0;
             for (int sy = 0; sy < 4; ++sy)
                 for (int sx = 0; sx < 4; ++sx) {
@@ -687,8 +681,7 @@ void AffineComposite(Image& dst, const Image& src, const double inv[6]) {
             const double xc = x + 0.5, yc = y + 0.5;
             const double sx = inv[0] * xc + inv[1] * yc + inv[2] - 0.5;
             const double sy = inv[3] * xc + inv[4] * yc + inv[5] - 0.5;
-            // floor(s) in [-1, size) <=> s in [-1, size): checked on the doubles, so a huge or NaN
-            // coordinate (a near-singular pane matrix) never reaches the int conversion
+            // WHY: a near-singular pane matrix gives huge or NaN coordinates, so they are checked on the doubles before the int conversion
             if (!(sx >= -1.0 && sy >= -1.0 && sx < pre.w && sy < pre.h))
                 continue;
             const int ix = static_cast<int>(std::floor(sx)), iy = static_cast<int>(std::floor(sy));
@@ -706,4 +699,4 @@ void AffineComposite(Image& dst, const Image& src, const double inv[6]) {
     Composite(dst, layer, 0, 0);
 }
 
-} // namespace acnh::draw
+}

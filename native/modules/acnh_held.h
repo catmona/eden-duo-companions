@@ -1,12 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The held tool (v5 slice "held"). The personal save keeps the tool in the player's hand at
-// personal+0x12C0 (ToolPack.Tool.ItemName, 8 bytes: acnh_bag.h ToolItem, acnh_live.cpp reads it).
-// The class comes from the game's own table at runtime: ItemParam.ItemKind (CRC32 of a label of the
-// ItemKind table, "Kind_Axe" or "Axe"), never a typed id list. Published every tick:
-//   hold.item  the held item id, 0 none
-//   hold.tool  0 none, 1 rod, 2 net, 3 shovel, 4 axe, 5 watering can, 6 other tool
+// WHY: the personal save keeps the held tool at personal+0x12C0 (ToolPack.Tool.ItemName, 8 bytes); its class comes from ItemParam.ItemKind (CRC32 of an ItemKind label, "Kind_Axe" or "Axe")
 #pragma once
 
 #include <cstddef>
@@ -49,4 +44,4 @@ template <class LabelOf> inline int ToolClass(uint16_t id, LabelOf&& kind_label)
     return ClassifyKind(kind_label(id));
 }
 
-} // namespace acnh::held
+}

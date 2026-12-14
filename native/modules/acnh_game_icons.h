@@ -1,9 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The companion's small icons, made of the game's own pictures, icon masks and symbol font, all read from the
-// player's romfs while the companion runs. Tried before the drawn pieces of the same keys (acnh_ui_art.cpp); a
-// missing picture answers false and the drawn piece stands in.
 #pragma once
 
 #include "acnh_types.h"
@@ -41,4 +38,4 @@ bool Stitch(const Source& src, Image& out, double x0, double y0, double x1, doub
 /// Whether the key is one of the full-colour pictures no theme recolours.
 bool IsPicture(std::string_view group, std::string_view piece);
 
-} // namespace acnh::gameicons
+}

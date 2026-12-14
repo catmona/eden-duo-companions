@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Katrina's fortune guide: her words (facts txt.kat.*), when it shows, and the picture of the whole card.
-// The card is event sheet 10; the single rows for another screen are ui/map/fortunerow (acnh_ui_map.cpp).
 #pragma once
 
 #include <string>
@@ -39,4 +37,4 @@ inline bool Here(const std::string& kat, const std::string& visitor, const std::
     return !kat.empty() && (visitor == kat || partner == kat);
 }
 
-} // namespace acnh::fortune
+}

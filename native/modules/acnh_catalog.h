@@ -1,23 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Game tables and text for the ACNH companion, read lazily from the player's romfs (BCSV + MSBT).
-// Joins (all derived directly from the game's own data tables):
-//   item pocket icon   ItemParam.ItemMenu (enum cell) == CRC32(ItemMenuIcon.Label)
-//                      -> Model/Layout_MenuIcon_<ItemMenuIcon.ResName>
-//   item full art      Layout_{FtrIcon,ClosetIcon,DIYRecipeIcon,CookingIcon,GardeningIcon,
-//                      DoorOrnamentIcon}_<ItemParam.ResName>, first that exists (which one the
-//                      game picks is a LEAD)
-//   stack size         ItemKind.MultiHoldMaxNum where CRC32(ItemKind.Label) == ItemParam.ItemKind
-//   item name          String/Item/STR_ItemName_* label "<ItemKind>_<id:05d>" ("_pl" = plural);
-//                      clothing: Outfit/GroupName/STR_OutfitGroupName_<Kind> "<group:03d>" via
-//                      Outfit/GroupColor/STR_OutfitGroupColor_<Kind> "<group>_<kind>_<id:05d>"
-//   critters           Insect/Fish/SeafoodStatusParam (UniqueID, ItemID, ResName[Field]);
-//                      book art Layout_Book{Insect,Fish,DiveFish}Icon_<res>
-//   villagers          NmlNpcParam (Label "ant00", birthday) -> Layout_NpcIcon_<Label>,
-//                      names String/Npc/STR_NNpcName
-// Thread-safe; tables are loaded once and never freed, so references stay valid (the table
-// accessors hand out an empty list until the load succeeds, never a list still being filled).
+// WHY: joins from the game's own tables: pocket icon ItemParam.ItemMenu == CRC32(ItemMenuIcon.Label) -> Layout_MenuIcon_<ResName>; stack ItemKind.MultiHoldMaxNum; names STR_ItemName_* "<ItemKind>_<id:05d>"; tables load once and are never freed, so references stay valid
 #pragma once
 
 #include <array>
@@ -165,4 +149,4 @@ private:
     std::map<std::string, std::vector<int>, std::less<>> weather; ///< label -> 24 types
 };
 
-} // namespace acnh
+}

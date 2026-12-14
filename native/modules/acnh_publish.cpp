@@ -1,19 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// ACNH companion publishing (acnh_publish.h). Joins (all from the game's own data):
-//   villager label  NmlNpcRaceParam row[species].Label + variant "%02d" (an empty slot has no
-//                   NmlNpcParam row; species-as-row-index is the catalog's join, LEAD)
-//   item count      FreeParam low u16 + 1 for stackables (ItemKind.MultiHoldMaxNum > 1), as the
-//                   native pocket shows (LIVE-checked)
-//   critter list    the Critterpedia's own lists, in its order: romfs Pack/StaticParam.pack
-//                   Param/Item/PictureBook/Item{Insect,Fish,Seafood}BookData.byml (item ids; main
-//                   0x1959be0 loads them as InsectBook/FishBook/SeafoodBook, cell i of kind k =
-//                   list[i], 0x2e46668; LIVE-equal to the game's lists 80/80/40)
-//   resident order  the Map app's: valid villagers in slot order, stable sort by Animal.BirthDate
-//                   (main 0x255eba0, LIVE-checked), laid out by the app after the player
-//   recipe category ItemParam.ItemUICategory of the result item (acnh_mock.py RECIPE_CATS, LEAD)
-//   house of a resident  StructureList uid 9 + slot (NHSE LEAD, also used by the map lane)
+// WHY: joins from the game's own data: villager label = NmlNpcRaceParam row[species].Label + variant "%02d" (LEAD); item count = FreeParam low u16 + 1 for stackables; critter lists from Pack/StaticParam.pack Param/Item/PictureBook/Item{Insect,Fish,Seafood}BookData.byml (main 0x1959be0, cell i of kind k = list[i], 0x2e46668); resident order = valid villagers by slot, stable sort by Animal.BirthDate (0x255eba0); recipe category = ItemParam.ItemUICategory of the result (LEAD); a resident's house = StructureList uid 9 + slot (NHSE LEAD)
 
 #include "acnh_fortune.h"
 #include "acnh_publish.h"
@@ -49,16 +37,13 @@ namespace acnh {
 using namespace pub;
 namespace {
 
-// ---- calendar -----------------------------------------------------------------------------------
-// Ymd, CivilFromDays and GameDate live in acnh_publish_detail.h (one home for the game date).
-// ---- static texts: txt.<key> = (message path, label) or our own English word ----------------
 struct TxtDef {
     const char* key;
-    const char* path; ///< nullptr = own word
+    const char* path;
     const char* label;
     const char* english;
-    bool width = false; ///< also txt.<key>.w (only where the package sizes a chip / pill by it)
-    bool sentence = false; ///< English: only the first word capitalised ("Sea Creatures" -> "Sea creatures", the designs' tabs)
+    bool width = false;
+    bool sentence = false;
 };
 const TxtDef Txt[] = {
     {"title.press", "LayoutMsg/Title", "0002", "Press A"},
@@ -75,15 +60,14 @@ const TxtDef Txt[] = {
     {"crit.hr.18", "LayoutMsg/MenuBookDetail", "0310", "6"},
     {"crit.hr.ap0", "LayoutMsg/MenuBookDetail", "0315", "AM"},
     {"crit.hr.ap12", "LayoutMsg/MenuBookDetail", "0316", "PM"},
-    {"diy.chip.0", "String/STR_CategoryName", "3101", "All", true}, // すべて (2001 = "everyone")
+    {"diy.chip.0", "String/STR_CategoryName", "3101", "All", true}, // WHY: 3101 is すべて; 2001 means "everyone"
     {"diy.chip.1", "String/STR_CategoryName", "0902", "Craftable", true},
     {"diy.chip.2", "String/STR_CategoryName", "0903", "Favorites", true},
     {"diy.chip.3", "String/STR_CategoryName", "0904", "Not Crafted Yet", true},
     {"hemi.0", "LayoutMsg/DreamIslandName", "0030", "Northern Hemisphere"},
     {"hemi.1", "LayoutMsg/DreamIslandName", "0031", "Southern Hemisphere"},
     {"map.residents", "LayoutMsg/MenuMapFull", "0401", "Residents", true},
-    // the map view reset pill (mapzoom lane): the game has no "Reset" word in its UI texts; the
-    // key-guide "Back" (KeyGuide 0102, every language) = back to the whole island
+    // WHY: the game has no "Reset" word in its UI texts, so the map reset pill uses KeyGuide 0102 "Back"
     {"map.reset", "LayoutMsg/KeyGuide", "0102", "Back", true},
     {"tab.bag", "String/STR_Common", "958", "Pockets", true},
     {"tab.critters", "LayoutMsg/MenuDevice", "0005", "Critterpedia", true},
@@ -92,13 +76,11 @@ const TxtDef Txt[] = {
     {"tab.phone", "String/STR_Common", "900", "NookPhone", true},
     {"theme.title", "String/STR_CategoryName", "0021", "Wallpaper"},
     {"today.nmp", "LayoutMsg/MenuPointTopBar", "0001", "Nook Miles+", true},
-    // daily checklist (piece 2): NPC names from the game's own name table (DE included)
     {"chk.boc", "String/Npc/STR_SNpcName", "boc", "Daisy Mae", true},
     {"chk.skk", "String/Npc/STR_SNpcName", "skk", "Kicks", true},
 };
 
-// T9d: words the game has no known message label for (companion-side, EN / DE; other languages
-// take the English word). Game msbt first wherever a label is known (Txt above), this table second.
+// WHY: the game has no known message label for these words (EN / DE; other languages take the English word)
 struct OwnWord {
     const char* key;
     const char* en;
@@ -106,10 +88,10 @@ struct OwnWord {
 };
 const OwnWord Own[] = {
     {"bag.wallet", "Bells", "Sternis"},
-    {"bag.savings", "Savings", "Erspartes"}, // the bank app's "Savings Balance" is too long
+    {"bag.savings", "Savings", "Erspartes"},
     {"bag.sell", "Sell price", "Verkaufspreis"},
     {"bag.museum", "Museum", "Museum"},
-    {"bag.choose", "Choose an item", "Wähle einen Gegenstand"}, // the card with nothing selected
+    {"bag.choose", "Choose an item", "Wähle einen Gegenstand"},
     {"bag.recipe", "DIY recipe", "DIY-Anleitung"},
     {"bag.storage", "Storage", "Lager"},
     {"bag.turnip", "Turnips today", "Rüben heute"},
@@ -118,7 +100,6 @@ const OwnWord Own[] = {
     {"today.word", "Today", "Heute"},
     {"theme.panels", "Panels", "Felder"},
     {"theme.hint", "Hold a tab to change", "Tab halten zum Wechseln"},
-    // Map hold sheet: which badges the map shows (flags map.f.res / home / vis)
     {"map.filters", "Show on the map", "Auf der Karte zeigen"},
     {"map.fres", "Outdoors", "Draußen"},
     {"map.fhome", "At home", "Zu Hause"},
@@ -141,7 +122,7 @@ const OwnWord Own[] = {
     {"turn.say1", "Sell from Monday on", "Verkauf ab Montag"},
     {"turn.say2", "No price yet", "Noch kein Preis"},
     {"turn.say3", "No turnips with you", "Keine Rüben dabei"},
-    {"look.wp", "Wrapping paper", "Geschenkpapier"}, // ans3 (owner 20): the Home look hint, short form
+    {"look.wp", "Wrapping paper", "Geschenkpapier"},
     {"flow.sp.0", "Roses", "Rosen"},
     {"flow.sp.1", "Tulips", "Tulpen"},
     {"flow.sp.2", "Pansies", "Stiefmütterchen"},
@@ -151,7 +132,7 @@ const OwnWord Own[] = {
     {"flow.sp.6", "Windflowers", "Anemonen"},
     {"flow.sp.7", "Mums", "Chrysanthemen"},
     {"flow.island", "On your island", "Auf deiner Insel"},
-    {"flow.v5.t", "Flowers", "Blumen"}, // v5 Flowers page
+    {"flow.v5.t", "Flowers", "Blumen"},
     {"flow.v5.colors", "Colors", "Farben"},
     {"flow.v5.colnote", "in color: grown · faded: not grown yet", "farbig: gezüchtet · blass: noch nicht"},
     {"flow.v5.pairs", "Pairs to try", "Paare zum Probieren"},
@@ -176,8 +157,8 @@ const OwnWord Own[] = {
     {"chk.every2", "Every day - Hold to remove", "Jeden Tag - Halten zum Löschen"},
     {"chk.once2", "Once - Hold to remove", "Einmal - Halten zum Löschen"},
     {"chk.back", "Back", "Zurück"},
-    {"v5.island", "Island", "Insel"}, // v5 page frame: the button back to Home
-    {"v5.pages", "Pages", "Seiten"},  // v5 Home: the Pages button and chooser
+    {"v5.island", "Island", "Insel"},
+    {"v5.pages", "Pages", "Seiten"},
     {"v5.daily", "Daily", "Täglich"},
     {"v5.around", "Around the island", "Auf der Insel"},
     {"v5.mrock", "Money rock", "Geldstein"},
@@ -191,18 +172,18 @@ const OwnWord Own[] = {
     {"v5.crit", "Critterpedia", "Tierlexikon"},
     {"v5.coll", "Art and Flowers", "Kunst und Blumen"},
     {"v5.diy", "DIY", "Heimwerken"},
-    {"v5.diy.t", "DIY recipes", "Bastelanleitungen"}, // the DIY page title (p3/diy.png)
+    {"v5.diy.t", "DIY recipes", "Bastelanleitungen"},
     {"v5.bag", "Pockets", "Taschen"},
     {"v5.look", "Look", "Aussehen"},
-    {"v5.ward", "Wardrobe", "Kleiderschrank"}, // the Pages chooser's Wardrobe tile
-    {"v5.fwant", "Wanted now", "Gesucht"}, // map-fishing (patch_v5map.py)
-    {"v5.later", "Later today", "Heute noch"}, // map-net, map-dive (patch_v5tools.py)
+    {"v5.ward", "Wardrobe", "Kleiderschrank"},
+    {"v5.fwant", "Wanted now", "Gesucht"},
+    {"v5.later", "Later today", "Heute noch"},
     {"v5.nwant", "Bugs out now", "Insekten jetzt"},
-    {"v5.dwant", "Sea creatures", "Meerestiere"}, // map13b (judge c09: "Dive for now" read oddly)
+    {"v5.dwant", "Sea creatures", "Meerestiere"},
     {"v5.tdig", "Dig today", "Heute graben"},
-    {"v5.trocks", "Hit rocks", "Steine schlagen"}, // map14: "Rocks left / all done today" said both
-    {"v5.ttrees", "Shake trees", "Schütteln"}, // map13b: the count is nests and furniture trees, not trees left
-    {"v5.twater", "Water flowers", "Blumen gießen"}, // map14: "Not watered" and "none watered yet"
+    {"v5.trocks", "Hit rocks", "Steine schlagen"},
+    {"v5.ttrees", "Shake trees", "Schütteln"},
+    {"v5.twater", "Water flowers", "Blumen gießen"},
     {"v5.fnone", "Every fish out now is donated", "Alle Fische, die jetzt da sind, sind gespendet"},
     {"v5.fpk", "In pockets, not donated", "Ungespendet in der Tasche"},
     {"v5.fpk0", "Nothing to donate", "Nichts zu spenden"},
@@ -226,11 +207,11 @@ const OwnWord Own[] = {
     {"v5.mom.zpk", "Your pockets", "Deine Taschen"},
     {"v5.mom.zhome", "Talk to him at the dock to go home", "Sprich am Steg mit ihm, um heimzukehren"},
     {"map.shops", "Shops", "Läden"},
-    {"crit.todo", "Not Caught", "Nicht gefangen"}, // Critters: the third filter chip
-    {"crit.v5.here", "Here now", "Gerade da"},       // v5 Critterpedia sections
+    {"crit.todo", "Not Caught", "Nicht gefangen"},
+    {"crit.v5.here", "Here now", "Gerade da"},
     {"crit.v5.later", "Later today", "Später heute"},
     {"diy.v5.recipe", "Recipe", "Rezept"},
-    {"diy.v5.know", "In your recipe book", "In deinem Rezeptbuch"},             // v5 DIY page
+    {"diy.v5.know", "In your recipe book", "In deinem Rezeptbuch"},
     {"diy.v5.mats", "Materials", "Material"},
     {"diy.v5.key", "The marks on the cards", "Die Zeichen auf den Karten"},
     {"diy.v5.k.can", "Can make now", "Jetzt machbar"},
@@ -238,14 +219,13 @@ const OwnWord Own[] = {
     {"diy.v5.k.custom", "Can customize", "Anpassbar"},
     {"diy.v5.k.pocket", "All in pockets", "Alles in Taschen"},
     {"diy.v5.k.stor", "Needs storage", "Braucht Lager"},
-    {"diy.v5.k.fav", "Favorite", "Favorit"}, // the orange star on a card (FIX-pages2-r4 DIY 3)
+    {"diy.v5.k.fav", "Favorite", "Favorit"},
     {"art.v5.rf", "Real or fake", "Echt oder gefälscht"},
     {"art.v5.note", "in color: donated · gray: still missing", "farbig: gespendet · grau: fehlt noch"},
     {"art.v5.k.done", "Donated", "Gespendet"},
     {"art.v5.k.own", "You own", "Hast du"},
     {"art.v5.real", "Real", "Echt"},
     {"art.v5.fake", "Fake", "Fälschung"},
-    // badge captions (design checklist-R v2: every item is named under its badge)
     {"chk.drop", "Drop by", "Besuchen"},
     {"chk.fos", "Fossils", "Fossilien"},
     {"chk.nest", "Wasp nests", "Wespennester"},
@@ -262,7 +242,6 @@ const OwnWord Own[] = {
     {"chk.am", "AM", "Vorm."},
     {"chk.pm", "PM", "Nachm."},
     {"chk.pick", "Tap one to add it", "Zum Hinzufügen tippen"},
-    // to-dos (companion-side only): the add sheet and the 12 preset to-dos
     {"chk.add", "Add a to-do", "Aufgabe hinzufügen"},
     {"chk.ok", "Add", "Hinzufügen"},
     {"chk.icon", "Pick one", "Auswählen"},
@@ -280,7 +259,7 @@ const OwnWord Own[] = {
     {"chk.hold", "Hold a to-do to remove it", "Aufgabe gedrückt halten zum Löschen"},
     {"chk.full", "Up to 3 to-dos. Hold to remove.", "Höchstens 3. Halten zum Löschen."},
     {"chk.td.1", "Breed flowers", "Blumen züchten"},
-    {"chk.td.2", "Decorate", "Einrichten"}, // pages13: Trees and Water flowers are automatic rows
+    {"chk.td.2", "Decorate", "Einrichten"},
     {"chk.td.3", "Buy a rug", "Teppich kaufen"},
     {"chk.td.4", "Shooting stars", "Sterne beobachten"},
     {"chk.td.5", "Rare fish", "Seltene Fische"},
@@ -297,48 +276,39 @@ const char* const MonthFull[] = {"January",   "February", "March",    "April",
                                  "May",       "June",     "July",     "August",
                                  "September", "October",  "November", "December"};
 
-} // namespace
+}
 
-// ---- construction / page plan ----------------------------------------------------------------
 Publisher::Publisher(const Services& s) : services{s}, widths{s.romfs, s.fonts} {}
 Publisher::~Publisher() = default;
 
 live::Need Publisher::WhatToRead() const {
     live::Need n;
-    if (Prewarming()) { // every page's values (r9 pop): all of it is read once
+    if (Prewarming()) {
         n.pockets = n.money = n.critters = n.recipes = n.chest = n.today = n.profile = true;
         n.island = n.residents = n.scene = n.phone = n.villagers = true;
         return n;
     }
-    const int page = craft_pg ? 4 : this->page; // the workbench craft list reads what the DIY page reads
-    n.pockets = page == 2 || page == 4 || page == 5; // 5: the turnips in them
+    const int page = craft_pg ? 4 : this->page;
+    n.pockets = page == 2 || page == 4 || page == 5;
     n.money = page == 2 || page == 5;
-    // T9d Pockets (page 2): the details / stats rows read what the other pages already read: the
-    // museum (critter donations), recipes + flags (DIY craftable count), storage, turnip prices and
-    // the profile's native fruit (sell price)
-    n.critters = true; // the catch moment watches the caught lists on every page (a few hundred bytes)
+    n.critters = true;
     n.recipes = page == 4 || page == 2;
-    n.chest = page == 4 || page == 2; // craftable counts storage too (throttled 2 s in the reader)
-    n.today = page == 5 || page == 1 || page == 2; // EV: visitor (e-1) on map / pockets
+    n.chest = page == 4 || page == 2;
+    n.today = page == 5 || page == 1 || page == 2;
     n.kabu = page == 2;
     n.profile = page == 5 || page == 1 || page == 2;
-    n.island = page == 1 || page == 5; // v5: Home (page 5) draws the map too
+    n.island = page == 1 || page == 5;
     n.villagers = page == 1 || page == 5;
-    n.residents = page == 1 || page == 5 || page == 2; // EV: birthdays (e-8) on pockets
+    n.residents = page == 1 || page == 5 || page == 2;
     n.scene = true;
-    // phone_was_open: the phone's app (cExecContent) is told by the home grid's cursor, so the grid is read on
-    // every page while the phone is up (fix5: on Home it was not, and the Critterpedia moment never opened)
+    // WHY: the phone's app (cExecContent) is told by the home grid's cursor, so the grid is read on every page while the phone is up
     n.phone = page == 4 || page == 6 || pdrv_target >= 0 || phone_was_open;
     n.recipes = n.recipes || n.phone;
-    // nostale (owner A85): what lives in the save is read on every page, every tick, so no page ever
-    // draws a copy from its last visit. The island, the field villagers and the phone stay per page: they
-    // are bound to a scene (the screen claims them only there) or cost a field walk.
     n.pockets = n.money = n.recipes = n.chest = n.today = n.kabu = n.profile = true;
     n.residents = n.museum = n.wish = true;
-    // (every flag the moments below used to turn on is already on; only the per-scene reads stay conditional)
-    if (pg2_scr > 0) // a progress2 screen: the flags, the island's structures
+    if (pg2_scr > 0)
         n.phone = n.island = true;
-    if (tailor_in) // Able Sisters: the field villagers
+    if (tailor_in)
         n.villagers = true;
     return n;
 }
@@ -358,7 +328,7 @@ std::string Publisher::DateMsg(std::string_view path, std::string_view label, in
     if (!raw)
         return {};
     std::string out;
-    std::u16string run; // plain text between tags (converted whole: surrogate pairs)
+    std::u16string run; // WHY: MSBT text between tags is converted whole: surrogate pairs
     char lab[8];
     for (size_t i = 0; i < raw->size();) {
         const char16_t c = (*raw)[i];
@@ -367,7 +337,7 @@ std::string Publisher::DateMsg(std::string_view path, std::string_view label, in
             run.clear();
         }
         if (c == 0x0E && i + 3 < raw->size()) {
-            // tag: group, type, argument size in bytes, arguments (padded to whole units)
+            // WHY: MSBT tag: group, type, argument size in bytes, arguments (padded to whole units)
             const int group = (*raw)[i + 1], type = (*raw)[i + 2];
             const size_t argn = (size_t{(*raw)[i + 3]} + 1) / 2;
             if (group == 90 && type == 34)
@@ -382,7 +352,7 @@ std::string Publisher::DateMsg(std::string_view path, std::string_view label, in
             i += 4 + argn;
             continue;
         }
-        if (c == 0x0F) { // closing tag: group, type
+        if (c == 0x0F) { // WHY: MSBT closing tag 0x0F: group, type
             i += 3;
             continue;
         }
@@ -393,8 +363,7 @@ std::string Publisher::DateMsg(std::string_view path, std::string_view label, in
 }
 
 std::string Publisher::Num(int64_t v) const {
-    // Thousands grouping with ','; the native pocket / Nook Miles screens group the same way in
-    // English; German writes 2.200 (other languages' separators: LEAD, not read from the game yet).
+    // WHY: the native pocket and Nook Miles screens group thousands with ',' in English, German writes 2.200; other languages' separators are a LEAD
     const char sep = lang >= 0 && LangFolder(static_cast<Lang>(lang)) == "EUde" ? '.' : ',';
     std::string d = std::to_string(v < 0 ? -v : v), out;
     for (size_t i = 0; i < d.size(); ++i) {
@@ -407,9 +376,7 @@ std::string Publisher::Num(int64_t v) const {
 
 std::string Publisher::GameCase(const live::LiveSnapshot& s, std::string_view path,
                                 std::string_view label, std::string text) {
-    // text writer 0x1aa26d0 (CaseTable pin): tag 50:3 arms a one-shot flag; the next character
-    // written is binary-searched in the {lower, upper} table; then, in Dutch only, an "I" makes a
-    // following "j" upper case too
+    // WHY: text writer 0x1aa26d0: tag 50:3 arms a one-shot flag, the next character is binary-searched in the {lower, upper} table; in Dutch an "I" makes a following "j" upper case too
     if (text.empty() || !s.case_table || !services.catalog || lang < 0)
         return text;
     const auto msbt = services.catalog->Message(static_cast<Lang>(lang), path);
@@ -452,7 +419,7 @@ int Publisher::FlagUid(std::string_view table, std::string_view name) {
         return it->second;
     const Bcsv* t = services.catalog->Table(table);
     if (!t)
-        return -1; // romfs not readable yet: not remembered
+        return -1;
     int uid = -1;
     const uint32_t kkey = Bcsv::Key("Key", "string64"), kuid = Bcsv::Key("UniqueID", "u16");
     for (size_t r = 0; r < t->Rows() && uid < 0; ++r)
@@ -463,8 +430,7 @@ int Publisher::FlagUid(std::string_view table, std::string_view name) {
 }
 
 int Publisher::PlayerFlag(const live::LiveSnapshot& s, std::string_view name) {
-    // Player.EventFlag value of an EventFlagsPlayerParam key (FlagRead pin: u16
-    // ValueArray[UniqueID])
+    // WHY: Player.EventFlag value: u16 ValueArray[UniqueID] (FlagRead pin)
     if (!s.flags_ok)
         return -1;
     const int uid = FlagUid("EventFlagsPlayerParam", name);
@@ -491,9 +457,7 @@ int Publisher::SeasonColumn(const live::LiveSnapshot& s, const char* name) {
 }
 
 int Publisher::WeatherNow(const live::LiveSnapshot& s) {
-    // GetWeatherType 0x98d8a8: the game day's pattern (offline: the save's TodayWeatherPattern),
-    // its mWeatherType at the clock hour; on a snow day (SeasonCalendar Snow >= 1, the game day,
-    // hemisphere columns: 0x98ae20) rain -> snow, heavy rain -> heavy snow.
+    // WHY: GetWeatherType 0x98d8a8: the game day's pattern (offline: the save's TodayWeatherPattern), its mWeatherType at the clock hour; on a snow day (SeasonCalendar Snow >= 1, 0x98ae20) rain -> snow, heavy rain -> heavy snow
     if (!services.catalog || !s.clock_ok || s.weather_today < 0)
         return -1;
     const auto hours = services.catalog->WeatherHours(s.weather_today);
@@ -505,17 +469,11 @@ int Publisher::WeatherNow(const live::LiveSnapshot& s) {
     return t;
 }
 
-/// The NookPhone pager's slide (gen_manifest phone_pager: anim 250 ms, ease_in_out) + one
-/// runtime tick of publish latency (the anim starts on the tick after the action's).
+// WHY: gen_manifest's phone_pager anim is 250 ms ease_in_out, plus one runtime tick of publish latency
 constexpr uint64_t PhoneSlideMs = 250 + 34;
 
 bool Publisher::RowOn(const Bcsv& t, size_t row, int64_t day, int hemi) const {
-    // The event manager's day test (0x775530) on one CalendarEventParam row: year rule column
-    // _805ce6d3 (runtime enum ordinals; only StopVer1_9 fails, the 2020 / 2021 compares are not
-    // reached: 0x7756e0 csel); the date = per-year Day<YYYY>/Month<YYYY> when set, else Week<H>/
-    // Wday<H> (n-th weekday of Month<H>: 0x9831ac returns -1 when that day falls in the next month,
-    // csinv 0x983268), else Month<H>/Day<H> (H = North / South by hemisphere); a Term event spans
-    // MainDays days from that date.
+    // WHY: the event manager's day test (0x775530): year rule column _805ce6d3 (only StopVer1_9 fails); date = per-year Day<YYYY>/Month<YYYY> when set, else Week<H>/Wday<H> (n-th weekday of Month<H>, -1 when it falls in the next month: 0x9831ac), else Month<H>/Day<H>; a Term event spans MainDays days
     if (t.U(row, 0x805ce6d3) == Crc32("StopVer1_9"))
         return false;
     const char* H = hemi == 1 ? "South" : "North";
@@ -525,7 +483,7 @@ bool Publisher::RowOn(const Bcsv& t, size_t row, int64_t day, int hemi) const {
     };
     const bool term = t.U(row, 0x70703269) == Crc32("Term");
     const int main_days = u8("MainDays");
-    const auto start_of = [&](int y) -> int64_t { // event (start) day in year y, -1 none
+    const auto start_of = [&](int y) -> int64_t {
         int m = u8("Month" + std::to_string(y)), d = u8("Day" + std::to_string(y));
         if (m >= 1 && m <= 12 && d >= 1)
             return DaysFromCivil(y, m, d);
@@ -534,7 +492,7 @@ bool Publisher::RowOn(const Bcsv& t, size_t row, int64_t day, int hemi) const {
         if (m >= 1 && m <= 12 && wk >= 1) {
             const int64_t first = DaysFromCivil(y, m, 1);
             const int wd1 =
-                static_cast<int>(((first % 7) + 11) % 7); // 1970-01-01 was a Thursday (4)
+                static_cast<int>(((first % 7) + 11) % 7); // WHY: 1970-01-01 was a Thursday (4)
             const int64_t at = first + (wd - wd1 + 7) % 7 + (wk - 1) * 7;
             return CivilFromDays(at).m == m ? at : -1;
         }
@@ -544,7 +502,7 @@ bool Publisher::RowOn(const Bcsv& t, size_t row, int64_t day, int hemi) const {
         return -1;
     };
     const Ymd g = CivilFromDays(day);
-    for (const int y : {g.y - 1, g.y}) { // a Term event may start the year before
+    for (const int y : {g.y - 1, g.y}) { // WHY: a Term event may start the year before
         const int64_t st = start_of(y);
         if (st < 0)
             continue;
@@ -555,8 +513,7 @@ bool Publisher::RowOn(const Bcsv& t, size_t row, int64_t day, int hemi) const {
 }
 
 bool Publisher::EventOn(const live::LiveSnapshot& s, std::string_view label, bool with_ready) {
-    // first row whose LabelLong is `label` (RowOn); Ready (0x77a8f0): the event day is
-    // 1..ReadyDays days after the game day.
+    // WHY: Ready (0x77a8f0): the event day is 1..ReadyDays days after the game day
     if (!services.catalog || !s.clock_ok)
         return false;
     const Bcsv* t = services.catalog->Table("CalendarEventParam");
@@ -583,21 +540,7 @@ bool Publisher::EventOn(const live::LiveSnapshot& s, std::string_view label, boo
 }
 
 int Publisher::KkDay(const live::LiveSnapshot& s, const live::ExtraSnapshot& x) {
-    // 0x27d4550(_, &gameday): Land flag TkkFirstLive == 0 -> none; else the event manager 0x779dd0
-    // for "FirstLive" (3), "BirthdayLive" (2), "NormalLive" (1) in that order. 0x779dd0's gate
-    // 0x779630: not online, scene bit 0x20 clear (the companion cannot see it: normal play
-    // assumed), the row's FlagLand1 Land flag != 0 (37 GlobalEventAvailable for all three) and
-    // LandTemp CalendarEventStop == 0. Then 0x775530 dispatches by label (all date columns 0):
-    //   FirstLive    0x775bc4: [[0x4ac3a80]+0x38] == 0x2a789248 (scene, LEAD) && Land flag
-    //                TkkFirstLiveReserved != 0
-    //   BirthdayLive 0x774300: some island player (AccountUid != 0) with TotakekeLiveCount >= 1
-    //                whose Player.BirthdayLiveDate is the game day (no Saturday rule)
-    //   NormalLive   0x7732d0: D = the Saturday on or before the game day (GetDayOfWeek 6); up to
-    //                7 times: the first gated Global event on D (0x773540, rows in table order,
-    //                each with its own FlagLand1) -> none: K.K. plays D; its TkkSkipNormal
-    //                (0x773ad0): Skip -> no K.K. this week, Same -> D, After / Before -> D + 1.
-    // The game day = the clock date, hours 0-4 = the day before (no hour window: EventBegin is
-    // the stage time, LEAD).
+    // WHY: K.K. (0x27d4550): Land flag TkkFirstLive == 0 -> none, else 0x779dd0 for FirstLive (3), BirthdayLive (2), NormalLive (1); gate 0x779630: not online, scene bit 0x20 clear (not visible to the companion: normal play assumed), FlagLand1 != 0, LandTemp CalendarEventStop == 0; FirstLive 0x775bc4: scene (LEAD) && TkkFirstLiveReserved; BirthdayLive 0x774300: an island player with TotakekeLiveCount >= 1 whose BirthdayLiveDate is the game day; NormalLive 0x7732d0: D = the Saturday on or before the game day, up to 7 times the first gated Global event on D (0x773540) -> its TkkSkipNormal (0x773ad0): Skip none, Same D, After / Before D + 1; the game day turns at 5 AM
     if (!x.kk_ok || !services.catalog || !s.clock_ok || x.online)
         return x.online ? 0 : -1;
     const Bcsv* t = services.catalog->Table("CalendarEventParam");
@@ -614,7 +557,7 @@ int Publisher::KkDay(const live::LiveSnapshot& s, const live::ExtraSnapshot& x) 
     if (land(first_live) == 0)
         return 0;
     const uint32_t klab = Bcsv::Key("LabelLong", "string64");
-    const uint32_t kflag = 0xa75689ff; // FlagLand1 s32
+    const uint32_t kflag = 0xa75689ff; // WHY: FlagLand1 s32
     const auto gate = [&](size_t r) {
         const int f = t->S(r, kflag);
         return (f < 0 || land(f) != 0) && x.kk_temp[stop] == 0;
@@ -627,8 +570,7 @@ int Publisher::KkDay(const live::LiveSnapshot& s, const live::ExtraSnapshot& x) 
     };
     const int64_t today = GameDay(s);
     if (const size_t r = row_of("FirstLive"); r < t->Rows() && gate(r) && land(reserved) != 0)
-        return 3; // the scene compare is not read (LEAD): the reserved flag is the first concert
-                  // day
+        return 3; // WHY: the scene compare is not read (LEAD): the reserved flag stands for the first concert
     if (const size_t r = row_of("BirthdayLive"); r < t->Rows() && gate(r))
         for (const auto& p : x.kk_players)
             if (p.count >= 1 && p.m >= 1 && p.m <= 12 && p.d >= 1 && p.d <= 31 &&
@@ -637,12 +579,11 @@ int Publisher::KkDay(const live::LiveSnapshot& s, const live::ExtraSnapshot& x) 
     const size_t nr = row_of("NormalLive");
     if (nr == t->Rows() || !gate(nr))
         return 0;
-    const auto wday = [](int64_t d) { return static_cast<int>(((d % 7) + 11) % 7); }; // 0 = Sunday
-    int64_t day = today - (wday(today) - 6 + 7) % 7; // the Saturday on or before the game day
+    const auto wday = [](int64_t d) { return static_cast<int>(((d % 7) + 11) % 7); };
+    int64_t day = today - (wday(today) - 6 + 7) % 7;
     static const uint32_t Global = Crc32("Global"), Skip = Crc32("Skip"), Same = Crc32("Same");
     for (int k = 0; k < 7; ++k) {
-        // 0x773540: any Global row on D that passes the gate; 0x773ad0: the label of the first
-        // Global row on D (no gate) gives the skip rule
+        // WHY: 0x773540: any Global row on D that passes the gate; 0x773ad0: the first Global row on D (no gate) gives the skip rule
         bool any = false;
         size_t ev = t->Rows();
         for (size_t r = 0; r < t->Rows(); ++r) {
@@ -654,12 +595,12 @@ int Publisher::KkDay(const live::LiveSnapshot& s, const live::ExtraSnapshot& x) 
         }
         if (!any)
             return day == today ? 1 : 0;
-        const uint32_t rule = t->U(ev, 0x8c2aec6a); // TkkSkipNormal
+        const uint32_t rule = t->U(ev, 0x8c2aec6a); // WHY: TkkSkipNormal
         if (rule == Skip)
             return 0;
         if (rule == Same)
             return day == today ? 1 : 0;
-        ++day; // After / Before
+        ++day;
         if (day > today)
             return 0;
     }
@@ -667,27 +608,21 @@ int Publisher::KkDay(const live::LiveSnapshot& s, const live::ExtraSnapshot& x) 
 }
 
 bool Publisher::SeasonalRecipe(const live::LiveSnapshot& s, const Catalog::Recipe& r) {
-    // IsSeasonal (0x2524e04): CraftRecipeSelectSeasonType NoSelect -> no; SelectRecipeSeason ->
-    // the season of CraftRecipeSeason is on today; SelectCalendarEvent -> the event manager
-    // (Easter, HarvestFestival, XmasEve, Carnival, JuneBride: not decoded, LEAD = off). "Today" is
-    // the game day (hours 0-4 belong to the previous day). Season periods: romfs SeasonCalendar,
-    // the first row whose Month/Day (period end) is on or after today (0x98ae20), _N/_S by the
-    // island's hemisphere.
+    // WHY: IsSeasonal (0x2524e04): NoSelect -> no; SelectRecipeSeason -> CraftRecipeSeason's season is on today; SelectCalendarEvent -> the event manager (not all decoded, LEAD = off); season periods: SeasonCalendar's first row whose Month/Day is on or after today (0x98ae20), _N/_S by hemisphere; today is the game day
     static const uint32_t SelSeason = Crc32("SelectRecipeSeason");
     static const uint32_t SelEvent = Crc32("SelectCalendarEvent");
     if (!s.clock_ok || !services.catalog)
         return false;
     if (r.season_type == SelEvent) {
-        // IsSeasonal's SelectCalendarEvent branch (0x2524e04, labels tested in this order; any
-        // other label, e.g. RegionShamrockDay, is never seasonal)
+        // WHY: IsSeasonal's SelectCalendarEvent branch tests the labels in this order; any other label is never seasonal
         const std::string_view e = r.event;
-        if (e == "Easter" || e == "HarvestFestival" || e == "Carnival") // EventDay || Ready
+        if (e == "Easter" || e == "HarvestFestival" || e == "Carnival")
             return EventOn(s, e,
-                           true); // HarvestFestival's extra window 0x77cc70: not decoded (LEAD)
-        if (e == "XmasEve")       // 0x2533ad4: XmasEve, XmasReady1 or XmasReady2 day
+                           true); // WHY: HarvestFestival's extra window 0x77cc70 is not decoded (LEAD)
+        if (e == "XmasEve")       // WHY: 0x2533ad4: XmasEve, XmasReady1 or XmasReady2 day
             return EventOn(s, "XmasEve", false) || EventOn(s, "XmasReady1", false) ||
                    EventOn(s, "XmasReady2", false);
-        if (e == "JuneBride") // 0x77c200: the Term event
+        if (e == "JuneBride") // WHY: 0x77c200: the Term event
             return EventOn(s, "JuneBride", false);
         return false;
     }
@@ -698,27 +633,27 @@ bool Publisher::SeasonalRecipe(const live::LiveSnapshot& s, const Catalog::Recip
     const bool south = s.hemi == 1;
     const auto column = [&](const char* name) { return SeasonColumn(s, name); };
     const uint32_t se = r.season;
-    if (se == Crc32("Bamboo")) // 0x112a3cc
+    if (se == Crc32("Bamboo")) // WHY: the game's check 0x112a3cc
         return column("Season") == 0;
-    if (se == Crc32("SakuraPetal")) { // 0x19190c0
+    if (se == Crc32("SakuraPetal")) { // WHY: the game's check 0x19190c0
         const int v = column("Sakura");
         return v >= 1 && v <= 3;
     }
-    if (se == Crc32("Shell")) // 0x112a454
+    if (se == Crc32("Shell")) // WHY: the game's check 0x112a454
         return column("Season") == 1;
-    if (se == Crc32("Nut")) // 0x112a1a8
+    if (se == Crc32("Nut")) // WHY: the game's check 0x112a1a8
         return column("Season") == 2 || column("Snow") == 1;
-    if (se == Crc32("Mushroom")) // 0x1123640
+    if (se == Crc32("Mushroom")) // WHY: the game's check 0x1123640
         return m == (south ? 5 : 11);
-    if (se == Crc32("Maple")) { // 0x98cd7c (its early-out branches are not decoded: LEAD)
+    if (se == Crc32("Maple")) { // WHY: the game's check 0x98cd7c (its early-out branches are not decoded: LEAD)
         const int v = column("Sakura");
         return v == 4 || v == 5;
     }
-    if (se == Crc32("XmasDeco")) // 0x112a318
+    if (se == Crc32("XmasDeco")) // WHY: the game's check 0x112a318
         return (m == 12 && d >= 15) || (m == 1 && d <= 6);
-    if (se == Crc32("SnowCrystal")) // 0x1919160
+    if (se == Crc32("SnowCrystal")) // WHY: the game's check 0x1919160
         return column("Snow") == 2;
-    if (se == Crc32("Pumpkin")) // 0x252522c
+    if (se == Crc32("Pumpkin")) // WHY: the game's check 0x252522c
         return m == 10;
     return false;
 }
@@ -734,7 +669,6 @@ void Publisher::Emit(const EdenDsmodHostApi& host, const Out& o) {
             host.publish_text(host.userdata, n.c_str(), v.c_str());
 }
 
-// ---- static texts ------------------------------------------------------------------------------
 void Publisher::BuildStatic(const live::LiveSnapshot& s) {
     (void)s;
     const uint64_t key = Mix(0x51a7, static_cast<uint64_t>(lang + 1));
@@ -742,9 +676,6 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
         return;
     o_static.Clear();
     o_static.key = key;
-    // the chip / pill labels also with their runtime width at text_scale 10 (<name>.w): the
-    // generator sizes those around the language's text (width buckets) instead of the English
-    // length
     for (const auto& t : Txt) {
         std::string v = t.path ? Msg(t.path, t.label, t.english) : t.english;
         if (t.sentence && (lang == static_cast<int>(Lang::USen) || lang == static_cast<int>(Lang::EUen)))
@@ -756,11 +687,8 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
             o_static.I(std::string{"txt."} + t.key + ".w", widths.Measure(v));
     }
     const bool de = lang == static_cast<int>(Lang::EUde);
-    // ans3 (owner 19): the Flowers chips come in two static layouts (one row / wrapped to two); the package carries
-    // the species names in English and German only, so the layout follows the language the same way
     o_static.I("flow.de", de ? 1 : 0);
     o_static.I("flow.en", de ? 0 : 1);
-    // Flowers, ans3: two rows of chips add 48 px; the three gaps below give up 16 each (patch_v5pagesC.py)
     o_static.I("flow.dy1", de ? 32 : 0);
     o_static.I("flow.dy2", de ? 16 : 0);
     o_static.I("flow.dy3", 0);
@@ -769,13 +697,11 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
         o_static.T(std::string{"txt."} + t.key, v);
         o_static.I(std::string{"txt."} + t.key + ".w", widths.Measure(v));
     }
-    for (const auto& t : fortune::Words) { // Katrina
+    for (const auto& t : fortune::Words) {
         const std::string v = de ? t.de : t.en;
         o_static.T(std::string{"txt."} + t.key, v);
         o_static.I(std::string{"txt."} + t.key + ".w", widths.Measure(v));
     }
-    // checklist: a card's header plate follows its text (text_scale 5) + 20 px a side; the page
-    // title's plate (56 high): + its icon
     const auto plate = [&](const char* name, const std::string& v, int extra, int h, const char* col) {
         const int w = static_cast<int>(widths.Measure(v)) / 2 + 40 + extra;
         o_static.T(std::string{"chk.plate."} + name,
@@ -784,7 +710,6 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
     };
     for (const auto& t : Own) {
         const std::string k = t.key, v = de ? t.de : t.en;
-        // a section's plate, in a canvas as wide as its panel has room for
         for (const auto& [n, room] : {std::pair{"turn", 400}, std::pair{"trees", 220}, std::pair{"dig", 232},
                                       std::pair{"rocks", 232}, std::pair{"talk", 450}, std::pair{"extra", 380},
                                       std::pair{"todo", 370}, std::pair{"drop", 234}})
@@ -795,19 +720,19 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
                                "&cw=" + std::to_string(room) + "&h=36");
         if (k == "chk.title")
             plate("title", v, 44, 56, "2d8260");
-        if (k == "turn.sell") // the turnips page
+        if (k == "turn.sell")
             o_static.T("turn.plate", std::string{Key} + "ui/turn/plate?w=" +
                                          std::to_string(std::min(static_cast<int>(widths.Measure(v)) / 2 + 40, 346)) +
                                          "&cw=346&h=36&c=dfe9d6");
-        if (k == "flow.island") // the flowers page
+        if (k == "flow.island")
             o_static.T("flow.plate", std::string{Key} + "ui/day/plate?w=" +
                                          std::to_string(static_cast<int>(widths.Measure(v)) / 2 + 40) +
                                          "&cw=366&h=36&c=e5edd5");
-        if (k == "flow.v5.pairs" || k == "flow.v5.goal") // Flowers: "Pairs to try" / "Next goal" hug their words (+ 24 px a side), covers3
+        if (k == "flow.v5.pairs" || k == "flow.v5.goal")
             o_static.T(k + ".plate", std::string{Key} + "ui/nameplate?w=" +
                                          std::to_string(std::min(static_cast<int>(widths.Measure(v)) / 2 + 48, 394)) +
                                          "&cw=394&h=56&c=2f7a5e");
-        if (k == "art.v5.rf") // Art's "Real or fake" pill hugs its words (text_scale 5) + 24 px a side (FIX-pages2-r4 Art 5)
+        if (k == "art.v5.rf")
             o_static.T("art.v5.rf.plate", std::string{Key} + "ui/nameplate?w=" +
                                               std::to_string(std::min(static_cast<int>(widths.Measure(v)) / 2 + 48, 394)) +
                                               "&cw=394&h=56&c=2f7a5e");
@@ -830,16 +755,15 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
     static const char* const WeekEn[] = {"Sun.", "Mon.", "Tue.", "Wed.", "Thu.", "Fri.", "Sat."};
     for (int d = 0; d < 7; ++d) {
         char lab[8];
-        std::snprintf(lab, sizeof lab, "%03d", (d + 6) % 7 + 1); // STR_Week 001 = Monday
+        std::snprintf(lab, sizeof lab, "%03d", (d + 6) % 7 + 1); // WHY: STR_Week 001 = Monday
         const std::string w = Msg("String/STR_Week", lab, WeekEn[d]);
         o_static.T("txt.week." + std::to_string(d), w);
-        std::string s = w; // the calendar's weekday heads: the same word without its full stop (FIX-cal 5)
+        std::string s = w;
         while (!s.empty() && (s.back() == '.' || s.back() == ' ')) s.pop_back();
         o_static.T("txt.week.s." + std::to_string(d), s);
     }
 }
 
-// ---- clock / status --------------------------------------------------------------------------
 void Publisher::BuildClock(const live::LiveSnapshot& s) {
     uint64_t key = Mix(Mix(Mix(0xc10c, static_cast<uint64_t>(lang + 1)), s.clock_ok),
                        (uint64_t(s.y) << 40) | (uint64_t(s.mo) << 32) | (uint64_t(s.d) << 24) |
@@ -850,23 +774,17 @@ void Publisher::BuildClock(const live::LiveSnapshot& s) {
     o_clock.Clear();
     o_clock.key = key;
     o_clock.I("hemi", s.hemi);
-    if (!s.clock_ok) // nostale: no clock read, no time shown (never the last one, never dimmed)
+    if (!s.clock_ok)
         return;
     o_clock.I("clock.min", s.mi);
-    // C2 (owner pick A63): the light theme takes its night look in the game's night hours, 19:00 to 4:59
+    // WHY: the game's night hours are 19:00 to 4:59
     o_clock.I("clock.night", s.h >= 19 || s.h <= 4 ? 1 : 0);
-    // the date follows the game's day (it turns at 5 AM, as the calendar and the checklist do); the time is the clock's own
+    // WHY: the game's day turns at 5 AM
     const Ymd g = CivilFromDays(GameDay(s));
     const int wd = s.h <= 4 ? (s.wday + 6) % 7 : s.wday;
     o_clock.I("clock.wday", wd);
     const int h12 = s.h % 12 ? s.h % 12 : 12;
-    // The HUD clock's per-language rules (LClock code 0x2fc9880 / hour tag 0x1ab06d0, language
-    // switch tables 0x4083d0a / 0x4083d18 / 0x4077f91; pane positions from
-    // LClock_RegionLanguageType whose frame = the game's language index): AM/PM (MainScreen 0302
-    // before noon, else 0303) only in JPja, KRko (T_AmpmHead_00, before the hour), USen, EUen
-    // (T_AmpmEnd_00, after the minutes); every other language is a 24-hour clock 0-23 without
-    // AM/PM. Hours: USen/EUen 1-12, JPja 0-11, KRko 0-12 with two digits (minutes' format: LEAD),
-    // others unpadded.
+    // WHY: HUD clock rules (LClock 0x2fc9880 / hour tag 0x1ab06d0, language tables 0x4083d0a / 0x4083d18 / 0x4077f91, LClock_RegionLanguageType frame = language index): AM/PM (MainScreen 0302 / 0303) only in JPja, KRko (before the hour), USen, EUen (after the minutes); others 24-hour; hours USen/EUen 1-12, JPja 0-11, KRko 0-12 two digits, others unpadded
     const std::string folder =
         lang >= 0 ? std::string{LangFolder(static_cast<Lang>(lang))} : "USen";
     const bool head = folder == "JPja" || folder == "KRko";
@@ -888,7 +806,6 @@ void Publisher::BuildClock(const live::LiveSnapshot& s) {
     o_clock.I("clock.hd", hd);
     o_clock.I("clock.hpad", hpad ? 1 : 0);
     o_clock.I("clock.h24", head || end ? 0 : 1);
-    // the hours scale of the Critters page: the book's own labels, with AM / PM on a 12 hour clock
     for (int i = 0; i < 4; ++i) {
         static const char* const Hr[] = {"txt.crit.hr.0", "txt.crit.hr.6", "txt.crit.hr.12", "txt.crit.hr.18"};
         static const char* const Id[] = {"0307", "0308", "0309", "0310"};
@@ -902,7 +819,7 @@ void Publisher::BuildClock(const live::LiveSnapshot& s) {
     }
     o_clock.I("clock.ampm.pos", head  ? 2
                                 : end ? 1
-                                      : 0); // 0 none, 1 after the minutes, 2 before the hour
+                                      : 0);
     o_clock.T("clock.ampm.txt", ampm);
     std::snprintf(lab, sizeof lab, "%03d", (wd + 6) % 7 + 1);
     static const char* const WeekEn[] = {"Sun.", "Mon.", "Tue.", "Wed.", "Thu.", "Fri.", "Sat."};
@@ -914,10 +831,7 @@ void Publisher::BuildClock(const live::LiveSnapshot& s) {
     std::string mon_full = DateMsg("LayoutMsg/MainScreen", "0311", g.y, g.m, g.d);
     if (mon_full.empty())
         mon_full = Msg("String/STR_Month", lab, MonthFull[g.m - 1]);
-    // The HUD date (N_Date_00 panes per language, RegionLanguageType): month (0311) + T_MonthUnit
-    // (0307) + day + T_DayUnit (0308) in JPja/KRko/CNzh/TWzh; "day de month" (0309) in USes/EUes;
-    // "day. month" (0310) in EUde; "month day" in USen; "day month" elsewhere. Weekday after the
-    // date in USen, USes and the CJK languages, before it elsewhere.
+    // WHY: HUD date (N_Date_00 per RegionLanguageType): month (0311) + T_MonthUnit (0307) + day + T_DayUnit (0308) in JPja/KRko/CNzh/TWzh; "day de month" (0309) in USes/EUes; "day. month" (0310) in EUde; "month day" in USen; "day month" elsewhere; weekday after the date in USen, USes and CJK, before it elsewhere
     const std::string day = std::to_string(g.d);
     const bool cjk = folder == "JPja" || folder == "KRko" || folder == "CNzh" || folder == "TWzh";
     std::string date, date_short;
@@ -943,25 +857,16 @@ void Publisher::BuildClock(const live::LiveSnapshot& s) {
     o_clock.T("clock.txt",
               (wk_after ? date_short + " " + wk : wk + " " + date_short) + "  " + time);
     o_clock.T("clock.date.txt", date);
-    // v5 Home's Clock button (r3-r2-map.py clock_button4 "Sun. Dec. 6"): weekday and the short date fit its 124 px at
-    // 20 (the full "December 7" did not)
     o_clock.T("clock.day.txt", cjk ? date_short + " " + wk : wk + " " + date_short);
     o_clock.T("clock.wday.txt", wk);
     o_clock.T("clock.month.txt", cjk ? mon_full + Msg("LayoutMsg/MainScreen", "0307") : mon_full);
-    // game text only (owner 2026-10-02): the "Today" tab is today's short date (the game has no
-    // word for "today"; a lone weekday reads oddly, e.g. JP 金); the Critterpedia "available this
-    // month" chip is the month's short name as its own detail page writes it (MenuBookDetail
-    // 0201..0212)
+    // WHY: the game has no word for "today", so the tab shows today's short date; the month chip uses MenuBookDetail 0201..0212
     o_clock.T("txt.tab.today", date_short);
     o_clock.T("txt.crit.chip.1", mon_short);
     o_clock.I("txt.tab.today.w", widths.Measure(date_short));
     o_clock.I("txt.crit.chip.1.w", widths.Measure(mon_short));
 }
 
-// ---- publish ---------------------------------------------------------------------------------
-// The pages that want the screen this tick (acnh_page_priority.h). Only moments are claims: the standing pages ask
-// Yields() and nothing yields to them. Wardrobe, shop talk and the house talk page are the last tick's (their builders
-// run later); everything else is read now.
 void Publisher::UpdateClaims(const live::LiveSnapshot& s) {
     using page_priority::Bit;
     using page_priority::Pg;
@@ -990,8 +895,6 @@ void Publisher::UpdateClaims(const live::LiveSnapshot& s) {
     claims = c;
 }
 
-// One "ACNH state" line when the page the module asks for, the game's scene / state names or the boot values changed
-// (acnh_statelog.h). It reads the last tick's published values: the line is a tick behind, never per tick.
 void Publisher::LogState(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
     if (!host.log)
         return;
@@ -1009,35 +912,31 @@ void Publisher::LogState(const EdenDsmodHostApi& host, const live::LiveSnapshot&
 
 void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& s_read,
                         int64_t sample_us) {
-    // pop12 (A85, judge r3 sold): under the debug sale's sheet every page reads the island after that sale
     const live::LiveSnapshot& s = SoldView(s_read);
     LogState(host, s);
     if (press_ms && !press_run.empty() && live::NowMs() - press_ms >= acnh::press::DownMs) {
-        // motion12a: the page change a tap queued runs after its dip, before this publish reads the page
         const std::string run = std::move(press_run);
         press_run.clear();
         Action(run.c_str(), press_arg);
     }
-    { // the workbench craft list (cFtrWorkbenchThinking + cTalkFtrAction held, or making): the DIY page, as the phone's DIY app
+    {
         const bool was = craft_pg;
         craft_pg = craft.Step(s.player_ok && s.camera_ok, s.player.name, s.camera.name, s.phone_open,
                               live::NowMs()) == CraftGate::Craft;
         if (craft_pg && !was)
-            diy_sel = 0; // opens on its first recipe, as the page does when it is entered
+            diy_sel = 0;
     }
-    const int page = craft_pg ? 4 : this->page; // every page rule below sees the DIY page while the craft list is up
+    const int page = craft_pg ? 4 : this->page;
     if (s.lang_ok) {
         const Lang l = LangFromFolder(s.lang_folder, Lang::Count);
         lang = l == Lang::Count ? -1 : static_cast<int>(l);
     }
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
-    // `adb shell setprop debug.acnh.lang de` shows every page in German ("" = the game's language)
     if (char v[PROP_VALUE_MAX] = {}; __system_property_get("debug.acnh.lang", v) > 0 &&
                                      std::string_view{v} == "de")
         lang = static_cast<int>(Lang::EUde);
 #endif
-    // Save data exists during the title attract scene. The current stage is read from the
-    // game's SafeString, not inferred from save availability or the position of a title actor.
+    // WHY: save data exists during the title attract scene, so the stage is read from the game's SafeString
     const bool data_ready = s.save_ok && s.personal_ok;
     const bool raw_ready = data_ready && !s.stage_name.empty() &&
                            s.stage_name != "Title" && !s.loading;
@@ -1047,7 +946,6 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         const uint64_t now = live::NowMs();
         if (!ready_edge_ms)
             ready_edge_ms = now;
-        // the title goes straight through (ui.pg takes scene.title first anyway)
         if (s.stage_name == "Title" ||
             now - ready_edge_ms >= (raw_ready ? ReadyUpMs : ReadyDownMs)) {
             ready_shown = raw_ready;
@@ -1055,12 +953,9 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         }
     }
     const bool ready = ready_shown;
-    // r9 pop: the picture prewarm window (Prewarming, acnh_publish.h)
     bool warm = false;
     if (Prewarming()) {
         warm = true;
-        // the window runs only while the waiting page is up with the island read: the save is in at the
-        // title already, and a prewarm run out there (ui.pg 9) asked for none of the waiting page's copies
         if (!ready || s.stage_name == "Title")
             prewarm_start_ms = 0;
         else {
@@ -1073,7 +968,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                 now - prewarm_start_ms >= PrewarmMaxMs) {
                 prewarm_done = true;
                 warm = false;
-                cover_all = services.image_activity_ms->load(); // every page's pictures are in
+                cover_all = services.image_activity_ms->load();
             }
         }
     }
@@ -1086,11 +981,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     status.I("ui.prewarm", warm ? 1 : 0);
     status.I("ui.nav", ui_nav);
     status.I("ui.back", ui_back);
-    // the page a return to Home left, held only long enough for the page bind to pick its shrink: a later
-    // ui.pg change (a talk ending) must not shrink it again
     status.I("ui.from", live::NowMs() - ui_from_ms < motion::UiFromMs ? ui_from : 0);
-    { // v5 Home: the Clock's press (MOTION-SPEC LCmnDecideBtnPlus_Decide: scale 1, 0.9, 0.962, 1 at f0..3 of
-      // 33 ms), the face down on its lip while it runs, then the Calendar opens as the tap's own action did
+    { // WHY: the game's button dip LCmnDecideBtnPlus_Decide: scale 1, 0.9, 0.962, 1 at f0..3 of 33 ms
         int sc = 1000, down = 0;
         if (clock_press_ms) {
             const uint64_t t = live::NowMs() - clock_press_ms;
@@ -1109,24 +1001,23 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         status.I("v5.clock.press", sc);
         status.I("v5.clock.down", down);
     }
-    if (press_ms) { // motion12a: the tapped button's dip (its plate's scale_bind), nothing once it is over
+    if (press_ms) {
         const uint64_t t = live::NowMs() - press_ms;
         if (t < acnh::press::DownMs)
             status.I(press_key, acnh::press::Dip(t));
         else if (press_run.empty())
             press_ms = 0;
     }
-    status.I("pr.go", press_go); // in enf.gate: a pr_f flag tap's enforce rule (enabled_bind pr.e<group>: pr.go == group + 1) runs on this publish only
+    status.I("pr.go", press_go);
     if (press_go) {
         status.I("pr.v", press_v);
         press_go = 0;
     }
-    { // sliding tabs: the gates and the piece's x, in the same publish (tenths of px for x_bind scale 0.1)
+    {
         const double now = std::chrono::duration<double, std::milli>(
                                std::chrono::steady_clock::now().time_since_epoch()).count() + TabSyncMs;
         const int dm = page == 1 ? 1 : 0, db = page == 2 ? 1 : 0;
         if (page == 1 || page == 2 || page == 5) {
-            // a slide starts on the tick of its tap and runs on: only a change of layer without a slide snaps
             const bool changed = dm != tab_sim.map.target || db != tab_sim.bag.target;
             if (!tab_sim.init || warm || (changed && !tab_slide))
                 tab_sim.Snap(dm, db);
@@ -1136,8 +1027,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             tab_sim.Snap(0, 0);
         tab_slide = false;
         const auto t = tab_sim.At(now);
-        // a page stays published while any of it can still be on the screen: its layer (or Today under
-        // the layers) moves out for tabs::Ms, the runtime's own clock ends up to a few frames later
+        // WHY: the runtime's own clock ends a slide up to a few frames after tabs::Ms, so a page stays published until then
         if (t.em > 0)
             tab_seen[0] = now;
         if (t.eb > 0)
@@ -1162,7 +1052,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     }
     CalStatus(status);
     NoteStatus(status);
-    note.Tick(static_cast<int64_t>(live::NowMs())); // the notebook's keeping: group to write and the 16 words
+    note.Tick(static_cast<int64_t>(live::NowMs()));
     status.I("nb.wp", note.WriteGroup());
     for (int j = 0; j < note::Group; ++j)
         status.I("nb.w." + std::to_string(j), note.WriteWord(j));
@@ -1173,22 +1063,16 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     status.I("fw.mem", fw_loaded ? fw.Save() : 0);
     PublishRibbonPick(status);
     seen.See(s.save_ok && s.personal_ok);
-    status.I("boot.kwait", !seen.loaded); // the first-boot page waits for the kept number
+    status.I("boot.kwait", !seen.loaded);
     status.I("boot.ever", seen.Ever() ? 1 : 0);
-    status.I("sold.kv", sold_best.Ever()); // the best sale to keep (patch_v5pop12 sold.save)
+    status.I("sold.kv", sold_best.Ever());
     TurnipBook(s, status);
-    // checklist pops: a 60 Hz ms clock (mod 1e8, about 27.7 h) and the tick stamp a manual tick stores
     {
         const int64_t ms = static_cast<int64_t>(live::NowMs() % 100000000ULL);
         status.I("chk.ms", ms);
-        // a tab was changed: the new page lies under its paper until it is named here (manifest
-        // pg.cover.<page>), so it never shows before its pictures do; pg.pop runs from page_ms
         const int shown = warm ? 0 : page;
         const int tab = page == 2 && coll_open ? 100 + coll_tab : 0;
-        // The cover lifts as soon as the page's pictures are known to be in: on the change itself
-        // when no picture has loaded since this page was last on screen quiet (or since the prewarm
-        // loaded them all), after CoverQuietMs when the change asked for none, else at PageCoverMs.
-        // A picture load can only evict another one, so "nothing loaded since" means "still there".
+        // WHY: a picture load can only evict another one, so "nothing loaded since" means "still there"
         const uint64_t act = services.image_activity_ms ? services.image_activity_ms->load() : 0;
         const bool busy = services.image_inflight && services.image_inflight->load() > 0;
         const int want = tab ? tab : shown;
@@ -1201,17 +1085,14 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             const auto w = cover_warm.find(want);
             const bool warm_page = !busy && act && ((w != cover_warm.end() && w->second == act) ||
                                                     (cover_all && cover_all == act));
-            // quiet: nothing asked since the change, or whatever it asked has landed and none since
             const bool quiet = !busy && ms - page_ms >= motion::CoverQuietMs &&
                                (act == cover_act || live::NowMs() - act >= motion::CoverQuietMs);
             if (warm_page || quiet || ms - page_ms >= motion::CoverHoldMs || ms < page_ms)
                 page_seen = want, cover_capped = !warm_page && !quiet;
         }
         if (page_seen == want && !busy && act && ms - page_ms >= PageCoverMs)
-            cover_warm[want] = act; // on screen, nothing loading: all its pictures are in
+            cover_warm[want] = act;
         status.I("ui.page.seen", page_seen);
-        // Today's pictures (manifest group td_pics) on the first open after boot: hidden until the open
-        // has nothing loading (the pictures are in), CoverHoldMs at most, then they fade in; once in, open
         if (!td_pics) {
             if (!today_on || warm)
                 td_ms = -1;
@@ -1223,28 +1104,21 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             }
         }
         status.I("td.pics", td_pics);
-        // the first main page after boot, whichever it is (the game boots into Map): its paper (manifest
-        // widget group first_veil, last on main) lies over it until nothing is loading, CoverHoldMs at
-        // most, then lifts with the fade of acnh_motion.h; once lifted it stays lifted
         if (!first_in) {
             if (warm || (shown != 1 && shown != 2 && shown != 5))
                 first_ms = -1;
             else {
                 if (first_ms < 0)
                     first_ms = ms, first_act = act;
-                // something was asked and has landed, nothing loading and none new for 100 ms (the boot page
-                // draws a moment after it shows, so "nothing asked yet" is not "all in"); PicsMaxMs at most
+                // WHY: the boot page draws a moment after it shows, so "nothing asked yet" is not "all in"
                 const bool in = !busy && act != first_act && live::NowMs() - act >= 100;
                 first_in = in || ms - first_ms >= motion::PicsMaxMs || ms < first_ms;
             }
         }
         status.I("pg.first", first_in);
-        // DIY's and Critterpedia's pictures (manifest group pg_pics; invisible copies ask for them): when the
-        // cover lifted at CoverHoldMs with pictures still loading, they wait hidden until nothing loads,
-        // PicsMaxMs at most, then fade in together; when it lifted on its own they are in, open at once
         if (want != pics_at) {
             pics_at = want;
-            pics_in = want != 2 && want != 3 && want != 4; // 2: Pockets (motion12e, pg.cover.pockets)
+            pics_in = want != 2 && want != 3 && want != 4;
         }
         if (!pics_in && page_seen == want)
             pics_in = !cover_capped || (!busy && live::NowMs() - act >= motion::CoverQuietMs) ||
@@ -1262,20 +1136,17 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     status.I("live.personal", s.personal_ok);
     status.I("live.player_no", s.player_no);
     status.I("live.slot", s.personal_slot);
-    // scene
     status.I("equip.visible", ready && live::SceneStructure(s.stage_name) == 0);
     const uint64_t scene_now = live::NowMs();
     status.I("scene.title", g_title.Step(s.stage_name == "Title", scene_now));
-    // the start screen: the game shows its "Press A" a fixed time after its title scene opens, which
-    // is when the villagers in it start to walk (boot.a); once the first page has come up (boot.been)
-    // the waiting page is the small card of a load inside the game again
+    // WHY: the game shows "Press A" a fixed time after its title scene opens, when the villagers in it start to walk
     if (s.stage_name != "Title") {
         title_ms = title_open_ms = 0;
         title_at.clear();
     } else {
         if (!title_ms)
             title_ms = scene_now;
-        for (const auto& v : s.villagers) { // a jump is the game placing them, only steps are a walk
+        for (const auto& v : s.villagers) { // WHY: a jump is the game placing them; only steps are a walk
             const auto [it, first] = title_at.try_emplace(v.label, TitleWalk{v.x, v.z, 0});
             TitleWalk& w = it->second;
             const float step = std::hypot(v.x - w.x, v.z - w.z);
@@ -1302,7 +1173,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     status.I("scene.bag.cursor", s.bag_cursor);
     status.I("scene.loading", g_load.Step(s.loading, scene_now));
 #if EDEN_ACNH_DIAGNOSTICS
-    { // the start-up, one line per change
+    {
         static std::string was;
         const std::string sig = "stage=" + s.stage_name + " id=" + std::to_string(s.scene_id) + " load=" +
                                 std::to_string(s.loading) + " save=" + std::to_string(s.save_ok) +
@@ -1321,20 +1192,13 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     status.T("scene.player.state", s.player_ok ? s.player.name : "");
     status.T("scene.camera.state", s.camera_ok ? s.camera.name : "");
     status.I("ui.phone.pg", phone_pg);
-    // motion12c (G14): 0 for QuickMs after another DIY filter, the card's content group fades out and back in
     status.I("diy.flt.on", diy_flt_ms && live::NowMs() - diy_flt_ms < motion::QuickMs ? 0 : 1);
-    // the map pin (world units: the map widget's player marker, x = X, y = Z; indoors the
-    // building's icon: acnh_publish_map.cpp)
-    // 1: the map is zoomed in far enough for the large pins. The host has "@view_zoom:" only once the
-    // map was touched (runtime 22+), so a page must not read it: every pin waits for this value.
+    // WHY: the host has "@view_zoom:" only once the map was touched (runtime 22+), so a page must not read it
     status.I("map.zoomed",
              host.get_f64 && host.get_f64(host.userdata, "@view_zoom:acnh_map", 1.0) >= 1.5 ? 1 : 0);
-    // the held tool (acnh_held.h): the personal save's ToolPack item, classed by its ItemParam.ItemKind label
-    // in the game's own ItemKind table. hold.tool 0 none, 1 rod, 2 net, 3 shovel, 4 axe, 5 can, 6 other.
-    // `setprop debug.acnh.tool N` (diagnostic builds) forces hold.tool N for the screens.
     {
-        static std::unordered_map<uint32_t, std::string> kind_label; // CRC32 of the label -> label
-        static std::unordered_map<uint16_t, int> tool_of;            // item id -> class (the table is fixed)
+        static std::unordered_map<uint32_t, std::string> kind_label;
+        static std::unordered_map<uint16_t, int> tool_of;
         int tool = held::None;
         const uint16_t hid = s.tool_ok ? (s.tool_id == 0xFFFE ? uint16_t{0} : s.tool_id) : uint16_t{0};
         if (hid) {
@@ -1354,7 +1218,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                     });
                     tool_of.emplace(hid, tool);
                 } else
-                    tool = held::Other; // held, class not known yet (table unread): try again next tick
+                    tool = held::Other;
             } else
                 tool = held::Other;
         }
@@ -1379,13 +1243,13 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_static);
     BuildClock(s);
     Emit(host, o_clock);
-    if (!data_ready) { // A6: no data, no sheet: close it (fade) rather than keep stale binds
+    if (!data_ready) {
         const uint64_t now = live::NowMs();
         talk.Step({.away = true, .now = now});
         conv_sheet = 0;
         Out off;
         off.I("scene.sheet", 0);
-        cc.phase = 0; // the card clock has no tick here: its binds go off at once
+        cc.phase = 0;
         tc_on = 0;
         card_who.clear();
         off.I("tc.on", 0);
@@ -1394,11 +1258,11 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     }
     {
         live::ExtraReader::Need xn;
-        const bool card = !card_who.empty(); // a talk card: its owned row, today's visitors (WhatToRead)
-        xn.book = page == 3 || warm || card || pg2_scr == 5; // pg2 hotel: the catalog bits
-        xn.today = page == 5 || page == 1 || page == 2 || warm || card; // EV: sheets on map / pockets
-        xn.map = page == 1 || page == 5 || warm || s.stage_name.rfind("NpcHouse", 0) == 0; // v5 Home holds the map; a villager's house reads the owner
-        xn.daily = true; // the gyroid and the recipe are told from a change, so on every page
+        const bool card = !card_who.empty();
+        xn.book = page == 3 || warm || card || pg2_scr == 5;
+        xn.today = page == 5 || page == 1 || page == 2 || warm || card;
+        xn.map = page == 1 || page == 5 || warm || s.stage_name.rfind("NpcHouse", 0) == 0;
+        xn.daily = true;
         if (xn.daily) {
             static const char* const Today[] = {"GetEmoticonTodayFlag", "RcoGotLoginBonusToday",
                                                 "IsGetMessageBottle",   "SkkTalkTodayFlag",
@@ -1447,8 +1311,6 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                 extra.Sample(g, s, xn, xs);
             }
         }
-        // the island's items: every 2 s on every page (nostale): a planted flower, a dug fossil or a hit
-        // rock shows on whichever page is up, never the count from the last Home visit
         if (fw_loaded && s.clock_ok &&
             (lab_xs ? (std::exchange(lab_field_rev, xs.field_rev + 1) != xs.field_rev + 1 ? (lab_field_n = 1) : lab_field_n++ < 2)
                     : extra.SampleField(live::Guest{host}, s, 2000, xs))) {
@@ -1458,27 +1320,26 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         }
         UpdateDaily(s);
     }
-    BuildPlace(s); // where the player is (the bar's first line in BuildEvents reads it)
+    BuildPlace(s);
     Emit(host, o_place);
-    { // T10 overlay sheet (acnh_publish_scene.cpp): scene.sheet + conv.*, and BuildEvents' ev.*;
-      // after the extras, which the event sheets read
+    {
         Out sc;
         BuildScene(s, ready && !warm, sc);
-        Emit(host, o_events); // before scene.sheet: a sheet never opens on the content before it
+        Emit(host, o_events);
         Emit(host, sc);
     }
-    BuildShopMoment(s); // every tick: it opens on its own inside the shop
+    BuildShopMoment(s);
     Emit(host, o_shop);
-    UpdateClaims(s); // which pages want the screen now: the pickers below ask acnh_page_priority.h
-    BuildSold(s_read); // the sale sheet over the shop page (it sells the pockets read on paper itself)
+    UpdateClaims(s);
+    BuildSold(s_read);
     Emit(host, o_sold);
-    BuildTailor(s); // Able Sisters
+    BuildTailor(s);
     Emit(host, o_tailor);
-    BuildCatch(s); // every tick: a first catch comes up over Home
+    BuildCatch(s);
     Emit(host, o_catch);
-    BuildAbd(s); // every tick: it opens on its own in Resident Services
+    BuildAbd(s);
     Emit(host, o_abd);
-    { // the cpedia moment: the Critterpedia's rows of one kind on their own page (CpediaKind)
+    {
         const int ck = CpediaKind(s);
         Out cp;
         cp.I("cpedia.on", ck > 0 ? 1 : 0);
@@ -1489,9 +1350,9 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         }
         Emit(host, cp);
     }
-    BuildFishWanted(s); // every tick: map-fishing over Home
+    BuildFishWanted(s);
     Emit(host, o_fw);
-    BuildToolWanted(s, 0, o_nw, "nw"); // every tick: map-net and map-dive over Home
+    BuildToolWanted(s, 0, o_nw, "nw");
     Emit(host, o_nw);
     BuildToolWanted(s, 2, o_dw, "dw");
     Emit(host, o_dw);
@@ -1500,25 +1361,25 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         BuildToolDaily(s, k, o_td[k], Px[k]);
         Emit(host, o_td[k]);
     }
-    BuildMuseumPage(s); // every tick: map-museum, map-visitors, map-mystery (v5 map3)
+    BuildMuseumPage(s);
     Emit(host, o_mm);
     BuildVisitorsToday(s);
     Emit(host, o_vt);
     BuildMystery(s);
     Emit(host, o_mz);
-    BuildEvent3(s); // talk3: the event page (ev3.*) and the 5 AM new-day card (nd.*)
+    BuildEvent3(s);
     Emit(host, o_ev3);
     BuildNewDay(s);
     Emit(host, o_nd);
-    NewDayMotion(); // the card's scale-in, nd.s / nd.ds
+    NewDayMotion();
     Emit(host, o_ndm);
-    BuildMoments2(s); // every tick: the home2set moments (a talk with Orville, Tom Nook, K.K., Gulliver)
+    BuildMoments2(s);
     Emit(host, o_m2);
-    BuildShops2(s); // every tick: it opens while the player talks to one who sells
+    BuildShops2(s);
     Emit(host, o_s2);
-    BuildProgress2(s); // every tick: the progress2 screens (own house, hotel; the rest by diagnostics)
+    BuildProgress2(s);
     Emit(host, o_pg2);
-    if (warm) { // every page, so the waiting page's hidden copies request every page's pictures
+    if (warm) {
         BuildMap(s);
         Emit(host, o_map);
         BuildShops(s);
@@ -1545,8 +1406,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         BuildPhone(s);
         Emit(host, o_phone);
     } else {
-    // the tab that moves out, as it stood last: the runtime forgets every value not sent in a tick,
-    // and nothing on it is read any more. The page that came in is sent after it and wins.
+    // WHY: the runtime forgets every value not sent in a tick
     if (tab_leaves[0]) {
         Emit(host, o_map);
         Emit(host, o_shops);
@@ -1560,7 +1420,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         Emit(host, o_turn);
         Emit(host, o_note);
     }
-    if ((tab_leaves[2] || page == 5) && host.publish_text) { // the passport card names the island and the player too
+    if ((tab_leaves[2] || page == 5) && host.publish_text) {
         host.publish_text(host.userdata, "island.name", Utf16ToUtf8(s.island_name).c_str());
         host.publish_text(host.userdata, "player.name", Utf16ToUtf8(s.player_name).c_str());
     }
@@ -1579,7 +1439,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             BuildCollection(s);
         if (coll_open && coll_tab == 15)
             BuildFlowers();
-        // also while the page closes; a value not sent in a tick is gone for the runtime
+        // WHY: a value not sent in a tick is gone for the runtime
         Emit(host, o_coll);
         Emit(host, o_art);
         Emit(host, o_artv5);
@@ -1595,7 +1455,6 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         Emit(host, o_diy);
         break;
     case 5:
-        // v5 Home: the map column (its picture key, ribbon, pins) is on this page, tab.map never set
         BuildMap(s);
         Emit(host, o_map);
         BuildShops(s);
@@ -1619,20 +1478,18 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     }
     BuildWardrobe(s);
     Emit(host, o_ward);
-    BuildPmo(s); // after the shop and the Wardrobe: either one wins over it
+    BuildPmo(s);
     Emit(host, o_pmo);
     Out drive;
     DrivePhone(s, drive);
     Emit(host, drive);
 }
 
-/// One kept flag came in. Slots: 1 the day's island counts, 2 to 17 the calendar, 18-353 the notebook, 354 the ribbon,
-/// 355-362 the turnip book, 363 "a save was ever read", 364 the best sale (the same numbers as in keptflags.py and the
-/// patches).
+// WHY: kept flag slots, the same numbers as keptflags.py and the patches: 1 the day's island counts, 2-17 the calendar, 18-353 the notebook, 354 the ribbon, 355-362 the turnip book, 363 a save was ever read, 364 the best sale
 int Publisher::KeptIn(int slot, int64_t v) {
-    if (slot == sold_best::Slot) // the last one: the best sale ever (pop12)
+    if (slot == sold_best::Slot)
         return sold_best.Load(v);
-    if (slot == seen::Slot) { // a save was ever read, then the best sale
+    if (slot == seen::Slot) {
         seen.Load(v);
         return sold_best::Slot;
     }
@@ -1643,25 +1500,23 @@ int Publisher::KeptIn(int slot, int64_t v) {
     } else if (slot <= cal::Slots + 1) {
         CalAction("cal_load_" + std::to_string(slot - 2), v);
     }
-    if (slot == ribbon::Slot) { // the ribbon's colour, then the turnip book
+    if (slot == ribbon::Slot) {
         rib.Load(v);
         return turnips::Book::FirstSlot;
     }
-    if (slot >= turnips::Book::FirstSlot) { // the turnip book (355-362), then "a save was ever read" (363)
+    if (slot >= turnips::Book::FirstSlot) {
         const int next = book.Load(slot, v);
         return next == 0 ? seen::Slot : next;
     }
     int next = 0;
-    if (slot > cal::Slots + 1) // the notebook: 18 and on (keptflags.py NB)
+    if (slot > cal::Slots + 1)
         next = note.LoadIn(slot, v);
     else
         next = slot <= cal::Slots ? slot + 1 : note.Begin();
     return next == 0 ? ribbon::Slot : next;
 }
 
-/// The ribbon: its picture for the pick and the island name, the name's ink, the sheet, and the number to keep.
 void Publisher::PublishRibbonPick(Out& o) {
-    // the colour Home's ribbon (PublishRibbon, published with the map) is drawn in
     const ribbon::Look look = ribbon::LookOf(services.romfs, rib.pick);
     ribbon::SetColour(look.sampled ? look.body : ribbon::NoColour, look.cream);
     o.I("rib.k", rib.pick);
@@ -1669,7 +1524,6 @@ void Publisher::PublishRibbonPick(Out& o) {
     o.I("rib.seq", rib.seq);
     o.I("rib.wait", !rib.loaded);
     o.I("rib.mem", rib.loaded ? rib.pick : 0);
-    // motion: the sheet's CmnDialog_In and the press dip, driven from here (the manifest has no keyframes)
     const uint64_t now = live::NowMs();
     if (rib.open && !rib.seen_open)
         rib.open_ms = rib.dip_ms = now;
@@ -1690,25 +1544,25 @@ bool Publisher::Action(const char* action, int64_t a) {
         return CalAction(n, a);
     if (n.substr(0, 5) == "coll_" || n.substr(0, 4) == "art_")
         return CollAction(n, v);
-    if (n == "ward_open") { // the Pages chooser's Wardrobe tile: the page opens without the game's wardrobe
+    if (n == "ward_open") {
         ward_chooser = true;
         ward_dismissed = false;
-        ++ui_nav; // closes the chooser, as every page change
+        ++ui_nav;
         return true;
     }
     if (n.substr(0, 5) == "note_")
         return NoteAction(n, v);
-    if (n.substr(0, 4) == "rib_") // the ribbon's colour sheet
+    if (n.substr(0, 4) == "rib_")
         return rib.Action(n, a);
-    if (n.substr(0, 3) == "kf_") // the kept flags, once after the start
+    if (n.substr(0, 3) == "kf_")
         return kept.Action(n, a, [this](int slot, int64_t value) { return KeptIn(slot, value); });
-    if (n == "shop_show") { // Map: the board beside it turns, 0 residents, 1 shops
+    if (n == "shop_show") {
         map_shops = v == 1;
         return true;
     }
     if (n == "diag_tap" || n == "diag_off")
         return DiagAction(n);
-    if (n == "ev_open" || n == "ev_open_slot") { // a Today chip opens its speaker's card, by event or by place
+    if (n == "ev_open" || n == "ev_open_slot") {
         const auto it = std::find(ev_live_list.begin(), ev_live_list.end(), v);
         const int64_t i = n == "ev_open" ? it - ev_live_list.begin() : v;
         if (i < 0 || i >= static_cast<int64_t>(ev_live_who.size()) || ev_live_who[i].empty())
@@ -1716,52 +1570,50 @@ bool Publisher::Action(const char* action, int64_t a) {
         talk.Tap(ev_live_who[i], live::NowMs());
         return true;
     }
-    if (n == "pr_f") { // motion12a: a flag tap through the press stamp; the package's enforce rule writes it
+    if (n == "pr_f") {
         const acnh::press::Flag f = acnh::press::FlagArg(a);
         if (f.nav && ui_nav == 0)
-            return false; // the flag action's enabled_bind ui.nav
+            return false;
         press_go = f.group + 1;
         press_v = f.value;
         return true;
     }
-    if (n == "v5_clock") { // v5 Home's Clock: its press first (the publish opens the Calendar after the dip)
+    if (n == "v5_clock") {
         if (cal_today == 0)
             return false;
         clock_press_ms = live::NowMs();
         return true;
     }
-    if (n == "ev_close") { // a tap beside the card: closed until the next talk
+    if (n == "ev_close") {
         talk.Dismiss();
         if (!house_who.empty())
-            house_closed = house_who; // the house card's Island button: away until the house is left
+            house_closed = house_who;
         return true;
     }
     if (n == "ui_open" && talk.Shown())
-        talk.Dismiss(); // so does a tab
+        talk.Dismiss();
     if (n == "ui_open" && pmo_shown) {
-        pmo_dismissed = true; // the Pockets moment's Island button: Home until the pockets close
+        pmo_dismissed = true;
         pmo_shown = false;
     }
     if (n == "ui_open")
-        ward_chooser = false; // any page change ends a Wardrobe opened from the Pages chooser
+        ward_chooser = false;
     if (n == "ui_open" && ward_shown) {
-        ward_dismissed = true; // the Wardrobe's Island button: Home until the pockets close
+        ward_dismissed = true;
         ward_shown = false;
     }
     if (n == "ui_open") {
-        const bool snap = v >= 21 && v <= 26; // 21 + page: from a sub page's tab row, no slide
+        const bool snap = v >= 21 && v <= 26;
         if (snap)
             v -= 20;
         if (v < 1 || v > 6)
             return false;
         tab_slide = !snap && coll_open == 0 && (page == 1 || page == 2 || page == 5) &&
                     (v == 1 || v == 2 || v == 5);
-        // motion12 S2: the page left on a return to Home, so ui.pg can shrink it into its tile (Critterpedia,
-        // DIY, Pockets, Art, Flowers) as the game's menus close into what opened them
         ui_from = v != 5 || v == page ? 0 : (page == 3 || page == 4) ? page : page == 2 ? (coll_open ? coll_tab : 2) : 0;
         ui_from_ms = live::NowMs();
         ++ui_nav;
-        ui_back = ui_from ? ui_nav : 0; // every such return, one rule (manifest v5.pg)
+        ui_back = ui_from ? ui_nav : 0;
         cal_view.open = cal_view.closed = cal_view.sheet = false;
         coll_open = 0;
         coll_home = false;
@@ -1769,12 +1621,12 @@ bool Publisher::Action(const char* action, int64_t a) {
         if (note_open)
             note_page.Close(note);
         note_open = note_closed = false;
-        if (v != page) { // a page opens on its first entry, as the game's menus do
+        if (v != page) {
             if (v == 2)
-                bag_sel = -2; // owner 11:00 PM Nov 30: Pockets opens on its first item (-2 = pick at publish)
-            if (v == 3) { // A4: kind and filter reset too, as the game's Critterpedia opens
+                bag_sel = -2;
+            if (v == 3) {
                 crit_kind = 0;
-                crit_quiet = true; // the page fade is the only motion
+                crit_quiet = true;
                 crit_filter = 0;
                 crit_sel = 0;
                 ++crit_list;
@@ -1786,50 +1638,50 @@ bool Publisher::Action(const char* action, int64_t a) {
         return true;
     }
     if (n ==
-        "res_sel") // still declared by the package; the resident pick is the runtime's @sel:res
+        "res_sel") // WHY: the package still declares res_sel; the resident pick is the runtime's @sel:res
         return true;
-    if (n == "catch_close") { // the catch card's close (and a tap beside it)
+    if (n == "catch_close") {
         catch_k = -1;
         return true;
     }
-    if (n == "cpedia_close") { // the cpedia moment's Island button: closed until the prop is cleared
+    if (n == "cpedia_close") {
         cpedia_dismissed = true;
         return Action("ui_open", 25);
     }
-    if (n == "abd_close") { // the ABD moment's Island button: closed until the player leaves
+    if (n == "abd_close") {
         abd_dismissed = true;
         o_abd.key = ~uint64_t{0};
         return Action("ui_open", 25);
     }
-    if (n == "s2_close") { // the shops 2 Island button: closed until the talk ends
+    if (n == "s2_close") {
         s2_dismissed = true;
         o_s2.key = ~uint64_t{0};
         return Action("ui_open", 25);
     }
-    if (n == "shop_close") { // the moment's Island button: closed until the player leaves the shop
+    if (n == "shop_close") {
         shop_dismissed = true;
         o_shop.key = ~uint64_t{0};
-        return Action("ui_open", 25); // and Home, as every page's Island button (v5.home)
+        return Action("ui_open", 25);
     }
-    if (n == "sold_close") { // the sale sheet's close disc: the shop page again
+    if (n == "sold_close") {
         sold_on = false;
         return true;
     }
-    if (n == "tailor_close") { // the Able Sisters Island button: closed until the player leaves
+    if (n == "tailor_close") {
         tailor_dismissed = true;
         return Action("ui_open", 25);
     }
-    if (n == "pg2_close") { // a progress2 screen's Island button: closed until the screen changes
+    if (n == "pg2_close") {
         pg2_dismissed = true;
         o_pg2.key = ~uint64_t{0};
         return Action("ui_open", 25);
     }
-    if (n == "m2_close") { // a home2set moment's Island button: closed until the moment changes
+    if (n == "m2_close") {
         m2_dismissed = true;
         o_m2.key = ~uint64_t{0};
         return Action("ui_open", 25);
     }
-    if (n == "bag_sel") { // r9 (owner): an item tap selects it; -1 (a tap on anything else) = none
+    if (n == "bag_sel") {
         bag_sel = v < 0 ? -1 : v;
         return true;
     }
@@ -1841,7 +1693,6 @@ bool Publisher::Action(const char* action, int64_t a) {
         return true;
     }
     if (n == "crit_filter") {
-        // a tap on the filter that is on turns it off
         crit_filter = v == crit_filter ? 0 : std::clamp(v, 0, 2);
         crit_sel = 0;
         ++crit_list;
@@ -1851,9 +1702,7 @@ bool Publisher::Action(const char* action, int64_t a) {
         flow_sp = std::clamp(v, 0, 7);
         return true;
     }
-    if (n == "crit_card") { // v5 critter card (mocks/p3/critter-card.png): a row's card, -1 shuts it
-        // another card: the picture and its shadow's tile spring up, the picture drops 24 into place
-        // (PublishCritSlide's crit.pop / crit.pop.tile / crit.hand.y, read by the card)
+    if (n == "crit_card") {
         const int card = std::clamp(v, -1, 6);
         if (card >= 0 && card != crit_card) {
             crit_pop_ms = live::NowMs();
@@ -1877,7 +1726,7 @@ bool Publisher::Action(const char* action, int64_t a) {
     }
     if (n == "diy_filter") {
         if (std::clamp(v, 0, 3) != diy_filter)
-            diy_flt_ms = live::NowMs(); // motion12c: the recipe card's content dips and fades back (diy.flt.on)
+            diy_flt_ms = live::NowMs();
         diy_filter = std::clamp(v, 0, 3);
         diy_sel = 0;
         ++diy_list;
@@ -1887,7 +1736,7 @@ bool Publisher::Action(const char* action, int64_t a) {
         diy_sel = std::max(v, 0);
         return true;
     }
-    if (n == "phone_pg") { // the pager: 0 companion apps / 1-2 game apps, the slide window starts now
+    if (n == "phone_pg") {
         const int pg = std::clamp(v, 0, 2);
         if (pg != phone_pg) {
             phone_pg = pg;
@@ -1896,7 +1745,6 @@ bool Publisher::Action(const char* action, int64_t a) {
         return true;
     }
     if (n == "phone_open") {
-        // a tap on the page sliding in, during its slide: not taken (the button is still moving)
         if (phone_pg_ms && live::NowMs() - phone_pg_ms < PhoneSlideMs)
             return false;
         if (!phone_available || pdrv_target >= 0 || v < 0 || v >= static_cast<int>(apps.size()))
@@ -1917,7 +1765,7 @@ bool Publisher::PressQueue(std::string_view action, int64_t argument, bool& ok) 
     if (!acnh::press::PageChange(action, argument))
         return false;
     if (action == "pr_f" && acnh::press::FlagArg(argument).nav && ui_nav == 0) {
-        ok = false; // refused now, as the flag action would be
+        ok = false;
         return true;
     }
     press_run = std::string{action};
@@ -1930,9 +1778,9 @@ bool Publisher::PressQueue(std::string_view action, int64_t argument, bool& ok) 
 
 void Publisher::PressStamp(std::string_view action, int64_t argument) {
     if (!press_run.empty())
-        return; // a page change is waiting for its dip: it keeps the stamp
+        return;
     press_key = acnh::press::Key(action, argument);
     press_ms = live::NowMs();
 }
 
-} // namespace acnh
+}

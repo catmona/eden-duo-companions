@@ -1,17 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The companion's flavour lines in the 14 game languages + the known ACNH builds (acnh_flavor.h).
-// Our own text, translated by us (owner round 7, option C); names are each language's official ones
-// from the game's String / LayoutMsg texts (STR_SNpcName rco/sza, STR_Common 900/928/958/978/1500,
-// LayoutMsg/Version 0001 "Ver." ...). The builds: main NSO build ids per update version from the
-// switch-cheats-db versions list (LEAD: only 3.0.3 FF1D1C05670DB602 is checked here; 3.0.2 has no
-// entry there), display versions by update order (v<n> = 65536 * n: 1.0.0 .. 3.0.3 = v0 .. v34).
-//
-// TABLE = "<lang>|<key>|<text>", one line each; "*" = not a language (build rows).
-// Escapes in <text>: "\n" = line break, "\_" = no-break space (French punctuation). "{v}" in
-// ver.have = the running display version (expanded per known build as have.<index>). The package
-// generator parses this very block (between the TSV markers), so keep its format.
+// WHY: the package generator parses this table between the TSV markers: "<lang>|<key>|<text>", "*" = build rows, "\n" line break, "\_" no-break space, "{v}" the running display version; build ids from the switch-cheats-db versions list
 
 #include "acnh_flavor.h"
 
@@ -22,7 +12,7 @@
 namespace acnh::flavor {
 namespace {
 
-// Two raw literals (byte-identical once joined): MSVC, the lab host build, caps one literal at 16 KB.
+// WHY: MSVC caps one string literal at 16 KB, so the table is two raw literals
 constexpr std::string_view Table = R"TSV(
 *|build|7FC1BAFF976AECA4 1.0.0
 *|build|B0D6D16556B61BF5 1.1.0
@@ -535,7 +525,7 @@ bool IsHangul(uint32_t cp) {
            (cp >= 0x3130 && cp <= 0x318F);
 }
 
-} // namespace
+}
 
 const std::vector<Line>& Lines() {
     return Get().lines;
@@ -553,7 +543,7 @@ const std::vector<Build>& Builds() {
 }
 
 int BuildIndex(std::string_view hex) {
-    // the table has the first 8 bytes; a build id is 16 significant bytes, the rest zero
+    // WHY: the table has the first 8 bytes; a build id is 16 significant bytes, the rest zero
     if (hex.size() < 16)
         return -1;
     for (size_t i = 32; i < hex.size(); ++i)
@@ -603,7 +593,7 @@ Lang CjkFaceFor(uint32_t cp) {
     const auto in = [](const std::vector<uint32_t>& v, uint32_t c) {
         return std::binary_search(v.begin(), v.end(), c);
     };
-    if (in(sets[0], cp)) // Japanese lines: Seurat-B has kana + kanji
+    if (in(sets[0], cp)) // WHY: Seurat-B has kana and kanji
         return Lang::Count;
     if (in(sets[1], cp))
         return Lang::CNzh;
@@ -614,7 +604,7 @@ Lang CjkFaceFor(uint32_t cp) {
 
 int WaitCount() {
     static const int count =
-        [] { // the table is constant: counted once (the glue asks every sample)
+        [] {
             int n = 0;
             while (!Text(Lang::USen, "wait." + std::to_string(n) + ".t").empty())
                 ++n;
@@ -623,4 +613,4 @@ int WaitCount() {
     return count;
 }
 
-} // namespace acnh::flavor
+}

@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// motion12a: the press stamp. The v5 Clock's press, generalised: every tap stamps a key, the publish
-// gives that key the game's button dip (LCmnDecideBtnPlus_Decide: 1, .9, .962, 1 over 4 frames of 33 ms)
-// and a page change runs 133 ms later, after the dip, so the dip is in the snapshot the page fade starts
-// from. The package binds a button plate's scale_bind to its tap's key (patch_v5motion12a.py makes the
-// same key from the tap's action name and argument).
+// WHY: the game's button dip is LCmnDecideBtnPlus_Decide: 1, .9, .962, 1 over 4 frames of 33 ms; patch_v5motion12a.py makes the same key from the tap's action name and argument
 #pragma once
 
 #include <cmath>
@@ -27,7 +23,7 @@ inline std::string Key(std::string_view action, int64_t argument) {
     mix(':');
     for (const char c : std::to_string(argument))
         mix(c);
-    h %= 1679616u; // 36^4
+    h %= 1679616u;
     std::string k = "p.0000";
     for (int i = 5; i >= 2; --i, h /= 36)
         k[i] = "0123456789abcdefghijklmnopqrstuvwxyz"[h % 36];
@@ -65,4 +61,4 @@ inline bool PageChange(std::string_view n, int64_t a) {
            n == "shop_close" || n == "tailor_close" || n == "pg2_close" || n == "m2_close";
 }
 
-} // namespace acnh::press
+}

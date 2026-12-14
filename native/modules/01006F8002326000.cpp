@@ -1,18 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Animal Crossing: New Horizons 3.0.3 (main build ff1d1c05670db6021c85b624a710b963) dual-screen
-// companion: the ABI glue. Everything the bottom screen draws is either published by the live
-// lane (acnh_live / acnh_publish through the Live* seam in acnh_types.h) or served here as
-// module:acnh/<key> images / bytes decoded from the player's own romfs (acnh_ui_art.h lists the
-// keys; nothing from the game ships in the package).
-//
-// Extensions: base (configure = the host's ASTC decoder, on_action -> live lane, load_image ->
-// art dispatcher, map/ keys -> the map lane's MapLoadImage), font (decode_font: the package's
-// font spec -> a Seurat-B + ParkExt atlas), data (load_data: font specs and small text blobs),
-// write (configure = the host's write_batch, kept for the Bag page's guarded direct writes:
-// acnh_bag.h; one batch per action, expect-guarded, applied with the guest threads suspended).
-// Every callback catches everything: a module failure must never take the emulator down.
+// WHY: every callback catches everything: an exception escaping a module callback takes the emulator down
 
 #include <algorithm>
 #include <array>
@@ -50,7 +39,7 @@ namespace {
 using namespace dsmod_sdk::int_types;
 
 constexpr u64 TitleId = UINT64_C(0x01006F8002326000);
-// 3.0.3 (update v2228224) main: the first 16 bytes of the build id, the rest zero.
+// WHY: 3.0.3 (update v2228224) main: the first 16 bytes of the build id, the rest zero
 constexpr std::string_view BuildId303 = "ff1d1c05670db6021c85b624a710b963";
 constexpr std::string_view KeyPrefix = "module:acnh/";
 
@@ -93,16 +82,13 @@ public:
           build_ok{MatchesBuild(BuildHex(api))}, ver_idx{acnh::flavor::BuildIndex(BuildHex(api))} {
         services.romfs = &romfs;
         services.catalog = &catalog;
-        services.fonts = &fonts; // one copy of each face for the art, the widths and the map names
-        services.image_activity_ms = &image_activity_ms; // r9 pop: the picture prewarm
+        services.fonts = &fonts;
+        services.image_activity_ms = &image_activity_ms;
         services.image_inflight = &image_inflight;
         acnh::MapSetFonts(&fonts);
-        // Text-only mode on every other known build (acnh_flavor.h): no live reader, so not one
-        // read of game memory; only the font (romfs) and the version index for the version page.
+        // WHY: other builds have other memory layouts: text-only mode reads no game memory, only the romfs font and the version index
         if (build_ok)
             live = acnh::LiveCreate(api, services);
-        // a language glyph set = every code point of the game's String + LayoutMsg texts + our
-        // flavour lines (waiting / version / blocking card); "flavor" = every language's lines
         fonts.SetLanguageCodepoints([this](std::string_view folder) {
             std::vector<u32> out;
             if (folder == "flavor")
@@ -148,11 +134,7 @@ public:
     void Sample(const EdenDsmodHostApi& h) {
         host = h;
         Publish("acnh.build_ok", build_ok ? 1 : 0);
-        // the version page: index of the running build in the flavour table (have.<i>), the font
-        // state (labels in the game font only once it is decoded), the waiting line (every 4 s)
         Publish("acnh.ver.idx", ver_idx);
-        // home13 (r4: "needs 3.0.3 / you have 3.0.3"): the build id the companion checks and the one running, so the
-        // version page can show the two values that differ when the display version matches but the build does not
         if (host.publish_text) {
             if (ver_run.empty())
                 ver_run = BuildHex(h).substr(0, BuildId303.size());
@@ -160,7 +142,7 @@ public:
             host.publish_text(host.userdata, "acnh.ver.need", BuildId303.data());
         }
         Publish("acnh.font", font_ok.load() ? 1 : 0);
-        { // the start screen comes up in one piece: once its font and all its pictures are there
+        {
             const uint64_t now = acnh::live::NowMs();
             if (!boot_ms)
                 boot_ms = now;
@@ -215,7 +197,7 @@ public:
         return live && action && acnh::LiveAction(live, action, argument);
     }
 
-    // Asset worker thread.
+    // WHY: the host calls this on its asset worker thread
     bool LoadImage(const EdenDsmodHostApi* image_host, const char* key, void* receiver,
                    EdenDsmodImageSink sink) {
         if (!image_host || !key || !sink)
@@ -227,7 +209,7 @@ public:
 #if EDEN_ACNH_DIAGNOSTICS
         const auto t0 = std::chrono::steady_clock::now();
 #endif
-        image_activity_ms.store(acnh::live::NowMs()); // r9 pop: the prewarm waits for this
+        image_activity_ms.store(acnh::live::NowMs());
         image_inflight.fetch_add(1);
         struct Done {
             Module& m;
@@ -243,12 +225,11 @@ public:
         } done{*this, logical};
         acnh::Image img;
         bool ok;
-        if (acnh::theme::Sentinel(logical, img)) { // the manifest tells the theme it shows
+        if (acnh::theme::Sentinel(logical, img)) {
             sink(receiver, 1, 1, img.rgba.data(), img.rgba.size());
             return true;
         }
-        // runtime 17 paged font (the package's font_atlas "module:acnh/font/<spec>?p={p}"): page
-        // <n> of the same atlas the key without "?p=" names
+        // WHY: runtime 17 hosts ask for a paged font atlas as "module:acnh/font/<spec>?p=<n>"
         int font_page = -1;
         if (logical.starts_with("font/")) {
             if (const auto q = logical.find("?p="); q != std::string_view::npos) {
@@ -260,8 +241,7 @@ public:
                 logical = logical.substr(0, q);
             }
         }
-        // a picture the host dropped and wants again: unpacked, not drawn. The photo and the map follow
-        // the save, their keys do not name all they show; the font has its own store
+        // WHY: the host drops pictures and asks again; photo and map keys follow the save and do not name all they show, and the font has its own store
         const bool keep = build_ok && !logical.starts_with("photo/") && !logical.starts_with("map/") &&
                           !logical.starts_with("font/");
         const std::string kept_key =
@@ -270,8 +250,7 @@ public:
             sink(receiver, static_cast<u32>(img.w), static_cast<u32>(img.h), img.rgba.data(), img.rgba.size());
             return true;
         }
-        // "<key>?rows=<y>-<h>" or "<key>&rows=<y>-<h>": only those rows of the picture. The host keeps
-        // 64 MB of pictures and one full page is 5 MB, so a page's paper is asked for in pieces
+        // WHY: the host keeps 64 MB of pictures and one full page is 5 MB, so a page's paper is asked for in row pieces ("<key>?rows=<y>-<h>")
         int row_at = 0, row_n = 0;
         if (const auto q = logical.find("rows="); q != std::string_view::npos && q > 0) {
             if (std::sscanf(std::string{logical.substr(q)}.c_str(), "rows=%d-%d", &row_at, &row_n) != 2 ||
@@ -280,7 +259,7 @@ public:
             logical = logical.substr(0, q - 1);
         }
         if (!build_ok && !logical.starts_with("font/"))
-            ok = false; // text-only mode: the font only (another build's romfs is not mapped)
+            ok = false; // WHY: another build's romfs is not mapped: text-only mode serves the font only
         else if (!build_ok)
             ok = logical.find('?') == std::string_view::npos &&
                  art.Load("font/" + FlavorFontSpec(std::string{logical.substr(5)}), img);
@@ -342,8 +321,6 @@ public:
         return true;
     }
 
-    // Text-only mode: the package's base spec ("ui:40") with the "flavor" set (every language's
-    // flavour lines; the language is not known without reading the game).
     static std::string FlavorFontSpec(const std::string& spec) {
         const auto canon = acnh::Fonts::CanonicalSpec(spec);
         if (!canon)
@@ -351,9 +328,7 @@ public:
         return canon->substr(0, canon->rfind(':')) + ":flavor";
     }
 
-    // The package's base spec ("ui:40") with the set of the game language: a CJK language folder
-    // (its texts' code points; the cap steps down until the atlas fits the host's 16 MiB image
-    // limit), else the spec as written. Remembered for the atlas image.
+    // WHY: the CJK cap steps down until the atlas fits the host's 16 MiB image limit
     std::string EffectiveFontSpec(const std::string& spec, int lang_index) {
         if (lang_index < 0 || lang_index >= static_cast<int>(acnh::Lang::Count) ||
             !acnh::LangIsCjk(static_cast<acnh::Lang>(lang_index)))
@@ -362,7 +337,7 @@ public:
         if (!canon || !canon->ends_with(":latin"))
             return spec;
         const std::string folder{acnh::LangFolder(static_cast<acnh::Lang>(lang_index))};
-        const std::string cache_key = *canon + "#" + folder; // per language: it may change
+        const std::string cache_key = *canon + "#" + folder;
         {
             std::scoped_lock lock{font_mutex};
             if (const auto it = font_effective.find(cache_key); it != font_effective.end())
@@ -383,25 +358,13 @@ public:
         return eff;
     }
 
-    // decode_font: the bytes are the package's font_metrics_src = a spec ("ui:30", acnh_font.h),
-    // served by load_data for module:acnh/font/<spec> or shipped as a tiny text file.
     bool DecodeFont(const u8* bytes, size_t size, void* receiver, EdenDsmodFontSink sink) {
         if (!bytes || !sink || size == 0 || size > 256)
             return false;
         std::string spec{reinterpret_cast<const char*>(bytes), size};
         while (!spec.empty() && std::isspace(static_cast<unsigned char>(spec.back())))
             spec.pop_back();
-        // The glyph set follows the GAME language (the texts are the game's): wait for the live
-        // reader to see it (the host retries a declined decode about once a second, 30 times,
-        // then never asks again -- so decline through attempt 29 and decide on the last one);
-        // CJK languages get their texts' code points, the others stay Latin. LIMIT: a boot where
-        // the language is still unreadable after ~30 s (the game's "language changed" prompt, a
-        // debugger-held start) keeps the Latin set until the package is reloaded on runtime 15-17
-        // hosts.
-        // Text-only mode (another build): at once, every language's flavour lines.
-        // A runtime 18 host (EDEN_DSMOD_CAP_FONT_EPOCH) asks again when "__font_epoch" changes:
-        // decode at once with what is known (the Latin set before the language is read) and count
-        // the epoch up when the language turns out to need another set (WatchFontLanguage).
+        // WHY: the host retries a declined decode about once a second, 30 times, then never asks again: decline through attempt 29 and decide on the last; runtime 18 hosts ask again when "__font_epoch" changes
         int decoded_set = -1;
         if (!build_ok) {
             spec = FlavorFontSpec(spec);
@@ -429,7 +392,6 @@ public:
         return true;
     }
 
-    // The glyph set a language needs: its CJK index, or -1 = the spec as written (Latin).
     static int FontSetOf(int lang) {
         return lang >= 0 && lang < static_cast<int>(acnh::Lang::Count) &&
                        acnh::LangIsCjk(static_cast<acnh::Lang>(lang))
@@ -437,10 +399,7 @@ public:
                    : -1;
     }
 
-    // Tick thread (Sample), runtime 18 hosts only: once the game language is read (or changed)
-    // and needs another glyph set than the decoded one, build that atlas off the tick thread
-    // (a CJK set is ~65000 glyphs), then count "__font_epoch" up: the host calls decode_font
-    // again (now a cache hit) and reloads the atlas image.
+    // WHY: a CJK set is about 65000 glyphs, so its atlas is built off the tick thread; runtime 18 hosts call decode_font again when "__font_epoch" counts up
     void WatchFontLanguage() {
         Publish("__font_epoch", font_epoch.load());
         if (!build_ok || !font_ok.load() || font_prewarm_busy.load())
@@ -459,7 +418,7 @@ public:
         if (base.empty())
             return;
         if (font_prewarm.joinable())
-            font_prewarm.join(); // finished (busy is false)
+            font_prewarm.join();
         if (acnh::live::NowMs() < font_retry_ms.load())
             return;
         const auto log = host.log;
@@ -476,8 +435,7 @@ public:
                             (FontSetOf(l) < 0 ||
                              eff.ends_with(acnh::LangFolder(static_cast<acnh::Lang>(l))));
                 } catch (...) {
-                    // Decoder/allocation failures must not escape a std::thread and terminate the
-                    // host.
+                    // WHY: an exception escaping a std::thread calls std::terminate and takes the host down
                 }
                 if (ready) {
                     font_epoch.fetch_add(1);
@@ -502,8 +460,6 @@ public:
         }
     }
 
-    // load_data: module:acnh/font/<spec> -> the canonical spec text (the matching atlas image is
-    // load_image of the same key).
     bool LoadData(const char* key, void* receiver, EdenDsmodDataSink sink) {
         if (!key || !sink)
             return false;
@@ -532,42 +488,41 @@ private:
     acnh::Catalog catalog;
     acnh::Fonts fonts;
     int font_attempts = 0;
-    const bool font_epoch_host;          ///< the host re-requests the font on "__font_epoch"
-    std::atomic<s64> font_epoch{0};      ///< published "__font_epoch"
-    std::atomic<int> font_set{-2};       ///< the glyph set decoded (FontSetOf), -2 = none yet
-    std::atomic<int> font_requested{-2}; ///< the set the last epoch step asked for
+    const bool font_epoch_host;
+    std::atomic<s64> font_epoch{0};
+    std::atomic<int> font_set{-2};
+    std::atomic<int> font_requested{-2};
     std::atomic<bool> font_prewarm_busy{false};
     std::atomic<uint64_t> font_retry_ms{0};
-    std::thread font_prewarm;   ///< builds the new set's atlas off the tick thread
-    std::string font_base_spec; ///< the package's spec (font_mutex)
+    std::thread font_prewarm;
+    std::string font_base_spec;
     std::atomic<int> font_lang_index{
-        -1}; ///< the CJK language the font was decoded with, -1 = as written
+        -1};
     std::mutex font_mutex;
-    std::map<std::string, std::string> font_effective; ///< canonical base spec -> effective spec
+    std::map<std::string, std::string> font_effective;
     acnh::Art art;
     acnh::PackedPictures packed{48u << 20};
     acnh::Services services;
     acnh::Live* live = nullptr;
     bool build_ok = false;
-    std::string ver_run;              ///< the running build id, 32 hex (acnh.ver.run, home13)
-    int ver_idx = -1;                 ///< the running build in acnh_flavor's table, -1 = unknown
-    std::atomic<bool> font_ok{false}; ///< decode_font answered (labels may use the game font)
+    std::string ver_run;
+    int ver_idx = -1;
+    std::atomic<bool> font_ok{false};
 #if EDEN_ACNH_DIAGNOSTICS
     std::atomic<u64> img_count{0}, img_fail{0}, img_us_last{0}, img_us_max{0}, img_us_total{0};
 #endif
     static constexpr std::array<std::string_view, 5> BootArt = {
         "bg/", "ui/nav/panel", "ui/title/logo", "ui/wait/loadicon?part=map", "ui/wait/loadicon?part=pin"};
-    static constexpr uint64_t BootMaxMs = 12000, BootUploadMs = 150; ///< shown anyway; the runtime's own upload
-    uint64_t boot_ms = 0; ///< first sample
+    static constexpr uint64_t BootMaxMs = 12000, BootUploadMs = 150;
+    uint64_t boot_ms = 0;
     bool boot_shown = false;
-    std::atomic<uint64_t> image_activity_ms{0}; ///< r9 pop: last load_image start/end (live::NowMs)
-    std::atomic<int> image_inflight{0};         ///< r9 pop: load_image calls running
-    std::atomic<unsigned> boot_art{0};          ///< the start screen's pictures built so far, a bit each
-    std::atomic<uint64_t> boot_art_ms{0};       ///< when the last of them was
+    std::atomic<uint64_t> image_activity_ms{0};
+    std::atomic<int> image_inflight{0};
+    std::atomic<unsigned> boot_art{0};
+    std::atomic<uint64_t> boot_art_ms{0};
 };
 
 EdenDsmodBool SupportsBuild(const char* build_id) {
-    // 3.0.3 = the companion; every other known build = text-only mode (the version page)
     return build_id && (MatchesBuild(build_id) || acnh::flavor::BuildIndex(build_id) >= 0)
                ? EDEN_DSMOD_TRUE
                : EDEN_DSMOD_FALSE;
@@ -689,7 +644,7 @@ const EdenDsmodModuleDataExtensions DataExtensions{EDEN_DSMOD_DATA_EXT_VERSION,
 const EdenDsmodModuleWriteExtensions WriteExtensions{
     EDEN_DSMOD_WRITE_EXT_VERSION, sizeof(EdenDsmodModuleWriteExtensions), EDEN_DSMOD_WRITE_EXT_HASH,
     &ConfigureWriteCallback};
-} // namespace
+}
 
 DSMOD_SDK_EXPORT_MODULE(ModuleApi)
 DSMOD_SDK_EXPORT_EXTENSIONS(ModuleExtensions)
