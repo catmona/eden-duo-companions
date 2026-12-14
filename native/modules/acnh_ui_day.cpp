@@ -1,24 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Today page and daily checklist: the small pictures the game has no sharp copy of, drawn with
-// analytic edge coverage (one sample per pixel) at the size the key asks for.
-//   ui/today/wx/<type>?s&n   weather now: 0 clear, 1 sunny, 2 cloudy, 3 rain clouds, 4 rain,
-//                            5 heavy rain (with a bolt), 6 snow, 7 heavy snow; n = 1 night (moon)
-//                            sky = 1: on a disc of that sky, the symbol 3/4 of it
-//   ui/day/sun?s&c, moon?s&c the bare symbol in one colour
-//   ui/day/cake?s            a birthday cake
-//   ui/day/bday?w&h&on       the birthday strip: a pink plate with a garland along its top edge;
-//                            on = 1 gold, on the day itself
-//   ui/day/page?s            a calendar page (the passport's registration date)
-//   ui/day/note?s            a notepad with a pencil (the to-dos)
-//   ui/day/open?d            the empty ring of an item that is still open
-//   ui/day/tick?d            the tick of a done row: orange, a cream ring in an orange one
-//   ui/day/plate?w&cw&h&c    a capsule w wide, left in a canvas cw wide: the header plate hugs its
-//                            measured text while its widget keeps one rect
-//   ui/day/slot?w&h&c        the dashed outline of a free place, no fill
-//   ui/day/seam?w&h&r&t&c  a dashed rounded outline (18 on, 12 off), the catch card's inset border
-//   ui/day/plus?d&c          a white disc with a plus in colour c
 #include "acnh_draw.h"
 #include "acnh_shape.h"
 #include "acnh_types.h"
@@ -53,12 +35,11 @@ void Moon(Image& o, double k, double cx, double cy, double r, Rgba c0 = MoonC) {
         return std::max(Circle(x, y, cx, cy, r), -Circle(x, y, cx + r * 0.52, cy - r * 0.36, r * 0.86));
     });
 }
-void Star(Image& o, double k, double cx, double cy, double r) { // four points
+void Star(Image& o, double k, double cx, double cy, double r) {
     Shape(o, k, MoonC, [&](double x, double y) {
         return (std::sqrt(std::abs(x - cx) / r) + std::sqrt(std::abs(y - cy) / r) - 1) * r * 0.5;
     });
 }
-/// A cloud 64 s units wide, its flat bottom at by.
 void Cloud(Image& o, double k, double cx, double by, double s, Rgba c) {
     Shape(o, k, c, [&](double x, double y) {
         const double u = (x - cx) / s, v = (y - by) / s;
@@ -93,7 +74,6 @@ bool Weather(int type, bool night, double s, Image& out) {
         Cloud(out, k, 36, 88, 0.92, White);
         return true;
     }
-    // under a closed sky a corner of the sun or moon shows; rain clouds, storm and blizzard hide it
     const bool dark = type == 3 || type == 5 || type == 7;
     const double by = type >= 4 ? 62 : 78;
     if (dark)
@@ -105,7 +85,7 @@ bool Weather(int type, bool night, double s, Image& out) {
         const int n = type == 4 ? 3 : 4;
         for (int i = 0; i < n; ++i) {
             if (type == 5 && i == 2)
-                continue; // the bolt's place
+                continue;
             const double x0 = (type == 4 ? 26 : 18) + i * 22, y0 = i % 2 ? 77 : 71;
             Shape(out, k, Drop, [&](double x, double y) { return Seg(x, y, x0, y0, x0 - 5, y0 + 16, 3.6); });
         }
@@ -134,7 +114,6 @@ bool Weather(int type, bool night, double s, Image& out) {
 void Cake(double s, Image& out) {
     out = Image(static_cast<int>(std::lround(s)), static_cast<int>(std::lround(s)));
     const double k = s / 100;
-    // a birthday present: red box, darker lid, yellow ribbon and bow, readable from 24 px
     Shape(out, k, C(226, 84, 70), [](double x, double y) { return Box(x, y, 10, 52, 90, 97, 8); });
     Shape(out, k, C(184, 52, 44), [](double x, double y) { return Box(x, y, 3, 32, 97, 57, 7); });
     Shape(out, k, C(255, 206, 60), [](double x, double y) { return Box(x, y, 41, 32, 59, 97, 1); });
@@ -194,7 +173,7 @@ void Note(double s, Image& out) {
     Shape(out, k, C(242, 170, 40), [](double x, double y) { return Seg(x, y, 62, 75, 88, 42, 7.5); });
     Shape(out, k, C(70, 52, 34), [](double x, double y) { return Seg(x, y, 56, 82, 59, 79, 4); });
 }
-} // namespace
+}
 
 bool BuildDayArt(const ArtKey& key, const std::string& piece, Image& out) {
     if (piece == "wx") {
@@ -243,7 +222,7 @@ bool BuildDayArt(const ArtKey& key, const std::string& piece, Image& out) {
     if (piece == "tick") {
         out = Image(static_cast<int>(d), static_cast<int>(d));
         const Rgba orange = C(232, 138, 45), cream = C(255, 251, 233);
-        const double u = d / 40; // 30 px of orange, 3 of ring, 2 of outer ring a side
+        const double u = d / 40;
         Shape(out, 1, orange, [&](double x, double y) { return Circle(x, y, r, r, r); });
         Shape(out, 1, cream, [&](double x, double y) { return Circle(x, y, r, r, r - 2 * u); });
         Shape(out, 1, orange, [&](double x, double y) { return Circle(x, y, r, r, r - 5 * u); });
@@ -268,7 +247,6 @@ bool BuildDayArt(const ArtKey& key, const std::string& piece, Image& out) {
         out = Image(static_cast<int>(w), static_cast<int>(h));
         Shape(out, 1, key.Col("c", C(196, 172, 120)), [&](double x, double y) {
             const double line = std::abs(Box(x, y, 1.5, 1.5, w - 1.5, h - 1.5, q - 1.5)) - 1;
-            // the way along the outline, clockwise from the top left end of the straight part
             double t = y < q ? x - q : 2 * run + arc - (x - q);
             if (x > w - q)
                 t = run + q * std::atan2(x - (w - q), q - y);
@@ -278,7 +256,7 @@ bool BuildDayArt(const ArtKey& key, const std::string& piece, Image& out) {
         });
         return true;
     }
-    if (piece == "seam") { // a dashed rounded outline (design/room.py seam: 18 on, 12 off, t px thick)
+    if (piece == "seam") {
         const double w = key.Num("w", 400), h = key.Num("h", 200), t = key.Num("t", 4);
         const double r = std::clamp(key.Num("r", 20), t, std::min(w, h) / 2) - t / 2;
         const double x0 = t / 2, y0 = t / 2, x1 = w - t / 2, y1 = h - t / 2;
@@ -289,7 +267,7 @@ bool BuildDayArt(const ArtKey& key, const std::string& piece, Image& out) {
             const double line = std::abs(Box(x, y, x0, y0, x1, y1, r)) - t / 2;
             const double dx = x < x0 + r ? x - (x0 + r) : x > x1 - r ? x - (x1 - r) : 0;
             const double dy = y < y0 + r ? y - (y0 + r) : y > y1 - r ? y - (y1 - r) : 0;
-            double u = 0; // the way along the outline, clockwise from the top left end of the top edge
+            double u = 0;
             if (dy < 0 && dx == 0)
                 u = x - (x0 + r);
             else if (dx > 0 && dy < 0)
@@ -320,4 +298,4 @@ bool BuildDayArt(const ArtKey& key, const std::string& piece, Image& out) {
     return false;
 }
 
-} // namespace acnh
+}

@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Pieces of the notebook page and its keyboard: ui/note/<piece> (build-v3/page_note.py).
-
 #include "acnh_shape.h"
 #include "acnh_ui_art.h"
 
@@ -18,19 +16,19 @@ bool BuildNotebookArt(const ArtKey& key, const std::string& piece, Image& out) {
     const int h = std::clamp(static_cast<int>(key.Num("h", 85)), 8, 900);
     const int s = std::clamp(static_cast<int>(key.Num("s", 40)), 8, 200);
     const Rgba col = key.Col("c", C(255, 253, 240));
-    if (piece == "cap") { // a key: the face, and a lip of 5 px under it
+    if (piece == "cap") {
         out = Image(w, h);
         const double r = key.Num("r", 18);
         Shape(out, 1, key.Col("e", C(203, 188, 140)), [&](double x, double y) { return Box(x, y, 0, 4, w, h, r); });
         Shape(out, 1, col, [&](double x, double y) { return Box(x, y, 0, 0, w, h - 5, r); });
         return true;
     }
-    if (piece == "down") { // the same key pressed: lower by 4 px, no lip
+    if (piece == "down") {
         out = Image(w, h);
         Shape(out, 1, col, [&](double x, double y) { return Box(x, y, 0, 4, w, h, key.Num("r", 18)); });
         return true;
     }
-    if (piece == "book") { // the notebook itself, for the door and the title
+    if (piece == "book") {
         out = Image(s, s);
         const double k = s / 40.0;
         Shape(out, k, C(120, 70, 24), [](double x, double y) { return Box(x, y, 6, 4, 35, 37, 4); });
@@ -52,7 +50,7 @@ bool BuildNotebookArt(const ArtKey& key, const std::string& piece, Image& out) {
         });
         return true;
     }
-    if (piece == "shift") { // n: 0 off, 1 once, 2 held
+    if (piece == "shift") {
         out = Image(s, s);
         const double k = s / 40.0;
         const int n = static_cast<int>(key.Num("n", 0));
@@ -67,7 +65,7 @@ bool BuildNotebookArt(const ArtKey& key, const std::string& piece, Image& out) {
             Shape(out, k, col, [](double x, double y) { return Seg(x, y, 15, 36, 25, 36, 1.7); });
         return true;
     }
-    if (piece == "back") { // backspace
+    if (piece == "back") {
         out = Image(s, s);
         const double k = s / 40.0;
         Shape(out, k, col, [](double x, double y) {
@@ -85,7 +83,7 @@ bool BuildNotebookArt(const ArtKey& key, const std::string& piece, Image& out) {
         });
         return true;
     }
-    if (piece == "chev") { // more lines above (d=0) or below (d=1)
+    if (piece == "chev") {
         out = Image(s, s);
         const double k = s / 40.0;
         const bool down = key.Num("d", 0) > 0;
@@ -99,4 +97,4 @@ bool BuildNotebookArt(const ArtKey& key, const std::string& piece, Image& out) {
     return false;
 }
 
-} // namespace acnh
+}

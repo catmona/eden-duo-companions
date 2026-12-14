@@ -1,10 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Image key dispatcher + the families that are plain lookups (icons, layout textures, digits,
-// font atlas, passport photo). The UI chrome recipes are in acnh_ui_pages.cpp, the backgrounds
-// in acnh_ui_bg.cpp.
-
 #include "acnh_ui_art.h"
 #include "acnh_ui_prims.h"
 #include "acnh_ui_theme.h"
@@ -31,10 +27,9 @@
 
 namespace acnh {
 namespace {
-// The host keeps its own copy of every delivered image and the module a packed one (acnh_pack.h), so
-// this cache only saves rebuilding a full page that is asked for in pieces: keep it small.
+// WHY: the host keeps its own copy of every delivered image and the module a packed one (acnh_pack.h)
 constexpr size_t CacheBudget = 24u << 20;
-// The host takes module images up to 4096 x 4096 and 16 MiB of RGBA.
+// WHY: the host takes module images up to 4096 x 4096 and 16 MiB of RGBA
 constexpr int MaxSide = 4096;
 constexpr size_t MaxBytes = 16u << 20;
 constexpr double MaxParam = 1u << 20;
@@ -53,27 +48,20 @@ std::optional<int> Number(std::string_view s) {
     return v;
 }
 
-// ---- icon/player/<hex>: a player's face as the game's LPlayerIcon composes it ----------------
-// DATA (romfs + main 3.0.3): the loader 0x301f5c0 picks one Model/Layout_PlayerIcon_PlayerIcon
-// <Part><NN> texture per pic pane under N_Scale_00 (Face00 always; Hair = look[0], Eye and Pupil =
-// the number in eye type look[2]'s label (CharaMakeEyeTypeParam: Eye0..25, EyeBite0..25 share it),
-// Nose = look[4], Mouth = look[5], Cheek = look[6]); 0x301ff40 sets the colour anims' frames:
-// HairColor = look[1], FaceColor (skin) = look[8], CheekColor = look[7], EyeColor = look[3].
-// Each pane draws its texture with its material tint at those frames and its alpha
-// (FaceColor also keys P_Cheek_00's pane alpha); P_FaceLine_00 keeps its layout texture.
+// WHY: the game's LPlayerIcon (loader 0x301f5c0, colour anims 0x301ff40): one Model/Layout_PlayerIcon_PlayerIcon<Part><NN> texture per pic pane under N_Scale_00; Hair = look[0], Eye and Pupil from eye type look[2] (CharaMakeEyeTypeParam), Nose look[4], Mouth look[5], Cheek look[6]; HairColor look[1], FaceColor look[8], CheekColor look[7], EyeColor look[3]
 constexpr int LookParts = 9;
 constexpr uint8_t LookLimit[LookParts] = {48, 16, 52, 12, 3, 4, 3, 2, 12};
 
 int EyeIcon(int eye_type) {
     if (eye_type < 21)
-        return eye_type; // Eye0..20
+        return eye_type; // WHY: Eye0..20
     if (eye_type < 42)
-        return eye_type - 21; // EyeBite0..20
+        return eye_type - 21; // WHY: EyeBite0..20
     if (eye_type < 46)
-        return eye_type - 21; // Eye21..24
+        return eye_type - 21; // WHY: Eye21..24
     if (eye_type < 50)
-        return eye_type - 25; // EyeBite21..24
-    return 25;                // Eye25, EyeBite25
+        return eye_type - 25; // WHY: EyeBite21..24
+    return 25;                // WHY: Eye25, EyeBite25
 }
 
 bool ParseLook(std::string_view hex, std::array<uint8_t, LookParts>& look) {
@@ -121,12 +109,11 @@ bool PlayerFace(Art& art, const std::array<uint8_t, LookParts>& look, Image& out
             continue;
         const LytMaterial& mat = tree.materials[static_cast<size_t>(pane.material)];
         Image tex;
-        if (part->second == -2) { // the outline: the layout's own texture
+        if (part->second == -2) {
             if (!mat.tex.empty())
                 if (const auto t = lyt->Texture(mat.tex[0]))
                     tex = *t;
         } else {
-            // "P_Hair_00" -> "Hair": the model name's part
             const std::string_view n{pane.name};
             const std::string base{n.substr(2, n.size() - 5)};
             char num[8];
@@ -157,9 +144,7 @@ bool PlayerFace(Art& art, const std::array<uint8_t, LookParts>& look, Image& out
         if (alpha < 255)
             tex = draw::Fade(tex, std::clamp(alpha, 0.0f, 255.0f) / 255.0);
         if (mat.blend_op == 3 && mat.blend_dst == 1) {
-            // reverse subtract (P_Cheek_00): canvas - colour x src alpha. The cheek colours are
-            // (0,46,41) / (0,51,65), so skin minus them reads pink; painted normally they were
-            // the black blush (owner 12-01)
+            // WHY: P_Cheek_00 blends by reverse subtract: canvas - colour x src alpha
             for (size_t p = 0; p + 3 < canvas.rgba.size() && p + 3 < tex.rgba.size(); p += 4) {
                 const int a = mat.blend_src == 4 ? tex.rgba[p + 3] : 255;
                 for (int c = 0; c < 3; ++c)
@@ -173,9 +158,7 @@ bool PlayerFace(Art& art, const std::array<uint8_t, LookParts>& look, Image& out
     }
     if (!face)
         return false;
-    // the pane is 150 x 128 with an empty margin, the villagers' Layout_NpcIcon 128 square, so in
-    // the same icon box the player's face drew smaller (owner 12-01, Residents column: 31 px vs
-    // 31-39 at half scale). Crop to the face and centre it in a square 8% larger than its long side.
+    // WHY: the player pane is 150 x 128 with an empty margin, the villagers' Layout_NpcIcon 128 square
     const Image tight = draw::CropAlpha(canvas, 8);
     if (tight.Empty()) {
         out = std::move(canvas);
@@ -186,7 +169,7 @@ bool PlayerFace(Art& art, const std::array<uint8_t, LookParts>& look, Image& out
     draw::Composite(out, tight, (side - tight.w) / 2, (side - tight.h) / 2);
     return true;
 }
-} // namespace
+}
 
 std::string PlayerFaceKey(const uint8_t* look, size_t n) {
     if (!look || n < static_cast<size_t>(LookParts))
@@ -238,9 +221,7 @@ double ArtKey::Num(std::string_view k, double fallback) const {
     const auto it = params.find(k);
     if (it == params.end())
         return fallback;
-    // strtod, not from_chars: the NDK's libc++ has no floating-point from_chars.
-    // strtod also takes "nan", "inf" and "1e300": anything that is not a finite number of a sane
-    // size is the fallback (every size / offset / count of the recipes is far below MaxParam).
+    // WHY: the NDK's libc++ has no floating-point from_chars
     char* end = nullptr;
     const double v = std::strtod(it->second.c_str(), &end);
     return end && end != it->second.c_str() && *end == '\0' && std::isfinite(v) &&
@@ -486,9 +467,6 @@ size_t Art::CachedBytes() {
 }
 
 bool Art::Load(std::string_view key_text, Image& out) {
-    // A few recipes bake short game texts (DIY "New!", Nook Miles+ "x2", "PASSPORT") in the game
-    // language, which is not part of their keys: the language is part of the cache key. The photo
-    // is never cached (it follows the passport revision).
     const std::string k =
         std::string{key_text} + '#' + std::to_string(static_cast<int>(Language()));
     const bool volatile_key = key_text.starts_with("photo/");
@@ -504,27 +482,22 @@ bool Art::Load(std::string_view key_text, Image& out) {
     ArtKey key;
     if (!ArtKey::Parse(key_text, key))
         return false;
-    // The size parameters are bounded before anything is allocated (a key is just text).
     for (const char* dim : {"w", "h", "d", "s", "l", "pw", "px"})
         if (std::abs(key.Num(dim, 0)) > MaxSide)
             return false;
     if (key.Num("w", 0) * key.Num("h", 0) * 4 > static_cast<double>(MaxBytes))
         return false;
-    // Square canvas parameters have no separate height. Reject them before the recipe's
-    // intermediate masks/resamples, rather than allocating 64 MiB and checking the result.
     for (const char* dim : {"d", "s"}) {
         const double side = key.Num(dim, 0);
         if (side * side * 4 > static_cast<double>(MaxBytes))
             return false;
     }
-    // A negative nine-slice radius expands the centre resample beyond the requested canvas.
     if (key.Num("r", 0) < 0)
         return false;
     Image img;
     if (!Build(key, img) || img.Empty() || img.w > MaxSide || img.h > MaxSide ||
         img.rgba.size() > MaxBytes)
         return false;
-    // an image larger than a quarter of the budget would evict everything else: not kept
     if (!volatile_key && img.rgba.size() <= CacheBudget / 4) {
         std::scoped_lock lock{mutex};
         if (!cache.contains(k)) {
@@ -547,16 +520,11 @@ bool Art::Load(std::string_view key_text, Image& out) {
 }
 
 namespace {
-// C2 night (A63): a game icon that is mostly dark (most of its pixels under 3:1 on the night wall 1c2148) is lost on
-// the dark wells, so it gets the in-game sticker edge: the icon a little smaller and a cream fff6dc ring round its
-// shape (15:1 on the wall). Light icons stay as they are. One rule for every icon key with th=3.
 double Lum(const uint8_t* p) {
     const auto f = [](uint8_t v) { const double c = v / 255.0; return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4); };
     return 0.2126 * f(p[0]) + 0.7152 * f(p[1]) + 0.0722 * f(p[2]);
 }
-// head: a resident's or special character's face (icon/npc): heads share a row, so every head takes the edge or none
-// would (r5 M10: Roald alone had a rim in tailor, and without it his navy head was 2.5:1 in talk-chatting)
-void NightIcon(Image& img, bool head, bool force = false) { // force: home14 (a caller that always wants the edge)
+void NightIcon(Image& img, bool head, bool force = false) {
     if (img.w < 12 || img.h < 12)
         return;
     int shown = 0, dark = 0;
@@ -564,10 +532,9 @@ void NightIcon(Image& img, bool head, bool force = false) { // force: home14 (a 
         for (int x = 0; x < img.w; ++x)
             if (const uint8_t* p = img.At(x, y); p[3] >= 128) {
                 ++shown;
-                dark += (Lum(p) + 0.05) / (0.0173 + 0.05) < 3.0; // 1c2148: relative luminance 0.0173
+                dark += (Lum(p) + 0.05) / (0.0173 + 0.05) < 3.0;
             }
-    if (!force && (!shown || (!head && dark * 3 < shown))) // under a third dark: it reads on the dark as it is (r5 M10: navy quills, insects
-                                    // and heads at 35-40 % dark were left under 3:1)
+    if (!force && (!shown || (!head && dark * 3 < shown)))
         return;
     const int r = std::max(2, (std::min(img.w, img.h) + 16) / 24);
     const Image small = draw::ResizeArea(img, img.w - 2 * r, img.h - 2 * r);
@@ -590,7 +557,6 @@ void NightIcon(Image& img, bool head, bool force = false) { // force: home14 (a 
                 }
             if (a <= q[3])
                 continue;
-            // the ring under the icon's own edge pixels: cream at the ring's alpha, the icon over it
             const double k = q[3] / 255.0;
             q[0] = static_cast<uint8_t>(std::lround(q[0] * k + 0xff * (1 - k)));
             q[1] = static_cast<uint8_t>(std::lround(q[1] * k + 0xf6 * (1 - k)));
@@ -599,13 +565,10 @@ void NightIcon(Image& img, bool head, bool force = false) { // force: home14 (a 
         }
     img = std::move(out);
 }
-} // namespace
+}
 
 bool Art::Build(const ArtKey& key, Image& out) {
-    // dark and AMOLED: the key's own theme; a picture inside another is built from its own key
     const int night = key.params.contains("th") ? std::clamp(key.Int("th", 0), 0, 3) : 0;
-    // home13b: ?nc=<rgb> is the colour in the dark themes (a resident's disk on Home: the themed cream turned
-    // the card's navy and a navy head sat under 3:1 on it); the day picture in that colour, unthemed
     if (night && key.params.contains("nc")) {
         ArtKey lit = key;
         lit.params["c"] = key.Str("nc");
@@ -613,9 +576,6 @@ bool Art::Build(const ArtKey& key, Image& out) {
         lit.params.erase("th");
         return BuildKey(lit, out);
     }
-    // home14 (r5 M4): ?edge=1 asks for the sticker edge in every dark look, whatever the 40 % rule says (Home's
-    // Nook Miles ticket: its navy body is under 3:1 on the night card's plum 3b3872, which the rule, measured on
-    // the wall 1c2148, does not see)
     if (night && key.params.contains("edge")) {
         ArtKey day = key;
         day.params.erase("th");
@@ -631,7 +591,7 @@ bool Art::Build(const ArtKey& key, Image& out) {
         day.params.erase("th");
         if (!BuildKey(day, out))
             return false;
-        if (out.w <= 200 && out.h <= 200) // icons, not pictures (crit and wardrobe pictures draw 150-170 wide: r5 M10)
+        if (out.w <= 200 && out.h <= 200)
             NightIcon(out, key.parts.size() > 2 && key.parts[0] == "icon" && key.parts[1] == "npc");
         return true;
     }
@@ -642,9 +602,7 @@ bool Art::Build(const ArtKey& key, Image& out) {
             return false;
         const theme::Scope surface{night};
         theme::MapSurface(out, key.parts.size() > 2 && key.parts[1] == "nav" && key.parts[2] == "sheet");
-        theme::Grain(out); // C2 (th=3): the wallpaper's dot grain on the card faces
-        // the theme sheet's Panels swatches turn black on black in AMOLED: a 3 px lighter ring (8a8164,
-        // 5.4:1 on black) inside each small tile tells them apart
+        theme::Grain(out);
         if (night == 2 && key.parts.size() > 2 && key.parts[1] == "nav" && key.parts[2] == "panel" && out.h <= 200) {
             const Image src = out;
             for (int y = 0; y < out.h; ++y)
@@ -670,7 +628,7 @@ bool Art::Build(const ArtKey& key, Image& out) {
     }
     if (!BuildKey(key, out))
         return false;
-    theme::Grain(out); // C2 (th=3): the wallpaper's dot grain on the card faces
+    theme::Grain(out);
     if (key.Flag("stripe"))
         ui::ButtonStripe(*this, out);
     return true;
@@ -681,21 +639,17 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
     const std::string_view family = p[0];
     if (family == "icon" &&
         (key.params.contains("s") || key.params.contains("w") || key.params.contains("h"))) {
-        // Display size: the runtime draws images nearest-neighbour, so the module delivers the
-        // exact widget size (linear-light area average, acnh_draw.h ResizeArea).
+        // WHY: the runtime draws images nearest-neighbour, so the module delivers the exact widget size
         ArtKey base = key;
         base.params.clear();
         Image raw;
         if (!Build(base, raw) || raw.Empty())
             return false;
-        // trim=1: drop the texture's empty margin first, so the item fills its slot the way the
-        // T9d mock draws it (owner 11:00 PM Nov 30: Pockets icons were 45-50 px in 70 px boxes)
         if (key.Num("trim", 0) > 0) {
             Image t = draw::CropAlpha(raw, 8);
             if (!t.Empty())
                 raw = std::move(t);
         }
-        // sil=<rgb[a]>: the icon as a one-colour silhouette (nightc6: the Critterpedia cover's critter over water)
         if (key.params.contains("sil"))
             raw = draw::ShadowOf(raw, key.Col("sil", Rgba{0xfe, 0xfb, 0xea, 255}));
         out = draw::SizeTo(raw, key.Num("s", 0), key.Num("w", 0), key.Num("h", 0));
@@ -713,7 +667,6 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
                 if (!out.Empty())
                     return true;
             }
-            // no picture of its own: nothing is drawn (never another item's), and the gap is logged
             ui::NoteGap(std::string{"icon/"} + std::string{kind} + "/" + std::to_string(*id));
             return false;
         }
@@ -735,11 +688,11 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
             out = ModelIcon(it->menu_icon);
             return !out.Empty();
         }
-        if (kind == "bookfish") { // a Critterpedia fish picture by texture name (nightc6: the cover's silhouette)
+        if (kind == "bookfish") {
             out = ModelIcon("Layout_BookFishIcon_" + std::string{p[2]});
             return !out.Empty();
         }
-        if (kind == "ftr") { // a furniture picture by texture name (covers4: the Art cover's Famous painting)
+        if (kind == "ftr") {
             out = ModelIcon("Layout_FtrIcon_" + std::string{p[2]});
             return !out.Empty();
         }
@@ -752,8 +705,6 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
             return ParseLook(p[2], look) && PlayerFace(*this, look, out);
         }
         if (kind == "menu") {
-            // Checklist art: an item menu icon by its texture name (OreStone, Fossil, ...),
-            // falling back to an NPC face (boc, skk, ...). Read-only romfs textures.
             out = ModelIcon("Layout_MenuIcon_" + std::string{p[2]});
             if (out.Empty())
                 out = ModelIcon("Layout_NpcIcon_" + std::string{p[2]});
@@ -785,8 +736,6 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
                               key.Col("line", draw::Color("fff1c3ff")), out);
         if (!ok || out.Empty())
             return false;
-        // ?w=<px>: a fixed-width box with the digits right-aligned (one widget for any count);
-        // digits wider than w are scaled down to width w (aspect kept, centred in the box height).
         if (const int w = std::min(key.Int("w", 0), MaxSide); w > 0 && w != out.w) {
             Image digits_img = std::move(out);
             const int box_h = digits_img.h;
@@ -829,9 +778,6 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
     if (family == "bg")
         return BuildBackground(*this, key, out);
     if (family == "ui" && p.size() == 4 && p[1] == "tex") {
-        // ui/tex/<Layout>/<Tex>?w&h&m=h|v|4&c=&k=&fill=stretch|fit|tile|pill|nine&b=&r=: any
-        // layout texture. m mirrors first (texture = left half / top half / top-left quarter);
-        // c alone = MaskTint (^s masks), c + k = Tint(black k, white c); then the fill at w x h.
         Image t = Tex(p[2], p[3]);
         if (t.Empty())
             return false;
@@ -861,7 +807,6 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
     if (family == "ui" && p.size() == 3 && p[1] == "map" && p[2] == "ring")
         return BuildMapRing(key, out);
     if (family == "ui" && p.size() == 3 && p[1] == "map" && p[2] == "marker") {
-        // ?npc=<label> or ?player=<look hex> (the player's face as icon/player/<hex> builds it)
         Image face;
         if (const std::string npc = key.Str("npc"); !npc.empty()) {
             face = ModelIcon("Layout_NpcIcon_" + npc);
@@ -880,7 +825,7 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
         return BuildBoard(*this, key, std::string{p[2]}, out);
     if (family == "ui" && p.size() == 3 && p[1] == "ribbon")
         return ribbon::Build(*this, key, std::string{p[2]}, out);
-    if (family == "ui" && (p.size() >= 3 || (p.size() == 2 && p[1] == "arrow"))) { // the game's own pictures first, the drawn pieces stand in
+    if (family == "ui" && (p.size() >= 3 || (p.size() == 2 && p[1] == "arrow"))) {
         if (gameicons::Build(gameicons::From(*this), key, std::string{p[1]}, p.size() > 2 ? std::string{p[2]} : std::string{}, out))
             return true;
     }
@@ -907,8 +852,7 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
     if (family == "ui" && p.size() == 3 && p[1] == "sheet")
         return BuildSheetArt(key, std::string{p[2]}, out);
     if (family == "ui" && p.size() == 2 && p[1] == "solid") {
-        // one white texel: the talk card's scrim stretches it over the canvas and tint_bind picks
-        // its colour and alpha (the rect type has no tint_bind)
+        // WHY: the rect type has no tint_bind
         out = Image(1, 1);
         out.rgba.assign(4, 255);
         return true;
@@ -928,4 +872,4 @@ gameicons::Source gameicons::From(Art& art) {
             }};
 }
 
-} // namespace acnh
+}

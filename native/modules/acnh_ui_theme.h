@@ -1,16 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Dark and AMOLED: one colour rule for every picture the module draws itself.
-//
-// A picture key carries its theme as `th` (1 dark, 2 AMOLED; absent = the light look, bytes
-// unchanged). While such a key is built, a theme::Scope is open on the worker thread and the drawing
-// primitives pass their colours through here:
-//   Fill  surfaces (card, capsule, disc): light paper turns dark, strong colours get deep enough for
-//         cream text, dark ones stay
-//   Ink   text, glyphs and masks on them: dark turns cream, light stays
-//   Draw  flat shapes: light turns dark and dark lines turn light
-// Game pictures (items, critters, faces, photos, the island) are never built with `th`.
 #pragma once
 
 #include <string>
@@ -27,7 +17,7 @@ struct ArtKey;
 namespace acnh::theme {
 
 int Mode(); ///< 0 light, 1 dark, 2 AMOLED: of the picture being built on this thread (C2 builds as 1)
-/// Mode() with C2 told apart: 3 = C2, the light theme at night (owner pick A63: indigo paper 3b3872, wall 1c2148,
+/// Mode() with C2 told apart: 3 = C2, the light theme at night (indigo paper 3b3872, wall 1c2148,
 /// the wallpaper's dot grain on the card faces). A key with th=3 builds as the dark look in C2's colours.
 int Look();
 
@@ -77,4 +67,4 @@ EdenDsmodHostApi Wrap(const EdenDsmodHostApi& host);
 /// The key with its theme, or the key itself (light theme, not one of ours, game picture).
 std::string Themed(std::string_view key, int mode);
 
-} // namespace acnh::theme
+}

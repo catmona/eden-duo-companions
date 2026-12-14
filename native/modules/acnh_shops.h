@@ -1,9 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Opening hours for the Map page's Shops panel. Fixed wiki hours of the two shops and Harv's plaza, counted on
-// the game day, which starts at 5 AM: 24 = midnight, 25 = 1 AM of the same game day. Harriet's and Katrina's
-// hours are not confirmed, so they have no row.
+// WHY: fixed wiki hours counted on the game day from 5 AM (24 = midnight, 25 = 1 AM); Harriet's and Katrina's hours are not confirmed
 #pragma once
 
 #include <array>
@@ -51,4 +49,4 @@ constexpr State At(Hours w, int h, int mi) {
     return {open, open ? b - t : 0, hr > 24 ? hr - 24 : hr, a, b};
 }
 
-} // namespace acnh::shops
+}

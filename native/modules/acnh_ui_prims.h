@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Shared chrome primitives of the ACNH art recipes (acnh_mock.py "shared chrome"), used by
-// acnh_ui_pages.cpp and acnh_ui_bg.cpp. Internal to the core lane.
 #pragma once
 
 #include <algorithm>
@@ -17,7 +15,7 @@
 namespace acnh::ui {
 
 inline constexpr int CanvasW = 1240, CanvasH = 1080;
-inline constexpr int Top = 12;  ///< content top (round 2: tab bar moved to the bottom)
+inline constexpr int Top = 12;  ///< content top
 inline constexpr int Bar = 112; ///< bottom tab bar height
 
 inline Rgba C(std::string_view hex) {
@@ -67,7 +65,7 @@ inline Image NamePlateMask(Art& art, int w, int h) {
 /// shadow (6b5426, 70 of 255, 3 px down, 2 px soft; none on AMOLED); exactly w x h without the shadow.
 inline Image NamePlate(Art& art, int w, int h, Rgba c, bool shadow) {
     Image mask = NamePlateMask(art, w, h);
-    if (mask.Empty()) { // a capsule without the game's picture
+    if (mask.Empty()) {
         mask = Image(w, h);
         const double r = h / 2.0;
         for (int y = 0; y < h; ++y)
@@ -78,7 +76,7 @@ inline Image NamePlate(Art& art, int w, int h, Rgba c, bool shadow) {
                 o[3] = static_cast<uint8_t>(std::lround(255 * std::clamp(r + .5 - std::hypot(dx, dy), 0.0, 1.0)));
             }
     }
-    const bool soft = theme::Mode() != 2; // AMOLED: the same size, no shadow
+    const bool soft = theme::Mode() != 2;
     const theme::Scope raw{0};
     if (!shadow)
         return draw::MaskTint(mask, c);
@@ -91,7 +89,7 @@ inline Image NamePlate(Art& art, int w, int h, Rgba c, bool shadow) {
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x)
             a[(y + 11) * out.w + x + 8] = mask.At(x, y)[3];
-    for (int pass = 0; pass < 6; ++pass) { // three box blurs each way, about 2 px soft
+    for (int pass = 0; pass < 6; ++pass) {
         const bool across = pass % 2 == 0;
         for (int y = 0; y < out.h; ++y)
             for (int x = 0; x < out.w; ++x) {
@@ -114,9 +112,7 @@ inline Image NamePlate(Art& art, int w, int h, Rgba c, bool shadow) {
     return out;
 }
 
-// Paper (acnh_ui_paper.cpp)
-/// The game's paper grain (LBookDetail#TexPaper^r) over what is drawn; nothing when it is missing.
-void PaperGrain(Art& art, Image& out, bool recipe = false); // recipe: the DIY app's MenuRecipe paper
+void PaperGrain(Art& art, Image& out, bool recipe = false);
 /// The game's own button stripe, tone on tone, for every key with stripe=1 (the pictures under a tap).
 void ButtonStripe(Art& art, Image& out);
 /// The Critterpedia's dashed ring for a critter not caught yet, `s` px.
@@ -124,8 +120,6 @@ Image NotCaught(Art& art, int s);
 /// ui/paper/<card | band | dots | panel | balloon>.
 bool BuildPaper(Art& art, const ArtKey& key, std::string_view n, Image& out);
 
-// DIY page (acnh_ui_diy.cpp)
-/// A tile whose opposite edges meet: an eighth of it goes into the blend (w and h shrink by it).
 Image Seamless(const Image& tile);
 /// Shadow of a rounded rect, fading over `blur` px to both sides of its edge, composited on dst.
 void SoftShadow(Art& art, Image& dst, double x, double y, double w, double h, double r, double blur, Rgba c);
@@ -145,4 +139,4 @@ Image ItemBadge(Art& art, std::string_view kind, double d);
 void NoteGap(std::string_view what);
 std::string TakeGapLog();
 
-} // namespace acnh::ui
+}

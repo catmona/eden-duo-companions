@@ -1,19 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The turnip book: what the companion saw of this week and of the last three, kept over a restart in eight persist
-// flags (tb.k0 .. tb.k7, kept slots 355-362; manifest patch_v5turnips.py with keptflags.py, module half acnh_kept.h).
-// The save holds this week only (Daisy Mae's price, the twelve prices, this week's pattern); the book adds last
-// week's pattern for the odds (Transition in acnh_turnips.h) and the Past weeks card.
-//
-// Recorded from what the module reads, nothing typed: the buy price and the pattern from the save; "bought" = the
-// most turnips seen in the pockets that week; a sale = turnips leaving the pockets while the player is inside Nook's
-// Cranny on a day with a price, at that half-day's price. Profit = what those sales made over the buy price.
-//
-// The flags belong to the companion, not to a save: every week carries the island it was seen on (nine bits of the land
-// id, 1-511; A's bits 42-50). Island() tells the book which island is loaded; weeks of another island are dropped, and
-// weeks kept before this field existed (island 0) are taken over by the first island seen. Nothing is recorded before
-// the island is known, so a second save never mixes into the first one's book.
+// WHY: the save holds this week only (Daisy Mae's price, the twelve prices, the pattern); kept slots 355-362; each week carries 9 bits of the land id so a second save never mixes in
 #pragma once
 
 #include <algorithm>
@@ -34,8 +22,7 @@ struct BookWeek {
     int island = 0;     ///< the island it was seen on (1-511), 0 = kept before islands were told apart
 
     bool Empty() const { return week == 0; }
-    // A: week 14 bits | buy 10 | best 10 | half 4 | pattern + 1 3 = 41 bits, bit 41 = a sale was seen, island 9 bits
-    // (42-50, below 2^51).  B: count 20 | profit + 2^30 31 = 51 bits.
+    // WHY: the kept flags' layout: A = week 14 | buy 10 | best 10 | half 4 | pattern + 1 3, bit 41 a sale, island 9 bits (42-50, below 2^51); B = count 20 | profit + 2^30 31; changing it loses kept weeks
     int64_t PackA() const {
         if (week <= 0)
             return 0;
@@ -124,7 +111,7 @@ public:
 
     /// Every read with the clock and the turnip prices. `week` = the Sunday's game day / 7, `now` = the half-day
     /// (-1 Sunday), `owned` = turnips in the pockets (-1 = not read), `in_shop` = inside Nook's Cranny, `stored` = turnips
-    /// in storage at home (-1 = not read; save11c C6: the week's count holds the pockets and storage together, a sale
+    /// in storage at home (-1 = not read; the week's count holds the pockets and storage together, a sale
     /// is still a drop in the pockets inside the shop).
     void See(int64_t week, int now, int buy, const std::array<int, 12>& price, int pattern, int owned, bool in_shop,
              int stored = -1) {
@@ -132,7 +119,7 @@ public:
             return;
         week &= 0x3FFF;
         if (cur.week != week) {
-            if (!cur.Empty() && cur.week < week) { // a new week: this one goes into the past
+            if (!cur.Empty() && cur.week < week) {
                 for (size_t k = Weeks - 1; k > 0; --k)
                     past[k] = past[k - 1];
                 past[0] = cur;
@@ -159,7 +146,7 @@ public:
                 cur.half = now;
             }
         }
-        last_owned = in_shop ? owned : -1; // a drop counts only from one look inside the shop to the next
+        last_owned = in_shop ? owned : -1;
     }
 
     /// Last week's pattern, -1 when the book did not see last week.
@@ -171,4 +158,4 @@ private:
     int64_t last_owned = -1;
 };
 
-} // namespace acnh::turnips
+}

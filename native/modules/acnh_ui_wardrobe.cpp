@@ -1,13 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Wardrobe page's pieces (ui/ward/*, mock context/mocks/pilot3/wardrobe.py):
-//   disc?d=68&id=<item>  a colour disc: the mean colour of the item's own closet icon (its opaque
-//                        pixels), a 3 px edge in that colour x 0.68
-//   ring?d=68&id=<item>  the same colour as an empty 8 px ring (none in storage), 58 across, on the card
-//   cur?w=&h=&cw=        the gold cursor ring (4 px, r 22), w x h at the left of a cw x h canvas
-//   face?d=116           a resident's plate: fill fdf8e6, 4 px ring c4ac78
-
 #include "acnh_draw.h"
 #include "acnh_shape.h"
 #include "acnh_ui_art.h"
@@ -45,7 +38,7 @@ Rgba MeanColour(Art& art, int id) {
 Rgba Shade(Rgba c, double f) {
     return Rgba{static_cast<uint8_t>(c.r * f), static_cast<uint8_t>(c.g * f), static_cast<uint8_t>(c.b * f), c.a};
 }
-} // namespace
+}
 
 bool BuildWardrobeArt(Art& art, const ArtKey& key, const std::string& piece, Image& out) {
     if (piece == "disc" || piece == "ring") {
@@ -57,7 +50,7 @@ bool BuildWardrobeArt(Art& art, const ArtKey& key, const std::string& piece, Ima
             Shape(out, 1, Shade(c, 0.68), [&](double x, double y) { return Circle(x, y, m, m, m - 1); });
             Shape(out, 1, c, [&](double x, double y) { return Circle(x, y, m, m, m - 4); });
         } else {
-            const double r = d * 29.0 / 68.0; // 58 across in the 68 box
+            const double r = d * 29.0 / 68.0;
             Shape(out, 1, c, [&](double x, double y) { return std::abs(Circle(x, y, m, m, r - 4)) - 4; });
         }
         return true;
@@ -81,4 +74,4 @@ bool BuildWardrobeArt(Art& art, const ArtKey& key, const std::string& piece, Ima
     return false;
 }
 
-} // namespace acnh
+}

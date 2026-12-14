@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Pieces of the Collection: ui/coll/<piece>, ui/coll/tab/<name>. The artworks come from the player's game files.
-
 #include "acnh_catalog.h"
 #include "acnh_collection.h"
 #include "acnh_draw.h"
@@ -45,8 +43,6 @@ Image Icon(Art& art, int id) {
     return {};
 }
 
-/// The flat painting out of the furniture's model: its largest colour texture of the painting's own shape.
-/// Anything else (a frame, a shared sheet) is not taken; the caller then draws the item icon.
 Image Flat(Art& art, const coll::Artwork& a, const char* res) {
     const auto arc = art.Rom().Model(res);
     if (!arc)
@@ -69,7 +65,6 @@ Image Flat(Art& art, const coll::Artwork& a, const char* res) {
     return out;
 }
 
-/// Alpha of `a` grown by `r` px (a round max filter): the light casing of a mark.
 std::vector<uint8_t> Grow(const std::vector<uint8_t>& a, int w, int h, int r) {
     std::vector<uint8_t> o(a.size());
     for (int y = 0; y < h; ++y)
@@ -87,7 +82,6 @@ std::vector<uint8_t> Grow(const std::vector<uint8_t>& a, int w, int h, int r) {
     return o;
 }
 
-/// The picture in a white photo frame with a cream mat and the one soft shadow (none on AMOLED).
 bool BuildPic(Art& art, const coll::Artwork& a, bool fake, bool top, Image& out) {
     const coll::Place b = coll::FitIn(a, out.w, out.h, top);
     const int x = static_cast<int>(b.x), y = static_cast<int>(b.y), w = static_cast<int>(b.w), h = static_cast<int>(b.h);
@@ -99,7 +93,7 @@ bool BuildPic(Art& art, const coll::Artwork& a, bool fake, bool top, Image& out)
                 flat.rgba[i] = 255;
             pic = ResizeArea(flat, w, h);
         }
-    if (pic.Empty()) { // the item icon: the spots of a statue are parts of it
+    if (pic.Empty()) {
         const Image icon = Icon(art, fake ? a.fake : a.id);
         if (icon.Empty())
             return false;
@@ -113,8 +107,7 @@ bool BuildPic(Art& art, const coll::Artwork& a, bool fake, bool top, Image& out)
     return true;
 }
 
-/// A ring that closes clockwise from the top: `k` of 12 parts, in a place of 80 x 80. The game gauge
-/// (LPointGauge CircleGaugeBase^s, its top left quarter) at 60 px with a light casing of 4 px.
+// WHY: the game gauge is LPointGauge CircleGaugeBase^s, its top left quarter
 void BuildRing(Art& art, const ArtKey& key, Image& out) {
     constexpr double Pi = std::numbers::pi;
     constexpr int S = coll::ArtPage::RingBox, D = 60, Case = 4;
@@ -122,7 +115,7 @@ void BuildRing(Art& art, const ArtKey& key, Image& out) {
     const double end = std::clamp(key.Num("k", 12), 0.0, 12.0) / 12 * 2 * Pi;
     const Rgba col = theme::Draw(key.Col("c", C(63, 154, 90))), rim = theme::Draw(C(255, 255, 249));
     const Image q = art.Tex("LPointGauge", "CircleGaugeBase^s");
-    if (q.Empty()) { // drawn
+    if (q.Empty()) {
         constexpr double R = 27;
         const auto line = [&](double half) {
             return [=](double x, double y) {
@@ -148,7 +141,7 @@ void BuildRing(Art& art, const ArtKey& key, Image& out) {
             double at = std::atan2(dx, -dy);
             if (at < 0)
                 at += 2 * Pi;
-            const double cut = std::clamp((end - at) * D / 2 + 0.5, 0.0, 1.0); // soft end of an open ring
+            const double cut = std::clamp((end - at) * D / 2 + 0.5, 0.0, 1.0);
             a[static_cast<size_t>((y + o) * S + x + o)] =
                 static_cast<uint8_t>(std::lround(ring.rgba[static_cast<size_t>(y * D + x) * 4 + 3] * cut));
         }
@@ -165,7 +158,7 @@ void BuildRing(Art& art, const ArtKey& key, Image& out) {
     }
 }
 
-/// Genuine or fake: a cream disc, green or red inside, the game tick (BtnOpt_Root) or cross (ParkExt E14C).
+// WHY: the game's tick is BtnOpt_Root, the cross ParkExt E14C
 void BuildBadge(Art& art, const ArtKey& key, Image& out) {
     const int s = std::clamp(key.Int("s", 56), 8, 120);
     const bool no = key.Flag("no");
@@ -177,7 +170,7 @@ void BuildBadge(Art& art, const ArtKey& key, Image& out) {
     if (!no) {
         const Image t = art.Tex("BtnOpt_Root", "IconCatCheck_64^s");
         if (!t.Empty()) {
-            const theme::Scope raw{0}; // the marks stay white in every look
+            const theme::Scope raw{0};
             PasteC(out, Fit(CropAlpha(MaskTint(t, white)), 0.5 * s, 0.5 * s), s / 2.0, s / 2.0);
             return;
         }
@@ -187,7 +180,7 @@ void BuildBadge(Art& art, const ArtKey& key, Image& out) {
         AppendUtf8(g, 0xE14C);
         bool ok = static_cast<bool>(src.text);
         const theme::Scope raw{0};
-        for (int i = 0; i < 12 && ok; ++i) { // bold: the sign 2 units round its place
+        for (int i = 0; i < 12 && ok; ++i) {
             const Image t = src.text("parkext", g, std::max(8.0, 21 * k * 1.3), white);
             ok = !t.Empty();
             if (ok)
@@ -197,7 +190,7 @@ void BuildBadge(Art& art, const ArtKey& key, Image& out) {
             return;
     }
     const theme::Scope raw{0};
-    Shape(out, k, white, [&](double x, double y) { // drawn, without the game pictures
+    Shape(out, k, white, [&](double x, double y) {
         return no ? std::min(Seg(x, y, 20, 20, 36, 36, 3.4), Seg(x, y, 36, 20, 20, 36, 3.4))
                   : std::min(Seg(x, y, 17.5, 29, 25, 36, 3.4), Seg(x, y, 25, 36, 38, 21, 3.4));
     });
@@ -222,7 +215,7 @@ void BuildTab(const std::string& name, Image& out) {
     Shape(out, k, C(63, 134, 82), [&](double x, double y) { return std::max(in(x, y), Circle(x, y, 28, 35, 9.5)); });
 }
 
-} // namespace
+}
 
 bool BuildCollectionArt(Art& art, const ArtKey& key, const std::string& piece, const std::string& name, Image& out) {
     const int w = std::clamp(key.Int("w", 84), 1, 600), h = std::clamp(key.Int("h", 76), 1, 400);
@@ -232,7 +225,7 @@ bool BuildCollectionArt(Art& art, const ArtKey& key, const std::string& piece, c
         BuildTab(name, out);
         return true;
     }
-    if (piece == "cell") { // its right and lower line; the page draws the frame
+    if (piece == "cell") {
         out = Image(w, h);
         Shape(out, 1, C(249, 242, 212), [](double, double) { return -1.0; });
         Shape(out, 1, C(195, 183, 138), [&](double x, double y) { return std::min(w - 2 - x, h - 2 - y); });
@@ -253,15 +246,12 @@ bool BuildCollectionArt(Art& art, const ArtKey& key, const std::string& piece, c
         return true;
     }
     if (piece == "mat") {
-        // the cream mat behind the chosen work (art page, collect12): k = the work's place in the list * 4 + the looks;
-        // it hugs the photo frame that ui/coll/pic draws in the same w x h place, so a wide painting no longer sits in
-        // a box far taller than itself
         const int at = key.Int("k", -1) / 4;
         if (at < 0 || at >= static_cast<int>(coll::Artworks.size()))
             return false;
         const coll::Place b = coll::FitIn(coll::Artworks[static_cast<size_t>(at)], w, h, key.Flag("top"));
         const double top = std::max(0.0, b.y - coll::Frame - 10), bot = std::min<double>(h, b.y + b.h + coll::Frame + 14);
-        const theme::Scope look{key.Int("k", 0) % 4}; // k % 4 = thv: the mat takes the night look (fix14, was cream at night)
+        const theme::Scope look{key.Int("k", 0) % 4};
         out = Image(w, h);
         Shape(out, 1, theme::Fill(C(243, 232, 200)), [&](double x, double y) { return Box(x, y, 0, top, w, bot, 16); });
         return true;
@@ -278,8 +268,7 @@ bool BuildCollectionArt(Art& art, const ArtKey& key, const std::string& piece, c
         if (i.Empty())
             return false;
         i = Fit(CropAlpha(i), w, h);
-        if (theme::Mode()) { // the night looks: the dark paintings and statues lifted (gamma 0.55: 40-60 % -> 60-75 %); the
-                             // missing ones too (they are most of a new save's grid), so this comes before the fade below
+        if (theme::Mode()) {
             std::array<uint8_t, 256> lift{};
             for (int v = 0; v < 256; ++v)
                 lift[static_cast<size_t>(v)] = static_cast<uint8_t>(std::lround(255 * std::pow(v / 255.0, 0.55)));
@@ -287,7 +276,7 @@ bool BuildCollectionArt(Art& art, const ArtKey& key, const std::string& piece, c
                 for (int c = 0; c < 3; ++c)
                     i.rgba[p + c] = lift[i.rgba[p + c]];
         }
-        if (key.Flag("off")) { // missing: paler and nearly grey (in the night looks a little less faded: the ground is dark)
+        if (key.Flag("off")) {
             for (size_t p = 0; p + 3 < i.rgba.size(); p += 4) {
                 const double g = 0.3 * i.rgba[p] + 0.59 * i.rgba[p + 1] + 0.11 * i.rgba[p + 2];
                 for (int c = 0; c < 3; ++c)
@@ -298,8 +287,6 @@ bool BuildCollectionArt(Art& art, const ArtKey& key, const std::string& piece, c
         const int ox = (w - i.w) / 2, oy = (h - i.h) / 2;
         Composite(out, i, ox, oy);
         if (key.Flag("off")) {
-            // a missing white statue faded on the pale tile was all but gone (b05 art 3): the shape gets a 2 px edge in
-            // the page's muted ink, 3:1 or more on the tile in both looks, so every missing work reads as its outline
             const Rgba edge = theme::Mode() ? C(196, 188, 214) : C(122, 108, 84);
             const auto solid = [&](int x, int y) {
                 x -= ox, y -= oy;
@@ -328,4 +315,4 @@ bool BuildCollectionArt(Art& art, const ArtKey& key, const std::string& piece, c
     return false;
 }
 
-} // namespace acnh
+}

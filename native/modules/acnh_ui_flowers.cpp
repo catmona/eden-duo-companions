@@ -1,14 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Pieces of the flowers page: ui/flow/<piece>.
-//   card?on        a step's card with its three plates, plus and arrow
-//   pic/<id>?w&h   a picked flower, with a light rim on the night themes
-//   fade/<id>?w&h  a picked flower the island does not have: pale and nearly grey
-//   bag, step      marks of a flower with hidden genes: from a seed bag, from the step whose number stands on it
-//   tick           already bred
-//   arrow?w        the bank's long arrow alone (v5 pairs to try)
-
 #include "acnh_flower_tone.h"
 #include "acnh_shape.h"
 #include "acnh_game_icons.h"
@@ -28,17 +20,16 @@ using namespace shape;
 
 namespace {
 
-void Card(Art& art, Image& out, bool on) { // 864 x 146, the places are the drawing's
+void Card(Art& art, Image& out, bool on) {
     draw::Paste(out, ui::Card(art, out.w, out.h, C(226, 211, 166), 26), 0, 0);
     draw::Paste(out, ui::Card(art, out.w - 4, out.h - 4, C(253, 251, 235), 24), 2, 2);
-    for (size_t i = 3; !on && i < out.rgba.size(); i += 4) // not possible yet: the card steps back
+    for (size_t i = 3; !on && i < out.rgba.size(); i += 4)
         out.rgba[i] = static_cast<uint8_t>(out.rgba[i] * 204 / 255);
     const Image disc = draw::CropAlpha(art.Tex("LPocketBtn", "Maru128_00^s"), 128);
     for (const double cx : {85.0, 269.0, 509.0}) {
         draw::PasteC(out, draw::MaskTint(draw::Resize(disc, 114, 114), C(226, 211, 166)), cx, 73);
         draw::PasteC(out, draw::MaskTint(draw::Resize(disc, 110, 110), C(246, 236, 210)), cx, 73);
     }
-    // the game's plus sign and the long arrow of its bank; dark ink turns light at night
     const bool night = theme::Mode() != 0;
     const Rgba ink = night ? C(214, 206, 180) : C(122, 106, 80), gold = night ? C(214, 154, 82) : C(189, 127, 54);
     const theme::Scope raw{0};
@@ -48,7 +39,7 @@ void Card(Art& art, Image& out, bool on) { // 864 x 146, the places are the draw
         draw::PasteC(out, draw::MaskTint(draw::Fit(arrow, 78, 40), gold), 389, 73);
 }
 
-void Bag(Image& out, double k) { // in a field of 46
+void Bag(Image& out, double k) {
     const auto bag = [](double x, double y, double more) {
         return std::min(Box(x, y, 9 - more, 13 - more, 37 + more, 43 + more, 4 + more),
                         Box(x, y, 7 - more, 3 - more, 39 + more, 14 + more, 3 + more));
@@ -57,7 +48,7 @@ void Bag(Image& out, double k) { // in a field of 46
     Shape(out, k, C(214, 160, 88), [](double x, double y) { return Box(x, y, 9, 10, 37, 43, 4); });
     Shape(out, k, C(241, 206, 142), [](double x, double y) { return Box(x, y, 9, 10, 37, 40, 4); });
     Shape(out, k, C(176, 118, 56), [](double x, double y) { return Box(x, y, 7, 3, 39, 14, 3); });
-    Shape(out, k, C(94, 160, 84), [](double x, double y) { // the stem and its leaf
+    Shape(out, k, C(94, 160, 84), [](double x, double y) {
         return std::min(Seg(x, y, 23, 29, 23, 38, 1.3), Ellipse(x, y, 27, 35, 4, 2));
     });
     Shape(out, k, C(226, 78, 60), [](double x, double y) {
@@ -71,14 +62,14 @@ void Bag(Image& out, double k) { // in a field of 46
     Shape(out, k, C(255, 224, 110), [](double x, double y) { return Circle(x, y, 23, 24, 2.6); });
 }
 
-double Line(double x, double y, std::initializer_list<double> p, double r) { // x, y, x, y ...
+double Line(double x, double y, std::initializer_list<double> p, double r) {
     double d = 1e9;
     for (const double* q = p.begin(); q + 3 < p.end(); q += 2)
         d = std::min(d, Seg(x, y, q[0], q[1], q[2], q[3], r));
     return d;
 }
 
-double Digit(int n, double x, double y, double r) { // in a field of 10 x 16
+double Digit(int n, double x, double y, double r) {
     const auto ring = [&](double cy, double rx, double ry) { return std::abs(Ellipse(x, y, 5, cy, rx, ry)) - r; };
     switch (n) {
     case 0: return ring(8, 4.6, 8);
@@ -94,7 +85,7 @@ double Digit(int n, double x, double y, double r) { // in a field of 10 x 16
     }
 }
 
-} // namespace
+}
 
 bool BuildFlowerArt(Art& art, const ArtKey& key, const std::string& piece, int id, Image& out) {
     const int s = std::clamp(static_cast<int>(key.Num("s", 46)), 8, 200);
@@ -111,13 +102,13 @@ bool BuildFlowerArt(Art& art, const ArtKey& key, const std::string& piece, int i
                 break;
         if (out.Empty())
             return false;
-        if (key.Num("crop", 0) > 0) // v5 pairs and goal: the flower itself fills the tile, not the icon's empty margin
+        if (key.Num("crop", 0) > 0)
             out = draw::CropAlpha(out);
         out = draw::SizeTo(out, 0, key.Num("w", 84), key.Num("h", 84));
         flowers::Tone(out.rgba.data(), out.w, out.h, piece == "fade", theme::Mode() > 0);
         return true;
     }
-    if (piece == "arrow") { // v5 pairs: the bank's long arrow alone, w wide, in the page's second ink
+    if (piece == "arrow") {
         const Image arrow = draw::CropAlpha(art.Tex("SwkbdTextAreaInputBankPoki", "MenuMobileBankPokiArrowLong^s"));
         if (arrow.Empty())
             return false;
@@ -133,7 +124,7 @@ bool BuildFlowerArt(Art& art, const ArtKey& key, const std::string& piece, int i
         Bag(out, s / 46.0);
         return true;
     }
-    if (piece == "step" || piece == "tick") { // a disc with a light rim
+    if (piece == "step" || piece == "tick") {
         out = Image(s, s);
         const double k = s / 42.0;
         const bool tick = piece == "tick";
@@ -154,4 +145,4 @@ bool BuildFlowerArt(Art& art, const ArtKey& key, const std::string& piece, int i
     return false;
 }
 
-} // namespace acnh
+}

@@ -1,11 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Sliding tabs of the page "main" (h/patch_tabs.py). The runtime moves the two layers (widget
-// groups, gates tab.map and tab.bag, 260 ms, ease_in_out); the selected tab is one piece whose x
-// this sim publishes. It mirrors the runtime's group clock: on a gate flip pos starts from where it
-// is and runs linear at 1/Ms per ms, the easing is applied on top (mod_pages.cpp UpdateGroupAnims,
-// mod_redraw.cpp 2251-2267, ApplyEasing in mod_types_page.h). Header only, so a harness can reuse it.
+// WHY: mirrors the runtime's group clock (mod_pages.cpp UpdateGroupAnims, mod_redraw.cpp, ApplyEasing in mod_types_page.h): on a gate flip pos starts where it is and runs linear at 1/Ms per ms, easing on top
 #pragma once
 
 #include <algorithm>
@@ -70,4 +66,4 @@ struct Sim {
     }
 };
 
-} // namespace acnh::tabs
+}

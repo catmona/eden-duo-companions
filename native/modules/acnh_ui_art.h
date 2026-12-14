@@ -1,38 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Every image the ACNH companion serves as module:acnh/<key>, built at runtime from the player's
-// romfs (nothing shipped). The recipes come from the round 3 mock-ups; colour literals there are
-// material/FLMC colours of the named
-// panes (DATA), samples of the game's screen (LIVE) or our composition (LAYOUT), as tagged in
-// the comments next to each recipe.
-//
-// Key grammar: "<path>[?<k>=<v>&...]". Sizes are canvas pixels; colours are "rrggbb[aa]" without
-// '#'. Unknown parameters are ignored; a malformed key yields no image. Full list with defaults:
-// Art::Keys() (used by tests/tools).
-//
-//   icon/item/<id>              pocket icon (Model/Layout_MenuIcon_<ItemMenuIcon.ResName>)
-//   icon/itemart/<id>           full item art (FtrIcon/ClosetIcon/DIYRecipeIcon/...; else pocket)
-//   icon/crit/<kind>/<uid>      critter's pocket icon (kind 0 insect, 1 fish, 2 sea; StatusParam
-//   uid) icon/critbook/<kind>/<uid>  Critterpedia illustration icon/npc/<label>            villager
-//   icon (Layout_NpcIcon_<label>) icon/app/<frame>            NookPhone app button
-//   (LMenuDeviceBtn_Type frame 1..20) icon/quest/<genre>          Nook Miles+ task icon
-//   (Layout_DailyQuestIcon_DailyQuest<NN>) num/outline/<digits>        SystemBOutline_00 digits
-//   (?h=25&fill=312a1fc0&line=fff1c3ff) font/<spec>                 the font atlas (acnh_font.h
-//   spec; also served as load_data bytes) photo/passport              the passport photo (?d=<px>
-//   square; ?mask=1 ProfilePhotoMaskView) bg/<theme>/<page>           page background at canvas
-//   size (?w=1240&h=1080); theme 0 =
-//                               "Original" (round-2 per-page look), 1.. = the round-3 swatches
-//   ui/<recipe>                 chrome elements (acnh_ui_pages.cpp)
-//   icon/player/<18 hex>        a player's face (LPlayerIcon parts from the CharaMake look bytes)
-//
-// Display size (the runtime draws images nearest-neighbour, so keys ask for the widget size):
-// icon/* and map/icon/* take ?s=<px> (fit, centred on an s x s square) or ?w=/?h= (exact; one
-// alone keeps the aspect), via draw::SizeTo (linear-light area average). map/icon/<kind>?rot=90
-// rotates counter-clockwise first. num/*/<digits>?w=<px> = fixed-width box, digits right-aligned.
-// ui/today/photoframe takes ?c=; ui/wait/loadicon takes ?w= (the 300 x 200
-// composition scaled); any ui/ key takes ?sc=<rgba> (its shadow_of silhouette, for a separate
-// shadow widget).
+// WHY: images are built at runtime from the player's romfs (nothing shipped); the runtime draws them nearest-neighbour, so keys ask for the widget size
 #pragma once
 
 #include <functional>
@@ -82,8 +51,6 @@ public:
     /// Representative keys of every recipe family (tests, the debug page, tools).
     static std::vector<std::string> Keys();
 
-    // ---- shared helpers for the recipe files (acnh_ui_pages.cpp, acnh_ui_bg.cpp) ----
-    /// A layout texture (selectors applied) or an empty image.
     Image Tex(std::string_view layout, std::string_view tex);
     std::shared_ptr<Layout> Lyt(std::string_view layout);
     /// First texture of Model/<archive> (icon archives); empty when missing.
@@ -119,7 +86,6 @@ private:
     uint64_t photo_rev = 0;
 };
 
-// Recipe families (defined in acnh_ui_pages.cpp / acnh_ui_bg.cpp).
 bool BuildUi(Art& art, const ArtKey& key, Image& out);
 /// ui/today/wx (`piece` wx) and ui/day/<piece>: weather, cake, ring, plus, plate (acnh_ui_day.cpp).
 bool BuildDayArt(const ArtKey& key, const std::string& piece, Image& out);
@@ -128,12 +94,12 @@ bool BuildSectionArt(Art& art, const ArtKey& key, const std::string& piece, Imag
 
 /// ui/cal/<piece>: the calendar page (acnh_ui_calendar.cpp).
 bool BuildCalendarArt(Art& art, const ArtKey& key, const std::string& piece, Image& out);
-bool BuildTurnipArt(Art& art, const ArtKey& key, const std::string& piece, Image& out); // ui/turn/*
-bool BuildWardrobeArt(Art& art, const ArtKey& key, const std::string& piece, Image& out); // ui/ward/*
-bool BuildNotebookArt(const ArtKey& key, const std::string& piece, Image& out); // ui/note/*
+bool BuildTurnipArt(Art& art, const ArtKey& key, const std::string& piece, Image& out);
+bool BuildWardrobeArt(Art& art, const ArtKey& key, const std::string& piece, Image& out);
+bool BuildNotebookArt(const ArtKey& key, const std::string& piece, Image& out);
 /// ui/coll/<piece>, ui/coll/tab/<name>: the Collection (acnh_ui_collection.cpp).
 bool BuildCollectionArt(Art& art, const ArtKey& key, const std::string& piece, const std::string& name, Image& out);
-bool BuildFlowerArt(Art& art, const ArtKey& key, const std::string& piece, int id, Image& out); // ui/flow/*
+bool BuildFlowerArt(Art& art, const ArtKey& key, const std::string& piece, int id, Image& out);
 /// ui/crit/<piece>: sheet, cells, critters, name plate, hours bar (acnh_ui_critters.cpp).
 bool BuildCritterArt(Art& art, const ArtKey& key, const std::string& piece, Image& out);
 /// ui/pockets/<piece>: ring, close, sel, savings, diy (acnh_ui_pockets.cpp).
@@ -165,4 +131,4 @@ std::string PlayerFaceKey(const uint8_t* look, size_t n);
 /// The theme list: index -> BACKGROUNDS.tsv catalog number (0 = Original, not a catalog row).
 const std::vector<int>& ThemeCatalogNumbers();
 
-} // namespace acnh
+}

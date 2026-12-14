@@ -1,18 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// ui/map/marker: the Map page's round badge (T9 R mock, build.py marker()): a cream rim with a tail
-// below it, a baked 3/3 34% drop shadow, an inner disc (250,240,214) inset 6 px holding the face
-// (empty margin cropped, fitted at d-8, clipped to that disc). ?s=<d> (default 50); ?ring=<hex>
-// paints a ring inset 3 (the player pin, d=56 orange). The image is square, (d+21) px a side; the
-// tail tip, the anchor, is at x = w/2, y = h - 6, so the manifest anchors at (h-6)/h. ?c=[&dy=]:
-// a fixed canvas with the tip at h - 12 (moved by dy); ?rim=<hex> / ?fill=<hex>: a visitor's coloured rim and
-// inner disc. Above d = 50 (the zoomed map's badges) the tail and insets grow with the head.
-// ?in=<px>: the villager is indoors: no pin, the bare face d px large with a thin cream (&ring=: orange) edge, its
-// middle <px> right of and above the tip; 0 = in the middle of the canvas (the filter chip).
-// ui/map/ring?w=&h=[&c=]: the ground ring under a tapped outdoor resident; c = a square canvas the
-// ring is centred in (the selection markers are drawn into a fixed size x size box). ?dy=: moved
-// down; ?gap=<px>: the far arc is left out that far each side of the middle (round a house).
+// WHY: the tail tip is the anchor at x = w/2, y = h - 6, so the manifest anchors at (h-6)/h
 #include <algorithm>
 #include <cmath>
 
@@ -22,7 +11,6 @@
 namespace acnh {
 namespace {
 
-/// The pixels a layer can touch: a badge fills a small part of its fan canvas.
 struct Area {
     int x0 = 0, y0 = 0, x1 = 1 << 16, y1 = 1 << 16;
 };
@@ -45,12 +33,12 @@ void Layer(Image& dst, Pred inside, Rgba c, double alpha_k, int dx, int dy, Area
         }
 }
 
-} // namespace
+}
 
 bool BuildMapRing(const ArtKey& key, Image& out) {
     const int w = std::clamp(key.Int("w", 64), 8, 400), h = std::clamp(key.Int("h", 26), 4, 200);
     const int cv = std::clamp(key.Int("c", 0), 0, 640);
-    out = cv ? Image{cv, cv} : Image{w + 4, h + 4}; // c: square canvas, the runtime fits the ring into a size x size box
+    out = cv ? Image{cv, cv} : Image{w + 4, h + 4}; // WHY: the runtime fits the ring into a size x size box
     const double cx = out.w / 2.0, cy = out.h / 2.0 + key.Int("dy", 0), gap = key.Int("gap", 0);
     const auto ring = [&](double ra, double rb, double th) {
         return [=](double x, double y) {
@@ -70,7 +58,7 @@ bool BuildMapMarker(const Image& face, const ArtKey& key, Image& out) {
     const int d = std::clamp(key.Int("s", 50), 16, 120);
     constexpr int Pad = 6;
     const int cv = std::clamp(key.Int("c", 0), 0, 400);
-    const int w = cv ? cv : d + 2 * Pad + 9, h = w; // square: the runtime fits the marker into size x size
+    const int w = cv ? cv : d + 2 * Pad + 9, h = w; // WHY: the runtime fits the marker into a size x size box
     const double r = d / 2.0, k = std::max(1.0, d / 50.0);
     const double tx = w / 2.0, ty = cv ? h - 12.0 : Pad + d + 9.0;
     const double cx = tx, cy = ty - r - 9 * k + (cv ? key.Int("dy", 0) : 0);
@@ -81,7 +69,7 @@ bool BuildMapMarker(const Image& face, const ArtKey& key, Image& out) {
         const Image f = draw::SizeTo(tight.Empty() ? face : tight, d - 2 * edge, 0, 0);
         const int x0 = static_cast<int>(std::lround(tx + off - f.w / 2.0));
         const int y0 = static_cast<int>(std::lround((off ? ty - off : h / 2.0) - f.h / 2.0));
-        const auto face_at = [&](double x, double y) { // inside the face's outline, one row and column per px
+        const auto face_at = [&](double x, double y) {
             const int i = static_cast<int>(std::floor(x)) - x0, j = static_cast<int>(std::floor(y)) - y0;
             return i >= 0 && j >= 0 && i < f.w && j < f.h && f.At(i, j)[3] >= 110;
         };
@@ -97,7 +85,6 @@ bool BuildMapMarker(const Image& face, const ArtKey& key, Image& out) {
         draw::Composite(out, f, x0, y0);
         return true;
     }
-    // the tail: from a base 18 px wide inside the head (r - 6 from its centre) narrowing to the tip
     const double t0 = r - 6 * k;
     const auto tail = [=](double x, double y) {
         const double t = y - cy;
@@ -113,7 +100,7 @@ bool BuildMapMarker(const Image& face, const ArtKey& key, Image& out) {
         };
     };
     const Rgba rim = key.Col("rim", Rgba{255, 252, 240, 255});
-    const double far = r + 4; // the head and its shadow
+    const double far = r + 4;
     const Area head{static_cast<int>(cx - far), static_cast<int>(cy - far),
                     static_cast<int>(cx + far) + 1, static_cast<int>(cy + far) + 1};
     const Area all{std::min(head.x0, static_cast<int>(tx) - 8), head.y0,
@@ -124,11 +111,9 @@ bool BuildMapMarker(const Image& face, const ArtKey& key, Image& out) {
         Layer(out, disc(3 * k), key.Col("ring", Rgba{237, 154, 33, 255}), 1.0, 0, 0, head);
     Layer(out, disc(6 * k), key.Col("fill", Rgba{250, 240, 214, 255}), 1.0, 0, 0, head);
     if (!face.Empty()) {
-        // the icon textures carry an empty margin: crop it so the face fills the disc, and let it
-        // run a little past the inner disc (clipped) instead of floating small inside it
+        // WHY: the icon textures carry an empty margin
         Image tight = draw::CropAlpha(face, 8);
         Image f = draw::SizeTo(tight.Empty() ? face : tight, d - 8, 0, 0);
-        // clip to the inner disc (smooth edge from the same coverage the disc layer used)
         const int x0 = static_cast<int>(std::lround(cx - f.w / 2.0));
         const int y0 = static_cast<int>(std::lround(cy + 1 - f.h / 2.0));
         const auto in = disc(6 * k);
@@ -146,4 +131,4 @@ bool BuildMapMarker(const Image& face, const ArtKey& key, Image& out) {
     return true;
 }
 
-} // namespace acnh
+}

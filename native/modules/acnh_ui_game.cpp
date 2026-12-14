@@ -19,21 +19,20 @@ namespace {
 using shape::C;
 
 constexpr Rgba Cream = C(255, 251, 233), White = C(255, 255, 250), Sun = C(255, 206, 60), Drop = C(134, 208, 248);
-// the symbol font (ParkExt)
+// WHY: the game's symbol font (ParkExt)
 constexpr char32_t Plus = 0xE0F1, ChevUp = 0xE147, ChevDown = 0xE148, Cross = 0xE14C, RainDrop = 0xE214, Dash = 0xE221;
 
 struct Pen {
     const Source& src;
     const ArtKey& key;
     Image& out;
-    double k; ///< output px per unit
+    double k;
     bool ok = true;
 
     void New(double side) {
         const int n = std::max(1, static_cast<int>(std::lround(side)));
         out = Image(n, n);
     }
-    /// `img` within w x h units, its ink centred at (x, y); an empty one fails the whole icon.
     void Put(const Image& img, double x, double y, double w, double h = 0) {
         const Image ink = img.Empty() ? img : draw::CropAlpha(img);
         if (ink.Empty()) {
@@ -42,7 +41,6 @@ struct Pen {
         }
         draw::PasteC(out, draw::Fit(ink, w * k, (h > 0 ? h : w) * k), x * k, y * k);
     }
-    /// A flat colour through the theme as the drawn shapes had it (shape::Shape).
     static Image Coloured(const Image& t, Rgba c) {
         c = theme::Draw(c);
         const theme::Scope raw{0};
@@ -59,7 +57,6 @@ struct Pen {
         AppendUtf8(t, cp);
         Put(src.text("parkext", t, std::max(8.0, s * k * 1.3), theme::Draw(c)), x, y, s, h);
     }
-    /// The same sign with `t` units more on every side.
     void Bold(char32_t cp, double x, double y, double s, double t, Rgba c) {
         for (int i = 0; i < 12; ++i)
             Sign(cp, x + t * std::cos(i * 0.5235988), y + t * std::sin(i * 0.5235988), s, c);
@@ -70,7 +67,6 @@ struct Pen {
 struct Pic {
     const char *group, *piece, *model;
 };
-/// One picture of the game, fitted to the key's size.
 constexpr Pic Pics[] = {
     {"day", "cake", "Layout_MenuIcon_Present"},       {"day", "note", "Layout_MenuIcon_LostQuestMemo"},
     {"cal", "party", "Layout_MenuIcon_Cracker"},      {"cal", "bells", "Layout_MenuIcon_MoneyBag069"},
@@ -80,12 +76,11 @@ constexpr Pic Pics[] = {
     {"flow", "bag", "Layout_MenuIcon_SeedPaperbag0"}, {"pockets", "savings", "Layout_FtrIcon_FtrATM_Remake_0_0"},
 };
 
-/// The pictures on the Flowers and Art tabs of the collection: ui/coll/tab/<name>.
 const char* TabPicture(std::string_view name) {
     return name == "flowers" ? "Layout_MenuIcon_Cosmos1" : name == "art" ? "Layout_FtrIcon_FtrArtSunflower" : nullptr;
 }
 
-Image Shade(Image img, int r, int g, int b) { // of 255
+Image Shade(Image img, int r, int g, int b) {
     for (size_t i = 0; i + 3 < img.rgba.size(); i += 4) {
         img.rgba[i] = static_cast<uint8_t>(std::min(255, img.rgba[i] * r / 255));
         img.rgba[i + 1] = static_cast<uint8_t>(std::min(255, img.rgba[i + 1] * g / 255));
@@ -94,12 +89,11 @@ Image Shade(Image img, int r, int g, int b) { // of 255
     return img;
 }
 
-/// The weather of ui/today/wx: 0 clear, 1 sunny, 2 cloudy, 3 rain clouds, 4 rain, 5 heavy rain, 6 snow, 7 heavy snow.
 void Weather(Pen& p, int type, bool night) {
     const bool sky = p.key.Flag("sky");
     if (sky)
         p.Disc(50, 50, 100, night ? C(62, 78, 126) : type <= 1 ? C(98, 186, 232) : type == 2 ? C(126, 182, 214) : C(112, 140, 164));
-    const double z = sky ? 1 : 1.24; // without its sky the symbol fills the picture
+    const double z = sky ? 1 : 1.24;
     const auto put = [&](const Image& i, double x, double y, double s) { p.Put(i, 50 + (x - 50) * z, 50 + (y - 50) * z, s * z); };
     const auto light = [&](double x, double y, double s) {
         put(night ? p.src.model("Layout_FtrIcon_FtrMoon") : p.Mask("LRoomGuide", "IconCatTimeEdit^s", Sun), x, y, night ? s * 0.8 : s);
@@ -114,7 +108,7 @@ void Weather(Pen& p, int type, bool night) {
         put(star, 85, 60, 12);
         return;
     }
-    const Image cloud = Shade(p.src.model("Layout_FtrIcon_RugOtherCloudM00"), 282, 284, 298); // a little whiter
+    const Image cloud = Shade(p.src.model("Layout_FtrIcon_RugOtherCloudM00"), 282, 284, 298);
     if (type == 1) {
         light(60, 39, 54);
         return put(cloud, 42, 64, 66);
@@ -146,7 +140,6 @@ void Plate(Image& o, double r, double edge, Rgba rim, Rgba fill) {
     shape::Shape(o, 1, fill, box(edge));
 }
 
-/// The scalloped border of the game's phone menus along the plate's top edge, `low` px of it, cut to the plate.
 bool Scallop(Pen& p, double r, double edge, int low, Rgba c) {
     const Image t = p.Mask("LMenuDeviceBtn", "DeviceAppPattern06^s", c);
     if (t.Empty())
@@ -164,7 +157,6 @@ bool Scallop(Pen& p, double r, double edge, int low, Rgba c) {
     return true;
 }
 
-/// The game's paper grain over what is drawn: `amount` of the light per deviation, mirrored where it repeats.
 bool Grain(Pen& p, double amount) {
     const Image t = p.src.tex("DateInput", "TexPaper^r");
     if (t.Empty())
@@ -188,7 +180,6 @@ bool Grain(Pen& p, double amount) {
     return true;
 }
 
-/// A round-cornered box of w x h px made of the game's round button, in the theme's `c`.
 Image Round(Pen& p, double w, double h, double r, Rgba c) {
     const Image t = p.Mask("LPocketBtn", "Maru128_00^s", c);
     if (t.Empty()) {
@@ -199,7 +190,6 @@ Image Round(Pen& p, double w, double h, double r, Rgba c) {
     return draw::Nine(d, std::min(d.w, d.h) / 2 - 1, w, h, std::min({r, w / 2, h / 2}));
 }
 
-/// The same box open in the middle: a line `t` px thick.
 Image Hoop(Pen& p, double w, double h, double r, double t, Rgba c) {
     Image o = Round(p, w, h, r, c);
     const Image in = Round(p, w - 2 * t, h - 2 * t, std::max(1.0, r - t), c);
@@ -213,25 +203,21 @@ Image Hoop(Pen& p, double w, double h, double r, double t, Rgba c) {
     return o;
 }
 
-/// The dotted line of the recipes and the catalogue, `len` x `thick` px, one dash every `step` px; bold = longer dashes.
 Image DotLine(Pen& p, int len, int thick, int step, bool bold, Rgba c) {
     const Image t = bold ? p.Mask("KitchenInfo", "WorkBenchDotLineBold^s", c) : p.Mask("LCatalogBtn", "WorkBenchDotLine^s", c);
     if (t.Empty() || len < 1 || thick < 1) {
         p.ok = false;
         return {};
     }
-    const Image ink = draw::CropAlpha(t, 140); // five dashes
+    const Image ink = draw::CropAlpha(t, 140);
     return draw::Tile(len, thick, draw::Resize(draw::Crop(ink, 0, 0, t.w / 5, ink.h), step, thick));
 }
 
-/// The soft shadow of the game's recipe card, `s` px of fade from each edge, w x h px.
 Image SoftBox(const Image& corner, int s, double w, double h, Rgba c) {
     const Image m = draw::Nine(draw::Mirror4(corner), corner.w - 1, w, h, s);
     return draw::Tint(m, {c.r, c.g, c.b, 0}, c);
 }
 
-/// The pencil frame of a critterpedia cell, w x h px, from its corner; `lap` px of its edge are the neighbour's.
-/// `focus` = the chosen cell's, a light line with a dark one inside it.
 Image PencilFrame(Pen& p, int w, int h, int lap, bool focus, Rgba dark, Rgba light) {
     Image t = focus ? p.src.tex("LBookBtnMatrix", "BookBtnMatrixFocus^z") : p.src.tex("LBookBtnMatrix", "BookBtnMatrixFrame^z");
     t = t.Empty() ? t : draw::CropAlpha(t, 40);
@@ -242,11 +228,11 @@ Image PencilFrame(Pen& p, int w, int h, int lap, bool focus, Rgba dark, Rgba lig
     const int cw = (w + 1) / 2, ch = (h + 1) / 2;
     t = draw::Crop(t, lap, lap, std::min(t.w, lap + cw), std::min(t.h, lap + ch));
     dark = theme::Draw(dark), light = theme::Draw(light);
-    for (size_t i = 0; i + 3 < t.rgba.size(); i += 4) { // red runs from the dark line to the light one
+    for (size_t i = 0; i + 3 < t.rgba.size(); i += 4) {
         const Rgba c = draw::Mix(dark, light, t.rgba[i] / 255.0f);
         t.rgba[i] = c.r, t.rgba[i + 1] = c.g, t.rgba[i + 2] = c.b;
     }
-    if (t.w < cw || t.h < ch) { // a cell larger than the game's: the last pixels of each arm go on
+    if (t.w < cw || t.h < ch) {
         Image big(cw, ch);
         for (int y = 0; y < ch; ++y)
             for (int x = 0; x < cw; ++x)
@@ -256,7 +242,6 @@ Image PencilFrame(Pen& p, int w, int h, int lap, bool focus, Rgba dark, Rgba lig
     return draw::Crop(draw::Mirror4(t), 0, 0, w, h);
 }
 
-/// `img` stretched to w x h px with its corner at (x, y).
 void Stretch(Pen& p, const Image& img, double x, double y, double w, double h) {
     if (img.Empty())
         p.ok = false;
@@ -264,9 +249,8 @@ void Stretch(Pen& p, const Image& img, double x, double y, double w, double h) {
         draw::Paste(p.out, draw::Resize(img, std::max(1, static_cast<int>(std::lround(w))), std::max(1, static_cast<int>(std::lround(h)))), x, y);
 }
 
-/// The fish of the loading screen, facing left: its outline in one colour; `fin` = half a tail on its back.
 Image Fish(Pen& p, Rgba c, bool fin) {
-    const Image t = p.src.tex("LLoadIsland", "LoadIslandFishBody^t"); // red: the body without its fins, a hole for the eye
+    const Image t = p.src.tex("LLoadIsland", "LoadIslandFishBody^t"); // WHY: the texture's red channel is the body without its fins, a hole for the eye
     Image tail = draw::CropAlpha(p.src.tex("LLoadIsland", "LoadIslandFishTail_00^s"));
     if (t.Empty() || tail.Empty()) {
         p.ok = false;
@@ -295,7 +279,6 @@ Image Fish(Pen& p, Rgba c, bool fin) {
     return o;
 }
 
-/// The grid pages (Critterpedia, fossils, art, songs): cells, the chosen cell, its rings and discs.
 bool Cells(Pen& p, const std::string& g, const std::string& n) {
     const ArtKey& key = p.key;
     const int w = key.Int("w", 142), h = key.Int("h", 84);
@@ -306,7 +289,7 @@ bool Cells(Pen& p, const std::string& g, const std::string& n) {
         p.out = PencilFrame(p, w, h, 1, false, {}, C(196, 177, 126));
         return true;
     }
-    if (n == "cell") { // its right and lower line; the page draws the frame
+    if (n == "cell") {
         p.out = Image(w, h);
         draw::FillRect(p.out, 0, 0, w, h, C(249, 242, 212));
         const Image f = PencilFrame(p, 2 * w, 2 * h, 0, false, {}, C(195, 183, 138));
@@ -317,7 +300,7 @@ bool Cells(Pen& p, const std::string& g, const std::string& n) {
     if (n == "sel") {
         p.out = Image(w, h);
         draw::Paste(p.out, Round(p, w - 6, h - 6, 4, g == "coll" ? C(251, 245, 185) : C(255, 246, 178)), 3, 3);
-        const Image f = PencilFrame(p, w, h, 6, true, g == "coll" ? C(50, 38, 26) : ink, C(255, 251, 231)); // its dark line only
+        const Image f = PencilFrame(p, w, h, 6, true, g == "coll" ? C(50, 38, 26) : ink, C(255, 251, 231));
         for (int i = 0; i < 2; ++i)
             draw::Paste(p.out, f, 0, 0);
         return true;
@@ -341,10 +324,10 @@ bool Cells(Pen& p, const std::string& g, const std::string& n) {
 
 bool Critter(Pen& p, const std::string& n) {
     const ArtKey& key = p.key;
-    if (n == "now") { // the time mark of the game's hour bar, with a cream rim
+    if (n == "now") {
         const int w = key.Int("w", 10), h = key.Int("h", 36);
         p.out = Image(w, h);
-        const auto mark = [&](double in, Rgba c) { // its foot keeps its shape, the stem takes the rest
+        const auto mark = [&](double in, Rgba c) {
             const Image t = draw::CropAlpha(p.Mask("LBookDetail", "BookTimeNow^s", c));
             if (t.Empty())
                 return void(p.ok = false);
@@ -357,7 +340,7 @@ bool Critter(Pen& p, const std::string& n) {
         mark(1.5, C(214, 64, 52));
         return true;
     }
-    if (n == "hours") { // the hours a critter is out, on a ruler of 24
+    if (n == "hours") {
         const int w = key.Int("w", 1056), h = key.Int("h", 28), cap = 12;
         const unsigned long bits = std::strtoul(std::string{key.Str("m")}.c_str(), nullptr, 16);
         p.out = Image(w, h);
@@ -367,11 +350,11 @@ bool Critter(Pen& p, const std::string& n) {
         const Image ruler = p.Mask("LBookDetail", "BookTimeLine^s", C(196, 177, 126));
         if (ruler.Empty())
             return false;
-        const Image line = draw::Crop(ruler, 126, 24, 129, 54); // one of its long lines
-        const int every = std::clamp(key.Int("every", 3), 1, 12); // 2: twelve month cells (the catch card)
+        const Image line = draw::Crop(ruler, 126, 24, 129, 54);
+        const int every = std::clamp(key.Int("every", 3), 1, 12);
         for (int i = every; i < 24; i += every)
             Stretch(p, line, std::lround(cap + i * step) - 1, 8, 2, h - 16);
-        Image end = p.src.tex("LBookDetail", "BookTimeBarA^r"); // red is the shape
+        Image end = p.src.tex("LBookDetail", "BookTimeBarA^r"); // WHY: the texture's red channel is the shape
         if (end.Empty())
             return false;
         for (size_t i = 0; i + 3 < end.rgba.size(); i += 4)
@@ -388,7 +371,7 @@ bool Critter(Pen& p, const std::string& n) {
         }
         return true;
     }
-    if (n == "card") { // the detail panel: its card, the field behind the picture, the dotted line
+    if (n == "card") {
         const int kind = key.parts.size() > 3 ? std::atoi(key.parts[3].c_str()) : 0, w = key.Int("w", 1160), h = key.Int("h", 202);
         if (w < 260 || h < 80)
             return false;
@@ -398,7 +381,7 @@ bool Critter(Pen& p, const std::string& n) {
         draw::Paste(p.out, DotLine(p, w - 18 - 222, 4, 16, true, C(203, 185, 141)), 222, 67);
         return true;
     }
-    if (n == "shadow") { // in the water: 0-5 fish by size, 6 eel, 7 with a fin; `sea` = a sea creature's
+    if (n == "shadow") {
         constexpr int size[][2] = {{26, 12}, {36, 15}, {48, 19}, {60, 23}, {74, 28}, {92, 34}, {96, 14}, {80, 28}};
         const int i = key.parts.size() > 3 ? std::atoi(key.parts[3].c_str()) : -1;
         if (i < 0 || i > 7)
@@ -434,7 +417,7 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
             square(key.Num("s", 40), 100);
             const Image pic = p.src.model(i.model);
             const double t = key.params.count("o") ? std::clamp(key.Num("t", 3), 1.0, 8.0) : 0;
-            if (t > 0 && !pic.Empty()) { // a rim of colour o, t units wide (the Pages tile's book on the night disc)
+            if (t > 0 && !pic.Empty()) {
                 const Rgba o = key.Col("o", C(251, 243, 213));
                 Image rim = pic;
                 for (size_t q = 0; q + 3 < rim.rgba.size(); q += 4)
@@ -445,19 +428,19 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
             p.Put(pic, 50, 50, 100 - 2 * t);
             return true;
         }
-    if (g == "arrow") { // a chevron on a disc: dir l or r, c the disc, g the sign
+    if (g == "arrow") {
         const double d = std::clamp(key.Num("d", 58), 16.0, 200.0);
         square(d, d);
         const Rgba disc = theme::Fill(key.Col("c", C(237, 154, 33))), ink = key.params.contains("g") ? theme::Draw(key.Col("g", White)) : White;
-        const theme::Scope raw{0}; // both are final, the sign stays white on a coloured disc
+        const theme::Scope raw{0};
         Image half = p.Mask("LDateArrowBtn", "ListArrowS^s", ink);
         half = half.Empty() ? half : draw::CropAlpha(half);
         if (half.Empty())
             return false;
-        Image sign(half.w, half.h * 2); // the texture holds the upper half
+        Image sign(half.w, half.h * 2); // WHY: the texture holds the upper half
         draw::Composite(sign, half, 0, 0);
         draw::Composite(sign, draw::FlipV(half), 0, half.h);
-        if (key.Str("dir", "r") != "l") // it points left
+        if (key.Str("dir", "r") != "l") // WHY: the texture points left
             sign = draw::FlipH(sign);
         p.Disc(d / 2, d / 2, d * 0.76, disc);
         const double t = d / 48;
@@ -474,23 +457,23 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
         return true;
     }
     if (g == "day") {
-        if (n == "bday") { // Today's birthday strip, one flat pink (yellow on the day itself): no line, no bunting
+        if (n == "bday") {
             const bool on = key.Flag("on");
             p.out = Image(std::clamp(key.Int("w", 540), 8, 1240), std::clamp(key.Int("h", 58), 8, 400));
             Plate(p.out, std::min(20.0, p.out.h / 2.0), 0, {}, on ? C(255, 226, 132) : C(248, 225, 215));
             return true;
         }
-        if (n == "page") { // the passport's registration date
+        if (n == "page") {
             square(key.Num("s", 34), 100);
             p.Put(p.Mask("LCatalogShoppingOnlineCatBtn", "IconCat_LimitedTime^s", C(90, 66, 38)), 50, 50, 88);
             return true;
         }
-        if (n == "box") { // the Storage row of Pockets
+        if (n == "box") {
             square(key.Num("s", 38), 100);
             p.Put(p.src.tex("LPostBtn", "Icon_Box^w"), 50, 50, 100);
             return true;
         }
-        if (n == "miles" || n == "crit" || n == "list") { // cream marks on title pills: Nook Miles+, Critterpedia, Checklist
+        if (n == "miles" || n == "crit" || n == "list") {
             square(key.Num("s", 34), 100);
             p.Put(n == "miles"  ? p.Mask("LShopSonkatsuCatBtn", "IconCatSpecial^s", Cream)
                   : n == "crit" ? p.Mask("LStorageCategory", "IconCatFishInsectDiveFish^s", Cream)
@@ -503,7 +486,7 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
             p.Put(p.Mask("LRoomGuide", "IconCatTimeEdit^s", key.Col("c", Sun)), 50, 50, 100);
             return true;
         }
-        if (n == "tick") { // 30 px of orange, 3 of cream ring, 2 of orange ring a side
+        if (n == "tick") {
             square(key.Num("d", 32), 40);
             const Rgba orange = C(232, 138, 45);
             p.Disc(20, 20, 40, orange);
@@ -512,7 +495,7 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
             p.Check(20, 20, 18, White);
             return true;
         }
-        if (n == "open") { // the way into a sheet: a cream button with a tan rim
+        if (n == "open") {
             square(key.Num("d", 34), 100);
             p.Disc(50, 50, 100, C(164, 140, 84));
             p.Disc(50, 50, 80, C(255, 250, 232));
@@ -532,12 +515,12 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
             p.Put(p.Mask("LCatalogShoppingOnlineCatBtn", "IconCat_LimitedTime^s", key.Col("c", Cream)), 50, 50, 96);
             return true;
         }
-        if (n == "crit") { // the Pages tile's Critterpedia mark in c (ui/day/crit is cream only: it vanished by day)
+        if (n == "crit") {
             square(key.Num("s", 38), 100);
             p.Put(p.Mask("LStorageCategory", "IconCatFishInsectDiveFish^s", key.Col("c", Cream)), 50, 50, 100);
             return true;
         }
-        if (n == "box") { // a chip: c in an edge of e, t px thick
+        if (n == "box") {
             const int w = key.Int("w", 72), h = key.Int("h", 72);
             const double r = key.Num("r", 16), t = key.Num("t", 0);
             if (w < 4 || h < 4 || w <= 2 * t || h <= 2 * t)
@@ -548,11 +531,10 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
             draw::Paste(p.out, Round(p, w - 2 * t, h - 2 * t, std::max(1.0, r - t), key.Col("c", White)), t, t);
             return true;
         }
-        // x, dash, cell and plate: acnh_ui_calendar.cpp
         return false;
     }
     if (g == "note") {
-        if (n == "cap" || n == "down") { // a key: the face over a lip of 5 px; pressed, 4 px lower without it
+        if (n == "cap" || n == "down") {
             const int w = key.Int("w", 0), h = key.Int("h", 0);
             if (w <= 0 || h <= 8)
                 return false;
@@ -575,14 +557,13 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
             draw::Paste(p.out, box(n == "cap" ? h - 5 : h - 4, face), 0, n == "cap" ? 0 : 4);
             return true;
         }
-        if (n == "line") { // the writing line: a search field's underline
+        if (n == "line") {
             const int w = key.Int("w", 740), h = key.Int("h", 3);
             const Image t = p.Mask("LMyDesignExchSearchSwkbdBtn", "SwkbdTextAreaUnderLine^s", key.Col("c", C(122, 106, 80)));
             if (t.Empty() || w < 12 || h < 1)
                 return false;
-            if (const int step = key.Int("step", 0), tw = key.Int("tw", 0); step > 0 && tw > 0 && w >= step) { // ticks as the design draws them: tw wide, h tall, one every step px
+            if (const int step = key.Int("step", 0), tw = key.Int("tw", 0); step > 0 && tw > 0 && w >= step) {
                 p.out = Image(w, h);
-                // the design's pitch is 61.4 px (its ticks sit at 61 122 183 245 307 368 429 491 553 from the rule's left)
                 static constexpr int Extra[] = {0, 0, 0, 1, 2, 2, 2, 3, 4};
                 for (int k = 1; k <= 9; ++k) {
                     const int x0 = k * step + Extra[k - 1];
@@ -592,7 +573,7 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
                 }
                 return true;
             }
-            if (const int step = key.Int("step", 0); step > 0 && w >= step) { // dotted rule: short ticks `step` apart (the to-do editor)
+            if (const int step = key.Int("step", 0); step > 0 && w >= step) {
                 const int on = key.Int("on", 22), lead = (step - on) / 2;
                 const Image cap = draw::Crop(draw::CropAlpha(t), 0, 0, draw::CropAlpha(t).w / 2, draw::CropAlpha(t).h);
                 const Image tick = draw::Pill(cap, on, h);
@@ -608,21 +589,21 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
         if (!(n == "back" || n == "enter" || n == "shift" || n == "chev"))
             return false;
         square(key.Num("s", 40), 40);
-        // "bin" stays drawn: every bin of the game is a piece of furniture and reads as something else at this size
-        if (n == "back") { // a little bolder than the game's line, which is made for a bigger key
+        // WHY: every bin of the game is a piece of furniture and reads as something else at this size
+        if (n == "back") {
             const Image t = p.Mask("SwkbdBtnBS", "IcoBS_64^s", col);
             for (const auto& [dx, dy] : {std::pair{-0.4, -0.4}, {0.4, -0.4}, {-0.4, 0.4}, {0.4, 0.4}})
                 p.Put(t, 20 + dx, 20 + dy, 38);
         } else if (n == "enter") {
             const Image t = p.Mask("LBoardToolUndoBtn", "BoardEditUndo^s", col);
             p.Put(t.Empty() ? t : draw::FlipV(t), 20, 20, 30);
-        } else if (n == "shift") { // 0 off, 1 once, 2 held
+        } else if (n == "shift") {
             const int on = key.Int("n", 0);
             p.Put(on ? p.Mask("SwkbdBtnShift", "IcoShiftRev_64^s", col) : p.Mask("SwkbdBtnShift", "IcoShift_64^s", col), 20, on == 2 ? 17 : 20, on == 2 ? 30 : 34);
             if (on == 2)
                 p.Sign(Dash, 20, 37, 18, col);
-        } else { // more lines above (d=0) or below (d=1)
-            if (key.Int("bare", 0)) { // the dark "v" alone, no disc (the "more notes" line)
+        } else {
+            if (key.Int("bare", 0)) {
                 p.Bold(key.Num("d", 0) > 0 ? ChevDown : ChevUp, 20, 20, 26, 1.6, col);
             } else {
                 p.Disc(20, 20, 38, key.Col("g", C(200, 122, 30)));
@@ -649,9 +630,7 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
         p.Put(p.src.model(pic), 50, 50, 100);
         return true;
     }
-    if (g == "map" && n == "zoomframe") { // a rim of b px with a round-cornered hole and the recipe card's shadow inside it
-        // tall=H&top=T: the w x H frame as its top T rows over its bottom h-T-1 rows (the rows between repeat
-        // row T-1, drawn stretched from it)
+    if (g == "map" && n == "zoomframe") {
         const bool cut = key.params.contains("tall");
         const int w = key.Int("w", 784), h = key.Int(cut ? "tall" : "h", 766), b = std::clamp(key.Int("b", 6), 2, 40);
         const Image corner = p.src.tex("LRecipeBtn", "WorkBenchCardCornerR12Sh^s");
@@ -679,11 +658,11 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
             }
         if (!cut)
             return true;
-        // one clear row last: a src_rect ending at 1.0 loses a row to float32
+        // WHY: a src_rect ending at 1.0 loses a row to float32
         const int top = key.Int("top", 0), bot = key.Int("h", 0) - top - 1, row = static_cast<int>(w) * 4;
         if (top < 1 || bot < 1 || top + bot > h)
             return false;
-        for (int y = top; y < h - bot; ++y) // the rows left out must repeat row top-1, or the bands would not add up
+        for (int y = top; y < h - bot; ++y)
             if (std::memcmp(p.out.At(0, y), p.out.At(0, top - 1), row) != 0)
                 return false;
         Image bands(w, top + bot + 1);
@@ -697,7 +676,7 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
     if ((g == "crit" && (n == "rule" || n == "sel" || n == "ring" || n == "wx" || n == "sheet")) || (g == "coll" && (n == "cell" || n == "sel")))
         return Cells(p, g, n);
     if (g == "crit" && n == "no") {
-        square(key.Num("s", 80), 80); // a badge in the corner, as on fake art: the weather under it stays readable
+        square(key.Num("s", 80), 80);
         p.Disc(65, 65, 30, Cream);
         p.Disc(65, 65, 25.5, C(216, 54, 42));
         p.Bold(Cross, 65, 65, 11.5, 1.2, White);
@@ -705,14 +684,14 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
     }
     if (g == "crit" && n == "pin") {
         square(key.Num("s", 34), 34);
-        const Image t = p.src.tex("LMenuDeviceBtn", "DeviceIconMapPoint^_A"); // its left half
+        const Image t = p.src.tex("LMenuDeviceBtn", "DeviceIconMapPoint^_A"); // WHY: the texture is the pin's left half
         if (t.Empty())
             return false;
         const Image pin = draw::MirrorH(t);
         const Rgba green = C(63, 154, 90);
         p.Disc(17, 17, 34, green);
         Image drawn = draw::Tint(pin, theme::Draw(Cream), theme::Draw(green));
-        for (size_t i = 3; i < pin.rgba.size(); i += 4) // the tint takes the alpha from its colours
+        for (size_t i = 3; i < pin.rgba.size(); i += 4)
             drawn.rgba[i] = pin.rgba[i];
         p.Put(drawn, 17, 17, 22);
         return true;
@@ -722,11 +701,11 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
         p.Put(p.src.tex("LMenuDeviceBtn", "DeviceIconRecipe^x"), 50, 50, 100);
         return true;
     }
-    const theme::Scope plain{g == "pockets" && (n == "ring" || n == "sel") ? 0 : theme::Mode()}; // the item dial keeps its colours
-    if (g == "pockets" && n == "ring") { // the cream ring round the chosen item and the disc in it; rim 0 = one disc
+    const theme::Scope plain{g == "pockets" && (n == "ring" || n == "sel") ? 0 : theme::Mode()};
+    if (g == "pockets" && n == "ring") {
         const double d = std::clamp(key.Num("d", 652), 16.0, 1024.0), rim = key.Num("rim", 8);
         square(d, d);
-        const double c = d / 2; // drawn, not a 128 px disc blown up: the edge stays smooth at 652
+        const double c = d / 2;
         if (rim > 0)
             shape::Shape(p.out, 1, C(255, 241, 195), [c, d](double x, double y) { return shape::Circle(x, y, c, c, d / 2 - 2); });
         shape::Shape(p.out, 1, key.Col("c", C(90, 70, 48)),
@@ -753,7 +732,7 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
     return false;
 }
 
-} // namespace
+}
 
 bool Build(const Source& src, const ArtKey& key, const std::string& group, const std::string& piece, Image& out) {
     Image o;
@@ -772,34 +751,34 @@ Image Mark(const Source& src, int id, double s, Rgba c) {
     };
     static constexpr Def defs[] = {
         {1, "KitchenInfo", "IconCatDessert^s", 0},
-        {2, "LConstructionPortfolioCategory", "IconCatBuilding^s", 0}, // a shop
-        {4, "LMenuDeviceBtn", "DeviceIconMapPoint^_A", 0}, // its left half
+        {2, "LConstructionPortfolioCategory", "IconCatBuilding^s", 0},
+        {4, "LMenuDeviceBtn", "DeviceIconMapPoint^_A", 0}, // WHY: the texture is the pin's left half
         {5, "ConstructionPortfolioWherearenInspectLoad", "IconCatHome^s", 0},
-        {6, nullptr, nullptr, 0xE21A}, // speech bubble
-        {7, nullptr, nullptr, 0xE210}, // flag
+        {6, nullptr, nullptr, 0xE21A},
+        {7, nullptr, nullptr, 0xE210},
         {8, "LPostCategory", "IconCatResidents^s", 0},
-        {9, nullptr, nullptr, 0xE25D}, // a shirt on its stand
+        {9, nullptr, nullptr, 0xE25D},
         {10, "LCatalogShoppingOnlineCatBtn", "IconCat_Poster^s", 0},
         {11, "BtnOpt_Root", "IconCatCheck_64^s", 0},
         {12, "LMenuDeviceBtn", "DeviceIconShopLeaf^s", 0},
         {15, "Audio", "IconCatMusic^s", 0},
-        {16, nullptr, nullptr, 0xE253}, // book
+        {16, nullptr, nullptr, 0xE253},
         {17, "Catalog", "IconCatClothes^s", 0},
-        {18, "LClosetBtn", "InteriorPocketMark^s", 0},             // your pockets
-        {19, "LMyDesignCategory", "IconCatPro^s", 0},              // custom designs
-        {20, "LDIYCategory", "IconCatCanMake^s", 0},               // remakes
-        {21, "LPostCategory", "IconCatPresent^s", 0},              // prizes
-        {22, "LoadGoOut", "IconArrival^s", 0},                     // flights
-        {23, "LCatalogShoppingACatBtn", "IconCatGoods^s", 0},      // coffee
-        {24, "LAddresseeFriendBtn", "ProfileIconIsland^s", 0},     // islands
-        {25, "LHotelRoomPhoto", "IconNoPhoto^s", 0},               // photos
-        {26, "LTimeBar", "TimeEditorIcon00^s", 0},                 // night
-        {27, "LDIYCategory", "IconCatFavorite^s", 0},              // wishes
-        {28, "LBookCatBtnS_00", "IconCatFish^s", 0},               // fish
-        {29, "LCatalogShoppingOnlineCatBtn", "IconCat_LimitedTime^s", 0}, // a date
-        {30, "HotelCatalog", "IconHotelTicket^s", 0},              // tickets
+        {18, "LClosetBtn", "InteriorPocketMark^s", 0},
+        {19, "LMyDesignCategory", "IconCatPro^s", 0},
+        {20, "LDIYCategory", "IconCatCanMake^s", 0},
+        {21, "LPostCategory", "IconCatPresent^s", 0},
+        {22, "LoadGoOut", "IconArrival^s", 0},
+        {23, "LCatalogShoppingACatBtn", "IconCatGoods^s", 0},
+        {24, "LAddresseeFriendBtn", "ProfileIconIsland^s", 0},
+        {25, "LHotelRoomPhoto", "IconNoPhoto^s", 0},
+        {26, "LTimeBar", "TimeEditorIcon00^s", 0},
+        {27, "LDIYCategory", "IconCatFavorite^s", 0},
+        {28, "LBookCatBtnS_00", "IconCatFish^s", 0},
+        {29, "LCatalogShoppingOnlineCatBtn", "IconCat_LimitedTime^s", 0},
+        {30, "HotelCatalog", "IconHotelTicket^s", 0},
     };
-    const theme::Scope raw{0}; // `c` is final
+    const theme::Scope raw{0};
     for (const Def& d : defs) {
         if (d.id != id)
             continue;
@@ -812,14 +791,14 @@ Image Mark(const Source& src, int id, double s, Rgba c) {
             t = src.tex(d.layout, d.tex);
             if (id == 4 && !t.Empty()) {
                 t = draw::MirrorH(t);
-                for (size_t i = 0; i + 3 < t.rgba.size(); i += 4) // a hole where the light is, as the drawn one
+                for (size_t i = 0; i + 3 < t.rgba.size(); i += 4)
                     t.rgba[i + 3] = static_cast<uint8_t>(t.rgba[i + 3] * (255 - t.rgba[i]) / 255);
             }
             if (!t.Empty())
                 t = draw::MaskTint(t, c);
         }
         t = t.Empty() ? t : draw::CropAlpha(t);
-        if (id == 10 && !t.Empty()) { // the poster is a solid sheet with the face cut out: a frame with a light face in it
+        if (id == 10 && !t.Empty()) { // WHY: the poster texture is a solid sheet with the face cut out
             const int b = std::max(2, t.w / 13);
             for (int y = b; y < t.h - b; ++y)
                 for (int x = b; x < t.w - b; ++x) {
@@ -833,7 +812,7 @@ Image Mark(const Source& src, int id, double s, Rgba c) {
 }
 
 bool Pushpin(const Source& src, Image& out, double x, double y, double s, Rgba c, bool shadow) {
-    Image pin = src.tex("LBoardMsgInfoBtn", "BoardPinBase^t"); // red is the light at its rim
+    Image pin = src.tex("LBoardMsgInfoBtn", "BoardPinBase^t"); // WHY: the texture's red channel is the light at its rim
     const Image shade = src.tex("LBoardMsgInfoBtn", "BoardPinSdw^s"), light = src.tex("LBoardMsgInfoBtn", "BoardPinLight^s");
     if (pin.Empty() || shade.Empty() || light.Empty())
         return false;
@@ -910,7 +889,7 @@ bool Stitch(const Source& src, Image& out, double x0, double y0, double x1, doub
     const double w = x1 - x0 - 2 * r, h = y1 - y0 - 2 * r, q = 1.5707963 * r, side[] = {w, h, w, h}, total = 2 * (w + h) + 4 * q;
     const int n = std::max(1, static_cast<int>(std::lround(total / (on + off))));
     const double step = total / n, half = sw / 2 + 0.5, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-    const auto ink = [&](double u, double v) { // the dash's cover, u and v 0 to 1 along and across it
+    const auto ink = [&](double u, double v) {
         const double tx = std::clamp(u * t.w - 0.5, 0.0, t.w - 1.0), ty = std::clamp(v * t.h - 0.5, 0.0, t.h - 1.0);
         const int ix = std::min(static_cast<int>(tx), t.w - 2), iy = std::min(static_cast<int>(ty), t.h - 2);
         const double fx = tx - ix, fy = ty - iy;
@@ -921,17 +900,17 @@ bool Stitch(const Source& src, Image& out, double x0, double y0, double x1, doub
     Image seam(out.w, out.h);
     for (int y = std::max(0, static_cast<int>(y0 - half)); y < std::min<int>(out.h, static_cast<int>(y1 + half) + 1); ++y)
         for (int x = std::max(0, static_cast<int>(x0 - half)); x < std::min<int>(out.w, static_cast<int>(x1 + half) + 1); ++x) {
-            double dx = x + 0.5 - cx, dy = y + 0.5 - cy; // turned until the edge it is nearest to lies on top
+            double dx = x + 0.5 - cx, dy = y + 0.5 - cy;
             const double d = shape::Box(x + 0.5, y + 0.5, x0, y0, x1, y1, r);
             if (std::abs(d) > half)
                 continue;
             double s = 0, hw = w / 2, hh = h / 2;
             for (int e = 0; e < 4; ++e) {
-                if (dy <= -hh && dx >= -hw && dx < hw) { // the straight part
+                if (dy <= -hh && dx >= -hw && dx < hw) {
                     s += dx + hw;
                     break;
                 }
-                if (dx >= hw && dy < -hh) { // the corner after it
+                if (dx >= hw && dy < -hh) {
                     s += 2 * hw + r * std::atan2(dx - hw, -(dy + hh));
                     break;
                 }
@@ -957,4 +936,4 @@ bool IsPicture(std::string_view g, std::string_view n) {
            (g == "day" && (n == "miles" || n == "crit" || n == "list" || n == "box"));
 }
 
-} // namespace acnh::gameicons
+}

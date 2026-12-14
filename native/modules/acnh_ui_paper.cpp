@@ -1,10 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Paper pieces: cards and rows with the game's paper grain, the workbench's dotted lines and the
-// item balloon of the pockets. Every picture is read from the player's game; a missing one leaves
-// the plain surface.
-
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -17,14 +13,12 @@
 namespace acnh::ui {
 
 namespace {
-/// The paper's grain as a tile that repeats (red channel), made once.
 struct Grain {
     Image tile;
-    int top = 0;     // the lightest fifth begins here
+    int top = 0;
     double mean = 0;
 };
 
-/// recipe: MenuRecipe P_Tex_00 (the DIY app's recipe paper), else the book page's paper (LBookDetail).
 const Grain* PaperTile(Art& art, bool recipe = false) {
     static std::mutex lock;
     static Grain grains[2];
@@ -41,7 +35,7 @@ const Grain* PaperTile(Art& art, bool recipe = false) {
     g.mean /= t.w * t.h;
     for (int seen = 0; g.top < 255 && (seen += count[g.top]) < t.w * t.h * 4 / 5;)
         ++g.top;
-    // the paper has no matching edges: the last `Lap` px of a tile fade into the next one (mirrored it shows a pattern)
+    // WHY: the game's paper texture has no matching edges, and mirrored it shows a pattern
     constexpr int Lap = 32;
     const int pw = t.w - Lap, ph = t.h - Lap;
     const auto row = [&](int x, int y) {
@@ -58,15 +52,12 @@ const Grain* PaperTile(Art& art, bool recipe = false) {
     g.tile = std::move(tile);
     return &g;
 }
-} // namespace
+}
 
-/// Only for what is paper in the game (a book's page, a recipe, a pinned note), never on buttons, rows, boards or
-/// cloth, and never over another pattern (owner, Dec 3: case by case, the paper was overused).
 void PaperGrain(Art& art, Image& out, bool recipe) {
     const Grain* g = PaperTile(art, recipe);
     if (!g)
         return;
-    // the lightest fifth of the paper stays as it is, the rest gets a little darker
     const std::array<double, 3> k = theme::Mode() ? std::array{.08, .08, .08} : std::array{.03, .034, .044};
     for (int y = 0; y < out.h; ++y)
         for (int x = 0; x < out.w; ++x) {
@@ -90,10 +81,8 @@ void ButtonStripe(Art& art, Image& out) {
             if (!p[3])
                 continue;
             const double v = t.At(x % 32, y % 32)[0] / 255.0 - .5;
-            // a colour carries more of it than cream; on the night looks' dark buttons a share of nearly nothing
-            // would not show, so there it is a few steps of light
             const double l = p[0] * .3 + p[1] * .59 + p[2] * .11, u = std::clamp((l - 170) / 65, 0.0, 1.0);
-            if (mode == 2 && l < 40) { // AMOLED's black face: the light half of the stripe rises to 221e16
+            if (mode == 2 && l < 40) {
                 const double f = std::clamp(v * 4 + .5, 0.0, 1.0);
                 constexpr uint8_t lift[3]{0x22, 0x1e, 0x16};
                 for (int c = 0; c < 3; ++c)
@@ -111,7 +100,7 @@ Image NotCaught(Art& art, int s) {
     if (t.Empty())
         return Image{s, s};
     t = draw::MaskTint(draw::Resize(t, s, s), theme::Mode() ? C("9fb2ba") : C("7f7860"), 204);
-    for (int y = 0; y < s; ++y) // its dashed ring; the game's one shape per kind stays out
+    for (int y = 0; y < s; ++y)
         for (int x = 0; x < s; ++x)
             if (std::hypot(x + .5 - s / 2.0, y + .5 - s / 2.0) < .42 * s)
                 t.At(x, y)[3] = 0;
@@ -120,12 +109,10 @@ Image NotCaught(Art& art, int s) {
 
 namespace {
 
-/// A row's band: the guide capsule, plain (the stripe is only for what is pressed).
 Image Band(Art& art, double w, double h, Rgba colour) {
     return Capsule(art, w, h, colour);
 }
 
-/// The workbench's dotted line at its own size, repeated over `w`.
 Image Dots(Art& art, int w, Rgba colour, bool bold) {
     const Image t = bold ? art.Tex("KitchenInfo", "WorkBenchDotLineBold^s")
                          : art.Tex("LRecipeMaterial", "WorkBenchDotLine^s");
@@ -134,15 +121,13 @@ Image Dots(Art& art, int w, Rgba colour, bool bold) {
     return draw::MaskTint(draw::Tile(w, t.h, t), colour);
 }
 
-/// A page of the Critterpedia: its edge and the pencil line inside it, `k` times the game's size. The
-/// game's corner piece lets the line fade out at the corner; here its straight part runs all the way round.
 Image BookPage(Art& art, int w, int h, double k, Rgba fill, Rgba line) {
     const Image t = art.Tex("MenuBook", "BookBaseWinU^w");
     if (t.Empty())
         return Card(art, w, h, fill, 8);
     fill = theme::Fill(fill), line = theme::Draw(line);
     const double r = 9 * k, cx = w / 2.0, cy = h / 2.0;
-    const auto at = [&](double d, int c) { // the line's cross-section, `d` px of the texture inside the edge
+    const auto at = [&](double d, int c) {
         const double f = std::clamp(d, 0.0, t.w - 2.0);
         const int i = static_cast<int>(f);
         return t.At(i, t.h - 1)[c] * (1 - f + i) + t.At(i + 1, t.h - 1)[c] * (f - i);
@@ -160,7 +145,6 @@ Image BookPage(Art& art, int w, int h, double k, Rgba fill, Rgba line) {
     return out;
 }
 
-/// Two end pieces at height `h` with the last column of the left one between them, `w` long.
 Image Ends(const Image& left, const Image& right, int w, int h) {
     if (left.Empty() || right.Empty())
         return {};
@@ -173,33 +157,28 @@ Image Ends(const Image& left, const Image& right, int w, int h) {
     return out;
 }
 
-/// The card of the chosen critter: a small page under its picture, the book's cut label under its name
-/// and the workbench's stitched line below that.
 Image CritterCard(Art& art, int kind, int w, int h) {
     Image out = Card(art, w, h, C("e2d3a6"), 26);
     draw::Paste(out, Card(art, w - 4, h - 4, C("fdfbeb"), 24), 2, 2);
-    const auto tint = [](const Image& m, Rgba c) { // `c` is already the look's own colour
+    const auto tint = [](const Image& m, Rgba c) {
         const theme::Scope raw{0};
         return draw::MaskTint(m, c);
     };
     Image label = Ends(art.Tex("LBookDetail", "BookDetailTitleBaseL^r"), art.Tex("LBookDetail", "BookDetailTitleBaseR^r"),
                        w - 220, 48);
     for (size_t i = 0; i + 3 < label.rgba.size(); i += 4)
-        label.rgba[i + 3] = label.rgba[i]; // red is the shape
+        label.rgba[i + 3] = label.rgba[i]; // WHY: the texture's red channel is the shape
     if (!label.Empty())
         draw::Paste(out, tint(label, theme::Fill(C("f2e2b8"))), 206, 8);
-    // the workbench's stitched line under the name (no double line); MaskTint gives it the look
     draw::Composite(out, Dots(art, w - 244, C("b8a56c"), false), 218, 60);
     const bool land = kind == 0;
-    const int ph = std::min(156, h - 36); // the photo frame, 18 px from the card's edge
+    const int ph = std::min(156, h - 36);
     draw::Paste(out, BookPage(art, ph, ph, 1.5, land ? C("e0eccb") : C("cfe6ee"), land ? C("a1aa92") : C("95a6ab")), 18, 18);
     return out;
 }
 
-constexpr int BalloonW = 340, BalloonH = 98; ///< room for the longest name, the beak and the shadow
+constexpr int BalloonW = 340, BalloonH = 98;
 
-/// LPocketBalloon: body and beak in one shape over one soft shadow. The body (w x h) is centred in the
-/// picture; `tip` is where the beak points, from the body's left end.
 Image Balloon(Art& art, int w, int h, int tip) {
     constexpr std::array teal{"2e8577", "287266", "216056"};
     const Rgba colour = C(teal[std::clamp(theme::Mode(), 0, 2)]);
@@ -223,7 +202,6 @@ Image Balloon(Art& art, int w, int h, int tip) {
         const bool flip = tip < 90 && w - tip > tip;
         add(flip ? draw::FlipH(beak) : beak, left + (flip ? tip - 2 : tip - beak.w + 2), h - 6);
     }
-    // the shadow: the same shape, about 2 px soft, 4 px lower
     Image soft{mask.w, mask.h};
     for (int y = 4; y < mask.h; ++y)
         for (int x = 0; x < mask.w; ++x)
@@ -248,11 +226,8 @@ Image Balloon(Art& art, int w, int h, int tip) {
     return out;
 }
 
-/// The notebook: clean paper with its grain (no stains, they read as dirt), the book's pencil for the lines and the
-/// photo frame's hole shadow for the punched holes.
 constexpr int NoteW = 844, NoteH = 842, NoteRow = 74;
 
-/// Four rows of the pencil line round a critter, there and back, `n` px long and 4 px high.
 Image Pencil(Art& art, int n, Rgba c) {
     const Image t = art.Tex("LBookBtn", "BookBtnFrame^z");
     Image out{n, 4};
@@ -266,7 +241,6 @@ Image Pencil(Art& art, int n, Rgba c) {
     return out;
 }
 
-/// A punched hole, lit from above.
 Image Hole(Art& art, int s, Rgba ground, Rgba rim) {
     const Image t = art.Tex("LDIYTradeBtn", "DIYTradePhotoFrameHoleSdw^s");
     Image out{s, s};
@@ -292,7 +266,7 @@ Image Hole(Art& art, int s, Rgba ground, Rgba rim) {
 
 Image NotePage(Art& art) {
     const bool night = theme::Mode() != 0;
-    Image out = Card(art, NoteW, NoteH, C("d9c99a"), 26); // the lip under it
+    Image out = Card(art, NoteW, NoteH, C("d9c99a"), 26);
     draw::Paste(out, Card(art, NoteW, NoteH - 4, C("d9c99a"), 26), 0, 0);
     draw::Paste(out, Card(art, NoteW, NoteH - 4, C("e2d3a6"), 26), 0, 0);
     draw::Paste(out, Card(art, NoteW - 4, NoteH - 8, C("fefbea"), 24), 2, 2);
@@ -308,9 +282,8 @@ Image NotePage(Art& art) {
     return out;
 }
 
-/// The cover: cloth with the custom design frame's stitches along its back and a small page as the label.
 Image NoteCover(Art& art) {
-    const theme::Scope raw{0}; // the same book in every look
+    const theme::Scope raw{0};
     Image out = Card(art, NoteW, NoteH, C("b0581e"), 26);
     draw::Paste(out, Card(art, NoteW - 4, NoteH - 6, C("e07a30"), 26), 0, 0);
     draw::Paste(out, draw::Crop(Card(art, NoteW - 4, NoteH - 6, C("c46424"), 26), 0, 0, 84, NoteH - 6), 0, 0);
@@ -341,7 +314,6 @@ Image NoteCover(Art& art) {
     return out;
 }
 
-/// A sheet that turns bends: light in the middle, darker towards the free edge.
 void Bend(Image& out) {
     for (int x = 0; x < out.w; ++x) {
         const double u = (x + 0.5) / out.w, d = 1 - 0.16 * std::pow(u, 3) - 0.07 * std::exp(-u * 9);
@@ -351,8 +323,6 @@ void Bend(Image& out) {
     }
 }
 
-/// What a turning sheet throws on the one under it: the fold shadow of an open book (blue of BookSdwGrad^w),
-/// dark at its left edge.
 Image FoldShade(Art& art, int w, int h) {
     const Image t = art.Tex("MenuBookDetail", "BookSdwGrad^w");
     int from = 0, to = 0;
@@ -378,7 +348,6 @@ Image FoldShade(Art& art, int w, int h) {
     return out;
 }
 
-/// The point under the accent popup: the player marker's half beak and its mirror.
 Image Beak(Art& art, int s, Rgba c) {
     const Image t = draw::CropAlpha(art.Tex("LPlayerMarker", "PlayerMarkerBeak^s"));
     if (t.Empty())
@@ -391,19 +360,19 @@ Image Beak(Art& art, int s, Rgba c) {
     return draw::MaskTint(draw::Resize(draw::FlipV(both), s, s / 2), c);
 }
 
-} // namespace
+}
 
 bool BuildPaper(Art& art, const ArtKey& key, std::string_view n, Image& out) {
     if (n == "card") {
         out = Card(art, key.Num("w", 612), key.Num("h", 310), key.Col("c", C("fefbea")), key.Num("r", 22));
-    } else if (n == "recipe") { // the DIY recipe card: a card on the game's recipe paper (owner, Dec 8, restore11)
+    } else if (n == "recipe") {
         out = Card(art, key.Num("w", 612), key.Num("h", 310), key.Col("c", C("fefbea")), key.Num("r", 22));
         PaperGrain(art, out, true);
     } else if (n == "band") {
         out = Band(art, key.Num("w", 584), key.Num("h", 52), key.Col("c", C("f7ecce")));
     } else if (n == "dots") {
         out = Dots(art, key.Int("w", 504), key.Col("c", C("d0bb8a")), key.Flag("b"));
-    } else if (n == "panel") { // the recipe panel: here the looks colour its parts
+    } else if (n == "panel") {
         out = DiyPanel(art, key.Num("w", 1192), key.Num("h", 265));
     } else if (n == "balloon") {
         out = Balloon(art, key.Int("w", 196), key.Int("h", 66), key.Int("tip", 98));
@@ -415,7 +384,7 @@ bool BuildPaper(Art& art, const ArtKey& key, std::string_view n, Image& out) {
         PaperGrain(art, out);
     } else if (n == "note") {
         out = NotePage(art);
-    } else if (n == "turn" || n == "cover") { // squashed as it turns, so half its size is enough
+    } else if (n == "turn" || n == "cover") {
         out = draw::Resize(n == "turn" ? NotePage(art) : NoteCover(art), key.Int("w", 422), key.Int("h", 421));
         Bend(out);
     } else if (n == "shade") {
@@ -430,4 +399,4 @@ bool BuildPaper(Art& art, const ArtKey& key, std::string_view n, Image& out) {
     return true;
 }
 
-} // namespace acnh::ui
+}

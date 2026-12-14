@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// DIY page: the pieces put together from several game textures (declared in acnh_ui_prims.h):
-// the paper tile without its seams, the soft shadow of cards and panel, the tilted "New!" flag.
 #include <algorithm>
 #include <cmath>
 #include <mutex>
@@ -16,7 +14,6 @@
 namespace acnh::ui {
 
 namespace {
-/// The last `b` columns blended into the first ones: column 0 then follows the new last column.
 Image WrapX(const Image& t, int b) {
     Image out{t.w - b, t.h};
     for (int y = 0; y < out.h; ++y)
@@ -29,7 +26,7 @@ Image WrapX(const Image& t, int b) {
         }
     return out;
 }
-} // namespace
+}
 
 Image Seamless(const Image& t) {
     const int b = std::min(t.w, t.h) / 8;
@@ -42,7 +39,6 @@ void SoftShadow(Art& art, Image& dst, double x, double y, double w, double h, do
     gameicons::CardShadow(gameicons::From(art), dst, x, y, w, h, r, blur, c);
 }
 
-// The one card shadow: 6b5426, none on AMOLED.
 Rgba CardShadowInk() {
     return theme::Mode() == 2 ? C("00000000") : C("6b54264a");
 }
@@ -59,7 +55,7 @@ Image DiyPanel(Art& art, double w, double h) {
 
 void SelRing(Art& art, Image& out, double x, double y, double w, double h, double r) {
     const int s = static_cast<int>(std::lround(r + 4));
-    const Rgba c = theme::Draw(C("e8b830")); // the designs' gold ring (r3-r2-page.py:25 GOLD, ringr)
+    const Rgba c = theme::Draw(C("e8b830"));
     const theme::Scope raw{0};
     draw::Paste(out, draw::Win(draw::Resize(art.Tex("LRecipeBtn", "WorkBenchCardCornerR12^s"), s, s), w + 8, h + 8, c), x - 4, y - 4);
 }
@@ -81,7 +77,7 @@ Image NewTag(Art& art, const Image& text) {
 namespace {
 std::mutex gap_mutex;
 std::string gap_log;
-} // namespace
+}
 
 void NoteGap(std::string_view what) {
     std::scoped_lock lock{gap_mutex};
@@ -97,8 +93,7 @@ std::string TakeGapLog() {
 
 Image ItemBadge(Art& art, std::string_view kind, double d) {
     const int n = std::max(2, static_cast<int>(std::lround(d)));
-    // ui::Disc's mask (Maru128_00^s) keeps 16 of 128 px of air each side: drawn at 4/3 and cut to n, the disc seen is d
-    // across, the design's size (FIX-pages2-r4 Art 1, 2: You own 28, Redd 44)
+    // WHY: ui::Disc's mask (Maru128_00^s) keeps 16 of 128 px of air each side
     const auto seen = [&](double dd, Rgba c) {
         const Image big = Disc(art, dd * 4 / 3, c);
         const int m = std::max(2, static_cast<int>(std::lround(dd)));
@@ -111,20 +106,20 @@ Image ItemBadge(Art& art, std::string_view kind, double d) {
     const auto mark = [&](const char* tex, Rgba lo, Rgba hi) {
         return draw::Resize(draw::Tint(art.Tex("LRecipeBtn", tex), lo, hi), n, n);
     };
-    // the card's corner marks, as LRecipeBtn draws them (#252525 on clear)
+    // WHY: LRecipeBtn draws the corner marks #252525 on clear
     if (kind == "pocket")
         return mark("WorkBenchPocketMark^t", C("bdbdbd00"), C("252525ff"));
     if (kind == "stor")
         return mark("WorkBenchCardStorage^t", C("bdbdbd00"), C("252525ff"));
     if (kind == "made")
         return mark("WorkBenchCardCheckMark^t", C("bdbdbd00"), C("252525ff"));
-    if (kind == "none") // places12: "Not made yet" had no picture; the game's craft hammer, in the marks' ink
+    if (kind == "none")
         return draw::Resize(draw::MaskTint(art.Tex("LRecipeBtn", "IconCatCanMake_64^s"), C("252525")), n, n);
     if (kind == "custom")
         return mark("WorkBenchCardRemakeMark^t", C("bdbdbd00"), C("252525ff"));
     if (kind == "fav")
         return mark("PocketMenuFavoriteMark^t", C("6d3f0000"), C("ff9400ff"));
-    if (kind == "can" || kind == "both") { // N_CanMake_00: #ffa100 round base, the hammer 36 of 61 in #281f0b
+    if (kind == "can" || kind == "both") { // WHY: N_CanMake_00: #ffa100 round base, the hammer 36 of 61 in #281f0b
         Image out = draw::Resize(draw::MaskTint(art.Tex("LRecipeBtn", "WorkBenchCardNewBase^s"), C("ffa100f0")), n, n);
         const Image g = kind == "can" ? art.Tex("LRecipeBtn", "IconCatCanMake_64^s")
                                       : art.Tex("LRecipeCategory", "IconCatCanMakeBoth^s");
@@ -134,7 +129,7 @@ Image ItemBadge(Art& art, std::string_view kind, double d) {
                      out.h / 2.0);
         return out;
     }
-    if (kind == "own") { // Art "You own" (p3_page.py:254): the round disc a85d16, the game's bag (IconCatBag^s) in fffbe9 at 18 of 28
+    if (kind == "own") {
         const Image bag = art.Tex("LCatalogShoppingBCatBtn", "IconCatBag^s");
         if (!bag.Empty()) {
             Image out = seen(d, C("a85d16"));
@@ -143,10 +138,9 @@ Image ItemBadge(Art& art, std::string_view kind, double d) {
             return out;
         }
     }
-    if (kind == "done" || kind == "own") { // a filled round disc (ui::Disc), white face (check: donated, bag: yours)
+    if (kind == "done" || kind == "own") {
         Image out = seen(d, C(kind == "own" ? "a85d16" : "e8862a"));
-        // the card's own pocket mark: its dark outline in white, its white fill left clear (as one white shape it read as
-        // a blob; IconCatBag^s is a disc with the bag cut out and read as a ring)
+        // WHY: IconCatBag^s is a disc with the bag cut out
         const auto outline = [](Image t) {
             for (size_t p = 0; p + 3 < t.rgba.size(); p += 4) {
                 t.rgba[p + 3] = static_cast<uint8_t>(t.rgba[p + 3] * (255 - t.rgba[p]) / 255);
@@ -164,7 +158,7 @@ Image ItemBadge(Art& art, std::string_view kind, double d) {
         draw::PasteC(out, mk, out.w / 2.0, out.h / 2.0);
         return out;
     }
-    if (kind.rfind("npc:", 0) == 0) { // a face on a cream disc in a thin ring (p3_talk.py disc: c4ac78 ring, fdf8e6 face)
+    if (kind.rfind("npc:", 0) == 0) {
         const Image face = art.ModelIcon("Layout_NpcIcon_" + std::string{kind.substr(4)});
         if (face.Empty())
             return {};
@@ -176,4 +170,4 @@ Image ItemBadge(Art& art, std::string_view kind, double d) {
     return {};
 }
 
-} // namespace acnh::ui
+}

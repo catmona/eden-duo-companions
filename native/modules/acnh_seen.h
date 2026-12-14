@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// "A save was ever read": the one fact the first-boot page waits on. It is kept in a flag (slot 363, after the turnip
-// book's 355-362; keptflags.py and Publisher::KeptIn) so it survives an app or game restart, and it only ever goes
-// from not-seen to seen: nothing here resets it.
+// WHY: kept flag slot 363 (after the turnip book's 355-362; keptflags.py and Publisher::KeptIn) survives an app or game restart
 #pragma once
 
 #include <cstdint>
@@ -29,4 +27,4 @@ struct Seen {
     bool First() const { return loaded && !Ever(); }
 };
 
-} // namespace acnh::seen
+}

@@ -1,20 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Page backgrounds: module:acnh/bg/<theme>/<page>[?w=&h=], pre-tiled at canvas size (the runtime
-// has no tiled-image fill). Theme index = the manifest flag `theme` (persisted):
-//   0       "Original" (owner default): the round-2 mocks' per-page look = LCmnBg (cream, wash,
-//           CmnBgDot) plus the page's full-content panel baked in on map / critters / diy
-//   1..20   the round-3 theme sheet, in its order: catalog #7, #1, #113, #202, #225, #70, #71,
-//           #104..#112, #32, #33, #72, #90. On these the
-//           page is the swatch alone; ui/panel/<page> draws the content panel on top.
-// A swatch is drawn exactly like acnh_mock.theme_bg (BACKGROUNDS.tsv rules from
-// tools/acnh_bgsheet.py): texture tinted out = black + (white - black) * tex, times the mean
-// vertex colour, alpha times the pane alpha (forced opaque where the file state is invisible, as
-// on the catalog sheet), texel scale (integer nearest / box), wrap repeat/mirror/clamp, SRT
-// rotation, over the row's backdrop fill (no backdrop: the material black, opaque; #225: the LIVE
-// sea #7fd8c1 with the wave row repeated every 140 px). Tiled from the page's top-left (the game's
-// projection phase is ignored). The rows below are the catalog's values for those swatches.
+// WHY: the runtime has no tiled-image fill, so backgrounds are pre-tiled at canvas size; swatches follow the BACKGROUNDS.tsv rules of tools/acnh_bgsheet.py, as acnh_mock.theme_bg draws them
 
 #include <algorithm>
 #include <cmath>
@@ -40,11 +27,11 @@ struct Swatch {
     float texel_u, texel_v;
     Wrap wrap_u, wrap_v;
     int rot;
-    bool zero_in_file; ///< "[... alpha 0 in file, shown opaque]"
-    const char* base;  ///< backdrop fill ("" = material black, opaque)
+    bool zero_in_file;
+    const char* base;
 };
 
-// BACKGROUNDS.tsv rows (all vertex colours are #ffffffff for these rows).
+// WHY: BACKGROUNDS.tsv rows (all vertex colours are #ffffffff for these rows)
 constexpr Swatch Swatches[] = {
     {7, "BootBG", "CmnBgDot^s", "00000000", "fff4c2ff", 30, 1, 1, Mirror, Mirror, 0, true,
      "bfa868"},
@@ -87,7 +74,6 @@ constexpr Swatch Swatches[] = {
      false, "c5ff72"},
 };
 
-// float32 RGBA plane
 struct Plane {
     int w = 0, h = 0;
     std::vector<float> v;
@@ -146,16 +132,15 @@ const Swatch* FindSwatch(int num) {
     return nullptr;
 }
 
-constexpr int NightDark = -1, NightAmoled = -2, NightC2 = -3; // C2: not in the catalog, asked for as th=3 (time of day)
+constexpr int NightDark = -1, NightAmoled = -2, NightC2 = -3;
 
-/// Behind the page of the two night themes: what shows around the sheet (the dock) is a step off the page.
 void NightBackground(int num, int w, int h, Image& out) {
     out = Image{w, h};
     const bool dark = num == NightDark;
     const Rgba dock = num == NightC2 ? Rgba{22, 26, 58, 255} : dark ? Rgba{21, 31, 38, 255} : Rgba{13, 13, 13, 255};
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
-            const bool low = w > h * 1.1 && w < h * 1.2 && y * 1080 >= 964 * h; // the whole screen, not a swatch
+            const bool low = w > h * 1.1 && w < h * 1.2 && y * 1080 >= 964 * h;
             const Rgba c = low ? dock : theme::Page(num == NightC2 ? 3 : dark ? 1 : 2, x, y);
             uint8_t* p = out.At(x, y);
             p[0] = c.r, p[1] = c.g, p[2] = c.b, p[3] = 255;
@@ -205,7 +190,7 @@ bool ThemeSwatch(Art& art, int num, int w, int h, Image& out) {
             }
         img = std::move(m);
     }
-    if (num == 225) { // LAYOUT: the clamped sea strip repeats every 140 px, as on the map card
+    if (num == 225) {
         Plane m{img.w, 140, std::vector<float>(size_t(img.w) * 140 * 4, 0.0f)};
         for (int y = 0; y < img.h && 59 + y < 140; ++y)
             std::memcpy(m.At(0, 59 + y), img.At(0, y), size_t(img.w) * 16);
@@ -229,7 +214,7 @@ bool ThemeSwatch(Art& art, int num, int w, int h, Image& out) {
                         size_t(img.w) * 16);
         img = std::move(m);
     }
-    // field = tile(img)[:need, :need] -> 8-bit, rotated (multiples of 90: exact), cropped
+    // WHY: matches the Python mock: tile(img)[:need, :need] -> 8-bit, rotated (multiples of 90: exact), cropped
     const auto px = [&](int x, int y, uint8_t* o) {
         const float* s = img.At(x % img.w, y % img.h);
         for (int c = 0; c < 4; ++c)
@@ -243,16 +228,16 @@ bool ThemeSwatch(Art& art, int num, int w, int h, Image& out) {
             if (rot == 0) {
                 px(x, y, field.At(x, y));
             } else {
-                // Pillow rotate(angle): counter-clockwise; for a square field 90/270 are exact.
-                const int fx = x + q, fy = y + q; // position in the rotated field
+                // WHY: Pillow rotate(angle) is counter-clockwise
+                const int fx = x + q, fy = y + q;
                 int sx, sy;
-                if (rot == 270) { // = rotate(-90): clockwise
+                if (rot == 270) {
                     sx = fy;
                     sy = need - 1 - fx;
                 } else if (rot == 90) {
                     sx = need - 1 - fy;
                     sy = fx;
-                } else { // 180
+                } else {
                     sx = need - 1 - fx;
                     sy = need - 1 - fy;
                 }
@@ -266,13 +251,12 @@ bool ThemeSwatch(Art& art, int num, int w, int h, Image& out) {
     draw::Composite(out, field, 0, 0);
     return true;
 }
-} // namespace
+}
 
 const std::vector<int>& ThemeCatalogNumbers() {
     static const std::vector<int> list{0,   7,   1,   113, 202, 225, 70, 71, 104, 105, 106,
                                        107, 108, 109, 110, 111, 112, 32, 33, 72,  90,
-                                       // ours, not in the game: 21 Dark, 22 AMOLED (saved numbers:
-                                       // append only)
+                                       // WHY: saved theme numbers: append only
                                        NightDark, NightAmoled};
     return list;
 }
@@ -296,7 +280,7 @@ bool BuildBackground(Art& art, const ArtKey& key, Image& out) {
     const auto& themes = ThemeCatalogNumbers();
     if (theme < 0 || theme >= static_cast<int>(themes.size()))
         return false;
-    if (key.Int("th", 0) == 3) { // C2 at night: the Original wallpaper's ground at night, whatever the light wallpaper
+    if (key.Int("th", 0) == 3) {
         NightBackground(NightC2, w, h, out);
         return true;
     }
@@ -306,12 +290,7 @@ bool BuildBackground(Art& art, const ArtKey& key, Image& out) {
     }
     if (theme > 0)
         return ThemeSwatch(art, themes[theme], w, h, out);
-    // Original: LCmnBg + the page's content panel at the round-2 card rect. Every page without a
-    // panel is the same picture: the package names it bg/0/all (one 5 MiB copy in the runtime's
-    // image cache instead of one per page, r9 pop). On Map / Critters / DIY the panel and its
-    // shadow are composited twice: once as baked before, once for the ui/panel/<page> + shadow
-    // card widgets that drew over it until r9 (the package now hides them on this theme), so the
-    // page keeps its exact look from ONE picture instead of three.
+    // WHY: every panel-less page is one bg/0/all picture, so the runtime's image cache holds one 5 MiB copy
     out = ui::LcmnBg(art, w, h);
     const int cw = w - 24, ch = h - ui::Bar - ui::Top - 8;
     const auto panel = [&](const Image& p, Rgba shadow) {
@@ -323,7 +302,6 @@ bool BuildBackground(Art& art, const ArtKey& key, Image& out) {
     else if (page == "critters")
         panel(ui::PanelBook(art, cw, ch), C("4132233c"));
     else if (page == "diy") {
-        // the same tray as ui/panel/diy?w=1202&h=628&below=8 at 19,19 (ends at y 647)
         Image o{1202, 636};
         ui::SoftShadow(art, o, 0, 3, 1202, 628, 34, 2, ui::CardShadowInk());
         draw::Paste(o, ui::PanelPaper(art, 1202, 628), 0, 0);
@@ -332,4 +310,4 @@ bool BuildBackground(Art& art, const ArtKey& key, Image& out) {
     return !out.Empty();
 }
 
-} // namespace acnh
+}

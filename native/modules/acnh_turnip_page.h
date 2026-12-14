@@ -1,11 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The turnips page: what its chart, its four pattern cards and the sell card show, and their motion
-// when a new price is out. No game memory and no drawing in here; the forecast is acnh_turnips.h.
-//
-// Prices after the current half-day go into the turn.t.* facts and turn.later only ("True prices", a
-// switch that starts off). Nothing else in here may depend on them.
 #pragma once
 
 #include <array>
@@ -33,7 +28,7 @@ struct PageInput {
     int now = -1;  ///< the half-day that runs, 0-11 = Mon AM .. Sat PM, -1 on Sunday
     int buy = 0;   ///< Daisy Mae's price, 0 = not known
     int owned = 0; ///< turnips the player carries
-    int stored = -1; ///< turnips in home storage (the save's ItemChest, save11c C6), -1 = storage not read
+    int stored = -1; ///< turnips in home storage (the save's ItemChest), -1 = storage not read
     int Held() const { return owned + (stored > 0 ? stored : 0); } ///< pockets and storage
     std::array<int, 12> price{}; ///< the whole week as the save has it, 0 = not known
     bool de = false;
@@ -80,4 +75,4 @@ private:
     bool moves = false;
 };
 
-} // namespace acnh::turnips
+}

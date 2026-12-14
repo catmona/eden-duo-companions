@@ -21,7 +21,6 @@
 namespace acnh::ribbon {
 namespace {
 
-// Gold is left out: next to the board's own yellow (Default) it reads the same.
 constexpr std::array<Preset, Count> Presets{{
     {"default", "Default", nullptr},
     {"cottage", "Cottage", "LightGreen"},
@@ -40,12 +39,12 @@ constexpr std::array<Preset, Count> Presets{{
     {"spooky", "Spooky", "Black"},
 }};
 
-constexpr Rgba Body{0xff, 0xec, 0x4c, 255}; // the map banner's body (acnh_ui_pages.cpp mapui/banner)
-constexpr Rgba EndDark{0x6d, 0x4e, 0x11, 0}, EndLight{0xff, 0xcf, 0x11, 255}; // mapui/bannerend
+constexpr Rgba Body{0xff, 0xec, 0x4c, 255};
+constexpr Rgba EndDark{0x6d, 0x4e, 0x11, 0}, EndLight{0xff, 0xcf, 0x11, 255};
 constexpr Rgba Ink{0x3a, 0x2b, 0x18, 255}, Cream{0xff, 0xfb, 0xe9, 255};
 constexpr Rgba Gold{0xf2, 0xc2, 0x30, 255};
 
-// Hue, saturation, value on Pillow's 0-255 scale (Image.convert("HSV")).
+// WHY: Pillow's HSV scale (Image.convert("HSV")), 0-255, so the result matches mocks/pilot3/home.py
 struct Hsv {
     double h, s, v;
 };
@@ -90,11 +89,10 @@ double Lum(Rgba c) {
     return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
 }
 
-/// The recolour of one pixel (rgb in place), the ribbon's own pixels only.
 struct Recolour {
-    Hsv to{};      ///< the paper
-    Hsv from{};    ///< the body before
-    double k = 1;  ///< darkening
+    Hsv to{};
+    Hsv from{};
+    double k = 1;
     bool on = false;
     void Apply(uint8_t* p) const {
         if (!on || !p[3])
@@ -149,7 +147,7 @@ Entry Compute(Romfs* romfs, int k) {
     Rgba b = body();
     bool cream = Contrast(Cream, b) > Contrast(Ink, b);
     double cr = Contrast(cream ? Cream : Ink, b);
-    while (e.rc.on && cr < 4.5 && e.rc.k > 0.7 + 1e-9) { // a mid colour (the navy paper): a step darker, hue kept
+    while (e.rc.on && cr < 4.5 && e.rc.k > 0.7 + 1e-9) {
         e.rc.k -= 0.03;
         b = body();
         cream = true;
@@ -163,8 +161,7 @@ Entry Compute(Romfs* romfs, int k) {
     return e;
 }
 
-/// A copy: the art thread and the publisher both ask. A paper that could not be read is tried again a few hundred
-/// times (the romfs may not be open yet), then Default's yellow stays.
+// WHY: the romfs may not be open yet, so a failed paper read is retried a few hundred times
 Entry EntryOf(Romfs* romfs, int k) {
     k = k >= 0 && k < Count ? k : 0;
     static std::array<int, Count> tries{};
@@ -177,14 +174,13 @@ Entry EntryOf(Romfs* romfs, int k) {
     return g_table[k];
 }
 
-/// Coverage of a rounded box of w x h, radius r, at the pixel centre (x, y).
 double BoxCov(double x, double y, double w, double h, double r) {
     const double qx = std::abs(x - w / 2) - (w / 2 - r), qy = std::abs(y - h / 2) - (h / 2 - r);
     const double d = std::hypot(std::max(qx, 0.0), std::max(qy, 0.0)) + std::min(std::max(qx, qy), 0.0) - r;
     return std::clamp(0.5 - d, 0.0, 1.0);
 }
 
-} // namespace
+}
 
 const Preset& At(int k) {
     return Presets[k >= 0 && k < Count ? k : 0];
@@ -210,7 +206,7 @@ Rgba SamplePaper(const Image& icon) {
         }
     if (px.empty())
         return {0, 0, 0, 0};
-    // numpy percentile (linear) of the brightness sums, then the median of what lies strictly between
+    // WHY: numpy percentile (linear) and median, to match mocks/pilot3/home.py paper_hex
     std::vector<double> l;
     l.reserve(px.size());
     for (const auto& c : px)
@@ -237,7 +233,7 @@ Rgba SamplePaper(const Image& icon) {
         std::sort(v.begin(), v.end());
         const size_t n = v.size();
         const double m = n % 2 ? v[n / 2] : (v[n / 2 - 1] + v[n / 2]) / 2.0;
-        out[c] = static_cast<uint8_t>(m); // numpy median then astype(int): truncated
+        out[c] = static_cast<uint8_t>(m); // WHY: numpy median then astype(int) truncates
     }
     return {out[0], out[1], out[2], 255};
 }
@@ -247,7 +243,7 @@ Look LookOf(Romfs* romfs, int k) {
 }
 
 int BandWidth(int64_t name_w) {
-    // the map banner's buckets (manifest ui.wb.island_name_w.44.*): le 114.29, then every 57.14 up to 457.14
+    // WHY: the manifest's map banner buckets (ui.wb.island_name_w.44.*): le 114.29, then every 57.14 up to 457.14
     static constexpr std::array<int, 8> body{230, 260, 300, 340, 380, 410, 450, 450};
     int b = 0;
     while (b < 7 && name_w > 114.29 + 57.142857 * b)
@@ -260,7 +256,6 @@ std::string BandKey(int pick, int64_t name_w) {
 }
 
 namespace {
-/// x1000 value at age along (frame, value) keys of 30 fps frames, linear between them, the last value after.
 int Keys(uint64_t age_ms, std::initializer_list<std::pair<double, int>> keys) {
     const double f = static_cast<double>(age_ms) * 30.0 / 1000.0;
     auto prev = *keys.begin();
@@ -275,7 +270,7 @@ int Keys(uint64_t age_ms, std::initializer_list<std::pair<double, int>> keys) {
     }
     return prev.second;
 }
-} // namespace
+}
 
 int SheetScale(uint64_t age_ms) {
     return Keys(age_ms, {{0, 944}, {5, 1030}, {8, 1000}});
@@ -291,7 +286,7 @@ namespace {
 std::mutex colour_mu;
 Rgba colour = NoColour;
 bool colour_cream = false;
-} // namespace
+}
 
 void SetColour(Rgba body, bool cream) {
     std::lock_guard lk{colour_mu};
@@ -343,8 +338,6 @@ bool Build(Art& art, const ArtKey& key, const std::string& piece, Image& out) {
             return false;
         const Image end = draw::Resize(e, static_cast<int>(std::lround(e.w * 92.0 / e.h)), 92);
         const Image flip = draw::FlipH(end);
-        // the map's banner as Home lays it: shadow ends (the end times #406d4e11) 10 px down, the ends 6 px down,
-        // the body 76 high over them, inset 38 px
         const auto shadow = [](const Image& src) {
             Image s = src;
             for (size_t i = 0; i + 3 < s.rgba.size(); i += 4) {
@@ -367,7 +360,7 @@ bool Build(Art& art, const ArtKey& key, const std::string& piece, Image& out) {
         return true;
     }
     if (piece == "paper") {
-        const char* paper = Presets[k].paper ? Presets[k].paper : "Yellow"; // Default: the yellow paper
+        const char* paper = Presets[k].paper ? Presets[k].paper : "Yellow";
         const Image icon = art.ModelIcon(std::string{"Layout_MenuIcon_WPaper"} + paper);
         if (icon.Empty())
             return false;
@@ -375,7 +368,7 @@ bool Build(Art& art, const ArtKey& key, const std::string& piece, Image& out) {
         out = draw::Fit(draw::CropAlpha(icon), s, s);
         return true;
     }
-    if (piece == "ring") { // r3's menu cursor: 4 px gold, radius 22 outside and 18 inside, 4 px off the tile
+    if (piece == "ring") {
         const double w = std::clamp(key.Num("w", 120), 8.0, 1200.0), h = std::clamp(key.Num("h", 120), 8.0, 1200.0);
         const int W = static_cast<int>(std::lround(w)) + 8, H = static_cast<int>(std::lround(h)) + 8;
         out = Image{W, H};
@@ -392,7 +385,7 @@ bool Build(Art& art, const ArtKey& key, const std::string& piece, Image& out) {
     return false;
 }
 
-} // namespace acnh::ribbon
+}
 
 namespace acnh {
 namespace {
@@ -404,7 +397,7 @@ int FaceWidth(int name_w10) {
 std::string Key(int face, const std::string& hex) {
     return "module:acnh/ui/v5/ribbon?w=" + std::to_string(face) + "&c=" + hex;
 }
-} // namespace
+}
 
 void RibbonRecolour(Image& img, Rgba from, Rgba to) {
     if (from.r == to.r && from.g == to.g && from.b == to.b)
@@ -442,4 +435,4 @@ void PublishRibbon(const std::string& island, int name_w10,
     integer("rib.w", face + 88);
     integer("rib.ink", c.a && cream ? 1 : 0);
 }
-} // namespace acnh
+}

@@ -1,16 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Pockets page: pictures the game has no sharp copy of, drawn with analytic edge coverage (one
-// sample per pixel) at the size the key asks for.
-//   ui/pockets/ring?d&rim&c  the tool ring's disc with a cream rim, 2 px inside its canvas (rim=0:
-//                            one colour, the shadow)
-//   ui/pockets/close?d       the ring's close button: cream disc, dark X, soft shadow (d = canvas,
-//                            the disc is 12 px smaller)
-//   ui/pockets/sel?d&w       the chosen ring tool's dark ring, inside the edge of a game disc of
-//                            the same d (its ink is 3/4 of the canvas)
-//   ui/pockets/savings?s     a piggy bank with a coin: the savings row
-//   ui/pockets/diy?s         a recipe card with a hammer: the pill to the DIY page
 #include "acnh_draw.h"
 #include "acnh_types.h"
 #include "acnh_ui_art.h"
@@ -28,8 +18,6 @@ constexpr Rgba C(int r, int g, int b) {
     return {static_cast<uint8_t>(r), static_cast<uint8_t>(g), static_cast<uint8_t>(b), 255};
 }
 
-/// Source-over of colour c on every pixel, coverage from the signed distance `sd(x, y)` in units
-/// of `k` pixels (straight alpha).
 template <class F>
 void Shape(Image& dst, double k, Rgba c, F sd) {
     for (int y = 0; y < dst.h; ++y)
@@ -59,16 +47,15 @@ double Seg(double x, double y, double ax, double ay, double bx, double by, doubl
     return std::hypot(x - ax - vx * t, y - ay - vy * t) - r;
 }
 
-// Both small pictures are laid out on a 36 x 36 grid.
 void Savings(Image& o, double k) {
     constexpr Rgba Line = C(150, 74, 74), Pink = C(242, 150, 150), Light = C(252, 190, 186),
                    Gold = C(250, 200, 60), GoldLine = C(176, 118, 24);
     auto pig = [](double x, double y) {
-        return std::min({Circle(x, (y - 21.5) * 1.18 + 21.5, 16.5, 21.5, 11.6), // body
-                         Box(x, y, 25, 18, 33, 26, 2.6),                        // snout
+        return std::min({Circle(x, (y - 21.5) * 1.18 + 21.5, 16.5, 21.5, 11.6),
+                         Box(x, y, 25, 18, 33, 26, 2.6),
                          Seg(x, y, 11.5, 29, 11.5, 32.2, 2.2), Seg(x, y, 21, 29, 21, 32.2, 2.2),
-                         Seg(x, y, 22, 13.5, 24.5, 10.5, 2.0), // ear
-                         Seg(x, y, 5.6, 19, 3.6, 16.6, 1.1)}); // tail
+                         Seg(x, y, 22, 13.5, 24.5, 10.5, 2.0),
+                         Seg(x, y, 5.6, 19, 3.6, 16.6, 1.1)});
     };
     Shape(o, k, GoldLine, [](double x, double y) { return Circle(x, y, 14.5, 7.4, 6.2); });
     Shape(o, k, Gold, [](double x, double y) { return Circle(x, y, 14.5, 7.4, 4.6); });
@@ -88,23 +75,19 @@ void Diy(Image& o, double k) {
     Shape(o, k, Card, [](double x, double y) { return Box(x, y, 5.3, 3.3, 30.7, 32.7, 3.9); });
     Shape(o, k, Band, [](double x, double y) { return Box(x, y, 7.5, 5.5, 28.5, 30.5, 2.4); });
     Shape(o, k, Card, [](double x, double y) { return Box(x, y, 9, 7, 27, 29, 1.6); });
-    // the hammer: handle from the bottom left, head across its top end
     Shape(o, k, Line, [](double x, double y) {
         return std::min(Seg(x, y, 12.2, 25.4, 20, 15.8, 2.5), Seg(x, y, 15.8, 10.6, 23.6, 17, 3.9));
     });
     Shape(o, k, Wood, [](double x, double y) { return Seg(x, y, 12.2, 25.4, 20, 15.8, 1.3); });
     Shape(o, k, Steel, [](double x, double y) { return Seg(x, y, 15.8, 10.6, 23.6, 17, 2.7); });
 }
-} // namespace
+}
 
-// The game's pocket bubble with fuller top corners: the half above its widest row is stretched
-// away from the bubble's centre until its edge lies on |x|^n + |y|^n = 1; the underside and the
-// soft edge stay the game's.
 Image FullShoulders(const Image& in, double n) {
     if (in.Empty() || in.w < 8 || in.h < 8)
         return in;
     const double cx = in.w / 2.0;
-    const auto alpha = [&](double x, double y) { // bilinear, pixel centres at .5
+    const auto alpha = [&](double x, double y) {
         x -= 0.5, y -= 0.5;
         const int x0 = static_cast<int>(std::floor(x)), y0 = static_cast<int>(std::floor(y));
         const auto at = [&](int px, int py) {
@@ -120,7 +103,7 @@ Image FullShoulders(const Image& in, double n) {
             ++x;
         return x;
     };
-    int best = in.w, mid = 0, last = 0; // the widest row: the middle of those that reach furthest
+    int best = in.w, mid = 0, last = 0;
     for (int y = 0; y < in.h; ++y) {
         const int l = left(y);
         if (l < best)
@@ -131,7 +114,6 @@ Image FullShoulders(const Image& in, double n) {
     if (best >= cx)
         return in;
     mid = (mid + last) / 2;
-    // how far the game's edge and the fuller edge are from the centre, by the angle above that row
     constexpr int Steps = 1024;
     constexpr double Right = 1.5707963267948966;
     const double a = cx - best;
@@ -185,7 +167,7 @@ bool BuildPocketsArt(const ArtKey& key, const std::string& piece, Image& out) {
         Shape(out, 1, theme::Fill(C(255, 241, 195)), [&](double x, double y) { return Circle(x, y, c, y0, r); });
         Shape(out, 1, theme::Fill(C(255, 251, 232)),
               [&](double x, double y) { return Circle(x, y, c, y0, r - 4); });
-        Shape(out, 1, theme::Ink(C(90, 70, 48)), [&](double x, double y) { // 6 px strokes
+        Shape(out, 1, theme::Ink(C(90, 70, 48)), [&](double x, double y) {
             return std::min(Seg(x, y, c - arm, y0 - arm, c + arm, y0 + arm, 3),
                             Seg(x, y, c - arm, y0 + arm, c + arm, y0 - arm, 3));
         });
@@ -195,7 +177,7 @@ bool BuildPocketsArt(const ArtKey& key, const std::string& piece, Image& out) {
         const int d = std::clamp(key.Int("d", 136), 16, 512);
         const double c = d / 2.0, w = key.Num("w", 4), r = d * 0.375 - w / 2;
         out = Image{d, d};
-        Shape(out, 1, C(75, 67, 53), [&](double x, double y) { // the critters page's chosen cell
+        Shape(out, 1, C(75, 67, 53), [&](double x, double y) {
             return std::abs(std::hypot(x - c, y - c) - r) - w / 2;
         });
         return true;
@@ -209,4 +191,4 @@ bool BuildPocketsArt(const ArtKey& key, const std::string& piece, Image& out) {
     return false;
 }
 
-} // namespace acnh
+}

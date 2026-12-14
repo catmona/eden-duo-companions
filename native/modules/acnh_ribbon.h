@@ -1,23 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The island-name ribbon on Home in the player's colour (owner ask A74).
-//
-// The colours are the game's wrapping papers (Model/Layout_MenuIcon_WPaper<Colour>), each read from the paper roll
-// of its menu icon at runtime, never typed: rows 44-80, cols 30-62 of the 128 px icon, the opaque pixels whose
-// brightness lies between the 30th and 85th percentile, their median (mocks/pilot3/home.py paper_hex). The table
-// below only says which paper each theme name stands for (a design choice, mocks/pilot3/NOTES.md section 5).
-//
-// The ribbon (the map's banner: two MapFullBase ends and the yellow body between them) is recoloured by hue: every
-// ribbon pixel (hue 8-54 and saturation over 60 on the 0-255 scale) takes the paper's hue, its saturation and value
-// scaled by paper / body, so the folds keep their shading. The name goes in cream fffbe9 or INK 3a2b18, whichever
-// contrasts more with the body; when neither reaches 4.5:1 the ribbon is darkened in 3 % steps (at most 30 %) under
-// cream. Default is the board's own yellow, untouched.
-//
-// Pictures (never themed: the player's colour stays the same in the dark and black looks):
-//   ui/ribbon/band?k=<preset>&w=<px>   the whole ribbon, w x 102 (body 76 high at the top, ends and their shadow below)
-//   ui/ribbon/paper?k=<preset>&s=<px>  the preset's paper icon, cropped to its picture, fitted to s (Default = Yellow)
-//   ui/ribbon/ring?w=<px>&h=<px>       the menu cursor: a 4 px gold ring around a w x h tile (outside it by 4 px)
+// WHY: the paper colours are read at runtime from Model/Layout_MenuIcon_WPaper<Colour>: rows 44-80, cols 30-62 of the 128 px icon, the median of the opaque pixels between the 30th and 85th brightness percentile (mocks/pilot3/home.py paper_hex)
 #pragma once
 
 #include <cstdint>
@@ -30,7 +14,7 @@
 namespace acnh {
 class Art;
 struct ArtKey;
-} // namespace acnh
+}
 
 namespace acnh::ribbon {
 
@@ -72,7 +56,6 @@ struct State {
     bool open = false;
     bool loaded = false;
     int seq = 0; ///< goes up with every pick (the press dip and the picture swap)
-    // motion clocks (live::NowMs, set by the publisher when it sees the change; 0 = none yet)
     bool seen_open = false;
     int seen_seq = 0;
     uint64_t open_ms = 0; ///< the sheet came in (CmnDialog_In)
@@ -95,7 +78,7 @@ bool SheetShown(uint64_t age_ms);
 int Dip(uint64_t age_ms);
 
 /// "No picked colour": Default's yellow. Spelled out because acnh::Rgba{} is opaque black (a defaults to 255), which
-/// SetColour would take as a real colour (the black Default ribbon on the Thor, v5-ribbon2).
+/// SetColour would take as a real colour.
 inline constexpr Rgba NoColour{0, 0, 0, 0};
 /// The colour Home's ribbon takes (a = 0: the default yellow) and its name ink; set by the publisher every tick.
 void SetColour(Rgba body, bool cream);
@@ -105,10 +88,9 @@ uint64_t ColourKey();
 /// The key of the band picture for `pick` and the island name width.
 std::string BandKey(int pick, int64_t name_w);
 
-} // namespace acnh::ribbon
+}
 
 namespace acnh {
-// Home's ribbon (v5 Home, acnh_ui_pages.cpp ui/v5/ribbon): the face in the picked colour on a 720 x 118 canvas
 inline constexpr int RibbonH = 118;
 inline constexpr int RibbonCanvasW = 720;
 inline constexpr const char* RibbonYellow = "ffec4c"; ///< the default ribbon colour (the game's map banner)
@@ -121,4 +103,4 @@ void RibbonRecolour(Image& img, Rgba from, Rgba to);
 void PublishRibbon(const std::string& island, int name_w10,
                    const std::function<void(const char*, const std::string&)>& text,
                    const std::function<void(const char*, int64_t)>& integer);
-} // namespace acnh
+}

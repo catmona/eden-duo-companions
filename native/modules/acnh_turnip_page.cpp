@@ -11,10 +11,9 @@ namespace acnh::turnips {
 
 namespace {
 
-// The chart on the page (page_turn.py has the same numbers): its height and the width of a half-day.
 constexpr int Step = 91;
-constexpr int MinBar = 12, MinRange = 20; ///< lower ones would lose their round corners
-constexpr int TallRange = 110;            ///< from here both numbers stand at their own end
+constexpr int MinBar = 12, MinRange = 20;
+constexpr int TallRange = 110;
 constexpr int64_t EaseMs = 520, SpringDelay = 120, SpringMs = 800;
 
 std::string Grouped(int64_t v, bool de) {
@@ -24,8 +23,6 @@ std::string Grouped(int64_t v, bool de) {
     return (v < 0 ? "-" : "") + s;
 }
 
-/// The card-coloured field behind a number, so that no grid line runs through it. Every picture is
-/// 100 px wide, the field in its middle is as wide as the number.
 std::string Back(const std::string& s, int digit, int h) {
     if (s.empty())
         return {};
@@ -36,7 +33,7 @@ std::string Back(const std::string& s, int digit, int h) {
            "&c=fdfbeb";
 }
 
-} // namespace
+}
 
 Page::Values Page::At(int64_t ms) const {
     const double x = std::clamp(static_cast<double>(ms - start) / EaseMs, 0.0, 1.0);
@@ -71,7 +68,7 @@ void Page::Set(const PageInput& next, int64_t ms, bool still) {
     moves = !still;
     fresh = moves && news ? in.now : -1;
 
-    std::array<int, 12> known{}; // all the forecast ever gets
+    std::array<int, 12> known{};
     for (size_t i = 0; static_cast<int>(i) <= in.now; ++i)
         known[i] = in.price[i];
     const Forecast f = Predict(in.buy, known, in.last);
@@ -89,9 +86,6 @@ void Page::Set(const PageInput& next, int64_t ms, bool still) {
     }
     for (size_t i = 0; i < 4; ++i)
         to.percent[i] = f.percent[i];
-    // the scale follows the week (b06 turnips 4: 0-600 left bars under 165 in the bottom quarter): the highest
-    // price or range end with a tenth of air, up to whole 30s so the three grid steps stay round tens (pages13,
-    // r4 turnips: a 141 peak drew under a 300 top, its upper two thirds empty; now 180)
     to.top = std::clamp(static_cast<int>(std::ceil(most * 1.1 / 30.0)) * 30, 120, 750);
     to.sell = static_cast<double>(price_now(in)) * in.Held();
     to.profit = in.buy > 0 ? static_cast<double>(price_now(in) - in.buy) * in.Held() : 0;
@@ -115,8 +109,6 @@ void Page::Facts(int64_t ms) {
     T("turn.buy", in.buy > 0 ? Grouped(in.buy, in.de) : "");
     I("turn.hasbuy", in.buy > 0);
     I("turn.line", -px(in.buy));
-    // a number that would sit on Daisy Mae's dashed line goes just above it (b06 turnips 2: the line struck "79"
-    // and "72"): y is the number's bottom over the chart's floor, tall its height, the line 4 px high at line
     const int line = -px(in.buy);
     const auto lift = [&](int y, int tall) { return in.buy > 0 && y - tall < line + 2 && y > line - 2 ? line - 6 : y; };
     for (int i = 0; i < 4; ++i)
@@ -130,7 +122,6 @@ void Page::Facts(int64_t ms) {
     for (int i = 0; i < 12; ++i) {
         const auto n = static_cast<size_t>(i);
         const int p = in.price[n];
-        // a price that is out; the one of now has its own widgets, in orange and with a bigger number
         const bool now = i == in.now, out = i <= in.now && p > 0, old = out && !now;
         if (now && out) {
             cur_h = std::max(px(p * spring), MinBar);
@@ -144,25 +135,22 @@ void Page::Facts(int64_t ms) {
         T(at("b", i, ".s"), s);
         T(at("b", i, ".k"), Back(s, 19, 36));
 
-        // the price still to come, for "True prices" alone
         const bool later = i > in.now && p > 0;
         coming = coming || later;
         const int th = later ? std::max(px(p), MinBar) : 0;
         const std::string ts = later ? std::to_string(p) : "";
         I(at("t", i, ".h"), th);
         I(at("t", i, ".y"), -th);
-        I(at("t", i, ".ly"), lift(-th, 22)); // owner pick Dec 8: the ghost bar's number clears the dashed line too
+        I(at("t", i, ".ly"), lift(-th, 22));
         T(at("t", i, ".s"), ts);
         T(at("t", i, ".k"), Back(ts, 19, 36));
 
-        // the range the forecast leaves
         const bool range = has_price && v.hi[n] > 0;
         const int top = range ? std::max(px(v.hi[n]), MinRange) : 0;
         const int low = range ? std::clamp(px(v.lo[n]), 0, top - MinRange) : 0;
         const bool tall = top - low > TallRange;
         const std::string lo = std::to_string(std::lround(v.lo[n])), hi = std::to_string(std::lround(v.hi[n]));
         const std::string both = !range || tall ? "" : lo == hi ? lo : lo + "-" + hi;
-        // v5: every forecast bar says its range, so it never reads as a price that is out (PAGESA6 T3)
         T(at("r", i, ".v5"), !range ? "" : lo == hi ? lo : lo + "-" + hi);
         I(at("r", i, ".on"), range);
         I(at("r", i, ".h"), top - low);
@@ -186,7 +174,6 @@ void Page::Facts(int64_t ms) {
     for (int d = 0; d < 6; ++d)
         I(at("day", d, ""), in.now >= 0 && in.now / 2 == d);
 
-    // the four cards: 1 = more likely than the rest together, 2 = cannot come any more
     for (int c = 0; c < 4; ++c) {
         constexpr Pattern Order[] = {LargeSpike, SmallSpike, Fluctuating, Decreasing};
         const double p = v.percent[static_cast<size_t>(Order[c])];
@@ -194,7 +181,6 @@ void Page::Facts(int64_t ms) {
         T(at("p", c, ".s"), std::to_string(std::lround(p)) + (in.de ? " %" : "%"));
     }
 
-    // the sell card: the numbers, or one line that says why there are none
     const bool price = in.now >= 0 && in.price[static_cast<size_t>(in.now)] > 0;
     I("turn.say", in.now < 0 ? 1 : !price ? 2 : in.Held() <= 0 ? 3 : 0);
     T("turn.own", "x " + Grouped(in.Held(), in.de));
@@ -213,12 +199,10 @@ void Page::V5(const Values& v) {
     };
     const bool de = in.de;
     I("turn.wk", has_price ? 1 : 0);
-    // the ribbon's note names the dashed line (the label in the chart sat on the bars; PAGESA6 T1, T2)
     T("turn.v5.note", in.buy > 0 ? (de ? "Gestrichelt: Daisy Maes Preis, " : "Dashed line: Daisy Mae's price, ") + Grouped(in.buy, de)
                       : has_price ? ""
                                   : (de ? "Preise ab Mo. vormittags" : "prices from Mon. AM"));
 
-    // the odds bar: the four patterns, likeliest first, each as wide as its share
     static const char* const En[4] = {"Up and down", "Big spike", "Falling", "Small spike"};
     static const char* const De[4] = {"Auf und ab", "Gro\xc3\x9f" "er Sprung", "Fallend", "Kleiner Sprung"};
     std::array<int, 4> rank{0, 1, 2, 3};
@@ -227,9 +211,6 @@ void Page::V5(const Values& v) {
     double total = 0;
     for (const double p : v.percent)
         total += std::max(p, 0.0);
-    // known odds: last week's pattern was seen (the game's table row), or prices of this week are out. Prices that
-    // fit none of the four patterns leave Predict with the long-run odds alone: those are not "from the prices so
-    // far", so the bar says what happened instead of showing them (b06 turnips 1)
     const bool known = (in.last >= 0 || has_price) && (fits || !has_price);
     int x = 0, last = known ? 0 : -1;
     std::string under;
@@ -244,7 +225,7 @@ void Page::V5(const Values& v) {
         int sum = 0;
         for (size_t k = 0; k < 4; ++k)
             sum += w[k];
-        w[static_cast<size_t>(last)] += OddsW - sum; // rounding: the bar always ends at its right end
+        w[static_cast<size_t>(last)] += OddsW - sum;
     }
     for (size_t k = 0; k < 4; ++k) {
         const auto pat = static_cast<size_t>(rank[k]);
@@ -252,7 +233,6 @@ void Page::V5(const Values& v) {
                               std::to_string(std::lround(to.percent[pat])) + (de ? " %" : "%");
         const bool fits = known && w[k] >= wide(s, 3) + OddsPad;
         const auto at = [&](const char* part) { return "turn.o." + std::to_string(k) + part; };
-        // the ends are round pictures 18 px wide: the flat part leaves them out
         const int a = k == 0 ? 18 : 0, b = static_cast<int>(k) == last ? 18 : 0;
         I(at(".x"), x + a);
         I(at(".w"), std::max(w[k] - a - b, 0));
@@ -263,12 +243,10 @@ void Page::V5(const Values& v) {
         x += w[k];
     }
     I("turn.o.last", last);
-    for (int r = 0; r < 4; ++r) // the round end of the last segment
+    for (int r = 0; r < 4; ++r)
         I("turn.o.e" + std::to_string(r), r == last ? 1 : 0);
     I("turn.o.known", known ? 1 : 0);
     I("turn.o.unk", known ? 0 : 1);
-    // prices that fit no pattern leave no odds: the line under the bar gives the week's best price so far
-    // and what it pays over Daisy Mae's (b06 turnips 3: two lines said the same non-answer over an empty band)
     if (!known && has_price) {
         int best = -1;
         for (int i = 0; i <= in.now && i < 12; ++i)
@@ -280,7 +258,7 @@ void Page::V5(const Values& v) {
             const int bp = in.price[static_cast<size_t>(best)], gain = bp - in.buy;
             under = (de ? "Bester Preis bisher: " : "Best price so far: ") + Grouped(bp, de) + ", " +
                     (de ? DDe[best / 2] : DEn[best / 2]) + " " + (best % 2 == 0 ? (de ? "vorm." : "AM") : (de ? "nachm." : "PM"));
-            if (best == in.now) // pages13 (r4 turnips: 141 said three times): today's price is the best, said once in the fact card
+            if (best == in.now)
                 under = de ? "Der Preis heute ist der beste der Woche" : "Today's price is the week's best so far";
             if (in.buy > 0 && gain != 0)
                 under += std::string{" ("} + (gain > 0 ? "+" : "") + Grouped(gain, de) +
@@ -288,8 +266,6 @@ void Page::V5(const Values& v) {
         }
     }
     T("turn.o.under", under);
-    // no odds made up: before a price is out and without last week's pattern the bar says so
-    // pages14 (r5 turnips: "so no odds" was a label without a fact): with no odds the band says what to do instead
     const std::string tops = in.buy > 0 ? Grouped(in.buy, de) : "";
     T("turn.o.unk.s", known ? "" : has_price ? (tops.empty() ? (de ? "Kein Muster passt zu diesen Preisen: verkauf, wenn er steigt" : "No pattern fits these prices: sell when the price climbs")
                                                              : (de ? "Kein Muster passt: verkauf ü" "ber Daisy Maes " + tops : "No pattern fits: sell above Daisy Mae's " + tops))
@@ -304,7 +280,6 @@ void Page::V5(const Values& v) {
                                       : "This week's pattern, from the prices so far (last week not seen)")
                                 : (de ? "Muster dieser Woche" : "This week's pattern"));
 
-    // the first fact card: Daisy Mae on Sunday, Nook's Cranny's buy price on the other days
     std::string head, value, tail;
     if (in.now < 0) {
         head = de ? "Daisy Mae heute" : "Daisy Mae today";
@@ -324,14 +299,10 @@ void Page::V5(const Values& v) {
     T("turn.f.c", tail);
     I("turn.f.bw", wide(value, 6));
     T("turn.f.spoil", in.spoil);
-    // past weeks: the turnip book's (the save keeps this week only); empty until a week the book saw has ended
+    // WHY: the save keeps this week's turnips only; past weeks are the turnip book's
     static const char* const DayEn[6] = {"Mon.", "Tue.", "Wed.", "Thu.", "Fri.", "Sat."};
     static const char* const DayDe[6] = {"Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa."};
     int64_t made_all = 0;
-    // owner pick (Dec 8, LOST-REPORT ASK row 3): the v4 sell fields come back as this week's row, first in the
-    // card: the turnips in the pockets and in storage at home (save11c C6: the save's ItemChest, read on every
-    // page), what they bring at today's price (the game's price) and the profit over Daisy Mae's price (the
-    // game's, not a price paid elsewhere); the past weeks follow in the two rows under it
     const int held = in.Held();
     const bool here = in.buy > 0 || held > 0;
     const size_t off = here ? 1 : 0;
@@ -345,7 +316,6 @@ void Page::V5(const Values& v) {
             const PastWeek& p = in.past[j - off];
             const std::string at = p.buy > 0 ? (de ? " zu " : " at ") + Grouped(p.buy, de) : "";
             if (p.count <= 0) {
-                // pages14 (r5 M14: "none bought (Daisy Mae: 97)" read stale): a plain sentence of what that week was
                 line = de ? "keine gekauft" : "You bought none";
                 if (p.buy > 0)
                     line += de ? ", Daisy Mae nahm " + Grouped(p.buy, de) : ", Daisy Mae asked " + Grouped(p.buy, de);
@@ -360,12 +330,11 @@ void Page::V5(const Values& v) {
                 }
             }
             const bool sold = p.best > 0;
-            made = !sold ? "" : (p.profit > 0 ? "+" : "") + Grouped(p.profit, de); // pages13: no stray "-" (A85)
+            made = !sold ? "" : (p.profit > 0 ? "+" : "") + Grouped(p.profit, de);
             if (sold)
                 made_all += p.profit;
         }
         if (here && j == 0) {
-            // where they are: the pockets, storage, or both (storage unread: the pockets alone, said as such)
             const std::string own =
                 in.stored > 0 && in.owned > 0
                     ? Grouped(in.owned, de) + (de ? " dabei + " : " with you + ") + Grouped(in.stored, de) + (de ? " gelagert" : " in storage")
@@ -383,8 +352,6 @@ void Page::V5(const Values& v) {
             const int64_t gain = static_cast<int64_t>(now_p - in.buy) * held;
             made = held > 0 && now_p > 0 && in.buy > 0 ? (gain > 0 ? "+" : "") + Grouped(gain, de) : "";
         }
-        // pages13b (r4 turnips: a one-row card under a tall card): with no past week yet the two rows under "Now" say
-        // when Daisy Mae comes and what becomes of this week, so the card holds three rows as it does with history
         std::string wk = past ? in.past[j - off].week : here && j == 0 ? (rows > 0 ? (de ? "Diese Woche" : "This week") : (de ? "Jetzt" : "Now")) : "";
         const bool tip = here && rows == 0 && j > 0;
         if (tip && j == 1) {
@@ -400,7 +367,6 @@ void Page::V5(const Values& v) {
         T("turn.past.p" + n, made);
     }
     I("turn.past.none", rows == 0 && !here ? 1 : 0);
-    // pages13 (r4 turnips: "0 in 1 week" unclear): the Bells the past weeks made, said as Bells, only when a sale was seen
     int sold_weeks = 0;
     for (size_t j = 0; j < rows; ++j)
         sold_weeks += in.past[j].best > 0 ? 1 : 0;
@@ -412,10 +378,6 @@ void Page::V5(const Values& v) {
     T("turn.past.b", rows > 0 ? "" : here ? (de ? "Wenn die Woche endet, bleibt sie hier stehen." : "When the week ends, it stays here.")
                                          : de ? "Ab dieser Woche merkt sich die App, was du kaufst und verkaufst."
                                               : "From this week on, what you buy and sell is kept here.");
-    // pages13 (r4 turnips: a "This week" row under "Past weeks"; the row is the owner's pick, LOST-REPORT ASK row 3)
-    // and its pill fits the words (r4: about 420 px for "Past weeks"): turn.past.nar picks the 264 px pill
-    // pages14 (r5 section 3 item 1: the device has a past week, so it drew "Week by week"): the card is your
-    // turnips first, this week then the weeks before, so its pill says so whether or not a past week is kept
     T("turn.past.h", here ? (de ? "Deine Rü" "ben" : "Your turnips")
                           : (de ? "Vergangene Wochen" : "Past weeks"));
     I("turn.past.nar", !de || (here && rows == 0) ? 1 : 0);
@@ -425,4 +387,4 @@ void Page::V5(const Values& v) {
     T("turn.f.sh", de ? "Sie verderben" : "They spoil");
 }
 
-} // namespace acnh::turnips
+}

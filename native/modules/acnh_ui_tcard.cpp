@@ -1,32 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Talk card (talk / visitor sheet, design D "pinned to an app board", owner's pick of Dec 2): the
-// card's pictures, one route per moving piece, so acnh_publish_scene.cpp (CardPieces) can animate
-// them apart. The texts are labels over them. Every canvas has a fixed size, so a widget's rect and
-// pivot never change; the content sits centred or at the top left as noted.
-//   ui/tboard?k&w&h&aw   1100 x 808, centred: frame, offset, dashed line, patterned art area (aw
-//                        wide), the heading's ring badge and its dashed rule
-//   ui/tposter?k&w&h&who 488 x 616, top left: the paper with NPC `who`'s poster picture; without
-//                        one the npc icon on the kind's pattern colour
-//   ui/tpin?k            36 x 40: a push pin
-//   ui/tribbon?k&w       532 x 106, centred: the name plate, w wide
-//   ui/tfact?k&h&i&t     470 x 220, top left: one fact card, h high, its small pin above it
-//                        (TFactTop). t = 1 one line, 2 two lines, 3 date + capsule (&cw wide, &warm=1
-//                        orange), 4 the two owned capsules (&w0&s0&w1&s1: width, state 0 none,
-//                        1 not owned, 2 owned), 5 the pockets' items (&g0 .. g4: item ids, no disc),
-//                        6 menu picture &m on the disc
-//   ui/tfact?k&h&t=7     470 x 460, top left: the museum's five wings on one paper, per wing &p its
-//                        percentage (bar) and &u its picture (critter uid, from wing 3 on an item id)
-//   ui/tsheet?k&w&h      w x h+8: the v5 talk page's card (shade, rim, paper, stitched seam)
-//   ui/tart?k&w&h        w x h: the patterned art area alone
-//   ui/tglyph?k&i&d      d x d: a disc in the kind's colour with fact icon i
-//   k  kind: 1 resident (teal, dots, leaf), 2 shop and 3 service (amber, yellow banner), 4 visitor
-//      (blue, stripes, flag)
-//   i  fact icon: 1 cake, 2 shop, 3 clock, 4 map pin, 5 house, 6 speech, 9 hanger, 10 picture
-//      frame, 11 + hobby (1 Nature leaf .. 6 Fashion shirt)
-// Big shapes use analytic edge coverage (one sample per pixel); only the small glyphs and the
-// ribbon's corners are supersampled.
 #include "acnh_catalog.h"
 #include "acnh_draw.h"
 #include "acnh_romfs.h"
@@ -65,8 +39,6 @@ const Pal Special = {C(174, 125, 61),  C(246, 232, 196), C(255, 243, 166), C(254
                      C(214, 186, 140), C(254, 234, 75),  C(253, 205, 21),  C(140, 105, 16), 2};
 const Pal Visitor = {C(60, 104, 164),  C(214, 226, 243), C(188, 216, 244), C(160, 199, 238),
                      C(166, 185, 218), C(60, 104, 164),  C(46, 84, 138),   C(34, 62, 106), 7};
-/// A paper colour in the look that is being drawn (a no-op on the light look). The board is mapped as a
-/// whole by the theme, so it does not use this.
 Rgba Th(Rgba c) {
     return theme::Fill(c);
 }
@@ -81,7 +53,6 @@ Rgba Mul(Rgba c, double k) {
     return {static_cast<uint8_t>(c.r * k), static_cast<uint8_t>(c.g * k), static_cast<uint8_t>(c.b * k), c.a};
 }
 
-/// Source-over of colour c at coverage cov (0..1) on one pixel (straight alpha).
 inline void Blend(Image& dst, int x, int y, Rgba c, double cov) {
     if (cov <= 0 || x < 0 || y < 0 || x >= dst.w || y >= dst.h)
         return;
@@ -100,7 +71,6 @@ inline void Blend(Image& dst, int x, int y, Rgba c, double cov) {
     p[3] = static_cast<uint8_t>(oa);
 }
 
-/// Rounded rect on whole pixels, colour from `f(x, y)`; coverage is computed in the corners only.
 template <class F>
 void RoundFill(Image& dst, int x0, int y0, int x1, int y1, double r, F f) {
     for (int y = std::max(0, y0); y < std::min(dst.h, y1); ++y) {
@@ -120,7 +90,6 @@ void RRect(Image& dst, int x0, int y0, int x1, int y1, double r, Rgba c) {
     RoundFill(dst, x0, y0, x1, y1, r, [c](int, int) { return c; });
 }
 
-/// The game's rounded plate, its capsule and its disc in colour c (already the look's own).
 void Shape(Image& dst, const Image& shape, int x0, int y0, int x1, int y1, double r, Rgba c) {
     if (shape.Empty())
         return RRect(dst, x0, y0, x1, y1, r, c);
@@ -140,7 +109,6 @@ void Disc(Art& art, Image& dst, int x0, int y0, int d, Rgba c) {
     Shape(dst, t.Empty() ? t : draw::Resize(draw::CropAlpha(t, 128), d, d), x0, y0, x0 + d, y0 + d, d / 2.0, c);
 }
 
-/// 4x4 supersampled fill of `inside` over a small box.
 template <class F>
 void Paint(Image& dst, double x0, double y0, double x1, double y1, Rgba c, F inside) {
     for (int y = static_cast<int>(std::floor(y0)); y < static_cast<int>(std::ceil(y1)); ++y)
@@ -169,13 +137,12 @@ bool InOval(double px, double py, double x0, double y0, double x1, double y1) {
     const double u = (2 * px - x0 - x1) / (x1 - x0), v = (2 * py - y0 - y1) / (y1 - y0);
     return u * u + v * v <= 1;
 }
-/// Within w / 2 of the segment a-b (round ends).
 bool InLine(double px, double py, double ax, double ay, double bx, double by, double w) {
     const double dx = bx - ax, dy = by - ay;
     const double t = std::clamp(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy), 0.0, 1.0);
     return std::hypot(px - ax - t * dx, py - ay - t * dy) <= w / 2;
 }
-bool InLeaf(double x, double y) { // a lens with a vein and a stem, turned 40 degrees
+bool InLeaf(double x, double y) {
     const double co = std::cos(40 * Pi / 180), si = std::sin(40 * Pi / 180);
     const double u = (x - 128) * co - (y - 128) * si, v = std::abs((x - 128) * si + (y - 128) * co);
     if (u >= 72 && u <= 122 && v <= 8)
@@ -185,60 +152,58 @@ bool InLeaf(double x, double y) { // a lens with a vein and a stem, turned 40 de
     return v <= 66 * std::pow(1 - u * u / (104 * 104), 0.625);
 }
 
-/// Is (x, y) of the 256 px glyph box inked? Ids: the header comment, plus 7 flag, 8 leaf (badges)
-/// and 11 check.
 bool InGlyph(int icon, double x, double y) {
     switch (icon) {
-    case 1: // cake: two tiers with a line of icing, a candle, its flame
+    case 1:
         return ((InRR(x, y, 48, 112, 208, 216, 17)) && !(y >= 145 && y <= 155 && x >= 56 && x <= 200)) ||
                InRR(x, y, 118, 56, 138, 112, 6) || InOval(x, y, 112, 22, 144, 58);
-    case 2: // shop bag with a lock-shaped hole
+    case 2:
         return (InRR(x, y, 40, 96, 216, 228, 22) && !InOval(x, y, 112, 140, 144, 172)) ||
                (y <= 96 && InOval(x, y, 80, 30, 176, 140) && !(InOval(x, y, 100, 50, 156, 120) || (y > 85 && x > 100 && x < 156)));
-    case 3: { // clock
+    case 3: {
         const double r = std::hypot(x - 128, y - 128);
         return (r <= 104 && r >= 78) || InLine(x, y, 128, 128, 128, 74, 18) ||
                InLine(x, y, 128, 128, 170, 150, 18);
     }
-    case 4: // map pin
+    case 4:
         return (InOval(x, y, 60, 20, 196, 156) || InTri(x, y, 70, 116, 186, 116, 128, 236)) &&
                !InOval(x, y, 102, 62, 154, 114);
-    case 5: // house
+    case 5:
         return (InTri(x, y, 128, 24, 240, 120, 16, 120) || (x >= 44 && x <= 212 && y >= 118 && y <= 226)) &&
                !(InRR(x, y, 104, 150, 152, 240, 10));
-    case 6: // speech bubble
+    case 6:
         return InRR(x, y, 24, 36, 232, 180, 56) || InTri(x, y, 64, 160, 128, 160, 52, 236);
-    case 7: // flag
+    case 7:
         return InRR(x, y, 52, 24, 74, 236, 10) || InTri(x, y, 74, 30, 226, 84, 74, 144);
     case 8:
-    case 12: // leaf (resident badge, hobby Nature)
+    case 12:
         return InLeaf(x, y);
-    case 9: { // hanger
+    case 9: {
         const double r = std::hypot(x - 128, y - 44), a = std::atan2(y - 44, x - 128) * 180 / Pi;
         return (r >= 8 && r <= 24 && !(a > 70 && a < 180)) || InLine(x, y, 128, 64, 128, 98, 16) ||
                InLine(x, y, 128, 98, 26, 174, 18) || InLine(x, y, 128, 98, 230, 174, 18) ||
                InRR(x, y, 20, 166, 236, 190, 12);
     }
-    case 10: // picture frame with a head and shoulders
+    case 10:
         return (InRR(x, y, 36, 30, 220, 226, 22) && !InRR(x, y, 62, 56, 194, 200, 12)) ||
                InOval(x, y, 104, 74, 152, 122) || (y <= 176 && InOval(x, y, 80, 128, 176, 224));
-    case 11: // check
+    case 11:
         return InLine(x, y, 52, 132, 104, 184, 34) || InLine(x, y, 104, 184, 204, 76, 34);
-    case 13: // Fitness: dumbbell
+    case 13:
         return InRR(x, y, 60, 116, 196, 140, 8) || InRR(x, y, 36, 72, 80, 184, 14) ||
                InRR(x, y, 176, 72, 220, 184, 14) || InRR(x, y, 16, 100, 38, 156, 8) ||
                InRR(x, y, 218, 100, 240, 156, 8);
-    case 14: // Play: ball with two seams
+    case 14:
         return std::hypot(x - 128, y - 128) <= 100 && std::abs(std::hypot(x - 8, y - 128) - 78) > 8 &&
                std::abs(std::hypot(x - 248, y - 128) - 78) > 8;
-    case 15: // Music: two beamed notes
+    case 15:
         return InOval(x, y, 28, 160, 100, 218) || InOval(x, y, 140, 138, 212, 196) ||
                (x >= 80 && x <= 100 && y >= 70 && y <= 190) || (x >= 192 && x <= 212 && y >= 46 && y <= 168) ||
                (x >= 80 && x <= 212 && std::abs(y - (86 - (x - 80) * 24 / 132)) <= 22);
-    case 16: // Education: closed book with its page edge
+    case 16:
         return InRR(x, y, 48, 26, 208, 230, 18) && !InRR(x, y, 74, 186, 222, 206, 6) &&
                !InRR(x, y, 92, 62, 168, 88, 6);
-    case 17: // Fashion: shirt
+    case 17:
         return ((x >= 74 && x <= 182 && y >= 44 && y <= 220) || InTri(x, y, 84, 44, 20, 92, 50, 136) ||
                 InTri(x, y, 84, 44, 50, 136, 86, 120) || InTri(x, y, 172, 44, 236, 92, 206, 136) ||
                 InTri(x, y, 172, 44, 206, 136, 170, 120)) &&
@@ -246,7 +211,6 @@ bool InGlyph(int icon, double x, double y) {
     default: return false;
     }
 }
-/// Glyph `icon` in a box s px wide centred on (cx, cy); cut-outs stay as they are. The game's own mark first.
 void Glyph(Art& art, Image& dst, int icon, double cx, double cy, double s, Rgba c) {
     if (const Image m = gameicons::Mark(gameicons::From(art), icon, s, c); !m.Empty())
         return draw::PasteC(dst, m, cx, cy);
@@ -256,21 +220,19 @@ void Glyph(Art& art, Image& dst, int icon, double cx, double cy, double s, Rgba 
     });
 }
 
-/// Dashed outline of a rounded rect (stroke sw centred on it, dash / gap along the path, the gap
-/// stretched so that a whole number of dashes goes round).
 void DashedRound(Image& dst, double x0, double y0, double x1, double y1, double r, double sw, double on,
                  double off, Rgba c) {
     const double w = x1 - x0 - 2 * r, h = y1 - y0 - 2 * r, q = Pi * r / 2;
     const double total = 2 * (w + h) + 4 * q;
     const double pitch = total / std::max(1.0, std::round(total / (on + off)));
-    const double in = r + sw; // rows / columns further inside than this hold no stroke
+    const double in = r + sw;
     const auto px = [&](int x, int y) {
         const double X = x + 0.5, Y = y + 0.5;
         const double cx = std::clamp(X, x0 + r, x1 - r), cy = std::clamp(Y, y0 + r, y1 - r);
-        double d, s; // distance to the outline, arc length from the top edge's left end, clockwise
+        double d, s;
         if (X != cx && Y != cy) {
             d = std::hypot(X - cx, Y - cy) - r;
-            const double a = std::atan2(std::abs(Y - cy), std::abs(X - cx)) * r; // from the x axis
+            const double a = std::atan2(std::abs(Y - cy), std::abs(X - cx)) * r;
             s = X > cx ? (Y < cy ? w + q - a : w + q + h + a)
                        : (Y > cy ? 2 * w + h + 3 * q - a : 2 * w + 2 * h + 3 * q + a);
         } else {
@@ -300,7 +262,6 @@ void DashedRound(Image& dst, double x0, double y0, double x1, double y1, double 
     }
 }
 
-/// The art area's pattern colour at (x, y): offset dots, or 45 degree stripes for a visitor.
 Rgba PatternAt(const Pal& p, int kind, int x, int y) {
     double cov;
     if (kind == 4) {
@@ -320,7 +281,6 @@ Rgba PatternAt(const Pal& p, int kind, int x, int y) {
     return cov <= 0 ? p.pat : cov >= 1 ? p.pat2 : draw::Mix(p.pat, p.pat2, static_cast<float>(cov));
 }
 
-/// The art area's pattern from the game: the stripes of its app buttons for a visitor, else the dots of its menus.
 Image Pattern(Art& art, int kind) {
     const Image t = kind == 4 ? art.Tex("LPocketBtn", "DeviceAppPattern04^r") : art.Tex("LCmnBg", "CmnBgDot^s");
     if (t.Empty())
@@ -328,7 +288,7 @@ Image Pattern(Art& art, int kind) {
     const int n = kind == 4 ? 32 : kind == 1 ? 80 : 56;
     Image tile = draw::Resize(t, n, n);
     for (size_t i = 0; kind == 4 && i + 3 < tile.rgba.size(); i += 4)
-        tile.rgba[i + 3] = tile.rgba[i]; // red is the stripe
+        tile.rgba[i + 3] = tile.rgba[i]; // WHY: the texture's red channel is the stripe
     return tile;
 }
 
@@ -347,17 +307,12 @@ void Pin(Art& art, Image& dst, double ox, double oy, double k, Rgba acc, bool sh
     oval(9, 6, 18, 14, draw::Mix(acc, C(255, 255, 255), 0.55f));
 }
 
-// ---- the poster picture
-
 struct PosterSource {
-    Image img;                          ///< decoded texture, empty = none
-    int x0 = 0, y0 = 0, x1 = 0, y1 = 0; ///< the picture's rect inside it
+    Image img;
+    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
 };
 
-/// The poster picture of NPC label `who` ("rbt19", "rco"). The artwork is a 256 x 256 texture whose
-/// centred 4:5 part the real poster shows: Layout_NpcPoster_<npc> for special characters,
-/// Layout_NpcBromide_<npc> for villagers (LIVE Dec 2). Else the poster's own 128 px item icon, whose
-/// picture is the (20, 9)-(108, 119) part. Never the item table's icon: poster items share one leaf.
+// WHY: special characters' poster art is Layout_NpcPoster_<npc>, villagers' Layout_NpcBromide_<npc>: a 256 x 256 texture whose centred 4:5 part the poster shows; else the poster's 128 px item icon, its picture at (20, 9)-(108, 119); the item table's poster icons share one leaf
 PosterSource FindPoster(Art& art, std::string_view who) {
     PosterSource s;
     if (who.empty())
@@ -381,11 +336,8 @@ PosterSource FindPoster(Art& art, std::string_view who) {
     return s;
 }
 
-/// A mild unsharp mask for an enlarged picture: adds the difference to a small blur and keeps every
-/// channel inside the range of its 5 x 5 neighbours, so an edge gets steeper without a halo.
 void Sharpen(Image& img) {
     const int w = img.w, h = img.h;
-    // rows first: the blurred (1 4 6 4 1), smallest and largest value of every channel
     const size_t n = static_cast<size_t>(w) * 4;
     std::vector<uint16_t> sum(n * h);
     std::vector<uint8_t> lo(n * h), hi(n * h);
@@ -412,7 +364,7 @@ void Sharpen(Image& img) {
             if (i % 4 == 3)
                 continue;
             const int blur = sum[r[0] + i] + 4 * sum[r[1] + i] + 6 * sum[r[2] + i] + 4 * sum[r[3] + i] +
-                             sum[r[4] + i]; // x 256
+                             sum[r[4] + i];
             uint8_t mn = 255, mx = 0;
             for (const size_t o : r)
                 mn = std::min(mn, lo[o + i]), mx = std::max(mx, hi[o + i]);
@@ -421,7 +373,6 @@ void Sharpen(Image& img) {
     }
 }
 
-/// The source's picture cover-cropped (centred) to w x h; an enlarged one is sharpened, once, here.
 Image CoverPicture(const PosterSource& s, int w, int h) {
     const Image pic = draw::Crop(s.img, s.x0, s.y0, s.x1, s.y1);
     const double k = std::max(double(w) / pic.w, double(h) / pic.h);
@@ -438,8 +389,6 @@ Image CoverPicture(const PosterSource& s, int w, int h) {
 std::mutex log_mutex;
 std::string art_log;
 #endif
-
-// ---- the routes
 
 bool Board(Art& art, const ArtKey& key, int kind, const Pal& p, Image& out) {
     const int w = std::clamp(key.Int("w", 1088), 600, 1100), h = std::clamp(key.Int("h", 774), 300, 800);
@@ -465,7 +414,7 @@ bool Board(Art& art, const ArtKey& key, int kind, const Pal& p, Image& out) {
     const Image mus = key.Int("m", 0) ? draw::MaskTint(art.Tex("LBookItemName", "IconMuseum^s"), p.acc) : Image{};
     if (mus.Empty()) {
         Glyph(art, out, p.badge, cx + 34, ay + 36, 37, p.acc);
-    } else { // the game's own museum mark
+    } else {
         const Image f = draw::Fit(mus, 40, 40);
         draw::Composite(out, f, cx + 34 - f.w / 2, ay + 36 - f.h / 2);
     }
@@ -488,7 +437,7 @@ bool Poster(Art& art, const ArtKey& key, const Pal& p, Image& out, std::string& 
         draw::Composite(out, CoverPicture(src, w - 2 * B, h - 2 * B), B, B);
         return true;
     }
-    draw::FillRect(out, B, B, w - B, h - B, p.pat); // FillRect themes it itself
+    draw::FillRect(out, B, B, w - B, h - B, p.pat);
     const std::string who = key.Str("who");
     Image face;
     if (!who.empty() && art.Load("icon/npc/" + who, face) && !face.Empty()) {
@@ -498,26 +447,23 @@ bool Poster(Art& art, const ArtKey& key, const Pal& p, Image& out, std::string& 
     return true;
 }
 
-/// The plate the talk window shows the speaker's name on: the game's own rounded end, the middle, the end mirrored. Flat
-/// in one colour as in the game, on a soft shadow.
 bool NamePlate(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     constexpr int W = 532, H = 84;
     const int w = std::clamp(key.Int("w", 300), 160, 508), x0 = (W - w) / 2, x1 = x0 + w;
     out = Image(W, 106);
-    const Rgba rib = Th(p.rib); // deep enough for light text in the night looks
-    const Image mask = ui::NamePlateMask(art, w, H); // the shared plate (acnh_ui_prims.h)
+    const Rgba rib = Th(p.rib);
+    const Image mask = ui::NamePlateMask(art, w, H);
     if (mask.Empty()) {
         RRect(out, x0, 0, x1, H, H / 2, rib);
         return true;
     }
-    const theme::Scope raw{0}; // the colours are the look's already
+    const theme::Scope raw{0};
     for (int d = 2; d <= 10; d += 2)
         draw::Composite(out, draw::MaskTint(mask, {40, 30, 16, 14}), x0, d);
     draw::Composite(out, draw::MaskTint(mask, rib), x0, 0);
     return true;
 }
 
-/// Picture `route` inside a box s px wide centred on (cx, cy).
 void Icon(Art& art, const std::string& route, int cx, int cy, int s, Image& out) {
     Image img;
     if (!art.Load(route, img) || img.Empty())
@@ -526,7 +472,6 @@ void Icon(Art& art, const std::string& route, int cx, int cy, int s, Image& out)
     draw::Composite(out, f, cx - f.w / 2, cy - f.h / 2);
 }
 
-/// A pinned note over the picture's whole width: its shade, rim and paper.
 void Paper(Art& art, Image& out, int top, int h) {
     Plate(art, out, 0, top + 6, out.w, top + h + 6, 20, Th(Shade));
     Plate(art, out, 0, top, out.w, top + h, 20, Th(Edge));
@@ -547,9 +492,9 @@ bool Museum(Art& art, const ArtKey& key, const Pal& p, Image& out) {
                 draw::Paste(out, line, 18, y - 1);
             else for (int x = 18; x < 452; x += 30)
                 RRect(out, x, y - 1, std::min(x + 18, 452), y + 2, 1, Th(p.dash));
-        Disc(art, out, 18, y + 12, 56, theme::IconPlate(p.light)); // a plate under a game icon
-        if (const std::string id{key.Str("u" + n)}; !id.empty()) // "0" is a critter: the bitterling, the seaweed
-            Icon(art, r < 3 ? "icon/crit/" + n + "/" + id : r == 4 ? "ui/coll/tab/art?s=46" : "icon/item/" + id, 46, y + 40, 46, out); // art items share one leaf
+        Disc(art, out, 18, y + 12, 56, theme::IconPlate(p.light));
+        if (const std::string id{key.Str("u" + n)}; !id.empty())
+            Icon(art, r < 3 ? "icon/crit/" + n + "/" + id : r == 4 ? "ui/coll/tab/art?s=46" : "icon/item/" + id, 46, y + 40, 46, out); // WHY: the item table's art items share one leaf icon
         const int pct = std::clamp(key.Int("p" + n, 0), 0, 100);
         Pill(art, out, 92, y + 50, 452, y + 64, Th(p.light));
         if (pct > 0)
@@ -576,7 +521,7 @@ bool Fact(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     if (type == 6)
         Icon(art, "icon/menu/" + std::string{key.Str("m")}, 50, dy + 32, 46, out);
     Glyph(art, out, key.Int("i", 0), 50, dy + 32, 40, Cream);
-    if (type == 3) { // the days capsule, under the date
+    if (type == 3) {
         const int cw = std::clamp(key.Int("cw", 200), 64, W - 96 - 16);
         const int y = Top + 75 + (h - 164) / 2;
         Pill(art, out, 96, y, 96 + cw, y + 64, key.Flag("warm") ? Th(NearLight) : Th(p.light));
@@ -603,22 +548,18 @@ bool Fact(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     return true;
 }
 
-// ---- the v5 talk page's pieces (context/mocks/pilot3/talk.png): the card laid out over the page's width
-
-/// The card's paper w x h (8 px of shade below it): rim, paper and the seam stitched 14 px inside.
 bool Sheet(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     const int w = std::clamp(key.Int("w", 1192), 200, 1240), h = std::clamp(key.Int("h", 727), 100, 1000);
     out = Image(w, h + 8);
     Plate(art, out, 0, 8, w, h + 8, 30, Th(Shade));
     Plate(art, out, 0, 0, w, h, 30, Th(Edge));
     Plate(art, out, 3, 3, w - 3, h - 3, 27, Th(Cream));
-    const Rgba seam = theme::Look() == 3 ? C(168, 232, 196) : Th(draw::Mix(p.acc, Cream, 0.5f)); // nightc5: mint at C2
+    const Rgba seam = theme::Look() == 3 ? C(168, 232, 196) : Th(draw::Mix(p.acc, Cream, 0.5f));
     if (!gameicons::Stitch(gameicons::From(art), out, 14, 14, w - 14, h - 14, 20, 4, 18, 12, seam))
         DashedRound(out, 14, 14, w - 14, h - 14, 20, 4, 18, 12, seam);
     return true;
 }
 
-/// The board's patterned art area alone, w x h, corners of 20.
 bool ArtArea(Art& art, const ArtKey& key, int kind, const Pal& p, Image& out) {
     const int w = std::clamp(key.Int("w", 530), 60, 1200), h = std::clamp(key.Int("h", 667), 60, 1000);
     out = Image(w, h);
@@ -630,7 +571,6 @@ bool ArtArea(Art& art, const ArtKey& key, int kind, const Pal& p, Image& out) {
     return true;
 }
 
-/// A disc d wide in the kind's colour with fact glyph i in cream (i 0: the disc alone).
 bool GlyphDisc(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     const int d = std::clamp(key.Int("d", 68), 24, 200);
     out = Image(d, d);
@@ -639,7 +579,7 @@ bool GlyphDisc(Art& art, const ArtKey& key, const Pal& p, Image& out) {
         Glyph(art, out, i, d / 2.0, d / 2.0, d * 40 / 64.0, Cream);
     return true;
 }
-} // namespace
+}
 
 bool BuildTalkCard(Art& art, const ArtKey& key, const std::string& piece, Image& out) {
     const int kind = key.Int("k", 0);
@@ -660,7 +600,7 @@ bool BuildTalkCard(Art& art, const ArtKey& key, const std::string& piece, Image&
     else if (piece == "tfact")
         ok = key.Int("t", 1) == 7 ? Museum(art, key, p, out) : Fact(art, key, p, out);
     else if (piece == "tpin")
-        out = Image(36, 40), Pin(art, out, 0, 0, 1, theme::Look() == 3 ? C(31, 38, 94) : p.acc, true); // nightc5: C2's pins are dark navy
+        out = Image(36, 40), Pin(art, out, 0, 0, 1, theme::Look() == 3 ? C(31, 38, 94) : p.acc, true);
     else if (piece == "tsheet")
         ok = Sheet(art, key, p, out);
     else if (piece == "tart")
@@ -688,4 +628,4 @@ std::string TakeTalkCardLog() {
 }
 #endif
 
-} // namespace acnh
+}

@@ -24,16 +24,14 @@ int PickTalkPartner(const TalkCand* c, size_t n, std::string_view keep, float re
 }
 
 bool TalkSession::IsHost(std::string_view l) {
-    // Blathers, Orville, Wilbur, Tom Nook, Isabelle, Brewster, Sable, Luna, Kapp'n, Harvey, Cyrus and
-    // Reese, Celeste, K.K. on his stool. Not the shopkeepers: Timmy, Tommy and Mabel go to cReaction
-    // for the whole talk (LIVE Dec 1 and 2), and so does every villager seen.
+    // WHY: Timmy, Tommy, Mabel and every villager go to cReaction for the whole talk; these hosts may not
     static constexpr std::string_view hosts[] = {"owl", "dod", "doc", "rco", "sza", "pge", "hgs",
                                                  "tap", "kpp", "spn", "alp", "alw", "ows"};
     return l.starts_with("tkk") || std::find(std::begin(hosts), std::end(hosts), l) != std::end(hosts);
 }
 
 void TalkSession::Begin(std::string_view label, Phase p, uint64_t now) {
-    if (phase == Phase::None || label != who) { // a tapped card whose NPC is now talked to stays up
+    if (phase == Phase::None || label != who) {
         who = label;
         ++rises;
         dismissed = false;
@@ -45,7 +43,7 @@ void TalkSession::Begin(std::string_view label, Phase p, uint64_t now) {
 
 void TalkSession::Tap(std::string_view label, uint64_t now) {
     if (phase == Phase::Talk && label != who)
-        return; // a talk is about its speaker
+        return;
     by_host = false;
     if (phase != Phase::Talk)
         phase = Phase::None, Begin(label, Phase::Tap, now);
@@ -97,8 +95,6 @@ void TalkSession::Step(const TalkSample& s) {
         }
         return;
     }
-    // the talk goes on with someone else (Isabelle hands over to Tom Nook): its first partner has left
-    // its talk state and another NPC has been in one for a while. A host's session keeps its host.
     if (by_host || s.talker.empty() || s.talker == who) {
         other_ms = 0;
     } else if (!other_ms || other != s.talker) {
@@ -109,4 +105,4 @@ void TalkSession::Step(const TalkSample& s) {
     }
 }
 
-} // namespace acnh
+}

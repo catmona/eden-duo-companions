@@ -1,14 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// ui/cal/<piece>: the calendar page's own pieces.
-//   cell?k&w&h   a day cell, 102 x 148, no edge of its own (k 0 weekday, 1 Sunday, 2 Saturday)
-//   box?w&h&r&c&e&t   a flat rounded box, edge colour e, t px thick
-//   plate?k&w&h  the side panel's picture field (k 1 = birthday, pink)
-//   dash?w       the game's dashed line (KitchenInfo WorkBenchDotLineBold^s), 3 px high
-//   x?s          remove button: the striped cream disc with a cross of ui/pockets/close
-//   party, bells, fossil, calm ?s   small pictures
-
 #include "acnh_game_icons.h"
 #include "acnh_shape.h"
 #include "acnh_ui_art.h"
@@ -31,7 +23,7 @@ void Frame(Image& out, double w, double h, double r, double t, Rgba edge, Rgba f
     Shape(out, 1, fill, [&](double x, double y) { return Box(x, y, t, t, w - t, h - t, std::max(r - t, 0.0)); });
 }
 
-void Party(Image& out, double k) { // a popper with confetti
+void Party(Image& out, double k) {
     Shape(out, k, Ink, [](double x, double y) { return Tri(x, y, 34, 40, 62, 68, 8, 94) - 3; });
     Shape(out, k, C(247, 180, 44), [](double x, double y) { return Tri(x, y, 34, 40, 62, 68, 8, 94); });
     Shape(out, k, C(230, 91, 75), [](double x, double y) {
@@ -48,7 +40,7 @@ void Party(Image& out, double k) { // a popper with confetti
         Shape(out, k, d.c, [&](double x, double y) { return Circle(x, y, d.x, d.y, d.r); });
 }
 
-void Bells(Image& out, double k) { // a full money bag
+void Bells(Image& out, double k) {
     const auto bag = [](double x, double y) {
         return std::min(Ellipse(x, y, 50, 64, 33, 28), Tri(x, y, 50, 22, 74, 58, 26, 58) - 3);
     };
@@ -60,7 +52,7 @@ void Bells(Image& out, double k) { // a full money bag
     Shape(out, k, C(255, 226, 120), [](double x, double y) { return Circle(x, y, 50, 65, 10); });
 }
 
-void Fossil(Image& out, double k) { // an ammonite
+void Fossil(Image& out, double k) {
     Shape(out, k, C(96, 72, 48), [](double x, double y) { return Circle(x, y, 50, 50, 43); });
     Shape(out, k, C(206, 178, 134), [](double x, double y) { return Circle(x, y, 50, 50, 39); });
     Shape(out, k, C(132, 100, 66), [](double x, double y) {
@@ -68,7 +60,7 @@ void Fossil(Image& out, double k) { // an ammonite
         const double turn = r / 13 - t;
         return std::max(std::abs(turn - std::round(turn)) * 13 - 2.4, r - 39);
     });
-    for (int i = 0; i < 14; ++i) { // ribs on the outer turn
+    for (int i = 0; i < 14; ++i) {
         const double a = i * 6.2831853 / 14;
         Shape(out, k, C(166, 134, 92), [&](double x, double y) {
             return Seg(x, y, 50 + 31 * std::cos(a), 50 + 31 * std::sin(a), 50 + 36 * std::cos(a),
@@ -77,7 +69,7 @@ void Fossil(Image& out, double k) { // an ammonite
     }
 }
 
-void Calm(Image& out, double k) { // a warm cup
+void Calm(Image& out, double k) {
     const Rgba rim = C(122, 92, 60), cup = C(255, 250, 236);
     Shape(out, k, C(214, 190, 142), [](double x, double y) { return Ellipse(x, y, 47, 84, 36, 7); });
     const auto body = [](double x, double y) { return std::max(Box(x, y, 20, 20, 74, 82, 22), 42 - y); };
@@ -85,7 +77,7 @@ void Calm(Image& out, double k) { // a warm cup
     Shape(out, k, rim, [&](double x, double y) { return std::min(body(x, y), ear(x, y)) - 3; });
     Shape(out, k, cup, [&](double x, double y) { return std::min(body(x, y), ear(x, y)); });
     Shape(out, k, C(150, 96, 52), [](double x, double y) { return Ellipse(x, y, 47, 44, 24, 4.5); });
-    Shape(out, k, C(230, 91, 75), [](double x, double y) { // a heart
+    Shape(out, k, C(230, 91, 75), [](double x, double y) {
         return std::min({Circle(x, y, 42, 61, 5.5), Circle(x, y, 52, 61, 5.5), Tri(x, y, 37.2, 63.6, 56.8, 63.6, 47, 74)});
     });
     for (const double cx : {38.0, 56.0})
@@ -94,7 +86,7 @@ void Calm(Image& out, double k) { // a warm cup
         });
 }
 
-} // namespace
+}
 
 bool BuildCalendarArt(Art& art, const ArtKey& key, const std::string& piece, Image& out) {
     const double w = key.Num("w", 102), h = key.Num("h", 148);
@@ -119,7 +111,7 @@ bool BuildCalendarArt(Art& art, const ArtKey& key, const std::string& piece, Ima
         Frame(out, w, h, 26, 0, Ink, fill[std::clamp(kind, 0, 4)]);
         return true;
     }
-    if (piece == "dash") { // the game's dashes; drawn when the picture is missing
+    if (piece == "dash") {
         out = gameicons::Dashes(gameicons::From(art), static_cast<int>(w), 3, 25, theme::Draw(C(184, 165, 108)));
         if (out.Empty()) {
             out = Image(static_cast<int>(w), 3);
@@ -153,4 +145,4 @@ bool BuildCalendarArt(Art& art, const ArtKey& key, const std::string& piece, Ima
     return false;
 }
 
-} // namespace acnh
+}

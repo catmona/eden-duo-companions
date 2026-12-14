@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Small pictures drawn from signed distances: one coverage sample per pixel, so an edge is equally
-// sharp at every size. A distance is negative inside; std::min joins shapes, std::max cuts them.
 #pragma once
 
 #include <algorithm>
@@ -61,4 +59,4 @@ inline double Tri(double x, double y, double ax, double ay, double bx, double by
     return std::max({side(ax, ay, bx, by), side(bx, by, cx, cy), side(cx, cy, ax, ay)});
 }
 
-} // namespace acnh::shape
+}

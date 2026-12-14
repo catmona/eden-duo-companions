@@ -1,12 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// ui/sec/<piece>: the checklist's panels, each with the colour and the faint pattern of what it holds.
-//   box?k&w&h       the panel of section k (drop, talk, rocks, trees, dig, extra, turn, todo)
-//   plate?k&w&cw&h  its title plate: the game's name plate (MsgWinNameBase^s), no shadow, w x h (36), left
-//                   in a canvas cw wide
-//   ring?d          the round plate behind a picture, exactly d wide
-
 #include "acnh_draw.h"
 #include "acnh_game_icons.h"
 #include "acnh_shape.h"
@@ -30,7 +24,6 @@ constexpr Rgba Hex(uint32_t v) {
 }
 constexpr Rgba Cream = Hex(0xfdfbeb), Pill = Hex(0xe5edd4), Rim = Hex(0xe2cca0);
 
-/// tint, pattern and plate of the light look; `hue` colours the two night looks.
 struct Section {
     const char* name;
     uint32_t tint, pattern, plate, hue;
@@ -47,7 +40,6 @@ Rgba Mix(Rgba a, Rgba b, double t) {
     return {f(a.r, b.r), f(a.g, b.g), f(a.b, b.b), 255};
 }
 
-/// Like Shape, for a colour that already is the theme's own.
 template <class F>
 void Put(Image& o, Rgba c, F cover) {
     for (int y = 0; y < o.h; ++y)
@@ -63,7 +55,6 @@ void Put(Image& o, Rgba c, F cover) {
             p[3] = static_cast<uint8_t>(std::lround(a * 255));
         }
 }
-/// Coverage of a round-cornered box `in` px inside w x h, made of the game's round button.
 std::function<double(int, int)> Rounded(Art& art, double in, double w, double h, double r) {
     const Image t = art.Tex("LPocketBtn", "Maru128_00^s");
     if (t.Empty())
@@ -76,8 +67,7 @@ std::function<double(int, int)> Rounded(Art& art, double in, double w, double h,
     };
 }
 
-// ---- the patterns: one small shape, stamped in staggered rows ------------------------------------
-using Shade = std::function<double(double, double)>; ///< coverage at (x, y) from the shape's middle
+using Shade = std::function<double(double, double)>;
 struct Stamp {
     int half = 0;
     std::vector<float> a;
@@ -138,7 +128,7 @@ double Turnip(double x, double y) {
 
 std::vector<float> Pattern(Art& art, const std::string& k, int w, int h) {
     std::vector<float> m(static_cast<size_t>(w * h));
-    if (k == "extra") { // small waves
+    if (k == "extra") {
         for (int y = 0; y < h; ++y)
             for (int x = 0; x < w; ++x) {
                 double best = 9;
@@ -155,7 +145,7 @@ std::vector<float> Pattern(Art& art, const std::string& k, int w, int h) {
     }
     std::vector<Stamp> s;
     int dx = 92, dy = 58;
-    const auto icon = [&](const char* name, double size) { // a game icon's outline
+    const auto icon = [&](const char* name, double size) {
         Image i;
         if (!art.Load(std::string{"icon/menu/"} + name + "?s=128", i) || i.Empty())
             return;
@@ -208,7 +198,7 @@ std::vector<float> Pattern(Art& art, const std::string& k, int w, int h) {
     return m;
 }
 
-} // namespace
+}
 
 bool BuildSectionArt(Art& art, const ArtKey& key, const std::string& piece, Image& out) {
     const bool night = theme::Mode() != 0;
@@ -254,10 +244,6 @@ bool BuildSectionArt(Art& art, const ArtKey& key, const std::string& piece, Imag
             return 0.0;
         return m[static_cast<size_t>((y - 2) * iw + x - 2)] * inside(x, y);
     });
-    // the stitched line under the plate (pg-check): whole dashes from x 21, one per 25.15 px while they
-    // fit in w-42; each column keeps only the game dash's cover (its own colour greys the edge rows),
-    // laid across 3 rows at .26/.85/.31 of the seam colour b8a56c
-    // night: a light tan ink (the flowers night ink d6ceb4, a quarter of the hue) so the stitch reads 3:1 or better on the night paper (was 1.1:1)
     const Rgba seam = night ? Mix(Hex(0xd6ceb4), Hex(s->hue), 0.25) : Hex(0xb8a56c);
     const Image one = gameicons::Dashes(gameicons::From(art), 25, 3, 25, seam);
     const int span = w - 42;
@@ -286,4 +272,4 @@ bool BuildSectionArt(Art& art, const ArtKey& key, const std::string& piece, Imag
     return true;
 }
 
-} // namespace acnh
+}

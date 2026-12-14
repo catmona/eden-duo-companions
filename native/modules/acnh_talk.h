@@ -1,20 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The talk session: who the companion's one card is about, from the first moment a partner is
-// certain until the player has control again. Pure (no game reads, no clock of its own), so the PC
-// replays recorded talks through it (build-v3/talktest).
-//
-//   NONE --player in a talk state and a partner is certain--> TALK   (one rise)
-//   NONE --Tap() (a Today chip)------------------------------> TAP    (one rise, TapMs)
-//   TAP  --the player talks to the same one------------------> TALK   (no new rise)
-//   TAP  --anyone else is certain----------------------------> TALK   (one rise)
-//   TALK --the player is free, or the scene / phone is up, for OverMs--> NONE
-//
-// Between the first and the last state of one dialogue the player also gives things, opens the
-// pockets or a shop, plays an emotion (cEmotionEffectAction for 3 s in the middle of a talk, LIVE
-// Dec 2) and the NPC may leave its own talk state: none of that ends a session. Dismiss() hides the
-// card for the rest of its session.
+// WHY: within one dialogue the player may give things, open the pockets or a shop, play an emotion (cEmotionEffectAction for 3 s) and the NPC may leave its talk state
 #pragma once
 
 #include <cstddef>
@@ -84,4 +71,4 @@ struct TalkCand {
 /// (the card does not jump on a pause between lines); else the nearest talky one. -1 = nobody.
 int PickTalkPartner(const TalkCand* c, size_t n, std::string_view keep, float reach = 60.f);
 
-} // namespace acnh
+}

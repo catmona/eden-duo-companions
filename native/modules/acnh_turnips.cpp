@@ -9,10 +9,10 @@
 namespace acnh::turnips {
 namespace {
 
-// the game computes with 32-bit floats and rounds up with + 0.99999
+// WHY: the game computes with 32-bit floats and rounds up with + 0.99999
 constexpr double Slack = 2e-5;
-constexpr int PerOne = 1000; // steps of the rate grid per 1.0
-constexpr int Grid = 1000;   // a falling rate never passes 0.95
+constexpr int PerOne = 1000;
+constexpr int Grid = 1000;   // WHY: a falling rate never passes 0.95
 
 struct Span {
     double a = 0, b = 0;
@@ -25,13 +25,11 @@ int CeilUp(double v) {
     return static_cast<int>(std::ceil(v + Slack * 100));
 }
 
-/// share of a uniform draw from `of` that falls into `in`
 double Share(Span in, Span of) {
     const double w = std::min(in.b, of.b) - std::max(in.a, of.a);
     return w <= 0 ? 0 : std::min(1.0, w / (of.b - of.a));
 }
 
-/// A rate that falls from half-day to half-day: its density on the grid, and its exact bounds.
 struct Falling {
     std::array<double, Grid> p{};
     Span s;
@@ -40,7 +38,7 @@ struct Falling {
         for (int i = 0; i < Grid; ++i)
             p[i] = Share({double(i) / PerOne, double(i + 1) / PerOne}, of);
     }
-    void Step(Span by, bool density) { // by: how much it falls
+    void Step(Span by, bool density) {
         s = {s.a - by.b, s.b - by.a};
         if (!density)
             return;
@@ -52,7 +50,7 @@ struct Falling {
         for (int i = 0; i < Grid; ++i)
             p[i] = (sum[std::min(i + hi + 1, Grid)] - sum[std::min(i + lo, Grid)]) / (hi - lo + 1);
     }
-    double See(Span r) { // keeps what fits the price, returns how likely that was
+    double See(Span r) {
         s = {std::max(s.a, r.a), std::min(s.b, r.b)};
         if (s.a > s.b)
             return 0;
@@ -63,7 +61,6 @@ struct Falling {
                         : 0;
             all += p[i];
         }
-        // the grid is coarser than the bounds: a fit at the very edge keeps a small weight
         if (all < 1e-9) {
             p.fill(0);
             p[std::clamp(static_cast<int>(s.a * PerOne), 0, Grid - 1)] = 1;
@@ -78,7 +75,7 @@ struct Falling {
 struct Week {
     double buy;
     const std::array<int, 12>& price;
-    int last = -1; ///< last known half-day
+    int last = -1;
     double weight = 1;
     std::array<int, 12> lo{}, hi{};
 
@@ -87,10 +84,10 @@ struct Week {
             if (p[i] > 0)
                 last = i;
     }
-    Span Rate(int v) const { // the rates that give this price
+    Span Rate(int v) const {
         return {(v - 1) / buy - Slack, v / buy + Slack};
     }
-    void Free(int i, Span of) { // a rate drawn on its own
+    void Free(int i, Span of) {
         if (price[i] > 0) {
             const Span r = Rate(price[i]);
             weight *= r.b < of.a || r.a > of.b ? 0 : std::max(Share(r, of), 1e-9);
@@ -112,8 +109,7 @@ struct Week {
                 weight *= f.See(Rate(price[i]));
         }
     }
-    /// small spike: a top rate t, and one half-day before and after it drawn from 1.4 .. t, each
-    /// one Bell lower than rounded
+    // WHY: small spike: a top rate t, and one half-day before and after it drawn from 1.4 .. t, each one Bell lower than rounded
     void Top(int i) {
         constexpr int N = 600;
         Span t{1.4, 2.0};
@@ -149,7 +145,7 @@ struct Week {
     }
 };
 
-// the odds of a pattern over many weeks (the fixed point of the game's week-to-week table)
+// WHY: the long-run odds are the fixed point of the game's week-to-week table
 constexpr double Odds[4] = {0.3463, 0.2474, 0.1476, 0.2587};
 
 void Percents(const std::array<double, 4>& w, std::array<int, 4>& out) {
@@ -175,10 +171,10 @@ void Percents(const std::array<double, 4>& w, std::array<int, 4>& out) {
         --*std::max_element(out.begin(), out.end());
 }
 
-} // namespace
+}
 
 const std::array<int, 4>& Transition(int last) {
-    // rows: last week Fluctuating, LargeSpike, Decreasing, SmallSpike; columns by Pattern
+    // WHY: the game's table: rows by last week Fluctuating, LargeSpike, Decreasing, SmallSpike; columns by Pattern
     static const std::array<int, 4> Table[4] = {{20, 30, 15, 35}, {50, 5, 20, 25}, {25, 45, 5, 25}, {45, 25, 15, 15}};
     return Table[std::clamp(last, 0, 3)];
 }
@@ -223,7 +219,7 @@ Forecast Predict(int buy, const std::array<int, 12>& price, int last) {
                     high(h3);
                     add(Fluctuating, 1.0 / 14 / (7 - h1), k);
                 }
-        for (int top = 1; top <= 7; ++top) { // half-days before the prices rise
+        for (int top = 1; top <= 7; ++top) {
             Week k(buy, price);
             k.Fall(0, top, Start, Drop);
             int i = top;
@@ -258,4 +254,4 @@ Forecast Predict(int buy, const std::array<int, 12>& price, int last) {
     return f;
 }
 
-} // namespace acnh::turnips
+}

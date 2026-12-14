@@ -1,9 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// ui/board/<piece>: the Map page's board (acnh_board.h)
-//   a?k=<0..20>&c=<content>   the whole board at an angle, Width(k) x CanvasH
-//   ring?w=&h=                the mark around the chosen resident
 #include <algorithm>
 #include <cmath>
 #include <deque>
@@ -27,12 +24,11 @@
 namespace acnh::board {
 namespace {
 constexpr double Deg = std::numbers::pi / 180;
-constexpr double Cam = 2800;  ///< eye to board, px
-constexpr double Thick = 30;  ///< the board's thickness
-constexpr double Corner = 26; ///< its round corners
+constexpr double Cam = 2800;
+constexpr double Thick = 30;
+constexpr double Corner = 26;
 constexpr int KnobW = 112, KnobH = 48, KnobY = BoardY + BoardH + 13;
 
-// plain colours: the theme's colour map (draw::Fill...) must not touch the wood
 constexpr Rgba C(int r, int g, int b, int a = 255) {
     return {static_cast<uint8_t>(r), static_cast<uint8_t>(g), static_cast<uint8_t>(b), static_cast<uint8_t>(a)};
 }
@@ -55,7 +51,6 @@ void Over(uint8_t* p, Rgba c, double cov) {
     p[2] = static_cast<uint8_t>((c.b * a + p[2] * b) / o + 0.5);
     p[3] = static_cast<uint8_t>(o * 255 + 0.5);
 }
-/// cov(x, y) at pixel centres, inside a box only
 template <class F>
 void Paint(Image& dst, double x0, double y0, double x1, double y1, Rgba c, F cov) {
     const int ax = std::max(0, static_cast<int>(std::floor(x0)));
@@ -79,7 +74,6 @@ double Seg(double x, double y, double ax, double ay, double bx, double by, doubl
     return std::hypot(x - ax - vx * t, y - ay - vy * t) - r;
 }
 
-// ---- wood ------------------------------------------------------------------------------------------
 double Hash(int x, int y) {
     uint32_t h = static_cast<uint32_t>(x) * 374761393u + static_cast<uint32_t>(y) * 668265263u;
     h = (h ^ (h >> 13)) * 1274126177u;
@@ -96,10 +90,10 @@ double Noise(double x, double y) {
 struct Wood {
     std::array<Rgba, 3> plank;
     Rgba grain, seam, shine, rim, side, peg;
-    Rgba text, soft, open, soon;               ///< writing
-    Rgba bar, bar_on, bar_soon, bar_off, now;  ///< hours
-    Rgba lip, hollow, wall, far; ///< cuts: the lit lip below, the dark inside, a letter's near and far walls
-    double wall_k, far_k, floor; ///< floor: how dark a sunken field is
+    Rgba text, soft, open, soon;
+    Rgba bar, bar_on, bar_soon, bar_off, now;
+    Rgba lip, hollow, wall, far;
+    double wall_k, far_k, floor;
 };
 const Wood& WoodOf(int mode) {
     static const Wood light{{C(234, 213, 174), C(229, 206, 165), C(240, 221, 185)},
@@ -123,8 +117,6 @@ const Wood& WoodOf(int mode) {
     return mode == 0 ? light : mode == 1 ? dark : black;
 }
 
-/// The workbench's three planks; their two seams go to the nearest gap between entries. The dark themes keep
-/// the grain and take their own brown.
 void Bench(Image& o, const Image& t, int from, const std::vector<int>& gaps, int mode, const Wood& w) {
     const std::array<double, 4> is{0, t.h / 3.0, t.h * 2 / 3.0, static_cast<double>(t.h)};
     std::array<double, 4> at{0, o.h / 3.0, o.h * 2 / 3.0, static_cast<double>(o.h)};
@@ -156,7 +148,6 @@ void Bench(Image& o, const Image& t, int from, const std::vector<int>& gaps, int
     }
 }
 
-/// One plank's rows y0..y1: soft long grain, a knot on some.
 void Plank(Image& o, int y0, int y1, int no, const Wood& w) {
     const Rgba base = w.plank[static_cast<size_t>(no * 7 % 3)];
     const bool knot = no % 3 == 1;
@@ -165,7 +156,7 @@ void Plank(Image& o, int y0, int y1, int no, const Wood& w) {
         for (int x = 0; x < o.w; ++x) {
             const double ux = x + no * 431.0;
             double v = y + 5 * Noise(ux / 70, y / 46.0 + no * 9);
-            if (knot) { // the grain runs round it
+            if (knot) {
                 const double dx = (x - kx) / 46, dy = (y - ky) / 13;
                 v += 11 * (dy > 0 ? 1 : -1) * std::exp(-(dx * dx + dy * dy));
             }
@@ -182,7 +173,7 @@ void Plank(Image& o, int y0, int y1, int no, const Wood& w) {
 }
 
 void Peg(Image& o, double x, double y, double r, const Wood& w, const Image* pin) {
-    if (pin) { // the bulletin board's pin, in the wood's colours
+    if (pin) {
         const int s = static_cast<int>(2 * r + 6);
         const Image i = draw::Resize(*pin, s, s);
         const int x0 = static_cast<int>(x) - s / 2, y0 = static_cast<int>(y) - s / 2;
@@ -214,7 +205,7 @@ Image Wooden(const std::vector<int>& seams, const Wood& w, const Image* bench, i
     for (size_t i = 0; !bench && i <= seams.size(); ++i) {
         const int y1 = i < seams.size() ? seams[i] : BoardH;
         Plank(o, y0, y1, no++, w);
-        if (i == 1) { // under the title; the rows are told apart by their fields
+        if (i == 1) {
             Paint(o, 0, y0 - 3, BoardW, y0 + 3, w.seam, [&](double x, double y) {
                 return 0.85 * std::clamp(1.4 - std::abs(y - y0 - 0.8 * (Noise(x / 24, no) - 0.5)), 0.0, 1.0);
             });
@@ -229,19 +220,16 @@ Image Wooden(const std::vector<int>& seams, const Wood& w, const Image* bench, i
                 continue;
             uint8_t* p = o.At(x, y);
             const double d = Box(x + 0.5, y + 0.5, 0, 0, BoardW, BoardH, Corner);
-            Over(p, w.shine, (1.4 - std::abs(d + 5.4)) * (y < BoardH / 2 ? 0.75 : 0.25)); // the rounded-off edge
+            Over(p, w.shine, (1.4 - std::abs(d + 5.4)) * (y < BoardH / 2 ? 0.75 : 0.25));
             Over(p, w.rim, 4.2 + d);
             p[3] = static_cast<uint8_t>(255 * std::clamp(0.5 - d, 0.0, 1.0) + 0.5);
         }
     return o;
 }
 
-// ---- cutting into the wood ------------------------------------------------------------------------
-/// A shape cut out of the wood, the light coming from the top left: in(x, y) is how much of a pixel is in it.
-/// The floor is the same wood, darker; the near walls throw a shadow on it and the far lip catches the light.
 template <class F>
 void Cut(Image& o, double x0, double y0, double x1, double y1, double floor, double deep, const Wood& w, F in) {
-    Paint(o, x0 - 2, y0 - 2, x1 + 3, y1 + 4, w.lip, [&](double x, double y) { // the lit lip, outside
+    Paint(o, x0 - 2, y0 - 2, x1 + 3, y1 + 4, w.lip, [&](double x, double y) {
         return std::min(1 - in(x, y), std::max(in(x - 0.8, y - 1.6), 0.5 * in(x - 1.2, y - 2.6)));
     });
     Paint(o, x0, y0, x1, y1, w.hollow, [&](double x, double y) {
@@ -255,9 +243,6 @@ void Cut(Image& o, double x0, double y0, double x1, double y1, double floor, dou
     });
 }
 
-// ---- writing ---------------------------------------------------------------------------------------
-/// Text on a shared baseline: the pictures are tight to their ink, so a fixed pair of tall letters is
-/// drawn before each text and cut off again.
 class Pen {
 public:
     Pen(const Env& env_, Image& out_, const Wood& w_) : env{env_}, out{out_}, w{w_} {}
@@ -265,11 +250,9 @@ public:
     double Width(std::string_view t, double em) const {
         return env.width(t, em);
     }
-    /// Height of a capital letter.
     int Cap(double em) {
         return Of(em).cap;
     }
-    /// `base` is the row the letters stand on; middle: around x, else from x on.
     void Write(std::string_view t, double em, Rgba c, double x, int base, bool middle, double room) {
         if (t.empty())
             return;
@@ -293,12 +276,10 @@ public:
         Engrave(img, c, px, py, em);
     }
 
-    /// Letters or a sign cut into the wood and painted: the upper left walls are in the dark, the lower right
-    /// ones and the lip below catch the light.
     void Engrave(const Image& mask, Rgba c, int px, int py, double em);
 
 private:
-    static constexpr const char* Guard = "\xC3\x85j"; // A-ring and j: as tall and as deep as letters get
+    static constexpr const char* Guard = "\xC3\x85j";
     struct Metric {
         int guard, below, cap;
     };
@@ -371,7 +352,6 @@ void House(Image& o, double x0, double y0, double s, Rgba c) {
     });
 }
 
-/// A white sign of the game in a colour, fitted into s x s.
 Image Sign(const Image& t, int s, Rgba c) {
     const Image i = draw::Fit(draw::CropAlpha(t), s, s);
     Image o{s, s};
@@ -402,7 +382,6 @@ void Home(const Env& env, Pen& pen, double x, double y, int size, Rgba c) {
     pen.Engrave(sign, c, static_cast<int>(std::lround(x)), static_cast<int>(std::lround(y)), 34);
 }
 
-/// A picture let into the wood: its outline is cut a little wider than it is.
 void Inlay(Image& o, const Image& i, double cx, double cy, const Wood& w, double alpha = 1) {
     const int px = static_cast<int>(std::lround(cx - i.w / 2.0)), py = static_cast<int>(std::lround(cy - i.h / 2.0));
     constexpr int G = 3;
@@ -425,9 +404,8 @@ void Inlay(Image& o, const Image& i, double cx, double cy, const Wood& w, double
     Stick(o, i, cx, cy, alpha);
 }
 
-/// The sunken field of one entry.
 void Field(Image& o, double x0, double y0, double x1, double y1, const Wood& w) {
-    if (y0 > RowsTop + 8) // one groove between two rows, no box round each (its side ran 8 px beside the edge of the board)
+    if (y0 > RowsTop + 8)
         Cut(o, x0 + 10, y0 - 4.5, x1 - 10, y0 - 1.5, 0.3, 2, w, [&](double x, double y) { return std::clamp(0.5 - Box(x, y, x0 + 10, y0 - 4.5, x1 - 10, y0 - 1.5, 1.5), 0.0, 1.0); });
 }
 
@@ -435,7 +413,7 @@ void Residents(const Env& env, const Side& s, Image& o, Pen& pen, const Wood& w)
     const int n = static_cast<int>(s.rows.size()), cls = Class(n);
     if (!n)
         return;
-    const auto fit = [&](double em, double room, double least) { // one size for the whole list
+    const auto fit = [&](double em, double room, double least) {
         for (; em > least; em -= 0.5)
             if (std::all_of(s.rows.begin(), s.rows.end(), [&](const Row& r) { return pen.Width(r.name, em) <= room; }))
                 break;
@@ -446,7 +424,7 @@ void Residents(const Env& env, const Side& s, Image& o, Pen& pen, const Wood& w)
         const Cell c = CellOf(n, i);
         const double mid = c.y + c.h / 2.0;
         Field(o, c.x + 2, c.y + 3, c.x + c.w - 2, c.y + c.h - 3, w);
-        if (cls == 0) { // face over name
+        if (cls == 0) {
             const double em = fit(46, c.w - 24, 34), pm = 36;
             const int gap = 14, cap = pen.Cap(em), pc = pen.Cap(pm), line = r.line.empty() ? 0 : pc + 16;
             const int face = std::min(168, c.h - cap - line - gap - 26);
@@ -459,7 +437,7 @@ void Residents(const Env& env, const Side& s, Image& o, Pen& pen, const Wood& w)
                 Home(env, pen, std::round(cx - (tw + 42) / 2), base + line - pc / 2.0 - 16, 32, w.soft);
                 pen.Write(r.line, pm, w.soft, cx - tw / 2 + 21, base + line, false, 220);
             }
-        } else if (cls == 1) { // name over house
+        } else if (cls == 1) {
             const int face = std::min(c.h - 18, 100);
             const double x = c.x + 14 + face + 16, room = c.x + c.w - 14 - x;
             const double em = fit(44, room, 34), pm = 36;
@@ -471,13 +449,13 @@ void Residents(const Env& env, const Side& s, Image& o, Pen& pen, const Wood& w)
                 Home(env, pen, x - 3, std::round(base + gap + pc / 2.0 - 16), 32, w.soft);
                 pen.Write(r.line, pm, w.soft, x + 36, base + gap + pc, false, 140);
             }
-        } else { // one line: face, name and, in the single column, the house at the right
+        } else {
             const bool one = cls == 2;
             const int face = std::min(c.h - 12, one ? 64 : 62);
-            const double pm = 34, side = one ? 114 : 0; // the widest place name and the house
+            const double pm = 34, side = one ? 114 : 0;
             const double x = c.x + (one ? 14 : 8) + face + (one ? 14 : 8), room = c.x + c.w - 8 - side - x;
             double em = one ? fit(42, room, 30) : 34;
-            while (!one && em > 24 && pen.Width(r.name, em) > room) // two columns: each name as large as it can be
+            while (!one && em > 24 && pen.Width(r.name, em) > room)
                 em -= 0.5;
             Inlay(o, env.icon(r.icon, face), c.x + (one ? 14 : 8) + face / 2.0, mid, w);
             pen.Write(r.name, em, w.text, x, static_cast<int>(std::lround(mid + pen.Cap(em) / 2.0)), false, room);
@@ -525,7 +503,7 @@ void Shops(const Env& env, const Side& s, Image& o, Pen& pen, const Wood& w) {
         const auto bar = [&](double a, double b) {
             return [=](double u, double v) { return std::clamp(0.5 - Box(u, v, a, by, b, by + BarH, BarH / 2.0), 0.0, 1.0); };
         };
-        Cut(o, bx, by, bx + bw, by + BarH, 0.42, 3, w, bar(bx, bx + bw)); // the day, a groove
+        Cut(o, bx, by, bx + bw, by + BarH, 0.42, 3, w, bar(bx, bx + bw));
         if (r.b > r.a) {
             const double a = bx + bw * r.a / 1440, b = bx + bw * r.b / 1440;
             Paint(o, a, by, b, by + BarH, r.tone == 1 ? w.bar_on : r.tone == 2 ? w.bar_soon : w.bar_off, bar(a, b));
@@ -538,12 +516,11 @@ void Shops(const Env& env, const Side& s, Image& o, Pen& pen, const Wood& w) {
     }
 }
 
-// ---- store -----------------------------------------------------------------------------------------
 struct Store {
     std::mutex mutex;
     int last = 0;
     std::deque<std::pair<int, Side>> sides;
-    std::map<std::pair<int, int>, uint64_t> drawn; ///< {content, angle}; the edge has content 0
+    std::map<std::pair<int, int>, uint64_t> drawn;
     struct Flat {
         int content, mode;
         std::shared_ptr<const Image> img;
@@ -554,13 +531,13 @@ Store& Kept() {
     static Store s;
     return s;
 }
-} // namespace
+}
 
 int Put(const Side& s) {
     Store& k = Kept();
     const std::scoped_lock lock{k.mutex};
     for (auto it = k.sides.rbegin(); it != k.sides.rend(); ++it)
-        if (it->second.shops == s.shops) { // the newest of this side
+        if (it->second.shops == s.shops) {
             if (it->second == s)
                 return it->first;
             break;
@@ -636,12 +613,12 @@ Image Face(const Env& env, const Side& s) {
     std::vector<int> seams{RowsTop - 2};
     const int n = static_cast<int>(s.rows.size());
     const int rows = s.shops ? std::max(1, n) : n <= 3 ? 6 : Class(n) == 3 ? (n + 1) / 2 : n;
-    if (bench) { // where one entry ends and the next begins
+    if (bench) {
         for (int r = 0; r <= rows && n; ++r)
             seams.push_back(s.shops || Class(n) == 3 ? RowsTop + RowsH * r / rows
                                                      : CellOf(n, std::min(r, n - 1)).y + (r >= n ? CellOf(n, 0).h : 0));
     } else {
-        for (int r = 1; r < rows; ++r) // a plank for each row
+        for (int r = 1; r < rows; ++r)
             seams.push_back(!s.shops && n > 3 && n <= 10 ? CellOf(n, r).y : RowsTop + RowsH * r / rows);
     }
     const bool pin = env.game && !env.game->pin.Empty();
@@ -661,20 +638,18 @@ Image Face(const Env& env, const Side& s) {
 }
 
 namespace {
-/// The knob the board is turned by: a barrel with grip grooves and, in front, what is on the other side.
 void Knob(Image& o, double ax, double th, int mode, const Wood& w, Rgba shade, const Game& g) {
     const double ky = KnobY + KnobH / 2.0, R = KnobW / 2.0;
     const int neck = BoardY + BoardH - 10;
     Paint(o, ax - 18, neck, ax + 18, KnobY + 6, w.side, [&](double x, double) { return 17.5 - std::abs(x - ax); });
     Paint(o, ax - 18, neck, ax + 18, KnobY + 6, w.seam,
           [&](double x, double) { return std::clamp(0.9 * (std::abs((x - ax - 3) / 17) - 0.3), 0.0, 1.0) * std::clamp(17.5 - std::abs(x - ax), 0.0, 1.0); });
-    const auto barrel = [&](double x, double y) { // wider in the middle
+    const auto barrel = [&](double x, double y) {
         const double u = (y - ky) / (KnobH / 2.0), half = R - 7 * u * u;
         return Box(x, y, ax - half, KnobY, ax + half, KnobY + KnobH, 15);
     };
     Paint(o, 0, KnobY - 4, o.w, CanvasH, shade,
           [&](double x, double y) { return 1 - std::clamp(barrel(x, y - 4) / 8 + 0.4, 0.0, 1.0); });
-    // the board's own wood: a quiet part of it, not a button on top
     const Rgba base = w.plank[1], deep = w.rim, high = w.plank[2];
     Paint(o, ax - R - 1, KnobY, ax + R + 1, KnobY + KnobH, deep, [&](double x, double y) { return 0.5 - barrel(x, y); });
     for (int y = KnobY; y < KnobY + KnobH; ++y)
@@ -682,12 +657,11 @@ void Knob(Image& o, double ax, double th, int mode, const Wood& w, Rgba shade, c
             const double in = barrel(x + 0.5, y + 0.5) + 3, u = (x + 0.5 - ax) / (R - 3);
             if (in > 0.5 || std::abs(u) >= 1)
                 continue;
-            const double v = (y + 0.5 - ky) / (KnobH / 2.0), phi = std::asin(u); // the angle round the knob, from you
+            const double v = (y + 0.5 - ky) / (KnobH / 2.0), phi = std::asin(u);
             const double light = std::cos(phi + 0.35) * (0.96 - 0.16 * v);
             Rgba c = light > 0.72 ? Mix(base, high, (light - 0.72) * 1.9)
                                   : Mix(deep, base, std::clamp(0.18 + light * 1.14, 0.0, 1.0));
-            // faint grooves every 18 degrees, none in the two smooth fields that carry the pictures
-            const double on = std::remainder((phi + th) / Deg, 180.0); // 0 = middle of a field
+            const double on = std::remainder((phi + th) / Deg, 180.0);
             if (std::abs(on) > 29) {
                 const double g = std::remainder(on - 9, 18.0) * Deg * R * std::cos(phi);
                 const double ends = std::clamp((0.80 - std::abs(v)) * KnobH / 4, 0.0, 1.0);
@@ -696,14 +670,14 @@ void Knob(Image& o, double ax, double th, int mode, const Wood& w, Rgba shade, c
             }
             Over(o.At(x, y), c, 0.5 - in);
         }
-    constexpr int P = 36; // leaf (to the shops) in front at 0 degrees, house (to the residents) at 180
+    constexpr int P = 36;
     for (int f = 0; f < 2; ++f) {
         const double at = (f ? 180.0 : 0.0) * Deg - th;
         if (std::cos(at) < 0.12)
             continue;
         const double front = std::remainder(at, 2 * std::numbers::pi);
         Image pic{P, P};
-        const Rgba ink = mode ? Mix(w.plank[1], w.soft, 0.55) : Mix(w.plank[1], w.soft, 0.62); // burnt in, softer than the names
+        const Rgba ink = mode ? Mix(w.plank[1], w.soft, 0.55) : Mix(w.plank[1], w.soft, 0.62);
         if (const Image& own = f ? g.home : g.leaf; !own.Empty())
             Stick(pic, Sign(own, 32, ink), P / 2.0, P / 2.0);
         else if (f)
@@ -729,7 +703,6 @@ void Knob(Image& o, double ax, double th, int mode, const Wood& w, Rgba shade, c
     }
 }
 
-/// The pin at the top, wound with rope.
 void Pin(Image& o, double ax, double th, int mode, const Wood& w, const Image& own) {
     const double r = 14;
     const auto in = [&](double x) { return std::clamp(r + 0.5 - std::abs(x - ax), 0.0, 1.0); };
@@ -740,7 +713,7 @@ void Pin(Image& o, double ax, double th, int mode, const Wood& w, const Image& o
     for (int i = 0; i < 3; ++i) {
         const int y0 = 6 + i * 8;
         const auto d = [&](double x, double y) { return Seg(x, y, ax - 18, y0 + 1.2, ax + 18, y0 - 1.2, 4.6); };
-        if (!own.Empty()) { // one repeat of the fence's rope is half a turn of the pin
+        if (!own.Empty()) {
             constexpr double Turn = 18, Along = Turn * std::numbers::pi;
             const double k = own.w / Along;
             for (int y = std::max(0, y0 - 8); y < y0 + 8; ++y)
@@ -771,15 +744,14 @@ void Pin(Image& o, double ax, double th, int mode, const Wood& w, const Image& o
     }
 }
 
-/// The board's thickness: for every column of the picture, all the depths of the board it looks through.
 void EdgeBand(Image& o, double ax, double cy, double sn, double cs, const Wood& w) {
     const double S = BoardW / 2.0, H = BoardH / 2.0;
-    const double dir = sn >= 0 ? -1 : 1; // the edge you see is the one that comes towards you
+    const double dir = sn >= 0 ? -1 : 1;
     const double light = 0.72 + 0.42 * std::abs(sn) * (dir < 0 ? 1.0 : 0.82);
     constexpr int Slices = 24, Sub = 4;
     std::vector<float> cov(static_cast<size_t>(o.h));
     for (int x = 0; x < o.w; ++x) {
-        if (std::abs(cs) > 0.1) { // the side in front covers it, but for its round corners
+        if (std::abs(cs) > 0.1) {
             const double X = x + 0.5 - ax, s = (Cam * Thick / 2 * sn - X * (Cam - Thick / 2 * cs + Thick / 2)) / (X * sn - Cam * cs);
             if (std::abs(s) < S - Corner - 4 / std::abs(cs))
                 continue;
@@ -801,7 +773,7 @@ void EdgeBand(Image& o, double ax, double cy, double sn, double cs, const Wood& 
                 top = std::min(top, cy - half * f), bottom = std::max(bottom, cy + half * f);
                 depth += t, ++hits;
             };
-            for (int j = 0; j <= Slices; ++j) { // by depth, and by place along the board for the edge-on views
+            for (int j = 0; j <= Slices; ++j) {
                 const double t = Thick * (static_cast<double>(j) / Slices - 0.5);
                 at((Cam * t * sn - X * (Cam - t * cs + Thick / 2)) / den, t);
                 const double s = dir * S * (1 - 2.0 * j / Slices);
@@ -815,7 +787,6 @@ void EdgeBand(Image& o, double ax, double cy, double sn, double cs, const Wood& 
                 cov[static_cast<size_t>(y)] +=
                     static_cast<float>(std::clamp(std::min(y + 1 - top, bottom - y), 0.0, 1.0) / Sub);
         }
-        // how deep in the board this column is, -0.5 back .. 0.5 front, only true near edge on
         const double t = hits ? depth / hits / Thick : 0, rim = std::clamp((std::abs(t) - 0.38) * 9, 0.0, 1.0);
         for (int y = first; y <= last; ++y) {
             const double g = Noise(t * 9 + 40, y / 90.0) - 0.5;
@@ -826,14 +797,13 @@ void EdgeBand(Image& o, double ax, double cy, double sn, double cs, const Wood& 
     }
 }
 
-/// The side you see, column by column.
 void Front(Image& o, const Image& face, double ax, double cy, double sn, double cs) {
     const double S = BoardW / 2.0, H = BoardH / 2.0;
     const double light = sn == 0 ? 1.0 : std::clamp(0.50 + 0.50 * (cs - 0.30 * sn), 0.35, 1.06);
-    const auto source = [&](double X) { // the board's column under a column of the picture
+    const auto source = [&](double X) {
         return (Cam * Thick / 2 * sn - X * (Cam - Thick / 2 * cs + Thick / 2)) / (X * sn - Cam * cs) + S;
     };
-    std::vector<uint8_t> flip(face.rgba.size()); // column after column
+    std::vector<uint8_t> flip(face.rgba.size());
     for (int y0 = 0; y0 < face.h; y0 += 16)
         for (int x = 0; x < face.w; ++x)
             for (int y = y0; y < std::min(face.h, y0 + 16); ++y)
@@ -886,16 +856,16 @@ void Front(Image& o, const Image& face, double ax, double cy, double sn, double 
         }
     }
 }
-} // namespace
+}
 
 Image Draw(const Image& face, int k, int mode, const Game& g) {
     const Wood& w = WoodOf(mode);
     const double ang = Angles[static_cast<size_t>(k)], th = ang * Deg;
-    const double d = k > Edge ? ang - 180 : ang; // how far the side you see is turned away from you
+    const double d = k > Edge ? ang - 180 : ang;
     const double sn = d == 0 ? 0 : std::sin(d * Deg), cs = k == Edge ? 0 : std::cos(d * Deg);
     Image o{Width(k), CanvasH};
     const double ax = o.w / 2.0, cy = BoardY + BoardH / 2.0;
-    double lo = 1e9, hi = -1e9; // left and right end of the board in the picture
+    double lo = 1e9, hi = -1e9;
     for (const double s : {-BoardW / 2.0, BoardW / 2.0})
         for (const double t : {-Thick / 2, Thick / 2}) {
             const double X = (s * cs + t * sn) * Cam / (Cam - (t * cs - s * sn) + Thick / 2);
@@ -903,9 +873,9 @@ Image Draw(const Image& face, int k, int mode, const Game& g) {
         }
     const Rgba shade = mode ? C(0, 0, 0, 120) : C(22, 84, 84, 56);
     const double r = std::min(Corner, (hi - lo) / 2 - 3);
-    Paint(o, 0, BoardY - 14, o.w, BoardY + BoardH + 26, shade, [&](double x, double y) { // on the sea behind it
+    Paint(o, 0, BoardY - 14, o.w, BoardY + BoardH + 26, shade, [&](double x, double y) {
         if (x > ax + lo + 4 && x < ax + hi - 4 && y > BoardY + 40 && y < BoardY + BoardH - 40)
-            return 0.0; // the board covers it
+            return 0.0;
         const double b = Box(x, y, ax + lo + 2, BoardY + 9, ax + hi - 2, BoardY + BoardH + 8, r);
         const double q = 1 - std::clamp(b / 13 + 0.3, 0.0, 1.0);
         return q * q * (3 - 2 * q);
@@ -932,7 +902,7 @@ namespace {
 std::string_view Script(Lang l) {
     return l == Lang::CNzh ? "ui_cn" : l == Lang::TWzh ? "ui_tw" : l == Lang::KRko ? "ui_kr" : "ui";
 }
-/// Read once: the romfs does not change while the game runs.
+// WHY: the romfs does not change while the game runs
 const Game& Own(Art& art) {
     static std::mutex m;
     static Game g;
@@ -947,14 +917,13 @@ const Game& Own(Art& art) {
         if (const auto fence = art.Rom().Model("FencePegRope"))
             for (const auto& [name, bytes] : fence->members)
                 if (Image t; BfresBntxDecode(bytes, "mFencePegRope_Alb", t) && t.w >= 64) {
-                    g.rope = draw::Crop(t, 0, t.h * 3 / 256, t.w, t.h * 48 / 256); // the top strip is the rope
+                    g.rope = draw::Crop(t, 0, t.h * 3 / 256, t.w, t.h * 48 / 256);
                     break;
                 }
     }
     return g;
 }
 
-/// The flat side; drawn once, then turned for every angle.
 std::shared_ptr<const Image> Flat(Art& art, int content, int mode) {
     Store& k = Kept();
     Side side;
@@ -992,9 +961,9 @@ std::shared_ptr<const Image> Flat(Art& art, int content, int mode) {
         k.flats.pop_front();
     return img;
 }
-} // namespace
+}
 #endif
-} // namespace acnh::board
+}
 
 #ifndef ACNH_BOARD_HOST
 namespace acnh {
@@ -1016,5 +985,5 @@ bool BuildBoard(Art& art, const ArtKey& key, const std::string& piece, Image& ou
     kept.drawn[{k == board::Edge ? 0 : content, k}] = live::NowMs();
     return true;
 }
-} // namespace acnh
+}
 #endif

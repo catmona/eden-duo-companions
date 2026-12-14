@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The game's colour names of an item that can be customized: String/Remake/STR_Remake_BodyColor.msbt holds one line
-// per colour, labelled "<kind>_<item id, 5 digits>_<colour index>" ("Basket_14542_1" = "Yellow").
+// WHY: String/Remake/STR_Remake_BodyColor.msbt labels are "<kind>_<item id, 5 digits>_<colour index>" ("Basket_14542_1" = "Yellow")
 #pragma once
 
 #include <charconv>
@@ -24,4 +23,4 @@ inline int RemakeColourIndex(std::string_view label, uint16_t id) {
     return ec == std::errc{} && end == tail.data() + tail.size() && n >= 0 ? n : -1;
 }
 
-} // namespace acnh
+}

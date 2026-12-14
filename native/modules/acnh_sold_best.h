@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The best sale ever at Nook's Cranny (pop12; mocks/p3 pmo-sold: "New record!" and "Best sale ever"): the save keeps no
-// such record, so the companion keeps its own in a kept flag (slot 364, after "a save was ever read" 363; keptflags.py
-// and Publisher::KeptIn). It only grows; a sale the companion did not see is not in it.
+// WHY: the save keeps no best-sale record, so the companion keeps its own in kept flag slot 364 (keptflags.py, Publisher::KeptIn)
 #pragma once
 
 #include <algorithm>
@@ -27,4 +25,4 @@ struct Best {
     int64_t Ever() const { return loaded ? std::max(stored, now) : 0; }
 };
 
-} // namespace acnh::sold_best
+}

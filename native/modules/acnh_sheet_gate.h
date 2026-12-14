@@ -1,16 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// One debounced open/close gate per overlay sheet (conversation, event sheets).
-//
-//   CLOSED --on x OnSamples in a row--> OPEN (epoch + 1)
-//   OPEN   --off for OffMs (any on resets the timer)--> CLOSED
-//   OPEN   --Dismiss() (tab / backdrop tap)--> OPEN but hidden for this epoch
-//   any    --Force() (Today chip tap)--> OPEN (epoch + 1)
-//
-// An off-on blip inside one talk never re-raises the sheet: while OPEN, a short off only starts
-// the close timer and the next on cancels it (same epoch, so a dismissed sheet stays dismissed);
-// once CLOSED, only OnSamples fresh ons in a row open it again, as a new epoch.
 #pragma once
 
 #include <cstdint>
@@ -62,4 +52,4 @@ struct SheetGate {
     bool Shown() const { return open && dismissed != epoch; }
 };
 
-} // namespace acnh
+}

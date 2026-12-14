@@ -3,23 +3,7 @@
 
 #pragma once
 
-// State line for tests (v5 pagelog): ONE logcat line, only when something changed, so a test reads what the companion
-// asked for instead of sampling screenshots:
-//
-//   ACNH state pg=5(main) why=tab stage=Field player=cNormalField cam=cNormalField phone=cIdle talk=- claims=- \
-//              ready=1 title=0 kwait=0 ever=1 page=5 nav=0
-//
-// pg   the page the manifest's ui.pg chain picks from the values the module publishes (a mirror of the chain in
-//      h/patch_v5*.py: ui.pg > ui.pg.base > base2 > base3). The tab leaf (pg=5, 6, 12 ...) uses ui.page only; the flag
-//      parts of the chain (the museum / mystery / event / new-day pages the player opened, the Checklist and Turnip
-//      sub-pages, the Calendar) are not readable by a module, so there pg is the tab's number and why says "tab".
-//      The runtime's own "page_bind 'ui.pg' == N -> page" line is the ground truth for the number actually drawn.
-// why  the rule that won: the .on value that raised the page, or tab / title / waiting / firstboot.
-// claims  the module's page-priority claims (acnh_page_priority.h) by name, '+' joined, "-" when none.
-//
-// Cost: the publisher's Emit passes every published name through Watch::Note, which looks at names of 5 to 11 characters
-// by their first letter only; the line is built only on a change (Logger::Step compares a few small values per tick).
-// At most one line per MinGapMs (a change in the gap is held and written with the values of that later tick).
+// WHY: a module cannot read the flag parts of the manifest's ui.pg chain, so there pg is the tab's number; the runtime's "page_bind 'ui.pg' == N" line is the ground truth
 
 #include <cstdint>
 #include <cstring>
@@ -105,7 +89,7 @@ inline PgPick Decide(const Inputs& i) {
         if (i.tailor == 1)
             return {130, "tailor.on"};
         if (i.nd == 1 && i.mz != 1)
-            return {65, "mappg?nd.on"}; // unless the player closed it (a kept flag: not readable here)
+            return {65, "mappg?nd.on"}; // WHY: a kept flag the module cannot read
         if (i.ev3 == 1 && i.mz != 1)
             return {64, "mappg?ev3.on"};
         if (i.mz == 1)
@@ -202,7 +186,7 @@ public:
         if (have_ && in == last_in_ && sc == last_sc_)
             return false;
         if (have_ && now_ms - last_ms_ < MinGapMs)
-            return false; // held: the next tick after the gap writes the values it then has
+            return false;
         have_ = true;
         last_in_ = in;
         last_sc_ = sc;
@@ -225,4 +209,4 @@ private:
     uint64_t last_ms_ = 0;
 };
 
-} // namespace acnh::statelog
+}
