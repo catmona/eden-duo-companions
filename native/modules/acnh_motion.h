@@ -71,7 +71,7 @@ inline constexpr GroupTiming Groups[] = {
     {"nohold", RevealMs, Easing::Out},
     {"equip", FromWidgetMs, Easing::Out},
     {"dfav", FromWidgetMs, Easing::Out},
-    // WHY: h/patch_v5motion12b.py applies these rows after patch_motion runs
+    // motion12 S2 (h/patch_v5motion12b.py applies these rows: the groups come after patch_motion runs)
     {"v5_nw", SectionMs, Easing::InOut},     ///< Home's tool sections (binds v5.nm / dm / fm / gm0-3) swap: MenuBook_Change
     {"v5_dw", SectionMs, Easing::InOut},
     {"v5_fish", SectionMs, Easing::InOut},
