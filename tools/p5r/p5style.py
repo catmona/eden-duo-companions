@@ -39,8 +39,6 @@ from PIL import Image, ImageDraw
 
 from recipe import Art, Table
 
-# ASSET_MODE=png (default): write PNGs, reference file:... (fast iteration)
-# ASSET_MODE=module: write recipes (p5r_art.rec), reference module:p5r:<id> (asset-free package)
 ASSET_MODE = os.environ.get('ASSET_MODE', 'png')
 assert ASSET_MODE in ('png', 'module'), ASSET_MODE
 # dualscreen/p5r_art.rec: NOT under modules/ -- the Android package installer accepts only

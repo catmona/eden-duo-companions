@@ -342,7 +342,6 @@ pages.append(dict(id='social', title='SOCIAL', widgets=soc))
 
 # ------------------------------------------------------------------ WAITING (pre-gameplay / loading)
 import waiting  # noqa: E402
-# module_error=1 (the host's flag when the module refuses this game build, or cannot load) swaps
 # the whole page for the "Contract Unsealed" art. That art is pre-rendered because the game font
 # itself is decoded by the module, so it is unavailable exactly when this screen shows.
 OK = dict(hide_bind='module_error', hide_eq=1)

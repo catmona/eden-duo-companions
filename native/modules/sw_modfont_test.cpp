@@ -253,7 +253,6 @@ void TestRealFaces() {
         for (std::uint32_t x = 0; x < h.w; ++x) ink += atlas->rgba[((h.y + y) * atlas->width + h.x + x) * 4 + 3] > 128;
     assert(ink > 50);
 }
-// Review 3 C2: noted glyphs rebuild the atlas at most once per 3 s and at most kMaxExtra of them;
 // once a grown set no longer fits the caps, no further rebuild is ever attempted (the set only
 // grows, so each retry would fail again) until a language change resets it.
 const char* SysfontDir() {

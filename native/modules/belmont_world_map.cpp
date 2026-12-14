@@ -439,7 +439,6 @@ struct Renderer::State {
                 emax = Number("_EdgeDetectMax");
     if (emax <= emin)
       return false;
-    // Hoisted out of the per-pixel loop below (same values every iteration);
     // matches the collision_range/cloud_range/emin/emax hoisting above.
     const float alpha_range = std::max(Number("_AlphaSDFRange"), .001f),
                 alpha_width = std::max(.0001f, 1.f - Number("_AlphaSDFContrast"));
@@ -490,7 +489,6 @@ struct Renderer::State {
                     1.f - .1f * noise.g);
           if (zmap) {
             // Native collision/gradient decoration also depends on the cloud,
-            // gradient and moving-noise masks. Omit that decorative layer;
             // applying LineColor from collision alone invents a gold band.
             ink = Scale(ink, selection);
           }
@@ -713,7 +711,6 @@ struct Renderer::State {
         // R8 holds the clamped world distance / 10. Native reveal stays solid
         // just past the shapes and fades out softly instead of cutting the
         // revealed ink at the (mostly rectangular) zone boundary. Range and
-        // width are a still approximation fitted against native output;
         // animated SDG noise displacement is intentionally omitted.
         const float reveal =
             1.f - Smooth((f * (10.f / 255.f) - kRevealSolid) / kRevealFade);

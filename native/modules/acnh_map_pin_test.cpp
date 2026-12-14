@@ -34,7 +34,6 @@ int main() {
     // no icons: the spot as it is
     at = PinOffIcons(1, 2, {}, kPinPlayer);
     CHECK(at[0] == 1 && at[1] == 2);
-    // the night shade: the island's water takes the page's night sea (home14), land dims, blue the least;
     // see-through pixels stay as they are
     Image im{3, 1};
     im.rgba = {0x7f, 0xd8, 0xc1, 255, 9, 9, 9, 0, 100, 160, 60, 255};

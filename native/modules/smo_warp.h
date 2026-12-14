@@ -21,10 +21,8 @@ struct Plan {
 // Execute the three expected-before writes atomically on the emulation thread.
 // Rebuild immediately before execution; do not retain a plan across game ticks.
 // Strictly limited to a touched checkpoint in the currently loaded home stage.
-// Direct requests start the scene's native checkpoint takeoff from normal play;
 // an already-open native map can still use its normal EndWarp transition.
 // Optional rejection_reason: 0 success; 1 input/build scene; 2 scene/game chain
-// or native blockers; 3 map state; 4 spine; 5 scenario; 6 checkpoint identity;
 // 7 native touched flag; 8 icon records; 9 ownership changed during preparation.
 std::optional<Plan> Prepare(const EdenDsmodHostApi& host, std::uint64_t stage_scene,
                             std::uint64_t game_data, int world, std::string_view stage,

@@ -43,8 +43,6 @@ bool handle_action(State& s,const char* action,int64_t argument) {
   const bool map_ui_allowed=active_page&&std::strcmp(active_page,"map")==0&&s.bridge.healthy&&botw::context(s.bridge.host)==botw::UiContext::World;
   if(std::strncmp(action,"warp_",5)==0)return s.travel.action(action,s.bridge.host,active_page,s.map_ui,s.bridge,std::chrono::steady_clock::now());
   if(s.map_ui.action(action,argument,map_ui_allowed))return true;
-  // Minimap helper cards. card_toggle 1/2/3 opens/closes that card;
-  // compass (card 1) always opens (the dial's own proximity reading stays unconditional);
   // temperature (card 2) and food (card 3) only open while they actually have something to
   // show (a glow, or an offered low-health page) -- a tap with neither does nothing.
   if(std::strcmp(action,"card_toggle")==0) {

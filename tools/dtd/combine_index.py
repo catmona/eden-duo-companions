@@ -16,7 +16,6 @@ def _gobs_fixed(w, h, fmt, size, gobs):
     bw, bh = -(-w // bs), -(-h // bs)
     plain = bw * bh * bp
     pad1 = -(-bw * bp // 64) * 64 * -(-bh // 8) * 8
-    # size == pad1 == plain (small textures: UI_Sushi_Recipe_Menu_box, the sushi card) cannot be told apart by size;
     # Unity 6 writes 0 for 1 GOB, so 1 GOB as well (read plain, the sushi cards came out striped)
     return 1 if size == pad1 else gobs
 old = open(sys.argv[1], encoding="latin-1").read()

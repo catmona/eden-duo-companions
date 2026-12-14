@@ -513,7 +513,6 @@ struct LMapLayers::Composer {
             std::array<float, 4> src{};
             if (m.color_mode0 == 11) {
                 // layout archive shader (EachIndirect): A = capture at uv0 + indirect offset,
-                // N = texmap1, C = texmap2 (absent -> 0); rgb = mix(A, C, C.a);
                 // alpha = min(N.a, A.a) combined with C.a by min (2 TEV stages) / max (1)
                 std::array<float, 4> N{1, 1, 1, 1}, C{0, 0, 0, 0}, A = A0;
                 const bool warp = m.has_ind && (m.ind[1] != 0 || m.ind[2] != 0);

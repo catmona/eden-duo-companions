@@ -133,12 +133,8 @@ struct BattleSnapshot {
 // state at +0x88: AddController 0xaa54d8 stores 1 (active, the one taking input), 0xae9010 stores 2
 // when it opens a child list (suspended), 0xaa5520 stores 3 (closing), 0xaa4f80 resets 0.
 // C (= the NicolaUIManager) holds the command-input state the lists share:
-//   C+0x78  TArray {unit, controller} of the members to command (0xae8f10 ldr x9,[x23,#0x78]);
-//   C+0xA0  i32 index of the member in control (0xae8f20 ldrsw x8,[x23,#0xa0]; 0xae6208 steps it);
 //   C+0xE0  the 0x24-byte command record being built (0xae8dcc add x21,x23,#0xe0; command byte
-//           +0xE1 at 0xae8ddc), the layout SetMemberCommand 0x6f437c copies into BL+0x170;
 //   C+0x120 TArray {unit, controller} of the ally targets (0xaec628: ldr x9,[x21,#0x120] indexed by
-//           the TargetPlayer cursor +0x98);
 //   C+0x150 TArray of 0x28-byte enemy target entries {+0x00 i32 group, ...} (0xaeb2d4 cursor move and
 //           0xaeb338 decide: ldrsw [x19,#0x98] * 0x28, target = group | 0x20).
 // Target lists keep their cursor at +0x98 and the count at +0x9C.
@@ -185,7 +181,6 @@ BattleRead ReadBattle(const GuestRead& read, const Roots& roots, const BattleRoo
 // Monster record (the Defeated Monster List): P = [[[G]+0x528]+0x18]; TMap<FName, int32> at
 // P+0x280 {elements, Num +0x288, Max, allocation bits inline +0x290 / heap +0x2A0, NumBits
 // +0x2A8, FirstFree +0x2B0, NumFree +0x2B4}, 0x14-byte elements {FName key, i32 kills +0x08, ...}.
-// AddMonsterKill (0x877a40, pinned at 0x877c8c: add x21,x24,#0x280; ldr w8,[x24,#0x288];
 // ldr w9,[x24,#0x2b4]; stride mov w9,#0x14 at 0x877ce4) creates an entry with count 1 on the
 // first win against a species, keyed by the GOP_Unit_Master row after folding aliases (static
 // table built at 0x878034). The record UI shows a monster ("known") only when its key is in the

@@ -24,7 +24,6 @@ struct HeldCarry {
   uint32_t generation{UINT32_MAX},flags{},actor_state{};uint8_t acquired{};
   bool operator==(const HeldCarry&)const=default;
   bool active()const{return valid&&generation!=UINT32_MAX&&actor!=0;}
-  // Native B7C83C creates a new CarryBox directly for the invalid generation;
   // a retained creation record is not an active actor (B7C878 -> B7C940).
   // The raw retained pointer stays frozen. Its storage may already have been
   // recycled, so only settled inactive state bypasses its dereference/type test.

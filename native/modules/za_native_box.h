@@ -3,7 +3,6 @@
 #pragma once
 #include "za_live.h"
 namespace za {
-// Selection/readback only. The manifest invokes the game's own exchange once;
 // this class never writes serialized Pokémon or generates controller inputs.
 struct NativeBoxExchange {
     int box=-1,slot=-1,party=-1;

@@ -117,10 +117,7 @@ void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapsho
 //                  field holds where a villager is: a visit to another house shows the own house)
 //               3: a visitor: a villager who is not a resident, or a special NPC who roams
 //                  (SpecialKind); a yellow rim
-//   npc.<i>.key / .hkey: the badge, and the tapped resident's, 1.2x with an orange disc (on top);
-//   npc.<i>.e: the mres entry (-1: none), for the manifest's highlight gate;
 //   npc.<i>.x / .z: the tail tip (off the map with no badge).
-//   npc.<i>.zkey / .zhkey: both at the zoomed map's size (1.4x, like the houses grow there);
 // Outdoors a round pin; badges that would cover each other stand side by side (SideBySide, owner 12-02:
 // "the icons going diagonal ... doesnt look good"). Indoors a small bare face at the house's corner
 // (owner 12-02: "a more minimal way"). Badges a filter chip hides still take their place.
@@ -217,7 +214,6 @@ void SideBySide(Publisher::NpcRow& r, std::vector<B>& b, float gap, uint64_t now
     }
     // map12 (judge b01, b02: heads still over pins, faces and houses): the passes above move a pin off one kind of
     // spot at a time, so the last (the icons) could put it back on a pin or a face. One last solve per pin, in row
-    // order, over every spot at once: the pins already placed, the faces at home and the player's pin, the icons;
     // the pin goes to the free place nearest where the passes left it (it stays put when none is in reach)
     for (size_t i = 0; i < p.size(); ++i) {
         std::vector<std::pair<float, float>> no;
@@ -692,7 +688,6 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
             }
         }
         o_map.T("player.name", Utf16ToUtf8(s.player_name));
-        // structure icons (map lane: MapIcons positions in raster px, per-icon image key + size;
         // villager house owner + level from NpcHouseList, hotel stage from the Land flags)
         IslandInput in;
         in.structures = s.structures;
@@ -1649,7 +1644,6 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
             sum = de ? "heute alles erledigt" : "all done today";
     }
     o.T(P + "sum", sum);
-    // map14 (r5 map-dig: an unlabelled 7 on "Shake trees"): the Also row's number only when its line was cut short;
     // else the line says each count with its word ("5 nests, 2 furniture trees")
     o.T(P + "ac", cut && count > 0 ? std::to_string(count) : "");
     o.I(P + "ok", n > 0 ? 1 : 0);

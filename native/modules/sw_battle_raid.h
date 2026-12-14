@@ -79,7 +79,6 @@ struct Snapshot {
     Shield shield;
 };
 
-// The caller supplies a stable read. A changed root/table invalidates the entire snapshot;
 // no Pokémon is guessed by species or heap stride and no old raid data is retained.
 template <typename ReadFn>
 inline Snapshot Read(std::uint64_t client, ReadFn&& read) {

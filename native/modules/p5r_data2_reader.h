@@ -614,7 +614,6 @@ inline std::optional<int> StepMonth(const Roots& r, int month, int day, int dir)
 // cmmNetReportTable row (86B330: rows outside the table read row 1); 77EE30 draws the row text
 // (+4) and, when the row's u32 +0 is 0 (Palace / Mementos / calling card / Treasure / request
 // rows), draws it red over the camp underline sprite 0x33F. Stickers (camp sprites, red):
-// a line 0x5B "Stole the Treasure!" -> 0x342 "Done!!" and, on even days except 12/24, 0x341;
 // else a line 0x58 "Went to the Palace" -> 0x341 on even days; else a line 0x59 "Went to
 // Mementos" -> 0x340 on odd days. (Month 9 days 8..11 add the Hawaii texture art; not drawn.)
 struct LogLine {

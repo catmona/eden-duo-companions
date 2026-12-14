@@ -67,7 +67,6 @@ std::optional<ce_unity::TextureInfo> ParseRawTexture(const std::vector<uint8_t>&
 std::optional<ce_unity::Image> CropUnityRect(const ce_unity::Image& tex, float x, float y, float w,
                                               float h);
 
-// Section of an ASTC 12x12 texture in Tegra block layout (m_PlatformBlob[8]: log2 GOBs per block);
 // rectangle in Unity coordinates, image with origin top left.
 std::optional<ce_unity::Image> DecodeSwitchSprite(std::span<const uint8_t> data,
                                                   const ce_unity::TextureInfo& tex,

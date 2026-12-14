@@ -111,7 +111,6 @@ using sw_str::Region;
 
 // clang-format off
 // The order of tools/decode_dens.py --gen-zone-table (the reference source's NestLocations.cs
-// + MapRegions.cs, see that script): Galar (Base) 0-16, Isle of Armor 17-31, Crown Tundra 32-43;
 // the labels are sw_zone_names.h's (tools/pokemon-sword/gen_zone_names.py).
 inline constexpr Region kZoneRegion[44] = {
     Region::kGalar, // 0 PLACENAME_Z_WR0102_01

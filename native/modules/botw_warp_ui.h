@@ -43,7 +43,6 @@ struct TravelUi {
       rdy_id=rid;
       // Unlike map/trackers, the Ready page already knows the exact shrine id (no on-screen
       // marker to disambiguate) and must resolve it from INSIDE the shrine, where the overworld
-      // landmarks table (`marks`) is never valid (botw_map_landmarks.h gates to MainField stage;
       // live 2026-10-19: botw.map.poi.valid==0 the whole time standing inside a shrine). Go
       // straight to the MapData array by native MessageID instead of warp::find()/marks.
       rdy_index=rid.empty()?-1:warp::find_shrine_by_id(h,rid);
@@ -72,7 +71,6 @@ struct TravelUi {
       // record's own native MessageID.
       const uint32_t key=map_index==int(warp::MedallionIndex)?MapUi::medallion_name_key():
         size_t(map_index)<map_ui.observed.entries.size()?MapUi::name_key(map_ui.observed.entries[size_t(map_index)]):0;
-      // Owner 2026-10-20: this inspection already names the selected shrine;
       // Travel commits here through the SAME fresh guards, with no second dialog.
       if(!open(map_index,map_point,key?key:warp::fnv(map_point.message),now))return false;
       const bool ok=commit(h,map_ui,bridge,now);

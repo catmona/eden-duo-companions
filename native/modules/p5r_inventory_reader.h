@@ -290,7 +290,6 @@ bool Resolve(Read read, u64 main, u64 size, Roots& r) {
     if (!code(0x882214, fw) ||
         !page_imm(0x882214, fw[0], fw[1], Imm, 0x91000129, 0, r.flag_sections))
         return false;
-    // 987DA0: adrp x10 ; add x10,x10,#imm -> u32* per category (help handle slot);
     // 987BE4: the registration store base (sanity: slots must lie in its array).
     std::array<u32, 5> hw{};
     u64 help_slots{}, help_base{};
@@ -319,7 +318,6 @@ bool Resolve(Read read, u64 main, u64 size, Roots& r) {
             return false;
         r.gun_suffix[i] = at;
     }
-    // EC4AC0: cmp w0,#0x9f ; b.ls ; mov w0,#0xffff ; ret ; mov w8,w0 ; adrp x9 ; add x9 ; lsl ;
     // ldrh
     std::array<u32, 10> iw{};
     if (!code(0xec4ac0, iw) || iw[0] != 0x71027c1f || iw[4] != 0x2a0003e8 || iw[7] != 0xd37ef508 ||
@@ -564,7 +562,6 @@ public:
     //        flags bit 27 (tools): consumable with +0xA bit 1                    -> accepted
     //        88D2D0 byte bit 3: consumable with +0xA bit 10 clear                -> accepted
     //        else the use skill 88E2C0 (card +0xA <= 0x41F; consumable +0xC in 1..0x31F with
-    //        +0xA bit 1 and skill row +4 bit 0): none -> refused; skill card -> accepted;
     //        consumable -> 896CA0 (skill row +0 bit 1 clear, +4 bit 0 set).
     //        Key items, treasures and materials have no use skill: refused.
     //        Not reproduced (state the handler reads at press time; the drive reports a refusal):

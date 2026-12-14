@@ -1842,7 +1842,6 @@ void Reader::Impl::SampleInner(Out& o, bool& torn) {
             key = Key("coll", id);
             break;
         case ISrc::Pk: {
-            // RenderPocketItems: pill -> effect name when identified, else "#QUESTION_MARKS_NAME";
             // card -> card; pocket active -> the item (art = the HUD pocket icon, 32x32)
             key = "module:isaac:pocket/" + std::to_string(isel_kind) + "/" + std::to_string(isel_raw);
             if (isel_kind == 1) {

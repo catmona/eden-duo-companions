@@ -225,7 +225,6 @@ if os.environ.get("DTD_BUNDLE"):
     _parts = [q.strip().lower() for q in os.environ["DTD_BUNDLE"].split(",") if q.strip()]
     _pick = [p for p in _pick if any(q in os.path.basename(p).lower() for q in _parts)]
     print(f"DTD_BUNDLE: {len(_pick)} bundle(s)", flush=True)
-# DTD_V106_ONLY=1 (with DTD_BASE): only the bundles pulled from v1.0.6 -- every player on v1.0.6 has them,
 # whatever base release they own (the public index)
 if _base and os.environ.get("DTD_V106_ONLY"):
     _pick = [p for p in _pick if not os.path.exists(os.path.join(_base, os.path.relpath(p, root)))]

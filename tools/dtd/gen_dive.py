@@ -232,7 +232,6 @@ derived = [
     # row 0 always shown when the mission exists; extra rows only when they carry condition data (pooled rows)
     *[ex(f"cv{i}_{j}", f"cn{i} > {j}" + (f" && cd{i}_{j} != 0" if j else "")) for i in range(MAX_TASKS) for j in range(MAX_COND)],
     *[ex(f"mv{i}", f"cn{i} > 0") for i in range(MAX_TASKS)],      # mission slot in use
-    # completed = count reached; rows with no count (e.g. "Make 100 Gold") never get a tick from this
     *[ex(f"cdone{i}_{j}", f"cv{i}_{j} && cmax{i}_{j} > 0 && cnow{i}_{j} >= cmax{i}_{j}") for i in range(MAX_TASKS) for j in range(MAX_COND)],
     *[ex(f"copen{i}_{j}", f"cv{i}_{j} && !(cmax{i}_{j} > 0 && cnow{i}_{j} >= cmax{i}_{j})") for i in range(MAX_TASKS) for j in range(MAX_COND)],
     # count text only where the game shows it (IsShowCount = byte 1 of the flags word)

@@ -196,7 +196,6 @@ struct Snapshot {
     std::optional<uint8_t> map_mode;
     std::optional<std::array<uint32_t,2>> map_open;
     std::optional<std::vector<OwnedItem>> owned_items;
-    // Signed native current/max pair, acquired together. Zero current means dead;
     // unavailable is distinct. Ashley's stale absent values are never inferred.
     std::optional<std::array<int16_t,2>> health;
     std::optional<uint32_t> money;
@@ -280,7 +279,6 @@ inline const char* MapArea(uint16_t room, std::optional<bool> castle_entered = {
     case 0x11D: return "village-11d";
     case 0x11E: return "village-11e";
     case 0x11F: return "village-11f";
-    // r200 straddles the village/castle story boundary. Both meshes overlap;
     // follow the native map's progress bit, and refuse when it cannot be read.
     case 0x200: return castle_entered ? (*castle_entered ? "castle-200" : "village-200") : "";
     // ---- castle / st2 ----
@@ -360,7 +358,6 @@ inline const char* MapArea(uint16_t room, std::optional<bool> castle_entered = {
     case 0x331: return "island-331";
     case 0x332: return "island-332";
     case 0x333: return "island-333";
-    // Separate Ways: Switch-native mapDataInit areas 18..25 (analysis/20261114-gallery-sw.md B1;
     // 18 rooms also live-verified, analysis/20261109-sw-map-2.md). 0x511 has no native row and
     // 0x51F/0x520 are placeholder squares: they stay unmapped.
     case 0x500: return "stage5-500";
@@ -416,7 +413,6 @@ inline double MapHeading(const std::array<float,2>& facing) {
     // Map north is -Z (the image's top); runtime rotates clockwise from up.
     return std::atan2(facing[1], -facing[0])*180.0/3.14159265358979323846;
 }
-// Native command-status getter main+331D60. Low bits: 1 Follow, 2 Wait;
 // additional bits are native restrictions, never permission to issue a command.
 inline uint8_t AshleyCommandStatus(uint16_t flags, std::array<uint8_t,2> routine,
                                   uint8_t status_a, uint8_t status_b) {
@@ -577,7 +573,6 @@ public:
                 const auto open_type=subscreen?Read<uint32_t>(*subscreen+0x2C):std::nullopt;
                 return open_type==0x10;
             };
-            // Only these dispatch states mean a room load. Zero is also used at title;
             // 5/6 are ending/options. Retired STA_72 and the UI word are not triggers.
             if(game_routine && (*game_routine==1 || *game_routine==2 || *game_routine==4))
                 s.state=State::Loading;
@@ -614,7 +609,6 @@ public:
             // Mercenaries round is in progress (village stage; confirmed via the native HUD
             // countdown timer, score counter and "MISSION START" after Extras > The
             // Mercenaries > Game Start > Leon > stage 1, reproduced across two independent
-            // boots). The campaign only ever uses stage 1-3 (MapArea's village/castle/island);
             // stage 4 is unused by the base game, so this is a safe extension of an existing
             // HIGH-confidence field rather than a new memory address. Lowest priority of this
             // whole cascade (after Loading/Cutscene/Merchant/Title) so the mission-briefing

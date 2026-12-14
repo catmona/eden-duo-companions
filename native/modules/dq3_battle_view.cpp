@@ -282,7 +282,6 @@ BattleView BuildBattleView(const BattleViewInput& in) {
     const int enemy_y = v.swap ? SwapEnemyY : EnemyY;
     const int party_bottom = v.swap ? SwapPartyBottom : PartyBottom;
     o.I("dq3.b.swap", v.swap);
-    // the party row's layout gates (owner 2026-10-10, gen_manifest battle_party): N cards share the width;
     // pl adds 4 in the Follow enemy-turn swap
     o.I("dq3.b.pn", n_party);
     o.I("dq3.b.pl", n_party + (v.swap ? 4 : 0));

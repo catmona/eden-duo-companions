@@ -405,7 +405,6 @@ class ManifestTests(unittest.TestCase):
             fold_x, fold_y = 24 + pane_w - gen.FOLD_ARROW_W - 12, gen.BODY_Y - 20
             arrow_rect = [fold_x, fold_y, gen.FOLD_ARROW_W, gen.FOLD_ARROW_H]
             # every single-battle tab's own tappable background rect (battle_tabs' `rect(...,
-            # on_tap=...)`, not the label) -- on_tap in {btab0, btab1, btab2} on this gated row
             tab_taps = {'battle': ('btab0', 'btab1', 'btab2'), 'moves': ('btab3', 'btab0', 'btab1')}[page_id]
             singles_gate = {'battle': 'lp.bt.tabs.s', 'moves': 'lp.bt.sgl'}[page_id]
             tab_rects = [w['rect'] for w in page['widgets']

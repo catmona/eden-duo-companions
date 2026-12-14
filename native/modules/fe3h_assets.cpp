@@ -29,7 +29,6 @@ namespace {
 
 using fe3h_romfs::SourcePtr;
 
-// One section of a fixed_* table: ptbl child = 0x40 header {u32 magic, u32 count, u32 stride}
 // + count x stride rows.
 // One layer of a class icon (global sprite id, offset in the 32 x 32 cell).
 struct IconLayer {
@@ -1025,7 +1024,6 @@ constexpr SpriteSlot SpriteSlots[] = {
     {0xF6F3, 0xF7EA, 6108, false, 247, 0x1199674, 0x1AB0BC8, 0x6A88A0, 0xF945E508}, // g10 roster
     // g11 map-unit sprites (class icons, 0x5CF7E0 -> consumer 0x6A2240; loader 0x69B880 w0 =
     // 0x17DD): the dispatch accepts local <= 0x1F4A1, the table holds 0x5C5 real records (tex 0
-    // 1024^2 32 x 32 whole sprites / bodies, tex 1 / 2 512^2 20 x 20 heads + mounts, tex 3 128^2);
     // unused locals are placeholder copies of record 0 with n = 0.
     {0x1EEDD, 0x5C5, 6109, false, 0x5C5, 0x1291514, 0x1AB0BD0, 0x6A8900, 0xF945E908, false},
 };
@@ -2317,10 +2315,8 @@ bool LibraryImpl::Gauge(const EdenDsmodHostApi* host, std::string_view key, fe3h
 
 // fe3h:gbrange/<g>: the battalion gambit area grid of the unit Details page 3/3, 0x5D3CD0(g, 1)
 // (called from 0x1132E0 at panel + (56, 268)). g = battalion record +0x27 = row of fixed_data
-// s8 (80 x 0xD, [GOT 0x1AA81C0]) and s3 (80 x 0x18, [GOT 0x1AA8610]). Area type t = s8 +0xA;
 // target T = (10, 3), user U = (10, 3) on a 22 x 6 board of 24 x 24 cells (pitch static
 // main+0x21D9C10 = 24.0): t in {2, 3, 7, 8, 12} -> T = (10, 2); t in {0, 1, 5} -> arrow not
-// flipped and the user marker red 0x69D unless s3 +4 = k is in mask 0x2DB96 (k <= 0x11) or 0x12;
 // t == 6 -> U = (10, 4). Cells = the shape generator 0x41E4E0(t, T, U, dir 1) (emulated; table
 // below, relative to T; t == 3 also T itself, added by 0x5D3CD0). Draws, white, source-over, UV
 // = rect / texture (bilinear at texel centres, see ColourQuad): background 0x696 (530 x 146) at
@@ -2754,7 +2750,6 @@ bool UnitFaceIndex(Library& lib, const EdenDsmodHostApi* host, const UnitFaceInp
 }
 
 int FacilityMarkerSprite(uint32_t cid) {
-    // 0x5D9290: cid 0x12C..0x18C through the jump table at main+0xD4FDBC (0 = the default 0x79E;
     // ids >= 0x7B54 belong to an atlas slot not served here -> -1), cid 0x30 / 0x416 -> 0x7B0.
     static constexpr uint16_t Table[0x61] = {
         0x7A1, 0x7A0, 0x7A3, 0,     0x7C6, 0x7AB, 0x7A7, 0x7A2, 0,     0x79F, 0x7A5, 0,

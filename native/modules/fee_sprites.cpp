@@ -613,7 +613,6 @@ bool Sprites::Render(std::string_view suffix, std::vector<std::uint8_t>& rgba, s
         return true;
     }
 
-    // icon/<group>/<name>/<size> ; group in {godring, item, skill, weapon}
     if (kind == "icon" && p.size() == 4) {
         std::uint32_t size = 0;
         if (!ParseUInt(p[3], size) || size == 0 || size > 1024)

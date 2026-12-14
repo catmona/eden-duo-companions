@@ -292,7 +292,6 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
         uint64_t mgr = 0, set = 0, obj = 0, vt = 0, slot7 = 0, tree = 0;
         uint8_t alt = 0;
         // SaveMgr: obj = mgr+0x453 bit0 ? [set+0x130] : [set]; tree = [obj+0x20] (vtable slot 7,
-        // "ldr x0,[x0,#0x20]" pinned by the main reader); handles at tree+0x70+h = {base, off}
         bool ok = q(save_mgr, mgr) && g.Get(mgr + 0x453, alt) && q(mgr + 0x10, set) &&
                   q((alt & 1) ? set + 0x130 : set, obj) && q(obj, vt) && q(vt + 0x38, slot7) &&
                   slot7 == main_base + XPinSaveSlotTree.offset && q(obj + 0x20, tree);

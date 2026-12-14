@@ -244,7 +244,6 @@ class PackageContract(unittest.TestCase):
             self.assertTrue(b.get('point'))
             self.assertIn(b['when_equal']['page'],ids)
         self.assertEqual(M['page_binds'][31]['when_equal']['page'],'dimmed')
-        # 33 = ShootingRange (merchant's range session/round): dimmed, never Field/Case.
         self.assertEqual({k:M['page_binds'][33][k] for k in ('point','equals')},{'point':'re4.state','equals':33})
         self.assertEqual(M['page_binds'][33]['when_equal']['page'],'dimmed')
     def test_local_actions_only(self):

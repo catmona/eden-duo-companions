@@ -436,7 +436,6 @@ Frame Sample(const ReadFn &r, uint64_t base, const MapEpochSource &source,
       U32(data.data() + 4) != U32(obj.data() + 8) ||
       !catalog.NativeIndexOrderValid())
     throw std::runtime_error("entrance header");
-  // Native16a5554..5600 builds CRC->row ordinal directly from GSHT rows;
   // 1651608..160c stores that ordinal. The saved bit index is therefore
   // known even before the lazily loaded native map metadata exists.
   // Still authenticate an available runtime dictionary; a partial/corrupt

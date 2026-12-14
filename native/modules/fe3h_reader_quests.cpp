@@ -281,7 +281,6 @@ bool Reader::StepQuests(u64 s) {
             quest_job.reset();
             return true;
         }
-        // journal (0x2F6FA0 mode 0, comparator 0x2F6CE0): states 3, 2, 4, 5; red first, then id;
         // then the available quests (state 1) by id
         static constexpr int Rank[7] = {9, 9, 1, 0, 2, 3, 9};
         for (int q = 0; q < QuestN; ++q) {

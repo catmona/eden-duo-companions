@@ -651,7 +651,6 @@ std::optional<std::string> Reader::LoadAreaEnglish(std::string_view room_id) {
     }
     if (room_guids.empty())
       return {};
-    // Resolve source AssetGUIDs through the installed Addressables catalog;
     // no derived room->label map, localized ID or display GUID table is
     // shipped.
     constexpr std::string_view path = "Data/StreamingAssets/aa/catalog.json";

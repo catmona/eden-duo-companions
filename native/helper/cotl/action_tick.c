@@ -430,7 +430,6 @@ static int manual_task(Addr main, Addr task) {
            typed(main, task, COTL_ACT_MANUAL_ENFORCING_TYPEINFO);
 }
 
-// Is the follower asleep? OnInteract (0x2C59C7C..0x2C59D98) holds sleepers without ManualControl;
 // the helper always passes setManualControl = 1, so HardSwapToTask would interrupt the sleep. The
 // game's condition: no subtask (get_CurrentTaskType would otherwise take its type), state Doing,
 // and for FollowerTask_Sleep (type 7) not get_isAwake. get_isAwake throws in winter without _brain
@@ -748,7 +747,6 @@ static uint32_t command_refusal(Addr main, Addr info, uint32_t command, uint32_t
         return COTL_ACT_REASON_NOT_AVAILABLE; // on its own every parent ends in CloseAndSpeak
     case 3:  // GiveItem: no wheel offers it
     case 83: // GiveLeaderItem: ends in MMConversation.Play, which waits for the A (ruling on gifts)
-    // Show/Hide: the branch 0x2C5CA64 closes with Close(0, 0, 1) and calls OnInteract on our stack;
     // replicated, the helper would call SetFollowerCostume, which looks up skins and throws in
     // Skin.AddSkin if one is missing (ruling on show/hide, fix round 1)
     case COTL_ACT_COMMAND_HIDE_NECKLACE:
@@ -919,7 +917,6 @@ static void end_run(Addr player, Addr mailbox, Addr main, Addr f, uint32_t seq, 
         release_follower(main, mailbox, f);
 }
 
-// Class of the command array. The handler only reads length and data and does not check the type;
 // FollowerCommands[] has no TypeInfo slot, int[] has the same shape. Unresolved, the slot holds a
 // token: then resolve it as the game itself does. 0: cannot be obtained.
 static Addr command_array_class(Addr main) {

@@ -11,7 +11,6 @@ namespace echoes {
 // fully authenticated native snapshot, then observes exact native icon focus.
 // Only the original UI cursor pair is written: no world/save/shared_ptr edits.
 // Native update 25b7428/25b74fc writes/clamps this same aligned XY pair. A short
-// nonzero native refresh input must already be active before it to bypass old-focus easing;
 // one write is not proof of native focus or completed travel.
 template<class Write> bool DirectWarpTarget(const ReadFn &read,uint64_t base,bool matches,
  const NativeWarpCatalog &catalog,const WarpMenuSnapshot &expected,uint32_t ordinal,Write &&write) {
@@ -25,7 +24,6 @@ template<class Write> bool DirectWarpTarget(const ReadFn &read,uint64_t base,boo
     !at->cursor_known||!std::isfinite(at->cursor_x)||!std::isfinite(at->cursor_y)||
     std::abs(at->cursor_x)>1e7f||std::abs(at->cursor_y)>1e7f)return false;
  // Re-read the complete authenticated source and target set. The warmed-up
- // native stick may legitimately change cursor/focus between observations;
  // those transient values are not the target authority. Map/icon/permission
  // identity must still be identical. No retry after a source difference.
  const auto fresh=ReadWarpMenu(read,base,matches,catalog,true);
@@ -40,7 +38,6 @@ template<class Write> bool DirectWarpTarget(const ReadFn &read,uint64_t base,boo
  return write(expected.component+0x398,bytes.data(),bytes.size());
 }
 // Native zoom-out transitions preserve the previous index and interpolate
-// through Zoom state1. Queue that same lifecycle once with target index0;
 // the original entry owns animation, layout callbacks, sound and camera.
 template<class Write> bool RequestNativeFullZoom(const ReadFn &read,uint64_t base,bool matches,
  const NativeWarpCatalog &catalog,const WarpMenuSnapshot &expected,Write &&write) {

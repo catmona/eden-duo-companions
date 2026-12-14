@@ -47,7 +47,6 @@ struct RecipesView {
  int alt_open=-1;
  // Iteration 8 item 9 (owner, 2026-10-18): slots whose alternatives GROUP is byte-identical
  // (confirmed real in CookData: 10/138 recipes repeat a group across 2+ slots, e.g.
- // Item_Cook_B_16's monster-part slots) merge into one pop-up with a holding-box-style tray;
  // alt_tray_chosen marks which of those merged slots this pop-up visit has already picked
  // (reset whenever the pop-up (re)opens). Single-slot (non-merged) pop-ups are unaffected:
  // picking there still commits + closes immediately, same as before this iteration.

@@ -18,7 +18,6 @@ struct RecentGear {
   }
   void update(const Snapshot& pouch,int type,const std::string& attached) {
     if(type!=0 && type!=1){*this={};return;}
-    // A transient invalid pouch read (mid-transition, e.g. a weapon breaking) keeps the history;
     // find() re-validates every identity against the next valid pouch.
     if(!pouch.valid)return;
     const Item* equipped{};

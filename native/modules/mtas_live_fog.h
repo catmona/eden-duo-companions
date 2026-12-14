@@ -19,7 +19,6 @@ namespace mtas {
 // reveals that came from neither stamps nor the loaded save). A cell the RT reveals that neither
 // knows stays fogged: the uninitialised-memory stripes of a poisoned save (never more than native).
 // The gated reveal is published twice:
-//  - Key()/Image(): FogSide^2, alpha = fog, the mask of the fog-art overlay over the whole map;
 //  - per MapGrid tile: Tile(i) Hidden (nothing revealed: not drawn), Full (drawn unmasked) or
 //    Masked (TileMaskKey(i)/TileMask(i): TileMaskPx^2, the tile's own bilinear crop of the gated
 //    reveal, sampled where the host's stretch puts each mask pixel, so neighbouring tiles meet).

@@ -772,7 +772,6 @@ private:
 // battle HP on the bottom only" AND "the companion is on screen"; it is written every tick with a
 // heartbeat, so the guest drops the hide by itself if the module ever stops.
 //
-// The setting is read with get_i64("@flag:battle.hp_top") (runtime 22 hosts from Eden Duo 1.3.2 on;
 // an older host answers the fallback, and the plates remain visible). HudWant() is
 // the whole rule.
 struct HudStatus {

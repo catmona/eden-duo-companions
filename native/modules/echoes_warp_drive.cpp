@@ -142,7 +142,6 @@ WarpPulse WarpPrepareDrive::Advance(const ContextSnapshot &c,const MapSnapshot &
             y<0?(x>0?WarpPulse::SouthEast:x<0?WarpPulse::SouthWest:WarpPulse::South):
             x>0?WarpPulse::East:WarpPulse::West;
   // Repeat the same owned analog2-frame token each host tick to sustain this
-  // bounded hold, then explicitly neutralize. Large moves escape native snap;
   // small corrections use shorter holds. Readback must show actual movement.
   const uint64_t hold=std::max(std::abs(dx),std::abs(dy))>24?FarHoldTicks:NearHoldTicks;
   moving_=true;move_until_=tick+hold;origin_x_=menu.cursor_x;origin_y_=menu.cursor_y;
@@ -261,7 +260,6 @@ WarpPulse WarpTravelDrive::Advance(const ContextSnapshot &c,const MapSnapshot &m
  bool changed=world_seen_&&(initial_world_.level_key!=player.world.level_key);
  if(world_seen_)for(size_t i=0;i<3;++i)changed|=std::abs(initial_world_.xyz[i]-player.world.xyz[i])>0.25f;
  // Some native execution states last less than a host observation. A changed
- // authenticated world at the exact original target is the alternate proof;
  // merely closing the map with unchanged coordinates cannot complete travel.
  if(!execution_seen_&&(!departure_seen_||!changed)){arrival_seen_=false;return WarpPulse::None;}
  if(!arrival_seen_){arrival_seen_=true;stable_at_=tick;arrival_x_=player.native_layout[0];arrival_y_=player.native_layout[1];return WarpPulse::None;}

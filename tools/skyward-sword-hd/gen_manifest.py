@@ -167,7 +167,6 @@ REALM_NONE = 'S300'            # no realm drawn
 S000_SPAN = 26000              # S000's drawn faces (x -9539..14466, z -13631..7395) with a margin
 TRIAL_UPX = 200  # world units per page px: the realm blob keeps its native size against Link's 84 px head (native: ~50 px head, 325 units per px)
 # dungeon stage -> dungeon-flag scene index (slot+0xA64 + 16*index: u16[8]; [0] bit 0x02 = Dungeon Map,
-# 0x80 = boss key; [7] = rooms visited). Indices from ssrando MAP_TO_FLAGINDEX; Skyview map bit
 # confirmed live 2026-11-07 (clearing it hides the native map layout).
 DUNGEON_INDEX = {'D100': 11, 'D101': 12, 'D200': 14, 'D201': 15, 'D300': 17, 'D301': 18, 'D003': 20}
 DUNGEONS = set(DUNGEON_INDEX)
@@ -751,7 +750,6 @@ def build():
                     'on_tap': 'l_toggle', 'haptic': 'light'})
     # ZR top-right / R bottom-left corners (dev.47 swap; owner 2026-11-11), each the native HUD's
     # item: ZR = the equipped B-item (slot+0x53AE, tier icon + ammo; module PublishShortcuts sc0),
-    # R = the R item (lastUsedPouchItemSlot slot+0x53B0 -> pouch entry, icon + count; empty /
     # invalid slot = empty socket). The button glyph is a badge on the inner, screen-facing corner
     # (ZR bottom-left, R top-right), so the socket and item sit centred and larger; the count stays
     # bottom-right. A tap opens where each is changed: ZR -> Gear (ZR hub), R -> Bag on its Pouch tab
@@ -914,7 +912,6 @@ def build():
         {'name': 'sc0.count', 'all_nonzero': ['sshd.sc0.on', 'sshd.sc0.hasn']},
         {'name': 'arrows.d0', 'expr': 'floor(arrows / 10) % 10'},
         {'name': 'arrows.d1', 'expr': 'arrows % 10'},
-        # shield = the pouch entry holding a shield id (pouch ids share the item enum; batch5)
         {'name': 'shield.id', 'expr': '(pouch.id0 >= 116 && pouch.id0 <= 125) ? pouch.id0 : (pouch.id1 >= 116 && pouch.id1 <= 125) ? pouch.id1 : (pouch.id2 >= 116 && pouch.id2 <= 125) ? pouch.id2 : (pouch.id3 >= 116 && pouch.id3 <= 125) ? pouch.id3 : (pouch.id4 >= 116 && pouch.id4 <= 125) ? pouch.id4 : (pouch.id5 >= 116 && pouch.id5 <= 125) ? pouch.id5 : (pouch.id6 >= 116 && pouch.id6 <= 125) ? pouch.id6 : (pouch.id7 >= 116 && pouch.id7 <= 125) ? pouch.id7 : 0'},
         {'name': 'shield.dur', 'expr': '(pouch.id0 >= 116 && pouch.id0 <= 125) ? pouch.n0 : (pouch.id1 >= 116 && pouch.id1 <= 125) ? pouch.n1 : (pouch.id2 >= 116 && pouch.id2 <= 125) ? pouch.n2 : (pouch.id3 >= 116 && pouch.id3 <= 125) ? pouch.n3 : (pouch.id4 >= 116 && pouch.id4 <= 125) ? pouch.n4 : (pouch.id5 >= 116 && pouch.id5 <= 125) ? pouch.n5 : (pouch.id6 >= 116 && pouch.id6 <= 125) ? pouch.n6 : (pouch.id7 >= 116 && pouch.id7 <= 125) ? pouch.n7 : 0'},
         {'name': 'shield.valid', 'expr': 'shield.id >= 116 && shield.id <= 125'},
@@ -1502,7 +1499,6 @@ def build_pages(manifest, data_points):
 
     # --- Collection: owned bugs and treasures as native icon grids with counts, in one scroll
     # region. Counts are 7-bit fields in the item-flag u16 words slot+0xA34..0xA4F (lo = bits 0-6,
-    # hi = bits 7-13), mapped against the native Collection screen on hero (all 28 values) + two
     # pokes for the duplicate values (2026-11-07). Icons: the native Collection's pattern
     # animations in Layout/DoButton (commonIcon_00_bugs: tr_bugIcon_00..11; commonIcon_01_sozai:
     # tr_sozaiIcon_03 + uk_so*_00), matched to the item names (ids 161-176) by their art.

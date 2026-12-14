@@ -245,7 +245,6 @@ private:
     bool scan_active_ = false;
     u64 scan_cursor_ = 0;
     u64 scan_end_ = 0;
-    // Starts already "expired" so the very first sample that needs a scan starts one right away;
     // only a *failed* full pass re-arms the backoff (see RunScanSlice / kScanIdleTicks).
     int scan_idle_ticks_ = 1 << 30;
     u64 last_scan_pages_ = 0; ///< pages the most recent RunScanSlice looked at (perf diagnostic)

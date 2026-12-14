@@ -146,7 +146,6 @@ inline constexpr uint64_t kTaskState = 0x20;
 inline constexpr int32_t kTaskStateDoing = 4;
 
 // Health (base class of HealthPlayer): live values of the hearts in half hearts
-// HealthPlayer: the getters read the own PLAYER_* fields, not the base fields of Health;
 // only get_TotalSpiritHearts reads the base field _TotalSpiritHearts
 namespace health {
 inline constexpr uint64_t kTotalHp = 0x400;

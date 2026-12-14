@@ -639,7 +639,6 @@ void Reader::ReadBattle(Out& o, u64 s) {
     // bt.dz_on = the game's own danger display toggle (G+0x3D52).
     o.I("bt.dz_on", gb.turn[GDangerOn - GTurn]);
     // bt.dz.native = the game's own ZR "Danger Area" toggle G+0x3D52 (0x182FC4; also flipped in
-    // states 1 / 2 at 0x1853BC / 0x1980DC / 0x19C824, cleared on battle start 0x93A9C / 0x1941CC);
     // the minimap draws tile +0x27 b0 while it is set (0x10AEC0), the same tiles as bt.dz_img.
     o.I("bt.dz.native", gb.turn[GDangerOn - GTurn] ? 1 : 0);
 #ifndef NDEBUG

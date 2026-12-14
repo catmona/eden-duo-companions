@@ -259,7 +259,6 @@ public:
         battle_own_actor_ = 0;
     }
 
-    // The game's unlocked Flying Taxi destinations prove that a DLC region was discovered;
     // seen DLC species alone do not (they can arrive through trades without owning the DLC).
     // The module supplies this only after a successful native FLY_QUERY. Until then DLC
     // totals and entry lists remain unavailable instead of exposing the complete region size.
@@ -3401,7 +3400,6 @@ private:
     //              something other than the field sentinel for more than `kReloadTriggerTicks`
     //              (300ms) AND party/zone no longer confirm the same place. A normal town's
     //              unnamed camera remains in field; it is not a menu/reload signal.
-    //              -> kBattle on the battle signal;
     //              -> kMenu on the overlay bucket (checked AFTER the zone-change/reload checks,
     //              so a Fly opened from the Town Map is read as a reload, not swallowed as "just
     //              menu").
@@ -3726,7 +3724,6 @@ private:
     // A wild foe's shiny mark: the game's wild-encounter PK8 (party format, encrypted) at
     // heap+0x8FEA3648 (SysBot.Pokemon WildPokemonOffset == CaptureSight Pk8Offset::Wild,
     // contracts/MEMORY-LEADS-132.md section 7). Fail-closed: only a checksum-valid, non-Egg PK8 of
-    // the shown foe's species counts;
     // any other battle (raid; a trainer's mon of another species than the last wild one) reads "not
     // shiny". Cached per foe identity. Live 2026-11-01: the buffer holds the current wild foe.
     static constexpr u64 kWildPk8Offset = 0x8FEA3648;
@@ -3999,7 +3996,6 @@ private:
             PubI(host, key, valid[static_cast<std::size_t>(side)] ? 1 : 0);
             if (!valid[static_cast<std::size_t>(side)]) continue;
             // field_rows_ (the flat "all active conditions" list PublishFieldRows reads later
-            // this same tick) must stay live every tick, so it is rebuilt unconditionally here;
             // only the heavier per-effect detail publish below (name/description/turns text) is
             // cached on a signature of this side's decoded effects (field values, not raw struct
             // bytes -- SideEffect/Timer have bool+uint32_t padding that is not reliably
@@ -5187,7 +5183,6 @@ private:
 
                 // Move identity now comes straight from the live battle struct's own move id
                 // (sw_battle.h's Move::move_id, found+verified this task) -- no more matching the
-                // active battler against a party slot by species+level (that heuristic is gone;
                 // this is strictly more correct, since it also resolves for a species the party
                 // doesn't currently hold, e.g. after a switch this reader hasn't re-cached yet).
                 bool name_ready = false;

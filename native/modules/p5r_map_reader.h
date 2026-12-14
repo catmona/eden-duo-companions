@@ -82,7 +82,6 @@ bool Sample(Read&& read, u64 main, u64 field, Map& output) {
                 };
                 if (rd_u16(rowdata, 0) != ids[0] || rowdata[2] != ids[1])
                     return false;
-                // Native C2C2B4/C2C308: dungeon ignores row subvariant;
                 // normal fields compare row byte+3 with cached u16 at ctx+2F2.
                 const bool dungeon = ids[0] >= 100 && ids[0] < 200;
                 if (!dungeon && (rowdata[3] != field_variant || map_variant != field_variant))

@@ -843,7 +843,6 @@ struct Module {
         }
     }
 
-    // The jukebox on the bottom screen. When the game's song picker is open (jukebox_bg exists;
     // the dialogue opens it at the start of each shift) the module asks the game itself, through
     // the mailbox, what it shows: the page (global.cur_juke, songs 5*page+1..5), the 12 playlist
     // slots (global.playlist, 0 = empty), the song names (global.shortplayliststrings, the console
@@ -1049,7 +1048,6 @@ struct Module {
         for (int i = 0; i < kJukeSlots; ++i)
             JQ(kDsListFindValue, {{jk_list}, {double(i)}}, [this, i](const RV& r) { jk_slot[i] = r.kind == 0 ? int(r.num) : 0; });
         JGlobal("change1slot", [this](const RV& r) { jk_sel = r.kind == 0 ? int(r.num) : -1; });
-        // The game starts its own preview (previewicon 1) when its cursor comes to rest on a song;
         // ours sets it to 0. Then ours stops, so the two never play over each other.
         JGlobal("previewicon", [this](const RV& r) {
             if (r.kind != 0 || r.num < 0.5 || !jk_preview || jk_songs < 0) return;
@@ -1749,7 +1747,6 @@ struct Module {
 
     // ---- Jill on the stand-by screen (Bar Detective's dialogue watch, 15 Oct 2026) ----
     // S-0x60 is the dialogue line as the game types it out ("J", "Ji", ... "Jill: Here. Happy
-    // now?"). The module reads the player's own script files (romfs scripts/<lang>/scriptN.txt;
     // the same line numbers in every language) and finds the line being typed: its text is the
     // script line without its [..] tags, '#' line breaks kept. The line says who talks (Jill's
     // carry [XS:jilltalk,1]) and where we are in the day, which picks her face: the game's own
@@ -1793,7 +1790,6 @@ struct Module {
     // The two slots (the nights with two customers at once: global.slotamount 2). The game keeps
     // each slot's shaker apart -- mod_<ingredient><a|b> (mod_aa .. mod_ea, mod_ab .. mod_eb), its
     // Ice (otr_a / otr_b) and Age (age_a / age_b), mixed_a / mixed_b once mixed -- and
-    // global.change_slot says which one is at the front. The bar reads slot 1 from memory as ever;
     // while slot 2 is at the front its contents come from those globals. A tap on a slot button
     // puts the game's cursor on that slot (where the game's own mix_action puts it: 489,101 /
     // 563,101) and presses A, so the game's slot code does the switch.

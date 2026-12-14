@@ -62,7 +62,6 @@ std::vector<uint8_t> Synthetic() {
     put<uint32_t>(f, 3); // positions
     put<uint32_t>(f, 0);
     put<uint32_t>(f, 8);
-    // nodes {?, child0, child1}
     for (uint16_t v : {uint16_t(0), uint16_t(1), uint16_t(2), uint16_t(0), uint16_t(0), uint16_t(0),
                        uint16_t(0), uint16_t(0), uint16_t(1)})
         put<uint16_t>(f, v);

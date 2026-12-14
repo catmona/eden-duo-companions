@@ -813,7 +813,6 @@ void BattleRoleChanges(const EdenDsmodModuleApi* api,const EdenDsmodModuleExtens
   Image shown;CHECK(ext->load_image(instance,&h,host.texts["ot0.screen"].c_str(),&shown,Sink));
   CHECK(shown.rgba==original.rgba);
   api->tick(instance,&h);CHECK(host.Float(Host::HudWidget+0x1cc)==0);
-  // Real GameOver keeps app26 while the battle record has all actors at0 HP;
   // saved Formation resources may still have their pre-battle values.
   host.Put(Host::BattleData+0x300,std::array<int32_t,8>{});
   Sample(api,instance,h);api->tick(instance,&h);

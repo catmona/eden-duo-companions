@@ -36,9 +36,7 @@ using u32 = std::uint32_t;
 using u64 = std::uint64_t;
 using Bytes = std::vector<u8>;
 
-// ---------------------------------------------------------------------------------------------
 // 1. Synthetic .bffnt builder
-// ---------------------------------------------------------------------------------------------
 
 void PutU8(Bytes& b, std::size_t at, u8 v) {
     if (b.size() < at + 1)
@@ -301,14 +299,12 @@ void TestStyled() {
     std::puts("smo_font: Styled() PUA UTF-8 encoding passed");
 }
 
-// ---------------------------------------------------------------------------------------------
 // 2. Host-free decode of the real FontData.szs (skipped cleanly if the private dump is absent)
 //
 // Yaz0 decompress + SARC member lookup, ported read-only from native/modules/mk8d_assets.cpp
 // (SarcFind/SarcHash/Yaz0Decompress) -- test-only infrastructure to reach the six .bffnt member
 // files inside the one real archive this test opens; production code never needs this, because
 // host->read_romfs("base:...#Member.bffnt", ...) already does the same decode on the host side.
-// ---------------------------------------------------------------------------------------------
 
 bool Fits(std::size_t size, std::size_t o, std::size_t n) {
     return o <= size && n <= size - o;

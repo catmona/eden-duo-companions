@@ -57,9 +57,6 @@ const std::optional<SmoRomfsTables::Tables>& RomfsTables() {
     return cached;
 }
 
-// ---------------------------------------------------------------------------------------------
-// 1. Synthetic BYML: {"A": 42, "B": "hi", "C": [true, false]}
-// ---------------------------------------------------------------------------------------------
 
 void PutU8(Bytes& b, std::size_t at, std::uint8_t v) {
     if (b.size() < at + 1) b.resize(at + 1, 0);
@@ -204,9 +201,7 @@ void TestItemNameColumn() {
     std::puts("smo_save: ParseItemNameColumn passed");
 }
 
-// ---------------------------------------------------------------------------------------------
 // 2. Real save fixtures + the package's own shipped native-table TSVs
-// ---------------------------------------------------------------------------------------------
 
 /// Private save fixtures root (SMO_SAVE_FIXTURES, same convention as SMO_BASE_ROMFS in
 /// smo_font_test.cpp / DREAD_ROMFS etc. elsewhere in this directory): no private path is

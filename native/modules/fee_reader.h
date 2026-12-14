@@ -77,7 +77,6 @@ struct UnitRow {
     std::string dot;      // map dot sprite candidates "a|b" (unit icon _ job icon M/F _ weapon)
     std::string god_dot;  // Emblem dot sprite ("530Marth_Marth_NoWeapon")
     std::string edit_name; // UnitEdit.m_Name: the avatar's player-given name ("" = none)
-    // Displayed stats (CapabilityDefinition.Type order, Emblem/equipment boosts included);
     // -1 = unreadable. stats[0] is max HP.
     std::array<int, 11> stats{-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     bool done{};  // acted this phase (Unit.Status Fixed | Vision): not "ready"
@@ -287,7 +286,6 @@ private:
     bool focus_cursor_{true};   // the follow camera tracks the cursor (false after a list pick)
     int tile_x_{-1}, tile_z_{-1}; // inspected empty tile (cursor or a bottom tap), -1 = none
     // Shown map image per War map mode and the prefetched next one (war.mapnext): the shown key
-    // only changes once the next picture has been rendered (one in flight, no stale backlog);
     // while it renders, a pure pan of the shown picture is a host-side offset (war.map.dx/dy).
     struct MapShown {
         u64 hash{}, content{};

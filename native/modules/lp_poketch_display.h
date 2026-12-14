@@ -83,7 +83,6 @@ public:
         // A failed replacement must not leave a permanently misleading old app.
         if (now - frame.since >= std::chrono::seconds{3}) return {};
         // Historical Ready metadata cannot prove a runtime cache hit. Keep the
-        // last confirmed backup beneath a revisited key until a fresh decode;
         // if the key is cached its opaque image simply covers that backup.
         if (!frame.last.empty()) return frame.last;
         // Fullscreen can immediately enlarge the already cached boxed LCD.

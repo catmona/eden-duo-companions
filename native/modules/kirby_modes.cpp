@@ -2793,8 +2793,6 @@ constexpr Rgb InfoInk{0x37, 0x07, 0x00}, CommandInk{0x1B, 0x0A, 0x00};
 constexpr Rgb MagolorInfoInk{0x80, 0x2E, 0x00}, MagolorCommandInk{0x5B, 0x38, 0x00};
 constexpr std::string_view PauseFont = "FOT-RodinWanpakuPro-EB";
 
-// `tex` drawn k px per texel, its top left at (x0, y0), w x h px, averaging ss x ss samples per pixel;
-// `column` maps a texel column of the drawn picture to the texture's (a widened window repeats a strip);
 // its rows start at the texture's `row0`.
 template <typename Column>
 void Scaled(Image& out, const Image& tex, float x0, float y0, float w, float h, float k, int ss, Column column, float row0 = 0) {

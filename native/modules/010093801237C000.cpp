@@ -999,7 +999,6 @@ bool Reader::CellsLookValid(VAddr cb) const {
            std::fabs(xr - x0) < Eps && std::fabs(std::fabs(yr - y0) - Cell) < Eps;
 }
 
-// ---------------------------------------------------------------------------------------------
 // Water (static RE of build 646761F643AFEBB3).
 //
 // What the game's own area map / HUD minimap draws (main+0xE91F18, run every frame while the
@@ -1036,7 +1035,6 @@ bool Reader::CellsLookValid(VAddr cb) const {
 // record that differs from the box its ChangeIdx selects is mid-change, and only then the actor
 // is resolved the way DEBA8C does (hash tables and the scenario's layer maps, never a heap scan)
 // and its live collider box is sampled at 10 Hz until the game writes the final record.
-// ---------------------------------------------------------------------------------------------
 
 namespace {
 constexpr u64 WaterPoolVtable = 0x1A80EE8;     // CWaterPoolComponent
@@ -1895,7 +1893,6 @@ std::optional<Reader::ZoneFlags> Reader::ReadMinimapZoneFlags() const {
 }
 
 bool Reader::ReadEmmiCenter(VAddr actor) const {
-    // The actor keeps its world transform as a row-major 4x4 at actor+0x38 (rows of four floats;
     // row 3 is 0,0,0,1), so the translation is the last column: x at +0x44, y at +0x54, z at
     // +0x64. Settled from a handheld log with the Proto EMMI live: (17027, -3310)
     // in that column beside its spawn point SP_EmmyProto (16150, -3336). A unit that has not
@@ -1949,7 +1946,6 @@ bool Reader::EmmiEntityState(VAddr actor, EmmiInfo& info) const {
     // vtable 0x1A482D8 / thunk 0x55C338, Cave 0x1A43048 / 0x4F0DA0, Forest 0x1A43A40 / 0x4F325C,
     // Lab 0x1A443E0 / 0x4F8140, Magma 0x1A44D80 / 0x4F9524, Proto 0x1A45720 / 0x4FCE4C, Sanc
     // 0x1A46190 / 0x500154, Shipyard 0x1A46EF8 / 0x504780.
-    // What comes back with it: the +0x268 component's state word (+0x70, getter 0x113912C;
     // the bindings act only on 2 or 4); "enabled" as every consumer of the EMMI AI registry
     // tests it (main+0x24FBC8: component+0x20 set, owner+0x1B4 set, and owner+0x1B0 clear or
     // owner+0x1A8 set); and the component's own bTargetInsideEmmyZone (+0x14C35, a reflected

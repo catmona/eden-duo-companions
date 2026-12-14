@@ -2765,7 +2765,6 @@ void TestNoMap() {
     v = dq3::BuildMapView(in);
     CHECK(v.ints["dq3.m.wait"] == 1 && v.ints["dq3.mv.c"] == 1 && v.texts["dq3.m.card"].starts_with("module:dq3:sys/card/1168x724/0/"));
     in.loc = &loc;
-    // the event map: the place card (still for the time frame, names, Town Map) and the objective in the left card;
     // the title is the place, never "World Map"; no frame / zoom / Reset / full-map controls (no image)
     loc.map_id = "MAPLIST_C01R1101";
     loc.hour = 17; // EVENING -> the dusk still

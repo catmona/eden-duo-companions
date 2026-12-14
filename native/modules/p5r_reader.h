@@ -101,7 +101,6 @@ struct Member {
 // Camp member lists (D4B1). The native camp menus do not list the active party
 // but a roster built when the menu opens:
 //   7E3970 (SKILL, ITEM targets, camp main): protagonist, then 2,3,4,5,6,7,9,10 when joined
-//          (7E3AE0) or in the party array (880710, units+0x1CE0 u16[10]);
 //   7E3BB0 (STATS, EQUIP): protagonist, then 2,3,4,5,6,7,9,10 when joined, then Futaba (8)
 //          when joined.
 // 7E3AE0 joined test: id 1 always, id 2..10 = BIT_CHK(0x40000030 + k) through the jump table

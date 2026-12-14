@@ -194,7 +194,6 @@ void TestAbandon() {
     assert(f.U32(hm::OffReqSeq) == 1);
     assert(f.GuestFrame(hm::Result::Same));
     assert(c.Poll().code == hm::Result::Same);
-    // the race fixed in a7b19ad: the answer lands between the caller's empty Poll and Abandon;
     // Abandon must keep it so the next Poll reports it instead of dropping it
     assert(c.TryStage({hm::Op::TeamSwap, 2, 0xB000, 0xC000}));
     assert(!c.Poll().answered);

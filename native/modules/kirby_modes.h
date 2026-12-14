@@ -254,7 +254,6 @@ struct EpilogueTop {
 std::optional<Image> EpilogueBar(const Sources& src, const EpilogueTop& t);
 
 // The Arenas' page: the Epilogue's bar in the header's own yellow, the character's ability star in its slot (the
-// star's colours as CmnAbilityStarIcon_<name> sets them, linear) and the time so far in the middle of the long slot;
 // the name plates under the player's figure (pink, slanted on the right) and the boss's (red with yellow edges,
 // slanted on the left).
 // (the run's time is a label of the page over it, in the game's font: it changes every frame)

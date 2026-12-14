@@ -68,7 +68,6 @@ inline void publish_map_special(const EdenDsmodHostApi& h,const MapSpecial& v,bo
   // Travel Medallion = MapData+480 kind 42) are published on EVERY page, not only when `full`.
   // ReadyHyrule's native_special group reads the same botw.map.special.{0..3}.* keys, and since
   // perf2 the cpp passes full=false on Ready (map_entries_full), so with the runtime's per-tick
-  // snapshot clear the Ready circle never drew a placed medallion. 4 slots, no measurable cost;
   // the 150-slot guardian slice (unread on every page) stays gated by `full`.
   for(unsigned i=0;i<(full?v.entries.size():4u);++i){const auto& e=v.entries[i];const char* art=special_art(e.kind);
     const bool active=v.valid&&e.visible&&art;

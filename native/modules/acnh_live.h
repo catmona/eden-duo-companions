@@ -64,7 +64,6 @@ inline constexpr uint32_t Museum = 0x491220;   // MuseumLevel, Date[1024], Item[
 inline constexpr uint32_t MuseumItems = 0x492224, MuseumCount = 1024;
 inline constexpr uint32_t VisitorNpc = 0x494624; // s32[7]
 // GSavePlayerHouseList (NHSE MainSaveOffsets30 0x110 + 0x33cad0), one PlayerHouse2 (0x28A28) per player: HouseLevel u32
-// (+0, 1 tent .. 8 basement), Loan EncryptedInt32 (+0x10, Bells still owed), the loans paid in all EncryptedInt32 (+0x18;
 // 644,000 = 98,000 + 198,000 + 348,000 on the owner's level-4 save, checked on the 12-06 backup)
 inline constexpr uint32_t PlayerHouses = 0x33CBE0, PlayerHouseStride = 0x28A28;
 } // namespace M

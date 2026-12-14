@@ -253,7 +253,6 @@ bool BuildCollectionArt(Art& art, const ArtKey& key, const std::string& piece, c
         return true;
     }
     if (piece == "mat") {
-        // the cream mat behind the chosen work (art page, collect12): k = the work's place in the list * 4 + the looks;
         // it hugs the photo frame that ui/coll/pic draws in the same w x h place, so a wide painting no longer sits in
         // a box far taller than itself
         const int at = key.Int("k", -1) / 4;

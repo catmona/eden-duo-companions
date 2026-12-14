@@ -88,7 +88,6 @@ struct Finf {
     u8 default_glyph_w = 0, default_char_w = 0;
     // Host fallback ascent (mod_nx_assets.cpp ParseBffnt: "out.ascent = d[finf + 11]"), used only
     // when the TGLP cap-height probe below finds no ink above TGLP's own baseline. smo_text.py's
-    // research left this byte (and FINF+9/+10) unidentified ("not identified ... not used");
     // the host's own C++ parser names all three (height/width/ascent) -- only ascent matters here.
     u8 ascent = 0;
 };

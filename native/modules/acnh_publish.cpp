@@ -915,7 +915,6 @@ void Publisher::BuildClock(const live::LiveSnapshot& s) {
     if (mon_full.empty())
         mon_full = Msg("String/STR_Month", lab, MonthFull[g.m - 1]);
     // The HUD date (N_Date_00 panes per language, RegionLanguageType): month (0311) + T_MonthUnit
-    // (0307) + day + T_DayUnit (0308) in JPja/KRko/CNzh/TWzh; "day de month" (0309) in USes/EUes;
     // "day. month" (0310) in EUde; "month day" in USen; "day month" elsewhere. Weekday after the
     // date in USen, USes and the CJK languages, before it elsewhere.
     const std::string day = std::to_string(g.d);

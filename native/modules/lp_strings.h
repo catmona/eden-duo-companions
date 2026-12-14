@@ -35,7 +35,6 @@ struct Row {
     unsigned label_mask = 0;            // bit lp_lang::Variant: that variant shows the label
     std::array<std::string_view, 11> text; // our text by lp_lang::Variant ("" = English, [0])
 };
-// lp.t.<key>.w<scale>: the width a label of `scale` (fit_text down to min_scale within `wrap` px;
 // wrap 0 = no fitting) draws the row's text at.
 struct WidthSpec {
     std::uint16_t key;

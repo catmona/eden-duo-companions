@@ -219,7 +219,6 @@ bool ResolveAuto(const Host& h, const Owner& owner, u64 mailbox, u32 seq, Resour
     std::copy_n(metadata.data(), 26, card.name.begin());
     if (!NormalizeName(card.name) || card.name != owner.name || metadata[0x24] != sw_variant::kActive.save_game_version - 44 /* TrainerCard8 game: SW 0, SH 1 */ ||
         U32(metadata.data() + 0x1c) >= 1000000U) return false;
-    // RenderResource has two900-square aliases of the same native backing;
     // +D8 is its full-color NVNTexture, +220 another view, +368 an8-square alias.
     std::array<u8, 0xc0> t{};
     if (!Stable(h, target + 0xd8, t.data(), t.size()) || U32(t.data()+0x28) != 900 ||

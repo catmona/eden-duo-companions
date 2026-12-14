@@ -20,7 +20,6 @@
 namespace Fe3hReader {
 
 // ---- fixed data -----------------------------------------------------------------------------
-// The game's fixed-data pattern (e.g. main+0x3D8714): mgr = [var]; count = u32 [[mgr+hdr]+4];
 // entry i = mgr+8+i*0x18 when 0 <= i < count and its record [entry+8] is non-null, else entry 0.
 std::optional<u64> Reader::Entry(const Table& t, s64 i) const {
     if (!t.var)
@@ -452,7 +451,6 @@ std::string Reader::ItemIcon(int id, int uses) {
             icon = r[4] == 0x17 && r[9] != 0x56 ? r[9] + 0x7A : r[0xD] + 0x1D4;
         else if (type == 8) {
             // equipment (0x5D2CB4): sub = rec +0xD (0..3, else 0x1D4); rec +0x16 bit 7 ->
-            // 0x1EA + sub; +9 == 0x2C -> 0x1E2 + sub; +9 < 0x56 and not 0x2D -> 0x1E6 + sub;
             // else 0x1D4 + sub
             const u32 sub = r[0xD];
             if (sub > 3)

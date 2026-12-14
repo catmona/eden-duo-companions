@@ -58,7 +58,6 @@ GI, GAP, GLOW = 18, 6, 12               # grid inset, cell gap, selection glow s
 ROWS = 320                              # list rows (module MaxRows)
 
 # FontStyle numbers (native/modules/dq3_font.h) by (face, px): s = Plantin MT Pro Semibold, b = Bold,
-# a = Avenir Next W1G Demi (the native HUD's HP / MP labels). ('s', 26) is the plain Value range.
 STYLE = {('s', 26): 0, ('b', 26): 1, ('s', 24): 2, ('s', 28): 3, ('s', 30): 4, ('s', 32): 5, ('b', 24): 6,
          ('b', 28): 7, ('b', 30): 8, ('b', 32): 9, ('b', 34): 10, ('b', 36): 11, ('b', 40): 12, ('b', 44): 13,
          ('a', 24): 14, ('a', 26): 15, ('s', 22): 16, ('s', 20): 17, ('b', 22): 18, ('b', 54): 19}

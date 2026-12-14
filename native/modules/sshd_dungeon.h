@@ -65,7 +65,6 @@ inline FloorTable ParseFloorTable(const uint8_t* r) {
     return t;
 }
 
-// The native resolver: the preferred floor's band first (inclusive), then floors -3..4 in order;
 // none matches -> 0. `d201` = stage D201 / D201_1, where room 9 is Y <= -550 -> -1 else 0.
 inline int ResolveFloor(const FloorTable& t, float y, int room, bool d201) {
     if (d201 && room == 9)
@@ -225,7 +224,6 @@ inline MarkFields ParseMark(const uint8_t* mm) {
 // The native mark condition main+0xC732B0 (NPC map mark analysis):
 //   sceneOK = mode 0: flag != 255 && SF(flag); 1: flag != 255 && !SF(flag); 3: true; 2: cached +0x1A1
 //   storyOK = mode 0: Story(id) != 0; 1: Story(id) == 0; 3: true; 2: cached +0x1A0
-//   a = sceneOK && storyOK; toggle flag set -> a = disable_on_toggle ? false : !a;
 //   second story 1..254 -> a |= Story(second) != 0 (after the toggle).
 // `sf(flag, &v)` reads a scene / temp / zone flag of the mark's room, `story(id, &v)` a story
 // value (sshd_story.h); a read the result depends on that fails returns false (fail closed).

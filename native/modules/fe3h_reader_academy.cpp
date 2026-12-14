@@ -67,7 +67,6 @@ void Reader::ReadAcademy(Out& o, u64 s) {
         // Goals row (0x606E20; Byleth is not in the native Goals list): goal name part2[0x378B +
         // goal]; the goal's two skills 0x3D48F0 (goal table row +0xDB, u16 mask: first / second set
         // bit; a missing record -> sword / lance as 0x306990); per skill the plain icon 0xD52848[k]
-        // (0x62E2C8), "Next:" = threshold - exp, bar, rank circle 0x182 + min(rank, 11);
         // motivation face 0x1D0..0x1D3 by +0xC4 < 25 / 50 / 75 (0x6074A4, when +0xAC & 0xD == 1)
         // and the gauge fill = motivation / 100 (0x5CDDC0)
         const bool is_byleth = pid <= 1;

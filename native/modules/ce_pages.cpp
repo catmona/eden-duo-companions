@@ -787,7 +787,6 @@ SheetData LoadSheet(ce_draw::Art& art, int enemy_id) {
 // linked layout: the actor card widens (enemy card narrows) when the actor has more skills than
 // four rows hold, so the native two-column skill grid keeps whole names
 int LinkedEnemyW(const BattleView& v) {
-    // more than four skills: the native two-column grid needs a wider actor card (whole names);
     // the enemy card narrows to what its chips still need (at least 60 px apart; tags move down)
     if (v.skills.size() <= 4)
         return geo::LinkedCardW;

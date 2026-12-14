@@ -785,7 +785,6 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
                               key.Col("line", draw::Color("fff1c3ff")), out);
         if (!ok || out.Empty())
             return false;
-        // ?w=<px>: a fixed-width box with the digits right-aligned (one widget for any count);
         // digits wider than w are scaled down to width w (aspect kept, centred in the box height).
         if (const int w = std::min(key.Int("w", 0), MaxSide); w > 0 && w != out.w) {
             Image digits_img = std::move(out);
@@ -830,7 +829,6 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
         return BuildBackground(*this, key, out);
     if (family == "ui" && p.size() == 4 && p[1] == "tex") {
         // ui/tex/<Layout>/<Tex>?w&h&m=h|v|4&c=&k=&fill=stretch|fit|tile|pill|nine&b=&r=: any
-        // layout texture. m mirrors first (texture = left half / top half / top-left quarter);
         // c alone = MaskTint (^s masks), c + k = Tint(black k, white c); then the fill at w x h.
         Image t = Tex(p[2], p[3]);
         if (t.Empty())

@@ -215,7 +215,6 @@ def main():
     # yoru_view.cpp's LogTextSizeRow for the drawn plate positions these touch rects cover (hand
     # -synced, generous margins, same convention the Option page's own rects already use).
     # Hardening (2026-10-17, LEGIBILITY.md dense-list floor 88px): the drawn plates sit at y=18
-    # h=76, but nothing else occupies y=0..18 above them (Latest's own rect starts at y=92, well
     # below), so the touch rects extend up to the canvas edge (y=0) for a 94px-tall hit area --
     # a pure hit-box change, no visual change.
     touch("log", [942, 0, 92, 94], on_tap="log_smaller")

@@ -19,7 +19,6 @@ inline MapNames map_names(const EdenDsmodHostApi& h) {
   for(unsigned n=0;n<3;++n)if(!std::isfinite(r.xyz[n])||std::abs(r.xyz[n]-e.xyz[n])>.01f)return false;
   return !e.discovered||(read(h,r.source+0x34,r.seen)&&r.seen>=0);
  };
- // DLC (Master Trials/Champions' Ballad) inserts entries into the location array (1103 -> 1105);
  // later records move up by the number inserted before them. Catalog indices are base-game
  // order, so keep a running shift (never decreasing) bounded by the inserted count; every
  // candidate still has to pass the full name/position/source validation above.

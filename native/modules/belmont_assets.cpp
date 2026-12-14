@@ -334,7 +334,6 @@ std::optional<HostFont> Reader::LoadHostFont(std::string_view name, std::uint32_
             std::abs(*dilate) > 1 || *ratio < 0 || *ratio > 1 || *sharpness <= -1 ||
             *sharpness > 1 || *sx != 1 || *sy != 1 || *outline != 0 || *softness != 0)
             return {};
-        // TMP's ordinary unlit face shader: weight=(normal/4+dilate)*ratio/2;
         // alpha=saturate((SDF - .5 + weight)*scale + .5). For an orthographic
         // 1:1 pixel grid, rsqrt(dot(pixelSize,pixelSize)) = sqrt(2).
         const float factor = static_cast<float>(cap_height) / source->cap_line;

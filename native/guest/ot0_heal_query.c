@@ -213,7 +213,6 @@ ot0_heal_query(volatile Ot0HealMailbox *mailbox, Addr main) {
     result = OT0_HEAL_MODAL_OPEN;
     goto done;
   }
-  // Reflected Pawn.IsMoveInputIgnored: exec297ce04->virtual898;
   // KSPlayerCharacter VT6416cf0[898]=297f790 ->Controller virtual860.
   if (FN(0x297f790, int, Addr)(avatar) & 1) {
     result = OT0_HEAL_CONTROL_LOCKED;

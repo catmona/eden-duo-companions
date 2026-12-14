@@ -1857,7 +1857,6 @@ const Art::MapRes* Art::MapResources() {
             res->solid[c] = std::move(*t);
         }
     // dat/mapScrollTex_00.dat: 28-byte BE records {class u32, scale f32, f32, s16, u16, u16,
-    // RGBA endpoint 0, RGBA endpoint 1, pad}
     auto scroll = U8Get(arc, "dat/mapScrollTex_00.dat");
     if (!scroll) {
         error_ = "mapScrollTex_00.dat";
@@ -1883,7 +1882,6 @@ const Art::MapRes* Art::MapResources() {
             }
         }
     }
-    // dat/MapGradation.dat: "CSVD", u32 count, 44-byte records {name[32], high f32, low f32, RGBA}
     if (auto g = U8Get(arc, "dat/MapGradation.dat"); g && g->size() >= 8 && Be32(g->data()) == 0x43535644) {
         const uint32_t n = Be32(&(*g)[4]);
         for (uint32_t i = 0; i < n && 8 + (i + 1) * 44ull <= g->size(); ++i) {
@@ -2081,7 +2079,6 @@ std::shared_ptr<Art::StageTriangles> Art::StageTris(const std::string& st) {
                 return std::nullopt;
             };
             // a room with a past background (kcl/room_obj<n>k.kcl, registered by the time-shift
-            // actor) registers its own backgrounds as present-only (dRoom_c::setupBg SetUnkBase(1));
             // the native draw keeps bg state {0, 1} (present) or {0, 2} (past variant)
             std::vector<std::string> past;
             for (const auto& f : files)
@@ -2536,11 +2533,9 @@ std::optional<Img> Art::Map(std::string_view stage, uint32_t room_mask, int floo
     // every 30-unit step of the spiral stair (the treads stay white between grey step lines). The
     // native interior view fits the area to the screen and the line keeps its screen width: about
     // 1.1 % of the area's larger span in both live interiors (F001r: 4.5 px of the higher face + 1.5
-    // px of the lower one at 0.102 px per unit in a 1280 px capture, about 45 + 15 of 5675 units;
     // F010r: 8 px at 0.079 px per unit in 1920 px, about 100 of 9233 units). The picture spans the
     // area too (a GEN frame its larger span x 1.06 over 1520 px), so the widths are fractions of the
     // picture's drawn span: about 11 + 4 px on a GEN picture. A face counts as lower
-    // when it lies more than kStep below (more than its own slope explains: ramps draw no lines);
     // the empty paper is lower than every face. The native draws this line on interior maps (STIF
     // map context 3: F001r, F100_1 Inside the Great Tree, boss rooms ...) and on a dungeon's zoomed
     // map (live D100 near zoom: (110, 110, 100) = D100's edge RGBA, 5 px at about 0.087 px per unit,
@@ -3388,7 +3383,6 @@ std::optional<Img> Art::Bug() {
 }
 
 // dev.34 (item 9): a Triforce piece (MapSky mapIcon_01 N_triforce_00: P_triforceS_00 nh_tryForceMini_00
-// in gold (166,143,0) -> (255,246,151) over P_triforce_00, the same texture in black, 2 units down-left;
 // both 22 units), 26-unit canvas.
 std::optional<Img> Art::Triforce() {
     auto t = Layout("MapSky", "nh_tryForceMini_00");
@@ -4059,7 +4053,6 @@ std::optional<Img> Art::Build(std::string_view key) {
     }
     // dev.34: ctitle/<style>/<cap>/<w>/<h>/<MapText label>: the native map name with its own line
     // breaks (the native plate draws MAP_06 "Volcano \nSummit" on two lines), each line at cap (two
-    // or more lines at 0.8 cap), centred in a w x h box and shrunk to fit, never below kMinPlateCap;
     // an empty name = nothing.
     if (key.rfind("ctitle/", 0) == 0) {
         last_fit_cap_ = INFINITY; // no name drawn: nothing to fit

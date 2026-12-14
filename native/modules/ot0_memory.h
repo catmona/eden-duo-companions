@@ -87,7 +87,6 @@ struct Reader {
   // ot0_reader.cpp/ot0_battle.cpp's historical cap; other callers pass
   // their own, smaller, historical cap). `data_alignment` bounds the data
   // pointer's alignment when a.count > 0 (default 4, matching
-  // ot0_reader.cpp/ot0_battle.cpp's 4-byte-element arrays;
   // ot0_equipment.cpp/ot0_battle_selection.cpp pass 8).
   bool array(uint64_t p, Array &a, int max_count, int max_capacity = 4096,
              size_t data_alignment = 4, int min_count = 0) const {

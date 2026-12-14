@@ -673,7 +673,6 @@ void Publish(const Model& m, int team_focus, const Sink& sink) {
     }
     if (m.state == State::Title) {
         // "Press [A] to start" only while the MainMenu waits for that press (EState PressAnyButton,
-        // no save menu over it) and the game's own prompt is up (not during the intro before it;
         // without the helper the stage alone decides); the version text as the title renders it
         if (m.title_stage == 0 && !m.save_menu && m.title_prompt != 0)
             o.i64("ti.press", 1);
@@ -781,7 +780,6 @@ void Publish(const Model& m, int team_focus, const Sink& sink) {
             // DeadAlly skill lists only the one valid ally)
             if (player_turn && TargetTakes(b, a.ptr, true))
                 o.i64(Key('a', i, "tok"), 1);
-            // the ally target card (a skill on the own side): level, weak / resist, field slot;
             // only while one targets the own side (the cards show only then, b.tgta)
             if (!(player_turn && TargetsAllies(b)))
                 continue;
@@ -810,7 +808,6 @@ void Publish(const Model& m, int team_focus, const Sink& sink) {
             // the rows and the strip only while they show: target select hides them and the
             // level popup covers them (the page reads nothing of them then; steward re-check R5)
             const bool skill_rows = !b.targeting && !b.level_open;
-            // the focused skill has levels: its "[Y] Select Level" control (Y does exactly that);
             // 0/1, the window title's centred form reads !b.lvly
             const bool lvly = skill_rows && b.menu_open && b.level_hint && b.cursor >= 0 &&
                               b.cursor < static_cast<int>(b.skills.size());

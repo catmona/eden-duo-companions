@@ -46,7 +46,6 @@ MODULE_BUILDS = [b for b, ok, _, _, _ in BUILDS if ok]           # manifest modu
 SUPPORTED_TEXT = ", ".join(v for _, ok, _, v, _ in BUILDS if ok)  # "4.0.0, 3.0.3"
 MIN_RUNTIME = 13
 
-# mk.phase = SEQ+0x38 in a race scene, -1 elsewhere (verified live against the game). The data files carry the
 # windows: loading card = 0..PHASE_LOAD_MAX, race = PHASE_RACE_MIN..PHASE_RACE_MAX.
 PHASE_NAMES = ["loading", "loading screen", "fly-by", "intro end", "grid banner", "countdown",
                "racing", "local finished"]
@@ -1059,7 +1058,6 @@ for theme_i, theme in enumerate(("light", "dark")):
 
 # ---- actions ------------------------------------------------------------------------------------
 # Haptics (runtime 13 strengths, Android AuxPresentation): light = CONTEXT_CLICK tick,
-# click = KEYBOARD_TAP, confirm = CONFIRM, heavy = LONG_PRESS. Taps tick; USE ITEM confirms;
 # the horn clicks; a fired hold is "heavy" (the runtime's hold haptic, manifest haptics.hold).
 actions = {
     "mk.use_item": {"kind": "button", "button": "L", "frames": 6, "enabled_bind": "ui.me",

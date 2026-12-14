@@ -28,7 +28,6 @@ struct CheckpointVisibilitySnapshot {
 // hashes. Three equal samples and complete final trace replay; exact map/save
 // epoch. Output contains only positively proven marker references, never
 // guessed positions. Supported native condition categories1(active
-// quest),3(quest stage comparisons and inclusive range);
 // unsupported/sentinel/malformed conditions hide that marker. Caller must gate
 // gameplay/current map and independently prove native projection, icon
 // attachment/animation and terrain/story coverage before drawing.

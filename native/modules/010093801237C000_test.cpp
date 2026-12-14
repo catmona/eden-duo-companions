@@ -446,7 +446,6 @@ void CheckWater() {
         DreadTestDestroyReader(r);
     }
 
-    // 3. A fill: the target pool enters WATER_VOLUMES with a zero-height record at the start;
     //    its actor is only reachable through DEBA8C's scenario delegate (lookup flag 2).
     {
         WaterFixture f;
@@ -611,7 +610,6 @@ void CheckAssetFree() {
     }
     assert(!data->load_data(instance, &api, "module:dread:map/nowhere.geo", &got, sink));
     // The page strings: tick once the job is done (it is: load_data waited for it). The labels
-    // are gated by need_bind "menu_open", published only while the pause menu is open;
     // EDEN_DSMOD_MENU=1 (set before the first tick: the module reads it once) forces it open.
     module->tick(instance, &api);
     const auto& new_widgets = config.at("pages")[0].at("widgets");

@@ -141,7 +141,6 @@ struct Module {
         Drive(false,Talk(false));
     }
     // The game's open message window and choice list (p3p_talk.h). Never recorded for the pause
-    // replay: a closed window must not come back. While a choice is open the talk page shows;
     // half a second after it closes the previous page returns (choices often follow each other).
     bool Talk(bool battle) {
         std::optional<p3p_talk::Talk> t;

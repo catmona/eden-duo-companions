@@ -551,7 +551,6 @@ constexpr int CupNameEntries = 0x18;
 // (4.0.0 obj+0x35d, main+0x7d9200..0x7d9210; 3.0.3 obj+0x321, main+0x859f68..0x859f78) and
 // clears that byte every frame (main+0x7d9260 / main+0x859fd4). Writing 1 there is one native
 // horn event.
-// A native horn source re-arms the byte every frame while its input is held (main+0x33270);
 // the sound latch needs the request on consecutive frames and plays on release (main+0xaf148).
 // The module holds for HornHoldTicks (a tap: ~167 ms at the 60 Hz tick), re-arming the byte
 // whenever the game has consumed it, then stops; an unconsumed last write is taken back.
@@ -960,7 +959,6 @@ Reader::CtEntry Reader::ReadCtEntry(int raw) const {
     e.raw = raw;
     if (!ct_ok || raw < 0)
         return e;
-    // CtCourseLookup / CtListCount / CtListIndex: L = [[ctx+0xc]]; i = raw + 1 < u32 [L];
     // vec = [L+4] = {begin, end}; i < (end - begin) / 4; entry = [begin + 4i].
     const auto lp = Ptr(ct_ctx + ctgp::CtxCourses);
     const auto list = lp ? Ptr(*lp) : std::nullopt;

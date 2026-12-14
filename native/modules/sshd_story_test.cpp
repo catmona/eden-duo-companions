@@ -181,7 +181,6 @@ void Facts() {
     assert(get(hero, 509) == 1 && get(owner, 509) == 0 && get(hero, 180) == 1 && get(owner, 180) == 0);
 }
 
-// The live chain over a fake guest: main+0x182E1F0 -> manager, +0x18 -> metadata, +8 -> table;
 // main+0x2BF9CC0 -> save manager, +0x10 + 0x8E4 = words; the first group-1 object decides the
 // special-scene alternate.
 void Live() {

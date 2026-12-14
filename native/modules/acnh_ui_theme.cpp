@@ -289,7 +289,6 @@ bool C2Accent(Rgba c, Rgba& out) {
     static constexpr std::pair<uint32_t, uint32_t> kAccent[] = {
         {0x94d6c2, 0x3a5a9a}, {0x7fdcc4, 0x3a5a9a}, {0xfbe3d2, 0x7a3a5e}, {0x7a6444, 0xc8c4f0},
         // nightc3: the green and yellow bands take the night mocks' colours; the stitched seam (98bfa5), the plates
-        // (2f7a5e), the island ribbon (ffec4c) and the dark yellow band (63502c) keep theirs at night, as in the mocks;
         // the slate frame (7a8f98) takes C2's plate slate (IconPlate)
         {0xdcefd9, 0x2f6656}, {0xfbe9b8, 0x63502c}, {0x63502c, 0x63502c}, {0x98bfa5, 0x98bfa5},
         {0x2f7a5e, 0x2f7a5e}, {0xffec4c, 0xffec4c}, {0x7a8f98, 0x7c78b4},

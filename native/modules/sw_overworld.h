@@ -19,7 +19,6 @@
 #include "sw_variant.h"
 
 namespace sw_overworld {
-// Verified2026-10-28: two independent g0boots with differentmain/heap ASLR, weather0;
 // Player coordinates matched atspawn and changed reversibly onnativeleft/rightmovement.
 // Bike mounted byte changed0->1->0 withnativePlus. See privatefield research evidence.
 inline constexpr bool kWeatherRuntimeVerified = true;

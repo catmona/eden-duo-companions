@@ -153,7 +153,6 @@ constexpr std::array<ElementRule, 8> Rules{{
 }};
 } // namespace detail
 
-// unit: >= 0x292 bytes of the enemy unit; row: its affinity row (20 u16, by unit u16+0x20);
 // skills: its enemy record skills (8 u16 at record+0x16, by unit u32+8). Returns the native
 // effective affinity word for element e: exact for -1, 0..10 and 20..22 (fuzz-checked against
 // the native routine in an emulator, 62640 cases); 11..19 are not reproduced.

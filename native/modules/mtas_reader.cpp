@@ -1743,7 +1743,6 @@ Model Reader::Refresh(const EdenDsmodHostApi& host) {
     u64 current_date_data = 0;
     bool have_clock = false;
     if (m.time.ok) {
-        // Re-read CurrentTime.dateData once more here (ReadTime already validated the chain);
         // cheap, and keeps ReadMissions a pure function of a passed-in tick value for testing.
         if (const auto statics = ResolveRoot(main_base, SlotTimeModule, "TimeModule", 3)) {
             if (const auto self = U64(*statics + 0x0); self && Ok(*self)) {

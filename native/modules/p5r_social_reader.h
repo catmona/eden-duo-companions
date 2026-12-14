@@ -146,7 +146,6 @@ bool Resolve(Read&& read, u64 main_base, u64 main_size, Roots& out) {
     if (!code(PointsGetter, points) || !code(ThresholdGetter, threshold) ||
         !code(TitleGetter, title) || !code(NameGetter, name) || !code(ConfidantGetter, confidant))
         return false;
-    // and w8,w0,#0xffff; cmp w8,#1; b.ne; adrp; add; add x8,x8,w1,sxth#1; movz w9; movk w9,lsl16;
     // ldrh w0,[x8,x9]; ret
     u64 units{};
     if (points[0] != 0x12003c08 || points[1] != 0x7100051f || points[2] != 0x54000101 ||
@@ -160,7 +159,6 @@ bool Resolve(Read&& read, u64 main_base, u64 main_size, Roots& out) {
     r.points = units + field;
     if (!InMain(main_base, main_size, r.points, 2 * StatCount))
         return false;
-    // sub/and/cmp #3/b.ls; mov w0,wzr; ret; adrp; ldr [#slot]; ldr w9,[x8,#0x10]; add; and;
     // add x8,x8,w0,sxth#3; sub; add x8,x8,w9,uxtw#1; ldrh w0,[x8,#0x10]; ret
     constexpr std::array<u32, 6> ThresholdHead{0x51000428, 0x12003d08, 0x71000d1f,
                                                0x54000069, 0x2a1f03e0, 0xd65f03c0};

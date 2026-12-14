@@ -81,7 +81,6 @@ inline bool TypeImageSource(int personal_type_id, bool label, char* out, std::si
     const char* slug = kPersonalTypeSlug[personal_type_id];
     int n;
     if (label) {
-        // The type-name plate has its name baked in: the companion language's arc (sw_lang.h;
         // gen_manifest.py maps every offered language's plate in sprite_map).
         const std::string_view suffix = sw_lang::ArtSuffix(sw_lang::Current());
         n = std::snprintf(out, out_size,

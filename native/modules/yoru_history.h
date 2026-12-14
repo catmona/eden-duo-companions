@@ -10,7 +10,6 @@
 
 namespace yoru {
 // Marker CollapseSoftBreaks leaves where a soft wrap was joined. The English patch stores two
-// Latin characters per codepoint, so the spaces around a break are only visible after decoding;
 // JoinSoftBreaks then turns each marker into exactly one space (or nothing for raw text).
 inline constexpr char SoftBreak = '\x1f';
 // 2026-10-15 polish: script records hard-wrap a single LF for the MAIN screen's own window

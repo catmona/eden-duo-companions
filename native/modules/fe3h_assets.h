@@ -201,7 +201,6 @@ inline constexpr uint32_t SpriteMapBoard = 0x855;
 // Board placement (0x2B41C0, 1080p): pos (46, 36), size 1133 x 1003 (Abyss map 0x37: sprite
 // 0x7B8C, y 56). Floor labels (0x2B5330, not drawn on map 0x37; no Part I / II test): language
 // 1 / 2 (ENG): big numeral sprite 0x748 + floor (0x749 "1" .. 0x74B "3", 52 x 80, drawn in a
-// 42 x 66 rect by 0x5D7A60) + text GetText(0x442) = ENG_U msg part 1 #1090 "F" at size 44;
 // languages 3..8: text 0x6DB..0x6DD ("1F".."3F", part 1 #1755..1757) at size 44 instead. Both
 // tinted by colour index 0xBC (runtime table main+0x1B11CC0, u32 per index). 1080p positions:
 inline constexpr float MapBoardPos[2] = {46.0f, 36.0f}, MapBoardSize[2] = {1133.0f, 1003.0f};
@@ -243,13 +242,11 @@ inline constexpr uint32_t SpriteTalkNext = 0x1F, SpriteLogQuill = 0x26;
 std::string SpriteKey(uint32_t id);
 // Conversation UI (group 6 = LINKDATA 6086, sprite 0x1EC9 + texture #; NPC talk window T+0x1A28,
 // draw 0x478C00): speaker diamond + name tab 572 x 504, purple 0x1ED7 / gold 0x1ED8 (by T+0x708),
-// portrait mask 0x1ED9 (512 x 512); message paper 0x1ED6 (744 x 252), 0x1EDA / 0x1EDB (520 x 252);
 // auto / fast / pause buttons 0x1ECD..0x1ECF (64 x 64); name plates 0x1ED1..0x1ED3 (668 x 120),
 // 0x1EDC / 0x1EDD (576 x 88). Group 7 = 6097 headers / vine frames 0x3DA7..0x3DAC (Log: lead).
 inline constexpr uint32_t SpriteTalkTabPurple = 0x1ED7, SpriteTalkTabGold = 0x1ED8,
                           SpriteTalkMask = 0x1ED9, SpriteTalkPaper = 0x1ED6;
 // People "Occupants" panel (0x5C4EE0): paper 0x279 (1024^2 parchment) drawn at rect inset 4 px,
-// masked by a 9-slice torn-edge sprite through 0x5C3950 with {left, mid, right, top, mid, bottom}
 // texel slices = the sprite size: panel height >= 340 -> 0x259 (340 x 340: 160 | 20 | 160 both
 // ways), else 0x25F (232 x 120: 108 | 16 | 108 across, 50 | 20 | 50 down); Abyss variants 0x7B54
 // / 0x7B65; header underline 0x260 (460 x 40).
@@ -294,19 +291,14 @@ std::string GambitRangeKey(uint32_t g);
 inline constexpr uint32_t SpritePhaseBanner = 0x67D;
 // Battle overview / Prep "Conditions" panel (0x138930; layout table 0x1AFAEF0; 1080p):
 //   title plate 0x611 (768 x 152) at (0, 24); title centred x 384, y 82, glyph 38, max 26, 0x30
-//     outline 0x31 w3;
 //   TURN diamond 0x616 (208 x 208) at (728, 0) when turn != 0; "TURN" (msg 664) centred 832 y 53
-//     glyph 28; number (0x5C80E0) centred 827 y 96 glyph 30 x 40; 0x30 / 0x31 w3;
 //   Victory header 0x61E (384 x 72) at (282, 176), Defeat 0x61F at (282, 380); label (msg 598 /
 //     599) centred 474, y 193 / 397, glyph 36, gradient 0x56 FFF5B8 -> 0x57 EACC68 outline 0x58
-//     39301E (defeat 0x59 E3E5E7 -> 0x5A 818385, outline 0x5B 1A1A1A), w3;
 //   paper 0x61D (852 x 140) at (49, 232) / (49, 436); condition text centred 474, glyph 30, line
-//     26, colour 0x2E, top y 287 / 491 (one line) or 259 / 463 (more);
 //   unit plates (0x139390) in slots (103, 599), (545, 599), (103, 699), (545, 699) for armies with
 //     count > 0: 3-slice 0x610 at (x - 67, y + 7) 436 x 72 (fe3h:nine/1552/436/72/144/8/144),
 //     house icon {0x295, 0x296, 0x298, 0x297}[army] 70 x 84 at (x, y), label (msg 880 + army:
 //     Your / Enemy / Ally / Third Army) left (x + 75, y + 28) glyph 30 max 12, count right-aligned
-//     x + 293, y + 28 glyph 22 x 30; 0x30 / 0x31 w3;
 //   Untapped box 0x64E (182 x 108) at (745, 864) (or (943, 47) in the other mode); "Untapped
 //     Units:" (msg 363) centred 836 y 876 glyph 28 max 6 (squeezed), colour 5 009E73; count
 //     centred 836 y 922 glyph 21.92 x 30, colour 0x2E.
@@ -348,7 +340,6 @@ inline constexpr int UiCrestIcon(uint32_t crest) {
 }
 // Inline pad-button glyphs (text ESC 'P' <base-36 digit>, fn 0x3948F0, u32[28] main+0xCE70F0):
 // digit i -> 669 + i for i 0..24 (A B X Y, dpad, dpad L/R, dpad U/D, left, right, up, down, L,
-// R, ZL, ZR, L-press, R-press, +, -, L-stick, R-stick, capture, SL, SR, HOME ... see the report);
 // 27 -> 694 (beige set = 694..716); 25 / 26 -> atlas ids 7885 / 7887 outside this atlas.
 inline constexpr uint32_t UiButtonA = 669, UiButtonB = 670, UiButtonX = 671, UiButtonY = 672,
                           UiButtonL = 680, UiButtonR = 681, UiButtonZL = 682, UiButtonZR = 683,
@@ -368,7 +359,6 @@ inline constexpr uint32_t FontGlyphA = 438, FontGlyphB = 439, FontGlyphX = 440, 
                           FontGlyphSL = 446, FontGlyphSR = 447, FontGlyphPlus = 452,
                           FontGlyphMinus = 453, FontGlyphHome = 456, FontGlyphLStick = 473,
                           FontGlyphRStick = 474;
-// decode_font body: `bytes` = the manifest `font` asset ("FE3HFONT serif" / "FE3HFONT sans");
 // reads UTF8TBL from romfs and the metrics from guest memory. Any thread.
 struct FontOut {
     uint32_t line_height{}, first_codepoint{};

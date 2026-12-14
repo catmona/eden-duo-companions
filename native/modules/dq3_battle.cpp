@@ -447,13 +447,11 @@ s32 UnitIdOf(const BattleSnapshot& snap, u64 ctrl) {
 
 std::string ResolveBattleMenu(const GuestRead& read, u64 main_base, u64 main_size) {
     static const std::vector<CodePin> pins{
-        // the member in control: ldr x9,[x23,#0x78]; strb w8,[x23,#0xe0]; ldr w8,[x23,#0x130];
         // str w8,[x23,#0x100]; ldrsw x8,[x23,#0xa0]; add x8,x9,x8,lsl #4
         {0xae8f10, {0xf9403ee9, 0x390382e8, 0xb94132e8, 0xb90102e8, 0xb980a2e8, 0x8b081128}, {}},
         // the record being built at C+0xE0 (command byte +0xE1)
         {0xae8dcc, {0x910382f5}, {}},
         {0xae8ddc, {0x390386e8}, {}},
-        // enemy target cursor: ldrsw x9,[x19,#0x98]; mov w10,#0x28; mul; ldr x8,[x19,#0x30];
         // ldr x8,[x8,#0x150]; ...; ldr w1,[x8,x9] (the entry's group)
         {0xaeb2d4, {0xb9809a69, 0x5280050a, 0x9b0a7d29, 0xf9401a68, 0xf940a908, 0xf9400bf3, 0xb8696901}, {}},
         // enemy target decide: ... ldr w8,[x9,x8]; orr w8,w8,#0x20 (target = group | 0x20)

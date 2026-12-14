@@ -32,7 +32,6 @@ struct VehicleItem {
     // offered for every owned vehicle the server will reload (isVehicleSaved, ResetVehicleEvent.run).
     // Play-state rules (paused, menu open, AI worker on the combination) are checked again by the
     // game call itself at the moment it runs.
-    // root_node keys g_currentMission.nodeToVehicle (and is the vehicle hotspot's objectId);
     // network_id is the vehicle's own id. The call re-checks both before acting.
     uint64_t root_node{}, network_id{};
     bool can_enter{}, can_reset{};

@@ -23,7 +23,6 @@ struct NativeRiftRegion {
   std::string activate_flag, deactivate_flag;
   std::vector<std::vector<std::array<float, 2>>> rings;
 };
-// Worker-only parsing of original GSHT v2 resources. These describe metadata;
 // neither loaded regions nor location rows grant current
 // visibility/progression.
 bool ParseNativeLocations(std::span<const uint8_t>,

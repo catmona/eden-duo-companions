@@ -320,7 +320,6 @@ RoomFrame Frame(const DungeonMapDefinition &def, const DungeonMapArt &art) {
         (room.number >= 64 || !drawable.insert(room.number).second))
       throw std::runtime_error("drawable room");
   // Native definitions can contain floor-bearing rooms with no UiMapArea row
-  // (e.g. L_Dungeon002). Only authored area art contributes drawable bounds;
   // absent art must neither invalidate the floor nor invent a room focus.
   for (const auto &entry : art.rooms) {
     if (!used.insert(entry.room).second)

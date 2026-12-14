@@ -1071,7 +1071,6 @@ class Dev38Test(unittest.TestCase):
                 continue
             self.assertTrue(w['pan_zoom'])
             self.assertNotIn('view_idle_ms', w)  # no glide back by itself: only Reset does that
-            # home = the old near view: the follow window, centred on Link
             st = w['id'][4:]
             near = {'GEN': generator.GEN_NEAR_WINDOW, 'F023': generator.THUNDERHEAD_NEAR_WINDOW,
                     'S000': 2 * generator.S000_SPAN}.get(st, generator.MAP_NEAR_WINDOW)

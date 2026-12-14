@@ -41,7 +41,6 @@ inline EquipGuard PollEquipGuard(const EdenDsmodHostApi& h,const char* build_id,
     if(auto v=resolver.Read<uint8_t>(*pG+0x28))if(*v==3)g.bits|=RE4_EQUIP_GUARD_GAME_MAINLOOP;
     // ---- Q0: SubScreenCall's own permission predicate, re-implemented as pure reads ----
     if(s.health && (*s.health)[0]>0)g.bits|=RE4_EQUIP_GUARD_LEON_ALIVE;
-    // SubScreenCall also blocks on "Ashley carried + dead" (pSUB->id==3 && ashley_life<=0);
     // no live Ashley-HP reader exists, so this uses Leon's own already-driven game-over
     // state as a conservative stand-in, never a substitute for the real check.
     // Also refused inside a shooting-range session: r22c itemSave/gameEnd swap the whole

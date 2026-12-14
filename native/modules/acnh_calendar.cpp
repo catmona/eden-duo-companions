@@ -604,7 +604,6 @@ Mark MarkOf(const Entry& e, const Names& n) {
     case Kind::Season: {
         const SeasonInfo& i = Seasons[e.id];
         // v5 pagesb: a star sign shows its own star fragment (no "?" disc in its place), and every season's legend
-        // row says the day it starts, as the cell does (it was a "?" disc after the words that nothing opened);
         // the ornaments season keeps one name, the cell's "Ornaments" (collect10, b05 cal 3: the legend said
         // "Festive recipes, Dec. 15" for the same mark and wrapped, its "15" alone on the next line)
         const std::string sign = SignPic(i.item);
@@ -891,7 +890,6 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     // grid gets its row, FIX-pages1-r3 cal 1); cal.k.N.qa = a "?" tip after the words
     std::stable_sort(legend.begin(), legend.end(),
                      [](const auto& a, const auto& b) { return (a.first.key == "bday") > (b.first.key == "bday"); });
-    // every legend picture in one 40 px box, its empty margin dropped (FIX-pages1-r4 1: one size a row, not per icon;
     // b05 cal 2: near the cells' 44 px so a mark reads as the same mark)
     const auto KeyPic = [](const std::string& k) { return Pic(k, 40) + "&trim=1"; };
     std::vector<std::array<std::string, 2>> krows;

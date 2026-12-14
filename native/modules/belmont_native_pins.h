@@ -82,7 +82,6 @@ template <class Read> class Decoder {
       return false;
     matches = false;
     // Metadata is immutable, but remain bounded and journal all consulted
-    // bytes. Most unrelated component names differ at their first character;
     // do not decode their full class name and namespace on every map poll.
     for (std::size_t i = 0; i <= std::strlen(expected); ++i) {
       std::uint8_t byte{};

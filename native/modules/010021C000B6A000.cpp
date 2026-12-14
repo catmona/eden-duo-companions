@@ -55,7 +55,6 @@ struct Module {
 #if defined(__linux__) || defined(__ANDROID__)
             setpriority(PRIO_PROCESS, 0, 19);
 #endif
-            // Sources can become available after module creation. Each retry is transactional;
             // the reader receives the immutable result only after successful completion.
             while (!text_stop.load(std::memory_order_relaxed)) {
                 try {
@@ -177,7 +176,6 @@ EdenDsmodBool LoadImageCallback(void* p, const EdenDsmodHostApi* host, const cha
     return EDEN_DSMOD_FALSE;
 }
 
-// Font extension: the manifest `font` is a package text file naming the game font (CONTRACT.md);
 // the metrics come from the game's BMFont, the atlas is the manifest's font_atlas module key.
 EdenDsmodBool DecodeFontCallback(void* p, const std::uint8_t* bytes, std::size_t size,
                                  void* receiver, EdenDsmodFontSink sink) {
