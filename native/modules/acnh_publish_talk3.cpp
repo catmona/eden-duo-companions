@@ -1,10 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// ACNH companion publishing, v5 talk3 (context/mocks/p3/talk-event.png, talk-newday.png; p3_talk.py event(),
-// newday()): the event page (ev3.*) while the festive season is near, and the 5 AM new-day card (nd.*) once the
-// game day turns. Every fact is read from the game; what has no reader stays empty.
-
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -27,7 +23,6 @@ using namespace pub;
 
 namespace {
 
-/// debug.acnh.talk3: '1' forces the event page, '2' the new-day card (diagnostic builds only).
 char ForceTalk3() {
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
     char v[PROP_VALUE_MAX] = {};
@@ -44,11 +39,11 @@ constexpr const char* MonFull[] = {"January", "February", "March",     "April", 
 constexpr const char* WdAp[] = {"Sun.", "Mon.", "Tue.", "Wed.", "Thu.", "Fri.", "Sat."};
 constexpr const char* WdFull[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
 
-int Weekday(int64_t day) { // 0 = Sunday; 1970-01-01 was a Thursday
+int Weekday(int64_t day) {
     return static_cast<int>(((day % 7) + 11) % 7);
 }
 
-std::string DLong(int64_t day) { // "Sun., Dec. 6"
+std::string DLong(int64_t day) {
     const Ymd g = CivilFromDays(day);
     return std::string{WdAp[Weekday(day)]} + ", " + MonAp[g.m - 1] + " " + std::to_string(g.d);
 }
@@ -64,16 +59,16 @@ std::string Hour12(int h) {
     return std::to_string(h % 12 == 0 ? 12 : h % 12) + (h < 12 ? " AM" : " PM");
 }
 
-constexpr uint16_t Ornaments[] = {5730, 5731, 5732}; // ChristmasOrnamentA/B/C
+constexpr uint16_t Ornaments[] = {5730, 5731, 5732};
 
 bool IsOrnament(uint16_t id) {
     return std::find(std::begin(Ornaments), std::end(Ornaments), id) != std::end(Ornaments);
 }
 
-} // namespace
+}
 
-// The festive run from the game's CalendarEventParam (RowOn): xe = the next XmasEve on or after the game day,
-// r2s..r2e = the XmasReady2 run before it (festive recipes); false when the table has no such rows.
+/// The festive run from the game's CalendarEventParam (RowOn): xe = the next XmasEve on or after the game day,
+/// r2s..r2e = the XmasReady2 run before it (festive recipes); false when the table has no such rows.
 bool Publisher::FestiveDays(const live::LiveSnapshot& s, int64_t& xe, int64_t& r2s, int64_t& r2e) {
     Catalog* cat = services.catalog;
     if (!cat || !s.clock_ok || s.hemi < 0)
@@ -110,11 +105,6 @@ bool Publisher::FestiveDays(const live::LiveSnapshot& s, int64_t& xe, int64_t& r
     return r2s >= 0;
 }
 
-// event (p3_talk.py event()): on the event day itself (Toy Day, the game's XmasEve row for the hemisphere) and on
-// no other day: the day sheet, the 6 festive DIYs needing the fewest ornaments, and what of their materials the
-// pockets and storage hold. (talk3 opened it from 14 days before the festive recipes, so on a normal December
-// day it took over Home as soon as the island loaded; Thor, Dec 7.) The days before Toy Day are the new-day
-// card's festive row.
 void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     const char force = ForceTalk3();
@@ -143,10 +133,9 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
     o.T("txt.ev3.sub", DLong(xe) + "  \xC2\xB7  " + InDays(xe - today, true));
     o.T("txt.ev3.l1", today < r2s ? "Festive recipes from " + DLong(r2s) + ", " + InDays(r2s - today, false)
                                   : "Festive recipes now, until " + DLong(r2e - 1));
-    // the game's own words (rei/SP_rei.msbt 024: "you can shake a decorated cedar tree to find those [ornaments]")
+    // WHY: the game's own words: rei/SP_rei.msbt 024
     o.T("txt.ev3.l2", today < r2s ? "From then on, decorated cedars drop ornaments" : "Decorated cedars drop ornaments until then");
-    // the festive set: RecipeCraftParam rows whose CraftUnlock (raw column 0x34a742ad) is
-    // SeasonChristmasOrnament, matched to the catalog's recipes by UniqueID
+    // WHY: the festive set: RecipeCraftParam rows whose CraftUnlock (raw column 0x34a742ad) is SeasonChristmasOrnament, matched by UniqueID
     const Bcsv* rt = cat->Table("RecipeCraftParam");
     std::vector<const Catalog::Recipe*> set;
     if (rt && rt->Has(0x34a742ad)) {
@@ -171,7 +160,6 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
     std::stable_sort(set.begin(), set.end(), [&](const Catalog::Recipe* a, const Catalog::Recipe* b) {
         return orn(a) != orn(b) ? orn(a) < orn(b) : a->serial < b->serial;
     });
-    // the note counts what the six tiles are (the shown share of the set), then the learned ones of the whole set
     o.T("txt.ev3.note", std::to_string(std::min<size_t>(set.size(), 6)) + " of " + std::to_string(set.size()) +
                             ", fewest ornaments first  \xC2\xB7  " + std::to_string(learned) + " learned");
     std::unordered_map<uint16_t, int> have_p, have_s;
@@ -186,7 +174,6 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
     o.I("ev3.n", static_cast<int64_t>(n));
     std::vector<uint16_t> mats;
     int craft = 0, lshown = 0;
-    // tile geometry (p3_talk.py): L 24, P 18, G 24, LW 1192, cw = (LW - 2P - G) / 2, name at x + 92
     const int cw = (1192 - 36 - 24) / 2;
     for (size_t k = 0; k < 6; ++k) {
         const std::string p = "ev3.r" + std::to_string(k) + ".";
@@ -194,8 +181,6 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
         if (k >= n)
             continue;
         const auto* r = set[k];
-        // each row its own item picture and whether the recipe is learned (r5: six identical recipe cards, no row
-        // said learned); only a learned recipe counts as craftable
         const bool lrn = r->uid < 2048 && (s.recipe_collect[r->uid >> 3] >> (r->uid & 7)) & 1;
         lshown += lrn ? 1 : 0;
         craft += lrn && CanCraft(*r, have_p, have_s, storage) ? 1 : 0;
@@ -232,7 +217,6 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
     std::stable_sort(mats.begin(), mats.end(), [](uint16_t a, uint16_t b) {
         return IsOrnament(a) != IsOrnament(b) ? IsOrnament(a) : a < b;
     });
-    // every material of the shown recipes, the ones held at 0 too (p3_talk.py event(): 8 tiles at most fit)
     if (mats.size() > 8)
         mats.resize(8);
     o.I("ev3.hn", static_cast<int64_t>(mats.size()));
@@ -250,9 +234,6 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
     }
 }
 
-// newday (p3_talk.py newday()): Isabelle's morning card once the game day turns (5 AM) while the companion
-// runs; each row only where the module has its source: Daisy Mae's price (Sunday morning), K.K.'s next show
-// (KkDay over the coming week), today's visitor, the nearest resident birthday, the festive recipes, the rain.
 void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     const char force = ForceTalk3();
@@ -282,7 +263,6 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
         key = Mix(key, (uint64_t(s.kabu_ok) << 50) | (uint64_t(s.kabu[2 + std::clamp(Weekday(today) - 1, 0, 5) * 2]) << 16) |
                            (uint64_t(xs.field_ok) << 12) | (uint64_t(w.ok_fossils) << 11) | (uint64_t(w.ok_rocks) << 10) |
                            (uint64_t(w.ok_spot) << 9) | (uint64_t(w.money) << 8) | (uint64_t(w.spot) << 4) | uint64_t(w.fossils));
-        // visits14: the Nook Miles+ and savings rows
         key = Mix(key, uint64_t(s.bank));
         key = MixBytes(key, s.nmp_order.data(), s.nmp_order.size() * sizeof(s.nmp_order[0]));
         for (const uint16_t id : s.nmp_order)
@@ -301,28 +281,24 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     const bool de = lang == static_cast<int>(Lang::EUde);
     const Lang l = static_cast<Lang>(std::max(lang, 0));
     const Ymd g = CivilFromDays(today);
-    // the date is said once, under the greeting; the header keeps the hour the day turned
     o.T("txt.nd.sub", "5:00 AM");
     o.T("txt.nd.hi", "Good morning!");
     o.T("txt.nd.hi2", std::string{"It's "} + WdFull[Weekday(today)] + ", " + MonFull[g.m - 1] + " " + std::to_string(g.d));
-    // the greeting is two lines (44 then 34): the rows and the card sit one line lower (nd.g2 = 1; patch_v5moments.py)
     o.I("nd.g2", 1);
     struct Row {
         std::string icon, l1, l2;
     };
     std::vector<Row> rows;
     const std::string npc = std::string{Key} + "icon/npc/";
-    // Daisy Mae: the Sunday price (kabu_sun) until noon
     if (Weekday(today) == 0 && s.h < 12 && s.kabu_sun > 0)
         rows.push_back({std::string{Key} + "icon/item/7734?s=80&trim=1", Msg("String/Npc/STR_SNpcName", "boc", "Daisy Mae") + ": " +
                                               std::to_string(s.kabu_sun) + " till noon",
                         "Turnips for the week, on the plaza"});
-    // home12: the morning's turnip price, Monday to Saturday (the save holds the week's prices from Sunday)
+    // WHY: the save holds the week's turnip prices from Sunday
     if (const int wd = Weekday(today); wd >= 1 && wd <= 6 && s.kabu_ok && s.kabu[2 + (wd - 1) * 2] > 0)
         rows.push_back({std::string{Key} + "icon/item/7734?s=80&trim=1",
                         "Turnips sell for " + Num(s.kabu[2 + (wd - 1) * 2]) + " this morning",
                         "At Nook's Cranny, 8 AM to noon"});
-    // K.K.: the game's own rule (KkDay) on each of the next 7 game days
     {
         live::LiveSnapshot c = s;
         for (int k = 0; k < 7; ++k) {
@@ -339,13 +315,10 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
             }
         }
     }
-    // today's visitor (TodayVisitor)
     if (s.visitor_ok && s.visitor_today > 0 && !s.visitor_label.empty() && s.visitor_label != "boc")
         rows.push_back({npc + s.visitor_label + "?s=80",
                         Msg("String/Npc/STR_SNpcName", s.visitor_label, s.visitor_label) + " is on the plaza today",
                         VisitWhat(s.visitor_label, de)});
-    // the nearest resident birthday: this week among the news; a later one only fills the card's last rows (visits14,
-    // r5 "six rows each with its own content")
     Row later;
     if (const Bcsv* race = cat->Table("NmlNpcRaceParam")) {
         int64_t best = 367;
@@ -372,7 +345,6 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
             (best < 8 ? rows.emplace_back() : later) = {npc + who + "?s=80", cat->VillagerName(l, who) + "'s birthday: " +
                                                        DLong(today + best), InDays(best, true)};
     }
-    // the festive recipes (the event page's run)
     {
         int64_t xe = -1, r2s = -1, r2e = -1;
         if (FestiveDays(s, xe, r2s, r2e) && today >= r2s - 14 && today < r2s)
@@ -380,8 +352,6 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
                             "Festive recipes from " + DLong(r2s),
                             InDays(r2s - today, true) + "  \xC2\xB7  Toy Day is " + DLong(xe)});
     }
-    // home12: the day's fresh dailies on the island, from the field read (field_watch: 4 fossils a day, the money
-    // rock, the glowing spot), only those the read can tell
     {
         const auto& w = fw.Counts();
         if (xs.field_ok && w.ok_fossils && w.fossils < 4) {
@@ -396,7 +366,6 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
                             also.empty() ? std::string{"Buried overnight"} : "Also new today: " + also});
         }
     }
-    // the weather: the first wet hour still ahead today (WeatherHours; snow on a snow day)
     if (s.weather_today >= 0) {
         const auto hours = cat->WeatherHours(s.weather_today);
         if (hours.size() == 24) {
@@ -410,7 +379,6 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
                 rows.push_back({std::string{Key} + "ui/today/wx/" + std::to_string(t) + "?s=48&sky=1",
                                 std::string{words[t]} + (at <= std::max(s.h, 5) ? " this morning" : " from " + Hour12(at)),
                                 "Today's forecast"});
-            // home12: a dry day says so (the same hours: nothing wet from now to midnight)
             else if (at < 0 && hours[std::max(s.h, 5)] >= 0 && hours[std::max(s.h, 5)] <= 3) {
                 const int t0 = hours[std::max(s.h, 5)];
                 rows.push_back({std::string{Key} + "ui/today/wx/" + std::to_string(t0) + "?s=48&sky=1",
@@ -419,9 +387,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
             }
         }
     }
-    // visits14: the day's standing news fills the card to six rows, each its own fact read from the save: today's
-    // Nook Miles+ tasks (EventFlagsLifeSupportDailyParam, as Today), the savings' interest on the 1st (abd.int:
-    // a 0.05 % rate, Bank / 2000), then the next birthday beyond the week
+    // WHY: Nook Miles+ tasks are EventFlagsLifeSupportDailyParam; savings interest on the 1st is 0.05%, Bank / 2000
     if (const Bcsv* nmp = cat->Table("EventFlagsLifeSupportDailyParam"); nmp && rows.size() < 6 && !s.nmp_order.empty()) {
         int open = 0, all = 0;
         std::string first;
@@ -478,12 +444,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     }
 }
 
-// The new-day card's scale-in: MOTION-SPEC.md:143 MsgWinNotice_In, 18 frames of 1/30 s (600 ms): the scale from 0.714
-// to 1 over f0-f8 (p3_talk.py's gif: smoothstep), 1.01 over f9-f13, then 1. The images scale about the sheet's centre
-// (scale_bind nd.s, x 1000), the labels move by nd.ds = nd.s - 1000 times their distance from it (x_bind / y_bind).
-// The page's own fade (add_page) brings the alpha. A card of 4 to 6 rows is over 60 % of the screen at 1.01 (4 rows:
-// 60.1 %), so it does not scale (MOTION-LIMITS.md: a partial redraw needs a dirty box of 60 % or less); its rows
-// still fade in one by one.
+// WHY: MsgWinNotice_In: 18 frames of 1/30 s, scale 0.714 to 1 over f0-f8, 1.01 over f9-f13; a card over 60% of the screen does not scale because a partial redraw needs a dirty box of 60% or less (MOTION-LIMITS.md)
 void Publisher::NewDayMotion() {
     static constexpr int16_t Scale[18] = {714, 726, 759, 804, 857, 910, 955, 988, 1000,
                                           1010, 1010, 1010, 1010, 1010, 1000, 1000, 1000, 1000};
@@ -498,4 +459,4 @@ void Publisher::NewDayMotion() {
     o_ndm.I("nd.ds", sc - 1000);
 }
 
-} // namespace acnh
+}

@@ -1,9 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// ACNH companion publishing: the calendar page and its reminders (acnh_calendar.h has the dates).
-// The reminders are the companion's own: the flags cal.r0..15 keep them, the page's `enforce` list
-// hands them over once after a start (cal_load_<n>) and writes a changed one back (cal.r.<n>).
+// WHY: the reminders live in flags cal.r0..15: the page's enforce list hands them over once after a start (cal_load_<n>) and writes a changed one back (cal.r.<n>)
 
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
@@ -23,15 +21,14 @@ using namespace pub;
 
 bool Publisher::CalAction(std::string_view action, int64_t a) {
     if (cal_today == 0 && action.substr(0, 9) != "cal_load_")
-        return false; // no clock yet
+        return false;
     const bool was = cal_view.open;
     const bool ok = cal_view.Do(action, a, cal_today, static_cast<int64_t>(live::NowMs()));
-    if (cal_view.open != was) // a checklist opened before belongs to an older visit of Today
+    if (cal_view.open != was)
         ++ui_nav;
     return ok;
 }
 
-/// Every tick, with or without a save: the page switch, the kept slots and the motion.
 void Publisher::CalStatus(Out& o) {
     o.I("ui.cal", cal_view.open ? 1 : cal_view.closed ? 2 : 0);
     o.I("cal.loaded", cal_view.Loaded() ? 1 : 0);
@@ -52,7 +49,6 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     const int64_t today = GameDay(s);
     cal_today = today;
     if (const cal::Date g = cal::DateOf(today); cal_view.ym != g.y * 12 + g.m - 1) {
-        // v5 (pilot 3 cal.png) shows this month only: no arrows, so a new month brings the grid along
         cal_view.ym = g.y * 12 + g.m - 1;
         cal_view.sel = g.d;
         ++cal_view.change;
@@ -94,7 +90,7 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
                 in.birthdays.push_back({v->birth_month, v->birth_day, label});
         }
 
-    // K.K. plays once his first concert is over (KkDay has the rules)
+    // WHY: K.K. plays only once his first concert is over (KkDay has the rules)
     if (const Bcsv* t = in.events; t && xs.kk_ok && !xs.online) {
         const auto land = [this](int uid) {
             return uid >= 0 && uid < static_cast<int>(xs.kk_land.size()) ? int{xs.kk_land[uid]} : -1;
@@ -104,7 +100,7 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
         if (first >= 0 && stop >= 0 && stop < static_cast<int>(xs.kk_temp.size())) {
             const bool running = xs.kk_temp[stop] == 0;
             in.gate = [t, land, running](size_t r) {
-                const int f = t->S(r, 0xa75689ff); // FlagLand1
+                const int f = t->S(r, 0xa75689ff); // WHY: FlagLand1
                 return running && (f < 0 || land(f) != 0);
             };
             for (size_t r = 0; r < t->Rows(); ++r)
@@ -116,13 +112,13 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     cal::Weather wx;
     wx.now = WeatherNow(s);
     wx.hour = s.h;
-    wx.night = s.h < 6 || s.h >= 19; // the Today page's night (acnh_publish_today.cpp wx.icon)
-    // after dark the game's sunny and clear read alike ("Clear"), so a change between them is no change
+    wx.night = s.h < 6 || s.h >= 19;
+    // WHY: after dark the game's sunny and clear read alike ("Clear")
     const auto same = [](int t, int h) { return (h < 6 || h >= 19) && t == 1 ? 0 : t; };
     if (wx.now >= 0) {
         const auto hours = cat->WeatherHours(s.weather_today);
         const bool snow = SeasonColumn(s, "Snow") >= 1;
-        const int end = s.h <= 4 ? 5 : 24; // the pattern changes with the game day
+        const int end = s.h <= 4 ? 5 : 24; // WHY: the weather pattern changes with the game day at 5 AM
         for (int h = s.h + 1; h < end && h < static_cast<int>(hours.size()); ++h) {
             int t = hours[static_cast<size_t>(h)];
             if (snow && (t == 4 || t == 5))
@@ -182,22 +178,16 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     cal::Facts f;
     const cal::Month mo = cal::Compute(in);
     cal::BuildFacts(cal_view, mo, today, wx, n, f);
-    cal::Input after = in; // the next month, for the header's next mark
+    cal::Input after = in;
     after.m = in.m % 12 + 1;
     after.y = in.y + (in.m == 12);
     after.reminders = {};
-    // collect10 (b05 cal 4: Snowflakes said three times, in the header, its cell and the legend): the header says
-    // the day and the game's clock ("Monday, Dec. 7, 9:30 PM", cal.v.next is the header's bind), the month card's
-    // note how far off the next mark is ("Next: Dec. 11, in 4 days", cal.v.now); the mark's name stays in its cell
-    // and the legend
     const cal::Month later = cal::Compute(after);
     if (const int64_t nd = cal::NextMarkDay(mo, later, today); nd > today) {
         const cal::Date g = cal::DateOf(nd);
         const int64_t k = nd - today;
         const std::string when = n.de ? (k == 1 ? "morgen" : "in " + std::to_string(k) + " Tagen")
                                     : (k == 1 ? "tomorrow" : "in " + std::to_string(k) + " days");
-        // pages14 (r5 cal: "Next: Dec. 11, in 4 days" named nothing): the header names the mark and says how far
-        // off it is, "Next: Snowflakes, in 4 days"; its date is in the month's cell
         std::string what = cal::NextMark(mo, later, today, n);
         const size_t at = what.rfind(", ");
         what = at == std::string::npos ? (n.de ? "Als Nächstes: " : "Next: ") + n.date(g.m, g.d) : what.substr(0, at);
@@ -216,19 +206,14 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     } else {
         f.T("cal.v.next", "");
     }
-    // the reminder sheet's date pill: its words at text_scale 4 (26) + 40 px a side, at most the 300 px between the
-    // arrows; cal.sh.date.x = its left edge (342), cal.sh.date.c its centre
     for (const auto& [k, v] : f.texts)
         if (k == "cal.sh.date") {
             const int w = std::min(300, widths.Measure(v) * 4 / 10 + 80);
             f.I("cal.sh.date.w", w);
-            // nightc6 (p3 cal-add): the pill starts 12 px after the left arrow (x 342) and the right arrow follows it
             f.I("cal.sh.date.x", 342);
             f.I("cal.sh.date.c", 342 + w / 2);
             break;
         }
-    // the legend's after-words "?" tip (FIX-pages1-r3 cal 1): cal.k.N.qx = its centre from the words' left edge,
-    // their width at text_scale 4 + 28 px
     for (const auto& [k, v] : f.texts)
         if (k.size() > 8 && k.compare(0, 6, "cal.k.") == 0 && k.compare(k.size() - 2, 2, ".t") == 0)
             f.I(k.substr(0, k.size() - 1) + "qx", widths.Measure(v) * 4 / 10 + 28);
@@ -236,4 +221,4 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     o_cal.texts = std::move(f.texts);
 }
 
-} // namespace acnh
+}

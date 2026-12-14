@@ -1,9 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The notebook's page: opened from the clock row on Today (ui.note 16, 17 = closed again). What it shows and how it
-// moves is in acnh_note_page.cpp, the notes themselves in acnh_notebook.cpp.
-
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -20,7 +17,7 @@ struct Words {
     const char* name;
     std::array<const char*, Langs> by;
 };
-// USen, USes, USfr, EUen, EUde, EUes, EUfr, EUit, EUnl, EUru, JPja, KRko, CNzh, TWzh
+// WHY: the keyboard languages in Lang order: USen, USes, USfr, EUen, EUde, EUes, EUfr, EUit, EUnl, EUru, JPja, KRko, CNzh, TWzh
 enum { WName, WNew, WDel, WDone, WFull };
 constexpr Words OwnWords[] = {
     {"txt.note.name",
@@ -36,7 +33,6 @@ constexpr Words OwnWords[] = {
     {"txt.note.full",
      {"Full", "Lleno", "Plein", "Full", "Voll", "Lleno", "Plein", "Pieno", "Vol", "Заполнено", "いっぱい", "가득 참", "已满", "已滿"}},
 };
-// the same on every keyboard
 struct Sign {
     const char *name, *text;
 };
@@ -46,13 +42,13 @@ size_t LangIndex(int lang) {
     return lang >= 0 && lang < static_cast<int>(Langs) ? static_cast<size_t>(lang) : 0;
 }
 
-} // namespace
+}
 
 void Publisher::NoteStatus(Out& o) {
     o.I("ui.note", page != 5 ? 0 : note_open ? 16 : note_closed ? 17 : 0);
     for (const Words& w : OwnWords)
         o.T(w.name, w.by[LangIndex(lang)]);
-    for (const int k : {WName, WNew}) // the title's chip is as wide as its word, the new note's word stands in the middle
+    for (const int k : {WName, WNew})
         o.I(std::string{OwnWords[k].name} + ".w", widths.Measure(OwnWords[k].by[LangIndex(lang)]));
     for (const Sign& s : Signs)
         o.T(s.name, s.text);
@@ -60,13 +56,13 @@ void Publisher::NoteStatus(Out& o) {
 
 bool Publisher::NoteAction(std::string_view n, int64_t v) {
     const int64_t ms = static_cast<int64_t>(live::NowMs());
-    if (n == "note_none") // the ground between the keys
+    if (n == "note_none")
         return true;
     if (n == "note_open") {
         if (page != 5)
             return false;
         note_open = true, note_closed = false;
-        cal_view.closed = false; // the page comes from one door only
+        cal_view.closed = false;
         ++ui_nav;
         note_page.Open(note, ms);
         return true;
@@ -95,13 +91,13 @@ void Publisher::BuildNotebook(const EdenDsmodHostApi& host) {
         note_page.SetLang(note_lang);
         note_page.SetWords(OwnWords[WNew].by[l], OwnWords[WFull].by[l]);
     }
-    if (note_open && note.Ready() && note.Count() > 0 && note.Open() < 0) // the kept words came in after the page was opened
+    if (note_open && note.Ready() && note.Count() > 0 && note.Open() < 0)
         note_page.Open(note, ms);
     if (note_page.Facts(note, ms)) {
         o_note.ints = note_page.ints;
         o_note.texts = note_page.texts;
     }
-    Emit(host, o_note); // every tick: the runtime forgets all values between two
+    Emit(host, o_note); // WHY: the runtime forgets all values between two ticks
 }
 
-} // namespace acnh
+}

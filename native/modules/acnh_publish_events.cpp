@@ -1,10 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// ACNH companion publishing: what is on today. BuildEvents detects it and publishes the Today chips
-// (ev.live.*); EventCard gives the lines a speaker's talk card shows for it; UpdateMuseum counts the
-// museum for Blathers' card. Read-only: only values the snapshot already reads.
-
 #include "acnh_bar_time.h"
 #include "acnh_fortune.h"
 #include "acnh_publish.h"
@@ -27,20 +23,16 @@ namespace acnh {
 using namespace pub;
 
 namespace {
-// K.K. plays 6 PM to midnight (owner: show 6 PM, not KkDay's 20:00 internal start)
 constexpr int kk_start_h = 18;
 
-// Ymd and CivilFromDays: acnh_publish_detail.h (one home for the game date)
-int WeekdayOf(int64_t day) { // 0 = Sunday (1970-01-01 was a Thursday)
+int WeekdayOf(int64_t day) { // WHY: 1970-01-01 was a Thursday
     return static_cast<int>(((day % 7) + 11) % 7);
 }
-// the n-th (1-based) weekday `wd` of y/m as a day number
 int64_t NthWeekday(int y, int m, int wd, int n) {
     const int64_t first = DaysFromCivil(y, m, 1);
     const int off = (wd - WeekdayOf(first) + 7) % 7;
     return first + off + 7 * (n - 1);
 }
-// 1 Fishing Tourney, 2 Bug-Off, 0 none (calendar rules; the game's tourney rows are not read)
 int TourneyOn(int64_t day, int hemi) {
     const Ymd c = CivilFromDays(day);
     if ((c.m == 1 || c.m == 4 || c.m == 7 || c.m == 10) && NthWeekday(c.y, c.m, 6, 2) == day)
@@ -51,8 +43,6 @@ int TourneyOn(int64_t day, int hemi) {
         return 2;
     return 0;
 }
-// season events with a fixed calendar rule: 0 none, 1 Toy Day, 2 Countdown, 3 Halloween,
-// 4 Turkey Day, 5 May Day
 int SeasonOn(int64_t day) {
     const Ymd c = CivilFromDays(day);
     if (c.m == 12 && c.d == 24)
@@ -74,17 +64,16 @@ const char* const WdLongDe[] = {"Sonntag",    "Montag",  "Dienstag", "Mittwoch",
                                 "Donnerstag", "Freitag", "Samstag"};
 const char* const MonDe[] = {"Jan.", "Feb.", "März", "Apr.", "Mai",  "Juni",
                              "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."};
-std::string DateTxt(int64_t day, int64_t gd, int h, bool de) { // "Thursday, Nov. 26" / "Donnerstag, 26. Nov."
+std::string DateTxt(int64_t day, int64_t gd, int h, bool de) {
     const Ymd c = CivilFromDays(day);
     const int w = WeekdayOf(day);
     const std::string m = de ? std::string{MonDe[c.m - 1]} : std::string{MonthShort[c.m - 1]} + (c.m == 5 ? "" : ".");
-    if (day == gd && h < 5) // hours 0-4 belong to the day before: say how long it lasts
+    if (day == gd && h < 5) // WHY: the game's day: hours 0-4 belong to the day before
         return de ? std::string{WdDe[w]} + "., " + std::to_string(c.d) + ". " + m + ", bis 5 Uhr"
                   : std::string{WdLongEn[w], 3} + "., " + m + " " + std::to_string(c.d) + ", until 5 AM";
     return de ? std::string{WdLongDe[w]} + ", " + std::to_string(c.d) + ". " + m
               : std::string{WdLongEn[w]} + ", " + m + " " + std::to_string(c.d);
 }
-// today's visitor: what they do, where they stand (owner, Dec 1: per visitor, no generic line)
 struct Vis {
     const char *lab, *what_en, *what_de, *where_en, *where_de;
 };
@@ -117,11 +106,6 @@ constexpr Vis Visits[] = {
      "Out at night: catch 5 pieces", "Nachts unterwegs: fang 5 Teile"},
 };
 #if EDEN_ACNH_DIAGNOSTICS
-/// Diagnostics: `adb shell setprop debug.acnh.sheet <sheet>[,variant[,state]]` raises an event sheet
-/// without its event (a chip's tap, held) until the property is "" again: 3 tourney (variant 1-2, state 1 on / 2 over),
-/// 4 Celeste, 5 K.K. (2 today, 3 live, 4 Sunday), 6 season (1-5, state = days to go), 7 museum,
-/// 8 airport, 9 birthday (variant = resident index), 10 Katrina. 1 = every event live at once, no sheet: the
-/// full Today line.
 struct SheetFake {
     int sheet = 0, variant = 0, state = 0;
 };
@@ -137,7 +121,7 @@ SheetFake ReadSheetFake() {
     return f;
 }
 #endif
-} // namespace
+}
 
 void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
@@ -150,8 +134,6 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     const int64_t gd = s.clock_ok ? GameDay(s) : 0;
     const int gw = s.clock_ok ? WeekdayOf(gd) : -1;
 
-    // ---- detection (read-only; each state from values the snapshot already holds) ---------------
-    // e-8 villager: a resident's birthday on the game day (MoveType is not read: no move-out)
     const Bcsv* race = cat ? cat->Table("NmlNpcRaceParam") : nullptr;
     struct Res {
         std::string label;
@@ -168,52 +150,36 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
                       race->Str(r.species, Bcsv::Key("Label", "string8")).c_str(), r.variant);
         const auto* v = cat->FindVillager(label);
         if (!v)
-            continue; // an empty slot (every slot reads present: the catalog join decides, as Map)
+            continue;
         Res e{label, v->birth_month, v->birth_day};
         if (s.clock_ok && bday < 0 && e.bm == gdate.m && e.bd == gdate.d)
             bday = static_cast<int>(res.size());
         res.push_back(std::move(e));
     }
-    // e-2 tourney: the calendar day, 5 AM-8 PM (score not read: date only); after 6 PM the round
-    // has ended and the host stays in the plaza till 8 PM (state 2)
+    // WHY: the tourney runs 5 AM-8 PM: the round ends at 6 PM and the host stays in the plaza till 8 PM
     int tourney = s.clock_ok && s.hemi >= 0 && s.h >= 5 && s.h < 20 ? TourneyOn(gd, s.hemi) : 0;
     int tour_state = tourney ? (s.h >= 18 ? 2 : 1) : 0;
-    // e-3 Celeste: the special-visitor list has "ows"; she is out 8 PM-4 AM (celeste_h). home14b (lab14 bar-t6 at
-    // 3:10 PM: the island had her listed and the bar said nothing): from 5 AM her line says when she comes,
-    // "Celeste: tonight at 8 PM", so the day and the night bar both say something
+    // WHY: Celeste is out 8 PM-4 AM
     constexpr int celeste_h = 20;
     const bool ows = xs.visitors_ok &&
                      std::find(xs.visitors.begin(), xs.visitors.end(), "ows") != xs.visitors.end();
     const bool celeste_soon = ows && s.clock_ok && s.h >= 5 && s.h < celeste_h;
     bool celeste = ows && s.clock_ok && (s.h >= celeste_h || s.h < 4 || celeste_soon);
-    // e-4 K.K.: 1 countdown (pick only), 2 today, 3 live (6 PM-midnight), 4 moved to Sunday
     const int kk = xs.online ? 0 : KkDay(s, xs);
     int kk_state = 0;
     if (s.clock_ok && kk > 0 && s.h >= 5)
         kk_state = s.h >= kk_start_h ? 3 : gw == 0 ? 4 : 2;
     else if (s.clock_ok && kk == 0 && gw >= 1 && gw <= 5)
         kk_state = 1;
-    // e-5 season: a fixed-date event on the game day or within 14 days (date only: no host,
-    // no counts; the CalendarEventParam flag cross-check is not made)
     int season = 0, season_in = -1;
     if (s.clock_ok)
         for (int k = 0; k <= 14 && !season; ++k)
             if ((season = SeasonOn(gd + k)) != 0)
                 season_in = k;
-    // e-6 museum: something in the pockets can be donated
     UpdateMuseum(s);
-    // map13 (judge c09-c11: the museum said twice): the bar's museum line is said where nothing else says it. A tool
-    // screen (rod, net, shovel, axe, can) ends in its "In pockets, not donated" card, the museum's own list; away from
-    // the island (a boat-tour island, Harv's, the hotel, a friend's) there is no museum to walk to. map14 (r5 M16):
-    // at Kapp'n's dock (2) the bar is the boat tour, in an online session (7) it is who is here: the pockets are
-    // the museum card's to say, not a line between the boat and the guests
     const bool away = (place_kind >= 2 && place_kind <= 7);
-    // a91 (owner): a tool in hand no longer opens its screen over Home (patch_v5a91.py), so no card says the museum line
-    // for it: the bar says it as with no tool
     bool museum = !mus_give.empty() && !away;
-    // e-1 visitors: today's visitor as read (TodayVisitor) or a special visitor
-    // map12 (judge: Daisy Mae on a Monday at 9:30 PM): a visitor with set hours is on the island only in them;
-    // Daisy Mae comes Sunday 5 AM-noon (the list keeps her name past noon, the game sends her away)
+    // WHY: a visitor with set hours is on the island only in them: Daisy Mae Sunday 5 AM-noon, and the list keeps her name past noon
     const auto in_hours = [&](const std::string& v) {
         if (v.rfind("boc", 0) == 0)
             return s.clock_ok && gw == 0 && s.h >= 5 && s.h < 12;
@@ -229,9 +195,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
                 break;
             }
     if (vis == "fox")
-        vis.clear(); // owner: no Redd
-    // v5 bar (map2): every visitor on the island today gets its own line (mock pilot3 BAR: Daisy Mae and
-    // Leif on a Sunday), the read visitor first, then the special-visitor list in its order
+        vis.clear();
     std::vector<std::string> vis_all;
     if (!vis.empty())
         vis_all.push_back(vis);
@@ -240,20 +204,15 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             if (v != "ows" && v != "fox" && !(kk > 0 && v == "spn") && in_hours(v) &&
                 std::find(vis_all.begin(), vis_all.end(), v) == vis_all.end())
                 vis_all.push_back(v);
-    vis_today = vis_all; // map-visitors (map3): the same list, in the bar's order
-    // Katrina's fortune guide: she is today's visitor, or the player talks to her (Harv's plaza)
+    vis_today = vis_all;
     const std::string kat = NpcLabel("Katrina");
     bool katrina = fortune::Here(kat, vis, talk.phase == TalkSession::Phase::Talk ? talk.who : std::string{});
-    // e-7 arrival: only the airport card, from the stage name already read (IdrAirPort*, H). The
-    // generic "away" card needs the home stage (read 1): off. No mystery-island list ever.
     bool airport = !xs.online && live::SceneStructure(s.stage_name) == 22;
 
-    int force = 0; // diagnostics: the sheet debug.acnh.sheet raises
+    int force = 0;
 #if EDEN_ACNH_DIAGNOSTICS
     if (const SheetFake f = ReadSheetFake(); f.sheet) {
         const auto on = [&f](int sh) { return f.sheet == 1 || f.sheet == sh; };
-        // map13 (judge bar: the Fishing Tourney and K.K. "in the plaza" on a Monday): "every sheet" (1) keeps the two
-        // dated ones to their own day (the lines above read it); only their own sheet number forces them
         if (f.sheet == 3)
             tourney = std::clamp(f.variant, 1, 2), tour_state = std::clamp(f.state, 1, 2);
         if (on(4))
@@ -276,7 +235,6 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     }
 #endif
 
-    // priority e-8 > e-7 > e-2 > e-3 > e-4 > e-5 > e-6 > e-1: every live sheet, in order
     std::vector<int> live;
     if (bday >= 0)
         live.push_back(9);
@@ -294,15 +252,12 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         live.push_back(7);
     if (katrina)
         live.push_back(10);
-    // visitors: sheet 2 per visitor (live_vis[i] names which), weather: sheet 11 (bar only, no card)
     std::vector<std::string> live_vis(live.size());
     for (const auto& v : vis_all)
         if (v != kat) {
             live.push_back(2);
             live_vis.push_back(v);
         }
-    // the weather line (mock pilot3 BAR "Rain from 3 PM"): rain or snow coming later this game day, or
-    // falling now with a clear spell to come (WeatherHours, as the Calendar's plate reads it)
     int wx_now = -1, wx_to = -1, wx_h = -1;
     if (cat && s.clock_ok && s.weather_today >= 0) {
         wx_now = WeatherNow(s);
@@ -325,13 +280,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             live_vis.emplace_back();
         }
     }
-    // v5 Home's bar (PLAN section 2): the soonest to end first. Each line's end in minutes of the game day
-    // (5 AM = 0 h is the day's start, so after midnight is still today): Daisy Mae leaves at noon, the
-    // tourney at 6 PM (its host at 8 PM), K.K., the visitor, a birthday and Katrina at the day's end,
-    // Celeste at 4 AM, a coming season event at its day's end; the museum and the airport have no end.
-    // Ties keep the plan's order: K.K., visitor, Katrina, birthday, tourney, Celeste, season, airport, museum.
     const int now_m = s.clock_ok ? s.h * 60 + s.mi + (s.h < 5 ? 1440 : 0) : 0;
-    // the weather line ranks at its change (rain from 3 PM: 3 PM); rain all day at the day's end
     const int wx_m = wx_h >= 0 ? wx_h * 60 + (wx_h < 5 ? 1440 : 0) : 1440 + 5 * 60;
     const auto ends_v = [&](int sh, const std::string& who) -> int {
         switch (sh) {
@@ -342,11 +291,11 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         case 5: return 1440;
         case 6: return (std::max(season_in, 0) + 1) * 1440 + 5 * 60;
         case 9: case 10: return 1440 + 5 * 60;
-        default: return 1 << 28; // museum, airport: no end
+        default: return 1 << 28;
         }
     };
     const auto rank_v = [&](int sh, const std::string& who) {
-        static constexpr int plan[] = {9, 9, 1, 4, 5, 0, 6, 8, 7, 3, 2, 9}; // by sheet id 0..11
+        static constexpr int plan[] = {9, 9, 1, 4, 5, 0, 6, 8, 7, 3, 2, 9};
         return sh == 2 && who == "boc" ? -1 : sh >= 0 && sh <= 11 ? plan[sh] : 9;
     };
     {
@@ -364,8 +313,6 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         live.swap(l2);
         live_vis.swap(v2);
     }
-    // v5 places (acnh_publish_places.cpp): where the player is leads the bar ("Kapp'n: at the dock"); while
-    // nothing is read it is the only line ("Waiting for the game")
     if (!place_bar_lab.empty()) {
         if (place_kind == 1)
             live.clear(), live_vis.clear();
@@ -375,12 +322,11 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
                     live_vis.erase(live_vis.begin() + static_cast<std::ptrdiff_t>(i));
         live.insert(live.begin(), 12);
         live_vis.insert(live_vis.begin(), std::string{});
-        // on a friend's island the bar is two lines, as in the mock (p3/online): Visiting, then the island's next
         if (place_kind == 6 && live.size() > 2)
             live.resize(2), live_vis.resize(2);
     }
     const auto ends = [&](size_t i) { return ends_v(live[i], live_vis[i]); };
-    const auto who_of_v = [&](int sh, const std::string& who) -> std::string { // whose card tells about event `sh`
+    const auto who_of_v = [&](int sh, const std::string& who) -> std::string {
         switch (sh) {
         case 2: return who;
         case 3: return tourney == 1 ? "bey" : "chy";
@@ -412,15 +358,14 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     if (season)
         ev.host = who_of(6);
     ev.wish = s.wish;
-    // the day K.K. plays (after midnight, in the preview only, "tonight" is the new date)
     ev.kk_on = gd + (kk_state == 4 ? (7 - gw) % 7 : kk_state == 2 && s.h < 5 ? 1 : 0);
-    if (force && !talk.Shown()) // diagnostics: holds that chip's card up
+    if (force && !talk.Shown())
         for (size_t i = 0; i < live.size(); ++i)
             if (live[i] == force && !ev_live_who[i].empty())
                 talk.Tap(ev_live_who[i], now_ms);
 
     uint64_t key = Mix(0xe7e7, static_cast<uint64_t>(lang + 1));
-    key = Mix(key, cat != nullptr); // the texts below need it
+    key = Mix(key, cat != nullptr);
     for (const int v : live)
         key = Mix(key, static_cast<uint64_t>(v));
     key = MixStr(key, vis);
@@ -431,9 +376,9 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     key = Mix(key, static_cast<uint64_t>(kk_state));
     key = Mix(key, static_cast<uint64_t>(s.clock_ok));
     key = MixStr(key, kat);
-    key = Mix(key, (static_cast<uint64_t>(tourney) << 8) | static_cast<uint64_t>(season)); // Today line labels
-    key = Mix(key, static_cast<uint64_t>(season_in + 1)); // "Toy Day: in 17 days" (home14b)
-    key = Mix(key, (static_cast<uint64_t>(s.kabu_sun) << 20) | static_cast<uint64_t>(now_m)); // the bar's time left
+    key = Mix(key, (static_cast<uint64_t>(tourney) << 8) | static_cast<uint64_t>(season));
+    key = Mix(key, static_cast<uint64_t>(season_in + 1));
+    key = Mix(key, (static_cast<uint64_t>(s.kabu_sun) << 20) | static_cast<uint64_t>(now_m));
     for (const auto& r : res)
         key = MixStr(key, r.label);
     key = MixStr(key, ev.bday);
@@ -443,8 +388,8 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     o_events.Clear();
     o_events.key = key;
     Out& o = o_events;
-    o.I("ev.live.n", static_cast<int64_t>(live.size())); // Today line: ev.live.<i> = sheet id
-    { // map-fishing: the Museum row of Home's bar opens Wanted now (n * 10 + row + 1 of the n-row card)
+    o.I("ev.live.n", static_cast<int64_t>(live.size()));
+    {
         const size_t n = std::min<size_t>(live.size(), 3);
         int64_t mr = 0;
         for (size_t i = 0; i < n; ++i)
@@ -452,18 +397,17 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
                 mr = static_cast<int64_t>(n * 10 + i + 1);
         o.I("v5.musrow", mr);
     }
-    { // map-visitors (map3): a visitor row of Home's bar opens For you today (n * 10 + row + 1, per row)
+    {
         const size_t n = std::min<size_t>(live.size(), 3);
         for (size_t i = 0; i < 3; ++i)
             o.I("v5.visrow." + std::to_string(i), i < n && live[i] == 2 ? static_cast<int64_t>(n * 10 + i + 1) : 0);
     }
     if (!live.empty())
         ev_live_n_held = static_cast<int>(live.size());
-    o.I("ev.live.n_held", ev_live_n_held); // the chips' hide_bind (ev.live.n is their anim gate)
+    o.I("ev.live.n_held", ev_live_n_held);
     for (size_t i = 0; i < live.size(); ++i)
         o.I("ev.live." + std::to_string(i), live[i]);
-    if (!live.empty() && live[0] == 12) { // the place line needs no catalog (nothing read yet)
-        // the places file's line is English only: the bar says the waiting line in the game's language
+    if (!live.empty() && live[0] == 12) {
         const std::string pl = place_kind == 1 ? L("Waiting for the game", "Warte auf das Spiel") : place_bar_lab;
         o.T("ev.live.0.label", pl);
         o.I("ev.live.0.label.w", widths.Measure(pl));
@@ -472,7 +416,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         o.I("ev.live.0.left.w", 0);
         o.T("ev.live.0.timer", "");
         o.I("ev.live.0.urg", 0);
-        o.I("ev.live.0.go", place_bar_who.empty() ? 0 : 1); // "Waiting for the game" opens nothing: no chevron
+        o.I("ev.live.0.go", place_bar_who.empty() ? 0 : 1);
     }
     if (!cat)
         return;
@@ -483,12 +427,10 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     const auto face = [](const std::string& lab, int px) {
         return std::string{Key} + "icon/npc/" + lab + "?s=" + std::to_string(px);
     };
-    // Today line: a short label and a 48 px icon (par3 64 px chip) per live sheet (ev.live.<i>.label / .icon)
     static const char* const season_en[] = {"", "Toy Day", "Countdown", "Halloween", "Turkey Day",
                                             "May Day"};
     static const char* const season_de[] = {"", "Heiligabend", "Silvester", "Halloween",
                                             "Erntedankfest", "Maifeiertag"};
-    // where a visitor stands, short, for the bar's one fact a line (mock pilot3 BAR "Leif: by the shops")
     const auto where = [&](const std::string& v) -> std::string {
         const std::string b = v.substr(0, 3);
         if (b == "slo") return L(": by the shops", ": bei den Läden");
@@ -517,13 +459,13 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     const auto wx_word = [&](int t) { return L(wx_en[std::clamp(t, 0, 7)], wx_de[std::clamp(t, 0, 7)]); };
     for (size_t i = 0; i < live.size(); ++i) {
         std::string lab, ic, right;
-        bool no_left = false; // the label already says when (weather), or "until" is said (Gulliver)
+        bool no_left = false;
         switch (live[i]) {
         case 2: {
             const std::string& v = live_vis[i];
             lab = npc(v);
             ic = face(v, 48);
-            if (v == "boc") // Daisy Mae: her price today (the module's kabu_sun read), else when she leaves
+            if (v == "boc")
                 lab += s.kabu_sun ? ": " + std::to_string(s.kabu_sun) + L(" a turnip", " pro Rü" "be")
                                   : L(": leaves at noon", ": bis 12 Uhr");
             else
@@ -533,28 +475,24 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             break;
         }
         case 3:
-            // the game's own names and where it is held (critique maphome: a bare "Tourney" said neither)
             lab = tourney == 1 ? L("Fishing Tourney: in the plaza", "Angelturnier: auf dem Platz")
                                : L("Bug-Off: in the plaza", "Insektenturnier: auf dem Platz");
             ic = std::string{Key} + "icon/item/" + (tourney == 1 ? "2377" : "2376") + "?s=48";
             break;
-        case 4: // Celeste is out at night only (critique maphome: a bare name said nothing)
+        case 4:
             ic = face("ows", 48);
-            if (celeste_soon) { // by day: when she comes, no countdown (nothing ends yet)
+            if (celeste_soon) {
                 lab = npc("ows") + L(": tonight at ", ": heute ab ") + clock_text(celeste_h);
                 no_left = true;
                 break;
             }
             lab = npc("ows") + L(": out tonight", ": heute Nacht da");
-            // home14b (r5 bar-t6: "5 h 30 min left" at 10:30 PM, nothing at 9:10 PM): before the last 6 h the line
-            // says when she leaves, as Gulliver's "until 5 AM", so every night shot says a time
             if (s.clock_ok && ends(i) - now_m > bar_time::ShowMin)
                 right = L("until 4 AM", "bis 4 Uhr"), no_left = true;
             break;
         case 5: {
             lab = npc("tkkA") + L(": in the plaza", ": auf dem Platz");
             ic = face("tkkA", 48);
-            // judge 1.2: a show that has not started is "in 1 h 50 min", never "left"
             const int to = kk_start_h * 60 - now_m;
             if (kk_state == 2) {
                 no_left = true;
@@ -565,18 +503,16 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         }
         case 6:
             lab = !de ? season_en[season] : season == 4 ? "Erntedank" : season_de[season];
-            // home14b (r5 bar: row 3 read only "Toy Day"): the line says when, as its card's date row does
             if (season_in == 0)
                 lab += L(": today", ": heute");
             else if (season_in == 1)
                 lab += L(": tomorrow", ": morgen");
             else if (season_in > 1)
                 lab += de ? ": in " + std::to_string(season_in) + " Tagen" : ": in " + std::to_string(season_in) + " days";
-            ic = season == 5 ? std::string{Key} + "icon/menu/PlaneTicket?s=48" // the pictures the calendar uses
+            ic = season == 5 ? std::string{Key} + "icon/menu/PlaneTicket?s=48"
                              : face(season == 1 ? "rei" : season == 2 ? "rco" : season == 3 ? "pkn" : "tuk", 48);
             break;
         case 7: {
-            // focus mock: "Museum: 4 things in pockets to donate" (the same pockets as map-museum)
             const size_t n = mus_give.size();
             lab = L("Museum", "Museum");
             if (n)
@@ -585,7 +521,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             ic = face("owl", 48);
             break;
         }
-        case 10: // Katrina sits in the plaza (critique maphome: name only, no where)
+        case 10:
             lab = (kat.empty() ? std::string{"Katrina"} : npc(kat)) + L(": in the plaza", ": auf dem Platz");
             ic = kat.empty() ? std::string{} : face(kat, 48);
             break;
@@ -599,7 +535,6 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             ic = face(res[bday].label, 48);
             break;
         case 11: {
-            // "Rain from 3 PM" (coming), "Rain till 5 PM" (falling now, clears), "Rain all day"
             const bool now_wet = wx_now >= 4;
             const int t = now_wet ? wx_now : wx_to;
             lab = wx_word(t) + (wx_h < 0 ? L(" all day", " den ganzen Tag")
@@ -612,15 +547,10 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         default: break;
         }
         const std::string p = "ev.live." + std::to_string(i) + ".";
-        // the time left, on a line that ends within 6 h (mock pilot3 home.py BAR: "2 h 50 min left");
-        // "left" only for things ending (map-BRIEF)
         const int left = ends(i) - now_m;
         const bool timed = bar_time::Timed(s.clock_ok, no_left, left);
         if (timed)
             right = de ? "noch " + hm_text(left) : hm_text(left) + " left";
-        // one line, never two (critique maphome): the fact (26, text_scale 4, x 122) stops 16 before the time
-        // (20, text_scale 3, right edge 712) and its stopwatch (28 + 8); widths are at text_scale 10. Too long:
-        // the part after the colon goes (the name stays), as the owner's "shortened to 1 line"
         {
             const int room = 712 - 122 - 16 - (right.empty() ? 0 : widths.Measure(right) * 3 / 10 + (timed ? 36 : 0));
             const size_t colon = lab.find(": ");
@@ -630,13 +560,10 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         o.T(p + "label", lab);
         o.I(p + "label.w", widths.Measure(lab));
         o.T(p + "icon", ic);
-        // a line whose tap opens a card shows the chevron (the weather and "waiting" lines open nothing)
         o.I(p + "go", i < ev_live_who.size() && !ev_live_who[i].empty() ? 1 : 0);
         o.T(p + "left", right);
-        // a countdown has the game's stopwatch just before it (mock bar_line4 TIMER, FIX-online-r2)
         o.I(p + "left.w", widths.Measure(right));
         o.T(p + "timer", timed ? std::string{Key} + "ui/icon/timer?s=28" : std::string{});
-        // the last hour: the time is orange (critique maphome row 11); the stopwatch stays, so not colour alone
         o.I(p + "urg", bar_time::Urgent(s.clock_ok, no_left, left) ? 1 : 0);
     }
 }
@@ -662,7 +589,7 @@ void Publisher::UpdateMuseum(const live::LiveSnapshot& s) {
                     items.push_back(static_cast<uint16_t>(it.id));
         }
     }
-    if (s.stage_name == "Title") { // the next save has its own museum
+    if (s.stage_name == "Title") {
         mus_known = false;
         mus_key = 0;
         mus_give.clear();
@@ -671,7 +598,7 @@ void Publisher::UpdateMuseum(const live::LiveSnapshot& s) {
         return;
     }
     if (!s.donated_ok || !s.pockets_ok)
-        return; // not read in this sample: the last counts stay (an empty list that was read is a fresh museum)
+        return;
     mus_known = true;
     const int slots = std::min<int>(s.pocket_slots, 40);
     uint64_t key = MixBytes(wings[0].items.size() + 1, s.donated.data(), s.donated.size() * 2);
@@ -718,7 +645,7 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
     Catalog* cat = services.catalog;
     if (who.empty())
         return false;
-    if (who == ev.bday) { // the birthday row (with its "Today!") is the resident's own
+    if (who == ev.bday) {
         kick = L("Has a birthday today", "Hat heute Geburtstag");
         return true;
     }
@@ -753,7 +680,6 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
                                                               : std::string{"Plays on "} + WdLongEn[day])
                                                         : L("Plays tonight", "Spielt heute Abend"));
         add(3, L("6 PM to midnight", "18 Uhr bis Mitternacht"));
-        // to his start, while he plays to midnight; always rounded down, as a clock does
         const int64_t left = std::max<int64_t>(
             (ev.kk_on - ev.gd) * 1440 + ((on ? 24 : kk_start_h) - s.h - (s.h < 5 ? 24 : 0)) * 60 - s.mi, 1);
         add(3, (on ? L("Ends in ", "Endet in ") : L("Starts in ", "Beginnt in ")) +
@@ -764,7 +690,7 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
     }
     if (who == "dod" || who == "doc") {
         kick = L("Airport", "Flughafen");
-        static int nmt = -1; // the ticket item, found by its game name once
+        static int nmt = -1;
         if (nmt < 0 && cat)
             for (const auto& it : cat->Items())
                 if (cat->ItemName(Lang::USen, it.id) == "Nook Miles Ticket") {
@@ -791,7 +717,7 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
                                               "Von 17 Uhr bis Mitternacht", "Kochen auf dem Platz",
                                               "Labyrinth-Ausflug vom Flughafen"};
         kick = L(name_en[ev.season], name_de[ev.season]);
-        if (ev.season_in > 0) // on the day the date row says it
+        if (ev.season_in > 0)
             add(7, ev.season_in == 1 ? L("Tomorrow", "Morgen")
                                      : (de ? "In " + std::to_string(ev.season_in) + " Tagen"
                                            : "In " + std::to_string(ev.season_in) + " days"));
@@ -799,12 +725,7 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
         add(4, L(what_en[ev.season], what_de[ev.season]));
         return true;
     }
-    // visits14c (T13): Pascal, Lottie, Wendell. Pascal (TalkSNpc seo/SP_seo 002 "about that scallop of yours, can I have
-    // it?", 006 "I left you something ... and I put a pearl in there too"): the save's SeoExchangeItemToday (Player
-    // flag 1074) or the scallops in the pockets (ItemParam FtrDiveFishHotate), and the mermaid DIYs learned (recipes
-    // whose ItemParam label holds "Mermaid", recipe_collect). Lottie and Wendell stay at the hotel as VIP guests
-    // (TalkSNpc <lab>/SP_<lab>_HotelGuest, String "VIP room" 2004; stages IdrHotelVipRoom0-7); Lottie elsewhere is
-    // Paradise Planning ("FHA", STR_OutfitGroupName_Tops 1417) with the five OtgTipsComplete*Build Player flags.
+    // WHY: Pascal: TalkSNpc seo, the save's SeoExchangeItemToday (Player flag 1074) or scallops (FtrDiveFishHotate), mermaid DIYs = recipes whose label holds "Mermaid"; Lottie and Wendell are VIP hotel guests (stages IdrHotelVipRoom0-7, String "VIP room" 2004); Lottie elsewhere is Paradise Planning ("FHA") with the five OtgTipsComplete*Build Player flags
     const std::string& st = s.stage_name;
     if (who == "seo") {
         kick = L("Asks for a scallop", "Möchte eine Kammmuschel");
@@ -872,4 +793,4 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
     return false;
 }
 
-} // namespace acnh
+}

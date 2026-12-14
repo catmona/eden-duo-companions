@@ -1,12 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// ACNH companion diagnostics (acnh_publish.h BuildDiag): what each live domain resolved to, on the
-// device. Lines acnh.diag.0 .. acnh.diag.<n-1> for the hidden overlay on the NookPhone page (5 taps
-// on the phone clock within 3 s opens it, a tap on it closes it: ui.diag), and the same lines as
-// one "ACNH diag:" log line whenever they change (at most every 5 s), so a pulled Eden log carries
-// them even without a screenshot. Read-only: nothing here touches the game.
-
 #include "acnh_config.h"
 #include "acnh_publish.h"
 #include "acnh_ui_art.h"
@@ -44,7 +38,7 @@ std::string Fmt(const char* f, ...) {
 const char* Yn(bool b) {
     return b ? "ok" : "NO";
 }
-} // namespace
+}
 
 bool Publisher::DiagAction(std::string_view action) {
     const uint64_t now = live::NowMs();
@@ -53,7 +47,6 @@ bool Publisher::DiagAction(std::string_view action) {
         diag_taps = 0;
         return true;
     }
-    // diag_tap: the 5th tap within 3 s of the first toggles the overlay
     if (!diag_taps || now - diag_tap_ms > 3000) {
         diag_taps = 0;
         diag_tap_ms = now;
@@ -67,8 +60,6 @@ bool Publisher::DiagAction(std::string_view action) {
 
 #if EDEN_ACNH_DIAGNOSTICS
 namespace {
-/// `adb shell setprop debug.acnh.tex <Model archive>`: one line per texture in it, once per value;
-/// the largest one goes as raw RGBA into the app's external files directory (adb pull).
 void TexTrace(Romfs* romfs, std::string& last, std::string& log) {
 #ifdef __ANDROID__
     char v[PROP_VALUE_MAX] = {};
@@ -123,7 +114,6 @@ void TexTrace(Romfs* romfs, std::string& last, std::string& log) {
 #endif
 }
 
-/// The app's external files directory (adb pull), from /proc/self/cmdline.
 std::string FilesDir() {
 #ifdef __ANDROID__
     char pkg[256] = {};
@@ -151,13 +141,6 @@ std::string Prop(const char* name) {
 #endif
 }
 
-/// Memory hunt (probe2: the item the player looks at in a shop, the shop stocks):
-/// `setprop debug.acnh.find <hex u16>[,<n>]` keeps every 2-byte-aligned guest address in the heap and
-/// the main image holding that value (a fresh value starts over); `setprop debug.acnh.refind <hex
-/// u16>[,<n>]` keeps only the kept addresses that now hold it (change the selection in game first);
-/// `setprop debug.acnh.dump <hex main.dat offset>,<count>` logs <count> 8-byte item records there.
-/// Each step logs "ACNH probe:" lines (count, the first 48 hits with their 16 bytes) and writes the
-/// whole list to acnh-find.txt. The ",<n>" tail only makes a repeat value a new value.
 void MemProbe(const EdenDsmodHostApi& host, const live::LiveSnapshot& s, std::string& find_prop,
               std::string& refind_prop, std::string& dump_prop, std::vector<uint64_t>& hits) {
     const live::Guest g{host};
@@ -249,7 +232,7 @@ void MemProbe(const EdenDsmodHostApi& host, const live::LiveSnapshot& s, std::st
             }
     }
 }
-} // namespace
+}
 #endif
 
 void Publisher::BuildDiag(const EdenDsmodHostApi& host, const live::LiveSnapshot& s,
@@ -279,10 +262,8 @@ void Publisher::BuildDiag(const EdenDsmodHostApi& host, const live::LiveSnapshot
                     s.phone_ui.cursor, apps.size(), page));
     l.push_back("err: " + (s.diag.empty() ? std::string{"-"} : s.diag));
     l.push_back("npcs: " + (s.talk_probe.empty() ? std::string{"-"} : s.talk_probe));
-    // the log line: once per change of everything above but the scene states (they move with
-    // every step the player takes) and per talk partner, at most every 5 s
     uint64_t key = MixBytes(0xd1a9, s.talk_label.data(), s.talk_label.size());
-    key = MixBytes(key, s.player.name.data(), s.player.name.size()); // the probe round reads it
+    key = MixBytes(key, s.player.name.data(), s.player.name.size());
     for (size_t i = 0; i < l.size(); ++i)
         if (i != 4)
             key = MixBytes(key, l[i].data(), l[i].size());
@@ -296,7 +277,7 @@ void Publisher::BuildDiag(const EdenDsmodHostApi& host, const live::LiveSnapshot
             line += " | " + x;
         host.log(host.userdata, EDEN_DSMOD_LOG_INFO, line.c_str());
     }
-    if (!talk_trace.empty() && host.log) { // BuildScene's per-change talk lines (last sample)
+    if (!talk_trace.empty() && host.log) {
         for (size_t i = 0, j; i < talk_trace.size(); i = j + 1) {
             j = talk_trace.find('\n', i);
             if (j == std::string::npos)
@@ -309,8 +290,8 @@ void Publisher::BuildDiag(const EdenDsmodHostApi& host, const live::LiveSnapshot
     TexTrace(services.romfs, tex_prop, card_trace);
     MemProbe(host, s, find_prop, refind_prop, dump_prop, find_hits);
     card_trace += TakeTalkCardLog();
-    card_trace += ui::TakeGapLog(); // pictures that were missing (drawn as nothing)
-    if (!card_trace.empty() && host.log) { // CardAnim's clock lines, picture builds, TexTrace's lines
+    card_trace += ui::TakeGapLog();
+    if (!card_trace.empty() && host.log) {
         for (size_t i = 0, j; i < card_trace.size(); i = j + 1) {
             j = card_trace.find('\n', i);
             if (j == std::string::npos)
@@ -321,7 +302,7 @@ void Publisher::BuildDiag(const EdenDsmodHostApi& host, const live::LiveSnapshot
         card_trace.clear();
     }
     l.push_back(Fmt("sample %" PRId64 " us  #%" PRIu64, sample_us, s.serial));
-    if (!diag_on) { // the overlay's gate, every sample like every other published value
+    if (!diag_on) {
         if (host.publish_i64)
             host.publish_i64(host.userdata, "ui.diag", 0);
         return;
@@ -340,4 +321,4 @@ bool Publisher::DiagAction(std::string_view) {
 }
 void Publisher::BuildDiag(const EdenDsmodHostApi&, const live::LiveSnapshot&, int64_t) {}
 #endif
-} // namespace acnh
+}

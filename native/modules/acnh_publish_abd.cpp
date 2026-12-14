@@ -1,19 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The ABD moment (mocks/p3/abd.png): while the player is inside Resident Services (SceneStructure 20, where the ABD
-// and the Nook Stop stand; nothing tells the machine apart from the building) the bottom screen shows the savings,
-// the wallet, the next interest day and the Nook Miles. Its values:
-//   abd.on                     1 inside Resident Services and not sent away with the Island button
-//   abd.save, abd.save.on      "12,345 Bells" (savings, "" when not read)
-//   abd.wallet, abd.wallet.on  the pockets wallet
-//   abd.next, abd.days         "on Jan. 1", "in 25 days" (interest is paid on the 1st; the rate is not shown)
-//   abd.when                   "on Jan. 1, in 25 days" (the two above as the Interest row's one line)
-//   abd.int, abd.int.on        "about 42 Bells": the next payment, 0.05% of the savings as read now (the game's own
-//                              rule for the balance it counts is not read, hence "about"); "" with abd.next
-//   abd.cap                    "Next payment in 25 days, on your savings" (the Interest card's caption)
-//   abd.put.on                 always 0: no read gives this month's deposits (gap)
-//   abd.miles, abd.worth       "12,450 Miles", "worth 72,000 Bells as Bell vouchers" (500 Miles a voucher)
+// WHY: inside Resident Services (SceneStructure 20) nothing tells the ABD apart from the building; interest is paid on the 1st and the game's rule for the counted balance is not read, so the payment is "about" 0.05% of the savings
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -32,7 +20,6 @@ using namespace pub;
 
 namespace {
 
-// Diagnostics only: `adb shell setprop debug.acnh.abd 1` acts as if the player stood in Resident Services.
 bool ForcedAbd() {
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
     char b[PROP_VALUE_MAX] = {};
@@ -48,12 +35,9 @@ int MonthDays(int y, int m) {
     return m == 2 && leap ? 29 : d[(m - 1) % 12];
 }
 
-} // namespace
+}
 
-// The cpedia moment (mocks/p3/cpedia.png, page "cpedia"): opens while the game's own Critterpedia app runs on the
-// NookPhone (phone cExecContent with the cursor's app labelled MenuDevice "0005"; probe1 2026-12-07,
-// signals-RESEARCH.md), on the kind the Critterpedia page shows. The diagnostics prop still forces a kind:
-// `adb shell setprop debug.acnh.cpedia 2` (1 insects, 2 fish, 3 sea creatures). Returns the kind + 1, or 0.
+// WHY: the game's Critterpedia app runs as phone cExecContent with the cursor's app labelled MenuDevice "0005"
 int Publisher::CpediaKind(const live::LiveSnapshot& s) {
     int v = 0;
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
@@ -61,13 +45,13 @@ int Publisher::CpediaKind(const live::LiveSnapshot& s) {
     if (__system_property_get("debug.acnh.cpedia", b) > 0)
         v = b[0] >= '1' && b[0] <= '3' && !b[1] ? b[0] - '0' : 0;
 #endif
-    int app = -1; // the app under the home grid's cursor
+    int app = -1;
     if (s.phone_ui.ok && s.phone_ui.cursor >= 0 && s.phone_ui.cursor < static_cast<int>(s.phone_ui.ids.size()))
         app = s.phone_ui.ids[static_cast<size_t>(s.phone_ui.cursor)];
     if (!s.phone_open)
         phone_app_last = -1;
     else if (s.phone.name != "cExecContent" && app >= 0)
-        phone_app_last = app; // remembered from the home grid, in case the grid is gone inside the app
+        phone_app_last = app; // WHY: the home grid can be gone inside the app, so the app under its cursor is remembered
     if (!v && s.phone_open && s.phone.name == "cExecContent") {
         const int a = app >= 0 ? app : phone_app_last;
         for (const auto& d : s.app_defs)
@@ -82,7 +66,7 @@ int Publisher::CpediaKind(const live::LiveSnapshot& s) {
 void Publisher::BuildAbd(const live::LiveSnapshot& s) {
     const bool inside = ForcedAbd() || live::SceneStructure(s.stage_name) == 20;
     if (!inside)
-        abd_dismissed = false; // a new visit opens it again
+        abd_dismissed = false;
     abd_in = inside;
     o_abd.Clear();
     const bool on = inside && !abd_dismissed && lang >= 0;
@@ -90,7 +74,6 @@ void Publisher::BuildAbd(const live::LiveSnapshot& s) {
     const bool de = lang == static_cast<int>(Lang::EUde);
     const bool save = on && s.bank >= 0, wal = on && s.wallet >= 0, mil = on && s.miles >= 0;
     o_abd.I("abd.save.on", save ? 1 : 0);
-    // the bag before the number says Bells: the number stands alone (v5 progress)
     o_abd.T("abd.save", save ? Num(s.bank) : "");
     o_abd.I("abd.total.on", save && wal ? 1 : 0);
     o_abd.T("abd.total", save && wal ? Num(s.bank + s.wallet) : "");
@@ -103,14 +86,13 @@ void Publisher::BuildAbd(const live::LiveSnapshot& s) {
                                      "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."};
         static const char* dm[12] = {"Januar", "Februar", "M\xC3\xA4rz", "April", "Mai", "Juni",
                                      "Juli", "August", "September", "Oktober", "November", "Dezember"};
-        const int nm = s.mo % 12; // the next month, 0-based
+        const int nm = s.mo % 12;
         const int days = MonthDays(s.y, s.mo) - s.d + 1;
         o_abd.T("abd.next", de ? std::string{"am 1. "} + dm[nm] : std::string{"on "} + en[nm] + " 1");
         const std::string in = de ? (days == 1 ? std::string{"morgen"} : "in " + std::to_string(days) + " Tagen")
                                   : (days == 1 ? std::string{"tomorrow"} : "in " + std::to_string(days) + " days");
         o_abd.T("abd.days", in);
         o_abd.T("abd.when", (de ? std::string{"am 1. "} + dm[nm] : std::string{"on "} + en[nm] + " 1") + ", " + in);
-        // visits13: the card sits under the savings, so the caption does not say "savings" again
         o_abd.T("abd.cap", de ? "N\xC3\xA4" "chste Zahlung " + in : "Next payment " + in);
     } else {
         o_abd.T("abd.next", "");
@@ -125,7 +107,7 @@ void Publisher::BuildAbd(const live::LiveSnapshot& s) {
     o_abd.I("abd.put.on", 0);
     o_abd.I("abd.miles.on", mil ? 1 : 0);
     o_abd.T("abd.miles", mil ? Num(s.miles) + (de ? " Meilen" : " Miles") : "");
-    // a Bell voucher (500 Miles at the Nook Stop) sells for a quarter of its ItemParam price
+    // WHY: a Bell voucher (500 Miles at the Nook Stop) sells for a quarter of its ItemParam price
     if (abd_voucher < 0 && services.catalog) {
         abd_voucher = 0;
         for (const auto& it : services.catalog->Items())
@@ -136,7 +118,6 @@ void Publisher::BuildAbd(const live::LiveSnapshot& s) {
     }
     const int64_t worth = mil && abd_voucher > 0 ? (s.miles / 500) * abd_voucher : 0;
     o_abd.I("abd.worth.on", worth > 0 ? 1 : 0);
-    // v5 progress: the Miles tile (the number, the Miles to the next voucher) and the voucher tile (their worth)
     o_abd.T("abd.miles.n", mil ? Num(s.miles) : "");
     const int64_t more = mil ? 500 - s.miles % 500 : 0;
     o_abd.T("abd.miles.sub", !mil ? "" : de ? "noch " + Num(more) + " bis zum n\xC3\xA4" "chsten Gutschein"
@@ -151,4 +132,4 @@ void Publisher::BuildAbd(const live::LiveSnapshot& s) {
                                    : "");
 }
 
-} // namespace acnh
+}

@@ -1,9 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// ACNH companion publishing, v5 map3 (context/mocks/p3/map-museum.png, map-BRIEF): map-museum (mm.*), map-visitors
-// (vt.*) and map-mystery (mz.*). Every fact is read from the game; what has no reader stays empty.
-
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -55,7 +52,7 @@ std::string ClockText(int h, bool de) {
               : std::to_string(h % 12 == 0 ? 12 : h % 12) + (h < 12 ? " AM" : " PM");
 }
 
-/// the game day's hours still to come, from `h` (the day turns at 5 AM): h, h+1, .., 4
+// WHY: the game day turns at 5 AM
 std::vector<int> HoursLeft(int h) {
     std::vector<int> v;
     for (int x = h;; x = (x + 1) % 24) {
@@ -66,8 +63,6 @@ std::vector<int> HoursLeft(int h) {
     return v;
 }
 
-/// when a critter with `hrs` (24-bit) is out for the rest of this game day: "all day", "until 4 AM", "from 4 PM";
-/// empty when it is not out again before 5 AM. `now` true when it is out at hour h.
 std::string WhenText(uint32_t hrs, int h, bool de, bool* now) {
     *now = hrs & (1u << h);
     if (hrs == 0xffffffu)
@@ -84,7 +79,6 @@ std::string WhenText(uint32_t hrs, int h, bool de, bool* now) {
     return {};
 }
 
-// map-visitors' "For you today": what each visitor offers you, which Home's bar (who, what, where) does not say
 std::string ForYou(const std::string& v, bool de) {
     struct F {
         const char *lab, *en, *dt;
@@ -116,8 +110,6 @@ const char* KindWord(int k, bool de) {
     return (de ? De : En)[std::clamp(k, 0, 4)];
 }
 
-/// a fossil's English name -> its set ("T. rex skull" -> "T. rex", "right megalo side" -> "megalo") and the part
-/// ("skull", "right side"); a name with no part word is a fossil on its own (part empty)
 void FossilSplit(const std::string& en, std::string& set, std::string& part) {
     static const std::unordered_set<std::string> Parts = {"skull", "torso", "tail", "tip", "chest", "pelvis",
                                                           "neck", "body", "wing", "side"};
@@ -146,19 +138,14 @@ void FossilSplit(const std::string& en, std::string& set, std::string& part) {
         part.clear(), set = en;
 }
 
-} // namespace
+}
 
-// map-museum: the wing the pockets would add to (else Fish) with its count, up to 4 pocket things to donate, the
-// critters out now not donated (Nook's price first, 5 rows), the fossil sets begun and not finished (English names
-// split into set and part: the game has no set table we read), and the dearest critters never caught that are still
-// out this game day (no rarity value is read: the price stands in). mm.ok 0 while the museum or the clock is not read.
+// WHY: the game has no fossil set table we read, so sets come from splitting English names; no rarity value is read, so the price stands in
 void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     const bool force = Prop("debug.acnh.museum");
     const bool ok = cat && lang >= 0 && mus_known && !wings[0].items.empty();
     const bool clk = ok && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12;
-    // map12 (judge map-museum: the plain Home inside the museum): the page follows the player in (the stage name
-    // the game reads, or debug.acnh.museum); each arrival is a new visit, so the page shows again after Back
     const bool here = force || s.stage_name.starts_with("IdrMuseum");
     if (here && !mm_was)
         mm_visit = (mm_visit + 1) % 900;
@@ -188,15 +175,12 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
                 return k;
         return -1;
     };
-    // the header: map13b (judge map-museum: "Fish 43 / 80" stood over a list of bugs and sea creatures too): the
-    // critter wings together (bugs, fish, sea creatures), as the lists under it; the fossils have their own card
     int got = 0, all = 0;
     for (int k = 0; ok && k < 3; ++k)
         got += wings[k].got, all += static_cast<int>(wings[k].items.size());
     o.T("mm.wing", ok ? (de ? "Tiere" : "Critters") : "");
     o.T("mm.wing.n", ok ? std::to_string(got) + " / " + std::to_string(all) : "");
     o.I("mm.wing.pct", ok && all ? got * 1000 / all : 0);
-    // pockets to donate
     const int slots = std::min<int>(s.pocket_slots, 40);
     const int give = ok ? std::min<int>(static_cast<int>(mus_give.size()), 4) : 0;
     for (int j = 0; j < 4; ++j) {
@@ -214,7 +198,6 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         o.T(p + "name", name(id));
         o.T(p + "kind", KindWord(std::max(wing_of(id), 0), de));
         o.T(p + "n", cnt > 1 ? "x" + std::to_string(cnt) : "");
-        // map14e: the map pockets card names each item on its own row, the count after the name ("Pearl x2")
         o.T(p + "line", name(id) + (cnt > 1 ? " x" + std::to_string(cnt) : ""));
     }
     o.I("mm.give.n", ok ? give : -1);
@@ -222,7 +205,6 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
                             ? (de ? "und " + std::to_string(mus_give.size() - 4) + " weitere"
                                   : "and " + std::to_string(mus_give.size() - 4) + " more")
                             : "");
-    // out now, not donated; later this game day
     struct Row {
         int k;
         uint16_t uid, item;
@@ -256,8 +238,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         return std::string{Key} + "ui/crit/pic/" + std::to_string(r.k) + "/" + std::to_string(r.uid) +
                "?w=" + std::to_string(w) + "&h=" + std::to_string(h);
     };
-    { // map12 (judge map-fishing: the museum said twice, the bar's line and the card's pockets): while the fish card is
-      // open, the bar's Museum line says what that card does not, the bugs and sea creatures out now not donated
+    {
         const auto out_k = [&](int k) { return std::count_if(now.begin(), now.end(), [k](const Row& r) { return r.k == k; }); };
         const auto nb = out_k(0), ns = out_k(2);
         std::string t;
@@ -277,8 +258,6 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         o.T("mm.bar", t);
         o.I("mm.bar.ok", t.empty() ? 0 : 1);
     }
-    // map13b (judge map-museum: Stringfish, Barreleye and Pearl in two lists): a critter on the "Rare, not caught"
-    // card is not listed again under "Out now"
     const size_t rr = xs.collect_ok ? std::min<size_t>(rare.size(), 3) : 0;
     std::erase_if(now, [&](const Row& r) {
         return std::any_of(rare.begin(), rare.begin() + static_cast<std::ptrdiff_t>(rr),
@@ -316,7 +295,6 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
                     (de ? " später heute" : " later today");
     }
     o.T("mm.more", more);
-    // fossil sets begun, not finished (most parts first)
     struct Set {
         std::string name;
         int got = 0;
@@ -364,7 +342,6 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     o.T("mm.fos.more", sets.size() > fos ? (de ? "und " : "and ") + std::to_string(sets.size() - fos) +
                                                (de ? " weitere" : " more")
                                          : "");
-    // never caught, still out this game day, dearest first
     for (size_t i = 0; i < 3; ++i) {
         const std::string p = "mm.rare." + std::to_string(i) + ".";
         if (i >= rr) {
@@ -377,14 +354,11 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         const std::string when = WhenText(r.hrs, s.h, de, &on);
         o.T(p + "icon", pic(r, 96, 58));
         o.T(p + "name", name(r.item));
-        // map13b (judge: the hours wrapped, "AM" under the divider): the kind and the hours, no "now, " before them
         o.T(p + "sub", std::string{KindWord(r.k, de)} + ", " + when);
     }
     o.I("mm.rare.n", clk && xs.collect_ok ? static_cast<int64_t>(rr) : -1);
 }
 
-// map-visitors: every visitor on the island today (vis_today, the bar's list): face, name, what they do, where.
-// Daisy Mae: what the wallet buys at her price (wallet and kabu_sun read). Island names only: no player is named.
 void Publisher::BuildVisitorsToday(const live::LiveSnapshot& s) {
     const bool de = lang == static_cast<int>(Lang::EUde);
     uint64_t key = Mix(0x7157, static_cast<uint64_t>(lang + 2));
@@ -423,18 +397,14 @@ void Publisher::BuildVisitorsToday(const live::LiveSnapshot& s) {
     }
 }
 
-// map-mystery: on a mystery tour island (the stage name the game reads, or debug.acnh.mystery), what is worth
-// catching there now: bugs, fish and sea creatures out at this hour and month never caught, dearest first. The
-// islet's layout, its name, rocks, fruit, dig spots and bottles have no reader: absent. Per kind: the names fitted to
-// the card's one line ("and N more", never "..."), the dearest 8 pictures under them (mz.k.pn, mz.k.i.pic). The right
-// column's second card (map11b, b02): the free pocket spaces and the trip tools, each in the pockets or not.
+// WHY: a mystery island's layout, name, rocks, fruit, dig spots and bottles have no reader
 void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     const bool force = Prop("debug.acnh.mystery");
     const bool on = force || s.stage_name.starts_with("MysteryTour");
     const bool clk = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12;
     if (on && !mz_was)
-        ++mz_visit; // each arrival is a new visit: the page shows again after it was put away
+        ++mz_visit;
     mz_was = on;
     uint64_t key = Mix(0x3157, static_cast<uint64_t>(lang + 2));
     key = Mix(key, (uint64_t(on) << 1) | uint64_t(clk) | (uint64_t(mz_visit) << 2));
@@ -465,16 +435,14 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             for (const auto& c : cat->Critters(k)) {
                 if (xs.Collected(c.item) || !(CritterHours(*cat, k, c.item, s.mo, s.hemi) & (1u << s.h)))
                     continue;
-                // the rod's junk is in the fish table: never "worth doing"; the two dived ones are counted as sea creatures
+                // WHY: the rod's junk is in the fish table, and the two dived ones are sea creatures
                 if (k == 1) {
                     const std::string en = cat->ItemName(Lang::USen, c.item);
                     if (en == "boot" || en == "old tire" || en == "empty can" || en == "squid" || en == "sea butterfly")
                         continue;
                 }
                 const auto* it = cat->FindItem(c.item);
-                // visits14b: the dive table (SeafoodStatusParam) also holds the Pearl (ResName UnitIconPearl) and the
-                // communicator part (UnitIconPirateQuest); ItemParam names the 40 creatures "FtrDiveFish.." (as the
-                // catch test in acnh_catalog.cpp). Those two are finds, not creatures: named after them, not counted
+                // WHY: the dive table (SeafoodStatusParam) also holds the Pearl (UnitIconPearl) and the communicator part (UnitIconPirateQuest); ItemParam names the 40 creatures "FtrDiveFish.."
                 if (k == 2 && it && !it->res_name.starts_with("FtrDiveFish")) {
                     finds.push_back({c.uid, c.item, 0});
                     continue;
@@ -486,15 +454,10 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         o.I(p + "n", ok ? static_cast<int64_t>(rows.size()) : -1);
         static const char* const En[] = {"bugs", "fish", "sea creatures"};
         static const char* const De[] = {"Insekten", "Fische", "Meerestiere"};
-        // visits13: the left card's heading says "never caught, out now" once (patch_v5visits13); each card's head is
-        // its count and the dearest one's price, which differs card to card (it said the same words three times)
         const int64_t top = rows.empty() ? 0 : rows.front().price;
         o.T(p + "head", ok ? std::to_string(rows.size()) + " " + (de ? De : En)[k] +
                                  (top > 0 ? (de ? ", bis " : ", up to ") + Num(top) + (de ? " Sternis" : " Bells") : "")
                            : "");
-        // as many names as fit the card's one line (668 px at 20 px), the rest counted. visits14b (r5: bugs and fish
-        // named the creatures pictured, the sea card only "Also: Sea anemone"): every card names its own rows from the
-        // first, in the pictures' order; the sea card then names what diving finds besides (the Pearl)
         constexpr size_t Pics = 8;
         std::string tail;
         for (size_t i = 0; i < finds.size(); ++i)
@@ -509,7 +472,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             if (n < rows.size())
                 names += (de ? " und " : " and ") + std::to_string(rows.size() - n) + (de ? " weitere" : " more");
             names += tail;
-            if (DrawnW(widths, names, 20) <= 600) // 668 room, about 10% kept for the runtime font
+            if (DrawnW(widths, names, 20) <= 600) // WHY: about 10% of the room is kept for the runtime font
                 break;
         }
         o.T(p + "names", names);
@@ -520,15 +483,12 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
                 i < pn ? std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" + std::to_string(rows[i].uid) +
                              "?w=56&h=56"
                        : std::string{});
-        // the card's header picture is the tool for the kind (the game's menu icons), not the first row's again
-        // visits13b (judge: net, rod and clam drawn at three sizes): trim=1 drops each texture's own margin first
+        // WHY: trim=1 drops each menu icon texture's own margin, which differs between tools
         static const char* const Tool[] = {"Net", "Fishingrod", "ShellFishAsari"};
-        o.T(p + "icon", ok ? std::string{Key} + "icon/menu/" + Tool[k] + "?s=58&trim=1" : std::string{});  // map13b: patch_v5map13b draws the shell in the same 48 px box
+        o.T(p + "icon", ok ? std::string{Key} + "icon/menu/" + Tool[k] + "?s=58&trim=1" : std::string{});
     }
     o.T("mz.home.icon", std::string{Key} + "icon/npc/" + NpcLabel("Wilbur") + "?s=96");
     o.T("mz.home.name", Msg("String/Npc/STR_SNpcName", NpcLabel("Wilbur"), "Wilbur"));
-    // your pockets: the free spaces to bring things home in, and the tools the islet's work needs (ItemParam.ItemKind;
-    // the moments' Orville checklist), each named by the one carried or else by its kind
     int free = 0;
     for (int i = 0; i < slots; ++i)
         free += s.pockets[i].Empty() ? 1 : 0;
@@ -558,10 +518,8 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         const uint16_t id = got ? got : any;
         o.T(q + "icon", id ? std::string{Key} + "icon/item/" + std::to_string(id) + "?s=64&trim=1" : std::string{});
         o.T(q + "name", !pk ? "" : got ? ItemTitle(s, got) : de ? kTools[t].de : kTools[t].en);
-        // only a missing tool says so; the carried ones are counted once in the pockets line (collect12: "with you"
-        // was said six times)
         o.T(q + "sub", !pk || got ? "" : (de ? "nicht dabei" : "not with you"));
-        o.I(q + "dy", pk && got ? 17 : 0); // a name with no line under it sits on the 64 px picture's middle
+        o.I(q + "dy", pk && got ? 17 : 0);
     }
     o.I("mz.t.with", with);
     if (pk) {
@@ -572,4 +530,4 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     o.T("mz.pk.free", free_t);
 }
 
-} // namespace acnh
+}

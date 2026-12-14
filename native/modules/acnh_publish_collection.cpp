@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// ACNH companion publishing: the Collection (opened from Pockets) and its art guide (acnh_collection.h).
-
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -23,7 +21,7 @@ namespace {
 constexpr size_t Langs = static_cast<size_t>(Lang::Count);
 struct Words {
     const char* name;
-    std::array<const char*, Langs> by; // in the order of Lang
+    std::array<const char*, Langs> by;
 };
 constexpr Words OwnWords[] = {
     {"txt.coll.art", {"Art", "Arte", "Art", "Art", "Kunst", "Arte", "Art", "Arte", "Kunst", "Искусство", "美術品", "미술품", "艺术品", "藝術品"}},
@@ -31,7 +29,7 @@ constexpr Words OwnWords[] = {
     {"txt.coll.all", {"All", "Todo", "Tout", "All", "Alle", "Todo", "Tout", "Tutto", "Alles", "Все", "すべて", "전체", "全部", "全部"}},
     {"txt.coll.miss", {"Missing", "Faltan", "Manquantes", "Missing", "Fehlende", "Faltan", "Manquantes", "Mancanti", "Ontbreekt", "Недостающие", "未入手", "미수집", "未获得", "未獲得"}},
 };
-} // namespace
+}
 
 void Publisher::CollStatus(Out& o) {
     o.I("ui.coll", page != 2 ? 0 : coll_open ? (coll_by_tab ? coll::Closed : 0) + coll_tab : coll_closed ? coll::Closed : 0);
@@ -43,20 +41,20 @@ void Publisher::CollStatus(Out& o) {
 bool Publisher::CollAction(std::string_view n, int64_t v) {
     const int64_t ms = static_cast<int64_t>(live::NowMs());
     if (n == "coll_open") {
-        const bool home = page != 2; // v5: Home's Pages chooser opens it too (over Pockets, as the game's)
+        const bool home = page != 2;
         if (home && !Action("ui_open", 22))
             return false;
         coll_home = home;
         if (v != 0 && std::find(coll::Tabs.begin(), coll::Tabs.end(), v) != coll::Tabs.end())
-            coll_tab = static_cast<int>(v); // the Pages chooser's Art and Flowers tiles name their tab
+            coll_tab = static_cast<int>(v);
         coll_open = 1;
         coll_by_tab = false;
-        art_page.Open(ms + 180); // when the page has grown
+        art_page.Open(ms + 180);
         ++ui_nav;
         return true;
     }
     if (n == "coll_close") {
-        if (coll_open && coll_home) { // opened from Home: back to Home
+        if (coll_open && coll_home) {
             coll_home = false;
             return Action("ui_open", 25);
         }
@@ -80,7 +78,7 @@ bool Publisher::CollAction(std::string_view n, int64_t v) {
     }
     if (n == "art_sel")
         return art_page.Pick(v, ms);
-    if (n == "art_pick") { // v5 grid: every work in the game's order, never filtered
+    if (n == "art_pick") {
         art_page.Filter(false, ms);
         return art_page.Pick(v, ms);
     }
@@ -89,7 +87,6 @@ bool Publisher::CollAction(std::string_view n, int64_t v) {
     return false;
 }
 
-/// Have it = the museum has it, or the genuine one is in the pockets. An unread museum keeps the last values.
 void Publisher::BuildCollection(const live::LiveSnapshot& s) {
     constexpr int N = coll::ArtPage::N;
     const int64_t ms = static_cast<int64_t>(live::NowMs());
@@ -137,8 +134,6 @@ void Publisher::BuildCollection(const live::LiveSnapshot& s) {
     o_art.I("art.long", !t[1].empty());
 }
 
-/// The v5 Art page (context/mocks/p3/art.png): the 43 works in the game's order, donated in colour and the ones in your
-/// pockets or storage marked, the chosen work's real and fake signs in words, and facts counted from the save.
 void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
     if (lang < 0 || !services.catalog || !s.donated_ok || !s.pockets_ok)
         return;
@@ -176,11 +171,10 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
             o += (o.empty() ? "" : ", ") + x;
         return o;
     };
-    // the works whose fake changes at night (research/acnh-collection/art.json "haunted"; p3/art.png row 3), by real id
+    // WHY: these works' fakes change at night
     constexpr std::array<uint16_t, 5> Haunted{1337, 6, 12535, 66, 28};
-    // a list names each work by its first word, as the design does ("Real: Gallant, Familiar"), so a line never cuts
     const auto first = [](const std::string& n) { return n.substr(0, n.find(' ')); };
-    int done = 0, nofake = 0, mine = 0; // mine: real ones you hold that are not donated yet (not "to find")
+    int done = 0, nofake = 0, mine = 0;
     std::vector<std::string> own, fakes, haunt;
     for (int a = 0; a < N; ++a) {
         const coll::Artwork& w = coll::Artworks[a];
@@ -196,7 +190,7 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
         if (std::find(Haunted.begin(), Haunted.end(), w.id) != Haunted.end())
             haunt.push_back(first(name(w.id)));
         const std::string p = "art.v5." + num(a) + ".";
-        o_artv5.I(p + "st", d ? 1 : h ? 2 : 0); // 0 still missing, 1 donated, 2 yours but not donated
+        o_artv5.I(p + "st", d ? 1 : h ? 2 : 0);
         o_artv5.T(p + "pic", "module:acnh/ui/coll/icon?id=" + num(w.id) + "&w=104&h=76" + (d ? "" : "&off=1"));
     }
     o_artv5.I("art.v5.n", N);
@@ -204,17 +198,14 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
     o_artv5.I("art.v5.sel.x", at % 9 * 129);
     o_artv5.I("art.v5.sel.y", at / 9 * 92);
     o_artv5.T("art.v5.sub", de ? num(done) + " von " + num(N) + " gespendet" : num(done) + " of " + num(N) + " donated");
-    o_artv5.T("art.v5.h", de ? "Alle Werke" : "All works"); // the count is in the subtitle (PAGESA6 A4)
-    // the chosen work
+    o_artv5.T("art.v5.h", de ? "Alle Werke" : "All works");
     const bool d = std::find(s.donated.begin(), s.donated.end(), sel.id) != s.donated.end();
     o_artv5.T("art.v5.pic", "module:acnh/ui/coll/pic?id=" + num(sel.id) + "&w=164&h=236&top=1");
     o_artv5.T("art.v5.state", d ? (de ? "Im Museum" : "In the museum")
                               : held(sel.id) ? (de ? "Du hast ein echtes" : "You have a real one")
-                                             : (de ? "Noch nicht gespendet" : "Not donated yet")); // whole in the column (FIX-pages2-r4 Art 6)
+                                             : (de ? "Noch nicht gespendet" : "Not donated yet"));
     o_artv5.I("art.v5.two", sel.fake != 0);
     o_artv5.T("art.v5.nofake", de ? "Davon gibt es keine Fälschung" : "There is no fake of this one");
-    // facts
-    // one fact, said once: what you hold, or (none held) what Blathers takes (PAGESA6 A3)
     o_artv5.T("art.v5.f0", own.empty() && fakes.empty() ? (de ? "Du hast gerade keine Werke" : "You hold no works now")
                            : de ? "Du hast " + num(static_cast<int64_t>(own.size() + fakes.size())) + " Werke"
                                 : "You hold " + num(static_cast<int64_t>(own.size() + fakes.size())) + " works");
@@ -226,14 +217,11 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
     o_artv5.T("art.v5.f0b", f0b);
     o_artv5.T("art.v5.f1", de ? num(nofake) + " Werke haben keine Fälschung" : num(nofake) + " works have no fake");
     o_artv5.T("art.v5.f1b", de ? "Reiner verkauft sie immer echt" : "Redd always sells these real");
-    // row 3 (p3/art.png): the fakes that change at night, not the works still to donate (FIX-art 2)
     o_artv5.T("art.v5.f2", de ? num(static_cast<int64_t>(haunt.size())) + " Fälschungen ändern sich nachts"
                               : num(static_cast<int64_t>(haunt.size())) + " fakes change at night");
     o_artv5.T("art.v5.f2b", join(haunt));
     const bool here = s.visitor_ok && s.visitor_label == "fox";
     o_artv5.I("art.v5.redd", here);
-    // Redd: what is true today, never "not read yet" (PAGESA6 A2); away, the line says what is left to find and where
-    // he will dock, not the boat that is not there (wave 10, b05 art 4)
     o_artv5.T("art.v5.f3", here ? (de ? "Reiner ist heute am Strand" : "Redd is on the beach today")
                            : s.visitor_ok ? (de ? "Reiner ist heute nicht da" : "Redd is not here today")
                                           : (de ? "Reiners Boot: am geheimen Strand" : "Redd's boat docks at the secret beach"));
@@ -244,4 +232,4 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
                                                       : num(N - done - mine) + " works still to find for the museum"));
 }
 
-} // namespace acnh
+}

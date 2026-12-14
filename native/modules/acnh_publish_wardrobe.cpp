@@ -1,15 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// ACNH companion publishing: the Wardrobe page (v5, mock context/mocks/pilot3/wardrobe.png). It opens
-// while the game's pocket menu cursor rests on a piece of clothing and shows that piece: its colours
-// you have (storage and pockets) and the residents who wear its style. The outfit the player wears is not read, so
-// the page has no panel for it (wave 10: its empty seats were a hole).
-//
-// Every value comes from the game: the item's name, price and styles (ItemParam), its outfit group
-// and the colours' names (String/Outfit/GroupColor), storage (ItemChest), the residents and the
-// styles they wear (NmlNpcParam). The layout numbers are the mock's (wardrobe.py).
-
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -28,21 +19,19 @@ namespace acnh {
 using namespace pub;
 
 namespace {
-// the style words as the item and villager tables name them (ItemNpcAiEquipTaste / ColStyle)
+// WHY: the style words as ItemNpcAiEquipTaste / ColStyle name them
 constexpr const char* StyleWord[] = {"", "Simple", "Gorgeous", "Cool", "Cute", "Active", "Elegant"};
-constexpr int X = 394, E = 1198; // the piece card's text column (mock wardrobe.py)
+constexpr int X = 394, E = 1198;
 constexpr int MaxCols = 8, MaxBig = 4, MaxSmall = 10;
-} // namespace
+}
 
 void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
-    // Opens on the game's own wardrobe: the player stands at a wardrobe furniture in cChestOperate (with the camera
-    // in cTalkFtrAction, "Should I change?"), probe1 2026-12-07, signals-RESEARCH.md. The pocket cursor over a piece
-    // of clothing no longer opens it.
-    const bool wsig = (s.player_ok && s.player.name == "cChestOperate") || ward_chooser; // or the Pages chooser's tile
+    // WHY: the game's wardrobe: the player in cChestOperate with the camera in cTalkFtrAction
+    const bool wsig = (s.player_ok && s.player.name == "cChestOperate") || ward_chooser;
     ward_bag = wsig;
     if (!wsig)
-        ward_dismissed = false; // leaving the wardrobe lets the next visit open the page again
+        ward_dismissed = false;
     uint16_t id = 0xFFFE;
     Catalog::Outfit probe;
     const auto cloth_at = [&](uint16_t i) {
@@ -52,14 +41,14 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         cloth_at(s.pockets[static_cast<size_t>(s.bag_cursor)].id))
         id = s.pockets[static_cast<size_t>(s.bag_cursor)].id;
     else if (cloth_at(ward_last_id))
-        id = ward_last_id; // the piece the page showed last
+        id = ward_last_id;
     else
-        for (const auto& pk : s.pockets) // else the first piece of clothing in the pockets
+        for (const auto& pk : s.pockets)
             if (cloth_at(pk.id)) {
                 id = pk.id;
                 break;
             }
-    if (id == 0xFFFE) // nothing in the pockets: the first piece of clothing in storage (the tile must open on something)
+    if (id == 0xFFFE)
         for (const auto& it : s.chest)
             if (!it.Empty() && cloth_at(it.id)) {
                 id = it.id;
@@ -69,11 +58,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         ward_last_id = id;
     Catalog::Outfit of;
     const bool cloth = cat && lang >= 0 && id != 0xFFFE && cat->OutfitOf(static_cast<Lang>(lang), id, of);
-    // nostale (owner A85): the page draws the piece (the game's catalog), this tick's storage and the residents'
-    // styles; none of it is a pockets value, so a failed pockets read no longer closes, dims or dates the page.
-    // The pockets only choose the piece (the bag cursor's, else the one shown last, else the first carried).
-    // The snapshot is cleared every tick: the built values stay in o_ward and are sent every tick; only the flag
-    // is set here, and the body is rebuilt when its inputs (piece, storage, residents) change
+    // WHY: the host clears the snapshot every tick, so the built values stay in o_ward and are sent every tick
     const bool on = wsig && cloth && !ward_dismissed;
     ward_shown = on;
     o_ward.SetI("ward.on", on ? 1 : 0);
@@ -81,7 +66,6 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         return;
     const Lang lg = static_cast<Lang>(lang);
 
-    // residents (the catalog join decides an empty slot, as the Map does)
     struct Res {
         std::string label, name;
         int st[2] = {0, 0};
@@ -106,8 +90,6 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         }
     uint64_t key = Mix(Mix(id, static_cast<uint64_t>(lang)), s.chest_hash);
     key = Mix(Mix(key, rkey), static_cast<uint64_t>(s.chest.size()));
-    // the pockets feed the colour counts, the disc pick and the pockets clause: they are part of the key, and a
-    // failed read is its own key (nothing shown, never "0 in your pockets")
     key = Mix(key, s.pockets_ok ? 1 : 0);
     if (s.pockets_ok)
         for (const auto& pk : s.pockets)
@@ -119,7 +101,6 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     o_ward.I("ward.on", on ? 1 : 0);
     const auto W = [this](const std::string& t, int scale) { return widths.Measure(t) * scale / 10; };
 
-    // storage: every clothing item and this group's colours
     std::unordered_map<uint16_t, int> held;
     int total = 0;
     Catalog::Outfit tmp;
@@ -135,8 +116,6 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
             ++held[it.id];
         }
     }
-    // the pockets' clothes too: the piece shown is most often in them, and "0 in storage" beside it read as a wrong
-    // count (wave 10, b06)
     std::unordered_map<uint16_t, int> pheld;
     int ptotal = 0;
     for (const auto& pk : s.pockets) {
@@ -150,19 +129,17 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
             ++pheld[pk.id];
         }
     }
-    // shops13 (judge: "0 clothes in storage" read as a fault): an empty storage says so in words
     o_ward.T("txt.ward.sub", (total == 0 ? std::string{"No clothes in storage"}
                                          : std::to_string(total) + (total == 1 ? " piece of clothing" : " clothes") +
                                                " in storage") +
                                  (s.pockets_ok ? ", " + std::to_string(ptotal) + " in your pockets" : std::string{}));
 
-    // the piece
     const Catalog::Item* item = cat->FindItem(id);
     o_ward.T("ward.pic", "module:acnh/icon/itemart/" + std::to_string(id) + "?s=252");
     o_ward.T("txt.ward.name", ItemTitle(s, id));
     std::string kind;
     if (item && item->label.size() > 0) {
-        // the ItemKind label the item's row names (Kind_Tops, Kind_OnePiece, ...), as the game's wardrobe tabs group them
+        // WHY: the game's wardrobe tabs group by the ItemKind label (Kind_Tops, Kind_OnePiece, ...)
         if (const Bcsv* ik = cat->Table("ItemKind"))
             for (size_t r = 0; r < ik->Rows(); ++r) {
                 const std::string l = ik->Str(r, Bcsv::Key("Label", "string32"));
@@ -172,8 +149,6 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
                 }
             }
     }
-    // the kind's own coloured game icon (Layout_MenuIcon_Tops, the striped shirt, ...; owner rule A71: never a
-    // silhouette); a kind with no such icon takes the item's own menu icon
     static const std::unordered_map<std::string, const char*> KindIcon = {
         {"Tops", "Tops"},   {"OnePiece", "Onepiece"}, {"Bottoms", "Bottoms"}, {"Cap", "Cap"},
         {"Helmet", "Cap"},  {"Shoes", "Shoes"},       {"Socks", "Socks"},     {"Bag", "Bag"}};
@@ -187,8 +162,6 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         kind = "Dress";
     else if (kind == "Cap" || kind == "Helmet")
         kind = "Headwear";
-    // shops13 (judge: "Orange" said twice, the kicker and the ringed swatch): the swatch row names the colour; the
-    // kicker names it only when the row is empty
     o_ward.T("txt.ward.kind", kind.empty()           ? of.colour
                               : of.colours.empty() ? kind + "  \xC2\xB7  " + of.colour
                                                    : kind);
@@ -206,8 +179,6 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     o_ward.T("txt.ward.price", price >= 0 ? std::to_string(price) : std::string{});
     o_ward.I("ward.price.x", W(facts, 4) + 8 + 30 + 6);
 
-    // the colours you have (storage or pockets): column width = its label + an equal share of the spare room; a row
-    // too wide at 26 takes its names at 20, and past that equal columns (8 colours: the eighth was cut at x 1200)
     const int n = std::min<int>(static_cast<int>(of.colours.size()), MaxCols);
     int stored = 0, cur = 0;
     std::vector<std::string> lab(static_cast<size_t>(n));
@@ -234,7 +205,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     const bool csmall = n && sum + n * 16 > E - X;
     if (csmall)
         sum = widths_at(3);
-    if (n && sum + n * 8 > E - X) { // equal columns
+    if (n && sum + n * 8 > E - X) {
         for (int i = 0; i < n; ++i)
             lw[i] = (E - X) / n;
         sum = lw[0] * n;
@@ -259,22 +230,19 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         o_ward.T("txt." + p + "name", csmall ? std::string{} : lab[i]);
         o_ward.T("txt." + p + "sname", csmall ? lab[i] : std::string{});
         if (i == cur) {
-            o_ward.I("ward.cur.x", x + 4 - 6); // the ring is drawn 6 px into its picture
+            o_ward.I("ward.cur.x", x + 4 - 6);
             o_ward.T("ward.cur", "module:acnh/ui/ward/cur?w=" + std::to_string(sw - 8) + "&h=134&cw=400");
         }
         x += sw;
     }
 
-    // the residents: who wears the piece's style (big), the others (small)
     std::vector<const Res*> big, small;
     for (const auto& r : res) {
         const bool wears = (st1 && (r.st[0] == st1 || r.st[1] == st1)) || (st2 && (r.st[0] == st2 || r.st[1] == st2));
         (wears ? big : small).push_back(&r);
     }
-    int fx = 104 - 58; // the first big face's left edge (centre 104, disc 116)
+    int fx = 104 - 58;
     int nb = 0;
-    // places12b (judge: the wearers packed left with a bare band at the right, two others spread to 329 and 908):
-    // up to three of each share one three-column grid, each other's face under a wearer's face
     const bool grid = big.size() <= 3 && small.size() <= 3;
     const int col = (E - fx) / 3;
     for (const Res* r : big) {
@@ -294,15 +262,14 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         o_ward.T("txt." + p + "name", r->name);
         for (int j = 0; j < 2; ++j) {
             const int st = r->st[j];
-            const bool m = st && (st == st1 || st == st2); // green when it is the piece's style
+            const bool m = st && (st == st1 || st == st2);
             o_ward.T("txt." + p + "s" + std::to_string(j) + ".ok", m ? StyleWord[st] : "");
             o_ward.T("txt." + p + "s" + std::to_string(j) + ".no", st && !m ? StyleWord[st] : "");
         }
         fx = tx + wmax + 40;
         ++nb;
     }
-    // unused slots: empty texts, placed right of the screen (an unwritten x is 0: its texts and
-    // their 8 ink variants drew as white stubs at the left edge, by the resident list)
+    // WHY: the runtime draws an unwritten x as 0, so unused slots are placed right of the screen
     for (int j = nb; j < MaxBig; ++j) {
         const std::string p = "ward.w" + std::to_string(j) + ".";
         o_ward.I(p + "fx", 2000);
@@ -315,11 +282,9 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         }
     }
     for (size_t j = static_cast<size_t>(nb); j < big.size(); ++j)
-        small.insert(small.begin(), big[j]); // no room: drawn small (still listed)
+        small.insert(small.begin(), big[j]);
     o_ward.I("ward.wn", nb);
     o_ward.T("txt.ward.wear", nb ? "Wear its style" : "Nobody here wears its style");
-    // the others: a row of their own under the wearers across the card's full width (wave 10: the card took the
-    // place of the empty "Your outfit" one); with no wearer the row moves up to the card's middle
     const int sep = 40;
     o_ward.I("ward.sep", sep);
     const int ns = std::min<int>(static_cast<int>(small.size()), MaxSmall);
@@ -327,9 +292,6 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     o_ward.I("ward.oy", nb ? 0 : -110);
     o_ward.T("txt.ward.others", ns && nb ? "The others wear" : "");
     const int share = ns ? (E - sep) / ns : 0;
-    // shops14d (r5 M8: "Wear its style" left about 600x220 empty right of two others): with fewer than three others
-    // under the wearers, the heading takes the first column at the faces' height and the others the next ones, each
-    // face still under a wearer's
     const bool inl = grid && nb > 0 && ns > 0 && ns < 3;
     o_ward.I("ward.hy", inl ? 66 : 0);
     for (int k = 0; k < ns; ++k) {
@@ -354,4 +316,4 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     }
 }
 
-} // namespace acnh
+}

@@ -1,20 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Pockets moment (v5, mock context/mocks/p3/pmo-bag.png, r3-p-mo.py bag()): while the game's pocket menu is
-// open and its cursor rests on something that is not clothing (clothing opens the Wardrobe) and the player is not
-// in Nook's Cranny (the shop moment shows the pockets there), the bottom screen shows the item under the cursor,
-// the 40 pocket slots with the cursor's gold ring, and the three cheapest things to drop. Its values:
-//   pmo.on                       1 while the moment is up (the Island button sends it away until the pockets close)
-//   txt.pmo.sub                  "Bag full  ·  40 of 40" / "23 of 40"
-//   pmo.look.on, pmo.pic, pmo.kicon(.on), txt.pmo.kind, txt.pmo.name
-//   pmo.band.on, pmo.band.done / pmo.band.todo   the museum band for a critter, fossil or art once the museum is read
-//   pmo.band.none, txt.pmo.band                  the plain pill otherwise ("Not for the museum")
-//   txt.pmo.sell / held / stor   Nook's buys (each), how many in the pockets, how many in storage ("-" not read)
-//   pmo.<i>.icon / count / txt.pmo.<i>.n     the slots; pmo.cur.on / x / y the cursor ring
-//   pmo.m.n, pmo.m<j>.*          the three cheapest fish, bug or fruit groups (all of one item together);
-//                                pmo.m<j>.two 1 when the name takes two lines
-// Every value is the game's: the pockets, the cursor, storage, the museum, the catalog name and price.
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -32,30 +18,27 @@ namespace acnh {
 using namespace pub;
 
 namespace {
-// the mock's slot grid (r3-p-mo.py: CWs 108, CHs 96, GAPs 8, GRID_Y = 128 + 296 + 24, GRID_H 452)
 constexpr int SlotW = 108, SlotH = 96, Gap = 8, GridY = 128 + 296 + 24, GridH = 452;
 constexpr int GridX = 24 + (1192 - (10 * SlotW + 9 * Gap)) / 2;
-} // namespace
+}
 
 void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     pmo_bag = s.bag_open;
     if (!s.bag_open)
-        pmo_dismissed = false; // closing the pockets lets the next one open the moment again
+        pmo_dismissed = false;
     const int slots = std::clamp(s.pocket_slots, 0, std::min<int>(40, static_cast<int>(s.pockets.size())));
     const int cur = s.bag_open && s.bag_cursor >= 0 && s.bag_cursor < slots ? s.bag_cursor : -1;
     const uint16_t id = cur >= 0 ? s.pockets[static_cast<size_t>(cur)].id : 0xFFFE;
     Catalog::Outfit of;
     const bool cloth = cat && lang >= 0 && id != 0xFFFE && cat->OutfitOf(static_cast<Lang>(lang), id, of);
-    // the shop page, the Customize moment and the workbench craft list outrank it (acnh_page_priority.h)
     const bool on = s.bag_open && cat && lang >= 0 && slots > 0 && !cloth && !pmo_dismissed &&
                     !page_priority::Yields(page_priority::Pg::Pockets, claims);
     pmo_shown = on;
-    // The snapshot is cleared every tick: the built values stay in o_pmo and are sent every tick; only pmo.on is
-    // set here, and the body is rebuilt when its inputs change (clearing it first left pmo.on alone: an empty page)
+    // WHY: the host clears the snapshot every tick, so the built values stay in o_pmo and are sent every tick
     o_pmo.SetI("pmo.on", on ? 1 : 0);
     if (!on)
-        return; // the last values stay under the fading page
+        return;
     const Lang l = static_cast<Lang>(lang);
 
     uint64_t key = Mix(0x9a0, static_cast<uint64_t>(lang + 1));
@@ -72,15 +55,14 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     o_pmo.Clear();
     o_pmo.I("pmo.on", 1);
 
-    // a critter's book: 0 bug, 1 fish, 2 sea creature, -1 none
     const auto book = [&](uint16_t item) {
         for (int k = 0; k < 3; ++k)
             for (const auto& c : cat->Critters(k))
-                if (c.item == item && !c.res.empty()) // shops10: the fish table's art-less "Stone" row is no catch
+                if (c.item == item && !c.res.empty()) // WHY: the fish table's art-less "Stone" row is no catch
                     return k;
         return -1;
     };
-    static const uint32_t kFruit = Crc32("Fruit"); // shops10: ItemKind is the CRC32 of the bare word
+    static const uint32_t kFruit = Crc32("Fruit"); // WHY: ItemKind is the CRC32 of the bare word
     const auto each = [&](uint16_t item) -> int64_t {
         const auto* ci = cat->FindItem(item);
         if (!ci || ci->price <= 0)
@@ -88,7 +70,6 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         return item == s.fruit ? ci->price / 20 : ci->price / 4;
     };
 
-    // the slots
     int used = 0;
     for (int i = 0; i < 40; ++i) {
         const std::string p = "pmo." + std::to_string(i) + ".";
@@ -109,7 +90,6 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         o_pmo.I("pmo.cur.y", GridY + (GridH - (4 * SlotH + 3 * Gap)) / 2 + r * (SlotH + Gap) - 4);
     }
 
-    // the item under the cursor
     const bool look = cur >= 0 && !s.pockets[static_cast<size_t>(cur)].Empty();
     o_pmo.I("pmo.look.on", look ? 1 : 0);
     o_pmo.I("pmo.look.off", look ? 0 : 1);
@@ -117,8 +97,7 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         const live::Item& it = s.pockets[static_cast<size_t>(cur)];
         const int k = book(it.id);
         const auto* ci = cat->FindItem(it.id);
-        // the kind in a word from the item's ItemKind label (Kind_Fish -> Fish; matched by its CRC as the Wardrobe does,
-        // whatever the label's prefix), then the critter's place or the tool's own word: "Fish  ·  river", "Tool  ·  net"
+        // WHY: the ItemKind label is matched by its CRC, whatever its prefix
         std::string kl;
         if (ci)
             if (const Bcsv* ik = cat->Table("ItemKind"))
@@ -165,14 +144,11 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
                 kind = ci && ci->kind == kFruit ? "Fruit" : "In your pockets";
         }
         o_pmo.T("pmo.pic", std::string{Key} + "icon/item/" + std::to_string(it.id) + "?s=190&trim=1");
-        // the line's icon is the item's own small picture, as the design's fish before "Fish · river"
         o_pmo.T("pmo.kicon", std::string{Key} + "icon/item/" + std::to_string(it.id) + "?s=34&trim=1");
         o_pmo.I("pmo.kicon.on", 1);
         o_pmo.I("pmo.kicon.off", 0);
         o_pmo.T("txt.pmo.kind", kind);
         o_pmo.T("txt.pmo.name", ItemTitle(s, it.id, it.free, false));
-        // the status pill: a museum piece (critters, fossils, art) donated or not once the museum is read; any other
-        // item, or the museum unread, a plain tinted pill that says so (FIX-pmo-bag 4)
         const bool museum = k >= 0 || kl == "Fossil" || kl == "Picture" || kl == "Sculpture";
         const bool donated = museum && s.donated_ok &&
                              std::find(s.donated.begin(), s.donated.end(), it.id) != s.donated.end();
@@ -204,7 +180,6 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         o_pmo.I("pmo.sell.on", 0);
     }
 
-    // make room: the three cheapest fish, bug or fruit groups by what all of them fetch (tools and materials kept)
     struct Group {
         uint16_t id;
         uint32_t free;
@@ -248,8 +223,6 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         o_pmo.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(g.id) + "?s=96&trim=1");
         const std::string name = ItemTitle(s, g.id, g.free, g.n > 1);
         o_pmo.T("txt." + p + "name", name);
-        // two: the name wraps to a second line at the row's size (the chip's 158 px holds about 10 letters at scale 4;
-        // no shrink-to-fit): the page moves the name up and the price down by 14 px
         int letters = 0;
         for (const char ch : name)
             letters += (static_cast<unsigned char>(ch) & 0xC0) != 0x80 ? 1 : 0;
@@ -258,4 +231,4 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     }
 }
 
-} // namespace acnh
+}
