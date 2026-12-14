@@ -85,6 +85,7 @@ inline void publish_map_stamps(const EdenDsmodHostApi& h,const SavedMapIcons& da
   h.publish_i64(h.userdata,"botw.map.stamps.tint",0xFFECEC1D);
   // Perf: full=false (Ready -- it now gets these via the compact
   // botw.map.ready.marks.* list instead -- and any page with no native_stamps map widget) skips
+  // the per-entry loop (up to 100 slots, each with a std::string build even to blank it);
   // .valid/.count/.tint stay unconditional, same shape every other per-entry publisher here uses.
   if(!full)return;
   unsigned slot{};

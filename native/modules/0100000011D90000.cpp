@@ -2998,6 +2998,7 @@ private:
         I64(q + "fainted", pm.valid && pm.hp == 0);
     }
 
+    // moves_on: the You page lists `own`'s moves (a double's move page lists only the chooser's);
     // foe_line replaces the Foe page's speed line (a double: the move in play against this foe).
     // mover: the listed moves' owner (the move card's move and STAB; a double's move page: the chooser,
     // also while the pane shows another battler).
@@ -3755,6 +3756,7 @@ private:
                 }
                 break;
             case 3:
+                // Setup may overwrite an early cursor store. Reapply before (never after) A;
                 // settle again after each write, while the original step timeout stays fixed.
                 switch (lp_battle_drive::MenuCursor(Age(), tick - drive.cursor_tick,
                             w.focus, w.transition, w.current, drive.arg, (drive.pressed & 1u) != 0)) {

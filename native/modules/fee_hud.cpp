@@ -214,6 +214,7 @@ void Hider::Tick(const Scene& scene, const std::array<bool, ElementCount>& show,
             io.store64(TargetOffset(s), scene.inst[s]);
         target[s] = scene.inst[s];
     }
+    // Hide words first (so the game's own show calls are gated before the module's hide call);
     // cleared before any restore call.
     for (int e = 0; e < ElementCount; ++e) {
         const u32 w = hide[e] ? 1u : 0u;

@@ -548,6 +548,7 @@ bool Reader::ReadBattle(u64 sf, u64 sf_funcs, ce_pages::BattleView& v, u64 battl
          std::none_of(turn.begin(), turn.end(), [](s32 t) { return t >= 4; })))
         return false;
 
+    // acting member: Battle.cUser while a party member acts (matches the command window);
     // during an enemy's action the next party actor in the queue, dimmed
     const M* actor = nullptr;
     if (v.turn[0].party) {
@@ -1709,6 +1710,7 @@ void Reader::Sample(const EdenDsmodHostApi& h) {
     if (!shown.empty()) {
         h.publish_text(h.userdata, "ce.page", shown.c_str());
         // page change between the field-side pages (Home / Crystals / Skills / Formation mirror):
+        // the picture gate closes for one tick so the new page fades in (manifest anim "pagefade");
         // battle pictures and live updates inside a page never fade
         const auto group = [](const std::string& k) {
             for (const char* g : {"module:ce:fh:", "module:ce:cr:", "module:ce:sk:", "module:ce:fm:"})

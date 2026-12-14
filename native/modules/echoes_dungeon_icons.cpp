@@ -77,6 +77,7 @@ void Relocate(Trace&t,uint64_t b,uint64_t view,const DungeonMapDefinition&d,cons
  auto flooridx=t.B(room+0xf8,4),v=t.B(view+0x450,24);auto first=U(v.data()),last=U(v.data()+8),cap=U(v.data()+16),idx=U(flooridx.data(),4);
  if(!first||first%8||first>last||last>cap||(last-first)%16||(cap-first)%16||(cap-first)/16>16||idx>=(last-first)/16)return;
  auto floor=t.Q(first+idx*16);auto floorpoint=Point(t,Pane(t,b,floor)),roompoint=Point(t,Pane(t,b,room));
+ // Original2690298/26902FC: view41C=floorMin,418=floorNum;
  //260042C..448: floor-root index = authoredFloor-min(floorMin,0)-1.
  auto meta=t.B(view+0x418,8);const auto count_native=std::bit_cast<int32_t>(uint32_t(U(meta.data(),4))),min_native=std::bit_cast<int32_t>(uint32_t(U(meta.data()+4,4)));
  if(count_native!=d.floor_count||min_native!=d.floor_min)return;
@@ -88,6 +89,7 @@ void Relocate(Trace&t,uint64_t b,uint64_t view,const DungeonMapDefinition&d,cons
  i.native_x=i.pane_x-floorpoint[0];i.native_y=i.pane_y-floorpoint[1];i.room_x=roompoint[0];i.room_y=roompoint[1];i.projection_known=true;
 }
 DungeonIconSprite Sprite(Trace&t,uint64_t b,uint64_t icon){
+ // Original25F3DDC/25F3DF8 stores the exact type17 resource pair here;
  //25F3E80..E88 binds its texture to the actual native actor picture.
  auto bound=t.B(icon+0x1e8,16);const auto target=U(bound.data()),owner=U(bound.data()+8);
  if(!target||!owner)return DungeonIconSprite::Unknown;

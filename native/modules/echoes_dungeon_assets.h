@@ -29,6 +29,7 @@ struct DungeonRoomFocus {
 // Uses Compose's shared all-floor room frame, raster rounding/2048 cap, then
 // the same aspect-preserving fit and centered integer padding as its resource.
 // Coordinates/extents are normalized to the complete padded canvas. The caller
+// must authenticate current room/floor membership and visitation before use;
 // this geometry helper grants no reveal permission and performs no IO.
 DungeonRoomFocus ProjectDungeonRoomFocus(const DungeonMapDefinition &,
                                          const DungeonMapArt &, uint16_t room,

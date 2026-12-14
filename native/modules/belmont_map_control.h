@@ -277,6 +277,7 @@ template <class Read> class Decoder {
   }
   bool MapManager(U64 base, U64 &result) {
     // RuntimeServiceLocator.Get<UIMapManager>: canonical TypeInfo 6d463c0 (code
+    // relocation slot 6bd61b0), static _instance, inherited variables list;
     // Var<T> runtime value +28.
     U64 k{}, f{}, locator{}, list{};
     std::vector<U64> vars;

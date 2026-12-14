@@ -55,6 +55,7 @@ constexpr u64 PlayerWorkTypeInfo = lp_profile::Active.PlayerWorkTypeInfo;       
 // SafariBallNum is a static C# property, backed by a static field of PlayerWork's own class --
 // a different statics block than PlayerWorkTypeInfo above (that one is PlayerWork.SaveData_
 // TypeInfo, which only ever yields the instance). Disassembly of the real get_SafariBallNum()
+// (BD RVA 0x2CF48C0): statics = Ptr(Ptr(Slot(PlayerWorkClassTypeInfo)) + KlassStatics);
 // value = Rd<i32>(statics + PwSafariBallNum).
 constexpr u64 PlayerWorkClassTypeInfo = lp_profile::Active.PlayerWorkClassTypeInfo;
 constexpr u64 PwSafariBallNum = 0x48; // PlayerWork's own static field block
@@ -169,6 +170,8 @@ constexpr u64 DataWeather = 0x10, DataGround = 0x21, DataCont = 0x28, DataTurnCo
 constexpr u64 EnvCounter = 0x90, CounterValues = 0x10;
 constexpr int FieldEffects = 10; // EffectType WEATHER..KAGAKUHENKAGAS
 // Double battles (contracts/double-battles-bd130.md): ViewSystem +0x10 MainModule (rule u32 +0x70,
+// setup param +0x10 -> multiMode u8 +0x39, my client id +0x94, my original position +0x95);
+// ViewSystem +0x18 BTL_CLIENT (m_procPokeIdx u8 +0x198: your slot choosing its command);
 // UISystem +0x80 BUITargetSelect (canvas fields, IsValid +0x62, _isSingleTarget +0xAC).
 constexpr u64 VsMainModule = 0x10, VsClient = 0x18;
 constexpr u64 MainSetup = 0x10, MainRule = 0x70, MainMyClient = 0x94, MainMyOrgPos = 0x95;

@@ -44,6 +44,7 @@
 
 namespace sw_species_icons {
 
+// Gender argument of Select/IconSource: PK8 +0x22 bits 2..3 (0 male, 1 female, 2 genderless);
 // kGenderUnknown where the shown Pokemon's gender is not read (a trainer's battler).
 inline constexpr std::uint8_t kGenderUnknown = 0xFF;
 

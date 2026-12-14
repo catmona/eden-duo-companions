@@ -106,6 +106,7 @@ main = [hold] + race + [
 ]
 
 # owner settings: the game's top-screen HUD parts (module action, flag), hidden by default.
+# Order = the module's set:row:<i> labels (ctr_art.cpp).
 HUD = [("hud_lead", "hud.lead"), ("hud_pos", "hud.pos"), ("hud_map", "hud.map"), ("hud_lap", "hud.lap"),
        ("hud_time", "hud.time")]
 SET_X, SET_Y, SET_DY = 170, 100, 165

@@ -17,6 +17,7 @@ bool LoadNativeMapLabels(const ReadAssetFn&, const FieldMapGeometry&,
                          std::string_view message_root,
                          std::vector<NativeMapLabel>&);
 // Conservative ALL-listed traversal policy. Native ANY-vs-ALL behavior has not
+// been qualified. Caller additionally gates current scope and terrain coverage;
 // metadata alone never establishes visibility. Malformed indices return false.
 bool NativeMapLabelDiscovered(const NativeMapLabel&,
                               std::span<const uint8_t,64> discovered);

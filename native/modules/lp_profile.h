@@ -41,6 +41,7 @@ inline constexpr Profile Diamond{
      0x1DBC040, 0x1DBBC90},
     0x4C59B78, 0x21EB8D0, 0x1F5A310, 0x4C5E5A0,
     // PlayerWork_TypeInfo slot (il2cppdumper out-bd130 script.json). get_SafariBallNum() (RVA
+    // 0x2CF48C0) reaches it through a .got pointer at 0x4B79518 (ldr x19,[0x4B79518]; ldr x0,[x19]);
     // like every other slot here, the profile holds the slot itself, not that .got pointer.
     0x4C59B58
 };

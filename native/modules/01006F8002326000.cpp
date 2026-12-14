@@ -393,6 +393,7 @@ public:
             spec.pop_back();
         // The glyph set follows the GAME language (the texts are the game's): wait for the live
         // reader to see it (the host retries a declined decode about once a second, 30 times,
+        // then never asks again -- so decline through attempt 29 and decide on the last one);
         // CJK languages get their texts' code points, the others stay Latin. LIMIT: a boot where
         // the language is still unreadable after ~30 s (the game's "language changed" prompt, a
         // debugger-held start) keeps the Latin set until the package is reloaded on runtime 15-17

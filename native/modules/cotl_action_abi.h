@@ -222,6 +222,7 @@ enum CotlActionReason {
 
 // Command: handler and what it reads
 #define COTL_ACT_COMMAND_BLESS 59                 // FollowerCommands.Bless
+// Not a game command: just walk there (Walk over in the quest window). The follower is not held;
 // holding would replace its task, for the quest giver FollowerTask_GetAttention with its offer.
 #define COTL_ACT_COMMAND_WALK_ONLY 0x10000
 #define COTL_ACT_INFO_RECEIVED_BLESSING 0x2D1     // FollowerInfo.ReceivedBlessing (bool)

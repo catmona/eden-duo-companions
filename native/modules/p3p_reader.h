@@ -491,6 +491,7 @@ public:
             out = std::move(second); out.battle = before.battle != 0; why = "Ready"; return true;
         } catch (const std::exception& e) { out = {}; why = e.what(); return false; }
     }
+    // The current Tartarus floor (throws outside the dungeon or during a battle). Read twice;
     // a floor change or move between the reads fails closed.
     FloorMap Map() const {
         Context c = Scene();

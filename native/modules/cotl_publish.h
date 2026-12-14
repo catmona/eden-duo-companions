@@ -126,6 +126,7 @@ inline constexpr int32_t kMapAreaH = 380;
 // Dungeon map (BuildMap): map.sz (index into kMapSizes), map.count, map.x{i}/y{i} (px in the
 // map area), map.cur{i} (current), map.vis{i} (visited, not current), map.dim{i} (only
 // discovered), map.q{i} (question mark), map.has_icon{i}/map.icon{i} (room icon
+// module:cotl:mapicon/<sprite>); counters also per size (map.count<sz>, map.hcount<sz>, ...);
 // door stubs separated by direction:
 // map.hcount/hx{i}/hy{i}/hdim{i} (east/west), map.vcount/vx{i}/vy{i}/vdim{i} (north/south).
 // Without a run: all counters 0.

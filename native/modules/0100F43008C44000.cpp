@@ -455,6 +455,7 @@ std::vector<int> DexRows(za::Assets& assets,const za::Save& save, int gen, int f
 }
 
 // Scroll values are published after module sampling on runtime 19. Publish the
+// active collection in full so offscreen rows are present when a fast fling lands;
 // the renderer clips images and repeated widgets to the actual viewport.
 std::pair<int,int> VisibleRows(const EdenDsmodHostApi& host,const char* region,int count){
     const char* page=host.get_text?host.get_text(host.userdata,"__page"):nullptr;

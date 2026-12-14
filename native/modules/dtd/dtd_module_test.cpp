@@ -267,6 +267,7 @@ int main(int argc, char** argv) {
         put<uint64_t>(gs + 0x298, intdict("SushibarMenuSlotSave", {{1, ms}}));
     }
     uint64_t mi = alloc(0x60); put<uint64_t>(mi + 0x20, dm_single);
+    // main_base chosen so main_base + 0x9DB54B0 lands on a slot holding the class pointer;
     // the DataManager MethodInfo slot (main + 0x9E0E810) sits 0x53360 bytes after it
     uint64_t slot_addr = alloc(0x60000); put<uint64_t>(slot_addr, ss_cls);
     main_base = slot_addr - 0x9DB54B0;
@@ -1014,6 +1015,7 @@ int main(int argc, char** argv) {
         okg = okg && out["gold.ok"] == "1" && out["gold.v"] == "123456" && out["bei.v"] == "789" && out["gold.txt"] == "123,456";
         std::printf("gold: ok=%d gold=%s bei=%s\n", okg, out["gold.v"].c_str(), out["bei.v"].c_str());
         ok = ok && okg;
+        // 0.37.72: EcoWatcher -- MissionManager.InProgressList (OceanLab only), a divider, the done OceanLab missions;
         // research points 150 with ranks at 0 / 100 / 300 -> rank 2, 150 / 300
         {
             uint64_t mmc = klass("MissionManager"), sgc = klass("Singleton`1"), sst = alloc(0x10), mm = object(mmc, 0x80);

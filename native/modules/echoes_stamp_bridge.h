@@ -6,6 +6,7 @@ namespace echoes {
 enum class StampRestoreStatus { Collecting, Ready, Refused };
 // Frozen-runtime22 transport: declarative gates read persisted flags and send
 // constant (bit*2 + value) module actions. No module host flag-query assumption.
+// All40 bits arrive for one slot before AdvanceRestore moves to the next slot;
 // publish slot/remaining state only from Sample, never midway through enforce.
 class StampFlagBridge {
 public:

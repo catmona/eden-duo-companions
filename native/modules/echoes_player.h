@@ -20,6 +20,7 @@ struct PlayerWorldSnapshot {
 };
 // No gameplay/readiness permission is implied. The caller must independently
 // bracket gameplay context. Lock words are not sequence numbers: equal copies
+// cannot exclude ABA. No native locks, reference counts, guest writes or calls;
 // no retained position fallback.
 PlayerWorldSnapshot ReadPlayerWorld(const ReadFn &, uint64_t main_base,
                                     bool build_matches,

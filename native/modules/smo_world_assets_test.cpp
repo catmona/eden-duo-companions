@@ -358,6 +358,7 @@ void Ui() {
     // only) -- SmoUi::TitleLogoSmall/CappyCursor go through the host's ASTC decoder extension
     // instead (DecodeAstcBrti, below). This standalone ctest has no live host decoder to pass,
     // so it only confirms the real BNTX bytes parse far enough to reach that decoder call (fails
+    // closed with a null decoder, same path a module build without the extension would take);
     // TestDecodeAstcBrti (further down, synthetic, no romfs needed) exercises the actual decode
     // + channel-selector plumbing, and the live harness capture is the end-to-end check.
     const auto title_logo = LayoutBntx(std::string(root) + "/LayoutData/TitleLogoSmallParts.szs");

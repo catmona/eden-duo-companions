@@ -30,6 +30,7 @@ struct BattleStatusSnapshot {
   std::array<ActorBattleStatuses, 6> enemies{};
   bool operator==(const BattleStatusSnapshot &) const = default;
 };
+// Native visible aggregate858/24bytes, joined with current raw800/e8 types;
 // native grouping/order/counters retained. Unproved support captions stay
 // unknown.
 BattleStatusSnapshot ReadBattleStatuses(const ReadMemory &, uint64_t main,

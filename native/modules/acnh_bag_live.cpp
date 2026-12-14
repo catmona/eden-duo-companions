@@ -689,6 +689,7 @@ bool Writer::Action(std::string_view name, int64_t arg, bool& handled) {
     }
     if (name == "diy_fav") {
         // the DIY page's star (r9 polish): argument = recipe uid * 2 + the wanted state (1 = star,
+        // 0 = clear), from diy.sel.favarg. The home grid allows this recipe-only write;
         // native app content retains the gate to avoid racing its cached favourite bits.
         if (!can_diy)
             return refuse(why);
@@ -862,6 +863,7 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
         gate_ms = now;
     card_why = why;
     can_write = gates && !DriveBusy();
+    // The home grid has no recipe cache. Only RecipeFav can use this exception;
     // inventory operations retain their existing gate, and queued writes recheck it.
     const bool phone_home = s.phone_ok && s.phone.name == "cExecDevice" && s.camera_ok &&
                             s.camera.name == "cSmaphoMenu" && s.player_ok &&
@@ -1344,6 +1346,7 @@ void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const 
         if (drive.req_swapped && v.req == 0 && v.comp_ok && v.comp_item == drive.item &&
             v.p.tool == drive.item && LinkedSlot(v.p) == drive.req_first) {
             // taken (EquipTool ran in cToolChange's enter): swap back, the link follows to the
+            // target, and the tool cursor EquipTool stored for the first slot becomes the target's;
             // the done check finishes it next sample (a failed batch is read again next sample)
             unswap();
             return;

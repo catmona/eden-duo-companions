@@ -451,6 +451,7 @@ struct ScreenComposer::Impl {
     }
     // Map | Party | Settings. The square settings tab (native main-menu "Miscellaneous" glyph)
     // opens the host's companion settings page; the manifest tap rects mirror these rectangles.
+    // Map | Party | Items (without a local map: Party | Items). FooterTabs gives the rectangles;
     // the manifest's tap rects mirror them.
     static std::array<int,2> FooterTab(bool map_available,int index) {
         if(map_available)return {16+index*274,262};

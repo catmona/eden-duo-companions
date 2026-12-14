@@ -136,6 +136,7 @@ u64 NativeObject(const EdenDsmodHostApi& host,u64 handle_at,u64 type){
        At<std::uint32_t>(state.data()+0x1C)==0xFFFFFFFF)return 0;
     const auto face=At<u64>(state.data()+0x10);if(face<0x10028)return 0;
     const auto object=face-0x28;
+    // Components with multiple native interfaces have extra vtables at +30/+38;
     // the registry owns the handle, not those fields in the resolved object.
     return Pointer(host,object)==host.main_base+type&&Pointer(host,object+0x10)==object&&
            Pointer(host,handle_at)==key&&Pointer(host,entry)==key?object:0;

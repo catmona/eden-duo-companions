@@ -368,6 +368,7 @@ void Reader::SamplePlayerItems(u64 pw, Snapshot& s, bool sys_ok) const {
     s.seeker_charge = Rd<u8>(pw + off::PwSeekerCharge).value_or(0);
     s.radar_charge = Rd<u8>(pw + off::PwRadarCharge).value_or(0);
     s.battle_points = Rd<u32>(pw + off::PwBattlePoints).value_or(0);
+    // Hidden Moves: button -> {badge sysflag (LP 2.2F swaps Defog / Surf), HM item}
     static constexpr int Item[8] = {425, 420, 423, 421, 424, 422, 427, 426};
     const u64 sys = sys_ok ? 0 : Ptr(pw + off::PwSysFlags);
     const u64 sys_len = sys ? Rd<u64>(sys + off::ArrayLength).value_or(0) : 0;

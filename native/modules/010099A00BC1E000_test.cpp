@@ -1010,6 +1010,7 @@ int main(){
   f.Put<uint64_t>(0x84000030,UINT64_MAX);assert(!f.Poll().medallions_unbroken);
   f.MapRoom(0x201);f.Sample(api,m);
   assert(f.ints["re4.submission.show"]==1&&f.ints["re4.medallion.0.show"]==0);
+  // Spoilers are on here: SW area 18 draws its own native treasure marks, never sub-missions;
   // area 22 (0x513) draws none.
   f.MapRoom(0x500);f.Sample(api,m);
   assert(f.ints["re4.treasure.show"]==1&&f.ints["re4.submission.show"]==0);
@@ -1031,6 +1032,7 @@ int main(){
  assert(f.ints["re4.map.available"]==1&&f.ints["re4.map.island"]==1);
  assert(f.ints["re4.treasure.map.available"]==1&&f.ints["re4.treasure.map.owned"]==0&&f.ints["re4.treasure.show"]==0);
  f.MapRoom(0x120);f.Sample(api,m); // genuinely unmapped room
+ // re4.treasure.map.available reflects raw inventory (unconditional on area, by design);
  // re4.treasure.available/.show are the area-gated binds and must drop with the map.
  assert(f.ints["re4.map.available"]==0&&f.ints["re4.treasure.available"]==0&&f.ints["re4.treasure.show"]==0);
  f.MapRoom(0x100);f.mem.erase(0x2200000029);f.Sample(api,m);

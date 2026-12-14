@@ -701,6 +701,7 @@ it += rp([plate(TG_X, y, TG_W, IT_TGH, color=TILE, skew=8, need_bind=g),
           V(TG_X + 102 + HPSW, y + 40, q + 'hp', 5, HP_INK, need_bind=g),
           IMG(SP_S, TG_X + 250, y + 46, SPSW, SPSH, need_bind=g),
           V(TG_X + 256 + SPSW, y + 40, q + 'sp', 5, SP_INK, need_bind=g),
+          # tap = use the selected item on this member; drop = the same with the dragged (selected) item
           dict(type='image', src=tgt_tap, rect=[TG_X, y, TG_W, IT_TGH], color='#00000000',
                on_tap='item.use_sel', payload='{i}', drop_action='item.drop.{i}',
                highlight_color='#80FFFFFF', need_bind=g)], 'roster.count', IT_TGP, 9)

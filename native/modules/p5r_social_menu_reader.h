@@ -127,6 +127,7 @@ bool Label(Read& read, u64 at, std::string& out, bool allow_empty = false) {
 }
 } // namespace detail
 
+// D4B1 accessor words. The build ID is pinned by the module, so the words must match exactly;
 // only ADRP/LDR/ADD pairs are decoded for their targets.
 namespace code {
 constexpr u64 NameGetter = 0x869610, MemberGetter = 0x8696b0, FormatGetter = 0x8695e0,
@@ -260,6 +261,7 @@ std::optional<bool> BitCheck(Read& read, const Roots& roots, u64 main_base, u64 
 // offsets from +0x20); once a menu registers it for display (987BB0 -> EE0790) the same buffer is
 // converted in place to little-endian "MSG1" with self-relative offsets (live D4B1: both forms
 // seen on the same pointer before/after opening the camp menu). Both are read: +0x10 relocation
+// table offset (text lies below it), +0x18 message count, records at +0x20 {u32 kind, u32 off};
 // message = name[24], u16 pages, u16 speaker, u32 page offsets. Single-page kind-0 only.
 template <class Read>
 bool HelpText(Read& read, u64 bmd, s16 index, std::string& out,

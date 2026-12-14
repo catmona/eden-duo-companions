@@ -102,6 +102,7 @@ public:
   // A changed or invalid input immediately withdraws the published snapshot.
   void SetNativeFonts(std::shared_ptr<const NativeFonts> fonts);
   // Asset-worker operation. Echo/font failures publish nothing and can retry.
+  // Optional inventory failure preserves Echo resources for this generation;
   // locale/session rebinding invalidates both catalogs together.
   bool EnsureReady();
   std::shared_ptr<const ReadyResources> Snapshot() const;

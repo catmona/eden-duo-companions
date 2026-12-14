@@ -1051,6 +1051,7 @@ struct Module {
       return warp_drive.Request(ready->warps,"Field",static_cast<uint32_t>(warp_selected),fresh,warp_map,warp_unlocks,warp_menu,tick);
     return refuse(99);
   }
+  // view: the caller's single CurrentMapView() for this sample (see Publish());
   // avoids re-locking map_mutex and re-reading the host pan/zoom binds here.
   void PublishMapLabels(const std::shared_ptr<const ReadyResources>& ready,const std::optional<MapView>& view) {
     for(size_t i=0;i<26;++i)I(IndexedKeys(map_label_keys_,i,[](size_t n){return BuildMapIconKeys("echo.map.label.",n);}).visible,0);
@@ -1973,6 +1974,7 @@ EdenDsmodBool Action(void* instance,const char* action,int64_t argument) {
       const auto inventory=ReadInventory(Reader(self.host),self.host.main_base,HostBuild(self.host));
       if(!Module::Normal(context) || !inventory.inventory_valid || !Module::SameInventory(inventory,self.inventory))return false;
       if(self.helper.RequestInFlight())return false;
+      // In the field the guest helper applies the change natively (no menu);
       // anywhere else the companion still drives the pause menu.
       const bool direct=self.helper.Healthy() && context.valid && context.context==NativeContext::FieldHud;
       const auto menu=ReadMenu(Reader(self.host),self.host.main_base,HostBuild(self.host));

@@ -274,6 +274,7 @@ std::string Num(double x, int dec) {
         s.erase(0, 1);
     return s;
 }
+// evaluates "a * b + c" left to right; tokens are numbers or {VALUEn}
 bool Eval(std::string_view e, const double* v, int nv, double& out) {
     double acc = 0;
     char op = '+';

@@ -65,8 +65,10 @@ void Reader::PublishSocial(const Snapshot& out) const {
 }
 // ---- DATA2 extras (p5r_data2_reader.h) -------------------------------------------------
 // Refreshed with the social cache and only for the companion page that shows them:
+//   STATS    pstat.technical*, pstat.M.{baton,baton_max,downshot,downshot_max}
 //   CALENDAR calendar.dayjob.* / calendar.nightjob.* (today), calendar.sel.* (calendar_select /
 //            calendar_month) incl. the past day's Daily Log calendar.sel.log.*
+//   REQUEST  request.tab (request_tab reorders request.K.*), request.K.{grade,letter,new}
 void Reader::RefreshData2() {
     data2_stats = {};
     data2_today = {};
@@ -205,6 +207,7 @@ void Reader::PublishData2(const Snapshot& out) const {
                 std::snprintf(key, sizeof(key), "pstat.%u.%s", m, field);
                 I64(key, value);
             };
+            // baton 0 = no block drawn, 1..3 = RANK (baton_max 1 = the MAX tag, rank 3);
             // Down Shots: downshot = shots left, downshot_max = 1 or 3 (0 = line not drawn).
             put("baton", e.baton);
             put("baton_max", e.baton_max);
@@ -436,6 +439,7 @@ void Reader::PublishCalendar(bool ready) const {
     I64("calendar.first_weekday", ok ? c.first_weekday : 0);
     I64("calendar.weather", ok ? c.weather : -1);
     I64("calendar.weather_detail", ok ? c.weather_detail : -1);
+    // The grid shows the selected day's month (native L/R: April .. March), calendar.view.*;
     // today's month until the DATA2 selection is sampled. cut = weekdays before it are grey.
     const auto& v = data2_sel_month.ready ? data2_sel_month : c;
     const int view_order = MonthOrder(v.month), today_order = MonthOrder(c.month);

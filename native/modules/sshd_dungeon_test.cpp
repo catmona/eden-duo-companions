@@ -324,6 +324,7 @@ void Module() {
     assert(api);
     const auto on = [&](const char* k) { return s.ints[k]; };
     // no Map, only room 0 visited: the opened chest only (no bar: neither door touches room 0; the
+    // unknown class fails closed); no key (its bar is hidden), no closed chest, no objective;
     // flag 11 clear: no X
     row[14] = 0x01;
     api->sample(nullptr, &h);

@@ -101,6 +101,7 @@ def main():
     # --- the readouts: the game's SAMUS-screen header (gui/scripts/samusmenucomposition.bmscp,
     # Content.STATS-ENERGYFRAGMENTS / Stats-deco-EnergyTank / LifeLabel / MissileIcon / BombIcon /
     # MissileLabel / BombLabel), mapped with this header's own transform: X = CX + 1536 (u - 0.5),
+    # Y = 864 v - 27.8 (LineL is 0.0625 x 1920 wide in the GUI, 96 px here). The game draws ONE
     # static tank and "%i/%i" (main+0xB6D9FC) left-aligned after it -- never a row of tanks -- so
     # the energy block has a fixed width whatever the tank count. Digits: digital_small, 13 px at
     # 720p -> scale 4. The fragment icon follows the game's state (module int energy_frag_state:

@@ -538,6 +538,7 @@ void Reader::Sample(const EdenDsmodHostApi& host, Snapshot& out) {
     }
 
     // 5. CoinNum, with torn-read rejection: read twice and require an exact match
+    // plus a sane range (MODULE_GUIDE.md section 6 "Reject torn reads";
     // PORTING_A_GAME.md sentinel-test convention). A transient failure clears
     // validity instead of publishing yesterday's value.
     s32 coins_a = 0, coins_b = 0;

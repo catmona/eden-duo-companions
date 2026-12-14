@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cmath>
 namespace botw {
+// Ready circle map geometry (manifest ready_map: rect 220,64 800x800, follow_window 900 world units;
 // ready-native-circle-frame rim line y 65..67 = radius 398 about the centre 620,464).
 inline constexpr double ReadyCentreX=620.,ReadyCentreY=464.,ReadyRim=398.,ReadyPxPerUnit=800./900.;
 inline constexpr double ReadyQuestRingHalf=86.; // half-width of the ready_mark_quest_N_ring rect (tools/i12-markers.py)
@@ -33,8 +34,10 @@ inline ReadyMark ready_mark(float player_x,float player_y,float world_x,float wo
 // Companion animation steps for the Ready marks, from the native layout animations
 // (Layout/Common.sblarc, frames at 60 per second):
 // - PaMapIconBtn_00 N_MapPin_xx: GradationFire scrolls Abstract04_1 one texture height per 120 frames
+//   under the nishikawa_Alpha_007 flame mask (Loop/LoopRandom FLTS) -> 16 pre-composed flame frames;
 //   P_Flash (white FL over the pin) breathes alpha 150 -> 78 -> 150 every 60 frames.
 // - PaMapIconChallenge_00_Loop: P_Effect_00 (Test_G_BeamS ring) every 40 frames grows scale
+//   0.25 -> 0.7 (frame 10) -> 0.8 (frame 30), alpha 0 -> 255 (frame 1), held to 20, gone at 30;
 //   P_Icon_00 blue 100 -> 0 (frames 2..20) -> 100 (frame 40).
 // Values only change on a 15 Hz step (a redraw of the few small mark rects, never the map).
 struct ReadyAnim {

@@ -215,6 +215,7 @@ bool Reader::Resolve(const EdenDsmodHostApi& host, std::string& err) {
     app_literal = a + static_cast<u64>(delta);
     minimap_literal = b + static_cast<u64>(delta);
     sigma_global = main_base + SigmaThreadData + static_cast<u64>(delta);
+    // map-marker list getter main+0x2CEA80 (adrp x8; ldr x8,[x8,#0x590]; ldr x0,[x8,#8]; ret);
     // optional: a mismatch only drops the markers of actors outside client range
     const u64 mk = DecodePin(m, main_base, ToPin(build.map_markers));
     map_markers_literal = mk ? mk + static_cast<u64>(delta) : 0;
@@ -370,6 +371,7 @@ void Reader::Read(const EdenDsmodHostApi& host, bool full_map, Snapshot& out) {
         out.gr_deaths = AttrI(m, acd, AttrTieredDeaths, 0);
         out.best_solo = AttrI(m, acd, AttrHighestSoloRift, -1);
     }
+    // client timers [[G+0xBF0]]: {u32 id, u32 start, u32 end, u32 paused, ..., next @+0x18}
     // (main+0xD2900 / 0xD2970: remaining = end - now - paused, shown min(remaining, end - start))
     for (u64 n = m.Ptr(m.Ptr(g + GTimers)), guard = 0; n && guard < 64; ++guard) {
         u32 r[4];
@@ -495,7 +497,9 @@ void Reader::Read(const EdenDsmodHostApi& host, bool full_map, Snapshot& out) {
         h = dsmod_sdk::Fnv1a64(reinterpret_cast<const u8*>(&s.x0), 16, h);
         out.scenes.push_back(std::move(s));
     }
+    // markers: hash maps {u32 mask, u32 count, bucket pointer +0x10, bucket count +0x18};
     // buckets can move out of inline storage as the map grows. Node {next +0,
+    // key +8, x/y/z +0xC, world +0x18, marker texture SNO +0x1C}
     out.markers.clear();
     auto explored_at = [&](float x, float y) {
         for (const auto& s : out.scenes) {

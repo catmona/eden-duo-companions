@@ -31,10 +31,12 @@ namespace SmoSave {
 // CollectBgmList[] array cannot supply this total itself (see SaveProgress::music_total below).
 inline constexpr std::int64_t kMusicTrackTotal = 82;
 
+// ---------------------------------------------------------------------------------------------
 // Generic BYML ("YB" v2/v3) node tree. See byml.py's module docstring for the empirically
 // derived node encoding (node value = (payload << 24 bits) | type in the low byte for most
 // nodes; hash entries instead pack (type in the HIGH byte) | (name index in the low 24 bits) --
 // the two encodings are genuinely different and are not interchangeable).
+// ---------------------------------------------------------------------------------------------
 
 class Node {
 public:
@@ -71,7 +73,9 @@ std::optional<Node> ParseByml(std::span<const std::uint8_t> data);
 /// BYML magic must sit at +0x10) and hands the body (length from the +0x0C word) to ParseByml.
 std::optional<Node> ParseSaveFile(std::span<const std::uint8_t> file1_bin);
 
+// ---------------------------------------------------------------------------------------------
 // High-level progress extraction (save_read.py's summarize(), the counts side).
+// ---------------------------------------------------------------------------------------------
 
 struct Checkpoint {
     std::string stage, id;
@@ -151,6 +155,7 @@ TaskProgress ForTask(const SaveProgress&, const Task&);
 /// lines; see smo_romfs_tables_test.cpp's SMO_DUMP_HINTS survey).
 std::string RowHint(const Task&);
 
+// Native achievement registry joins. IDs and item/world membership come from shipped tables;
 // malformed or absent source data leaves only the affected counter unknown.
 struct TaskShineRule { std::string label; std::uint32_t id; int weight; std::string group; };
 struct TaskWorldRule { int index, clear_main, after_ending, moon_rock; std::string world, sphinx_field; };
@@ -175,8 +180,11 @@ private:
     std::vector<std::uint8_t> last_bytes_;
 };
 
+// ---------------------------------------------------------------------------------------------
 // Native-table joins: small TSVs derived from the project's own native-data research and shipped
+// as the package's own `file:data/*.tsv` assets (IDs/names/counts only -- no extracted game art;
 // see packages/SuperMarioOdyssey/dualscreen/data/README.md for provenance).
+// ---------------------------------------------------------------------------------------------
 
 struct KingdomInfo {
     std::string world, name;

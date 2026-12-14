@@ -284,6 +284,7 @@ int main() {
   Check(missing_automata.Snapshot()->automata.empty() &&
         missing_automata.Snapshot()->inspection_automaton_text.empty() &&
         missing_automata.Snapshot()->echoes.size()==128);
+  // The original English fixture includes names wider than the detail column;
   // verify real native wrapping rather than only the short initial Table name.
   Check(wrapped_names != 0);
   Check(native_soft_break);

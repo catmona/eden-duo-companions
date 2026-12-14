@@ -255,6 +255,7 @@ void BuildGame(Host& h, int n) {
     const std::array<s32, 3> entry{0x1b, -1, 1401};
     h.Put(CupT, entry);
 
+    // Driver param DB (emblem codes): GOT main+0x12fad98 -> var -> obj, DB = [obj+0xe8];
     // string pool GOT main+0x1310908 -> var -> pool.
     constexpr u64 DbObj = 0x130000, Db = 0x131000, Recs = 0x132000, Pool = 0x140000;
     h.Put(Base + 0x12fad98, Base + 0x1361000);

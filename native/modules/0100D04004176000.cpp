@@ -1523,6 +1523,7 @@ struct Module {
       h.publish_i64(h.userdata, "fs.ui.map_legend.count", legend_grid_count);
       h.publish_i64(h.userdata, "fs.ui.map_legend_identity", legend_identity_value);
       // Garage list/specs ScrollRegion binds: count_bind (rows) and
+      // reset_bind (garage_identity_value bumped on a world change;
       // garage_spec_identity_value hashed from vehicle_selected/
       // world_identity, so picking a different vehicle also resets its
       // specs list).
@@ -1612,6 +1613,7 @@ struct Module {
       // Filters instead -- see OnViewAction's own "last tap wins" handling).
       h.publish_i64(h.userdata, "fs.ui.map_filters_active",
                     map && page == Page::Operations);
+      // FILTERS popup: compact replaces the right pane (fs.ui.map_filters_pane);
       // expanded floats as a card (fs.ui.map_filters_card), same split as
       // fs.ui.time_picker_map/fs.ui.time_picker_panel above.
       h.publish_i64(h.userdata, "fs.ui.map_filters_pane",
@@ -1899,6 +1901,7 @@ struct Module {
     constexpr std::string_view price_header_prefix = "module:farming_simulator:price_header/";
     constexpr std::string_view price_stations_prefix = "module:farming_simulator:price_stations/";
     constexpr std::string_view price_row_prefix = "module:farming_simulator:price_row/";
+    // Parses one leading "<N>/" off `rest`, advancing it past the slash;
     // false on a malformed/missing number (caller bails the whole request).
     const auto take_index = [](std::string_view &rest, size_t &out) {
       auto slash = rest.find('/');

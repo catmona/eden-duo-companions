@@ -527,6 +527,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     }
     o.T("mz.home.icon", std::string{Key} + "icon/npc/" + NpcLabel("Wilbur") + "?s=96");
     o.T("mz.home.name", Msg("String/Npc/STR_SNpcName", NpcLabel("Wilbur"), "Wilbur"));
+    // your pockets: the free spaces to bring things home in, and the tools the islet's work needs (ItemParam.ItemKind;
     // the moments' Orville checklist), each named by the one carried or else by its kind
     int free = 0;
     for (int i = 0; i < slots; ++i)

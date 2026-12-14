@@ -39,7 +39,9 @@ using Span = std::span<const u8>;
 
 constexpr size_t kMaxArchive = 64u << 20; // matches smo_map.cpp's ExpandYaz0 bound
 
+// ---------------------------------------------------------------------------------------------
 // romfs access
+// ---------------------------------------------------------------------------------------------
 
 std::optional<std::vector<u8>> ReadWholeRomfs(const EdenDsmodHostApi& host, const std::string& path) {
     if (!host.read_romfs) return std::nullopt;
@@ -292,10 +294,12 @@ private:
     }
 };
 
+// ---------------------------------------------------------------------------------------------
 // MSBT ("MsgStdBn"): LBL1 label table -> TXT2 index, UTF-16LE strings. Bounded, fail closed.
 // Ported from a verified reference MSBT parser (including its documented 2026-10-20 TXT2-offset
 // fix: offsets are relative to the START of the TXT2 body, i.e. to the count
 // field itself, not to the end of the offset table).
+// ---------------------------------------------------------------------------------------------
 
 constexpr size_t kMaxMsbtLabels = 8192;
 constexpr size_t kMaxMsbtStrings = 8192;
@@ -411,7 +415,9 @@ std::optional<std::string> PlainText(const Msbt& m, std::string_view label) {
     return out;
 }
 
+// ---------------------------------------------------------------------------------------------
 // small TSV-writing helpers
+// ---------------------------------------------------------------------------------------------
 
 std::string Num(double v) {
     // Matches Python's csv writer on a float value read straight out of a BYML scalar (the BYML
@@ -457,8 +463,10 @@ bool BoolField(const SmoSave::Node& parent, const char* key) {
                  (v->type == SmoSave::Node::Type::Int && v->i != 0));
 }
 
+// ---------------------------------------------------------------------------------------------
 // WorldList.szs: world catalogue, home_to_world, stage2world (ShineList primary, WorldResource
 // fallback -- exact two-pass join from extract_system_data.py's main()/extract_kingdoms()).
+// ---------------------------------------------------------------------------------------------
 
 struct WorldEntry {
     std::string key;         // WorldName, e.g. "Cap"
@@ -594,6 +602,7 @@ std::unordered_map<std::string, std::string> BuildStageToWorld(
     return out;
 }
 
+// ---------------------------------------------------------------------------------------------
 // task-shine-rules.tsv: per-moon achievement weighting/grouping for the 38 Shine_*/MiniGame_*
 // task labels. Reverse-engineered from the native AchievementInfo dispatch (main+3235b0) and its
 // 20 per-category comparison routines (main+0x4ed7e0.."+0x4dfd50"): each routine tests a fixed
@@ -716,7 +725,9 @@ void AppendShineRows(const std::string& label, const std::string& stem,
 
 } // namespace
 
+// ===============================================================================================
 // Build()
+// ===============================================================================================
 
 Tables Build(const EdenDsmodHostApi& host) {
     Tables t;
@@ -764,7 +775,9 @@ Tables Build(const EdenDsmodHostApi& host) {
     if (auto b = MemberBytes(*system_message, "HackList.msbt"); !b.empty()) hack_list = ParseMsbt(b);
     if (auto b = MemberBytes(*system_message, "StageName.msbt"); !b.empty()) stage_name = ParseMsbt(b);
 
+    // ======================================================================================
     // kingdoms.tsv: world, world_name, moon_total, coin_capacity, world_id, shine_type
+    // ======================================================================================
     {
         std::map<std::string, int> moon_total;
         for (const auto& m : moons) if (const auto w = ResolvedWorld(m); !w.empty()) ++moon_total[w];
@@ -808,15 +821,19 @@ Tables Build(const EdenDsmodHostApi& host) {
         if (ok) { t.kingdoms = std::move(s); t.system_data_ok = true; }
     }
 
+    // ======================================================================================
     // moons.tsv: unique_id, world (join key only -- every direct-placement moon, including the
     // ~10 attributed only through the WorldResource fallback -- see ResolvedWorld above)
+    // ======================================================================================
     {
         std::string s = "unique_id\tworld\n";
         for (const auto& m : moons) s += std::to_string(m.unique_id) + "\t" + ResolvedWorld(m) + "\n";
         t.moons = std::move(s);
     }
 
+    // ======================================================================================
     // purple-coins.tsv: unique_id, world  (WorldList.szs -> CoinCollectList.byml)
+    // ======================================================================================
     {
         const auto coin_list = ParseMember(*world_list, "CoinCollectList.byml");
         const auto* table = coin_list ? coin_list->Find("Table") : nullptr;
@@ -835,8 +852,10 @@ Tables Build(const EdenDsmodHostApi& host) {
         }
     }
 
+    // ======================================================================================
     // achievements.tsv (label,name) / task-details.tsv (label,name,hint,target)
     // AchievementInfo.szs -> AchievementInfo.byml -> AchievementInfoArray
+    // ======================================================================================
     if (achievement_name && achievement_hint) {
         const auto info = ParseMember(*achievement_info, "AchievementInfo.byml");
         const auto* arr = info ? info->Find("AchievementInfoArray") : nullptr;
@@ -858,7 +877,9 @@ Tables Build(const EdenDsmodHostApi& host) {
         }
     }
 
+    // ======================================================================================
     // captures.tsv: hack_name, capture_name -- HackObjList.szs, IsDebug == 0 only
+    // ======================================================================================
     if (hack_list) {
         const auto list = ParseMember(*hack_obj_list, "HackObjList.byml");
         if (list && list->IsArray()) {
@@ -876,8 +897,10 @@ Tables Build(const EdenDsmodHostApi& host) {
         }
     }
 
+    // ======================================================================================
     // costumes-cap.tsv / costumes-cloth.tsv / items-gift.tsv
     // character_id/numbering_id/amiibo are always "" -- see smo_romfs_tables.h.
+    // ======================================================================================
     {
         const auto build_items5 = [&](const char* member) -> std::optional<std::string> {
             const auto list = ParseMember(*item_list, member);
@@ -905,9 +928,11 @@ Tables Build(const EdenDsmodHostApi& host) {
         }
     }
 
+    // ======================================================================================
     // task-item-rules.tsv (save_array,item_name): ItemGift.byml + ItemSticker.byml
     // task-shop-rules.tsv (world,save_array,item_name): ItemList.byml regional-coin rows
     // task-world-rules.tsv: world_id,world,clear_main,after_ending,moon_rock,sphinx_field
+    // ======================================================================================
     {
         std::string s = "save_array\titem_name\n";
         bool ok = true;
@@ -982,7 +1007,9 @@ Tables Build(const EdenDsmodHostApi& host) {
         }
     }
 
+    // ======================================================================================
     // world-maps.tsv: world_id, world, home_stage, name, region, scenario_count, after_ending, moon_rock
+    // ======================================================================================
     if (stage_name) {
         std::string s = "world_id\tworld\thome_stage\tname\tregion\tscenario_count\tafter_ending\tmoon_rock\n";
         bool ok = true;
@@ -998,7 +1025,9 @@ Tables Build(const EdenDsmodHostApi& host) {
         if (ok) t.world_maps = std::move(s);
     }
 
+    // ======================================================================================
     // world-stages.tsv: stage, world, category ("" -- see smo_romfs_tables.h)
+    // ======================================================================================
     {
         std::string s = "stage\tworld\tcategory\n";
         std::set<std::string> seen;
@@ -1009,7 +1038,9 @@ Tables Build(const EdenDsmodHostApi& host) {
         t.world_stages = std::move(s);
     }
 
+    // ======================================================================================
     // world-map-invalid.tsv: stage, scenario -- WorldList.szs -> InvalidOpenMapList.byml
+    // ======================================================================================
     {
         const auto list = ParseMember(*world_list, "InvalidOpenMapList.byml");
         if (list && list->IsArray()) {
@@ -1025,7 +1056,9 @@ Tables Build(const EdenDsmodHostApi& host) {
         }
     }
 
+    // ======================================================================================
     // world-map-anchors.tsv: stage, scenario, x, y, z -- WorldList.szs -> StagePosList.byml
+    // ======================================================================================
     {
         const auto list = ParseMember(*world_list, "StagePosList.byml");
         if (list && list->IsHash()) {
@@ -1042,8 +1075,10 @@ Tables Build(const EdenDsmodHostApi& host) {
         }
     }
 
+    // ======================================================================================
     // world-map-moons.tsv: world, stage, unique_id, is_moon_rock, main_scenario_no, x, y, z
     // Direct home-stage moons only (smo_world.h's Moon contract).
+    // ======================================================================================
     {
         std::string s = "world\tstage\tunique_id\tis_moon_rock\tmain_scenario_no\tx\ty\tz\n";
         std::unordered_map<std::string, std::string> home_by_world;
@@ -1059,9 +1094,11 @@ Tables Build(const EdenDsmodHostApi& host) {
         t.world_map_moons = std::move(s);
     }
 
+    // ======================================================================================
     // world-objectives.tsv: world, main_shine_no, unique_id, stage, id, label, name, x, y, z
     // Story moons only (main_scenario_no != 0xFFFFFFFF); any stage, not home-stage-only (unlike
     // world-map-moons.tsv) -- a story moon can be placed in a sub-stage.
+    // ======================================================================================
     {
         std::string s = "world\tmain_shine_no\tunique_id\tstage\tid\tlabel\tname\tx\ty\tz\n";
         bool ok = true;
@@ -1084,11 +1121,13 @@ Tables Build(const EdenDsmodHostApi& host) {
         if (ok) t.world_objectives = std::move(s);
     }
 
+    // ======================================================================================
     // checkpoints.tsv (legacy, Sand only; dead field downstream -- see smo_romfs_tables.h) /
     // world-checkpoints.tsv (world,stage,scenario,id,x,y,z,name) /
     // world-checkpoint-scenarios.tsv (world,stage,scenario,count, including empty scenarios) --
     // all from CheckpointFlagInfo.szs -> FlagList_<stage>_<scenario>.byml, names from the per-
     // stage StageMessage member's Checkpoint_obj<N> labels.
+    // ======================================================================================
     {
         struct FlagRow { std::string stage, scen, id; std::array<double, 3> pos{}; };
         std::vector<FlagRow> flags;
@@ -1170,6 +1209,7 @@ Tables Build(const EdenDsmodHostApi& host) {
         }
     }
 
+    // ======================================================================================
     // world-map-icons.tsv: world, stage, scenario, id, kind, store, minigame, x, y, z --
     // StageData/<HomeStage>Map.szs -> <HomeStage>Map.byml, root[i].MapIconList (scenario = i+1,
     // capped at the kingdom's own scenario_num: some stages' root array carries a few trailing
@@ -1177,6 +1217,7 @@ Tables Build(const EdenDsmodHostApi& host) {
     // SmoSave::ParseByml / ParseMember: a big kingdom's full 15-scenario object-placement tree is
     // millions of BYML nodes (City, measured: ~8.3M) -- far past ParseByml's save-file-sized
     // budget -- while the handful of MapIconList entries this table actually needs are tiny.
+    // ======================================================================================
     {
         std::string s = "world\tstage\tscenario\tid\tkind\tstore\tminigame\tx\ty\tz\n";
         bool any_stage_loaded = false, ok = true;
@@ -1208,9 +1249,11 @@ Tables Build(const EdenDsmodHostApi& host) {
         if (any_stage_loaded && ok) { t.world_map_icons = std::move(s); t.map_icons_ok = true; }
     }
 
+    // ======================================================================================
     // world-map-variants.tsv: texture, width, height, projection_member --
     // ObjectData/Texture2dMap.szs's own .byml members, dimensions via SmoMap::DecodeArchive
     // (reused as-is: the same code that decodes the live minimap projection/texture).
+    // ======================================================================================
     {
         const auto raw = ReadWholeRomfs(host, "base:/ObjectData/Texture2dMap.szs");
         if (raw) {

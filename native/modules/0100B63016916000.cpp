@@ -1018,11 +1018,13 @@ struct Module {
     std::int64_t source{0}; // 0 all / 1 bag / 2 storage
     s32 category{0}; // native FilterType, ordinary item containers only
     s32 handbook_category{0}; // 0 All, 1 Machine, 2 Other
+    // Social card tap used to combine `select_group` + an `on_tap` page-nav action on one widget;
     // live-traced this round (`cmd.in.out`: "DSMod select (200,250) group 'mtas_npc_sel' = 0"
     // DID fire) that this ALSO cannot work even disregarding the @sel-visibility gap above: a
     // page-changing `on_tap` triggers `ResetInteraction("page change")` on the SAME tick
     // (PublishInteraction, mod_input.cpp), which unconditionally clears the whole `selections`
     // map -- including the selection that same tick's tap just set -- before it is ever published
+    // anywhere. Fix: the card's tap is now select-ONLY (a module action, no page nav of its own);
     // navigation is driven by a manifest `page_binds` entry watching this flag, which flips on
     // every selection -- `page_binds`' edge detection (mod_pages.cpp) runs independently of
     // DrainTaps' per-tap interaction reset, so it is not subject to the same clear.
@@ -1465,6 +1467,7 @@ void SampleCallback(void* p, const EdenDsmodHostApi* host) {
             host->publish_text(host->userdata, "time.date_text", rendered.date_text.c_str());
             // Today-polish (Stage-10): the date note's own two-line split (bold date / plain
             // weekday below), matching the mockup's "Day 17 Winter" + "Wednesday" rows -- see
+            // DaySeasonText()'s own comment. `time.date_text` (combined) is left published too;
             // nothing currently binds to it, kept for the fidelity composite's own reference.
             host->publish_text(host->userdata, "today.day_season_text",
                               rendered.day_season_text.c_str());
@@ -1612,6 +1615,7 @@ void SampleCallback(void* p, const EdenDsmodHostApi* host) {
                               rendered.missions_count_text.c_str());
             host->publish_text(host->userdata, "missions.header_text",
                               (Ui("1039") + "  " + rendered.missions_count_text).c_str());
+            // Sorting is a cheap pointer comparison (no formatting), so it still runs every tick;
             // only the PER-MISSION TEXT below (formatted once per refresh by BuildRendered) is
             // looked up by original index rather than reformatted here.
             auto sorted = SortedMissions(missions);
@@ -2113,6 +2117,7 @@ void SampleCallback(void* p, const EdenDsmodHostApi* host) {
         }
 
         // ---- Ingredients (Stage-10 sub-view, round-4: wired now that the data lane's
+        // IngredientsFields landed). Reached via the Inventory page's own "Ingredients" button;
         // until `ing.ok` the page shows its native "not available" empty state, same discipline
         // as every other Stage-9-contract block.
         const auto& ing = m.model.ingredients;

@@ -377,6 +377,7 @@ std::unique_ptr<Library> CreateLibrary(std::size_t image_budget) {
     return std::make_unique<Library>(image_budget);
 }
 
+// ---------------------------------------------------------------------------------------------
 // Wii U background: base:resources/wiiubottomscreen.pcx (854x480, base romfs only).
 // The paper pieces are cut along their own black outline (flood fill of the surrounding wood,
 // stopped by the outline (mean < 22) or paper (mean > 130)); `page` recomposes the mockup's
@@ -699,6 +700,7 @@ bool LibraryImpl::Stat(int n, bool white, Image& out) {
 
 // Pause-screen stat tally (32x16): PauseScreen::Update (nro+0x432AD8..0x432B34) draws
 // pausescreenstats.anm2 "Idle" frame 0 with layer stat+1 ("Meter1".."Meter6") set to frame =
+// rating 0..7 (PauseScreen::Show 0x43274C clamps the rating to 0..7). Frame k = k solid marks;
 // behind them the paper (layer 0) has 7 faded marks. The image = the paper's 32x16 box under the
 // meter (meter top-left = paper pivot - meter pivot) without the paper colour, the meter frame on
 // top. Game colours; "/w" (round 5, for the left card on the wood): ink coverage relative to the

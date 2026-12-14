@@ -271,6 +271,7 @@ int main() {
         assert(back < 40); // toward its own landing point
     }
 
+    // --- runtime 25: kept inside the pads. Near the right column a dot is shrunk to fit; over it, dropped;
     //     the canvas top is no limit
     {
         Run r(true);

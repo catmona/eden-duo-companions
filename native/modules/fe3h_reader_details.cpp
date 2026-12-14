@@ -824,6 +824,7 @@ void Reader::ReadDetails2(Out& o, const u8* u, u64 s, bool unit) {
     }
     o.I("bt.s.cmb_exact", exact ? 1 : 0);
     }
+    // abilities row (0x12BD00): [0] personal, [1..3] class +2..+4, [4..8] equipped +0x7F..+0x83;
     // icon 0x5D9160: empty 0x38, else rec+8 = c -> c < 0xEE ? 0x92 + c : 0x7A67 + c
     {
         std::array<int, 9> ids{};
@@ -961,6 +962,7 @@ void Reader::ReadDetails2(Out& o, const u8* u, u64 s, bool unit) {
                 }
             }
             o.I("bt.s.lmag_n", l);
+            // Class-Specific Magic (list 0x663710): the class ability record (0x40E010) +2..+4;
             // an ability whose effect +0xA is 0x2C gives the spell s8 +0 (3 rows, compacted).
             // Uses / max as above, from the known slot holding it.
             int cm = 0;
@@ -1169,6 +1171,7 @@ void Reader::ReadDetails2(Out& o, const u8* u, u64 s, bool unit) {
         (void)tier; // 0..2 = one..three triangles, 3 = endurance 0, -1 none
         o.T("bt.s.bn_tier_icon", tri ? fe3h_assets::SpriteKey(tri) : std::string{});
         // adjutant: the unit's save record (FindPerson) +0xFA = adjutant pid (<= 0x4B0), on the
+        // battle map only; icon 0x5D9A90(adjutant class +0x12): 1..3 -> 0x5BF + v, else 0x5C0;
         // face 0x5C8F40 -> 0x3E6980(pid, -1, 1) (still rule, no unit), diamond mask sprite 0x82
         // / frame 0x83
         bool adj_ok = false, adj_exact = true;

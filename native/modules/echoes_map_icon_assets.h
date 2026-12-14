@@ -24,6 +24,7 @@ public:
   MapIconAssets &operator=(const MapIconAssets &) = delete;
   // A deliberately limited native-source subset: original checkpoint circle
   // and glow, with original Loop SRT curves. Four detailed-combiner RGB wave
+  // panes are omitted. Glow combines its original scrolling masks by coverage;
   // this is NOT a reproduction of the native detailed-combiner shader.
   // Frame is in original native animation frames; output side40..256. Output
   // is cleared on failure. The caller owns marker visibility/discovery gates.

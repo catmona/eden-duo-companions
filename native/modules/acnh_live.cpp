@@ -253,6 +253,7 @@ bool Reader::SaveData(const Guest& g, uint64_t& main_dat, std::string& diag) con
         AddDiag(diag, "save data");
         return false;
     }
+    // Cross-check with the game's field handles: tree+0x70 = the Land handle {vt, base, offset}
     // (GSaveMain.Land at 0x110); its base must be the same bytes.
     uint64_t hbase = 0, hoff = 0;
     if (!g.Get(tree + 0x78, hbase) || !g.Get(tree + 0x80, hoff) || hbase != data || hoff != 0x110) {
@@ -818,6 +819,7 @@ void ScanRange(const Guest& g, uint64_t lo, uint64_t hi, const std::vector<uint6
 void Reader::TalkScan(const Guest& g, uint64_t player, const char* why) const {
     // Diagnostics only (LIVE r10): who the player talks to when the actor list has no NpcActor
     // near them (Mabel at her plaza stall, villagers outdoors). Logs "ACNH talkscan:" lines:
+    // (1) every actor-list entry's component and owner class, those within 200 in full;
     // (2) every heap object whose vtable is NpcActor's or an Npc* class seen in (1): label +0x3f4,
     //     distance, state; (3) for the nearest three of them, every heap / main qword pointing at
     //     the object, with the nearest main vtable below that qword (the container's class).

@@ -38,6 +38,7 @@ constexpr unsigned ThievesDenRows = 107;
 
 // Titles = what the game's own Music Player shows, read from the game's romfs at run time
 // (p5r_game_text.h: MYPTABLE.BIN mypSoundDataTable/NameTable + BGM.ACB waveform sharing +
+// MUSIC_TITLE_001.SPD). Row R of mypSoundDataTable is drawn with sprite R of MUSIC_TITLE_001.SPD;
 // rows >= 78 hold dev placeholders in the name table, so their title exists only as the sprite
 // (art_only: `title` is empty, `index` = the row whose sprite the page draws). Untitled cues that
 // resolve to the same BGM.ACB waveform inherit the title. No game text is embedded here.
@@ -98,6 +99,8 @@ bool Resolve(Read&& read, u64 main_base, u64 main_size, Roots& out) {
         !code(VoiceGetter, voice) || !code(VoiceStart, voice_start) || !code(PackCode, pack_use))
         return false;
     Roots r;
+    // EAA140: mov w8,w0; mov w0,wzr; mov x10,xzr; adrp x11; add x11,x11,#slots; b; add x10,#0x60;
+    // add w0,#1; cmp x10,#0x6000; b.eq; ldrb w9,[x11,x10]; cbz; add x9,x11,x10; ldr w12,[x9,#8];
     // cmp w12,w8; b.ne; ldr w12,[x9,#0xc]; cmp w12,w1; b.ne; ldrsw x11,[x9,#0x10]
     constexpr std::array<u32, 20> PlayWords{
         0x2a0003e8, 0x2a1f03e0, 0xaa1f03ea, 0,          0,          0x14000005, 0x9101814a,
@@ -110,6 +113,7 @@ bool Resolve(Read&& read, u64 main_base, u64 main_size, Roots& out) {
                 r.slots) ||
         !InMain(main_base, main_size, r.slots, SlotCount * SlotStride))
         return false;
+    // BGM kind start: str wzr,[x19,#0x24]; str w20,[x19,#0x3c]. Fader switch: mov w8,#-1;
     // mov w0,w19; mov w3,#1; mov w4,wzr; stp w1,w8,[x26,#0x3c]; bl start.
     if (start[0] != 0xb900267f || start[1] != 0xb9003e74 || fader[0] != 0x12800008 ||
         fader[1] != 0x2a1303e0 || fader[2] != 0x52800023 || fader[3] != 0x2a1f03e4 ||
@@ -123,6 +127,7 @@ bool Resolve(Read&& read, u64 main_base, u64 main_size, Roots& out) {
         !Global(main_base, main_size, main_base + VoiceGetter, voice[0], voice[1], 0xf9400129, 3,
                 r.voices))
         return false;
+    // EA6FF0: adrp x9; add x9,x9,#pack; ldr x10,[x9,#8]; ldrh w8,[x20]; str w8,[x10];
     // ldr w9,[x9] (loaded pack number).
     if (pack_use[2] != 0xf940052a || pack_use[3] != 0x79400288 || pack_use[4] != 0xb9000148 ||
         pack_use[5] != 0xb9400129 ||

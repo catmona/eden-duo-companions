@@ -11,6 +11,7 @@ struct ExploredRoom {
 };
 // Standard authored distance primitives used for source-authored visibility.
 // (The legacy asset-free single-room Renderer that used to live here was
+// superseded by belmont_world_map::Renderer and had no remaining caller;
 // removed. These two free functions are still used by belmont_world_map.cpp.)
 float ShapeDistance(const belmont_map_fog::Shape &shape, float x, float y);
 float SmoothUnion(float a, float b, float smoothness);

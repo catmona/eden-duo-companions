@@ -15,6 +15,7 @@ namespace botw::warp {
 // the native Travel producer's own destination strings (0x10F0074 DLC branch).
 inline constexpr uint64_t MedallionSlot=0x480;
 inline constexpr int MedallionKind=42;
+// Pseudo landmarks index for the medallion (point()/request_warp()/TravelUi keep one index type);
 // far above the 151 shrine+tower slots.
 inline constexpr unsigned MedallionIndex=0x7FFF;
 inline uint32_t crc(std::string_view s){uint32_t c=~0u;for(unsigned char ch:s){c^=ch;for(unsigned b=0;b<8;++b)c=(c>>1)^(0xEDB88320u&uint32_t(-int32_t(c&1)));}return ~c;}
@@ -56,6 +57,7 @@ inline Point medallion_point(const EdenDsmodHostApi& h) {
   Point a{},b{};if(!once(a)||!once(b)||a!=b)return {};
   return a;
 }
+// `n` = index into the landmarks order (shrine array first, then towers), as botw_map_ui.h uses;
 // MedallionIndex = the placed Travel Medallion.
 inline Point point(const EdenDsmodHostApi& h,unsigned n) {
   if(n==MedallionIndex)return medallion_point(h);

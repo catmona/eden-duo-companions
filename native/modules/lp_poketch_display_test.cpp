@@ -112,6 +112,7 @@ int main() {
                image->rgba[offset+2] == 0 && image->rgba[offset+3] == 255);
     }
     std::vector<std::uint8_t> grey(640 * 480, 255);
+    // Four-pixel strokes and one-pixel details share an 8px monitor tile;
     // neither may be averaged into grey or leak into the adjacent background.
     for (int y = 0; y < 8; ++y)
         for (int x = 0; x < 4; ++x) grey[y * 640 + x] = 0;

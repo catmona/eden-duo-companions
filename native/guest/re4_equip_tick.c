@@ -93,6 +93,7 @@ void re4_equip_tick(Addr main, volatile Re4EquipMailbox *m) {
     // state that Leon's own HP-hitting-zero already drives on the host as a conservative
     // stand-in (ANSWERS.md Q0) -- NOT a substitute for the real pSUB->id/ashley_life check,
     // which is why this bit is named NOT_GAMEOVER rather than NOT_ASHLEY_CARRIED_DEAD. The
+    // host passes this in via the busy/deadline-protected mailbox fields it already owns;
     // see re4_equip.h PollEquipGuard for the matching host-side computation.
     if (m->host_flags & 2u) bits |= RE4_EQUIP_GUARD_NOT_GAMEOVER; // host_flags bit 1
     {

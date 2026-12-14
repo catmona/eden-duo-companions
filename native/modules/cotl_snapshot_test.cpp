@@ -750,6 +750,7 @@ TEST(snapshot_reads_what_eat_drink_and_work_offer) {
     CHECK(c.meals.empty() && c.drinks.empty() && c.structures.empty());
     CHECK(!c.fasting && !c.holiday && !c.nudism && !c.pub_drinking);
 
+    // Meals: Structures_Meal is a building with its own type, plus the stores of the kitchens;
     // drinks from the stores of the pubs, only the unreserved ones
     game.SetBaseStructures({{52, {}},                                     // MEAL -> ITEM 0x20
                             {431, {}},                                    // -> 0xC7

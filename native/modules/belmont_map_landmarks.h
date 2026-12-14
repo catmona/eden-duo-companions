@@ -74,6 +74,7 @@ struct Data {
   int map_revealed_policy{-1};
   std::vector<Elevator> elevators;
   std::vector<FastTravelPoint> fast_travel_points;
+  // Source identities for native user-pin joins. Empty means unavailable;
   // never substitute room/fog order for the authored navigation index.
   std::string level_guid;
   std::vector<std::int64_t> navigation_zone_ids;

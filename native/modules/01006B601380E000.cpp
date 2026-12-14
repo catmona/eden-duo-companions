@@ -517,6 +517,7 @@ struct Module {
         host.log(host.userdata, EDEN_DSMOD_LOG_INFO, msg.c_str());
     }
 
+    // Research: the layout panes named in user:panewatch.txt (the name at the pane's +0xB0, found anywhere in the heap);
     // the first 64 words of each are then logged as floats every 30 ticks for 20 times, to see what moves
     std::vector<u64> pw_panes;
     int pw_left{}, pw_tick{};
@@ -1892,6 +1893,7 @@ struct Module {
                                         KirbyModes::ArenaKirbyCentre[1] - s / 2.0f, static_cast<float>(s));
     }
 
+    // a boss in its idle loop (Wait, else Wait1, FlightWait; Move where the idle stands still, as Moundo's), facing Kirby;
     // a model without motions of its own (Super Bonkers, some of the True Arena's) takes its plain kind's. A folder with a
     // path (Lowper/Model/LowperLv2) names the model itself, its motions in its first folder.
     std::pair<std::shared_ptr<const KirbyChara::Motion>, std::string> BossIdle(const std::string& folder) {
@@ -2292,6 +2294,7 @@ struct Module {
         }
         if (f.size() >= 4 && f[1] == "mask")
             return RenderMagoMask(src, f);
+        // mago/scard/<msg dir>/<card>/<past the 99th>/<stamps>: the card and its number ("No. %02d" in the game's words);
         // mago/sbar/<stamps got>/<cards finished>
         if (f.size() == 6 && f[1] == "scard") {
             const int card = std::clamp(std::atoi(f[3].c_str()), 1, 99);
@@ -3500,6 +3503,7 @@ struct Module {
         for (int s = 0; s < 2; ++s) {
             const std::string p = std::string{"adv."} + "ab"[s] + ".";
             const auto& slide = slides[s];
+            // ModeSelectBtn*_Focus (1 to 1.12 to 1.08 in 6 frames) and _Push (down to 0.92 and back in 8);
             // the cursor fades in over 6 frames, then ModeSelectBtnCursor_Wait (255 to 0 and back in 60)
             float scale = 1, alpha = 1;
             if (!slide.shown.cursor.empty()) {
@@ -3734,6 +3738,7 @@ struct Module {
         }
         if (const int tap = file_tap.exchange(-1); tap >= 0 && tap <= 2 && walk_to < 0) {
             walk_to = tap, walk_until = now + 180, walk_wait = 0;
+            // the tapped file opens at once: the menu's cursor is set to it, then A is pressed;
             // if the game does not take the new cursor, the cursor is walked there instead
             // (the cursor index for A, and each file's focus flag, which the pad moves from)
             const u32 target = static_cast<u32>(tap), on = 1, off = 0;
@@ -5566,6 +5571,7 @@ struct Module {
     // to the step scripts, the festival dance of the Magolor who joins Kirby's Festival (FestivalStart, his acts with
     // the tambourine, the basket and the bugle, FestivalFinish as the music ends) to Festival's music and confetti,
     // and on the closing pose creates, in place of the beam, the burst of Magolor's dash attack over the screen from
+    // the camera's centre with Festival's damage (a Magolor hit all the same: magic points, the combo, the blocks);
     // the gauge is spent there.
     static constexpr StepWord BlastPatches[]{
         {0x2bfe38, 0x0000027c, 0x00000029},
@@ -7493,6 +7499,7 @@ struct Module {
                     scan(page), done = page + 0x1000;
         }
         // the eyes (KirbyColour::YyEyePrograms): the body programs take the per-Kirby eye while the colour has eyes of its
+        // own, the game's words back otherwise (a program is one of the table's when each word is the game's or ours);
         // every Kirby's BodyC buffers hold his coefficients
         for (const auto& m : yy_models)
             for (const auto& prog : KirbyColour::YyEyePrograms)
@@ -9207,6 +9214,7 @@ struct Module {
     }
 
     // HAL's binary YAML: a map {5, n, then n x {key offset from the entry, value offset from its own field}}, a key a u32
+    // length and its characters, a float {2, value}
     u64 YamlAt(const EdenDsmodHostApi& host, u64 map, std::string_view key) const {
         u32 head[2]{};
         if (!Rd(host, map, head, 8) || head[0] != 5 || head[1] > 64)
@@ -9585,6 +9593,7 @@ struct Module {
     }
 
     // The page while an attraction is played (KirbyMago's game page, the user's sketch 2026-11-11): its ticket, the file's
+    // pinned missions (a tap shows one's criteria) and a Magoland Tour's four attractions with the one being played framed;
     // up the whole time in the attraction, its menus and results too (the user, 2026-11-12), until the plaza again. The
     // scene's Scn.Yy.BaseModules (Basil) is [[[main+0x1642E60]+0x6E8]+0x110], checked by its player and pause managers' back
     // references; its CreateInfoManager (+0x10) holds the scene's ScnContext.Yy.CreateInfoCommon from +8, its ModeKind at
@@ -10213,6 +10222,7 @@ struct Module {
             host.log(host.userdata, EDEN_DSMOD_LOG_INFO, ship_cover ? "Kirby DSMod ship cover on" : "Kirby DSMod ship cover off");
         const bool film = screen == 0 && from_game && ((movie && film_scene) || theater || ship_cover);
         host.publish_i64(host.userdata, "play.movie", film ? 1 : 0);
+        // Past Adventures, the Jukebox and the Theater have a page with a closed curtain, darkened by the Theater's films;
         // (down while one plays, so the page comes back after it)
         const bool curtain = (past_adventures || (!menu && (menu_button == 3 || menu_button == 4))) && !film;
         host.publish_i64(host.userdata, "curtain.on", curtain && FilesReady("curtain", true) ? 1 : 0);

@@ -434,6 +434,7 @@ void test_area_state() {
     T_CHECK(t::near(a.bang(), 400, 300) && g_dest.why == kDwAgrees && a.m.mini == kMiniOn);
 }
 
+// 0.9.40 the game's map destination table: rows {fieldmapID, heroID, type, start, end, isOverridePosition, position}
 struct Row { int field, hero, type, start, end; bool over; float x, y, z; };
 uint64_t make_pm(std::initializer_list<Row> rows) {
     const uint64_t pm = t::alloc(0x800), sp = t::alloc(0x20), list = t::alloc(0x20), arr = t::alloc(0x20 + 8 * rows.size());

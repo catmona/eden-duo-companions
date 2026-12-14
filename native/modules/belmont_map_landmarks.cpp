@@ -715,6 +715,7 @@ std::optional<FastTravelPoint> ParseFastTravel(
     const std::shared_ptr<const ce_unity::SerializedFile> &common,
     const std::shared_ptr<const ce_unity::SerializedFile> &level_ids,
     std::int64_t item_id) {
+  // Unlocked native discovery/entered paths bypass secret-door discovery too;
   // this does not permit any locked secret-linked point to be shown.
   FastTravelPoint result;
   auto &art = result.unlocked_art;

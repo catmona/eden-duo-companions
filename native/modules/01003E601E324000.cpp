@@ -760,6 +760,7 @@ private:
                     logged_looks[m.slot & 3] = id;
                 }
             }
+            // the whole card window + sprite as one image (the drag ghost of the top-card reorder);
             // the gold outline marks the member the Party tab shows
             for (int sel = 0; sel < 2; ++sel)
                 c.fcard[sel] = std::string{KeyPrefix} + "fcard/" + SpriteToken(c) + (sel ? "/1" : "/0");

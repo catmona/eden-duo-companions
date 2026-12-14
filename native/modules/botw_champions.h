@@ -6,6 +6,7 @@
 namespace botw {
 // Exact Switch 1.6.0 Player state, canonical order Zora/Rito/Goron/Gerudo.
 // GameData SupportReuseTime* are persistence snapshots, not the live timers.
+// Native getters +F4CD90..F4CE34; native ticking +F3C990..F3CB0C;
 // Wind exhaustion +EC8304..EC8388 initializes seconds*30 and resets use count.
 struct ChampionAbility {
   bool valid{},recharging{};

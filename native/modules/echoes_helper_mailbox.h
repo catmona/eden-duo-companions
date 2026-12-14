@@ -56,11 +56,13 @@ namespace echoes::helper {
 //   0x000  u32  magic           guest-written every tick ("EOW1" = 0x31574F45)
 //   0x004  u32  heartbeat       guest-written every tick (free-running tick counter)
 //   0x008  u32  request_epoch   module->guest "go" signal (atomic store/ldar)
+//   0x00C  u32  ack_epoch       guest->module "done" signal (atomic stlr/load);
 //                               this IS the "echo the request epoch" the module
 //                               matches a completed request against -- there is no
 //                               separate echo field, the ack epoch literally equals
 //                               the request epoch once handled
 //   0x010  u32  status          guest-written: 0 idle, 1 ok, 2 refused, 3 already
+//                                (kinds 2-4 only; ping and consume never produce 3;
 //                                ping only ever produces 0/1/2)
 //   0x014  u32  ping_counter    guest-written on a *successful ping* only (kind 1)
 //   0x018  u32  session_epoch   module-written: the host session epoch this request

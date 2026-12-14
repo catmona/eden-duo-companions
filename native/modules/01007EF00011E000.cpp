@@ -397,6 +397,7 @@ void sample(void *p, const EdenDsmodHostApi *h) {
         s.data = botw::pouch(*h);
         // CRITIQUE-3 fix round B: the cached pouch order is the raw intrusive-list order, which
         // is not the game's own per-category grid order (it was the exact reverse in every
+        // category tested). Reorder to the native grid order when it reads back consistently;
         // keep the cached pouch order (previous behaviour) on any mismatch.
         if (s.data.valid) {
           auto native = botw::native_order(*h, s.data);
@@ -536,6 +537,7 @@ void sample(void *p, const EdenDsmodHostApi *h) {
     // (lines 272-275) before the shrine's own gameplay frames ever ran -- the cache-preserving
     // read at 500 ms cadence never got a chance to apply because this reset ran first and threw
     // the last-good snapshot away regardless. They keep whatever the 500 ms cache logic above
+    // last decided (fresh valid data, or the previous valid snapshot while off the main field);
     // map/position/view/pins/etc. are unaffected -- those have no owner-requested hold-last
     // behavior and keep resetting on every non-inventory context exactly as before.
     if(!botw::inventory_context(s.context)){s.map_next={};s.map_retry_next={};s.map={};s.position={};s.view={};s.pins={};s.saved_icons={};s.area={};s.regions={};s.moving={};s.koroks={};s.death={};s.specials={};s.labels=botw::map_labels(s.places,s.landmarks,s.moving);s.caption={};}
@@ -1320,6 +1322,7 @@ void sample(void *p, const EdenDsmodHostApi *h) {
     // map_markers_full already computed above (same page, same helper) for the editable-markers loop.
     const bool map_labels_full = page && std::strcmp(page,"map")==0;
     // Perf, coordinator-requested spatial cull: ReadyHyrule's map widget has
+    // follow_window=900 (a 900x900 world-unit window centred on and rotating with the player);
     // FullHyrule (Map) has none -- it's the static full-world view, never culled. Pass the player
     // position only on Ready so the three biggest per-entry loops (koroks 900, places 256,
     // landmarks/poi 151) skip publishing a slot's expensive x/y pair (and, for koroks, its kind/
@@ -1549,6 +1552,7 @@ void sample(void *p, const EdenDsmodHostApi *h) {
     const auto items=botw::inventory_items(s.data,s.inventory.category);
     h->publish_i64(h->userdata,"botw.inventory.category",s.inventory.category);
     h->publish_i64(h->userdata,"botw.inventory.count",items.size());
+    // 2026-10-18 drag shortcuts: every tile drags while the grid cannot scroll (<= 4 rows of 5);
     // in a scrolling category only the selected tile drags, so a drag elsewhere still scrolls.
     // Iteration 5 item 10 (owner, 2026-10-18): an empty category vacuously satisfies
     // "<=20 items, so every tile drags" and used to leave drag.all true, which painted a

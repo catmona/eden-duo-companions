@@ -1261,6 +1261,7 @@ void TestBattleDetails() {
     mem.W64(Vs + off::ViewSystemEnv, Env);
     mem.W64(Env + off::EnvPokecon, Pokecon);
     mem.W64(Pokecon + off::PokeconParty, Parties);
+    // one battler per client: party -> members[0] -> bpp {core, base, vary, contFlag}
     auto battler = [&](int client, u16 species, u16 tokusei, std::array<u8, 7> ranks, std::array<u16, 5> stats,
                        std::array<u8, 3> types) {
         const u64 b = 0x200000 + 0x10000 * static_cast<u64>(client);
@@ -2327,6 +2328,7 @@ void TestHpGaugeAndFoeStages() {
 }
 
 // The two games' Bag tabs (lp_vanilla): the game's ItemPocket per tab (Treasures = 6, Key Items = 8,
+// no tab for Foods 7), nine tabs with Luminescent Platinum's Extra Items, vanilla BD's own eight;
 // stepping wraps within the game's tabs and a tab of the other layout falls back to the first.
 void TestVanillaBag() {
     using namespace lp_vanilla;
@@ -2486,6 +2488,7 @@ void TestAnimation() {
     assert(Breath(BreathMs / 2) == 1000 + BreathMilli && Breath(BreathMs * 2.5) == 1000 + BreathMilli);
     for (double t = 0; t < BreathMs * 2; t += 7)
         assert(Breath(t) >= 1000 && Breath(t) <= 1000 + BreathMilli && (Breath(t) - 1000) % BreathStep == 0);
+    // status loops: sleep bobs up SleepPx every SleepMs; paralysis twitches TwitchMs every TwitchEveryMs;
     // red HP sways +-WobbleDeg every WobbleMs; each starts at rest
     assert(SleepY(0) == 0 && SleepY(SleepMs / 2) == -SleepPx && SleepY(SleepMs) == 0 && SleepY(-5) == 0);
     int twitching = 0;
@@ -2567,6 +2570,7 @@ void TestAnimation() {
     assert(f.At(9500 + HopMs / 2).y == 0 && f.At(9500).scale == 1000);
 
     // the setting off: the manifest publishes the rest values (lp.an.* = @flag:lp_anim ? pose : rest),
+    // and those are exactly Pose{}
     assert(Pose{}.Rest() && Pose{}.x == 0 && Pose{}.y == 0 && Pose{}.rot == 0 && Pose{}.scale == 1000 && Pose{}.fade == 0);
 }
 

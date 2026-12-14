@@ -575,6 +575,7 @@ void PublishMotion(Module& m, const ms::Sink& o, const char* page) {
                     zoom = 1, pan_x = pan_y = 0;
             }
             // the host answers the view's stored pan, but draws the picture with it clamped to the
+            // picture (mod_view_default.h ClampPanAxis, no pan_bounds: [0, size * (1 - 1 / zoom)]);
             // place over the picture as drawn (a drag at zoom 1 moves nothing)
             const auto drawn = [zoom](double pan, double size) {
                 return std::clamp(pan, 0.0, std::max(0.0, size - size / zoom));
@@ -1125,6 +1126,7 @@ void SampleCallback(void* p, const EdenDsmodHostApi* host) {
                                      "back", "close", "loading", "lvl", "enemyturn"})
                 if (const auto text = label(name); !text.empty())
                     sink.text(std::string{"l."} + name, text);
+            // Keep the accepted two-line banner. Split at the last word boundary before its centre;
             // each line goes through the existing font -> regular -> small -> ellipsis fit.
             const auto rule = label("turn1");
             const auto split = rule.rfind(' ', rule.size() / 2);

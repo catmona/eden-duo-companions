@@ -218,6 +218,7 @@ void Reader::ReadGps(Out& o, u64 s, u64 f) {
         if (v && *v < 100)
             loc = static_cast<int>(*v);
     }
+    // the current location's rect (LocContains 0x405E00): fixed 24 s1 row {+0 z, +2 x, +4 z, +6 x}
     // u16 cells, inclusive; cell = trunc(pos / 250 - F+0x610 / +0x614) (WorldToCell 0x1D7700)
     {
         std::array<s32, 2> org{};

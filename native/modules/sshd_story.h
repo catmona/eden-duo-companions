@@ -33,6 +33,7 @@ inline constexpr int kStoryIds = 2048;
 inline constexpr uint32_t kStoryTableBytes = 2 * kStoryIds;
 
 // Ids whose mapping the analysis pinned (its raw mapping table); a live table that disagrees is not
+// the decoded one. {id, word, shift, width}
 inline constexpr int kStoryAnchors[][4] = {
     {5, 0, 6, 1},     {15, 1, 0, 1},    {42, 7, 3, 1},    {58, 2, 13, 1},  {130, 6, 8, 1},
     {150, 4, 4, 1},   {180, 7, 11, 1},  {201, 11, 3, 1},  {274, 16, 12, 1}, {281, 17, 3, 1},

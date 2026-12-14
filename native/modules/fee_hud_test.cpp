@@ -177,6 +177,7 @@ void TestHubNeverHidden() {
 }
 
 void TestSomnielHide() {
+    // Small map shown (mode 1): poll mode -> activeSelf(m_mapS) -> SetActive(m_mapS, false);
     // then the setting re-shows it with SetActive(m_mapS, true). m_mapL never touched.
     Fake f;
     Hider h;

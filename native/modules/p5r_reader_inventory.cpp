@@ -309,6 +309,7 @@ void Reader::PublishInventory(const Snapshot& out) const {
             put("id", c.e.id);
             put("qty", c.qty);
             put("equipped", c.equipped);
+            // The native candidate rows are never dimmed (7CBAA0: row style 1 for every row;
             // 7C4940 lists only what the member can equip). A tap changes equipment unless
             // the row is the equipped one.
             put("can", CanDrive(out) && !c.equipped);

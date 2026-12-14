@@ -18,6 +18,7 @@ enum class MenuDriveAbort {
   UnexpectedCursor,
   Postcondition
 };
+// Pure planner. Each non-None result is ONE pulse of exactly2 host frames;
 // the caller must neutralize its owned input, including on cancel/abort. The
 // caller must cancel on observed physical-controller interference. Identical
 // native changes made externally cannot be distinguished from our input.

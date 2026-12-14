@@ -35,6 +35,7 @@ struct Frame {
   bool reveal_intermediate{};
 };
 bool IsNewReveal(const Frame &previous, const Frame &target);
+// Worker-only immutable intermediate. Only changed native tiles are blended;
 // unchanged pixels are copied verbatim. The caller owns timing/key generations
 // and retains its previous published image until the next key is loaded.
 // Invalid/incompatible transitions fail closed. Endpoints retain their pointers.

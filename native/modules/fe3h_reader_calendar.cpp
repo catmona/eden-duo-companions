@@ -232,6 +232,7 @@ bool Reader::CalAbsent(u64 s, int pid, const std::vector<u8>& ps) {
     const auto part = Get<u8>(s + SPart);
     if (!route || !part)
         return true;
+    // the field actor of pid: {found, +0xD2 b4}
     const auto actor = [&](int id) -> std::pair<bool, bool> {
         if (id > 0x4B0) {
             const auto first = Get<u64>(*a + 8);

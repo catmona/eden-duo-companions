@@ -319,6 +319,7 @@ int TestRomfs() {
     const auto weak_plain = art.Load("module:ms:txt:regular:1:60:l:Weak");
     assert(weak && weak_plain && opaque_cols(*weak, 0, 60) > opaque_cols(*weak_plain, 0, 60) + 12);
     // inline icons that alone overflow the box: the line is squeezed into it, not clipped (each
+    // box column is the natural line's column x * natural / box, so the last icon is still there;
     // a line that fits no font ends on the last font tried, small)
     const std::string icons = "{i:ui/ElementFire}{i:ui/ElementEarth}{i:ui/ElementWater}{i:ui/ElementWind}";
     const auto left = art.Load("module:ms:txt:small:1:200:l:" + icons);

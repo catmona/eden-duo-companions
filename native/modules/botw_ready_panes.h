@@ -5,6 +5,7 @@
 #include "botw_pouch.h"
 #include <string>
 namespace botw {
+// Independent normal and drawn-weapon views: a draw edge selects combat defaults;
 // swiping while drawn changes that temporary view; sheathing restores normal pages.
 // The production drawn-state reader is not verified yet. Do not substitute D-pad
 // quick-selector visibility, equipment membership, or button state for that signal.
@@ -75,6 +76,7 @@ inline int publish_champion_ownership(const EdenDsmodHostApi& h,const Snapshot& 
     const char* status=!valid?"Unavailable":!owned?"Locked":owned->equipped?"Enabled":"Disabled";
     h.publish_text(h.userdata,key(".status"),status);
     // Canonical champion color identity remains separate from enabled and charge
+    // state. Legacy tint_level is retained for existing manifest compatibility;
     // the current pane uses .tint plus the validated live .display_kind/.display.
     slot_icon[i]=icons[i];slot_status[i]=status;slot_tint[i]=int(i);slot_tint_level[i]=int(i)*2+(enabled?1:0);slot_enabled[i]=enabled;slot_owned[i]=is_owned;slot_valid[i]=valid;slot_ability[i]=ability;
   }

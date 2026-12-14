@@ -1819,6 +1819,7 @@ HIDDEN_RIGHT = [804, 708, 412, 140]    # Pokémon / (later) Mud
 HIDDEN_RUN = [452, 808, 336, 132]      # Run, lowest and centred either way
 # Safari's own pane-hidden specs (mockup d, companions #10 fix (b)): same four rects as the
 # normal layout above (owner decision #4), icon-less bodies, native list order (Ball/Bait/Mud/
+# Run = relative k 0..3) with no left/right swap this time (Bait really is left, Mud really is
 # right in both "native order" and "owner-approved layout").
 SAFARI_HIDDEN_SPECS = [(0, HIDDEN_BIG, 1, "cmd_safari_ball", "cmd_safari_ball", 16, 6),
                        (1, HIDDEN_LEFT, 2, "cmd_safari_bait", "cmd_safari_bait", 9, 6),

@@ -20,6 +20,7 @@ HOOK2, UPDATE2_BODY, ADD_MENU, REMOVE_MENU = 0x402EEF0, 0x402EF00, 0x49D1960, 0x
 MAILBOX = 0x1000
 # HideHUD (round 63): Component.get_transform, Transform.get_localScale / set_localScale
 GET_TRANSFORM, GET_LOCALSCALE, SET_LOCALSCALE = 0x7997BC0, 0x79C6380, 0x79C6500
+# DTD_MENU_HOOK=0 leaves SushiBarManager.Update untouched (test build: is the sushi bar hook what
 # stops the game loading the sushi bar?). The menu code stays in the cave, unreachable.
 MENU_HOOK = os.environ.get("DTD_MENU_HOOK", "1") != "0"
 

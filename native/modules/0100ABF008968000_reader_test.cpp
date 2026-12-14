@@ -46,7 +46,9 @@ namespace {
 // The party and den bytes every test below builds its heap from. main() fills them with the
 // synthetic stand-ins (sw_test_fixtures.h) or, with --private-data, with the real fixture save's
 // bytes (SW_FIXTURES_DIR) -- the suite's expectations hold for both.
+//   g_party_slot1: the save mirror's 0x158 slot 0 (Mewtwo Lv.100, MaxHP 356);
 //   g_mewtwo..g_zarude: live 0x148 "stored" blobs (MaxHP 356/424/328/328/351 at level 100,
+//     current HP 240/424/328/328/351);
 //   g_den_galar12 (active, Rare, rank 4), g_den_galar20 (active, Common, rank 2), g_den_galar0
 //     (inactive): 0x18-byte RaidSpawnDetail slots.
 unsigned char g_party_slot1[sw_pk8::kSizeParty];
@@ -3339,6 +3341,7 @@ void TestBattleContinuityActiveAndBench() {
               "client's battle party, bench pokeIDs/fainted flags, battle end on the stopped beat");
 }
 
+// ---------------------------------------------------------------------------------------------
 // Title/loading/field/battle/menu phase classifier (2026-10-25/26 state-detection task, REVISED
 // after an owner game-session review of the first CurrentScreen-only design: see
 // sw_reader.h's SampleState header comment, "DESIGN REVISION 2", for the full story). These

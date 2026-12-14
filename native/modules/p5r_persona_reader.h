@@ -72,6 +72,7 @@ struct Persona {
     std::array<Skill, SkillSlots> skills{};
     std::array<u32, Elements> affinity{};
     std::string name, arcana_name, trait_name;
+    // Inputs the decoded values depend on (entry bytes, owner equipment, member accessory);
     // an unchanged key lets Sample() reuse the previous decode.
     std::array<u8, 0x30> raw{};
     std::array<u16, 5> equipment{};
@@ -576,6 +577,7 @@ bool Context(Read& read, const Roots& roots, const std::array<u8, 0x30>& e, u16 
         return false;
     return member < 1 || (member <= 10 && Get(read, n.Unit(member) + 0x288, accessory));
 }
+// Element byte + ICON.DDS cell of a skill. EC49F0: passive (896D50 row[1] == 1) -> kind 13;
 // element > 0x14 (incl. 0xFF) -> 12; else kinds[element]. EC4CC0: cell {col,row} at +2/+3.
 template <class Read>
 bool SkillLook(Read& read, const Roots& roots, bool derived, u16 id, u8& element, int& icon) {

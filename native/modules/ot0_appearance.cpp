@@ -25,6 +25,7 @@ const AppearancePin *Find(std::string_view name) {
   return it != std::end(AppearancePins) && it->member.path == name ? it
                                                                    : nullptr;
 }
+// MessagePack CharacterCreateBodyList: male current-job parts 1,3,...,17;
 // female 2,4,...,18. The live resource pool corroborates job4->B0007 and
 // job9->B0017.
 u32 Body(u32 job, u32 gender) { return 2 * (job - 1) + gender; }

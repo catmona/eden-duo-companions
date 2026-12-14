@@ -677,6 +677,7 @@ template <class Read> class Decoder {
               out.native_page < 0 || out.native_page >= int(pageObjects.size()))
             return false;
           out.native_pages = int(pageObjects.size());
+          // InventoryCharmPage.charmsSlots is the source-owned page membership;
           // disabled buttons alone do not identify an off-page owned item.
           for (std::size_t pageIndex = 0; pageIndex < pageObjects.size(); ++pageIndex) {
             U64 pageSlots{};

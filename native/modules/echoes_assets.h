@@ -13,6 +13,7 @@ using Image = acnh::Image;
 // The reader resolves native archive-member paths in the player's effective RomFS.
 using ReadAssetFn = std::function<size_t(std::string_view, uint64_t, void*, size_t)>;
 
+// One instance belongs to the asset worker. Native sources and decoded images are bounded;
 // install the host ASTC decoder with acnh::SetAstcDecoder before requesting images.
 class Assets {
 public:

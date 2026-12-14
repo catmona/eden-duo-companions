@@ -10,6 +10,7 @@ struct GearSnapshot {
   std::vector<Item> items;
   // Iteration 8 item 1: true only for the companion-built touch picker (never the native-mirrored
   // held wheel) on Weapon/Bow/Shield, when a synthetic "None" entry (empty actor, address 0) has
+  // been inserted at items[0] by the caller. Items[] stays otherwise a normal native pouch slice;
   // this flag only tells the UI/action layer that slot 0 is special, not a real pouch instance.
   bool has_none{};
 };

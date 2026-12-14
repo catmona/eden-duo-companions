@@ -287,6 +287,7 @@ bool Reader::ReadMonster(u64 mon, PartyMonster& out, bool party_fields) {
     if (!ok || out.name.empty() || out.level < 1 || out.level > 200)
         return false;
     out.hp = I32(mon + MonHp);
+    // the pair the native MonsterInfo card prints (UpdateMonsterInfo: CurrentMana "/" MaxMana;
     // get_MaxMana 0x385410 = currentStats.mana). The game does not clamp CurrentMana, so a
     // current above max (367/351 seen live) is what the native card shows too.
     out.mana = I32(mon + MonMana);
@@ -342,6 +343,7 @@ bool Reader::ReadMonster(u64 mon, PartyMonster& out, bool party_fields) {
                     out.gear[k].name = it->second;
                     continue;
                 }
+            // the GameObject name carries the upgrade level the menus show ("Katar+5");
             // BaseItem.Name is the base name and sometimes empty
             out.gear[k].name = GameObjectName(items[k]);
             if (out.gear[k].name.empty())
@@ -682,6 +684,7 @@ void Reader::ReadBattle(u64 gc, u64 ui, Model& m) {
         for (const auto& a : b.allies)
             sc.ally_buffs.push_back(strength(a.ptr, 0x60, buff_types));
     }
+    // the shown selection's SelectionView: MenuList+0x78 (command menu) or TargetSelector+0x20;
     // dTimeAcc +0x60 resets on every selection change, isLocked +0x64
     const u64 sv = b.targeting ? (ts_ok ? Ptr(ts + 0x20) : 0) : (ml ? Ptr(ml + 0x78) : 0);
     if (ClassName(sv) == "SelectionView") {
@@ -1030,6 +1033,7 @@ bool Reader::SkillRow(u64 item, int column, int row, int caster_mana, Skill& s) 
     s.column = column;
     s.row = row;
     s.item = item;
+    // the row's own rendered label (MenuListItem.text, a tk2dTextMesh) is what the player reads;
     // BaseSkill.Name is empty on most rows and the GameObject name is internal ("GloryMight1"
     // for Riot, live 2026-11-03)
     s.name = TextMesh(Ptr(item + MliText));
@@ -1402,6 +1406,7 @@ Model Reader::RefreshModel() {
     } else if (m.state != State::Title) {
         title_menus_seen = false;
     }
+    // NPC talk runs as GameStates 11 (Cinematic) with the DialogueView open (live 2026-11-08);
     // a cutscene without the dialogue view stays Cinematic
     if ((m.state == State::Exploring || m.state == State::Cinematic) && m.dialogue)
         m.state = State::Dialogue;

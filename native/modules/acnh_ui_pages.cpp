@@ -766,6 +766,7 @@ bool PhoneFrame(Art& art, const ArtKey& key, Image& out) {
 
 // ---- misc -----------------------------------------------------------------------------------
 // acnh_mock.gear_button: cream LPocketBtn#Maru128_00^s disc (#fff1c3 rim, #fffbe8 face), glyph =
+// ParkExt U+E130 (no gear texture exists in the 960 layouts) #746144 (MenuDevice T_Hour colour);
 // pressed = the orange selected-slot stripe.
 Image Gear(Art& art, double d, bool pressed) {
     Image out = Blank(d + 10, d + 10);
@@ -1047,6 +1048,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         }
         if (key.Int("chev", 1)) {
             const Rgba ink = C("fffbe9");
+            // the mock's chevron box: 14 x 26 at x + w - 24 (its own room, 10 px in from the face's right edge);
             // chx=<px from the button's left> centres it after the word instead (FIX-island-button: 8 px after it)
             const Image ch = ui::Chevron(art, ink, 26, true);
             const Image sh = ui::Chevron(art, draw::WithAlpha(shade(theme::Fill(light), 0.45), 150), 26, true);

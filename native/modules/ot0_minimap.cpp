@@ -752,6 +752,7 @@ std::optional<HudRow> FindMinimapCanvas(const ReadMemory &read, uint64_t main,
   uint64_t root{}, tree{}, tree_root{}, outer{}, data{};
   std::array<uint8_t, 16> header{}, checked{};
   int32_t count{}, capacity{};
+  // Reflected MiniMapUI.m_pMiniMapRoot488 and UUserWidget.WidgetTree278;
   // native GetRootWidget1fd1fd4 reads that tree's RootWidget30.
   if (!r.get(ui->row + 0x488, root) || !r.object(root, 0x5cc23b0) ||
       !r.get(ui->row + 0x278, tree) || !r.object(tree, 0x5d0ee88) ||

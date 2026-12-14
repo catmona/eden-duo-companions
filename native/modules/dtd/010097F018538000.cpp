@@ -597,6 +597,7 @@ uint64_t IngredientTable(Instance& in, const Guest& g) {
     return 0;
 }
 
+// Ingredient display name: Ingredients.NameID (@0x18) of DataManager.IngredientsDataDic[id];
 // if that key has no text, the linked item's name (IngredientsEntity.ItemsTID @0x54).
 void IngredientName(Instance& in, const Guest& g, int32_t id, char* out) {
     Buf b; b.add("ingredient ").num(id);
@@ -2150,6 +2151,7 @@ bool OpenBundle(const EdenDsmodHostApi* h, const char* rel, uint64_t fsize) {
     }
     if (!path) {
         g_live_err = (g_live_size[0] > 0 || g_live_size[1] > 0 || g_live_size[2] > 0) ? 13 : 10;
+        // 1.0.1: not on this host at all (the base game's bundles where there is no "base:"): not asked again;
         // the index lists the running game's copy of each picture after it
         if (g_live_err == 10 && miss < 0) { DcCopy(g_miss[g_miss_next], sizeof g_miss[0], rel); g_miss_n[g_miss_next] = 0; g_miss_next = (g_miss_next + 1) % kMiss; }
         return false;
@@ -3380,6 +3382,7 @@ void PublishMap(const Instance& in, const Guest& g, const EdenDsmodHostApi* h) {
 // position of its own for them (rounds 30-31): positions live in Unity's native transforms. This
 // probe answers two questions on the device and shows the answers on DIAGNOSTICS:
 //  1. census: walk the heap a few MB per sample and count live InstanceItemChest / BreakableLootObject
+//     objects (klass pointer at +0; a live Unity object has its native pointer at +0x10);
 //  2. position: from Dave's own component (InGameManager+0xA0 -> native +0x10) search a few levels of
 //     native pointers for where Unity keeps his position, checking against the camera's copy of it
 //     (CameraManager.m_LastTargetPosition). The path found is then tried on the first chests.
@@ -3402,6 +3405,7 @@ struct MarkerProbe {
     int state;                         // 0 waiting, 1 found, 2 not found
     int o1, o2, o3, o4, stride, xoff, poff, stage;   // stride: the layout (MpWorld)
     float best, bx, by; int b1, b2, b3, b4, bxo, bpo, bl;    // the closest try
+    // 0.34.5: every place in memory holding Dave's x,y (as the camera has it) when its page is scanned;
     // the ones that keep following him as he swims are his real copies
     uint64_t copy[64]; uint8_t copy_live[64]; int ncopy;
     // 0.34.6: which copy sits in a list of {position, rotation, scale} (Unity's own record), and who
@@ -4094,6 +4098,7 @@ void MarkerProbeStep(const Instance& in, const Guest& g, const EdenDsmodHostApi*
                     const uint64_t obj = m.cur + o;
                     uint64_t nat = 0; if (o + 0x18 <= 4096) memcpy(&nat, p + o + 0x10, 8); else nat = g.ptr(obj + 0x10);
                     bool have = false; for (int q = 0; q < m.npod; ++q) have = have || m.pods[q] == obj;
+                    // 0.37.23: a real zone holds its EscapePodCallCommand_SO (pod zone +0x28, bell zone +0x30);
                     // the class pointer alone also sits in many other places (0.37.22 filled up on those)
                     bool real = false;
                     if (!have && nat >= 0x1000000 && nat < 0x100000000000ULL && m.podchk < 4000) {
@@ -4585,6 +4590,7 @@ void MarkerPublish(const EdenDsmodHostApi* h) {
         if (!on) continue;
         h->publish_i64(h->userdata, kx.s, X);
         h->publish_i64(h->userdata, ky.s, Y);
+        // 0.36.11: mission crates are the ones on drop lists 30890xx ("!" crates: 3089001..3089003 in 0.36.4/0.36.10);
         // IsMissionItem is not it (45 of 109 had it)
         const int32_t tl = m.tid[i] % 100000;
         h->publish_i64(h->userdata, kt.s, (tl >= 89000 && tl < 90000) ? 4 : m.kind[i] == 2 ? 2 : m.kind[i] == 3 ? 3 : 1);
@@ -4857,6 +4863,7 @@ const FishGives* FishGivesOf(Instance& in, const Guest& g, int32_t tid, int32_t 
 // 0.37.11 (round 34): fish the game has not created yet. Every FishAllocator (InGameManager.FishAllocators)
 // is a spawn spot; it knows its fish only through its prefab (FishPrefabOrGroup @0x58, a GameObject, or the
 // first of FishPrefabOrGroups @0x48). Two ways to learn a spot's fish TID:
+//  1) seen: a fish it has created (instancedFishs) -- remembered by the spot's position for the session;
 //  2) its prefab: the path from the prefab GameObject to its FishAISystem (TID @0x110) is found once by
 //     searching from a spot whose fish we have seen (native +o -> component array (stride) -> +c).
 // Spots for a pinned / mission fish with none of it swimming there are marked on the map, dimmed.
@@ -6280,6 +6287,7 @@ bool ShopTracked(const Instance& in, const Guest& g, int32_t id) {
     return IntSetHas(g, hs, id);
 }
 bool IntSetHas(const Guest& g, uint64_t hs, int32_t id) {   // 0.37.103: any HashSet<int> (was ShopTracked's own)
+    // 0.37.92: slot layouts tried: {hash, next, value} and {hash, value, next}; the slot array at +0x18 (or +0x20);
     // only the first `count` slots (count: the int after the arrays) and, when it can be told, not freed ones
     for (uint64_t ao = 0x18; hs && ao <= 0x20; ao += 8) {
         const uint64_t en = g.ptr(hs + ao);
@@ -7348,6 +7356,7 @@ void LoadoutDiag(Instance& in, const Guest& g) {
 // 0.38.30 (round 62): the live loadout while diving. InGameManager +0xA0 = PlayerCharacter; its m_InstanceItemInven @0x2A0
 // (InstanceItemInventory): meleeHandler @0x20, harpoonHandler @0x28, gunHandler @0x30. Each handler's m_currentEquipInfo
 // @0x20 (SpecDataBase); the harpoon's tip HarpoonWeaponHandler.m_HeadSpec @0xF0. The gun: _MaxAmmo @0x78, m_CurrentAmmo
+// @0x7C. Which weapon is out: PlayerCharacter.rangeActionSwapRP @0x570 (ReactiveProperty<RangeActionType>, value @+0x10;
 // 0 Harpoon, 1 Gun). The spec's item id: the first int in 3000000..3999999 among its first 0x80 bytes that the item
 // table knows (offset kept per spec class) -- the diag line prints what was found.
 char g_lv_ic[4][64];          // live pictures: melee, gun, harpoon, tip (the same order as g_lo_ic 0..3)
@@ -7972,6 +7981,7 @@ void DiscardStep(Instance& in, const Guest& g) {
     case kDcConfirm:
         if (in.nrows < d.rows_before) {
             DcStatus("Discarded ", d.pick_name); d.result = 1;
+            // the game moves focus away from the emptied list and plays its own animation first;
             // a B too early is swallowed (seen on device: the menu stayed open)
             d.pick = -1; d.step = kDcClose; d.wait_until = t + 45;
             break;
@@ -8090,6 +8100,7 @@ void MenuWatch() {
     if (MbLoad(0x40, &hb) && hb != g_hb2_last) { g_hb2_last = hb; g_hb2_tick = g_ticks; g_hb2_seen = true; }
 }
 bool MenuLive() { return g_hb2_seen && g_ticks - g_hb2_tick < 30; }   // the sushi bar ran the patch lately
+// 0 = found; 1 = the game has not resolved the slot yet (its own menu not opened this session);
 // 2 = resolved but no manager behind it.
 int g_mm_why;
 uint64_t MenuManager(const Instance& in, const Guest& g) {
@@ -8698,6 +8709,7 @@ EdenDsmodBool LoadImage(void*, const EdenDsmodHostApi* host, const char* key, vo
     return LoadImageLocked(host, key, receiver, sink);
 }
 EdenDsmodBool LoadImageLocked(const EdenDsmodHostApi* host, const char* key, void* receiver, EdenDsmodImageSink sink) {
+    // "module:icon/<name>": a picture for a square box (centred on a transparent square);
     // "module:frame/<name>": a UI frame / button / banner, handed over at its own shape (9-slice)
     const bool frame = starts(key, "module:frame/");
     const char* pre = frame ? "module:frame/" : "module:icon/";

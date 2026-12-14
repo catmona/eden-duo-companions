@@ -11,6 +11,7 @@
 struct ViewFixture:Fixture {
   static constexpr uint64_t Screen=0xC000000,Sr=0xC010000,Root=0xC020000;
   // Root -> N_InOut_00 -> N_Cut_01 -> N_MapIcon_00 -> Pa_MapIcon_00 -> N_MapIconPlayer_00 ->
+  // Pa_MapIconPlayer_00 -> N_All_00 -> {N_Btn_00, P_Light_00}
   static constexpr std::array<uint64_t,9> Tree={0xC020000,0xC021000,0xC022000,0xC023000,0xC024000,0xC025000,0xC026000,0xC027000,0xC028000};
   static constexpr uint64_t Sibling=0xC029000;
   static constexpr uint64_t Cone=0xC028000;

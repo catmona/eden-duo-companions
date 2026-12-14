@@ -708,6 +708,7 @@ Rgb Shown(Rgb linear) {
     return {c.r * 255, c.g * 255, c.b * 255};
 }
 
+// the button's disc (100 units, its rim the outer 5) and the inner one (90 units), painted by `inner(x, y, coverage)`;
 // the light inner disc keeps PatPaper's grain
 template <typename Inner>
 std::optional<Image> Button(const KirbyModes::Sources& src, Inner inner) {

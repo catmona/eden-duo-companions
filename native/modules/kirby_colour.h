@@ -190,6 +190,7 @@ inline constexpr std::array<LocalName, 47> LocalNames{{
 std::u32string NameIn(const Preset& p, std::string_view language, const KirbyAssets::RomfsReader& read);
 
 // Magoland's Kirby (the gfx/Yy models) takes his colours from params of his materials, BodyC and OutlineC (whence its
+// outline): cheek, foot and body (linear), BodyC's also in shadow (the pink's CheekColor_NoKey8, Foot/BodyColor_NoKey7;
 // the game's other colours are pairs of its variants). The game's four as BodyC holds them, and the pink in OutlineC.
 using YyColours = std::array<std::array<float, 3>, 6>; // cheek, foot, body lit, then in shadow
 inline constexpr std::array<YyColours, 4> YyPaths{{

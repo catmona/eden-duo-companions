@@ -23,6 +23,7 @@ int main() {
     CHECK(NmShortTitle("not a title").empty());
     CHECK(NmShortTitle("Queen Alexandra's birdwing") == "Queen Alexandra"); // nmshort2: a creature name too wide at 20 px
     CHECK(NmShortTitle("Access Your Wardrobe and Change Your Look") == "Change Your Look");
+    // item titles: "Caza {50:2}{125:2:00cd}." -> "Caza {125:2:00cd}"; name only -> {50:3}{125:2:00cd}
     const std::u16string tag125 = {0x0E, 125, 2, 2, 0xCD00};
     const std::u16string es = u"Caza " + std::u16string{0x0E, 50, 2, 0} + tag125 + u".";
     CHECK(NmShortItemMessage(es, false) == u"Caza " + tag125);

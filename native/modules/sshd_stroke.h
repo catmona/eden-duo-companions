@@ -264,14 +264,18 @@ private:
 };
 
 // dev.39: the gold trail under the finger. Runtime 25 tells a module where a pan_zoom gesture's finger
+// is (@view_touch_x/y:<id>, canvas px, one tick behind like the pan, absent while no finger is down;
 // RCR-20261112-pan-pad-finger-position). An older runtime answers neither key, so nothing is ever
 // recorded here and the module keeps the dev.38 trail (Stroke::Trail, drawn out of the minimap
 // centre). Drawing only: the stick vector still comes from Stroke over PanStroke, exactly as in dev.38.
 //  - the path starts where the finger landed (the first finger sample of the touch, which can come
 //    ticks before the pan has moved the 1 px PanStroke needs to start a stroke) and follows the
+//    finger samples, newest first;
 //  - between samples the path is a centripetal Catmull-Rom curve (a handheld's ticks can be tens of
 //    ms apart, so a flick's samples are far apart: straight segments would show corners; centripetal
+//    keeps a back-and-forth turn free of loops and overshoot);
 //  - the dots are Stroke's: kTrailPoints every kTrailStep px back from the head (the newest finger
+//    sample), the same size / brightness ramp and the same fade after the lift;
 //  - each dot is kept inside the swipe pads (SetArea): one whose sparkle would cross a pad's edge
 //    into a corner button, the footer or the right column is shrunk until it fits, and dropped when
 //    that leaves less than kMinFit of it. The canvas edge is no limit (nothing to cover there).

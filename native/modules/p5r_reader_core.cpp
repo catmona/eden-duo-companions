@@ -92,6 +92,7 @@ void Reader::Sample(const EdenDsmodHostApi& api) {
                 battle_stats_wanted = true;
     ui_reopen = false;
 }
+// Resolve ADRP + unsigned-immediate LDR/ADD. Require the expected opcode and registers;
 // only page/offset immediates may vary. This reads the actual updated executable's globals.
 bool Reader::Global(u64 pc, u32 adrp, u32 access, u32 expected_access, unsigned scale,
                     u64& out) const {

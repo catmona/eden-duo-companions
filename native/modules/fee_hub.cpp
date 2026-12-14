@@ -1155,6 +1155,7 @@ void Hub::OnCall(u32 tag, u64 x0, const u8* scratch, std::size_t n) {
 }
 
 std::string Hub::IconSprite(const std::string& dispos) {
+    // Icon table (hubmapicon.xml: DisposName -> IconName), read once on the asset worker (Render);
     // the sample thread only looks names up (empty until the first map picture rendered).
     std::scoped_lock lock{table_mutex_};
     if (icon_table_.empty() && unity_ && dispos.empty()) {
@@ -1721,6 +1722,7 @@ std::string Hub::Localized(const std::string& key) const {
 void Hub::ReadPlaces() {
     places_.clear();
     facilities_.clear();
+    // Unlock gate: the main chapter the save is on (GameUserData.m_Chapter Cid "CID_M010");
     // a place/facility shows when its ConditionCID chapter is not later. Non-main chapter -> all.
     int current = 999;
     std::string mascot;

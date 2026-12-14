@@ -25,6 +25,7 @@ inline TemperatureDial temperature_dial(const EdenDsmodHostApi& h) {
   return {true,a.frame};
 }
 inline int temperature_rotation(const TemperatureDial& s) {
+  // Native PaTempMeter_00_Pos FLPA target5 Hermite:22,-114,slope3;
   //98,114,slope3. Runtime screen rotation has the opposite sign to BFLYT.
   return s.valid ? int(std::lround(-std::clamp((s.frame-22.f)*3.f-114.f,-114.f,114.f))) : 0;
 }

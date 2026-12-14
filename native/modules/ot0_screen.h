@@ -85,6 +85,7 @@ struct BattleDetailView {
     const BattleStatusSnapshot* statuses{};
     bool automatic{true};
 };
+// Field status values for one member, from the game's own Status computation (helper);
 // order: Phys. Atk, Elem. Atk, Phys. Def, Elem. Def, Accuracy, Speed, Critical, Evasion.
 struct MemberStats {
     bool valid{};

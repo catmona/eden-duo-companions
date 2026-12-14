@@ -48,7 +48,9 @@ struct SocialLevelInfo {
 // ---- Pure table decoders (mtas_text.cpp) -----------------------------------------------------
 // Namespace-scope (not nested in Text) so they're directly unit-testable against a small
 // synthetic blob, the same way mtas_reader.h's CalendarFromDateData/MissionTimeLeft are -- each
+// decodes one MonoBehaviour's already-extracted raw bytes (no romfs/bundle access of its own);
 // `Text::Load` is what finds and extracts those bytes at runtime. Every row is byte-exact or the
+// whole table is refused (`rows.size() == declared count`, 0 leftover expected in real data);
 // bounded by a generous per-table cap, never allocates unboundedly on a corrupt/hostile blob.
 
 struct LocEntry {
@@ -86,6 +88,7 @@ struct SocialLevelRow {
 std::vector<SocialLevelRow> ParseSocialLevelTable(const std::vector<std::uint8_t>& buf);
 
 // ---- DATA LANE round 3 (2026-11-07) additions: Ingredients (cooking) + Handbook (assembly)
+// static recipe tables. Same no-TypeTree, MonoBehaviour-by-name pattern as every table above;
 // decode recipe + byte-exact proof (0 leftover against the real designer_config bundle) in
 // research/.../tools/parse_cooking.py (pre-existing) and parse_blueprint_tables.py (new this
 // round). Materials/counts are never shown without the matching live "known/unlocked" root

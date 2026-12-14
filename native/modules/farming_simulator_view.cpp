@@ -20,6 +20,7 @@ constexpr uint32_t Black = 0x000000ff, Background = 0x2f2f2fff,
 // sequence of values (same fields, same Value()/FloorValue()/Number()
 // fallback-formatted strings, so the same quantization/equivalence classes)
 // into a 64-bit running hash instead, which is what the caller actually
+// compares. A `char`/`bool`/integer feeds its bit pattern straight in;
 // `double` only appears here for the handful of fields SnapshotKey streams
 // directly with the iostream default formatting (~6 significant digits,
 // `operator<<(double)`'s usual notation) rather than through one of the

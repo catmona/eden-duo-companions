@@ -62,6 +62,7 @@ constexpr std::array<IconDef, static_cast<size_t>(MapIconKind::Count)> kIcons{{
 // StructureList reader 0x1260490 turns the u16 uid into the StructureInfoParam row (uid == row for
 // 0..29, uid 42 = row 37 Hotel); the Map app's icon lists (static init 0x2a6c6b0) are rows 1..8
 // player houses, 9..18 villager houses and the facilities 19 Market, 20 Office, 21 Museum,
+// 22 Airport, 23 TanukichiTent, 24 Tailor, 25 CampSite, 28 TsunekichiShop (ship), 37 Hotel;
 // bridges 26 and inclines 27 have their own lists.
 std::optional<MapIconKind> StructureIcon(uint16_t uid) {
     if (uid >= 1 && uid <= 8)
@@ -162,6 +163,7 @@ namespace {
 // does not use its StructureList position; 0x2ffb7f8 takes (x, y, z) from the static table
 // 0x4083db4 (stride 0x18) indexed by [0x1bcc], which 0x2fed2c4 sets to 4 - (id - 135) for the
 // island's jetty coast acre (FieldOutsideParts 135 FldOutSWBridge01 -> 4, 136 SWBridge00 -> 3, 137
+// SEBridge01 -> 2, 138 SEBridge00 -> 1; 0 = none). The LMapIconHotel part sits at that point;
 // inside it the icon is at N_Icon_00 (x by the TypePier frame, y 54 layout units). LIVE (s5c, jetty
 // 135): icon centre world (121.7, 1000.0) measured on the NookPhone Map vs (121.9, 1000.0) from
 // this rule.
@@ -285,6 +287,7 @@ std::string_view MapIconName(MapIconKind kind) {
 
 namespace {
 // StructureBridgeParam: UniqueID -> BridgePattern (enum column = CRC32 of the name), in the code's
+// order 03, 04, 05, Diagonal025, Diagonal030, Diagonal035 (State-frame tables 0x4081370/0x4081384;
 // the order = the bcsv's first rows, LEAD)
 struct IconTables {
     std::mutex mu;

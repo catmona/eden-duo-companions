@@ -568,6 +568,7 @@ void Reader::ResolveHudNodes() {
     for (int e = 0; e < HudCount; ++e)
         if (!n.node[e] && IsPlaceable(hud_nodes.node[e]))
             n.node[e] = hud_nodes.node[e];
+    // a node we hid that is no longer ours to manage (a better pick replaced it): give it back;
     // a failed write keeps it pending, retried by ApplyHud like a failed SHOW
     for (int e = 0; e < HudCount; ++e)
         if (hud_ours[e] && hud_ours[e] != n.node[e]) {

@@ -54,6 +54,7 @@ inline uint32_t hash(const char* s) {
 
 enum Type { T_BOOL, T_BOOLARR, T_INT, T_INTARR, T_FLOAT, T_ENUM, T_ENUMARR, T_VEC2ARR, T_VEC3, T_VEC3ARR, T_STRARR, T_COUNT };
 struct TypeInfo { uint16_t base, stride, value, count, data; };
+// table block = mgr + base: {vtable; i32 count; entries; hash index; u32 used; u32 capacity}
 constexpr TypeInfo kTypes[T_COUNT] = {
     {0x008, 0x18, 0x16, 0, 0},   {0x068, 0x40, 0, 0x20, 0x28}, {0x0c8, 0x28, 0x1c, 0, 0},
     {0x128, 0x40, 0, 0x20, 0x28}, {0x188, 0x28, 0x1c, 0, 0},   {0x248, 0x38, 0x1c, 0, 0},

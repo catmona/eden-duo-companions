@@ -518,6 +518,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         // uid 558, 0..8), read on every page; which rooms are designed is not in any save layout known, so the row
         // says open, not designed. The tickets' room designs (200 each, the hotel desk) move to the note
         const int open = xs.place[live::ExtraSnapshot::HotelRooms];
+        // places12: designing a room earns the tickets (mocks/p3/NOTES-mo.md 3.1: 200 a design, up to 2 rooms a day);
         // "your tickets buy N designs" read as a price
         const std::string buy = "each room you design earns 200";
         if (open >= 0 && open <= 8) {

@@ -212,6 +212,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     // for it: the bar says it as with no tool
     bool museum = !mus_give.empty() && !away;
     // e-1 visitors: today's visitor as read (TodayVisitor) or a special visitor
+    // map12 (judge: Daisy Mae on a Monday at 9:30 PM): a visitor with set hours is on the island only in them;
     // Daisy Mae comes Sunday 5 AM-noon (the list keeps her name past noon, the game sends her away)
     const auto in_hours = [&](const std::string& v) {
         if (v.rfind("boc", 0) == 0)
@@ -611,6 +612,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         default: break;
         }
         const std::string p = "ev.live." + std::to_string(i) + ".";
+        // the time left, on a line that ends within 6 h (mock pilot3 home.py BAR: "2 h 50 min left");
         // "left" only for things ending (map-BRIEF)
         const int left = ends(i) - now_m;
         const bool timed = bar_time::Timed(s.clock_ok, no_left, left);

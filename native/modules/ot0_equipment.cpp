@@ -33,6 +33,7 @@ struct Reader : mem::Reader {
   }
   bool panel_visible(uint64_t p) const {
     // Native UWidget visibility setter1f135f0 stores ESlateVisibility atdc.
+    // Comparison containers are UPanelWidgets, not SObjectWidget wrappers;
     // their native setters explicitly choose Visible0 or Hidden2.
     uint32_t flags{};
     uint8_t visibility{};

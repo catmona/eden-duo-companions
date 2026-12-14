@@ -30,6 +30,7 @@ struct MinimapIcons {
 // icon reads. Native fog/instance-hidden rules remain authoritative. Unknown
 // classes or unresolved native layers leave complete=false. Even valid
 // partial results NEVER authorize hiding the native minimap. The final bool
+// is reserved for a native helper that has proved it owns this collapsed root;
 // ordinary hidden/native-menu roots must keep the default false.
 MinimapIcons ReadMinimapIcons(const ReadMemory &, uint64_t main,
                               int64_t delta = 0,

@@ -607,6 +607,7 @@ def white_panel(x0, y0, x1, y1):
 
 # ---------------------------------------------------------------------------------- Town Map
 # Galar overview (townmap_top_00_area_00^o, 1920x4932) width-fitted into the D2 map frame
+# MAP=(32,32,1208,896): 1176/1920 = 0.6125 -> 1411 source rows, a band centred on the Wild Area.
 # D2 shows the Crown Tundra map centred on the player; there is no player/zone reader, so the
 # overview stays (no player marker, no den/fly pins -- nothing positional is claimed). Flying is
 # from the Fly page (page_fly), opened by the info box's Fly capsule.
@@ -881,6 +882,7 @@ def page_map():
 
 # ---------------------------------------------------------------------------------- Fly
 # Field actions (2026-10-26): Flying Taxi destinations, opened from the Town Map's Fly capsule.
+# Rows = the destinations the game itself reports available right now (FLY_QUERY: the Town Map's
 # own landing lookup + each destination's unlock flag -- never a place the player has not been,
 # spoiler rule), in the Town Map's order, D2 row style (kit2.bag_row geometry: pitch 104, h 92).
 # Tap a row -> the game's own Flying Taxi to it (module action fly_go -> guest FLY).
@@ -2226,6 +2228,7 @@ def cmd_capsule(key, text, col, cell, cx0, cy0, cx1, cy1, sizes, group, anim_box
         w += [T((cx0 + cx1) / 2, base(px), text, px, WHITE, "m", need=gate) for px, gate in sizes]
         w.append(image(cx0 - co, cy0 + h / 2 - cs / 2, cs, cs, "module:sw:ui/chevron2", need=selected))
         anim_group(w[-1:], selected, f"{group}{i}", box_=anim_box)
+        # Back = the native B press (the game returns to the first Pokemon's command).
         w.append(btn | {"on_tap": "battle_native_b"})
         return w
     w.append(box(cx0, cy0, cx1, cy1, radius, INNER))
@@ -2918,6 +2921,7 @@ def page_battle_balls():
     b=battle_header()+panel(18,344,1222,1062)
     # Owner dev.23 3: while the top's own quick-ball picker is open (X on the command menu,
     # sw.battle.native.balls) this page mirrors it and every control is the native button:
+    # Back = B, arrows / swipes = D-pad left/right, Use = A.
     back = raid_command(30,202,350,"back","@cmd.back",None,"battle_ball_back")
     back[-1]["need_bind"] = "!sw.battle.native.balls"
     b += back + [dict(back[-1], on_tap="battle_ball_native_b", need_bind="sw.battle.native.balls")]
@@ -3730,6 +3734,7 @@ def main():
     # Haptics: tap = page/tab navigation (click); selections carry a per-widget "light";
     # committed game actions carry "confirm" on their action (battle move/run/ball, Fly, item
     # use, Bike); refused = a module action that returned false (locked or the game said no);
+    # hold = holding a move for its details; swipe = cycling Poké Balls; marker = Town Map place
     # pick; nav = controller focus moves. No haptic on automatic page switches (page_binds).
     # haptics.enabled is a parse-time literal (mod_manifest.cpp ParseHaptics), so there is no
     # settings toggle for it; respect_system follows Android's own touch-feedback switch.

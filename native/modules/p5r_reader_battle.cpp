@@ -91,6 +91,7 @@ void Reader::PublishBattle(const Snapshot& out) const {
     I64("analysis.count", analysis_ready ? out.analysis.count : 0);
     Text("analysis.name", analysis_ready ? out.analysis_name.c_str() : "");
     // Native Analyze roster = one unit per distinct enemy type (ctx+8, <=5), not every enemy.
+    // Live D4B1: R -> next, L -> previous (both wrap, 0x800/0x400 list keys set at 701464);
     // D-pad and stick do not cycle. analyze.cycle gates the companion's L/R actions.
     I64("analyze.index", analysis_ready ? out.analysis.index : 0);
     I64("analyze.count", analysis_ready ? out.analysis.count : 0);

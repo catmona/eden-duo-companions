@@ -138,9 +138,11 @@ TEST(publish_selected_follower_out_of_range_publishes_nothing) {
 }
 
 // Groups and order as in the game menu (InventoryMenu..ctor, inventory_menu_1_5_27.inc):
+// Currency starts with GOLD_NUGGET (83), BLACK_GOLD (20), GOLD_REFINED (86), LOG (1), ...;
 // Food with 35, 8, 21; Items with 72, 55, 56.
 TEST(publish_inventory_groups_in_menu_order) {
     GameSnapshot s;
+    // (ITEM_TYPE, quantity): LOG before COIN in the inventory, but COIN before LOG in the menu; quantity 0 is dropped;
     // 99999 is in no menu list and, as in the game, does not appear
     s.items = {{1, 12}, {20, 5}, {2, 0}, {8, 3}, {72, 1}, {99999, 7}};
     FakePublisher p;

@@ -66,6 +66,7 @@ for key in ('open_field','open_case','open_key_items','open_settings'):
 m['haptics'].update(hold='heavy',drag='light',drop='confirm',refused='off')
 m['anim_hz']=60
 NAV=('Field','Case','Key Items')
+# optimize=True + max compress_level is still plain lossless PNG DEFLATE -- same
 # pixels, smaller file (verified via a pixel diff against the unoptimized output across every
 # generated asset). Centralised here since every save() in this
 # file goes through this one helper.

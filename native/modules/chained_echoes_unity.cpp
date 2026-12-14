@@ -809,6 +809,7 @@ std::shared_ptr<Bundle> Bundle::Open(ByteSource file) {
             blk.usize = bi.Int<u32>();
             blk.csize = bi.Int<u32>();
             blk.flags = bi.Int<u16>();
+            // Stored blocks are read in place (the Luminescent texturemass is one 110 MB block);
             // compressed ones are decompressed whole, so they are capped.
             if ((blk.flags & 0x3F) == 0 ? blk.usize != blk.csize
                                         : blk.usize > MaxAlloc || blk.csize > MaxAlloc)

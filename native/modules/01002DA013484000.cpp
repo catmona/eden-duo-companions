@@ -118,6 +118,7 @@ struct PubCache {
 //   SSHD_DIAG_LEGACY_PAD=1 the Ready swipe pad's dev.17..37 logic (LegacyPadMirror), for the dev.38
 //                          stroke log's "before"; SSHD_DIAG=1 logs one "sshd stroke" line per stroke
 //   SSHD_DIAG_HOLD_TICKS=n the swipe trail and refusal stay on screen n ticks after the lift (a
+//                          test driver still is taken seconds after its request, once the stroke is over);
 //                          dev.40: the Gear / Bag / spin / bash refusals stay up as many samples
 //   SSHD_DIAG_TRAIL_MS=lo,hi  dev.39 Thor-like finger sampling for the trail only: the finger trail
 //                          takes a new finger position at most every lo..hi ms (uniform); the stick
@@ -564,6 +565,7 @@ void PublishTrail(Instance* inst, const EdenDsmodHostApi* host);
 // dev.44: the pause / map state. The game's layout controller dLytControlGame_c (pointer
 // main+0x183AC40) keeps its current state ID at +0x120: a pointer to one of its static state objects,
 // StateID_Normal (main+0x164F988) in play, Pause_SetRes / Pause_SyncRes / Pause / Pause_DelRes for the
+// pause menu and its Collection page, Map_SetRes .. Map_DelRes for the map (the objects' own names;
 // the game's isStateNormal check main+0xb253fc reads the same two words; live hero 2026-11-14: play
 // Normal, pause and its second page Pause, map Map, Normal again after each closes). dev.40..43 read
 // main+0x192D0E4 instead: that is a slot of the game thread dMain's own stack (the thread is created
@@ -590,6 +592,7 @@ constexpr uint64_t kStateNormal = 0x164F988;    // dLytControlGame_c::StateID_No
 //   Swords (2026-11-07 gaps pass, set/clear tests on the in-memory file image read back on the
 //   native Quest Logs card): goddess 9E5:0, goddess longsword 9E5:1, master 9E5:2, goddess white
 //   sword 9FA:4, true master 9F2:7; none set = practice sword. Highest stage wins.
+//   (dev.33: superseded by the native item flags 9..14 through the item manager, ReadSwordState;
 //   the Practice Sword is item flag 10 = +0x9F3 bit 0, reader analysis.)
 //   (slot+0x9E0..0x9E3 are the tail of the story-flag block, re-copied from main+0x182E1C0 on pause.)
 constexpr uint64_t kSlot = 0x5AEAD54;
@@ -1118,6 +1121,7 @@ void MenuGate(Instance* inst, const MenuRead& m) {
     }
     ++inst->menu_span;
     // dev.43 (Thor RC: "Not now" while the top screen showed play): one line each time the
+    // debounced menu state changes, with the state behind it and how long the previous one lasted;
     // dev.44: also where the sample came from, and the unreadable state
     if (inst->menu_open != was || inst->menu_unread != was_unread) {
         if (inst->host.log != nullptr) {
@@ -1279,6 +1283,7 @@ void PouchPoll(Instance* inst, const EdenDsmodHostApi* host) {
     const int helper = PouchHelperWhy(inst);
     inst->why_pouch = PouchWhy(inst, g);
     inst->why_bitem = BItemWhy(inst, g);
+    // sshd.pouch.ok gates the Bag moves in the manifest (enabled_bind): free play and a live helper;
     // an op in flight, an event or the open pouch wheel only make a drop wait (PendPoll)
     const int free = helper != kWhyOk ? helper : FreeWhy(inst, g);
     inst->pouch_ok = free == kWhyOk || Transient(free);
@@ -1411,6 +1416,7 @@ void PendPoll(Instance* inst) {
 }
 
 // Equip drops on the Gear / Pouch hubs (tap a ring item then the hub, or drag it onto the hub):
+// "bitem_equip" with a B-wheel position 0..7 makes that item the ZR item (helper op 3, BItemWhy);
 // "pouch_equip" with a pouch slot makes it the R item, the slot the native pouch wheel opens on
 // (op 4, PouchWhy). Item Check payloads (100+) are refused.
 bool EquipAction(Instance* inst, std::string_view action, int64_t src) {
@@ -1503,6 +1509,7 @@ bool GameL(const Instance* inst) {
 
 void SpinStart(Instance* inst, int kind);
 
+// dev.40: a spin needs a live helper, free play on foot, a sword and empty / sword hands (SpinWhy);
 // one sequence plays at a time, so a tap while one plays (or a stroke / an L-lock wait owns the
 // stick) queues one spin instead of "Not now" (Thor: four taps 130 ms apart during a spin were
 // refused); further taps while one waits are the same spin. An event blip may also be waited out.
@@ -2717,6 +2724,7 @@ void TurnXZ(int rot, float& x, float& z) {
 // three wings and the Beacons plank. Canvas px as x0, y0, x1, y1. The zones are screen-fixed: the
 // plates are fitted to the live view (pan / pinch, dev.38) every sample (ViewOf: the host's view
 // as last drawn), so a plate stays clear of them at any zoom.
+// dev.33: the flying page's D-pad cluster (gen_manifest FLY_DPAD_BOX) joins the Fly page's zones;
 // dev.38: the Fly page's Reset plank under the compass (gen_manifest FLY_RESET); dev.41: both Reset
 // planks 216 x 128 (a 112 px tall tap rect), the Map page's 22 px higher.
 // plate-avoid (begin)
@@ -3175,6 +3183,7 @@ void PublishDungeonMap(const EdenDsmodHostApi* host, const DungeonCtx& c) {
     host->publish_i64(host->userdata, "sshd.dmap.full", full ? 1 : 0);
 }
 
+// Measures a label once from the art (the asset worker holds art_mutex while it builds: try only;
 // a failed measure is retried after 600 samples, as a romfs may open late).
 template <typename F>
 bool LabelReady(Instance* inst, Instance::LabelSize& m, F&& measure) {
@@ -3306,6 +3315,7 @@ int DungeonScene(const EdenDsmodHostApi* host, const DungeonCtx& c) {
     return (idx & 0x1FFF) == c.index ? c.index : -1;
 }
 
+// A dungeon clear flag (sshd::ClearStory / BossStory ids) through the native story getter (dev.31;
 // was the mirror main+0x182E1F8); nullopt when the id is unknown or the state unreadable.
 std::optional<bool> StoryId(const StoryCtx& sc, int story) {
     return story >= 0 ? sc.Flag(story) : std::nullopt;
@@ -3902,8 +3912,10 @@ void PublishLiveMarkers(Instance* inst, const EdenDsmodHostApi* host, const Dung
 
 // The Sky map's fixed layers (MapSky mapIcon_01, map marker analysis):
 // - the thunderhead at (-135210, -84790), always on the Sky map; its cloud cover is the
+//   cloudAlpha frame 1 once story flag 379 (thunderhead entered) is set, else frame 0;
 // - the three surface light columns (LightLi objects; their params name story flags 46 / 47 / 48)
 //   in the region colour, each once that region's pillar is opened (the native reads the same
+//   three flags: object +0xDA0 region 0 / 1 / 2 -> its Faron / Eldin / Lanayru pillar bools);
 // - island names: Skyloft always, the other islands once discovered (story 281..286).
 void PublishSkyLayers(Instance* inst, const EdenDsmodHostApi* host) {
     char st[9]{};
@@ -4292,8 +4304,10 @@ void NotePeak(Instance* inst, double x, double y) {
 // up and got through only in its last tick or two before the lift (stroke 17..18 ticks long on the
 // desktop, 16..17 on the Thor) wrote the stick 1..2 ticks plus the lift's short hold: too short for a
 // slash, and with the stick fed it was no longer replayed as a flick. Every stroke now ends in one of:
+//  - fed long enough: one "swipe N fed" line;
 //  - its flick replayed (never fed, or fed fewer than kLateFed ticks after the L wait; the flick
 //    continues the deflection already written, so it is one slash): "stick sequence M staged" follows
+//    (or the late flick's own refusal), behind a sequence that still owns the stick if need be;
 //  - one "refused swipe (<why>)" line: refused while it ran (logged then), too short for a flick,
 //    or its flick could not play.
 constexpr int kLateFed = 4; // ticks a stroke that waited for L must reach the stick to count as fed
@@ -4519,6 +4533,7 @@ void StickMirror(void* instance, const EdenDsmodHostApi* host) {
 // whose tap stays on the page (Map / Fly Reset) select their id in the group "sshd.press" (a second tap
 // clears it again), and derived values (gen_manifest press.*) hold this clock at the last change of
 // "@sel:sshd.press" and light the id while the clock is less than sshd.press.hold ms past it. A
+// page-changing button cannot show it: the runtime freezes the page being left at the tap;
 // SSHD_DIAG_PRESS keeps any id lit for stills (sshd.press.diag), SSHD_DIAG_HOLD_TICKS lengthens the look.
 // dev.48: the Ready map rim's lit look follows the module, not the tap: sshd.stab.lit is 1 for the
 // look's length after SwordStab staged R3 (a refused tap shows the "Not now" pill only).

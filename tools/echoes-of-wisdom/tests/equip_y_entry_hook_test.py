@@ -549,6 +549,7 @@ def main() -> None:
         expect_handler_update_calls=[], expect_release_finalize_count=0,
         expect_listener_refcount_after=0,
         label="entry hud refresh: handler field == id -> hud_handler_update not called")
+    # handler == 0, listener != 0 -> no compare/call, but the FINAL release
     # (outside the handler gate, msg's own reference) still runs once:
     # refcount N=1 -> N-1=0, no free (old=1 != 0). Reconciled against the
     # far-jump blocks the owner traced -- see HELPER-TOOLCHAIN.md section 5b.

@@ -953,6 +953,7 @@ void TestZukanAndDexHomeSynthetic() {
     assert(!sw_zukan::DecodeEntry(galar.data(), galar.size(), 2).seen);
     assert(!sw_zukan::DecodeEntry(galar.data(), galar.size(), 9999).seen);
 
+    // Personal table: species 10 Galar No. 1; 11 Armor No. 1 + Crown No. 1 (Armor home);
     // 12 Crown No. 2 only; 13 Galar No. 2 + Crown No. 3 (Galar home).
     std::vector<unsigned char> personal((sw_dex_index::kMaxKnownSpecies + 1) * sw_dex_index::kRecordSize, 0);
     auto dex = [&](int species, std::size_t ofs, std::uint16_t no) {
@@ -1029,6 +1030,7 @@ void TestBagPouchDecode() {
         assert(empty.count == 0);
     }
 
+    // Rotom Bike obtained signal: the real fixture holds key item 1081 (and 1080 Fishing Rod);
     // the same block with that slot cleared (a pre-Bike bag) does not.
     {
         using sw_item_pouch::HasItem;
@@ -1330,6 +1332,7 @@ void TestEvolutionRealFiles() {
 // even 1-based Galar entry of the real gb-635571 fixture, which for Galar is also the native
 // "No. NNN" display order (home == display, sw_dex_index.h), giving a genuine
 // SEEN -> UNSEEN -> SEEN sandwich at Swinub/Piloswine/Mamoswine's REAL Galar regional dex numbers
+// -- No. 075/076/077 (read live from `personal_total.bin`'s own PokeDexIndex field this session;
 // NOT No. 007/008/009 as the D2 mockup's illustrative numbering suggested -- that mockup used
 // placeholder numbers, not the real game's regional dex order, which interleaves the starter
 // families first: confirmed live, label g0, the real No. 007 is Sobble). This proves the C++

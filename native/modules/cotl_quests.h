@@ -45,6 +45,7 @@ std::vector<QuestView> BuildQuests(const GameSnapshot& s, const Terms& terms);
 
 // quest.count, quest.title{i}, quest.text{i}, quest.giver{i}, quest.due{i}, quest.offered{i},
 // quest.more{i}; for `selected`: quest.sel_title, quest.sel_text, quest.sel_giver,
+// quest.sel_progress, quest.sel_due, quest.step_count, quest.step{i}, quest.step_done{i}
 void PublishQuests(Publisher& p, const std::vector<QuestView>& quests, int64_t selected);
 
 } // namespace cotl

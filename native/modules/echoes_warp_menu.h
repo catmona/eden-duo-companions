@@ -10,6 +10,7 @@ struct NativeWarpIcon {
   uint32_t ordinal{};
   float x{}, y{};
   bool selectable{}, native_allowed{};
+  // Exact native focus getter coordinates from the rendered icon pane;
   // cached x/y above is independently used for companion/world projection.
   float cursor_x{}, cursor_y{};
   bool cursor_known{};

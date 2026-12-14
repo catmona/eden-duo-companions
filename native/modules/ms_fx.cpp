@@ -155,6 +155,7 @@ Born Birth(const FxSystem& s, Rng& rng, double at_x, double at_y) {
         ox = (rng.Next() - 0.5) * s.shape_a;
         oy = (rng.Next() - 0.5) * s.shape_b;
     } else if (s.shape == FxSystem::Shape::Circle) {
+        // the circle in the emitter's xy plane: thickness 1 = its whole area, 0 = its edge;
         // particles fly out from the centre
         const double a = rng.Next() * 2.0 * 3.14159265358979;
         const double inner = 1.0 - std::clamp<double>(s.shape_b, 0.0, 1.0);

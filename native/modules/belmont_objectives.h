@@ -330,6 +330,7 @@ public:
       return out;
     }
     // Only the bounded native gameplay/entity chain is revalidated. The
+    // supplied coherent base snapshot already decoded exploration history;
     // objective sampling must never traverse it a second time.
     if (!Current(id, state) || !Coherent()) {
       out.reason = "incoherent";

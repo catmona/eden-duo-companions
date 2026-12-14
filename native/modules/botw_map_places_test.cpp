@@ -45,6 +45,7 @@ int main(){using F=PlacesFixture;unsigned cases{};auto check=[&](auto change,boo
   for(int k:{0,1,4,5,6,11,12,13,14,15,16})assert(botw::place_art(k)&&botw::place_icon_src(k)=="composite:botw-place-"+std::to_string(k));
   ++cases;
   // Perf round 3b: publish_map_places no longer self-clears a slot's keys once it goes
+  // inactive (relies on the runtime's own per-tick snapshot clear, see botw_map_places.h);
   // simulate that clear explicitly, same pattern botw_tracker_view_test.cpp already uses.
   f.values.clear();f.texts.clear();
   botw::publish_map_places(f.h,{});assert(!f.values["botw.map.places.valid"]&&!f.values["botw.map.places.count"]&&!f.values.count("botw.map.places.0.kind")&&!f.values.count("botw.map.places.0.kind_stable")&&!f.values.count("botw.map.places.0.kind_place")&&!f.values.count("botw.map.places.0.kind_shop"));++cases;}

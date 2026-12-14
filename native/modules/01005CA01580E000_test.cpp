@@ -1649,6 +1649,7 @@ void InventoryTests(const EdenDsmodModuleApi* m) {
 }
 
 // ---- DATA2 extras (p5r_data2_reader.h): header-level checks on synthetic memory ----
+// Table layouts follow the D4B1 runtime copies (EN/INIT/CMPTABLE.BIN after the loader swap);
 // all values are synthetic.
 struct Mem {
     std::map<U, uint8_t> ram;
@@ -2315,6 +2316,7 @@ void Battle2Tests(const EdenDsmodModuleApi* m, Host& h) {
         run(r);
         check(h.nums["battle.ready"] && h.nums["enemy.count"] == 1, "single battle roster");
         check(h.nums["battle2.stage"] == 0 && h.nums["bparty.ready"] == 1, "single battle2 ready");
+        // elements 0, 1, 2, 3, 6, 8 discovered: normal, normal (pct), normal (flag bits), weak;
         // 4, 5, 7, 9 unknown
         const std::array<int, 10> aff{0, 0, 0, 5, -1, -1, 0, -1, 0, -1};
         for (unsigned e = 0; e < 10; ++e)

@@ -703,6 +703,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
 
 // v5 To-dos page (context/mocks/p3/todo.png): "Today" = five daily rows counted from what the checklist
 // reads above (rocks, fossils, trees, flowers, turnips); "Your to-dos" = what today brings (a resident's
+// birthday within a week, a visitor worth a word). td.v.{i}.t / s / pic / done, td.v.head;
 // td.o.n, td.o.{j}.t / s / pic / done.
 void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
                           const std::vector<std::pair<int, std::string>>& bd, const std::vector<std::string>& vis,

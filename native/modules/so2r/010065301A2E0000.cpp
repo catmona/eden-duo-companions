@@ -210,6 +210,7 @@ constexpr uint64_t kPmItemParam = 0x7B0, kPmItemMsg = 0x320, kCipNameId = 0x18, 
 constexpr uint64_t kPmItemTable = 0x640, kCipId = 0x10;
 // r23 skills: ParameterManager skillMessageDictionary +0x340 (ConstSkillMessage name +0x18, the
 // dictionary GetSkillMessage reads), skillParameter +0x618, specialSkillParameter +0x630,
+// superSpecialSkillParameter +0x638 (each: param list +0x18; rows: id +0x10, name ID +0x18;
 // ConstSkillParameter levelupSp List<int> +0x20). CharacterParameter SkillLevels int[] +0x128,
 // SkillPoint +0x130, SpecialSkillLevels int[] +0x148 (r22); UserParameter superSpecialSkillLevels
 // int[] +0x50. SP to improve (CharacterParameter.GetNeedSkillPoint): levelupSp[level] - 2 x the
@@ -220,6 +221,7 @@ constexpr uint64_t kSkRowId = 0x10, kSkRowName = 0x18, kSkRowSp = 0x20;
 constexpr uint64_t kCpSkillLv = 0x128, kCpSkillPoint = 0x130, kCpSpecialLv = 0x148;
 constexpr uint64_t kUpSuperLv = 0x50;
 constexpr int kSkillGuts = 11;
+// r23 guest: UICommon.IsGuestPlayer = PartyParameter.GetPartyJoiningState(pid) == 2;
 // partyJoiningStates PartyJoiningState[] +0x78
 constexpr uint64_t kPpJoining = 0x78;
 // r23 IC or Specialty: UICommon.IsItemCreation looks the SpecialSkillID up in a static list (the
@@ -247,6 +249,7 @@ constexpr uint64_t kBsLevelLimit = 0x7C;
 constexpr uint64_t kCpLearnBs = 0x160, kPmBsParam = 0x4D8, kPmLearnBs = 0x4E8, kLbPid = 0x10, kLbId = 0x1C, kLbBp = 0x20;
 constexpr uint64_t kGdBsTop = 0x54;
 // r34 the rest of the missions: GameDefine maxSkillLevel +0x50, maxCombatSkillLevel +0x58; the
+// MissionUtility class (statics +0 CombatSkillLevelTargetCount); UserParameter variableFlag +0x228;
 // ParameterManager musicDevilMelodyParameter +0x178
 // r34 favorite food (UICampStatusSelector.UpdateLikeFood): shown when CharacterParameter.characterFlag
 // (+0x118) bit 5 is set -- the item name of ConstPlayerParameter.favoriteDishItemID (+0x80) -- else
@@ -267,6 +270,7 @@ constexpr int kMaxArts = 16, kMaxLearn = 256;
 // (ConstQuestMessage name +0x18; UICommon.GetMissionMessage replaces a token, a string literal
 // through main+0x4958190, with the mission's value). UserParameter clearedMissionFlag +0xC8,
 // releasedMissionFlag +0x110; quests (Guild Missions): receivedQuestFlag +0xB8, clearedQuestFlag
+// +0xC0 (BitFlag: int[] +0x10, count +0x18). Tabs: MissionToCategory = category 3..5 -> 1..3, else 0;
 // their message IDs: string literals through main+0x420ED10 (4).
 constexpr uint64_t kPmMissionParam = 0x6B0, kPmRewardParam = 0x668, kPmQuestMsg = 0x380, kCqmName = 0x18;
 constexpr uint64_t kMsId = 0x10, kMsCat = 0x14, kMsMsg = 0x20, kMsValue = 0x38, kMsReward = 0x3C;
@@ -320,6 +324,7 @@ constexpr uint64_t kCpLevelBase = 0x20, kCpTalent = 0x150, kGdMaxLevel = 0x4C;
 // [from * 14 + to] (SetFriendEmotion writes both ways); the most it can be: GameDefine statics +0x78
 constexpr uint64_t kUpEmotion = 0x40, kEmFriend = 0x10, kGdMaxFriend = 0x78;
 // 0.6.2 on the Thor: the Equipment numbers are possession unique IDs (2049, 2050 ...), not item IDs.
+// r21: UserParameter.possessionItemParameter +0x30 -> possessionItems PossessionItem[] +0x10;
 // PossessionItem saveUniqueItemID +0x10 (short), saveItemID +0x12 (short)
 constexpr uint64_t kUpPossession = 0x30, kPipItems = 0x10, kPiUnique = 0x10;   // saveItemID right after it
 constexpr uint64_t kCpId = 0x10, kCpName = 0x18, kCpLevel = 0x24, kCpExp = 0x28, kCpHpMax = 0x50,
@@ -734,6 +739,8 @@ struct Instance {
     char as_name[4][32];    // 0.9.73 the assault member's name (a party member's, or the assist's own charaNameID)
 };
 Instance g_inst;
+// which d-pad direction calls which entry (0.9.72 on the Thor: entry 0 shows the down arrow, entry 1 the left;
+// 0.9.81 with four set: entry 2 up, entry 3 the right arrow);
 // -1: not seen yet, no button
 constexpr int kAssistBtn[4] = {2, 1, 0, 3};
 int g_opick = 0;        // 0.9.82 the Battle page's order list shown (Y tapped)
@@ -3906,6 +3913,7 @@ bool PictureImage(const EdenDsmodHostApi* h, const char* key, void* receiver, Ed
 
 // ---------------------------------------------------------------- the game's font
 // TMP font asset (so2r_font_ja_en, FOT-Chiaro Std B): the glyphs of U+0020..U+00FF are cut out
+// of its Alpha8 SDF atlas (SDF -> coverage with a 2-pixel edge) and packed into one picture;
 // the metrics go to the host through decode_font.
 constexpr uint32_t kFontFirst = 0x20, kFontLast = 0xFF, kFontN = kFontLast - kFontFirst + 1;
 constexpr uint32_t kAtlasW = 1024, kAtlasH = 1024, kMargin = 2;   // 0.9.53 1024 tall: one cell height for all
@@ -4165,7 +4173,9 @@ bool PlaceOnPicture(const MapState& m, float wx, float wy, float wz, float& x, f
 
 // The game's own minimap icons of one presenter, placed on the picture. Seen on the Thor:
 // - a followed icon's cachePosition (+0x50) is its place relative to the player, in minimap pixels
+//   (x right, y up), parked at (-760, 340) while off the game's minimap (0.4.1);
 // - the icon's own Unity transform holds the same number as its local position (0.4.3: lp == cp), and
+//   the world map's town / dungeon icons (no follow task) keep theirs only there;
 // - but an icon the game stops updating keeps its last number, so it slides along with the player
 //   (0.4.2, 0.4.3). So a fixed icon is drawn only once CONFIRMED: after the player has moved a few
 //   picture pixels, its picture position must have stayed put. Moving ones (party, enemies) are live.
@@ -6367,6 +6377,7 @@ void Publish(Instance& in, const EdenDsmodHostApi* h) {
         l.clear().add("world minimap: base "); f1(m.mbase).add(" scale "); f1(m.mscale).add(" window half ");
         f1(m.mini_half).add(m.mini_half > 1 ? " (game)" : " (fallback 180)");
         line(l);
+        // 0.9.38 each world list's geometry: verified?, k, C, its player icon following?, the last decision;
         // its icons used / see-through / not placed; the pinned "!" left out, the kept set
         l.clear().add("geo");
         for (int w = 1; w <= 2; ++w) {
@@ -6870,6 +6881,7 @@ bool MisStep(Instance& in, const EdenDsmodHostApi* h, QuickMenu& q) {
 }
 
 // ---- 0.9.72 a battle: the BattleManager by the game's own route to it (BattleStateAssist.OnUpdate: the slot
+// main+4947868 -> [+0] -> [+0x20] -> [+0xC0] -> [+0] -> static fields [+0xB8] -> [+0]), checked by its class name;
 // battlePlayerList +0x30 [controlPlayerIndex +0x38] -> battleCharacterParameter +0x150 -> CharacterParameter +0x10
 // -> CharacterID; battleAssistInfo +0x138 -> assistDataArray +0x10 (characterParameter +0x28, currentState +0x30),
 // lastAssistIndex +0x20.
@@ -7038,6 +7050,7 @@ void ReadBattle(Instance& in, const EdenDsmodHostApi* h) {
             in.bn_on = pt >= 0; in.bn_pt = pt; in.bn_next = total; in.bn_ratio = ratio; in.bn_level = lvl; in.bn_rows = rows;
             // 0.9.90 the effects in force: the stages passed (r66, as UICommon.GetBonusBuffMessage words them): the
             // stage's specialEffectsMessageID (+0x28) in ParameterManager.specialEffectsMessageDictionary (+0x330),
+            // that message's description (+0x20) with its placeholder replaced by the stage's effectValue (+0x20);
             // its icon by UICommon.ToIconType (BonusBuffType +0x1C -> SphereBonusIconType, the game's table)
             in.bn_n = 0;
             const uint64_t dict = g.ptr(in.pm + kPmSpecialMsg);

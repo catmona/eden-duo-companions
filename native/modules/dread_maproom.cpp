@@ -183,6 +183,7 @@ bool ParseMaproom(std::span<const std::uint8_t> file, MaproomModel& out, std::st
     }
     if (jmap0 >= joints.size())
         return Fail(err, "bcmdl: jMap out of range");
+    // joint world position: own + every ancestor's position, summed in double from 0.0 leaf-first;
     // the baker asserts identity rotation and unit scale.
     std::map<std::string_view, const Joint*> by_name;
     for (const auto& j : joints)
