@@ -1,18 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Animal Crossing: New Horizons companion: the lab's host entry (PC, MSVC). For each scenario file it creates the
-// live lane exactly as the module glue does (01006F8002326000.cpp: Romfs over read_romfs, Catalog, Fonts, Services
-// without the picture prewarm), hands the scenario to LiveLabSet, runs settle_ms of simulated time (a sample and a
-// tick every 100 ms, the publisher's own code) and writes every published bind (texts, values, picture keys, ui.pg)
-// as one flat JSON object, the --values file of acnh-v3/panels/pc/render.py.
-//
-//   lab_host <out dir> <romfs root>[;<root>...] <scenario.json>...
-//     writes <out dir>/<id>.values.json per scenario; prints "LAB <id> pg=<n> binds=<n> ms=<n>" per scenario.
-//   lab_host <out file> <romfs root>[;<root>...] --tables
-//     writes the game tables the scenarios draw their data from (items, critters, villagers, villager races) as JSON
-// The roots are tried in order for every romfs file (the first that has it wins). Built by acnh-v3/lab/lab.py.
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -147,9 +135,9 @@ std::string Json(const std::map<std::string, Value>& m) {
     return o + "\n}\n";
 }
 
-} // namespace
+}
 
-// the module's debug switches (debug.acnh.*) read through the Android prop call; the scenario answers here
+// WHY: the module reads debug.acnh.* through the Android property call; the lab answers it from the scenario
 extern "C" int __system_property_get(const char* name, char* value) {
     value[0] = 0;
     auto it = g_host.props.find(name);
@@ -198,7 +186,7 @@ int main(int argc, char** argv) {
     services.romfs = &romfs;
     services.catalog = &catalog;
     services.fonts = &fonts;
-    if (std::string{argv[3]} == "--tables") { // acnh-v3/lab/make_base.py: ids and labels for believable scenarios
+    if (std::string{argv[3]} == "--tables") {
         catalog.Load();
         std::ofstream o(out_dir, std::ios::binary);
         const auto q = [](const std::string& t) {
@@ -255,9 +243,6 @@ int main(int argc, char** argv) {
         if (scn.id.empty())
             scn.id = std::filesystem::path(argv[a]).stem().string();
         g_host.out.clear();
-        // the glue's (01006F8002326000.cpp Sample) outputs as the device's game gives them: a known build, the one
-        // the owner's game runs (3.0.3; the Home footer and the version page read acnh.ver.idx), the game font
-        // decoded and the start pictures built
         g_host.out["acnh.build_ok"] = int64_t{1};
         g_host.out["acnh.ver.idx"] = int64_t{acnh::flavor::BuildIndex("FF1D1C05670DB602")};
         g_host.out["acnh.font"] = int64_t{1};
@@ -270,14 +255,12 @@ int main(int argc, char** argv) {
         for (const auto& [name, arg] : scn.actions)
             kept = kept || name.starts_with("note_");
         for (int ms = 0; ms < scn.settle_ms; ms += 100) {
-            if (ms == scn.later_ms) // a prop that changes partway through the run (wardrobe-stale: a later read fails)
+            if (ms == scn.later_ms)
                 for (const auto& [k, x] : scn.later_props)
                     g_host.props[k] = x;
             acnh::lab::AdvanceMs(100);
             acnh::LiveSample(live, api);
             acnh::LiveTick(live, api);
-            // a notebook row: answer the kept flags as the manifest does (one slot a tick, nothing kept), so the
-            // notebook is in and the Write button raises the keyboard as on the device (lab14b)
             if (kept) {
                 const auto at = g_host.out.find("kf.at");
                 const int64_t* slot = at == g_host.out.end() ? nullptr : std::get_if<int64_t>(&at->second);
@@ -285,20 +268,16 @@ int main(int argc, char** argv) {
                     acnh::LiveAction(live, "kf_next", 0);
             }
         }
-        // the map lane's pictures (map/island, map/ressel, map/facsel) need this island, so they are drawn here with
-        // the module's MapLoadImage and listed in <id>.pics.txt ("key<TAB>file", file = int w, int h, RGBA rows),
-        // which render.py --pics reads before its art2.exe pictures
+        // WHY: render.py --pics reads <id>.pics.txt ("key<TAB>file", file = int w, int h, RGBA rows) before its art2.exe pictures
         {
             std::string index;
             int n = 0;
             for (const auto& [k, v] : g_host.out) {
                 const auto* s = std::get_if<std::string>(&v);
-                // only the island-bound pictures (map/island, map/ressel, map/facsel); the icons go through art2.exe
                 if (!s || !(s->starts_with("module:acnh/map/island/") || s->starts_with("module:acnh/map/ressel") ||
                             s->starts_with("module:acnh/map/facsel")) ||
                     index.find(*s + '\t') != std::string::npos)
                     continue;
-                // one file per key for the whole run (the scenarios share one island): named by the key's hash
                 const std::string fn =
                     "pic-" + std::to_string(std::hash<std::string>{}(*s) & 0xffffffffffull) + ".bin";
                 if (std::filesystem::exists(out_dir + "/" + fn)) {
