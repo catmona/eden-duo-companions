@@ -220,7 +220,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     };
     bool p2_on = false;
     int hty = 0;
-    bool compact = false;
+    bool compact = false, tiny = false;
     int p2y = 0;
     bool band_gap = false;
     int list_n = 0;
@@ -644,9 +644,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         }
         pill("p2", s.pockets_ok && !rs.empty() ? "Take on the trip" : "",
              !s.pockets_ok || rs.empty()                     ? std::string{}
-             : with == static_cast<int>(rs.size())           ? std::string{"all with you"}
+             : with == static_cast<int>(rs.size())           ? std::string{}
                                                              : Num(static_cast<int64_t>(rs.size()) - with) + " left at home");
-        list(3, s.pockets_ok ? rs : std::vector<Row>{}, "");
+        const bool all_with = s.pockets_ok && !rs.empty() && with == static_cast<int>(rs.size());
+        list(3, s.pockets_ok && !all_with ? rs : std::vector<Row>{}, all_with ? "All " + Num(with) + " tools with you" : "");
         break;
     }
     case 6: {
@@ -724,7 +725,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
              rec ? name_of(rec->id) : own_ok && songs > 0 ? "You have every K.K. song" : "K.K.'s songs are not read");
         band(0, "", "");
         compact = true;
-        hty = 30;
+        tiny = true;
+        hty = 14;
         pill("p1", "", "");
         const int days = s.clock_ok ? (6 - s.wday + 7) % 7 : -1;
         std::string when;
@@ -809,10 +811,14 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     o.T("m2.kicon40", kicon40);
     o.I("m2.fy", compact ? -96 : band_gap ? -94 : 0);
     o.I("m2.hty", hty);
-    o.I("m2.p2y", p2y - (compact ? 80 : 0));
-    o.I("m2.hmn", compact ? 6 : 10);
-    o.I("m2.hfy", compact ? -80 : 0);
-    o.I("m2.hsc", compact ? 692 : 1000);
+    const int cut = tiny ? 140 : compact ? 80 : 0;
+    o.I("m2.p2y", p2y - cut);
+    o.I("m2.hmn", 10 - cut / 20);
+    o.I("m2.hfy", -cut);
+    o.I("m2.htx", tiny ? -140 : 0);
+    if (tiny)
+        o.I("m2.kx", (kicon40.empty() ? 40 : 48) - 140);
+    o.I("m2.hsc", tiny ? 462 : compact ? 692 : 1000);
     const bool full2 = p2_on && (list_n > 0 || !slot_row.empty()) && wide.v.empty();
     o.I("m2.p2on", full2 ? 1 : 0);
     o.I("m2.p2w", p2_on && !wide.v.empty() ? 1 : 0);
