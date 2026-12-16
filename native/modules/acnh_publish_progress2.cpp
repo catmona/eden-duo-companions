@@ -448,7 +448,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             const auto* ci = id ? cat->FindItem(id) : nullptr;
             o.T("pg2.t" + std::to_string(k) + ".n", id ? name_of(id) : "");
             o.T("pg2.t" + std::to_string(k) + ".v", ci && ci->price > 0 ? Num(ci->price / 100) : "");
-            o.I("pg2.t" + std::to_string(k) + ".vx", ci && ci->price > 0 ? -(42 + w30(Num(ci->price / 100))) / 2 : 0);
+            o.I("pg2.t" + std::to_string(k) + ".vx", ci && ci->price > 0 ? -(42 + DrawnW(widths, Num(ci->price / 100), 26)) / 2 : 0);
             o.T("pg2.t" + std::to_string(k) + ".i",
                 id ? ItemArt(*cat, id, 120) : std::string{});
             o.T("pg2.t" + std::to_string(k) + ".c",
