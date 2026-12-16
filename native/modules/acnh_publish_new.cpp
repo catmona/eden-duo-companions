@@ -170,7 +170,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
         o.T("nx.kk.left", own_ok ? Num(all - have) + " still to ask for" : "");
         o.T("nx.kk.face", std::string{Key} + "icon/npc/tkkA?s=150");
         const auto& show = nx_v2 ? rows : missing;
-        const int per = nx_v2 ? 32 : KkPerPage;
+        const int per = KkPerPage;
         const int pages = std::max(1, (static_cast<int>(show.size()) + per - 1) / per);
         nx_page = std::min(nx_page, pages - 1);
         for (int j = 0; j < per && nx_page * per + j < static_cast<int>(show.size()); ++j) {
@@ -210,9 +210,14 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
             o.T(gp + "n", own_ok ? Num(g_have) + " of " + Num(static_cast<int64_t>(rows.size()))
                                  : Num(static_cast<int64_t>(rows.size())));
             o.I(gp + "first", used);
-            for (const auto& r : rows)
+            for (size_t k = 0; k < rows.size(); ++k) {
+                const std::string q = "nx.g" + std::to_string(g) + "." + std::to_string(k) + ".";
+                o.T(q + "t", rows[k].first);
+                o.I(q + "own", rows[k].second ? 1 : 0);
+                o.I(q + "miss", rows[k].second ? 0 : 1);
                 if (used < ListSlots)
-                    slot(used++, r.first, r.second ? 1 : 0);
+                    slot(used++, rows[k].first, rows[k].second ? 1 : 0);
+            }
             have += g_have;
             total += static_cast<int>(rows.size());
         }
