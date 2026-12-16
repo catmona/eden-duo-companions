@@ -637,7 +637,7 @@ private:
         int talked = -1;            ///< at home: this player talked to them today (1), not yet (0), -1 not read
     };
     TalkFacts tk_facts;
-    static constexpr int TalkSections = 4; ///< notice, friendship, birthday, keepsakes
+    static constexpr int TalkSections = 5; ///< notice, friendship, birthday, keepsakes, the birthday alone (large)
     std::array<int, TalkSections> tk_sec_y{};      ///< each section's offset from its manifest place
     std::array<int, TalkSections> tk_sec_piece{};  ///< the drop-in piece it rides (CardPieces f0 .. f3), -1 off
     std::array<int, TalkSections> tk_sec_rule{};   ///< the dashed rule above it: its offset, or -1 for none

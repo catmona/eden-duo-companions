@@ -64,7 +64,7 @@ constexpr CardRole CardRoles[] = {
     {"alw", 2, "Remakes", "Umgestalten", 20, "Customizes furniture", "Gestaltet Möbel um", 0, "", ""},
 };
 // WHY: the talk page's card heights (h/patch_v5talkr2.py FEET): the foot of the photo board, full height first
-constexpr int TalkFeet[] = {998, 900, 820, 740, 680, 620, 560};
+constexpr int TalkFeet[] = {998, 900, 820, 740, 680, 620, 600, 560};
 constexpr uint32_t CardRib[] = {0, 0xFFFBE8, 0x5C4928, 0x5C4928, 0xFFFBE8};
 // WHY: 4.5:1 contrast or more on the cream card
 constexpr uint32_t CardAccText[] = {0, 0x285C42, 0x826028, 0x826028, 0x2F568C};
@@ -806,9 +806,11 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
 
     // WHY: the page's places (h/patch_v5talkr2.py): sections start at ColTop, the card's foot is one of TalkFeet
     constexpr int ColTop = 310, Gap = 44;
-    constexpr int SecH[TalkSections] = {80, 185, 80, 236};
-    const bool on[TalkSections] = {card && f.notice > 0, card && f.tier >= 0, card && !f.bday.empty(),
-                                   card && f.keep != 0 && f.own >= 0};
+    constexpr int SecH[TalkSections] = {80, 185, 80, 236, 244};
+    bool on[TalkSections] = {card && f.notice > 0, card && f.tier >= 0, card && !f.bday.empty(),
+                             card && f.keep != 0 && f.own >= 0, false};
+    if (on[2] && !on[0] && !on[1] && !on[3])
+        on[2] = false, on[4] = true;
     int total = 0, n = 0;
     for (int k = 0; k < TalkSections; ++k)
         if (on[k])
@@ -845,25 +847,29 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     t.T("tk.nt.t", on[0] ? f.notice_text : std::string{});
     static const char* const TierEn[] = {"Getting to know you", "Friends", "Good friends", "Best friends"};
     static const char* const TierDe[] = {"Ihr lernt euch kennen", "Befreundet", "Gut befreundet", "Beste Freunde"};
-    static const char* const StepEn[] = {"Gifts", "Catchphrase", "Photo"};
-    static const char* const StepDe[] = {"Geschenke", "Spruch", "Foto"};
-    static constexpr int StepMark[] = {21, 6, 25};
+    static const char* const StepEn[] = {"Gifts", "Catchphrase", "Greeting"};
+    static const char* const StepDe[] = {"Geschenke", "Spruch", "Gru\xC3\x9F"};
+    static constexpr int StepMark[] = {21, 6, 8};
     t.T("tk.fr.t", on[1] ? std::string{de ? TierDe[f.tier] : TierEn[f.tier]} : std::string{});
     for (int k = 0; k < 3; ++k) {
         const std::string p = "tk.fr." + std::to_string(k);
         t.T(p + ".i", on[1] ? pre + "tglyph?k=1&d=96&i=" + std::to_string(StepMark[k]) + (f.tier > k ? "" : "&o=1") : std::string{});
         t.T(p + ".l", on[1] ? std::string{de ? StepDe[k] : StepEn[k]} : std::string{});
     }
+    const bool bd = on[2] || on[4];
     t.T("tk.bd.z", on[2] && f.zodiac >= 0 ? pre + "tzod?k=1&d=80&z=" + std::to_string(f.zodiac) : std::string{});
-    t.T("tk.r0.a", on[2] ? f.bday : std::string{});
-    t.T("tk.r0.b", on[2] && !f.bday_warm ? f.bday_in : std::string{});
-    t.T("tk.r0.bw", on[2] && f.bday_warm ? f.bday_in : std::string{});
+    t.T("tk.bd.zb", on[4] && f.zodiac >= 0 ? pre + "tzod?k=1&d=140&z=" + std::to_string(f.zodiac) : std::string{});
+    t.T("tk.r0.a", bd ? f.bday : std::string{});
+    t.T("tk.r0.b", bd && !f.bday_warm ? f.bday_in : std::string{});
+    t.T("tk.r0.bw", bd && f.bday_warm ? f.bday_in : std::string{});
     for (int k = 0, slot = 0; k < 2; ++k) {
         if (!on[3] || !(f.keep >> k & 1))
             continue;
         const std::string p = "tk.kp." + std::to_string(slot++);
         t.T(p, pre + "tkeep?k=1&w=272&h=200&t=" + std::to_string(k) + "&s=" + (f.own >> k & 1 ? "2" : "1") + "&who=" + who);
-        t.T(p + ".l", k == 0 ? std::string{de ? "Foto" : "Photo"} : std::string{"Poster"});
+        const bool have = (f.own >> k & 1) != 0;
+        t.T(p + ".l", k == 0 ? std::string{have ? (de ? "Foto" : "Photo") : (de ? "Noch kein Foto" : "No photo yet")}
+                             : std::string{have ? "Poster" : (de ? "Noch kein Poster" : "No poster yet")});
     }
     for (int slot = on[3] ? std::popcount(static_cast<unsigned>(f.keep & 3)) : 0; slot < 2; ++slot) {
         t.T("tk.kp." + std::to_string(slot), std::string{});

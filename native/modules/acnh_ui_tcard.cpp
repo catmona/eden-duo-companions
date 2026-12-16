@@ -611,10 +611,17 @@ bool Keepsake(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     out = Image(w, h);
     const int fh = h - 12, fw = poster ? fh * 4 / 5 : fh, x0 = (w - fw) / 2, y0 = poster ? 10 : 4;
     const int b = poster ? 6 : 14;
-    Plate(art, out, x0, y0 + 6, x0 + fw, y0 + fh - (poster ? 10 : 4) + 6, poster ? 4 : 8, Th(Shade));
-    Plate(art, out, x0, y0, x0 + fw, y0 + fh - (poster ? 10 : 4), poster ? 4 : 8, Th(Cream));
     const int ix0 = x0 + b, iy0 = y0 + b, ix1 = x0 + fw - b, iy1 = y0 + fh - (poster ? 10 : 4) - b;
-    RRect(out, ix0, iy0, ix1, iy1, 3, have ? Th(p.light) : Th(Cream));
+    if (have) {
+        Plate(art, out, x0, y0 + 6, x0 + fw, y0 + fh - (poster ? 10 : 4) + 6, poster ? 4 : 8, Th(Shade));
+        Plate(art, out, x0, y0, x0 + fw, y0 + fh - (poster ? 10 : 4), poster ? 4 : 8, Th(Cream));
+        RRect(out, ix0, iy0, ix1, iy1, 3, Th(p.light));
+    } else {
+        const gameicons::Source src = gameicons::From(art);
+        const Rgba edge = Th(draw::Mix(p.acc, Cream, 0.45f));
+        if (!gameicons::Stitch(src, out, x0 + 3, y0 + 3, x0 + fw - 3, y0 + fh - (poster ? 10 : 4) - 3, poster ? 6 : 12, 4, 14, 10, edge))
+            DashedRound(out, x0 + 3, y0 + 3, x0 + fw - 3, y0 + fh - (poster ? 10 : 4) - 3, poster ? 6 : 12, 4, 14, 10, edge);
+    }
     Image face;
     if (const std::string who = key.Str("who"); !who.empty() && art.Load("icon/npc/" + who, face) && !face.Empty()) {
         Image f = draw::Fit(draw::CropAlpha(face), (ix1 - ix0) * 0.86, (iy1 - iy0) * 0.86);
@@ -622,7 +629,7 @@ bool Keepsake(Art& art, const ArtKey& key, const Pal& p, Image& out) {
             f = draw::MaskTint(f, Th(p.acc), 40);
         draw::Composite(out, f, (ix0 + ix1 - f.w) / 2, (iy0 + iy1 - f.h) / 2);
     }
-    if (poster)
+    if (poster && have)
         Pin(art, out, w / 2.0 - 12, 0, 24 / 36.0, p.acc, true);
     if (have) {
         const int d = 52, cx = x0 + fw - d / 2 + 8, cy = y0 + d / 2 - 4;
