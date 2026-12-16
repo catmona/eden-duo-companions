@@ -300,8 +300,14 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
             slot(used++, Clock(sh.h, sh.mi), 1, sh.w);
         }
         o.I("nx.tv.rows", (used + 2) / 3);
+        const auto short_clock = [](int h, int mi) {
+            h %= 12;
+            char b[8];
+            std::snprintf(b, sizeof b, "%d:%02d", h == 0 ? 12 : h, mi);
+            return std::string{b};
+        };
         std::vector<std::pair<std::string, std::string>> kinds;
-        for (int k = std::max(cur, 0); k < static_cast<int>(shows.size()); ++k) {
+        for (int k = from; k < static_cast<int>(shows.size()); ++k) {
             const auto& sh = shows[static_cast<size_t>(k)];
             if (sh.w == "Color bars" || sh.w == "Static")
                 continue;
@@ -311,7 +317,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
                 kinds.emplace_back(sh.w, std::string{});
                 it = kinds.end() - 1;
             }
-            it->second += (it->second.empty() ? "" : ", ") + Clock(sh.h, sh.mi);
+            it->second += (it->second.empty() ? "" : ", ") + short_clock(sh.h, sh.mi);
         }
         for (int k = 0; k < 12; ++k) {
             const std::string q = "nx.tv.k." + std::to_string(k) + ".";
@@ -323,12 +329,6 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
         o.I("nx.tv.krows", (std::min<int>(static_cast<int>(kinds.size()), 12) + 2) / 3);
         static const char* const Parts[] = {"Morning", "Daytime", "Evening", "Night"};
         static const int Edge[] = {5, 11, 17, 22, 29};
-        const auto short_clock = [](int h, int mi) {
-            h %= 12;
-            char b[8];
-            std::snprintf(b, sizeof b, "%d:%02d", h == 0 ? 12 : h, mi);
-            return std::string{b};
-        };
         for (int p = 0; p < 4; ++p) {
             const std::string pp = "nx.tv.p." + std::to_string(p) + ".";
             int j = 0;
@@ -450,7 +450,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
             if (snow && (t == 4 || t == 5))
                 t += 2;
             const bool night = h % 24 < 6 || h % 24 >= 19;
-            const int shown = night && t == 1 ? 0 : t;
+            const int shown = t <= 1 ? (night ? 0 : 1) : t;
             if (seg.empty() || seg.back().second != shown)
                 seg.emplace_back(h, shown);
         }
@@ -479,7 +479,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
     o.I("nx.wx.strip", strip ? 1 : 0);
     o.I("nx.wx.keep", strip ? 0 : 1);
     std::string line;
-    for (size_t k = 0; k < seg.size() && k < 4; ++k) {
+    for (size_t k = 0; k < seg.size() && k < 3; ++k) {
         const int t = std::clamp(seg[k].second, 0, 7);
         const std::string w = Wx[t];
         if (k == 0)
