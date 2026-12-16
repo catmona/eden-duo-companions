@@ -272,7 +272,9 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         axis |= r != hole && (now[r].hours & 0xffffff) != 0xffffff;
     o_crit.I("crit.ax.on", axis);
     o_crit.T("crit.ax.a", de ? "0 Uhr" : "12 AM");
+    o_crit.T("crit.ax.m", de ? "6 Uhr" : "6 AM");
     o_crit.T("crit.ax.n", de ? "12 Uhr" : "noon");
+    o_crit.T("crit.ax.e", de ? "18 Uhr" : "6 PM");
     o_crit.T("crit.ax.b", de ? "24 Uhr" : "12 AM");
     const auto short_place = [&](const CritterInfo& info) {
         std::string p = info.place[de];
@@ -494,7 +496,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     const std::string nm_ = name(cr->i);
     o_crit.T("crit.c.name", nm_);
     o_crit.T("crit.c.plate", std::string{Key} + "ui/nameplate?w=" + std::to_string(tw(nm_, TypeScale(34)) + 48) + "&h=56&c=2f7a5e");
-    o_crit.I("crit.c.name.cx", 98 + (tw(nm_, TypeScale(34)) + 48) / 2);
+    o_crit.I("crit.c.name.cx", 108 + (tw(nm_, TypeScale(34)) + 48) / 2);
     o_crit.I("crit.c.plate.w", tw(nm_, TypeScale(34)) + 48);
     o_crit.T("crit.c.pic", pic(cr->i, info, 360, 300));
     const std::string pr = price(cr->i);
@@ -518,6 +520,13 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
                                  : (de ? "Eugen braucht es noch" : "Blathers still needs it"));
     const std::string hrs = HoursText(cr->hours, de);
     o_crit.T("crit.c.hours", hrs);
+    {
+        char mask[8];
+        std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(cr->hours & 0xffffff));
+        o_crit.T("crit.c.h.bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=360&h=24");
+        o_crit.I("crit.c.bar.on", (cr->hours & 0xffffff) != 0xffffff ? 1 : 0);
+        o_crit.I("crit.c.now.x", 12 + static_cast<int>((s.h + s.mi / 60.0) * (360 - 24) / 24.0) - 5);
+    }
     std::string pill;
     if (cr->leaving) {
         const int last = cal::MonthDays(s.y, s.mo);

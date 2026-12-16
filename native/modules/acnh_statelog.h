@@ -90,8 +90,6 @@ inline PgPick Decide(const Inputs& i) {
             return {130, "tailor.on"};
         if (i.nd == 1 && i.mz != 1)
             return {65, "mappg?nd.on"}; // WHY: a kept flag the module cannot read
-        if (i.ev3 == 1 && i.mz != 1)
-            return {64, "mappg?ev3.on"};
         if (i.mz == 1)
             return {62, "mappg?mz.on"};
         if (i.pmo == 1)
