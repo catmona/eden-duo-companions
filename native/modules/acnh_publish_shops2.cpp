@@ -183,6 +183,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     std::string nrt = "Not read yet";
     int band = -1;
     std::vector<Seg> segs;
+    std::string mf_price;
     int s1 = 0, s2 = 0;
     std::vector<Tile> t1;
     std::string note, msg;
@@ -615,6 +616,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             segs.push_back({1, "", false});
             segs.push_back({0, Num(pick->each), false});
             segs.push_back({0, "real", false});
+            mf_price = Num(pick->each) + " real";
         } else if (fake > 0) {
             name = "No real art today";
             wallet_segs();
@@ -667,6 +669,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                     segs.push_back({0, "Mabel's price", true});
                     segs.push_back({1, "", false});
                     segs.push_back({0, Num(g.each), false});
+                    mf_price = Num(g.each);
                     break;
                 }
         }
@@ -715,6 +718,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                     segs.push_back({0, "His price", true});
                     segs.push_back({1, "", false});
                     segs.push_back({0, Num(fresh->each), false});
+                    mf_price = Num(fresh->each);
                 }
             }
         }
@@ -822,6 +826,17 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.I("s2.mf", mf ? 1 : 0);
     o_s2.T("s2.mf.photo", mf ? std::string{Key} + "ui/npcphoto?who=" + (id == 5 ? "fox" : "hgh") + "&s=190" : std::string{});
     o_s2.T("s2.mf.name", mf ? (id == 5 ? "Redd" : "Mabel") : "");
+    o_s2.T("s2.mf.head", mf ? std::string{Key} + "icon/npc/" + (id == 5 ? "fox" : "hgh") + "?s=190&trim=1" : std::string{});
+    o_s2.T("s2.mf.price", mf ? mf_price : std::string{});
+    o_s2.I("s2.mf.pr", mf && !mf_price.empty() ? 1 : 0);
+    // WHY: the balloon's fact plate and price tag fit what they hold (24 px each side), the tag 16 px after the plate
+    const int fpw = (kicon.empty() ? 0 : 44) + DrawnW(widths, kind, 26) + 48, tpw = 31 + DrawnW(widths, mf_price, 26) + 48;
+    o_s2.T("s2.mf.fp", mf && !kind.empty() ? std::string{Key} + "ui/card?w=" + std::to_string(fpw) + "&h=46&r=23&c=f3e7c4&flat=1"
+                                           : std::string{});
+    o_s2.T("s2.mf.tp", mf && !mf_price.empty()
+                           ? std::string{Key} + "ui/card?w=" + std::to_string(tpw) + "&h=46&r=23&c=7a5634&flat=1"
+                           : std::string{});
+    o_s2.I("s2.mf.tx", kind.empty() ? 0 : fpw + 16);
     o_s2.I("s2.sec2", s2 >= 0 || grid_on || !u.empty() ? 1 : 0);
     o_s2.I("s2.y1", lift_px);
     o_s2.I("s2.big", big ? 1 : 0);

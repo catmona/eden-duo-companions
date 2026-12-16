@@ -34,6 +34,31 @@ Image Surface(double w, double h, Rgba light, F mask) {
     return out;
 }
 
+// WHY: the game's item balloon (LItemBalloon ItemBalloonBase^s is its left half) mirrored into one body, with the message
+// balloon's beak (LMsgBalloon BalloonBeak^s) turned on its side at the left so it points at whoever speaks
+Image BalloonShape(Art& art, double w, double h, double tip_y, double reach) {
+    const int W = static_cast<int>(std::lround(w)), H = static_cast<int>(std::lround(h));
+    const Image half = draw::CropAlpha(art.Tex("LItemBalloon", "ItemBalloonBase^s"));
+    const Image beak0 = draw::CropAlpha(art.Tex("LMsgBalloon", "BalloonBeak^s"));
+    const int bw = static_cast<int>(std::lround(reach));
+    if (half.Empty() || beak0.Empty() || W < 2 * bw + 40 || H < 40)
+        return {};
+    const Image cap = draw::Crop(half, 0, 0, half.w * 2 / 3, half.h);
+    Image out{W, H};
+    draw::Composite(out, draw::Pill(cap, W - bw, H), bw, 0);
+    const Image side = draw::FlipH(draw::Rotate90(beak0));
+    const int bh = static_cast<int>(std::lround(H * 0.36));
+    const Image beak = draw::Resize(side, bw + H / 8, bh);
+    draw::Composite(out, beak, 0, static_cast<int>(std::lround(tip_y)));
+    // WHY: the two textures are 128 and 85 px wide; drawn 2-3 times larger their soft rims blur, so the alpha edge is pulled back to about 2 px
+    for (int y = 0; y < out.h; ++y)
+        for (int x = 0; x < out.w; ++x) {
+            uint8_t* q = out.At(x, y);
+            q[3] = static_cast<uint8_t>(std::clamp((q[3] - 128) * 4 + 128, 0, 255));
+        }
+    return out;
+}
+
 // WHY: LLoadTips P_TextBase is the game's loading-tip balloon in four 128 x 54 quarters (tail in LB), widened by its inner column
 Image TipsShape(Art& art, double w, double h) {
     const int W = static_cast<int>(std::lround(w)), H = static_cast<int>(std::lround(h));
@@ -786,6 +811,21 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             draw::Paste(o, out, 0, 0);
             out = std::move(o);
         }
+        return true;
+    }
+    if (g == "balloon") {
+        const double w = key.Num("w", 900), h = key.Num("h", 260), ty = key.Num("ty", 80), bw = key.Num("bw", 40);
+        Image body = ui::Surface(w, h, key.Col("c", C("fffbe8")), [&](double cw, double ch, double in) {
+            return ui::BalloonShape(art, cw, ch, ty - in, bw - in);
+        });
+        if (body.Empty())
+            return false;
+        out = Image{body.w, body.h + 8};
+        if (key.Int("th", 0) != 2) {
+            const theme::Scope raw{0};
+            draw::Composite(out, draw::MaskTint(ui::BalloonShape(art, w, h, ty, bw), ui::CardShadowInk()), 0, 5);
+        }
+        draw::Composite(out, body, 0, 0);
         return true;
     }
     if (g == "tips") {

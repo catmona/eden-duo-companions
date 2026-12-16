@@ -105,6 +105,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         o.I("pg2.subx", pw);
         o.T("pg2.sub", sub);
     };
+    int kpw = 0;
     const auto look = [&](const std::string& pic, const std::string& kicon, const std::string& kind,
                           const std::string& name) {
         o.T("pg2.pic", pic);
@@ -112,6 +113,10 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         o.I("pg2.kx", kicon.empty() ? 0 : 44);
         o.T("pg2.kind", kind);
         o.T("pg2.name", name);
+        // WHY: the hotel balloon's fact plate fits what it holds (24 px each side)
+        kpw = kind.empty() ? 0 : (kicon.empty() ? 0 : 44) + DrawnW(widths, kind, 26) + 48;
+        o.T("pg2.kp", kind.empty() ? std::string{} : ui + "card?w=" + std::to_string(kpw) + "&h=46&r=23&c=f3e7c4&flat=1");
+        o.I("pg2.ktx", kicon.empty() ? 0 : 44);
     };
     const auto band = [&](int type, const std::string& bicon, const std::string& txt) {
         static const char* const cols[] = {"", "f6efd8", "dcebd2", "fbe3d2"};
@@ -127,6 +132,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         std::string l, i, v;
     };
     const auto facts = [&](std::vector<Fact> fs) {
+        int row2 = 0;
         for (size_t k = 0; k < 3; ++k) {
             const std::string p = "pg2.f" + std::to_string(k) + ".";
             const Fact f = k < fs.size() ? fs[k] : Fact{};
@@ -135,6 +141,18 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             o.T(p + "v", f.v.empty() ? std::string{"-"} : f.v);
             o.I(p + "vx", f.i.empty() ? 0 : 44);
             o.I(p + "on", f.l.empty() ? 0 : 1);
+            // WHY: in the hotel balloon the first fact (the price) is the brown tag after the fact plate, the others are plates
+            // of icon and one line ("Earned by 1 design") in a row under it; each fits what it holds, 24 px each side, 16 apart
+            const std::string v = f.v.empty() ? std::string{"-"} : f.v, line = k == 0 ? v : f.l + " " + v;
+            const int iw = f.i.empty() ? 0 : 42, pw = f.l.empty() ? 0 : iw + DrawnW(widths, line, 26) + 48;
+            o.T(p + "s", f.l.empty() ? std::string{} : line);
+            o.I(p + "sx", iw);
+            o.T(p + "p", f.l.empty() ? std::string{}
+                                     : ui + "card?w=" + std::to_string(pw) + "&h=46&r=23&c=" + (k == 0 ? "7a5634" : "f3e7c4") +
+                                           "&flat=1");
+            o.I(p + "x", k == 0 ? (kpw > 0 ? kpw + 16 : 0) : k == 2 ? row2 : 0);
+            if (k == 1)
+                row2 = pw > 0 ? pw + 16 : 0;
         }
     };
     const auto section = [&](char X, int rows, const std::string& t, const std::string& note) {
