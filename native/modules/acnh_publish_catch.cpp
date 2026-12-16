@@ -20,6 +20,7 @@
 #endif
 
 namespace acnh {
+constexpr int kMomentsVersion = 1;
 
 using namespace pub;
 
@@ -120,7 +121,7 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
     const auto put = [&](const std::string& n, int v) { o_catch.I(n, on && v ? 1 : 0); };
     if (!on) {
         for (const char* n : {"catch.kind", "catch.lead", "catch.name", "catch.pic", "catch.nook", "catch.p2",
-                              "catch.p2.lab", "catch.months", "catch.where", "catch.band.in.txt"})
+                              "catch.p2.lab", "catch.months", "catch.where", "catch.band.in.txt", "catch.band.on.txt"})
             o_catch.T(n, "");
         for (const char* n : {"catch.band.on", "catch.band.in", "catch.p2.on", "catch.tick.on", "catch.tick.x"})
             o_catch.I(n, 0);
@@ -155,7 +156,18 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
                        std::find(s.donated.begin(), s.donated.end(), c.item) != s.donated.end();
     put("catch.band.on", !given);
     put("catch.band.in", given);
-    o_catch.T("catch.band.in.txt", de ? "Schon im Museum" : "Already in the museum");
+    {
+        int got = 0;
+        for (const auto& cc : cat->Critters(k))
+            got += std::find(s.donated.begin(), s.donated.end(), cc.item) != s.donated.end() ? 1 : 0;
+        const std::string of = std::to_string(got) + (de ? " von " : " of ") + std::to_string(cat->Critters(k).size());
+        const char* kind = k == 0 ? (de ? " Insekten" : " insects") : k == 1 ? (de ? " Fischen" : " fish") : (de ? " Meerestieren" : " sea creatures");
+        const bool counts = kMomentsVersion == 2 && s.donated_ok;
+        o_catch.T("catch.band.in.txt", counts ? (de ? "Im Museum: " : "In the museum: ") + of + kind
+                                              : de ? "Schon im Museum" : "Already in the museum");
+        o_catch.T("catch.band.on.txt", counts ? (de ? "Neu f\xC3\xBC" "rs Museum: " : "New for the museum: ") + of + kind
+                                              : de ? "Neu f\xC3\xBC" "rs Museum" : "New for the museum");
+    }
     {
         std::string w = info.place[de ? 1 : 0];
         const uint32_t hrs = s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 ? CritterHours(*cat, k, c.item, s.mo, s.hemi) : 0;

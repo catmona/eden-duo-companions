@@ -74,6 +74,7 @@ int MomentOfTalk(const std::string& who) {
     return 0;
 }
 
+constexpr int kMomentsVersion = 1;
 const char* const kTitles[] = {"", "Storage", "Cooking", "Customize", "", "Airport", "Resident Services",
                                "K.K. Slider", "Visitor"};
 
@@ -219,6 +220,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         }
     };
     bool p2_on = false;
+    bool p1_on = false;
     bool band_gap = false;
     int list_n = 0;
     const auto pill = [&](const char* n, const std::string& t, const std::string& note) {
@@ -228,7 +230,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         o.T(p + "t", t);
         o.T(p + "n", note);
         if (p == "m2.p1")
-            o.I(p + "on", t.empty() ? 0 : 1);
+            o.I(p + "on", t.empty() ? 0 : 1), p1_on = !t.empty();
         else
             p2_on = !t.empty();
     };
@@ -410,28 +412,166 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         break;
     }
     case 2: {
-        title(kTitles[2], "At your kitchen");
         static const uint32_t kCooking = Crc32("Cooking");
-        static const uint32_t kFruit = Crc32("Fruit"); // WHY: ItemParam.ItemKind holds the CRC32 of the bare kind name
+        // WHY: the dish picked in the game's cooking menu is not read, so the page shows only what is read: the cooking recipes you know and what you carry
         const auto& recipes = cat->Recipes();
-        uint16_t apple = 0;
-        const Catalog::Recipe* tart = nullptr;
-        for (const auto& r : recipes)
-            if (r.item == 13947) // WHY: FtrTartApple (ItemParam 13947)
-                tart = &r;
-        if (tart)
-            for (const auto& [m, n] : tart->materials)
-                if (const auto* ci = cat->FindItem(m); ci && ci->kind == kFruit)
-                    apple = m;
-        const int apples = apple ? in_pockets(apple) : 0;
+        const auto knows = [&](const Catalog::Recipe& r) {
+            return r.uid < 2048 && (s.recipe_collect[r.uid >> 3] >> (r.uid & 7)) & 1;
+        };
         const auto can = [&](const Catalog::Recipe& r) {
             int c = 1 << 20;
             for (const auto& [m, n] : r.materials)
                 c = std::min(c, n > 0 ? in_pockets(m) / n : c);
             return c == (1 << 20) ? 0 : c;
         };
-        if (!tart || !apple) {
-            look("", "", "", "", "");
+        const auto missing = [&](const Catalog::Recipe& r) {
+            std::vector<std::string> miss;
+            for (const auto& [m, n] : r.materials)
+                if (in_pockets(m) < n)
+                    miss.push_back(lower(name_of(m)));
+            return miss;
+        };
+        std::vector<const Catalog::Recipe*> mine;
+        for (const auto& r : recipes)
+            if (r.data_type == kCooking && knows(r))
+                mine.push_back(&r);
+        std::stable_sort(mine.begin(), mine.end(), [&](const auto* a, const auto* b) {
+            const int ca = can(*a), cb = can(*b);
+            if ((ca > 0) != (cb > 0))
+                return ca > 0;
+            return ca > 0 ? ca > cb : missing(*a).size() < missing(*b).size();
+        });
+        int ready = 0;
+        for (const auto* r : mine)
+            ready += can(*r) > 0 ? 1 : 0;
+        title(kTitles[2], mine.empty()            ? std::string{"No recipes learned yet"}
+                          : ready == 0            ? std::string{"None to cook right now"}
+                                                  : Plural(ready, "dish to cook now", "dishes to cook now"));
+        if (mine.empty()) {
+            uint16_t most = 0;
+            int most_n = 0;
+            for (const auto& r : recipes)
+                if (r.data_type == kCooking)
+                    for (const auto& [m, n] : r.materials)
+                        if (const auto* ci = cat->FindItem(m); ci && (ci->kind == Crc32("Fruit") || ci->kind == Crc32("Vegetable") ||
+                                                                      ci->kind == Crc32("CookingMaterial")))
+                            if (const int h = in_pockets(m); h > most_n)
+                                most = m, most_n = h;
+            look(most ? icon(most, 190) : "", "", "", most ? "In your pockets: " + Num(most_n) : "", most ? name_of(most) : "");
+            band(most ? 1 : 0, "", "You have not learned a recipe that cooks it");
+            facts({});
+            pill("p1", "", "");
+            tiles({});
+            list(3, {}, "");
+            pill("p2", "", "");
+            break;
+        }
+        const Catalog::Recipe& top = *mine.front();
+        const int n_top = can(top);
+        std::string mats;
+        for (const auto& [m, n] : top.materials)
+            mats += (mats.empty() ? "" : ", ") + Num(n) + " " + lower(name_of(m));
+        look(art(top.item, 190), "", "", n_top > 0 ? "Most you can cook now" : "Closest to cooking", name_of(top.item));
+        if (n_top > 0)
+            band(2, "", mats + (mats.size() < 34 ? ": enough for " : ", for ") + Num(n_top));
+        else {
+            const auto miss = missing(top);
+            std::string t;
+            for (size_t k = 0; k < miss.size(); ++k)
+                t += (k == 0 ? "" : k + 1 == miss.size() ? " and " : ", ") + miss[k];
+            band(1, "", "Still needs " + t);
+        }
+        const int64_t sell = sell_of(top.item);
+        facts({{"Nook's buys one", bell34, sell > 0 ? Num(sell) : ""}});
+        if (kMomentsVersion == 2) {
+            std::vector<std::pair<uint16_t, int>> pantry;
+            for (const auto* r : mine)
+                for (const auto& [m, n] : r->materials)
+                    if (const int h = in_pockets(m); h > 0 &&
+                        std::none_of(pantry.begin(), pantry.end(), [&](const auto& p) { return p.first == m; }))
+                        pantry.emplace_back(m, h);
+            std::stable_sort(pantry.begin(), pantry.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+            std::vector<Tile> ts;
+            for (size_t k = 0; k < pantry.size() && k < 3; ++k)
+                ts.push_back({name_of(pantry[k].first), icon(pantry[k].first, 44), Num(pantry[k].second), "in your pockets"});
+            pill("p1", ts.empty() ? "" : "What you carry", "");
+            tiles(ts);
+        } else {
+            pill("p1", "", "");
+            tiles({});
+        }
+        std::vector<Row> rs;
+        for (size_t k = 1; k < mine.size(); ++k) {
+            const auto& r = *mine[k];
+            const int c = can(r);
+            std::string needs;
+            if (c == 0) {
+                const auto miss = missing(r);
+                size_t j = 0;
+                for (; j < miss.size(); ++j) {
+                    const std::string t = needs + (needs.empty() ? "needs " : ", ") + miss[j];
+                    const size_t rest = miss.size() - j - 1;
+                    if (w26(t + (rest ? " +" + std::to_string(rest) : "")) > 250 && j > 0)
+                        break;
+                    needs = t;
+                }
+                if (j < miss.size())
+                    needs += " +" + std::to_string(miss.size() - j);
+                if (w26(needs) > 250)
+                    needs = miss.size() > 1 ? miss[0] + " +" + std::to_string(miss.size() - 1) : miss[0];
+            }
+            rs.push_back({art(r.item, 52), name_of(r.item), "", "", c > 0 ? "cook " + Num(c) : needs});
+        }
+        pill("p2", rs.empty() ? "" : "Your other recipes",
+             Num(static_cast<int64_t>(mine.size())) + " learned");
+        list(3, rs, "");
+        break;
+    }
+    case 3: {
+        const uint16_t kit = by_label("RemakeKit");
+        const int kits = kit ? in_pockets(kit) : 0;
+        // WHY: ItemRemake: RemakeKitNum kits a change; ReBodyPatternNum is the last index, so +1
+        const auto remake_of = [&](uint16_t id, int& cost, int& colours) {
+            cost = 0, colours = 0;
+            if (const Bcsv* rm = cat->Table("ItemRemake")) {
+                const uint32_t kId = Bcsv::Key("ItemUniqueID", "u16"), kKits = Bcsv::Key("RemakeKitNum", "u16"),
+                               kBody = Bcsv::Key("ReBodyPatternNum", "s8");
+                for (size_t r = 0; r < rm->Rows(); ++r)
+                    if (rm->U(r, kId) == id) {
+                        cost = static_cast<int>(rm->U(r, kKits));
+                        colours = rm->Has(kBody) ? rm->S(r, kBody) + 1 : 0;
+                        return;
+                    }
+            }
+        };
+        struct Can {
+            uint16_t id;
+            uint32_t free;
+            int cost, colours;
+        };
+        std::vector<Can> cans;
+        for (int i = 0; i < slots; ++i)
+            if (const live::Item& it = s.pockets[i]; !it.Empty() && it.id != kit)
+                if (const auto* ci = cat->FindItem(it.id); ci && ci->remake >= 0 &&
+                    std::none_of(cans.begin(), cans.end(), [&](const Can& c) { return c.id == it.id; })) {
+                    Can c{it.id, it.free, 0, 0};
+                    remake_of(it.id, c.cost, c.colours);
+                    cans.push_back(c);
+                }
+        // WHY: the item chosen at the workbench is the pockets cursor's item (cItemMenu); with no cursor on one, nothing is claimed
+        int at = -1;
+        if (s.bag_cursor >= 0 && s.bag_cursor < slots && !s.pockets[s.bag_cursor].Empty())
+            for (size_t k = 0; k < cans.size(); ++k)
+                if (cans[k].id == s.pockets[s.bag_cursor].id)
+                    at = static_cast<int>(k);
+        const bool on_cursor = at >= 0;
+        if (at < 0 && !cans.empty())
+            at = 0;
+        title(kTitles[3], cans.empty() ? std::string{"Nothing to customize"}
+                                       : Num(static_cast<int64_t>(cans.size())) + " can be customized");
+        const std::string kit_i = kit ? icon(kit, 40) : "";
+        if (at < 0) {
+            look(kit ? icon(kit, 190) : "", "", "", "In your pockets", kits > 0 ? Plural(kits, "kit", "kits") : std::string{"No kits"});
             band(0, "", "");
             facts({});
             pill("p1", "", "");
@@ -440,156 +580,41 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             pill("p2", "", "");
             break;
         }
-        int need = 1;
-        for (const auto& [m, n] : tart->materials)
-            if (m == apple)
-                need = std::max<int>(1, n);
-        const int n_tart = can(*tart);
-        look(art(tart->item, 190), "", "", "Dish \xC2\xB7 cooked at the kitchen", name_of(tart->item));
-        std::vector<std::string> lack;
-        for (const auto& [m, n] : tart->materials)
-            if (m != apple && in_pockets(m) < n)
-                lack.push_back(lower(name_of(m)));
-        std::string short_of;
-        for (size_t k = 0; k < lack.size(); ++k)
-            short_of += (k == 0 ? "" : k + 1 == lack.size() ? " and " : ", ") + lack[k];
-        const int others = static_cast<int>(tart->materials.size()) - 1;
-        band(1, icon(apple, 40),
-             Num(need) + " " + (need == 1 ? "apple" : "apples") +
-                 (others > 0 ? " and " + Plural(others, "more material", "more materials") : std::string{}) +
-                 ": you have " + Num(apples) + (apples == 1 ? " apple" : " apples") +
-                 (n_tart > 0 || lack.empty() ? ", enough for " + Num(n_tart) : ""));
-        const int64_t sell = sell_of(tart->item);
-        facts({{"Nook's buys one", bell34, sell > 0 ? Num(sell) : ""}});
-        pill("p1", n_tart > 0 ? "If you cook all " + Num(n_tart) : "To cook one", "");
-        int64_t mat_sell = 0;
-        bool mat_ok = true;
-        for (const auto& [m, n] : tart->materials) {
-            const int64_t v = sell_of(m);
-            mat_ok = mat_ok && v > 0;
-            mat_sell += v * n;
-        }
-        const int cooked = std::max(1, n_tart);
-        const int used = cooked * need;
-        const int64_t dish = sell * cooked, raw = mat_sell * cooked;
-        const Tile gain{dish >= raw ? "Cooking adds" : "Cooking loses", sell > 0 && mat_ok ? bell44 : "",
-                        sell > 0 && mat_ok ? Num(dish >= raw ? dish - raw : raw - dish) : "",
-                        sell > 0 && mat_ok ? (tart->materials.size() > 1 ? "over selling what it takes" : "over selling the apples") : ""};
-        if (n_tart > 0)
-            tiles({{"Apples used", icon(apple, 44), Num(used),
-                    apples >= used ? Num(apples - used) + " left over" : "of " + Num(apples) + " in your pockets"},
-                   gain});
-        else if (!lack.empty())
-            tiles({{lack.size() == 1 ? "Material to get" : "Materials to get", "", Num(static_cast<int64_t>(lack.size())),
-                    w26(short_of) <= 300 ? short_of : lack[0] + " and " + Num(static_cast<int64_t>(lack.size() - 1)) + " more"},
-                   gain});
-        else
-            tiles({{"Apples it takes", icon(apple, 44), Num(need), Num(need - apples) + " more than you have"}, gain});
+        const Can& c = cans[static_cast<size_t>(at)];
+        look(art(c.id, 190), "", "",
+             on_cursor ? std::string{"Under your pockets cursor"} : std::string{"In your pockets"},
+             name_of(c.id, c.free));
+        band(c.cost > 0 && kits >= c.cost ? 2 : 1, kit_i,
+             c.cost <= 0         ? std::string{"A change takes a kit"}
+             : kits >= c.cost    ? Plural(c.cost, "kit", "kits") + " a change: enough for " + Plural(kits / c.cost, "change", "changes")
+             : kits == 0         ? Plural(c.cost, "kit", "kits") + " a change: you have none"
+                                 : Plural(c.cost, "kit", "kits") + " a change: " + Num(c.cost - kits) + " more needed");
+        const int64_t sell = sell_of(c.id);
+        facts({{"Nook's buys", bell34, sell > 0 ? Num(sell) : ""}});
+        pill("p1", "", "");
+        tiles({});
         std::vector<Row> rs;
-        for (const auto& r : recipes) {
-            if (r.data_type != kCooking)
-                continue;
-            if (std::none_of(r.materials.begin(), r.materials.end(), [&](const auto& m) { return m.first == apple; }))
-                continue;
-            const int c = can(r);
-            std::string needs;
-            if (c == 0) {
-                std::vector<std::string> miss;
-                for (const auto& [m, n] : r.materials)
-                    if (in_pockets(m) < n)
-                        miss.push_back(lower(name_of(m)));
-                size_t k = 0;
-                for (; k < miss.size(); ++k) {
-                    const std::string t = needs + (needs.empty() ? "needs " : ", ") + miss[k];
-                    const size_t rest = miss.size() - k - 1;
-                    if (w26(t + (rest ? " and " + std::to_string(rest) + " more" : "")) > 280 && k > 0)
-                        break;
-                    needs = t;
-                }
-                if (k < miss.size())
-                    needs += " and " + std::to_string(miss.size() - k) + " more";
-            }
-            rs.push_back({art(r.item, 52), name_of(r.item), "", "", c > 0 ? "cook " + Num(c) : needs});
-            if (r.item == tart->item)
-                rs.back().b = "*";
+        std::string more;
+        if (kMomentsVersion == 2 && cans.size() > 1) {
+            for (size_t k = 0; k < cans.size(); ++k)
+                if (static_cast<int>(k) != at)
+                    rs.push_back({art(cans[k].id, 52), name_of(cans[k].id, cans[k].free), "", "",
+                                  cans[k].colours > 0 ? Plural(cans[k].colours, "colour", "colours") : ""});
+            pill("p2", "Also in your pockets", "");
+            list(3, rs, "");
+            break;
         }
-        std::stable_sort(rs.begin(), rs.end(),
-                         [](const Row& a, const Row& b) { return a.q.rfind("cook", 0) == 0 && b.q.rfind("cook", 0) != 0; });
-        int cur = -1;
-        for (size_t k = 0; k < rs.size(); ++k)
-            if (rs[k].b == "*") {
-                rs[k].b.clear();
-                if (k < 6)
-                    cur = static_cast<int>(k);
-            }
-        pill("p2", "Apple recipes",
-             rs.size() > 6 ? "6 of the game's " + Num(static_cast<int64_t>(rs.size())) : "every one the game has");
-        list(3, rs, "No apple recipes", cur);
-        break;
-    }
-    case 3: {
-        title(kTitles[3], "At your workbench");
-        const uint16_t kit = by_label("RemakeKit");
-        const int kits = kit ? in_pockets(kit) : 0;
-        uint16_t it_id = 0;
-        uint32_t it_free = 0;
-        for (int i = 0; i < slots && !it_id; ++i)
-            if (const live::Item& it = s.pockets[i]; !it.Empty() && it.id != kit)
-                if (const auto* ci = cat->FindItem(it.id); ci && ci->remake >= 0)
-                    it_id = it.id, it_free = it.free;
-        // WHY: ItemRemake: RemakeKitNum kits a change; ReBodyPatternNum is the last index, so +1
-        int cost = 0, colours = 0;
-        if (it_id)
-            if (const Bcsv* rm = cat->Table("ItemRemake")) {
-                const uint32_t kId = Bcsv::Key("ItemUniqueID", "u16"), kKits = Bcsv::Key("RemakeKitNum", "u16"),
-                               kBody = Bcsv::Key("ReBodyPatternNum", "s8");
-                for (size_t r = 0; r < rm->Rows(); ++r)
-                    if (rm->U(r, kId) == it_id) {
-                        cost = static_cast<int>(rm->U(r, kKits));
-                        colours = rm->Has(kBody) ? rm->S(r, kBody) + 1 : 0;
-                        break;
-                    }
-            }
-        const std::string kit_i = kit ? icon(kit, 40) : "";
-        if (it_id)
-            look(art(it_id, 190), "", "", "Can be customized  \xC2\xB7  you carry it", name_of(it_id, it_free));
-        else
-            look(kit ? icon(kit, 190) : "", "", "", "In your pockets",
-                 kit ? name_of(kit) : "Customization kits are not read");
-        band(kit ? 1 : 0, kit_i,
-             kits == 0     ? std::string{"You carry no kits"}
-             : cost > 0    ? "You have " + Plural(kits, "kit", "kits") + ", enough for " +
-                              Plural(kits / cost, "change", "changes")
-                           : "You carry " + Plural(kits, "kit", "kits"));
-        const int64_t sell = it_id ? sell_of(it_id) : kit ? sell_of(kit) : 0;
-        facts({{"Colours", "", colours > 0 ? Num(colours) : ""}, {"Nook's buys", bell34, sell > 0 ? Num(sell) : ""}});
-        pill("p1", it_id ? "What a change costs" : "", "");
-        // WHY: the colour made now and the colours made before are not read
-        const auto* kci = kit ? cat->FindItem(kit) : nullptr;
-        const int64_t kit_buy = kci && kci->price > 0 ? kci->price : 0;
-        if (it_id)
-            tiles({{"Each change takes", kit_i.empty() ? "" : icon(kit, 44), cost > 0 ? Num(cost) : "",
-                    cost <= 0          ? ""
-                    : kits >= cost     ? Plural(kits - cost, "kit", "kits") + " left after it"
-                    : kits == 0        ? std::string{"you have none yet"}
-                                       : "you need " + Num(cost - kits) + " more"},
-                   {"A kit costs", kit_buy > 0 ? bell44 : "", kit_buy > 0 ? Num(kit_buy) : "",
-                    kit_buy > 0 ? "Bells at Nook's Cranny" : ""}});
-        else
-            tiles({});
         // WHY: the game's colour names: String/Remake/STR_Remake_BodyColor, labels "<kind>_<id>_<index>"
         std::vector<std::pair<int, std::string>> names;
-        if (it_id)
-            if (const auto msg = cat->Message(l, "String/Remake/STR_Remake_BodyColor"))
-                for (const auto& [label, raw] : msg->All())
-                    if (const int n = RemakeColourIndex(label, it_id); n >= 0)
-                        names.emplace_back(n, Msbt::ToUtf8(raw));
+        if (const auto msg = cat->Message(l, "String/Remake/STR_Remake_BodyColor"))
+            for (const auto& [label, raw] : msg->All())
+                if (const int n = RemakeColourIndex(label, c.id); n >= 0)
+                    names.emplace_back(n, Msbt::ToUtf8(raw));
         std::sort(names.begin(), names.end());
         // WHY: the game's own coloured pictures: Layout_FtrIcon_<res>_Remake_<n>_0
-        const auto* ici = it_id ? cat->FindItem(it_id) : nullptr;
+        const auto* ici = cat->FindItem(c.id);
         const std::string res = ici ? ici->res_name : "";
         // WHY: the Thor's romfs has only colour 0 of the tools, so a missing picture becomes a disc in the named colour
-        std::vector<Row> rs;
         for (const auto& [n, name] : names) {
             const std::string pic = res.empty() ? "" : "Layout_FtrIcon_" + res + "_Remake_" + std::to_string(n) + "_0";
             const std::string rgb = !pic.empty() && cat->HasModel(pic) ? "" : SwatchRgb(name);
@@ -599,13 +624,12 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                                               : ui + "tex/LPocketBtn/Maru128_00^s?w=44&h=44&fill=fit&c=" + rgb + "ff",
                              .n = name});
         }
-        std::string more;
         for (size_t k = 6; k < rs.size(); ++k)
             more += (k == 6 ? "also " : k + 1 == rs.size() ? " and " : ", ") + rs[k].n;
         if (w26(more) > 420)
             more = "and " + Num(static_cast<int64_t>(rs.size() - 6)) + " more";
-        pill("p2", it_id ? "Colours" : "", more);
-        list(3, rs, "Its colours are not read yet");
+        pill("p2", rs.empty() ? "" : Plural(static_cast<int64_t>(rs.size()), "colour", "colours"), more);
+        list(3, rs, "");
         break;
     }
     case 5: {
@@ -825,6 +849,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     o.I("m2.fy", band_gap ? -94 : 0);
     const bool full2 = p2_on && (list_n > 0 || !slot_row.empty()) && wide.v.empty();
     o.I("m2.p2on", full2 ? 1 : 0);
+    o.I("m2.p2dy", (want == 2 || want == 3) && !p1_on ? -304 : 0);
     o.I("m2.p2w", p2_on && !wide.v.empty() ? 1 : 0);
     o.I("m2.p2l", p2_on && !full2 && wide.v.empty() ? 1 : 0);
     o.I("m2.w1", wide.v.empty() ? 0 : 1);
