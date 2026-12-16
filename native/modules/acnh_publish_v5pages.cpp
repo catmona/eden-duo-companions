@@ -426,14 +426,12 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         } else {
             tail = months(row.i);
         }
-        const std::string place = short_place(info), hrs = HoursText(row.hours, de), one = " · ";
+        const std::string place = short_place(info), hrs = HoursText(row.hours, de);
         const auto fits = [&](const std::string& t) { return tw(t, 4) * 106 / 100 <= 702; };
         std::string line = place + sep + hrs + sep + tail;
-        if (!fits(line))
-            line = place + one + hrs + one + tail;
         const size_t comma = place.find(',');
         if (!fits(line) && comma != std::string::npos)
-            line = place.substr(0, comma) + one + hrs + one + tail;
+            line = place.substr(0, comma) + sep + hrs + sep + tail;
         return line;
     };
     for (int r = 0; r < HereRows; ++r) {
