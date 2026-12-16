@@ -74,7 +74,7 @@ int MomentOfTalk(const std::string& who) {
     return 0;
 }
 
-constexpr int kMomentsVersion = 1;
+constexpr int kMomentsVersion = 2;
 const char* const kTitles[] = {"", "Storage", "Cooking", "Customize", "", "Airport", "Resident Services",
                                "K.K. Slider", "Visitor"};
 
@@ -493,7 +493,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             std::stable_sort(pantry.begin(), pantry.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
             std::vector<Tile> ts;
             for (size_t k = 0; k < pantry.size() && k < 3; ++k)
-                ts.push_back({name_of(pantry[k].first), icon(pantry[k].first, 44), Num(pantry[k].second), "in your pockets"});
+                ts.push_back({name_of(pantry[k].first), icon(pantry[k].first, 44), Num(pantry[k].second), ""});
             pill("p1", ts.empty() ? "" : "What you carry", "");
             tiles(ts);
         } else {
@@ -597,10 +597,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         std::string more;
         if (kMomentsVersion == 2 && cans.size() > 1) {
             for (size_t k = 0; k < cans.size(); ++k)
-                if (static_cast<int>(k) != at)
-                    rs.push_back({art(cans[k].id, 52), name_of(cans[k].id, cans[k].free), "", "",
+                if (const std::string nm = name_of(cans[k].id, cans[k].free); static_cast<int>(k) != at && w26(nm) <= 220)
+                    rs.push_back({art(cans[k].id, 52), nm, "", "",
                                   cans[k].colours > 0 ? Plural(cans[k].colours, "colour", "colours") : ""});
-            pill("p2", "Also in your pockets", "");
+            pill("p2", "Also in your pockets", Num(static_cast<int64_t>(cans.size() - 1)) + " in all");
             list(3, rs, "");
             break;
         }

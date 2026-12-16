@@ -20,7 +20,7 @@
 #endif
 
 namespace acnh {
-constexpr int kMomentsVersion = 1;
+constexpr int kMomentsVersion = 2;
 
 using namespace pub;
 
@@ -157,12 +157,17 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
     put("catch.band.on", !given);
     put("catch.band.in", given);
     {
+        LoadBook();
+        std::vector<uint16_t> in_book(book_items[k].begin(), book_items[k].end());
+        if (in_book.empty())
+            for (const int i : book_art[k])
+                in_book.push_back(cat->Critters(k)[static_cast<size_t>(i)].item);
         int got = 0;
-        for (const auto& cc : cat->Critters(k))
-            got += std::find(s.donated.begin(), s.donated.end(), cc.item) != s.donated.end() ? 1 : 0;
-        const std::string of = std::to_string(got) + (de ? " von " : " of ") + std::to_string(cat->Critters(k).size());
+        for (const uint16_t it : in_book)
+            got += std::find(s.donated.begin(), s.donated.end(), it) != s.donated.end() ? 1 : 0;
+        const std::string of = std::to_string(got) + (de ? " von " : " of ") + std::to_string(in_book.size());
         const char* kind = k == 0 ? (de ? " Insekten" : " insects") : k == 1 ? (de ? " Fischen" : " fish") : (de ? " Meerestieren" : " sea creatures");
-        const bool counts = kMomentsVersion == 2 && s.donated_ok;
+        const bool counts = kMomentsVersion == 2 && s.donated_ok && !in_book.empty();
         o_catch.T("catch.band.in.txt", counts ? (de ? "Im Museum: " : "In the museum: ") + of + kind
                                               : de ? "Schon im Museum" : "Already in the museum");
         o_catch.T("catch.band.on.txt", counts ? (de ? "Neu f\xC3\xBC" "rs Museum: " : "New for the museum: ") + of + kind
