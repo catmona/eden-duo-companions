@@ -949,7 +949,7 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     o.I("fw.force", force ? 1 : 0);
     o.I("fw.ok", ok ? 1 : 0);
     const bool de = lang == static_cast<int>(Lang::EUde);
-    const int rows_max = 6;
+    const int rows_max = 4;
     struct Row {
         int k;
         uint16_t uid, item;
@@ -989,6 +989,7 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
         if (static_cast<size_t>(i) >= shown) {
             for (const char* f : {"icon", "name", "sub", "price", "size"})
                 o.T(p + f, "");
+            o.I(p + "bx", 0);
             continue;
         }
         const Row& r = rows[i];
