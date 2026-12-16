@@ -270,20 +270,22 @@ struct NoteRule {
 
 Image NotePage(Art& art, const NoteRule& k = {}) {
     const bool night = theme::Mode() != 0;
-    Image out = Card(art, k.w, k.h, C("d9c99a"), 26);
-    draw::Paste(out, Card(art, k.w, k.h - 4, C("d9c99a"), 26), 0, 0);
-    draw::Paste(out, Card(art, k.w, k.h - 4, C("e2d3a6"), 26), 0, 0);
-    draw::Paste(out, Card(art, k.w - 4, k.h - 8, C("fefbea"), 24), 2, 2);
-    const Image line = Pencil(art, k.w - 6, night ? theme::Draw(C("c9d9e2")) : C("bacdd8"));
+    const Rgba ground = night ? theme::Page(theme::Look(), 0, 0) : C("e8dbae"),
+               rim = night ? theme::Fill(C("e2d3a6")) : Rgba{0, 0, 0, 0};
+    const theme::Scope raw{0};
+    Image out = Card(art, k.w, k.h, night ? C("2e3154") : C("d9c99a"), 26);
+    draw::Paste(out, Card(art, k.w, k.h - 4, night ? C("2e3154") : C("d9c99a"), 26), 0, 0);
+    draw::Paste(out, Card(art, k.w, k.h - 4, night ? C("4a4e7c") : C("e2d3a6"), 26), 0, 0);
+    draw::Paste(out, Card(art, k.w - 4, k.h - 8, night ? C("383c64") : C("fefbea"), 24), 2, 2);
+    const Image line = Pencil(art, k.w - 6, night ? C("7d93b6") : C("bacdd8"));
     for (int y = k.top; k.row > 0 && y + 32 <= k.h; y += k.row)
         draw::Paste(out, line, 3, y);
     if (k.margin >= 0)
-        draw::Paste(out, draw::Rotate90(Pencil(art, k.h - 9 - k.from, night ? theme::Draw(C("e9a39a")) : C("e28c82"))), k.margin, k.from);
+        draw::Paste(out, draw::Rotate90(Pencil(art, k.h - 9 - k.from, night ? C("b9737a") : C("e28c82"))), k.margin, k.from);
     PaperGrain(art, out);
     if (k.hole < 0)
         return out;
-    const Image hole = Hole(art, 36, night ? theme::Page(theme::Look(), 0, 0) : C("e8dbae"),
-                            night ? theme::Fill(C("e2d3a6")) : Rgba{0, 0, 0, 0});
+    const Image hole = Hole(art, 36, ground, rim);
     for (int y = k.top; k.row > 0 && y + 32 <= k.h; y += k.row)
         draw::Paste(out, hole, k.hole, y - 51);
     return out;
