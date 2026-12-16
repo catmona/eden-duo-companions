@@ -1113,6 +1113,8 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     // it up (critic 12-16 round 3: the card sized to what it holds, the page ends early)
     o_bag.I("pk.g.dy", -grow);
     o_bag.I("pk.v.up", -grow);
+    // WHY: critic round 4: with nothing in the pockets the item card under the grid leaves and the bottom row comes up
+    o_bag.I("pk.b.dy", -grow - (on ? 0 : 318));
     const bool chest = !s.chest.empty();
     if (on) {
         const live::Item& it = s.pockets[bag_sel];
@@ -1237,7 +1239,7 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     o_bag.I("pk.b.sx", low > 0 ? 0 : -390);
     o_bag.I("pk.b.drop.on", low > 0 ? 1 : 0);
     o_bag.I("pk.b.drop.dx", low > 0 ? 0 : -82);
-    o_bag.I("pk.b.drop.dy", (low > 0 ? 0 : 17) - grow);
+    o_bag.I("pk.b.drop.dy", (low > 0 ? 0 : 17) - grow - (on ? 0 : 318));
     o_bag.T("pk.v.tap", used > 0 ? (de ? "Tippe etwas in deinen Taschen an" : "Tap something in your pockets to look at it")
                                  : (de ? "Deine Taschen sind leer" : "Your pockets are empty"));
     o_bag.T("pk.v.tap2", "");  // WHY: critic 12-16: the hint repeated what the page shows
