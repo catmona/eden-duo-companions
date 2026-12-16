@@ -219,6 +219,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         }
     };
     bool p2_on = false;
+    int hty = 0;
     int p2y = 0;
     bool band_gap = false;
     int list_n = 0;
@@ -614,12 +615,15 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const uint16_t tk = by_label("MilePlaneTicket");
         const int t = tk ? in_pockets(tk) : 0;
         look(tk ? icon(tk, 190) : "", "", "", "", tk ? name_of(tk) : "Nook Miles Tickets are not read");
-        band(tk ? (t > 0 ? 2 : 1) : 0, "", t > 0 ? Num(t) + " in your pockets" : "None in your pockets");
+        band(0, "", "");
+        band_gap = true;
+        hty = 30;
+        title(kTitles[5], !tk ? "" : t > 0 ? Num(t) + (t == 1 ? " ticket" : " tickets") + " with you" : "No tickets with you");
         // WHY: the Nook Stop ticket price (miles) is not in a game table (ItemParam has Price only)
         int free = 0;
         for (int i = 0; i < slots; ++i)
             free += s.pockets[i].Empty() ? 1 : 0;
-        facts({{"Free spaces", ui + "icon/pocket?s=34", s.pockets_ok ? Num(free) : ""}, {"Your Nook Miles", mile34, miles}});
+        facts({{"Free spaces", ui + "icon/pocket?s=34", s.pockets_ok ? Num(free) : ""}, {"Nook Miles", mile34, miles}});
         pill("p1", "", "");
         tiles({});
         p2y = -304;
@@ -635,10 +639,6 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             with += got ? 1 : 0;
             if (got || any)
                 rs.push_back(got ? Row{icon(got, 52), "", "", "", "", word} : Row{icon(any, 52), word, "", "", "left at home"});
-        }
-        if (s.pockets_ok && !rs.empty() && with == static_cast<int>(rs.size())) {
-            title(kTitles[5], "All " + Num(with) + " tools with you");
-            rs.clear();
         }
         pill("p2", s.pockets_ok && !rs.empty() ? "Take on the trip" : "",
              !s.pockets_ok || rs.empty()                     ? std::string{}
@@ -720,10 +720,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const Catalog::Item* rec = ask.empty() ? nullptr : ask[0];
         look(rec ? art(rec->id, 190) : "", "", "", "",
              rec ? name_of(rec->id) : own_ok && songs > 0 ? "You have every K.K. song" : "K.K.'s songs are not read");
-        if (rec && own_ok)
-            band(3, "", "Not in your music yet");
-        else
-            band(0, "", "");
+        band(0, "", "");
+        hty = 50;
         pill("p1", "", "");
         const int days = s.clock_ok ? (6 - s.wday + 7) % 7 : -1;
         std::string when;
@@ -747,10 +745,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const std::string note = rec && !rec->menu_icon.empty() && rec->menu_icon.rfind("Layout_MenuIcon_", 0) == 0
                                      ? std::string{Key} + "icon/menu/" + rec->menu_icon.substr(16) + "?s=34&trim=1"
                                      : std::string{};
-        if (own_ok && songs > 0)
-            facts({{"Songs you have", note, Num(have) + " of " + Num(songs)}});
-        else
-            facts({});
+        facts({});
+        if (rec && own_ok)
+            look(art(rec->id, 190), "", note, "Not in your music yet: you have " + Num(have) + " of " + Num(songs),
+                 name_of(rec->id));
         if (days == 0)
             title(kTitles[7], "Playing tonight from 6 PM");
         else if (!when.empty())
@@ -806,7 +804,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         break;
     }
     o.T("m2.kicon40", kicon40);
-    o.I("m2.fy", band_gap ? -94 : 0);
+    o.I("m2.fy", band_gap ? (hty ? -60 : -94) : 0);
+    o.I("m2.hty", hty);
     o.I("m2.p2y", p2y);
     const bool full2 = p2_on && (list_n > 0 || !slot_row.empty()) && wide.v.empty();
     o.I("m2.p2on", full2 ? 1 : 0);
