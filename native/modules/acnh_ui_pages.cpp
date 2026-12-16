@@ -758,14 +758,14 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         if (t.Empty() || t.w <= 0 || t.h <= 0)
             return false;
         const bool day = theme::Mode() == 0;
-        const Rgba ink = theme::Fill(key.Col("c", C("c4ac78")));
+        const Rgba ink = day ? key.Col("c", C("accab2")) : key.Col("cn", C("c8d6be"));
         const bool ft = key.Flag("ft"), fb = key.Flag("fb");
         out = Image(w, h);
         for (int y = 0; y < h; ++y)
             for (int x = 0; x < w; ++x) {
                 const double side = std::min({1.0, (x + 1) / 120.0, (w - x) / 120.0});
                 const double top = ft ? std::min(1.0, (y + 1) / 48.0) : 1.0, bot = fb ? std::min(1.0, (h - y) / 48.0) : 1.0;
-                const double a = t.At(x % t.w, y % t.h)[3] / 255.0 * side * side * top * bot * (day ? 0.22 : 0.34);
+                const double a = t.At(x % t.w, y % t.h)[3] / 255.0 * side * side * top * bot * (day ? 0.35 : 0.16);
                 if (a <= 0)
                     continue;
                 uint8_t* q = out.At(x, y);
