@@ -9,6 +9,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <map>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -72,6 +73,25 @@ std::string ProgramWord(const std::string& model) {
     return n;
 }
 
+/// a game menu picture for a kind of show (my pairing: the shows themselves are 3D models with no
+/// 2D picture); the weather report gets the game's weather mark
+std::string ShowPic(const std::string& w) {
+    static const std::pair<const char*, const char*> Pic[] = {
+        {"News", "icon/menu/Magazine"},      {"Exercise", "icon/menu/Dumbbell"},
+        {"Cooking", "icon/menu/Dishes"},     {"Talk show", "icon/menu/Megaphone"},
+        {"Variety", "icon/menu/Tambourine"}, {"Quiz", "icon/menu/Book"},
+        {"Kids' show", "icon/menu/Candy"},   {"Cartoons", "icon/menu/Lollipop"},
+        {"Movie", "icon/menu/Hanabi"},       {"Drama", "icon/menu/Rose1"},
+        {"Documentary", "icon/menu/Fossil"}, {"Sports", "icon/menu/Tire"},
+        {"Music", "icon/menu/Ocarina"},      {"Secret show", "icon/menu/LostQuestMemo"}};
+    if (w == "Weather report")
+        return std::string{Key} + "ui/today/wx/2?s=56&sky=1";
+    for (const auto& [n, k] : Pic)
+        if (w == n)
+            return std::string{Key} + k + "?s=56&trim=1";
+    return {};
+}
+
 const char* const WeekTables[] = {"TVProgramSunday",    "TVProgramMonday",   "TVProgramTuesday",
                                   "TVProgramWednesday", "TVProgramThursday", "TVProgramFriday",
                                   "TVProgramSaturday"};
@@ -105,6 +125,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     const int scr = cat && lang >= 0 ? nx_scr : 0;
     o.I("nx.on", scr);
+    o.I("nx.page", scr >= 1 && (scr <= 3 || nx_v2) ? 1 : 0);
     for (int k = 1; k <= 4; ++k)
         o.I("nx.s" + std::to_string(k), scr == k ? 1 : 0);
     const std::string ui = std::string{Key} + "ui/";
@@ -158,17 +179,18 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
                   [](const auto& a, const auto& b) { return a.first < b.first; });
         const bool own_ok = xs.collect_ok;
         int have = 0;
-        std::vector<std::pair<std::string, bool>> rows, missing;
+        std::vector<std::tuple<std::string, bool, uint16_t>> rows, missing;
         for (const auto& [nm, it] : named) {
             const bool got = own_ok && xs.Collected(it->id);
             have += got;
-            rows.emplace_back(nm, got);
+            rows.emplace_back(nm, got, it->id);
             if (!got)
-                missing.emplace_back(nm, false);
+                missing.emplace_back(nm, false, it->id);
         }
         const int all = static_cast<int>(rows.size());
-        title("K.K. songs",
-              own_ok ? Num(have) + " of " + Num(all) + " in your music" : Num(all) + " songs");
+        title("K.K. songs", "");
+        o.T("nx.count",
+            own_ok ? Num(have) + " of " + Num(all) + " in your music" : Num(all) + " songs");
         o.I("nx.kk.bar", all ? have * 1000 / all : 0);
         o.T("nx.kk.line", own_ok ? Num(have) + " of " + Num(all) : "");
         o.T("nx.kk.left", own_ok ? Num(all - have) + " still to ask for" : "");
@@ -179,7 +201,10 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
         nx_page = std::min(nx_page, pages - 1);
         for (int j = 0; j < per && nx_page * per + j < static_cast<int>(show.size()); ++j) {
             const auto& r = show[static_cast<size_t>(nx_page * per + j)];
-            slot(j, r.first, r.second ? 1 : 0);
+            // WHY: a song's picture is its album cover (Layout_Audio_mjk_<Name>, the item icon
+            // chain), else the music mark
+            slot(j, std::get<0>(r), std::get<1>(r) ? 1 : 0, {},
+                 std::string{Key} + "icon/item/" + std::to_string(std::get<2>(r)) + "?s=56&trim=1");
             used = j + 1;
         }
         o.I("nx.pg.on", pages > 1 ? 1 : 0);
@@ -233,8 +258,9 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
         for (const auto& [nm, got, id] : flat)
             if (used < ListSlots)
                 slot(used++, nm, got ? 1 : 0, {}, icon(id));
-        title("Gyroids",
-              own_ok ? Num(have) + " of " + Num(total) + " found" : Num(total) + " gyroids");
+        title("Gyroids", "");
+        o.T("nx.count",
+            own_ok ? Num(have) + " of " + Num(total) + " found" : Num(total) + " gyroids");
         o.I("nx.gy.bar", total ? have * 1000 / total : 0);
     } else if (scr == 3) {
         const int wd = s.clock_ok ? std::clamp(s.wday, 0, 6) : 1;
@@ -297,7 +323,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
                 ++from;
         for (int k = from; k < static_cast<int>(shows.size()) && used < 9; ++k) {
             const auto& sh = shows[static_cast<size_t>(k)];
-            slot(used++, Clock(sh.h, sh.mi), 1, sh.w);
+            slot(used++, Clock(sh.h, sh.mi), 1, sh.w, ShowPic(sh.w));
         }
         o.I("nx.tv.rows", (used + 2) / 3);
         const auto short_clock = [](int h, int mi) {
@@ -307,6 +333,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
             return std::string{b};
         };
         std::vector<std::pair<std::string, std::string>> kinds;
+        std::map<std::string, int> counts;
         for (int k = from; k < static_cast<int>(shows.size()); ++k) {
             const auto& sh = shows[static_cast<size_t>(k)];
             if (sh.w == "Color bars" || sh.w == "Static")
@@ -317,8 +344,12 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
                 kinds.emplace_back(sh.w, std::string{});
                 it = kinds.end() - 1;
             }
-            it->second += (it->second.empty() ? "" : ", ") + short_clock(sh.h, sh.mi);
+            if (++counts[sh.w] <= 3)
+                it->second += (it->second.empty() ? "" : ", ") + Clock(sh.h, sh.mi);
         }
+        for (auto& [w, times] : kinds)
+            if (counts[w] > 3)
+                times += " and " + std::to_string(counts[w] - 3) + " more";
         for (int k = 0; k < 12; ++k) {
             const std::string q = "nx.tv.k." + std::to_string(k) + ".";
             const bool on = k < static_cast<int>(kinds.size());
@@ -327,6 +358,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
             o.T(q + "n", on ? kinds[static_cast<size_t>(k)].second : "");
         }
         o.I("nx.tv.krows", (std::min<int>(static_cast<int>(kinds.size()), 12) + 2) / 3);
+        o.I("nx.tv.krows4", (std::min<int>(static_cast<int>(kinds.size()), 12) + 3) / 4);
         static const char* const Parts[] = {"Morning", "Daytime", "Evening", "Night"};
         static const int Edge[] = {5, 11, 17, 22, 29};
         for (int p = 0; p < 4; ++p) {
@@ -379,8 +411,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
             bless += helps;
             known = known || rr.f >= 0;
         }
-        if (!nx_v2)
-            std::erase_if(res, [](const Res& r) { return r.f < 0 || r.f >= 150; });
+        std::erase_if(res, [](const Res& r) { return r.f < 0 || r.f >= 150; });
         for (const auto& rr : res) {
             const std::string& label = rr.label;
             const int f = rr.f;
@@ -417,11 +448,11 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
         o.I("nx.r.one", n > 0 && n <= 5 ? 1 : 0);
         o.I("nx.r.two", n > 5 ? 1 : 0);
         o.I("nx.f.dy", n <= 5 ? 0 : 122);
-        title(Msg("String/Npc/STR_SNpcName", NpcLabel("Katrina"), "Katrina"),
-              bless ? std::string{"A blessing still helps "} + Num(bless) +
-                          (bless == 1 ? " resident" : " residents")
-              : known ? std::string{"Every resident is a best friend"}
-                      : std::string{});
+        title(Msg("String/Npc/STR_SNpcName", NpcLabel("Katrina"), "Katrina"), "");
+        o.T("nx.count", bless ? std::string{"A blessing still helps "} + Num(bless) +
+                                    (bless == 1 ? " resident" : " residents")
+                        : known ? std::string{"Every resident is a best friend"}
+                                : std::string{});
         // WHY: her four readings and the prices, as her own lines say them (TalkSNpc
         // SP_bpt_02_Commune: "your luck with money / friendship / belongings / health will improve
         // / diminish", 1,000 Bells, 10,000 Bells)
