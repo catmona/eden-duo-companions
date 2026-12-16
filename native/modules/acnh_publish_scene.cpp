@@ -861,14 +861,17 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
         if (on[k])
             top += SecH[k], ++ntop;
     const int KeepTop = Foot - (on[3] ? TalkKeepH[tk_keep_sz] + LabelH : 0);
-    const int gap = std::max(Gap, (KeepTop - col - top) / (ntop + 1));
-    int y = col + gap;
+    // WHY: the kicker's rule is the first section's rule above, so the first section starts half a gap under it as
+    // every later section does under its own rule
+    const int gap = std::max(Gap, 2 * (KeepTop - col - top) / (2 * ntop + 1));
+    int y = col + gap / 2;
     bool first = true;
     for (const int k : {0, 4, 1, 2, 3}) {
         const int at = k == 3 ? KeepTop : y;
         tk_sec_piece[k] = on[k] ? (k == 4 ? 1 : k) : -1;
+        // WHY: the friendship row's drawn parts (h/patch_v5talkr2.py) sit 3 px above the middle of its SecH
         if (on[k])
-            tk_sec_y[k] = at - ColTop;
+            tk_sec_y[k] = at - ColTop + (k == 1 ? 3 : 0);
         const int half = gap / 2;
         tk_sec_rule[k] = on[k] && !first ? at - half - 2 - ColTop : -1;
         const std::string p = "tk.s" + std::to_string(k);

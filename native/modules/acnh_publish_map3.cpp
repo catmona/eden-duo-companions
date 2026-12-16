@@ -23,7 +23,7 @@ namespace acnh {
 using namespace pub;
 
 namespace {
-constexpr int MusTextW = 198, MzNameW = 118;
+constexpr int MusTextW = 198, MzNameW = 128;
 // WHY: the runtime wraps a name past NameFits on its own and the lab does not, so the break is made here and both
 // draw the same lines; the pipeline grows a two-line name upward by the line pitch this returns 1 for
 std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* two) {
@@ -545,8 +545,10 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             int two = 0;
             const std::string nm = i < pn ? BreakName(widths, ItemTitle(s, rows[i].item), 20, MzNameW, &two) : std::string{};
             o.T(q + "name", nm);
-            // WHY: a two-line name grows upward so the price rows stay level across the row (pipeline MZ_NAME_W)
+            // WHY: a two-line name grows upward so the price rows stay level across the row, and its disc rises by half a
+            // line so the block stays centred on it (pipeline MZ_NAME_W)
             o.I(q + "ny", top_y - (two ? 22 : 0));
+            o.I(q + "dy", top_y - (two ? 11 : 0));
             const std::string price = i < pn && rows[i].price > 0 ? Num(rows[i].price) : std::string{};
             o.T(q + "price", price);
             o.I(q + "bx", price.empty() ? 0 : -DrawnW(widths, price, 26));
