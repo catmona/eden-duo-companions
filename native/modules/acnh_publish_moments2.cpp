@@ -223,6 +223,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     bool p1_on = false;
     bool short_tiles = false;
     size_t tiles_n = 0;
+    int list_extra = 0;
     std::vector<std::pair<std::string, std::string>> chips;
     bool band_gap = false;
     int list_n = 0;
@@ -531,11 +532,12 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                 }
                 if (j < miss.size())
                     needs += " +" + std::to_string(miss.size() - j);
-                if (w26(needs) > 300)
-                    needs = miss.size() > 1 ? miss[0] + " +" + std::to_string(miss.size() - 1) : miss[0];
             }
             rs.push_back({art(r.item, 52), name_of(r.item), "", "", c > 0 ? "cook " + Num(c) : needs});
         }
+        std::stable_partition(rs.begin(), rs.end(), [&](const Row& x) { return w26(x.q) > 280; });
+        for (size_t k = 0; k < rs.size() && k < 3; ++k)
+            list_extra = rs.size() > 3 && w26(rs[k].q) > 280 ? 10 : list_extra;
         pill("p2", rs.empty() ? "" : "Your other recipes",
              Num(static_cast<int64_t>(mine.size())) + " learned");
         list(3, rs, "");
@@ -851,6 +853,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     const bool full2 = p2_on && (list_n > 0 || !slot_row.empty()) && wide.v.empty();
     o.I("m2.p2on", full2 ? 1 : 0);
     o.I("m2.p2dy", (want == 2 || want == 3) && !p1_on ? -304 : short_tiles ? -50 : 0);
+    o.I("m2.p2dy2", ((want == 2 || want == 3) && !p1_on ? -304 : short_tiles ? -50 : 0) + list_extra);
     o.I("m2.t3l", tiles_n == 3 && !short_tiles ? 1 : 0);
     o.I("m2.t3s", tiles_n == 3 && short_tiles ? 1 : 0);
     o.I("m2.p1l", p1_on && !short_tiles ? 1 : 0);
