@@ -64,7 +64,7 @@ const char* const kRow[] = {"",         "office", "house",   "abd",    "stop",
 constexpr int Y1 = 128, GAP = 24;
 constexpr int HeroTall = 296, HeroShort = 208, HeroCompact = 164, PathH = 312, PathShort = 248,
               SlotsH = 214, MeterH = 164, GridHead = 92, GridRow = 120, GridGap = 16, MoneyH = 150,
-              StarsH = 330, StarsShort = 260, StampH = 640, FeatureH = 460;
+              StarsH = 330, StarsShort = 260, StampH = 640, FeatureH = 460, Bot = 1036;
 
 // WHY: the game shows no points; community tiers (Nookipedia "Island evaluation"): development /
 // scenery minimum for 1-5 stars
@@ -936,10 +936,29 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         y += p.h + GAP;
         ++k;
     }
-    const int rows = std::clamp((1080 - y) / 80, 0, 10);
-    for (int r = 2; r <= 10; ++r)
+    // WHY: the last card reaches the bottom margin and the game's wave sits in its leftover (SPARE-PASS-B.md, the talk card)
+    const bool grow = !stack.empty() && Bot - (y - GAP) >= 8;
+    const int ly = stack.empty() ? Y1 : y - GAP - stack.back().h;
+    const int left = stack.empty() ? 0 : Bot - (ly + stack.back().h);
+    static const char* const kGrow[] = {"H", "P", "S1", "S2", "M1", "M2", "G", "C", "R", "T", "F"};
+    for (const char* f : kGrow) {
+        bool in = false;
+        for (const auto& p : stack)
+            in = in || p.f == f;
+        const bool g = grow && stack.back().f == f;
+        o.I(std::string{"rp."} + f + ".g", g ? 1 : 0);
+        o.I(std::string{"rp."} + f + ".cd", in && !g ? 1 : 0);
+    }
+    o.I("rp.D.g", grow ? 1 : 0);
+    o.I("rp.D.y", ly);
+    o.T("rp.D.src", grow ? ui + "card?w=1192&h=" + std::to_string(Bot - ly) +
+                               "&r=26&c=fffbe8&e=e2d3a6&t=2&sd=6&ph=" + std::to_string(Bot - Y1 + 6)
+                         : std::string{});
+    o.I("rp.D.cin", k > 0 && t >= static_cast<uint64_t>((k - 1) * motion::SectionMs / 2) ? 1 : 0);
+    const int rows = grow ? std::clamp(std::min(left - 48, (Bot - ly) / 3) / 80, 0, 2) : 0;
+    for (int r = 1; r <= 2; ++r)
         o.I("rp.D.r" + std::to_string(r), r == rows ? 1 : 0);
-    o.I("rp.D.y", y + ((1080 - y) - rows * 80) / 2);
+    o.I("rp.D.wy", stack.empty() ? 0 : ly + stack.back().h + (left - rows * 80) / 2);
     o.I("rp.D.in", t >= static_cast<uint64_t>(k * motion::SectionMs / 2) ? 1 : 0);
     o.T("rp.row", kRow[scr]);
     o.key = Mix(Mix(0x7a1ace, static_cast<uint64_t>(scr)), t);

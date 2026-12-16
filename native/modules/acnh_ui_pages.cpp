@@ -753,6 +753,12 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             draw::Paste(o, out, 0, 0);
             out = std::move(o);
         }
+        // WHY: an image widget is stretched to its fixed rect, so a card of changing height comes as a fixed-height canvas
+        if (const int ph = std::clamp(key.Int("ph", 0), 0, 1080); ph > out.h) {
+            Image o{out.w, ph};
+            draw::Paste(o, out, 0, 0);
+            out = std::move(o);
+        }
         return true;
     }
     if (g == "paper")
