@@ -172,7 +172,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             } else if (s.clock_ok) {
                 const auto st = shops::At(shops::HoursOf(k.shop, shops::kOrdinance), s.h, s.mi);
                 if (st.open)
-                    r.v = HourWord(st.hour), r.sub = "until " + HourWord(st.hour), order = st.left;
+                    r.v = HourWord(st.hour), r.sub = "till " + HourWord(st.hour), order = st.left;
                 else
                     r.sub = "opens at " + HourWord(st.hour), r.v = "closed", r.dim = 1, order = 50000;
             } else {

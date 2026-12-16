@@ -949,7 +949,7 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     o.I("fw.force", force ? 1 : 0);
     o.I("fw.ok", ok ? 1 : 0);
     const bool de = lang == static_cast<int>(Lang::EUde);
-    const int rows_max = 6;
+    const int rows_max = 7;
     struct Row {
         int k;
         uint16_t uid, item;
