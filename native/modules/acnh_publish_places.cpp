@@ -343,6 +343,12 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             o_place.I(p + "face", r.face);
             o_place.I(p + "bell", r.bell);
             o_place.I(p + "tk", r.tk);
+            {
+                const size_t at = r.pic.find("icon/npc/");
+                std::string lab = at == std::string::npos ? std::string{} : r.pic.substr(at + 9);
+                lab = lab.substr(0, lab.find('?'));
+                o_place.T(p + "mk", r.face && !lab.empty() ? std::string{Key} + "ui/map/marker?c=96&s=50&npc=" + lab : std::string{});
+            }
             o_place.I(p + "bx", r.bell ? -DrawnW(widths, r.sub, 26) : 0);
             o_place.I(p + "bx20", r.bell ? -DrawnW(widths, r.sub, 20) : 0);
         }
