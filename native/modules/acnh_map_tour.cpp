@@ -52,6 +52,22 @@ constexpr int kAtX = 32, kAtZ = 24;
 constexpr float kTile = 10.f, kAcre = 160.f;
 constexpr float kX0 = kAcre + kAtX * kTile, kZ0 = kAcre + kAtZ * kTile;
 
+// WHY: the preset stores no coast: its units outside 12..35 (the cliffs, rivers and ponds of all 41 presets but one unit of Preset37 lie inside) are plain ground that the game's own beach covers, and which coast models a tour island uses is not known, so the map keeps that square of land and draws a coast of its own in the home map's colours (sand e6e3a0, rocks 7a7e8f), shaped by a noise seeded from the field id
+constexpr float kL0 = 12.f * kTile, kL1 = 36.f * kTile, kMid = (kL0 + kL1) / 2, kHalf = (kL1 - kL0) / 2,
+                kRound = 4.f * kTile, kGrassOut = 1.2f * kTile, kSand = 2.4f * kTile, kSandVar = 1.2f * kTile,
+                kPad = 3.f * kTile;
+// WHY: assumed as on the home field: the land-making grid starts one acre (160 world units) in from the field's corner (acnh_map.cpp kAcre + x * kTile); unverified for the tour field until the Thor test (report-tour-markers)
+constexpr float kTourGrid0 = kAcre;
+
+MapView TourView(int w, int h) {
+    MapView v;
+    v.px_per_unit = std::min(w, h) / (kL1 - kL0 + 2 * (kSand + kSandVar + kPad));
+    v.w = w, v.h = h;
+    v.x0 = kX0 + kMid - w / 2.f / v.px_per_unit;
+    v.z0 = kZ0 + kMid - h / 2.f / v.px_per_unit;
+    return v;
+}
+
 }
 
 bool TourPresetInput(Romfs& rf, int field, IslandInput& in) {
@@ -74,6 +90,13 @@ bool TourPresetInput(Romfs& rf, int field, IslandInput& in) {
     return true;
 }
 
+bool TourMapPx(float wx, float wz, int w, int h, float& px, float& py) {
+    const MapView v = TourView(w, h);
+    const float gx = wx - kTourGrid0 + kX0, gz = wz - kTourGrid0 + kZ0;
+    px = (gx - v.x0) * v.px_per_unit, py = (gz - v.z0) * v.px_per_unit;
+    return std::isfinite(px) && std::isfinite(py) && px >= 0 && py >= 0 && px < w && py < h;
+}
+
 bool TourMapImage(Romfs& rf, std::string_view key, Image& out) {
     ArtKey q;
     if (!ArtKey::Parse(key, q))
@@ -87,15 +110,7 @@ bool TourMapImage(Romfs& rf, std::string_view key, Image& out) {
     IslandInput in;
     if (!TourPresetInput(rf, field, in))
         return false;
-    // WHY: the preset stores no coast: its units outside 12..35 (the cliffs, rivers and ponds of all 41 presets but one unit of Preset37 lie inside) are plain ground that the game's own beach covers, and which coast models a tour island uses is not known, so the map keeps that square of land and draws a coast of its own in the home map's colours (sand e6e3a0, rocks 7a7e8f), shaped by a noise seeded from the field id
-    constexpr float kL0 = 12.f * kTile, kL1 = 36.f * kTile, kMid = (kL0 + kL1) / 2, kHalf = (kL1 - kL0) / 2,
-                    kRound = 4.f * kTile, kGrassOut = 1.2f * kTile, kSand = 2.4f * kTile, kSandVar = 1.2f * kTile,
-                    kPad = 3.f * kTile;
-    MapView v;
-    v.px_per_unit = std::min(w, h) / (kL1 - kL0 + 2 * (kSand + kSandVar + kPad));
-    v.w = w, v.h = h;
-    v.x0 = kX0 + kMid - w / 2.f / v.px_per_unit;
-    v.z0 = kZ0 + kMid - h / 2.f / v.px_per_unit;
+    const MapView v = TourView(w, h);
     static IslandMapGenerator gen;
     static std::mutex mu;
     std::lock_guard lk{mu};

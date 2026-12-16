@@ -7,6 +7,11 @@
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
+#include "acnh_map.h"
+
+#include <cctype>
+#include <cmath>
+#include <string>
 
 namespace acnh {
 using namespace pub;
@@ -35,12 +40,35 @@ void Publisher::BuildTour(const live::LiveSnapshot& s) {
     const int id = s.stage_name.starts_with("MysteryTour") ? s.tour_id : -1;
     const int look_now = theme::Active();
     const int look = look_now == 1 ? 2 : look_now == 2 ? 3 : (s.h >= 19 || s.h <= 4 || look_now == 3) ? 1 : 0;
-    const uint64_t key = Mix(Mix(0x7041, static_cast<uint64_t>(id + 1)), static_cast<uint64_t>(look));
+    const TourPreset p = FindTourPreset(services.catalog, id);
+    // WHY: the map image is 752 x 928 at the mystery page's sea panel (24, 128): patch_rdmap1.mystery_final
+    constexpr int MapW = 752, MapH = 928, PanelX = 24, PanelY = 128;
+    float me_x = 0, me_y = 0, vil_x = 0, vil_y = 0;
+    const bool me = p.field >= 0 && s.pos_ok && TourMapPx(s.px, s.pz, MapW, MapH, me_x, me_y);
+    std::string vil;
+    // WHY: a tour island's villager is the one NNpc on the field; their label is the species and a number (cat02), the special characters' are three letters
+    for (const auto& v : s.villagers) {
+        const std::string_view l{v.label};
+        if (p.field >= 0 && l.size() == 5 && std::isdigit(static_cast<unsigned char>(l[3])) &&
+            std::isdigit(static_cast<unsigned char>(l[4])) && TourMapPx(v.x, v.z, MapW, MapH, vil_x, vil_y)) {
+            vil = l;
+            break;
+        }
+    }
+    uint64_t key = Mix(Mix(0x7041, static_cast<uint64_t>(id + 1)), static_cast<uint64_t>(look));
+    key = Mix(key, me ? (uint64_t(std::lround(me_x)) << 32 | uint64_t(std::lround(me_y))) + 1 : 0);
+    key = Mix(MixStr(key, vil), vil.empty() ? 0 : (uint64_t(std::lround(vil_x)) << 32 | uint64_t(std::lround(vil_y))));
     if (o_tour.key == key)
         return;
     o_tour.Clear();
     o_tour.key = key;
-    const TourPreset p = FindTourPreset(services.catalog, id);
+    o_tour.I("mz.me.on", me ? 1 : 0);
+    o_tour.I("mz.me.x", me ? PanelX + std::lround(me_x) : 0);
+    o_tour.I("mz.me.y", me ? PanelY + std::lround(me_y) : 0);
+    o_tour.I("mz.vil.on", vil.empty() ? 0 : 1);
+    o_tour.I("mz.vil.x", vil.empty() ? 0 : PanelX + std::lround(vil_x));
+    o_tour.I("mz.vil.y", vil.empty() ? 0 : PanelY + std::lround(vil_y));
+    o_tour.T("mz.vil.mk", vil.empty() ? std::string{Key} + "map/none" : std::string{Key} + "ui/map/marker?c=96&s=50&npc=" + vil);
     o_tour.I("mz.tour.id", id);
     o_tour.I("mz.tour.row", p.field >= 0 ? 1 : 0);
     o_tour.I("mz.tour.field", p.field);
