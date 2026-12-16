@@ -423,12 +423,14 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     const Lang l = static_cast<Lang>(std::max(lang, 0));
     const bool ok = on && clk && xs.collect_ok;
     o.I("mz.ok", ok ? 1 : 0);
+    struct Row {
+        uint16_t uid, item;
+        int64_t price;
+    };
+    std::vector<Row> kind_rows[3], kind_finds[3];
     for (int k = 0; k < 3; ++k) {
-        struct Row {
-            uint16_t uid, item;
-            int64_t price;
-        };
-        std::vector<Row> rows, finds;
+        std::vector<Row>& rows = kind_rows[k];
+        std::vector<Row>& finds = kind_finds[k];
         if (ok)
             for (const auto& c : cat->Critters(k)) {
                 if (xs.Collected(c.item) || !(CritterHours(*cat, k, c.item, s.mo, s.hemi) & (1u << s.h)))
@@ -448,7 +450,32 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
                 rows.push_back({c.uid, c.item, it && it->price > 0 ? it->price / 4 : 0});
             }
         std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.price > b.price; });
+    }
+    // WHY: the page holds four rows of six critter tiles in all; each kind gets a band of one row (or none), and the
+    // kinds with more than six share what is left, the most numerous first
+    constexpr int PerRow = 6, AllRows = 4, BandGap = 16, RowH = 196, EmptyH = 160;
+    int band_rows[3] = {};
+    int left = AllRows;
+    for (int k = 0; k < 3; ++k)
+        band_rows[k] = kind_rows[k].empty() ? 0 : 1, left -= band_rows[k];
+    for (int pass = 0; pass < 3 && left > 0; ++pass) {
+        int best = -1;
+        for (int k = 0; k < 3; ++k)
+            if (band_rows[k] == 1 && static_cast<int>(kind_rows[k].size()) > PerRow &&
+                (best < 0 || kind_rows[k].size() > kind_rows[best].size()))
+                best = k;
+        if (best < 0)
+            break;
+        band_rows[best] = 2, --left;
+    }
+    int band_y = 0;
+    for (int k = 0; k < 3; ++k) {
+        const std::vector<Row>& rows = kind_rows[k];
+        const std::vector<Row>& finds = kind_finds[k];
         const std::string p = "mz." + std::to_string(k) + ".";
+        o.I(p + "y", band_y);
+        o.I(p + "rows", band_rows[k]);
+        band_y += (band_rows[k] ? band_rows[k] * RowH + 24 : EmptyH) + BandGap;
         o.I(p + "n", ok ? static_cast<int64_t>(rows.size()) : -1);
         o.T(p + "none", ok && rows.empty() ? (de ? "Gerade nichts Neues" : "Nothing new out now") : "");
         static const char* const En[] = {"bugs", "fish", "sea creatures"};
@@ -461,7 +488,6 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         o.T(p + "top", ok && top > 0 ? Num(top) : "");
         o.I(p + "tp", ok && top > 0 ? 1 : 0);
         o.I(p + "hw", DrawnW(widths, head, 26));
-        constexpr size_t Pics = 8;
         std::string tail;
         for (size_t i = 0; i < finds.size(); ++i)
             tail += (i ? ", " : (de ? (rows.empty() ? "Beim Tauchen: " : ". Beim Tauchen auch: ")
@@ -479,9 +505,12 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
                 break;
         }
         o.T(p + "names", names);
-        const size_t pn = std::min<size_t>(rows.size(), Pics);
+        const size_t pn = std::min<size_t>(rows.size(), static_cast<size_t>(band_rows[k] * PerRow));
         o.I(p + "pn", static_cast<int64_t>(pn));
-        for (size_t i = 0; i < 8; ++i) {
+        o.T(p + "more", rows.size() > pn ? (de ? "und " : "and ") + std::to_string(rows.size() - pn) +
+                                               (de ? " weitere" : " more")
+                                         : std::string{});
+        for (size_t i = 0; i < 12; ++i) {
             const std::string q = p + std::to_string(i) + ".";
             o.T(q + "pic", i < pn ? std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" +
                                         std::to_string(rows[i].uid) + "?w=72&h=72"
