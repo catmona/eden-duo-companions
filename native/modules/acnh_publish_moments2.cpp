@@ -221,6 +221,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     };
     bool p2_on = false;
     bool p1_on = false;
+    bool short_tiles = false;
+    size_t tiles_n = 0;
+    std::vector<std::pair<std::string, std::string>> chips;
     bool band_gap = false;
     int list_n = 0;
     const auto pill = [&](const char* n, const std::string& t, const std::string& note) {
@@ -238,6 +241,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         std::string lab, i, v, s;
     };
     const auto tiles = [&](std::vector<Tile> ts) {
+        tiles_n = ts.size();
         o.I("m2.t2", ts.size() == 2 ? 1 : 0);
         o.I("m2.t3", ts.size() == 3 ? 1 : 0);
         for (size_t k = 0; k < 3; ++k) {
@@ -472,8 +476,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         for (const auto& [m, n] : top.materials)
             mats += (mats.empty() ? "" : ", ") + Num(n) + " " + lower(name_of(m));
         look(art(top.item, 190), "", "", n_top > 0 ? "Most you can cook now" : "Closest to cooking", name_of(top.item));
+        const int64_t sell = sell_of(top.item);
+        const std::string sells = sell > 0 ? "Nook's buys one for " + Num(sell) : std::string{};
         if (n_top > 0)
-            band(2, "", mats + (mats.size() < 34 ? ": enough for " : ", for ") + Num(n_top));
+            band(2, "", "Enough for " + Num(n_top) + (sells.empty() ? "" : "  \xC2\xB7  " + sells));
         else {
             const auto miss = missing(top);
             std::string t;
@@ -481,24 +487,22 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                 t += (k == 0 ? "" : k + 1 == miss.size() ? " and " : ", ") + miss[k];
             band(1, "", "Still needs " + t);
         }
-        const int64_t sell = sell_of(top.item);
-        facts({{"Nook's buys one", bell34, sell > 0 ? Num(sell) : ""}});
+        facts({});
         if (kMomentsVersion == 2) {
-            std::vector<std::pair<uint16_t, int>> pantry;
-            for (const auto* r : mine)
-                for (const auto& [m, n] : r->materials)
-                    if (const int h = in_pockets(m); h > 0 &&
-                        std::none_of(pantry.begin(), pantry.end(), [&](const auto& p) { return p.first == m; }))
-                        pantry.emplace_back(m, h);
-            std::stable_sort(pantry.begin(), pantry.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
             std::vector<Tile> ts;
-            for (size_t k = 0; k < pantry.size() && k < 3; ++k)
-                ts.push_back({name_of(pantry[k].first), icon(pantry[k].first, 44), Num(pantry[k].second), ""});
-            pill("p1", ts.empty() ? "" : "What you carry", "");
+            for (const auto& [m, n] : top.materials)
+                if (ts.size() < 3)
+                    ts.push_back({name_of(m) + ", needs " + Num(n), icon(m, 44), Num(in_pockets(m)), ""});
+            pill("p1", ts.empty() ? "" : "What it takes", "you have");
             tiles(ts);
+            short_tiles = !ts.empty();
         } else {
             pill("p1", "", "");
             tiles({});
+            for (size_t k = 0; k < top.materials.size() && k < 4; ++k) {
+                const auto& [m, n] = top.materials[k];
+                chips.push_back({icon(m, 40), "needs " + Num(n) + " \xC2\xB7  has " + Num(in_pockets(m))});
+            }
         }
         std::vector<Row> rs;
         for (size_t k = 1; k < mine.size(); ++k) {
@@ -581,8 +585,29 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             break;
         }
         const Can& c = cans[static_cast<size_t>(at)];
-        look(art(c.id, 190), "", "",
-             on_cursor ? std::string{"Under your pockets cursor"} : std::string{"In your pockets"},
+        std::vector<Row> rs;
+        if (kMomentsVersion == 2) {
+            int low = 0;
+            for (const Can& x : cans)
+                low = x.cost > 0 && (low == 0 || x.cost < low) ? x.cost : low;
+            look(kit ? icon(kit, 190) : "", "", "", "In your pockets", kits > 0 ? Plural(kits, "kit", "kits") : std::string{"No kits"});
+            band(kits > 0 && low > 0 && kits >= low ? 2 : 1, "",
+                 kits == 0 ? std::string{"Each change takes a kit"}
+                 : low > 0 ? "Enough for " + Plural(kits / low, "change", "changes") + " at " + Plural(low, "kit", "kits") + " each"
+                           : "You carry " + Plural(kits, "kit", "kits"));
+            facts({});
+            pill("p1", "", "");
+            tiles({});
+            for (const Can& x : cans)
+                if (const std::string nm = name_of(x.id, x.free); w26(nm) <= 220)
+                    rs.push_back({art(x.id, 52), nm, "", "",
+                                  (x.colours > 0 ? Plural(x.colours, "colour", "colours") : std::string{}) +
+                                      (x.cost > 0 ? (x.colours > 0 ? " \xC2\xB7 " : "") + Plural(x.cost, "kit", "kits") : std::string{})});
+            pill("p2", rs.empty() ? "" : "What you can customize", "");
+            list(3, rs, "");
+            break;
+        }
+        look(art(c.id, 190), "", "", on_cursor ? std::string{"Under your pockets cursor"} : std::string{"In your pockets"},
              name_of(c.id, c.free));
         band(c.cost > 0 && kits >= c.cost ? 2 : 1, kit_i,
              c.cost <= 0         ? std::string{"A change takes a kit"}
@@ -590,45 +615,15 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
              : kits == 0         ? Plural(c.cost, "kit", "kits") + " a change: you have none"
                                  : Plural(c.cost, "kit", "kits") + " a change: " + Num(c.cost - kits) + " more needed");
         const int64_t sell = sell_of(c.id);
-        facts({{"Nook's buys", bell34, sell > 0 ? Num(sell) : ""}});
+        facts({{c.colours > 0 ? Plural(c.colours, "colour", "colours") + "  \xC2\xB7  Nook's buys" : std::string{"Nook's buys"}, bell34,
+                sell > 0 ? Num(sell) : ""}});
         pill("p1", "", "");
         tiles({});
-        std::vector<Row> rs;
-        std::string more;
-        if (kMomentsVersion == 2 && cans.size() > 1) {
-            for (size_t k = 0; k < cans.size(); ++k)
-                if (const std::string nm = name_of(cans[k].id, cans[k].free); static_cast<int>(k) != at && w26(nm) <= 220)
-                    rs.push_back({art(cans[k].id, 52), nm, "", "",
-                                  cans[k].colours > 0 ? Plural(cans[k].colours, "colour", "colours") : ""});
-            pill("p2", "Also in your pockets", Num(static_cast<int64_t>(cans.size() - 1)) + " in all");
-            list(3, rs, "");
-            break;
-        }
-        // WHY: the game's colour names: String/Remake/STR_Remake_BodyColor, labels "<kind>_<id>_<index>"
-        std::vector<std::pair<int, std::string>> names;
-        if (const auto msg = cat->Message(l, "String/Remake/STR_Remake_BodyColor"))
-            for (const auto& [label, raw] : msg->All())
-                if (const int n = RemakeColourIndex(label, c.id); n >= 0)
-                    names.emplace_back(n, Msbt::ToUtf8(raw));
-        std::sort(names.begin(), names.end());
-        // WHY: the game's own coloured pictures: Layout_FtrIcon_<res>_Remake_<n>_0
-        const auto* ici = cat->FindItem(c.id);
-        const std::string res = ici ? ici->res_name : "";
-        // WHY: the Thor's romfs has only colour 0 of the tools, so a missing picture becomes a disc in the named colour
-        for (const auto& [n, name] : names) {
-            const std::string pic = res.empty() ? "" : "Layout_FtrIcon_" + res + "_Remake_" + std::to_string(n) + "_0";
-            const std::string rgb = !pic.empty() && cat->HasModel(pic) ? "" : SwatchRgb(name);
-            rs.push_back(Row{.i = rgb.empty() ? (!pic.empty() && cat->HasModel(pic)
-                                                     ? std::string{Key} + "icon/ftr/" + pic.substr(15) + "?s=48&trim=1"
-                                                     : "")
-                                              : ui + "tex/LPocketBtn/Maru128_00^s?w=44&h=44&fill=fit&c=" + rgb + "ff",
-                             .n = name});
-        }
-        for (size_t k = 6; k < rs.size(); ++k)
-            more += (k == 6 ? "also " : k + 1 == rs.size() ? " and " : ", ") + rs[k].n;
-        if (w26(more) > 420)
-            more = "and " + Num(static_cast<int64_t>(rs.size() - 6)) + " more";
-        pill("p2", rs.empty() ? "" : Plural(static_cast<int64_t>(rs.size()), "colour", "colours"), more);
+        for (size_t k = 0; k < cans.size(); ++k)
+            if (const std::string nm = name_of(cans[k].id, cans[k].free); static_cast<int>(k) != at && w26(nm) <= 220)
+                rs.push_back({art(cans[k].id, 52), nm, "", "",
+                              cans[k].colours > 0 ? Plural(cans[k].colours, "colour", "colours") : ""});
+        pill("p2", rs.empty() ? "" : "Also in your pockets", rs.empty() ? "" : Num(static_cast<int64_t>(cans.size() - 1)) + " in all");
         list(3, rs, "");
         break;
     }
@@ -849,7 +844,17 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     o.I("m2.fy", band_gap ? -94 : 0);
     const bool full2 = p2_on && (list_n > 0 || !slot_row.empty()) && wide.v.empty();
     o.I("m2.p2on", full2 ? 1 : 0);
-    o.I("m2.p2dy", (want == 2 || want == 3) && !p1_on ? -304 : 0);
+    o.I("m2.p2dy", (want == 2 || want == 3) && !p1_on ? -304 : short_tiles ? -50 : 0);
+    o.I("m2.t3l", tiles_n == 3 && !short_tiles ? 1 : 0);
+    o.I("m2.t3s", tiles_n == 3 && short_tiles ? 1 : 0);
+    o.I("m2.p1l", p1_on && !short_tiles ? 1 : 0);
+    o.I("m2.p1s", p1_on && short_tiles ? 1 : 0);
+    for (size_t k = 0; k < 4; ++k) {
+        const std::string q = "m2.mc." + std::to_string(k) + ".";
+        o.I(q + "on", k < chips.size() ? 1 : 0);
+        o.T(q + "i", k < chips.size() ? chips[k].first : std::string{});
+        o.T(q + "t", k < chips.size() ? chips[k].second : std::string{});
+    }
     o.I("m2.p2w", p2_on && !wide.v.empty() ? 1 : 0);
     o.I("m2.p2l", p2_on && !full2 && wide.v.empty() ? 1 : 0);
     o.I("m2.w1", wide.v.empty() ? 0 : 1);

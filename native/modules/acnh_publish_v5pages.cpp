@@ -494,7 +494,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     const std::string nm_ = name(cr->i);
     o_crit.T("crit.c.name", nm_);
     o_crit.T("crit.c.plate", std::string{Key} + "ui/nameplate?w=" + std::to_string(tw(nm_, TypeScale(34)) + 48) + "&h=56&c=2f7a5e");
-    o_crit.I("crit.c.name.cx", 98 + (tw(nm_, TypeScale(34)) + 48) / 2);
+    o_crit.I("crit.c.name.cx", 108 + (tw(nm_, TypeScale(34)) + 48) / 2);
     o_crit.I("crit.c.plate.w", tw(nm_, TypeScale(34)) + 48);
     o_crit.T("crit.c.pic", pic(cr->i, info, 360, 300));
     const std::string pr = price(cr->i);
