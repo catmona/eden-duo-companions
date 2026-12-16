@@ -924,7 +924,7 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
 }
 
 namespace {
-constexpr int TileNameW = 168, ToolNameE = 32, ToolColEnd = 1056, ToolCardEMax = 112;
+constexpr int TileNameW = 146, ToolNameE = 32, ToolColEnd = 1056, ToolCardEMax = 112;
 std::string ToolSplit(TextWidth& w, const std::string& t, int px, int room) {
     if (t.empty() || DrawnW(w, t, px) <= room)
         return t;
@@ -1048,7 +1048,7 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
                 break;
             }
         o.T(p + "sub", size.empty() ? sub
-                       : DrawnW(widths, join(sub, size), 20) > 150 ? sub + "\n" + size : join(sub, size));
+                       : DrawnW(widths, join(sub, size), 20) > 140 ? sub + "\n" + size : join(sub, size));
         o.T(p + "price", r.price ? Num(r.price) : "");
         o.I(p + "bx", r.price ? -DrawnW(widths, Num(r.price), 26) : 0);
         o.T(p + "size", size);
@@ -1245,7 +1245,7 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
             price = r.price ? Num(r.price) : "";
         }
         ToolRow t{icon, nm, sub, price, size, !price.empty()};
-        ToolFit(widths, t, 150);
+        ToolFit(widths, t, 140);
         return t;
     };
     const auto card_rows = [&](int card, int shown, const std::vector<Row>& rows) {
@@ -1514,6 +1514,9 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
                       : "Rain from " + num(h12) + (rain_from < 12 ? " AM" : " PM") + " waters every flower";
         }
         o.T(P + "rain", rain);
+        static const char* const WhatEn[] = {"Dig", "Rocks", "Trees", "Flowers"};
+        static const char* const WhatDe[] = {"Graben", "Steine", "Bäume", "Blumen"};
+        o.T(P + "what", (de ? WhatDe : WhatEn)[std::clamp(screen, 0, 3)]);
         o.I(P + "rn", rain.empty() ? 0 : 1);
     }
     o.T(P + "sum", sum);
@@ -1527,7 +1530,7 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
     for (int i = 0; i < n; ++i) {
         const Row& r = rows[static_cast<size_t>(i)];
         ToolRow t{r.icon.empty() ? "" : std::string{Key} + r.icon + "?s=64", r.name, r.sub, r.val, "", r.bell};
-        ToolFit(widths, t, 150);
+        ToolFit(widths, t, 140);
         tr.push_back(t);
     }
     const int e0 = ToolE(tr);
