@@ -276,6 +276,43 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
                     st += (st.empty() ? "" : " \xC2\xB7 ") + std::string{StyleWord[k]};
         o_ward.T("txt." + p + "st", st);
     }
+    // WHY: rd-1216 bag v2: the wearers grouped by the piece's own styles, one column a style under the style word; the
+    // columns sit side by side at the card's middle (critic 12-16: no hole between them); no residents read, no columns
+    const int sts[2] = {st1, st2};
+    const int kn = res.empty() ? 0 : st2 ? 2 : st1 ? 1 : 0;
+    o_ward.I("ward.kn", kn);
+    constexpr int CellW = 150, Gap = 80;
+    std::vector<const Res*> who[2];
+    int width[2] = {0, 0};
+    for (int c = 0; c < kn; ++c) {
+        for (const auto& r : res)
+            if (r.st[0] == sts[c] || r.st[1] == sts[c])
+                who[c].push_back(&r);
+        if (static_cast<int>(who[c].size()) > 4)
+            who[c].resize(4);
+        width[c] = std::max<int>(1, static_cast<int>(who[c].size())) * CellW;
+    }
+    const int span = width[0] + (kn == 2 ? Gap + width[1] : 0);
+    int left = Mid - span / 2;
+    for (int c = 0; c < 2; ++c) {
+        const std::string q = "ward.k" + std::to_string(c) + ".";
+        const bool con = c < kn;
+        const int n = con ? static_cast<int>(who[c].size()) : 0;
+        const int cx = con ? left + width[c] / 2 : 2000;
+        o_ward.I(q + "cx", cx);
+        o_ward.T("txt." + q + "t", con ? std::string{StyleWord[sts[c]]} : std::string{});
+        o_ward.T("txt." + q + "none", con && n == 0 ? "Nobody here likes it" : "");
+        o_ward.I(q + "n", n);
+        for (int j = 0; j < 5; ++j) {
+            const std::string f = q + "f" + std::to_string(j) + ".";
+            const bool on = j < n;
+            o_ward.I(f + "cx", on ? cx + (2 * j - (n - 1)) * CellW / 2 : 2000);
+            o_ward.T(f + "face", on ? "module:acnh/icon/npc/" + who[c][j]->label + "?s=88" : std::string{});
+            o_ward.T("txt." + f + "name", on ? who[c][j]->name : std::string{});
+        }
+        if (con)
+            left += width[c] + Gap;
+    }
     o_ward.T("txt.ward.others", ns ? (nb ? "The others like" : "What they like") : "");
     o_ward.I("ward.oy", nb ? 0 : -200);
     const int cell = ns ? std::min(280, 1120 / ns) : 0;

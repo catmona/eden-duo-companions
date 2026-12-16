@@ -292,6 +292,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         // form: the item card, then the pockets in the game's rows with a box on every stack that has more at home,
         // then what can be filled from storage and the storage meter (Pockets' bottom row form)
         title(kTitles[1], "");
+        // WHY: rd-1216 bag v2: the pockets grid heads the page and the item card sits under it (as on Pockets v2)
+        o.I("m2.cy", 444);
         struct Have {
             uint16_t id;
             uint32_t free;
@@ -814,7 +816,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         break;
     }
     o.T("m2.kicon40", kicon40);
-    o.I("m2.fy", band_gap ? -94 : 0);
+    o.I("m2.fy", (band_gap ? -94 : 0) + (want == 1 ? 444 : 0));
     const bool full2 = p2_on && (list_n > 0 || !slot_row.empty()) && wide.v.empty();
     o.I("m2.p2on", full2 ? 1 : 0);
     o.I("m2.p2w", p2_on && !wide.v.empty() ? 1 : 0);

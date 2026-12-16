@@ -1109,10 +1109,14 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     // (critic 12-16: no bare band at the foot), so the grid moves down and the card grows by the same
     const int rows = std::clamp((s.pocket_slots + 9) / 10, 1, 4), grow = (4 - rows) * 96;
     o_bag.I("pk.rows", rows);
-    o_bag.I("pk.g.top", grow);
-    o_bag.I("pk.v.grow", grow);
-    o_bag.I("pk.v.py", grow / 2);
-    o_bag.I("pk.v.by", grow / 2);
+    // WHY: rd-1216 bag v2: the grid heads the page and keeps its top; the item card under it keeps its foot and grows
+    // upward into what a short grid gives up, its content centred (critic 12-16: the card's place stays put)
+    o_bag.I("pk.g.top", 0);
+    o_bag.I("pk.g.dy", -grow);
+    o_bag.I("pk.v.grow", 0);
+    o_bag.I("pk.v.up", -grow);
+    o_bag.I("pk.v.py", -grow / 2);
+    o_bag.I("pk.v.by", -grow / 2);
     const bool chest = !s.chest.empty();
     if (on) {
         const live::Item& it = s.pockets[bag_sel];
@@ -1184,9 +1188,9 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
         o_bag.I("pk.v.band.on", band.empty() ? 0 : 1);
         // WHY: with no band the column closes up: the kicker and name come down, the facts go up (no empty band, DESIGN.md 12-15)
         const int gap = band.empty() ? 32 : 0;
-        o_bag.I("pk.v.kind.dy", gap + grow / 2);
-        o_bag.I("pk.v.name.dy", (kicker.empty() ? -22 : 0) + gap + grow / 2);
-        o_bag.I("pk.v.fy", -gap + grow / 2);
+        o_bag.I("pk.v.kind.dy", gap - grow / 2);
+        o_bag.I("pk.v.name.dy", (kicker.empty() ? -22 : 0) + gap - grow / 2);
+        o_bag.I("pk.v.fy", -gap - grow / 2);
         o_bag.I("pk.v.bandk", band.empty() ? 0 : kind == 0 ? 3 : kind > 0 ? 1 : 2);
         o_bag.I("pk.v.band.qa", kind == 0 ? 1 : 0);
         o_bag.I("pk.v.band.qx", widths.Measure(band) * 4 / 10 + 28);
