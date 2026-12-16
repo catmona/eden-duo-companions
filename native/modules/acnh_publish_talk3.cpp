@@ -137,10 +137,10 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
     o.T("txt.ev3.dday", std::to_string(dg.d));
     o.T("txt.ev3.xmo", MonAp[xg.m - 1]);
     o.T("txt.ev3.xday", std::to_string(xg.d));
-    o.T("txt.ev3.ta", today < r2s ? "Festive recipes start" : "Festive recipes end");
-    o.T("txt.ev3.tas", std::string{WdAp[Weekday(dday)]} + "  \xC2\xB7  " + InDays(dday - today, true));
-    o.T("txt.ev3.tb", "Toy Day");
-    o.T("txt.ev3.tbs", std::string{WdAp[Weekday(xe)]} + "  \xC2\xB7  " + InDays(xe - today, true));
+    o.T("txt.ev3.ta", (today < r2s ? "Festive recipes start, " : "Festive recipes end, ") + InDays(dday - today, false));
+    o.T("txt.ev3.tas", today < r2s ? "From then on, decorated cedars drop ornaments" : "Decorated cedars drop ornaments until then");
+    o.T("txt.ev3.tb", std::string{WdAp[Weekday(xe)]} + ", " + InDays(xe - today, false));
+    o.T("txt.ev3.tbs", "");
     o.T("txt.ev3.l1", today < r2s ? "Festive recipes start " + std::string{WdFull[Weekday(r2s)]} + ", " + InDays(r2s - today, false)
                                   : "Festive recipes until " + std::string{WdFull[Weekday(r2e - 1)]} + ", " + InDays(r2e - 1 - today, false));
     // WHY: the game's own words: rei/SP_rei.msbt 024
@@ -170,8 +170,7 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
     std::stable_sort(set.begin(), set.end(), [&](const Catalog::Recipe* a, const Catalog::Recipe* b) {
         return orn(a) != orn(b) ? orn(a) < orn(b) : a->serial < b->serial;
     });
-    o.T("txt.ev3.note", std::to_string(std::min<size_t>(set.size(), 6)) + " of " + std::to_string(set.size()) +
-                            ", fewest ornaments first  \xC2\xB7  " + std::to_string(learned) + " learned");
+    o.T("txt.ev3.note", std::to_string(learned) + " of " + std::to_string(set.size()) + " learned");
     std::unordered_map<uint16_t, int> have_p, have_s;
     for (int i = 0; i < s.pocket_slots && i < 40; ++i)
         if (!s.pockets[i].Empty())
