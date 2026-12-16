@@ -440,7 +440,6 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         const int ck = id == 3 ? 1 : 0;
         const char* who = id == 3 ? "C.J." : "Flick";
         const char* what = id == 3 ? "fish" : "bugs";
-        fact = std::string{"Here today"} + kDot + "pays 1.5x for " + what;
         const auto is_kind = [&](uint16_t it) {
             for (const auto& c : cat->Critters(ck))
                 if (c.item == it)
@@ -514,6 +513,16 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             segs.push_back({2, "", false});
             segs.push_back({0, "Nook's Cranny", true});
         }
+        if (lk && slots) {
+            segs.clear();
+            segs.push_back({0, std::string{who} + " pays in all", true});
+            segs.push_back({1, "", false});
+            segs.push_back({0, Num(tot), false});
+            segs.push_back({2, "", false});
+            segs.push_back({0, "Nook's Cranny", true});
+            segs.push_back({1, "", false});
+            segs.push_back({0, Num(nk), false});
+        }
         s1 = id == 3 ? 3 : 4;
         int nkeep = 0;
         for (const auto& g : held)
@@ -534,7 +543,6 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     }
     case 5: {
         // WHY: TalkSNpc fox/SP_fox 020: one art piece per customer per day
-        fact = std::string{"Here today"} + kDot + "one art piece a day";
         // WHY: the price is ItemParam.Price of each real work; a forgery sells at its real twin's price
         name = "Paintings and statues";
         // WHY: a forgery is the item labelled "<real label>Fake"; a work of art is an item of an ItemKind that has forgeries
@@ -596,7 +604,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                 pick = &g;
                 break;
             }
-        look_icon = std::string{Key} + "ui/npcphoto?who=fox&s=190";
+        look_icon = pick ? ItemArt(*cat, pick->id, 190) : std::string{Key} + "ui/npcphoto?who=fox&s=190";
         if (pick) {
             name = name_of(pick->id, pick->free);
             const bool need = s.donated_ok && pick->tag == "real";
@@ -692,7 +700,6 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     }
     case 9: {
         // WHY: TalkSNpc hgc/SP_hgc 041 gives the ticket's rule and price; her theme of the day is not read
-        fact = "Visiting today";
         const uint16_t tk = find_label("TailorTicket");
         const int p = count_in(tk, false), c = count_in(tk, true);
         std::string cap; // WHY: the first number in her ticket line, as the game writes it in this language
@@ -763,9 +770,9 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         fact[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(fact[0])));
 
     o_s2.T("s2.fact", fact);
-    const bool cat_page = (id == 1 && !nookstop_in) || id == 3 || id == 4 || (id == 5 && grid_on),
+    const bool cat_page = id == 1 && !nookstop_in,
                big = (id == 1 || id == 6 || id == 5) && grid_on,
-               sec1 = !t1.empty() && s1 >= 0 && !(id == 1 && nookstop_in && big) && !(id == 6 && big);
+               sec1 = !t1.empty() && s1 >= 0 && !(id == 1 && nookstop_in && big) && !(id == 6 && big) && id != 3 && id != 4;
     // WHY: the sections sit at fixed places (look card 134, section 1 452, section 2 756); a missing one lifts the rest
     const int lift_px = !cat_page ? (sec1 ? 0 : -320) : (sec1 ? -320 : -622);
     const bool lift = lift_px != 0;
@@ -902,7 +909,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         const Slot& g = grid[static_cast<size_t>(i)];
         const std::string nm = name_of(g.id, g.free);
         o_s2.I(p + "on", 1);
-        o_s2.T(p + "icon", icon(g.id, 96));
+        o_s2.T(p + "icon", ItemArt(*cat, g.id, 96));
         o_s2.T(p + "name", nm);
         const std::string tx = Num(g.each * g.count), ct = !g.tag.empty() ? g.tag : "x" + std::to_string(g.count);
         const int nmw = DrawnW(widths, nm, 26), cw = DrawnW(widths, ct, 26), tw = DrawnW(widths, tx, 34);

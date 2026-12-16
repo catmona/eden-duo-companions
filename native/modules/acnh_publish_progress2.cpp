@@ -189,7 +189,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     };
     switch (want) {
     case 1: {
-        title("Drop-off box", "Outside Nook's Cranny");
+        title("Drop-off box", "");
         int at = -1;
         if (s.bag_cursor >= 0 && s.bag_cursor < slots && !s.pockets[s.bag_cursor].Empty())
             at = s.bag_cursor;
@@ -249,7 +249,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 return h == 12 ? std::string{"noon"}
                                : std::to_string(h % 12 ? h % 12 : 12) + (h < 12 || h == 24 ? " AM" : " PM");
             };
-            band(at.open ? 2 : 1, ui + "icon/bellr?s=36",
+            band(at.open ? 2 : 1, std::string{Key} + "map/facsel?k=market&n=Nook%27s%20Cranny&f=ui&w=40&h=40&part=1",
                  at.open ? "Nook's Cranny is open until " + Clock12(at.hour) : "Nook's Cranny opens at " + Clock12(at.hour));
         }
         else
@@ -395,12 +395,12 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         break;
     }
     case 5: {
-        title("Hotel catalog", "Souvenir shop \xC2\xB7 paid in Hotel Tickets");
+        title("Hotel catalog", "");
         const uint16_t globe = by_label("FtrHotelSnowglobe");
         const auto* gi = globe ? cat->FindItem(globe) : nullptr;
         const int64_t tickets_price = gi && gi->price > 0 ? gi->price / 100 : 0;
         // WHY: the PC lab's romfs lacks the Happy Home Paradise furniture icons
-        look(globe ? std::string{Key} + "icon/item/" + std::to_string(globe) + "?s=190&trim=1" : ui + "icon/hotel?s=190",
+        look(globe ? ItemArt(*cat, globe, 190) : ui + "icon/hotel?s=190",
              "",
              "", globe ? name_of(globe) : "");
         if (globe && xs.collect_ok) // WHY: PlayerOther.ItemCollectBit holds the items the catalog lists
@@ -447,7 +447,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             o.T("pg2.t" + std::to_string(k) + ".n", id ? name_of(id) : "");
             o.T("pg2.t" + std::to_string(k) + ".v", ci && ci->price > 0 ? Num(ci->price / 100) : "");
             o.T("pg2.t" + std::to_string(k) + ".i",
-                id ? std::string{Key} + "icon/item/" + std::to_string(id) + "?s=120&trim=1" : std::string{});
+                id ? ItemArt(*cat, id, 120) : std::string{});
             o.T("pg2.t" + std::to_string(k) + ".c",
                 id && xs.collect_ok && !same ? (xs.Collected(id) ? "In your catalog" : "Not in catalog") : "");
         }

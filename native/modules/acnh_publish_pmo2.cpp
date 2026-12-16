@@ -229,9 +229,10 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
     o_sold.I("sold.rec", rec ? 1 : 0);
     o_sold.I("sold.best.on", sold_before > 0 ? 1 : 0);
     o_sold.T("sold.best", sold_before <= 0 ? std::string{} : Num(sold_before));
-    o_sold.T("sold.best.k", sold_before <= 0 ? std::string{} : rec ? "Best before" : "Best sale ever");
+    o_sold.T("sold.best.k", sold_before <= 0 ? std::string{} : rec ? "Record, was" : "Best sale ever");
     o_sold.I("sold.best.bx", sold_before <= 0 ? 0 : -(static_cast<int64_t>(widths.Measure(Num(sold_before))) * 4 * 106 / 1000));
-    o_sold.I("sold.n", shown);
+    // WHY: the sold items stand as tiles two to a row, each tile two rows tall, so one item takes the room of two
+    o_sold.I("sold.n", shown == 1 ? 2 : shown);
     for (int j = 0; j < 4; ++j) {
         const std::string p = "sold.r" + std::to_string(j) + ".";
         if (j >= shown) {
@@ -248,7 +249,7 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
         const std::string nm = field::Turnips(r.id) > 0 ? std::string{"Turnips"}
                                                         : ItemTitle(s, r.id, fr == free_of.end() ? 0 : fr->second, false);
         o_sold.I(p + "on", 1);
-        o_sold.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(r.id) + "?s=96&trim=1");
+        o_sold.T(p + "icon", ItemArt(*cat, r.id, 96));
         o_sold.T(p + "name", nm);
         o_sold.T(p + "k", r.k >= 2 ? "x" + std::to_string(r.k) : "");
         const int nmw = DrawnW(widths, nm, 26);
@@ -343,6 +344,15 @@ void Publisher::BuildTailor(const live::LiveSnapshot& s) {
         const int stw = DrawnW(widths, StyleWord[sx], 26);
         o_tailor.I(p + "cx", stw > 0 ? stw + 16 : 0);
         o_tailor.I(p + "on", n > 0 || res.empty() ? 1 : 0);
+        const int on_n = [&] {
+            int c = 0;
+            for (int x = 1; x <= 6; ++x)
+                c += who[static_cast<size_t>(x)].empty() && !res.empty() ? 0 : 1;
+            return c;
+        }();
+        const bool wide = (on_n % 2) == 1 && j == on_n - 1;
+        o_tailor.I(p + "wide", wide ? 1 : 0);
+        o_tailor.I(p + "narrow", (n > 0 || res.empty()) && !wide ? 1 : 0);
         o_tailor.I(p + "none", 0);
         o_tailor.T(p + "nonetxt", n == 0 ? std::string{"No resident wears it"} : "");
         const int k3 = n > 4 ? 3 : n, plus = n > 4 ? n - 3 : 0, cols = k3 + (plus ? 1 : 0);
@@ -350,7 +360,7 @@ void Publisher::BuildTailor(const live::LiveSnapshot& s) {
         o_tailor.T(p + "plus", plus ? "+" + std::to_string(plus) : "");
         o_tailor.I(p + "plus.on", plus ? 1 : 0);
         const int sl = cols >= 4 ? Slot : 176;
-        o_tailor.I(p + "plusx", (CellW - cols * sl) / 2 + 3 * sl + sl / 2);
+        o_tailor.I(p + "plusx", (CellW - cols * sl) / 2 + 3 * sl + sl / 2 + (wide ? (1156 - CellW) / 2 : 0));
         for (int k = 0; k < 4; ++k) {
             const std::string q = p + "f" + std::to_string(k) + ".";
             if (k >= k3) {
@@ -361,7 +371,8 @@ void Publisher::BuildTailor(const live::LiveSnapshot& s) {
             }
             const Res* r = w[static_cast<size_t>(k)];
             o_tailor.I(q + "on", 1);
-            o_tailor.I(q + "x", (CellW - cols * sl) / 2 + k * sl + sl / 2);
+            // WHY: a lone last cell spans both columns (1156 px), so its faces centre across the row
+            o_tailor.I(q + "x", (CellW - cols * sl) / 2 + k * sl + sl / 2 + (wide ? (1156 - CellW) / 2 : 0));
             o_tailor.T(q + "face", "module:acnh/icon/npc/" + r->label + "?s=80");
             o_tailor.T(q + "name", r->name);
         }

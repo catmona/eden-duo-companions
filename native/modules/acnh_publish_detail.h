@@ -5,7 +5,10 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <mutex>
+#include <string>
 #include <string_view>
+#include <unordered_map>
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
@@ -42,6 +45,30 @@ inline uint64_t MixStr(uint64_t h, std::string_view s) {
 
 inline const char* const MonthShort[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+
+// WHY: a furniture piece's own picture is Layout_FtrIcon_<name> (the _Remake_0_0 one for remakeable pieces); its ItemParam menu icon is the leaf every piece shares; the lookup is a romfs stat, so it is kept per item
+inline std::string ItemArt(Catalog& cat, uint16_t id, int px) {
+    static std::mutex mu;
+    static std::unordered_map<uint16_t, std::string> memo;
+    std::string arc;
+    bool known = false;
+    {
+        std::scoped_lock lock{mu};
+        if (const auto f = memo.find(id); f != memo.end())
+            arc = f->second, known = true;
+    }
+    if (!known) {
+        if (const auto* it = cat.FindItem(id))
+            for (const std::string& n : {it->label, it->res_name})
+                for (const std::string& c : {n, n + "_Remake_0_0"})
+                    if (arc.empty() && !n.empty() && cat.HasModel("Layout_FtrIcon_" + c))
+                        arc = c;
+        std::scoped_lock lock{mu};
+        memo[id] = arc;
+    }
+    const std::string q = "?s=" + std::to_string(px) + "&trim=1";
+    return std::string{Key} + (arc.empty() ? "icon/item/" + std::to_string(id) + q : "icon/ftr/" + arc + q);
+}
 
 inline int StackCount(Catalog& cat, const live::Item& it) {
     if (it.Empty())

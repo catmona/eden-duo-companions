@@ -610,7 +610,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         break;
     }
     case 5: {
-        title(kTitles[5], "Orville at the desk");
+        title(kTitles[5], "");
         const uint16_t tk = by_label("MilePlaneTicket");
         const int t = tk ? in_pockets(tk) : 0;
         look(tk ? icon(tk, 190) : "", "", "", "", tk ? name_of(tk) : "Nook Miles Tickets are not read");
@@ -637,7 +637,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                 rs.push_back(got ? Row{icon(got, 52), "", "", "", "", word} : Row{icon(any, 52), word, "", "", "left at home"});
         }
         if (s.pockets_ok && !rs.empty() && with == static_cast<int>(rs.size())) {
-            facts({{"Free spaces", ui + "icon/pocket?s=34", Num(free)}, {"Tools", "", "all " + Num(with) + " with you"}});
+            title(kTitles[5], "All " + Num(with) + " tools with you");
             rs.clear();
         }
         pill("p2", s.pockets_ok && !rs.empty() ? "Take on the trip" : "",
@@ -756,12 +756,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         else if (!when.empty())
             title(kTitles[7], days == 1 ? "Next show tomorrow" : "Next show " + when);
         tiles({});
-        std::vector<Row> rs;
-        for (size_t k = 1; k < ask.size() && k < 7; ++k)
-            rs.push_back({art(ask[k]->id, 52), "", "", "", "", name_of(ask[k]->id)});
-        pill("p2", rs.empty() ? "" : "Also not in your music", "");
-        list(3, rs, "");
-        p2y = -304;
+        pill("p2", "", "");
+        list(3, {}, "");
         break;
     }
     case 8: {
