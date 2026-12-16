@@ -233,8 +233,9 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         o_ward.T("txt." + p + "name", csmall ? std::string{} : lab[i]);
         o_ward.T("txt." + p + "sname", csmall ? lab[i] : std::string{});
         if (i == cur) {
-            o_ward.I("ward.cur.x", x + 4 - 6);
-            o_ward.T("ward.cur", "module:acnh/ui/ward/cur?w=" + std::to_string(sw - 8) + "&h=134&cw=400");
+            // WHY: critic round 5: the cursor rings the disc only, so a long name never meets its edge
+            o_ward.I("ward.cur.x", cx - 40 - 6);
+            o_ward.T("ward.cur", "module:acnh/ui/ward/cur?w=80&h=80&cw=400");
         }
         x += sw;
     }
@@ -247,7 +248,8 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         const bool wears = (st1 && (r.st[0] == st1 || r.st[1] == st1)) || (st2 && (r.st[0] == st2 || r.st[1] == st2));
         (wears ? big : small).push_back(&r);
     }
-    constexpr int MaxWear = 5, MaxRest = 10, Mid = 620;
+    // WHY: critic round 5: the rows start under the heading (x 48) instead of floating at the middle
+    constexpr int MaxWear = 5, MaxRest = 10, Mid = 620, Left = 48;
     while (static_cast<int>(big.size()) > MaxWear) {
         small.insert(small.begin(), big.back());
         big.pop_back();
@@ -276,7 +278,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     const int sts[2] = {st1, st2};
     const int kn = res.empty() ? 0 : st2 ? 2 : st1 ? 1 : 0;
     o_ward.I("ward.kn", kn);
-    constexpr int CellW = 150, Gap = 80;
+    constexpr int CellW = 220, Gap = 80;
     std::vector<const Res*> who[2];
     int width[2] = {0, 0};
     for (int c = 0; c < kn; ++c) {
@@ -288,7 +290,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         width[c] = std::max<int>(1, static_cast<int>(who[c].size())) * CellW;
     }
     const int span = width[0] + (kn == 2 ? Gap + width[1] : 0);
-    int left = Mid - span / 2;
+    int left = Left;
     for (int c = 0; c < 2; ++c) {
         const std::string q = "ward.k" + std::to_string(c) + ".";
         const bool con = c < kn;
@@ -311,14 +313,16 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     o_ward.T("txt.ward.others", ns ? (nb ? "The others like" : "What they like") : "");
     o_ward.I("ward.oy", nb ? 0 : -200);
     // WHY: critic round 4: up to three others take a wide cell with both styles on one 26 px line; more share 20 px
-    const int cell = ns ? (ns <= 3 ? std::min(340, 1120 / ns) : 1120 / ns) : 0;
+    // WHY: critic round 5: both rows share one column width across the card, from the heading's x
+    const int cols = std::max({nb, ns <= 3 ? ns : 0, 3});
+    const int cell = ns ? (ns <= 3 ? 1112 / cols : 1112 / ns) : 0;
     o_ward.I("ward.obig", ns > 0 && ns <= 3 ? 1 : 0);
     o_ward.I("ward.osm", ns > 3 ? 1 : 0);
     for (int k = 0; k < MaxRest; ++k) {
         const std::string p = "ward.o" + std::to_string(k) + ".";
         const bool on = k < ns;
         const Res* r = on ? small[static_cast<size_t>(k)] : nullptr;
-        o_ward.I(p + "cx", on ? Mid + (2 * k - (ns - 1)) * cell / 2 : 2000);
+        o_ward.I(p + "cx", on ? Left + cell / 2 + k * cell : 2000);
         o_ward.T(p + "face", on ? "module:acnh/icon/npc/" + r->label + "?s=64" : std::string{});
         o_ward.T("txt." + p + "name", on ? r->name : std::string{});
         for (int j = 0; j < 2; ++j)
