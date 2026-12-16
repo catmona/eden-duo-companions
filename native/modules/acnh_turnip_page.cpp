@@ -269,15 +269,15 @@ void Page::V5(const Values& v) {
     const std::string tops = in.buy > 0 ? Grouped(in.buy, de) : "";
     T("turn.o.unk.s", known ? "" : has_price ? (tops.empty() ? (de ? "Kein Muster passt zu diesen Preisen: verkauf, wenn er steigt" : "No pattern fits these prices: sell when the price climbs")
                                                              : (de ? "Kein Muster passt: verkauf ü" "ber Daisy Maes " + tops : "No pattern fits: sell above Daisy Mae's " + tops))
-                                   : de ? "Muster der letzten Woche noch nicht gesehen: Chancen ab n\xc3\xa4" "chster Woche"
-                                        : "Last week's pattern not seen yet: odds from next week");
+                                   : de ? "Die Chancen kommen mit dem ersten Preis am Montag"
+                                        : "The odds come with Monday's first price");
     static const char* const EnLow[4] = {"up and down", "big spike", "falling", "small spike"};
     const std::string after = in.last >= 0 ? std::string{de ? De[in.last] : EnLow[in.last]} : "";
     T("turn.o.say", has_price && !fits ? (de ? "Muster dieser Woche" : "This week's pattern")
                     : in.last >= 0 ? (de ? "Muster dieser Woche, nach letzter Woche: " + after + (has_price ? " und den Preisen bisher" : "")
                                        : "This week's pattern, after last week's " + after + (has_price ? " and the prices so far" : ""))
-                    : has_price ? (de ? "Muster dieser Woche, nach den Preisen bisher (letzte Woche nicht gesehen)"
-                                      : "This week's pattern, from the prices so far (last week not seen)")
+                    : has_price ? (de ? "Muster dieser Woche, nach den Preisen bisher"
+                                      : "This week's pattern, from the prices so far")
                                 : (de ? "Muster dieser Woche" : "This week's pattern"));
 
     std::string head, value, tail;
@@ -354,8 +354,7 @@ void Page::V5(const Values& v) {
     const std::string weeks = std::to_string(rows) + (de ? (rows == 1 ? " Woche" : " Wochen") : rows == 1 ? " week" : " weeks");
     T("turn.past.t", sold_weeks == 0 ? "" : (made_all > 0 ? "+" : "") + Grouped(made_all, de) + (de ? " Sternis in " : " Bells in ") + weeks);
     T("turn.past.a", rows > 0 ? "" : de ? "Noch keine vergangenen Wochen" : "No past weeks yet");
-    T("turn.past.b", rows > 0 ? "" : de ? "Wenn diese Woche endet, steht sie hier mit Gewinn oder Verlust."
-                                        : "When this week ends, it shows here with what you made or lost.");
+    T("turn.past.b", "");
     T("turn.past.h", de ? "Vergangene Wochen" : "Past weeks");
     I("turn.past.nar", !de ? 1 : 0);
     I("turn.past.wide", !de ? 0 : 1);
