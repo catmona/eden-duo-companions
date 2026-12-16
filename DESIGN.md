@@ -4,6 +4,18 @@ render: python ~/personal/eden-duo-build/acnh-v3/lab/lab.py --all --out .senti/r
 ## Rules (each answerable yes or no from a render)
 - No card reads as a table: no ruled rows of label/value pairs; values sit in game-styled panels with art. source: "I like what's shown on the wardrobe card but again it kinda looks like a spreadsheet. we need it to be designed better" (2026-12-07, 9-replay #10)
 - Every image, frame, font and animation comes from the game's own assets (gametex/ index), none drawn or stand-in. source: "again make sure everything is done using REAL game assets and styles and animations and stuff" (2026-12-07, 9-replay #12)
+- Every button, tab and filter chip carries the game's stripe texture, on every colour. source: owner 2026-12-03 (all buttons get texture); lost on filter chips once (2026-12-08)
+- Paper grain only where the game itself uses paper (Critterpedia sheet, notebook, DIY recipe, pinned notes, critter cards), and clean, never dirty; never on buttons, rows, boards or cloth. source: owner 2026-12-03
+- Sheets that lie on top of a page keep the stitched seam. source: owner 2026-12-03 (liked the stitching); lost twice before
+- No two borders close together, no coloured box with its own line inside a card; at least 18 px inside every card. source: owner 2026-12-03
+- The map is the focus: no heavy wooden board behind it, and no ticks or marks drawn on it. source: owner 2026-12-03, 2026-12-07
+- Panels are light themes close to the cream, sized to the content they expect; no new structures, nothing too colourful or distinct. source: owner 2026-12-02
+- No filler: when there is not enough to show, the panel shrinks instead of padding. source: owner 2026-11-30
+- One text size per line (never a small label beside a big value on one line), from four sizes in all. source: owner 2026-12-06, 2026-12-07
+- Not over-styled: no ribbons on tickets, tilted tickets or extra plates; the island-name ribbon is the one ribbon. source: owner 2026-12-07
+- A villager at home shows a small bare face at the house's corner, never a house behind or on the face; outdoor badges that would cover each other stand side by side, not fanned. source: owner 2026-12-02
+- One mark means one thing: no icon reused for two meanings. source: owner 2026-12-03
+- No friendship hearts or friendship numbers anywhere. source: owner 2026-11-30, repeated 2026-12-15
 
 ## Open (needs the owner's detail before it can be judged)
 - <the line the owner named>: <what it should look like>. source: "i still dont like that line. make it look better" (2026-12-07, 9-replay #11; needs the owner's detail)
