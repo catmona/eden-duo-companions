@@ -121,6 +121,8 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
             g->count += n;
     }
     const bool pockets = slots > 0;
+    o_shop.I("shop.rd.pk", pockets ? 1 : 0);
+    o_shop.I("shop.rd.lk", s.cranny_ok ? 1 : 0);
     o_shop.T("shop.sell", pockets ? Num(sell) : "");
     o_shop.T("shop.after", pockets && s.wallet >= 0 ? "Wallet after " + Num(s.wallet + sell) : "");
     o_shop.T("shop.after.n", pockets && s.wallet >= 0 ? Num(s.wallet + sell) : "");

@@ -13,6 +13,7 @@
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
 #include "acnh_lang.h"
+#include "acnh_shops.h"
 
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
 #include <sys/system_properties.h>
@@ -236,23 +237,28 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             kic = std::string{Key} + "map/icon/museum?s=34";
         else if (ci && ci->menu_icon.starts_with("Layout_MenuIcon_"))
             kic = std::string{Key} + "icon/menu/" + ci->menu_icon.substr(16) + "?s=34";
-        look(icon(it.id, 190), kic, std::string{word} + "  \xC2\xB7  in your pockets", name_of(it.id, it.free));
+        look(icon(it.id, 190), "", "", name_of(it.id, it.free));
         if (wanted)
             band(3, std::string{Key} + "icon/npc/owl?s=36&trim=1", "Blathers still wants this one");
         else if (museum && donated)
             band(2, std::string{Key} + "icon/npc/owl?s=36&trim=1", "Blathers has this one");
-        else if (counter > 0)
-            band(1, ui + "icon/box?s=36", "The box takes it at any hour");
+        else if (counter > 0 && s.clock_ok) {
+            // WHY: the counter pays the full price, the box 80 % a day later: while the shop is open the counter wins
+            const auto at = shops::At(shops::HoursOf(0, shops::kOrdinance), s.h, s.mi);
+            const auto Clock12 = [](int h) {
+                return h == 12 ? std::string{"noon"}
+                               : std::to_string(h % 12 ? h % 12 : 12) + (h < 12 || h == 24 ? " AM" : " PM");
+            };
+            band(at.open ? 2 : 1, ui + "icon/bellr?s=36",
+                 at.open ? "Nook's Cranny is open until " + Clock12(at.hour) : "Nook's Cranny opens at " + Clock12(at.hour));
+        }
         else
             band(1, ui + "icon/pocket?s=36", "Nook's Cranny does not buy this one");
-        facts({{"The box pays", bell34, counter > 0 ? Num(box) : ""},
-               {"Paid", "", "Tomorrow"},
-               {"The counter pays", bell34, counter > 0 ? Num(counter) : ""}});
-        std::vector<Row> rs;
-        if (wanted)
-            rs.push_back({std::string{Key} + "map/icon/museum?s=60", "Give it to Blathers", "Donate it at the museum"});
         if (counter > 0)
-            rs.push_back({ui + "icon/bellr?s=64", "Or sell it at the counter today", "8 AM to 10 PM"});
+            facts({{"The box pays", bell34, Num(box)}, {"The counter pays", bell34, Num(counter)}});
+        else
+            facts({});
+        std::vector<Row> rs;
         {
             int64_t all = 0, all_counter = 0;
             int things = 0;
@@ -270,12 +276,12 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 ++things;
             }
             if (things > 1 && all > box) {
-                rs.push_back({ui + "icon/box?s=64",
-                              "With the " + std::to_string(things - 1) + " other things you carry: box " + Num(all) + " Bells",
-                              "counter " + Num(all_counter)});
+                rs.push_back({ui + "icon/box?s=64", "The box pays tomorrow", Num(all)});
+                rs.push_back({ui + "icon/bellr?s=64", "The counter pays", Num(all_counter)});
             }
+            section('A', rs.empty() ? -1 : static_cast<int>(std::min<size_t>(rs.size(), 3)), rs.empty() ? "" : "Everything you carry",
+                    rs.empty() ? "" : std::to_string(things) + " things, tools kept");
         }
-        section('A', static_cast<int>(std::min<size_t>(rs.size(), 3)), "Other ways to part with it", "");
         rows('A', 3, rs);
         break;
     }
@@ -396,7 +402,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         // WHY: the PC lab's romfs lacks the Happy Home Paradise furniture icons
         look(globe ? std::string{Key} + "icon/item/" + std::to_string(globe) + "?s=190&trim=1" : ui + "icon/hotel?s=190",
              "",
-             "Furniture", globe ? name_of(globe) : "");
+             "", globe ? name_of(globe) : "");
         if (globe && xs.collect_ok) // WHY: PlayerOther.ItemCollectBit holds the items the catalog lists
             band(xs.Collected(globe) ? 2 : 3, "",
                  xs.Collected(globe) ? "In your catalog" : "Not in your catalog yet");
@@ -417,10 +423,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             fs.push_back(have >= tickets_price ? Fact{"After buying", ticket34, Num(have - tickets_price)}
                                                : Fact{"Tickets short", ticket34, Num(tickets_price - have)});
         // WHY: the tickets held are no item in ItemParam (no HotelTicket label in the 11,445 items)
-        if (have < 0 && tickets_price > 0) {
-            const int64_t r = (tickets_price + 199) / 200;
-            fs.push_back({"Earned by", ui + "icon/hotel?s=34", Num(r) + (r == 1 ? " design" : " designs")});
-        }
+
         static const char* const kOther[] = {"FtrHotelMug", "FtrHotelClockW", "FtrHotelTowelrackWall"};
         // WHY: a souvenir costs ItemParam.Price / 100 tickets
         int64_t all4 = tickets_price, cheaper = 0;
@@ -430,8 +433,6 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                     all4 += ci->price / 100;
                     cheaper += ci->price / 100 < tickets_price ? 1 : 0;
                 }
-        if (fs.size() < 3 && tickets_price > 0 && all4 > tickets_price)
-            fs.push_back({"All four", ticket34, Num(all4)});
         facts(fs);
         int listed = 0, known = 0;
         for (int k = 0; k < 3; ++k)
@@ -439,7 +440,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 ++known, listed += xs.Collected(id) ? 1 : 0;
         const bool same = known == 3 && (listed == 0 || listed == 3);
         section('T', 0, cheaper == 3 ? "For fewer tickets" : "Also at the desk",
-                same ? (listed == 0 ? "you have had none yet" : "you have had all three") : "");
+                same ? (listed == 0 ? "none in your catalog yet" : "all three in your catalog") : "");
         for (int k = 0; k < 3; ++k) {
             const uint16_t id = by_label(kOther[k]);
             const auto* ci = id ? cat->FindItem(id) : nullptr;
@@ -461,8 +462,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             section('C', 1, "Your tickets", buy);
             rows('C', 1, {{ui + "icon/ticket?s=64", "Hotel Tickets", Num(have)}});
         } else {
-            section('C', 1, "At the hotel desk", "");
-            rows('C', 1, {{ui + "icon/hotel?s=64", "Each room you design earns", "200 Hotel Tickets"}});
+            section('C', -1, "", "");
+            rows('C', 0, {});
         }
         break;
     }

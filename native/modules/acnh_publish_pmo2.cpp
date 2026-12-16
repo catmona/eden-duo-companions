@@ -342,7 +342,8 @@ void Publisher::BuildTailor(const live::LiveSnapshot& s) {
         o_tailor.T(p + "cnt", n >= 2 ? std::to_string(n) + " residents" : n == 1 ? "1 resident" : "");
         const int stw = DrawnW(widths, StyleWord[sx], 26);
         o_tailor.I(p + "cx", stw > 0 ? stw + 16 : 0);
-        o_tailor.I(p + "none", n == 0 && !res.empty() ? 1 : 0);
+        o_tailor.I(p + "on", n > 0 || res.empty() ? 1 : 0);
+        o_tailor.I(p + "none", 0);
         o_tailor.T(p + "nonetxt", n == 0 ? std::string{"No resident wears it"} : "");
         const int k3 = n > 4 ? 3 : n, plus = n > 4 ? n - 3 : 0, cols = k3 + (plus ? 1 : 0);
         o_tailor.I(p + "n", k3);
@@ -365,6 +366,13 @@ void Publisher::BuildTailor(const live::LiveSnapshot& s) {
             o_tailor.T(q + "name", r->name);
         }
     }
+    int cells = 0;
+    for (int x = 1; x <= 6; ++x)
+        cells += who[static_cast<size_t>(x)].empty() && !res.empty() ? 0 : 1;
+    // WHY: the style cells stand in three rows of 278 px over a card of 39 strips of 20 px; rows nobody wears close up
+    const int gone = 3 - std::max(1, (cells + 1) / 2);
+    o_tailor.I("tailor.foot", -278 * gone);
+    o_tailor.I("tailor.midn", 39 - 278 * gone / 20);
     o_tailor.key = key;
 }
 
