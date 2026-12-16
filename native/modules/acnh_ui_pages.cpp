@@ -945,6 +945,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         const int fx = (720 - w) / 2;
         draw::Composite(out, e, fx + 36 - e.w, 12);
         draw::Composite(out, draw::FlipH(e), fx + w - 36, 12);
+        const theme::Scope face{theme::Look() == 3 ? 3 : 0};
         draw::Composite(out, Card(art, w, 88, C("6b54264a"), 12), fx, 6);
         draw::Composite(out, Card(art, w, 88, c, 12), fx, 0);
         return true;
@@ -1469,8 +1470,14 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             const double d = key.Num("s", 48);
             const std::string k = key.Str("k", "made");
             out = Card(art, d, d, C("e9dcb2"), d * 0.22);
-            if (k == "none")
+            if (k == "none") {
+                Image ghost = ui::ItemBadge(art, "made", d * 0.95);
+                for (size_t i = 3; i < ghost.rgba.size(); i += 4)
+                    ghost.rgba[i] = static_cast<uint8_t>(ghost.rgba[i] * 3 / 10);
+                if (!ghost.Empty())
+                    draw::PasteC(out, ghost, out.w / 2.0, out.h / 2.0);
                 return true;
+            }
             const Image mk = ui::ItemBadge(art, k, d * (k == "can" || k == "both" ? 0.98 : 0.95));
             if (mk.Empty())
                 return false;

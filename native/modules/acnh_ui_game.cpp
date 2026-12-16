@@ -513,6 +513,13 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
         if (n == "page") {
             square(key.Num("s", 38), 100);
             p.Put(p.Mask("LCatalogShoppingOnlineCatBtn", "IconCat_LimitedTime^s", key.Col("c", Cream)), 50, 50, 96);
+            if (key.params.contains("top")) {
+                Image t = p.Mask("LCatalogShoppingOnlineCatBtn", "IconCat_LimitedTime^s", key.Col("top", Cream));
+                for (int y = t.h * 3 / 10; y < t.h; ++y)
+                    for (int x = 0; x < t.w; ++x)
+                        t.At(x, y)[3] = 0;
+                p.Put(t, 50, 50, 96);
+            }
             return true;
         }
         if (n == "crit") {
