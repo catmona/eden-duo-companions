@@ -747,12 +747,12 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         for (size_t i = 3; i < t.rgba.size() && !cut; i += 4)
             cut = t.rgba[i] < 250;
         const Rgba ink = k == 5 ? (day ? C("e2ead5") : C("aab0ee")) : day ? C("a88a52") : C("aab0ee");
-        static const double kPeak[][2] = {{0.2, 0.24}, {0.2, 0.05}, {0.2, 0.24}, {0.13, 0.1}, {0.2, 0.24}, {1.0, 0.1}};
+        static const double kPeak[][2] = {{0.2, 0.24}, {0.2, 0.05}, {0.2, 0.24}, {0.13, 0.1}, {0.2, 0.24}, {1.0, 0.08}};
         const double peak = kPeak[k][day ? 0 : 1];
         out = Image(w, h);
         for (int y = 0; y < h; ++y)
             for (int x = 0; x < w; ++x) {
-                const uint8_t* q = t.At(x % t.w, y % t.h);
+                const uint8_t* q = k == 5 ? t.At(x * 5 / 8 % t.w, y * 5 / 8 % t.h) : t.At(x % t.w, y % t.h);
                 const double m = cut ? q[3] / 255.0 : (q[0] + q[1] + q[2]) / 765.0;
                 const double side = std::min({1.0, (x + 1) / 200.0, (w - x) / 200.0});
                 const double fade = std::min({1.0, (y + 1) / 90.0, (h - y) / 90.0}) * side * side;
