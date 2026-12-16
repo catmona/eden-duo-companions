@@ -59,10 +59,10 @@ enum Scr {
 const char* const kRow[] = {"",       "office", "house",  "abd",      "stop",  "mabel",  "cranny",
                             "rating", "bridge", "stamps", "gulliver", "hotel", "dreamie"};
 
-constexpr int Y1 = 128, GAP = 24, BOT = 1056;
-constexpr int HeroTall = 296, HeroShort = 248, HeroCompact = 200, PathH = 296, PathShort = 248,
+constexpr int Y1 = 128, GAP = 24;
+constexpr int HeroTall = 296, HeroShort = 208, HeroCompact = 164, PathH = 312, PathShort = 248,
               SlotsH = 214, MeterH = 164, GridHead = 92, GridRow = 120, GridGap = 16, MoneyH = 150,
-              StarsH = 222, StarsShort = 148, StampH = 640;
+              StarsH = 222, StarsShort = 200, StampH = 640;
 
 const char* const kStage[] = {"",     "Tent",  "House",    "Bigger",  "Back",
                               "Left", "Right", "Upstairs", "Basement"};
@@ -193,16 +193,21 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         o.T("rp.H.kind", kind);
         o.T("rp.H.big", big);
         const bool b = band > 0 && !btxt.empty();
-        for (int k = 1; k <= 3; ++k)
-            o.I("rp.H.bk" + std::to_string(k), b && band == k ? 1 : 0);
+        for (int k = 1; k <= 3; ++k) {
+            o.I("rp.H.bk" + std::to_string(k), b && band == k && tall ? 1 : 0);
+            o.I("rp.H.bs" + std::to_string(k), b && band == k && !tall ? 1 : 0);
+        }
         o.T("rp.H.bicon", b ? bicon : std::string{});
         o.T("rp.H.btxt", b ? btxt : std::string{});
-        o.I("rp.H.bx", (bicon.empty() ? -38 : 0) + (tall ? 0 : -48));
+        const int tx = tall ? 0 : -88;
+        o.I("rp.H.bx", (bicon.empty() ? -38 : 0) + tx);
         o.I("rp.H.b", b ? 1 : 0);
-        o.I("rp.H.tall", tall ? 1 : 0);
-        o.I("rp.H.short", tall ? 0 : 1);
         o.I("rp.H.hk", hk);
-        o.I("rp.H.tx", tall ? 0 : hk == 0 ? -48 : -96);
+        o.I("rp.H.tx", tx);
+        o.I("rp.H.c", hk == 2 ? 1 : 0);
+        o.I("rp.H.nc", hk == 2 ? 0 : 1);
+        for (int k = 0; k <= 2; ++k)
+            o.I("rp.H.t" + std::to_string(k), hk == k ? 1 : 0);
         for (size_t k = 0; k < 3; ++k) {
             const std::string p = "rp.H.f" + std::to_string(k) + ".";
             const Fact f = k < fs.size() ? fs[k] : Fact{};
@@ -220,16 +225,23 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         int state;
     };
     const auto path = [&](const std::string& t, const std::string& note,
-                          const std::vector<Step>& st, const std::string& cap) {
+                          const std::vector<Step>& st, const std::string& cap,
+                          bool order_by_state = false) {
         pill("rp.P.", t);
         o.T("rp.P.n", note);
+        std::vector<Step> sorted = st;
+        if (order_by_state)
+            std::stable_sort(sorted.begin(), sorted.end(), [](const Step& a, const Step& b) {
+                const auto rank = [](int s) { return s == 1 ? 0 : s == 2 ? 1 : 2; };
+                return rank(a.state) < rank(b.state);
+            });
         const int n = std::clamp(static_cast<int>(st.size()), 1, 8);
         const int span = 976, step = n > 1 ? span / (n - 1) : 0;
         const int x0 = n > 1 ? 24 + 18 + 90 : 620;
         for (int k = 0; k < 8; ++k) {
             const std::string p = "rp.P.d" + std::to_string(k) + ".";
             const bool live = k < n && k < static_cast<int>(st.size());
-            const Step d = live ? st[static_cast<size_t>(k)] : Step{};
+            const Step d = live ? sorted[static_cast<size_t>(k)] : Step{};
             o.I(p + "x", live ? x0 + k * step : -2000);
             o.T(p + "i", d.icon);
             o.T(p + "l", d.label);
@@ -442,7 +454,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                       Num(whole - loan) + " of " + Num(whole) + " paid", Num(loan) + " to go",
                       static_cast<int>((whole - loan) * 1000 / std::max<int64_t>(whole, 1)), 0);
         }
-        if (kVariant == 2 && s.miles >= 0) {
+        if (kVariant == 1 && s.miles >= 0) {
             const int64_t more = 500 - s.miles % 500;
             meter("M2", ui + "icon/milec?s=64", "Nook Miles", Num(s.miles) + " Miles",
                   Num(more) + " to the next Bell voucher", static_cast<int>((500 - more) * 2), 0);
@@ -466,8 +478,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
              s.miles >= 0 ? Num(s.miles) + " Miles" : "Not read", got == 0 ? 3 : 0,
              ui + "icon/milec?s=34", got == 0 ? "Today's login Miles are waiting" : "",
              {{"Bell vouchers", ui + "icon/milec?s=34", nv > 0 ? Num(nv) : ""},
-              {"Worth", bell34, nv > 0 && abd_voucher > 0 ? Num(nv * abd_voucher) : ""},
-              {"In your wallet", bell34, s.wallet >= 0 ? Num(s.wallet) : ""}});
+              {"Worth", bell34, nv > 0 && abd_voucher > 0 ? Num(nv * abd_voucher) : ""}});
         std::vector<Cell> cs;
         for (const live::Item& it : s.stock_catalog) {
             if (it.Empty() || cs.size() >= 9)
@@ -504,7 +515,9 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         const auto gate = [](int v) { return v < 0 ? 0 : v > 0 ? 1 : 0; };
         std::vector<Step> st{
             {ui + "icon/owl?s=40&c=fffbe9", "Museum", gate(xs.museum_construction[0])},
-            {std::string{Key} + "icon/menu/Leaf?s=40", "Cranny", gate(xs.market_construction2)},
+            {ui + "npcphoto?who=" +
+                 (NpcLabel("Timmy").empty() ? std::string{"mmt"} : NpcLabel("Timmy")) + "&s=40",
+             "Cranny", gate(xs.market_construction2)},
             {ui + "npcphoto?who=rco&face=1&s=40", "Services", gate(xs.office_construction1)},
             {ui + "icon/bellc?s=40", "Buy from her",
              xs.hgh_bought > 0    ? 1
@@ -512,16 +525,14 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                                   : 0},
             {ui + "npcphoto?who=" + (hgh.empty() ? std::string{"hgh"} : hgh) + "&s=40", "Her shop",
              ready ? 1 : 0}};
-        path("Toward the Able Sisters", "", st,
-             ready ? "Her shop is ready to be built"
-                   : "She decides on a later visit, after you buy from her");
+        path("Toward the Able Sisters", "", st, "", true);
         break;
     }
     case Cranny: {
         const int days = xs.market_days;
         title("Nook's Cranny", "Timmy and Tommy");
         const std::string tim = NpcLabel("Timmy");
-        if (kVariant == 1)
+        if (kVariant == 1 || days < 0)
             hero(ui + "npcphoto?who=" + (tim.empty() ? std::string{"mmt"} : tim) + "&s=220",
                  "Toward a bigger shop",
                  days >= 0 ? "Day " + Num(std::min(days, 30)) + " of 30"
@@ -529,7 +540,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                  days >= 30 ? 2 : 0, "",
                  days >= 30 ? "Open long enough: sales and Mabel decide the rest" : "", {});
         std::vector<Step> st{
-            {std::string{Key} + "icon/menu/Leaf?s=40", "30 days open",
+            {ui + "icon/timer?s=40", "30 days open",
              days >= 30  ? 1
              : days >= 0 ? 2
                          : 0},
@@ -538,13 +549,11 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                  (NpcLabel("Mabel").empty() ? std::string{"hgh"} : NpcLabel("Mabel")) + "&s=40",
              "Mabel's visit", xs.tailor_count > 0 ? 1 : 0}};
         if (kVariant == 2 && days >= 0)
-            meter("M1", ui + "npcphoto?who=" + (tim.empty() ? std::string{"mmt"} : tim) + "&s=64",
-                  "Open toward a bigger shop", Num(std::min(days, 30)) + " of 30 days",
-                  days >= 30 ? "long enough" : Num(30 - days) + " to go",
-                  std::min(days, 30) * 1000 / 30, 0);
+            hero(ui + "npcphoto?who=" + (tim.empty() ? std::string{"mmt"} : tim) + "&s=220",
+                 "Toward a bigger shop", "Day " + Num(std::min(days, 30)) + " of 30", 0, "", "",
+                 {{"Mabel's visit", "", xs.tailor_count > 0 ? "Done" : "Not yet"}});
         else
-            path("What the upgrade needs", "", st,
-                 "Sales are not read: about 200,000 Bells in all");
+            path("What the upgrade needs", "", st, "", true);
         break;
     }
     case Rating: {
@@ -552,10 +561,23 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         const int stars = xs.rating[live::ExtraSnapshot::RStars];
         const int life = xs.rating[live::ExtraSnapshot::RLife],
                   nat = xs.rating[live::ExtraSnapshot::RNature];
-        if (unlock <= 0 || stars < 1) {
+        const bool given = unlock > 0 && stars >= 1;
+        if (!given) {
             title("Island rating", "Isabelle");
-            hero(ui + "npcphoto?who=sza&s=220", "Island rating",
-                 unlock < 0 ? "Not read" : "Not given yet", 0, "", "", {});
+            if (kVariant == 2) {
+                hero(ui + "npcphoto?who=sza&s=220", "", "Not given yet", 0, "", "", {});
+            } else {
+                o.T("rp.R.pic", ui + "npcphoto?who=sza&s=136");
+                for (int k = 0; k < 5; ++k) {
+                    o.I("rp.R.s" + std::to_string(k) + ".on", 0);
+                    o.I("rp.R.s" + std::to_string(k) + ".off", 1);
+                }
+                o.T("rp.R.big", "Not given yet");
+                o.T("rp.R.btxt", "");
+                o.I("rp.R.hk", 0);
+                o.I("rp.R.b", 0);
+                put("R", StarsShort);
+            }
             break;
         }
         const int up0 = std::max({xs.rating[live::ExtraSnapshot::RUpLife],
@@ -586,6 +608,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                  Num(stars) + (stars == 1 ? " star" : " stars"), held.empty() ? 0 : 3, "", held,
                  {});
         } else {
+            o.T("rp.R.pic", ui + "npcphoto?who=sza&s=136");
             o.I("rp.R.hk", held.empty() ? 0 : 1);
             o.I("rp.R.b", held.empty() ? 0 : 1);
             put("R", held.empty() ? StarsShort : StarsH);
@@ -618,7 +641,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         }
         // WHY: the game allows 10 of each since version 2.0 (8 before)
         constexpr int kMax = 10;
-        title("Bridges and inclines", read ? Num(bridges + slopes) + " built" : std::string{});
+        title("Bridges and inclines", "");
         if (read) {
             std::vector<std::pair<std::string, bool>> b, i;
             for (int k = 0; k < kMax; ++k) {
@@ -627,18 +650,14 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             }
             if (kVariant == 2) {
                 meter("M1", std::string{Key} + "icon/menu/Bridge?s=64", "Bridges",
-                      Num(bridges) + " of " + Num(kMax) + " built",
-                      Num(kMax - bridges) + " more allowed", bridges * 1000 / kMax, 0);
+                      Num(bridges) + " of " + Num(kMax) + " built", "", bridges * 1000 / kMax, 0);
                 meter("M2", std::string{Key} + "icon/menu/Slope?s=64", "Inclines",
-                      Num(slopes) + " of " + Num(kMax) + " built",
-                      Num(kMax - slopes) + " more allowed", slopes * 1000 / kMax, 0);
+                      Num(slopes) + " of " + Num(kMax) + " built", "", slopes * 1000 / kMax, 0);
             } else {
                 slots("S1", "Bridges", Num(bridges) + " of " + Num(kMax), b);
                 slots("S2", "Inclines", Num(slopes) + " of " + Num(kMax), i);
             }
         }
-        money({{"In your wallet", bell34, s.wallet >= 0 ? Num(s.wallet) : ""},
-               {"In savings", bell34, s.bank >= 0 ? Num(s.bank) : ""}});
         break;
     }
     case Stamps: {
@@ -749,37 +768,23 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         const bool room = residents >= 0 && residents < 10;
         hero(ui + "npcphoto?who=" + who + "&s=220", "Ask them to move in?",
              residents < 0 ? nm
-             : room        ? "There is room"
-                           : "Your island is full",
-             residents < 0 ? 0
-             : room        ? 2
-                           : 3,
-             "",
-             residents < 0 ? ""
              : room ? Num(10 - residents) + (10 - residents == 1 ? " plot free" : " plots free")
-                    : "10 residents: someone must move out first",
-             {});
+                    : "Your island is full",
+             0, "", "", {});
         break;
     }
     default:
         break;
     }
 
-    // WHY: v2's open questions (report-places.md): the house path before the loan at Tom Nook's,
-    // the grid before the Miles at the Nook Stop, the path before Mabel's visit line, the parts
-    // before Gulliver's time
-    if (kVariant == 2 && stack.size() >= 2 &&
-        (scr == Office || scr == Stop || scr == Mabel || scr == Gulliver))
+    // WHY: the order each version asks the owner about (report-places.md open questions)
+    if (stack.size() >= 2 &&
+        ((kVariant == 2 && (scr == Office || scr == Stop || scr == Gulliver)) ||
+         (kVariant == 1 && scr == Mabel)))
         std::swap(stack[0], stack[1]);
     if (kVariant == 2 && scr == House && stack.size() >= 3)
         stack.pop_back();
-    int total = 0;
-    for (const auto& p : stack)
-        total += p.h;
-    total += stack.empty() ? 0 : GAP * (static_cast<int>(stack.size()) - 1);
     int y = Y1;
-    if (kVariant == 2 && total < BOT - Y1)
-        y = Y1 + (BOT - Y1 - total) / 3;
     const uint64_t t = live::NowMs() - rp_t0;
     static const char* const kAll[] = {"H", "P", "S1", "S2", "M1", "M2", "G", "C", "R", "T"};
     for (const char* f : kAll) {
