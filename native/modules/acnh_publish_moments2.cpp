@@ -170,7 +170,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     const auto title = [&](const std::string& t, const std::string& sub) {
         const int pw = std::clamp(w44(t) + 64, 160, 880);
         o.T("m2.title", t);
-        o.T("m2.plate", ui + "nameplate?w=" + std::to_string(pw) + "&h=64&c=" + kGreen + "&cw=900");
+        o.T("m2.plate", ui + "nameplate?w=" + std::to_string(pw) + "&h=72&c=" + kGreen + "&cw=900");
         o.I("m2.subx", pw);
         o.T("m2.sub", sub);
     };

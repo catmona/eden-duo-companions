@@ -99,7 +99,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     const auto title = [&](const std::string& t, const std::string& sub) {
         const int pw = std::clamp(w44(t) + 64, 160, 880);
         o.T("pg2.title", t);
-        o.T("pg2.plate", ui + "nameplate?w=" + std::to_string(pw) + "&h=64&c=" + kGreen + "&cw=900");
+        o.T("pg2.plate", ui + "nameplate?w=" + std::to_string(pw) + "&h=72&c=" + kGreen + "&cw=900");
         o.I("pg2.subx", pw);
         o.T("pg2.sub", sub);
     };
