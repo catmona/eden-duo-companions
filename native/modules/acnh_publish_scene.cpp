@@ -819,7 +819,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     t.T("tk.lk", card ? f.likes : std::string{});
 
     // WHY: the page's places (h/patch_v5talkr2.py): the column runs ColTop .. Foot (the mat's foot); the photo and poster sit on its foot
-    constexpr int ColTop = 310, KeepTop = 770, Gap = 32, DecoMin = 64;
+    constexpr int ColTop = 310, KeepTop = 770, Gap = 32, DecoMin = 80;
     constexpr int SecH[TalkSections] = {40, 180, 80, 220};
     const bool on[TalkSections] = {card && f.notice > 0, card && f.tier >= 0, card && !f.bday.empty(),
                                    card && f.keep != 0};
@@ -832,7 +832,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     for (int k = 0; k < 3; ++k)
         if (on[k])
             top += SecH[k], ++ntop;
-    const int deco_top = ColTop + top + (ntop + 1) * Gap - Gap / 2, deco_bot = KeepTop - Gap;
+    const int deco_top = ColTop + top + (ntop + 1) * Gap - Gap / 2, deco_bot = KeepTop - Gap / 2 - 36;
     const bool deco = card && deco_bot - deco_top >= DecoMin;
     const int gap = deco ? Gap : std::max(Gap, (KeepTop - ColTop - top) / (ntop + 1));
     int y = ColTop + gap;

@@ -584,44 +584,46 @@ bool GlyphDisc(Art& art, const ArtKey& key, const Pal& p, Image& out) {
 
 bool Deco(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     const int w = std::clamp(key.Int("w", 562), 60, 1200), h = std::clamp(key.Int("h", 688), 60, 1000);
-    const int y0 = std::clamp(key.Int("y0", 0), 0, h), y1 = std::clamp(key.Int("y1", h), y0, h), d = key.Int("d", 1);
-    if (y1 - y0 < 40)
-        return false;
+    const int y0 = std::clamp(key.Int("y0", 0), 0, h), y1 = std::clamp(key.Int("y1", h), y0, h), d = key.Int("d", 3);
     out = Image(w, h);
     const bool day = theme::Mode() == 0;
     const theme::Scope raw{0};
     const Rgba ink = Th(draw::Mix(p.acc, Cream, 0.15f));
     const int rh = y1 - y0;
-    if (d == 1) {
-        const Image t = art.Tex("LProfileBtn", "ProfilePattern05^s");
-        if (t.Empty())
+    if (d == 3) {
+        const Image t = art.Tex("LProfileBtn", "ProfilePattern00^s");
+        if (t.Empty() || t.w <= 0 || t.h <= 0)
             return false;
-        const int s = std::min(rh, 300);
-        const Image f = draw::Fit(draw::MaskTint(draw::CropAlpha(t), ink, 46), s, s);
-        draw::Composite(out, f, (w - f.w) / 2, y0 + (rh - f.h) / 2);
+        const int rows = rh / t.h, top = y0 + (rh - rows * t.h) / 2;
+        const auto in = [&](int x, int y) { return t.At(x % t.w, (y % t.h + t.h) % t.h)[3] >= 128; };
+        for (int y = 0; y < rows * t.h; ++y)
+            for (int x = 0; x < w; ++x)
+                if (in(x, y) && (!in(x, y - 1) || !in(x, y + 1)))
+                    Blend(out, x, top + y, ink, day ? 0.55 : 0.6);
         return true;
     }
-    const Image t = d == 2   ? art.Tex("LRingMenuToolsBtn", "KumoPat^s")
-                    : d == 4 ? art.Tex("LProfileBtn", "ProfilePattern03^z")
-                             : art.Tex("LProfileBtn", "ProfilePattern00^s");
+    if (rh < 40)
+        return false;
+    const Image t = art.Tex("LProfileBtn", "ProfilePattern03^z");
     if (t.Empty())
         return false;
     const double cover = std::max({double(w) / t.w, double(rh) / t.h, rh < 120 ? 0.6 : 0.0});
-    const int tw = d == 2 ? 160 : d == 4 ? static_cast<int>(t.w * cover + 0.5) : w;
-    const int th = d == 2 ? 160 : d == 4 ? std::max(rh, static_cast<int>(t.h * cover + 0.5)) : std::max(1, t.h * w / std::max(1, t.w));
-    Image tile = draw::Resize(t, tw, th);
-    if (d == 4)
-        tile = draw::Crop(tile, (tw - w) / 2, 0, (tw - w) / 2 + w, th);
+    const int tw = static_cast<int>(t.w * cover + 0.5), th = std::max(rh, static_cast<int>(t.h * cover + 0.5));
+    const Image tile = draw::Crop(draw::Resize(t, tw, th), (tw - w) / 2, 0, (tw - w) / 2 + w, th);
     for (int y = y0; y < y1; ++y) {
         const double edge = std::min({1.0, (y - y0) / 16.0, (y1 - 1 - y) / 16.0});
         for (int x = 0; x < w; ++x) {
-            const uint8_t* q = tile.At(x % tile.w, (y - y0) % tile.h);
             const double side = std::min({1.0, x / 120.0, (w - 1 - x) / 120.0});
-            const double line = d == 3 ? (q[3] >= 128 ? 1.0 : 0.0) : q[3] / 255.0;
-            const double cov = line * edge * side * side * (d == 4 ? 0.90 : day ? 0.26 : 0.34);
-            Blend(out, x, y, ink, cov);
+            Blend(out, x, y, ink, tile.At(x, y - y0)[3] / 255.0 * edge * side * side * 0.45);
         }
     }
+    return true;
+}
+
+bool Chip(Art& art, const ArtKey& key, const Pal& p, Image& out) {
+    const int w = std::clamp(key.Int("w", 76), 24, 300), h = std::clamp(key.Int("h", 80), 24, 300);
+    out = Image(w, h);
+    Plate(art, out, 0, 0, w, h, 14, Th(p.light));
     return true;
 }
 
@@ -706,6 +708,8 @@ bool BuildTalkCard(Art& art, const ArtKey& key, const std::string& piece, Image&
         ok = Keepsake(art, key, p, out);
     else if (piece == "tdeco")
         ok = Deco(art, key, p, out);
+    else if (piece == "tchip")
+        ok = Chip(art, key, p, out);
     else
         return false;
 #if EDEN_ACNH_DIAGNOSTICS
