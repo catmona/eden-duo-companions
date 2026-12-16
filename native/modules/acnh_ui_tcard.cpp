@@ -426,9 +426,9 @@ bool Board(Art& art, const ArtKey& key, int kind, const Pal& p, Image& out) {
 }
 
 bool Poster(Art& art, const ArtKey& key, const Pal& p, Image& out, std::string& note) {
-    const int w = std::clamp(key.Int("w", 488), 100, 488), h = std::clamp(key.Int("h", 610), 100, 700);
+    const int w = std::clamp(key.Int("w", 488), 100, 640), h = std::clamp(key.Int("h", 610), 100, 700);
     constexpr int B = 12;
-    out = Image(488, std::max(616, h + 6));
+    out = Image(std::max(488, w + 6), std::max(616, h + 6));
     Plate(art, out, 0, 6, w, h + 6, 8, Th(Shade));
     Plate(art, out, 0, 0, w, h, 8, Th(Cream));
     const PosterSource src = FindPoster(art, key.Str("who"));

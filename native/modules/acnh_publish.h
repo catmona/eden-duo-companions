@@ -641,7 +641,7 @@ private:
     std::array<int, TalkSections> tk_sec_y{};      ///< each section's offset from its manifest place
     std::array<int, TalkSections> tk_sec_piece{};  ///< the drop-in piece it rides (CardPieces f0 .. f3), -1 off
     std::array<int, TalkSections> tk_sec_rule{};   ///< the dashed rule above it: its offset, or -1 for none
-    int tk_variant = -1;                           ///< the card's height (TalkFeet index), -1 no card
+    int tk_variant = -1;                           ///< the card's board: 0 the column at full width, 1 a wider poster, -1 no card
     void TalkPage(const live::LiveSnapshot& s, Out& t, const std::string& who, const std::string& name,
                   const std::string& kick, bool resident);
     /// The card's animation clock (BuildCard / CardAnim): the renderer has no overshoot and no

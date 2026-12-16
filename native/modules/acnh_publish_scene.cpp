@@ -63,8 +63,9 @@ constexpr CardRole CardRoles[] = {
     {"alp", 2, "Remakes", "Umgestalten", 20, "Customizes furniture", "Gestaltet Möbel um", 0, "", ""},
     {"alw", 2, "Remakes", "Umgestalten", 20, "Customizes furniture", "Gestaltet Möbel um", 0, "", ""},
 };
-// WHY: the talk page's card heights (h/patch_v5talkr2.py FEET): the foot of the photo board, full height first
-constexpr int TalkFeet[] = {998, 900, 820, 740, 680, 620, 600, 560};
+// WHY: the talk page's two boards (h/patch_v5talkr2.py BOARDS): the poster's width and the column's shift right
+constexpr int TalkPosterW[] = {482, 622};
+constexpr int TalkColShift[] = {0, 140};
 constexpr uint32_t CardRib[] = {0, 0xFFFBE8, 0x5C4928, 0x5C4928, 0xFFFBE8};
 // WHY: 4.5:1 contrast or more on the cream card
 constexpr uint32_t CardAccText[] = {0, 0x285C42, 0x826028, 0x826028, 0x2F568C};
@@ -550,7 +551,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 tf.talked = at_home ? talked : -1;
                 if (moving == 1) {
                     tf.notice = 1;
-                    tf.notice_text = L("Packed up to move away", "Packt f\xC3\xBCr den Umzug");
+                    tf.notice_text = L("Moving out", "Zieht aus");
                     tf.notice_icon = std::string{pub::Key} + "ui/icon/box?s=56";
                 } else if (gift_id != 0xFFFE && cat) {
                     const std::string nm = cat->PocketItemName(static_cast<Lang>(std::max(lang, 0)), gift_id, gift_free);
@@ -804,8 +805,8 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     t.T("tk.kg.icon", card ? pre + "tglyph?k=1&d=68&i=" + std::to_string(resident || tk_house ? 12 : 4) : std::string{});
     t.T("tk.lk", card ? f.likes : std::string{});
 
-    // WHY: the page's places (h/patch_v5talkr2.py): sections start at ColTop, the card's foot is one of TalkFeet
-    constexpr int ColTop = 310, Gap = 44;
+    // WHY: the page's places (h/patch_v5talkr2.py): sections start at ColTop and end at the mat's foot
+    constexpr int ColTop = 310, Foot = 998, Roomy = 64;
     constexpr int SecH[TalkSections] = {80, 185, 80, 236, 244};
     bool on[TalkSections] = {card && f.notice > 0, card && f.tier >= 0, card && !f.bday.empty(),
                              card && f.keep != 0 && f.own >= 0, false};
@@ -815,31 +816,27 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     for (int k = 0; k < TalkSections; ++k)
         if (on[k])
             total += SecH[k], ++n;
-    tk_variant = -1;
-    if (card) {
-        tk_variant = 0;
-        for (int v = 0; v < static_cast<int>(std::size(TalkFeet)); ++v)
-            if (TalkFeet[v] >= ColTop + total + n * Gap)
-                tk_variant = v;
-    }
-    const int foot = tk_variant >= 0 ? TalkFeet[tk_variant] : TalkFeet[0];
-    const int gap = n ? std::max(0, foot - ColTop - total) / n : 0;
-    for (int v = 0; v < static_cast<int>(std::size(TalkFeet)); ++v)
+    const bool wide = card && ColTop + total + n * Roomy < Foot;
+    tk_variant = card ? (wide ? 1 : 0) : -1;
+    const int gap = !n ? 0 : wide ? (Foot - ColTop - total) / (n + 1) : std::max(0, Foot - ColTop - total) / n;
+    for (int v = 0; v < static_cast<int>(std::size(TalkPosterW)); ++v)
         t.I("tk.cv" + std::to_string(v), tk_variant == v ? 1 : 0);
-    // WHY: the photo frame fills the mat above the name plate: 24 px of plate shade and gap, the plate 110 px over the foot
-    const int ph = foot - 340, pw = std::min(482, (ph * 4 / 5) & ~1);
-    t.T("tk.poster", card ? pre + "tposter?k=1&w=" + std::to_string(pw) + "&h=" + std::to_string(ph) + "&who=" + who : std::string{});
+    t.I("tk.cx", TalkColShift[wide ? 1 : 0]);
+    t.T("tk.poster", card ? pre + "tposter?k=1&w=" + std::to_string(TalkPosterW[wide ? 1 : 0]) + "&h=658&who=" + who : std::string{});
     const int plate = std::clamp((widths.Measure(name) * 7 + 9) / 10 + 120, 320, 490);
     t.T("tk.rib", card ? pre + "tribbon?k=1&w=" + std::to_string(plate) : std::string{});
     int y = ColTop + gap, piece = 0;
     bool first = true;
+    const std::string mode = wide ? "w" : "";
     for (int k = 0; k < TalkSections; ++k) {
         tk_sec_piece[k] = on[k] ? piece++ : -1;
         tk_sec_y[k] = on[k] ? y - ColTop : 0;
         tk_sec_rule[k] = on[k] && !first && gap >= 40 ? y - gap / 2 - 2 - ColTop : -1;
         const std::string p = "tk.s" + std::to_string(k);
-        t.I(p + ".on", on[k] ? 1 : 0);
-        t.I(p + ".rl", tk_sec_rule[k] >= 0 ? 1 : 0);
+        t.I(p + ".on", on[k] && !wide ? 1 : 0);
+        t.I(p + ".won", on[k] && wide ? 1 : 0);
+        t.I(p + ".rl", tk_sec_rule[k] >= 0 && !wide ? 1 : 0);
+        t.I(p + ".wrl", tk_sec_rule[k] >= 0 && wide ? 1 : 0);
         if (on[k])
             y += SecH[k] + gap, first = false;
     }
@@ -866,7 +863,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
         if (!on[3] || !(f.keep >> k & 1))
             continue;
         const std::string p = "tk.kp." + std::to_string(slot++);
-        t.T(p, pre + "tkeep?k=1&w=272&h=200&t=" + std::to_string(k) + "&s=" + (f.own >> k & 1 ? "2" : "1") + "&who=" + who);
+        t.T(p, pre + "tkeep?k=1&w=" + (wide ? "202" : "272") + "&h=200&t=" + std::to_string(k) + "&s=" + (f.own >> k & 1 ? "2" : "1") + "&who=" + who);
         const bool have = (f.own >> k & 1) != 0;
         t.T(p + ".l", k == 0 ? std::string{have ? (de ? "Foto" : "Photo") : (de ? "Noch kein Foto" : "No photo yet")}
                              : std::string{have ? "Poster" : (de ? "Noch kein Poster" : "No poster yet")});
@@ -986,7 +983,9 @@ void Publisher::CardAnim(Out& o, bool wanted) {
     const bool card = held("tk.card");
     o.I("tk.card.name", card && half(PcName));
     o.I("tk.card.kick", card && half(PcKick));
-    for (int v = 0; v < static_cast<int>(std::size(TalkFeet)); ++v)
+    o.I("tk.card.kick0", card && tk_variant == 0 && half(PcKick));
+    o.I("tk.card.kick1", card && tk_variant == 1 && half(PcKick));
+    for (int v = 0; v < static_cast<int>(std::size(TalkPosterW)); ++v)
         o.I("tk.cv" + std::to_string(v) + ".name", card && tk_variant == v && half(PcName));
     for (int k = 0; k < TalkSections; ++k) {
         const std::string p = "tk.s" + std::to_string(k);
@@ -995,7 +994,8 @@ void Publisher::CardAnim(Out& o, bool wanted) {
         o.I(p + ".a", static_cast<int64_t>(a * (CardAlphaSteps - 1) + 0.5f));
         o.I(p + ".y", tk_sec_y[k] + dy);
         o.I(p + ".ry", std::max(0, tk_sec_rule[k]) + dy);
-        o.I(p + ".v", pc >= 0 && card && a >= 0.5f ? 1 : 0);
+        o.I(p + ".v", pc >= 0 && card && tk_variant == 0 && a >= 0.5f ? 1 : 0);
+        o.I(p + ".wv", pc >= 0 && card && tk_variant == 1 && a >= 0.5f ? 1 : 0);
     }
     for (const CardLabel& l : tc_labels) {
         const auto [a, dy] = now_at[l.piece];
