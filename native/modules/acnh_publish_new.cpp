@@ -9,6 +9,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <map>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -332,6 +333,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
             return std::string{b};
         };
         std::vector<std::pair<std::string, std::string>> kinds;
+        std::map<std::string, int> counts;
         for (int k = from; k < static_cast<int>(shows.size()); ++k) {
             const auto& sh = shows[static_cast<size_t>(k)];
             if (sh.w == "Color bars" || sh.w == "Static")
@@ -342,8 +344,12 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
                 kinds.emplace_back(sh.w, std::string{});
                 it = kinds.end() - 1;
             }
-            it->second += (it->second.empty() ? "" : ", ") + Clock(sh.h, sh.mi);
+            if (++counts[sh.w] <= 3)
+                it->second += (it->second.empty() ? "" : ", ") + Clock(sh.h, sh.mi);
         }
+        for (auto& [w, times] : kinds)
+            if (counts[w] > 3)
+                times += " and " + std::to_string(counts[w] - 3) + " more";
         for (int k = 0; k < 12; ++k) {
             const std::string q = "nx.tv.k." + std::to_string(k) + ".";
             const bool on = k < static_cast<int>(kinds.size());
