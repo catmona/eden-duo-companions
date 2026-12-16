@@ -66,8 +66,9 @@ bool TourPresetInput(Romfs& rf, int field, IslandInput& in) {
     in = {};
     in.land_making.assign(kLandMakingSize, 0xFF);
     for (int x = 0; x < kSide; ++x)
-        std::memcpy(in.land_making.data() + (size_t(kAtX + x) * 96 + kAtZ) * 0xE, b.data() + at + size_t(x) * kSide * 0xE,
-                    size_t(kSide) * 0xE);
+        for (int z = 0; z < kSide; ++z)
+            std::memcpy(in.land_making.data() + (size_t(kAtX + x) * 96 + kAtZ + z) * 0xE,
+                        b.data() + at + (size_t(z) * kSide + x) * 0xE, 0xE);
     in.structures.assign(kStructureSize, 0);
     in.field_blocks.assign(kFieldBlockSize, 0);
     return true;
@@ -86,14 +87,15 @@ bool TourMapImage(Romfs& rf, std::string_view key, Image& out) {
     IslandInput in;
     if (!TourPresetInput(rf, field, in))
         return false;
-    // WHY: the preset stores no coast: its units outside 12..35 (the cliffs, rivers and ponds of all 41 presets but one unit of Preset37 lie inside) are plain ground the game's beach acres cover, so the map keeps that square and rings it with its own sand
-    constexpr float kL0 = 12.f * kTile, kL1 = 36.f * kTile, kRim = 2.5f * kTile, kRound = 4.f * kTile,
+    // WHY: the preset stores no coast: its units outside 12..35 (the cliffs, rivers and ponds of all 41 presets but one unit of Preset37 lie inside) are plain ground that the game's own beach covers, and which coast models a tour island uses is not known, so the map keeps that square of land and draws a coast of its own in the home map's colours (sand e6e3a0, rocks 7a7e8f), shaped by a noise seeded from the field id
+    constexpr float kL0 = 12.f * kTile, kL1 = 36.f * kTile, kMid = (kL0 + kL1) / 2, kHalf = (kL1 - kL0) / 2,
+                    kRound = 4.f * kTile, kGrassOut = 1.2f * kTile, kSand = 2.4f * kTile, kSandVar = 1.2f * kTile,
                     kPad = 3.f * kTile;
     MapView v;
-    v.px_per_unit = std::min(w, h) / (kL1 - kL0 + 2 * (kRim + kPad));
+    v.px_per_unit = std::min(w, h) / (kL1 - kL0 + 2 * (kSand + kSandVar + kPad));
     v.w = w, v.h = h;
-    v.x0 = kX0 + (kL0 + kL1) / 2 - w / 2.f / v.px_per_unit;
-    v.z0 = kZ0 + (kL0 + kL1) / 2 - h / 2.f / v.px_per_unit;
+    v.x0 = kX0 + kMid - w / 2.f / v.px_per_unit;
+    v.z0 = kZ0 + kMid - h / 2.f / v.px_per_unit;
     static IslandMapGenerator gen;
     static std::mutex mu;
     std::lock_guard lk{mu};
@@ -105,26 +107,76 @@ bool TourMapImage(Romfs& rf, std::string_view key, Image& out) {
     auto to_px = [&](float world, float o, int n) {
         return std::clamp(static_cast<int>((world - o) * v.px_per_unit), 0, n - 1);
     };
+    uint32_t seed = 0x9e3779b9u ^ static_cast<uint32_t>(field) * 0x85ebca6bu;
+    auto rnd = [&] {
+        seed ^= seed << 13, seed ^= seed >> 17, seed ^= seed << 5;
+        return (seed & 0xffffff) / float(0x1000000);
+    };
+    float ph[6];
+    for (float& f : ph)
+        f = rnd() * 6.2831853f;
+    auto wave = [&](float t, int k) {
+        return 0.55f * std::sin(3 * t + ph[k]) + 0.3f * std::sin(7 * t + ph[k + 1]) + 0.15f * std::sin(13 * t + ph[k + 2]);
+    };
+    struct Rock {
+        float x, z, r;
+    };
+    std::vector<Rock> rocks;
+    const int clusters = 4 + static_cast<int>(rnd() * 3);
+    for (int c = 0; c < clusters; ++c) {
+        const float t = (c + rnd() * 0.6f) * 6.2831853f / clusters;
+        const float reach = kHalf + kSand + 0.6f * kTile;
+        float bx = std::cos(t), bz = std::sin(t);
+        const float m = std::max(std::abs(bx), std::abs(bz));
+        bx = kMid + bx / m * reach, bz = kMid + bz / m * reach;
+        const float tx = -std::sin(t), tz = std::cos(t);
+        const int n = 4 + static_cast<int>(rnd() * 4);
+        for (int i = 0; i < n; ++i) {
+            const float a = (rnd() - 0.5f) * 4.f * kTile, o = (rnd() - 0.3f) * 1.2f * kTile;
+            rocks.push_back({bx + tx * a + (bx - kMid) / reach * o, bz + tz * a + (bz - kMid) / reach * o,
+                             (0.5f + rnd() * 0.5f) * kTile});
+        }
+    }
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             uint8_t* p = &out.rgba[(size_t(y) * w + x) * 4];
             const float wx = v.x0 + (x + 0.5f) / v.px_per_unit - kX0, wz = v.z0 + (y + 0.5f) / v.px_per_unit - kZ0;
-            const float cx = std::clamp(wx, kL0 + kRound, kL1 - kRound), cz = std::clamp(wz, kL0 + kRound, kL1 - kRound);
-            const float d = std::hypot(wx - cx, wz - cz) - kRound;
-            const bool out_x = wx < kL0 || wx > kL1, out_z = wz < kL0 || wz > kL1;
-            bool mouth = false;
-            if (d > 0 && out_x != out_z) {
-                const float mid = kTile / 2;
-                const float ux = out_x ? std::clamp(wx, kL0 + mid, kL1 - mid) : (std::floor(wx / kTile) + 0.5f) * kTile;
-                const float uz = out_z ? std::clamp(wz, kL0 + mid, kL1 - mid) : (std::floor(wz / kTile) + 0.5f) * kTile;
-                mouth = alpha[size_t(to_px(uz + kZ0, v.z0, h)) * w + to_px(ux + kX0, v.x0, w)] < 255;
+            const float qx = std::max(std::abs(wx - kMid) - (kHalf - kRound), 0.f),
+                        qz = std::max(std::abs(wz - kMid) - (kHalf - kRound), 0.f);
+            const float d = std::hypot(qx, qz) - kRound;
+            const float t = std::atan2(wz - kMid, wx - kMid);
+            const float grass = d - kGrassOut * (0.5f + 0.5f * wave(t, 0));
+            const float sea = d - kSand - kSandVar * wave(t, 3);
+            auto set = [&](uint32_t c) {
+                p[0] = uint8_t(c >> 16), p[1] = uint8_t(c >> 8), p[2] = uint8_t(c), p[3] = 255;
+            };
+            bool rock = false, lit = false;
+            for (const Rock& r : rocks) {
+                const float rr = std::hypot(wx - r.x, wz - r.z);
+                if (rr < r.r) {
+                    rock = true;
+                    lit = lit || std::hypot(wx - r.x + 0.3f * r.r, wz - r.z + 0.3f * r.r) < 0.45f * r.r;
+                }
             }
-            if (d > kRim) {
+            bool mouth = false;
+            const float ex = std::min(wx - kL0, kL1 - wx), ez = std::min(wz - kL0, kL1 - wz);
+            if (sea <= 0 && std::min(ex, ez) < 2.f * kTile && (ex < ez) != (ez < ex)) {
+                auto water = [&](float in) {
+                    const float sx = ex < ez ? (wx < kMid ? kL0 + in : kL1 - in) : wx;
+                    const float sz = ez < ex ? (wz < kMid ? kL0 + in : kL1 - in) : wz;
+                    return alpha[size_t(to_px(sz + kZ0, v.z0, h)) * w + to_px(sx + kX0, v.x0, w)] < 255;
+                };
+                mouth = int(water(1.5f * kTile)) + water(2.5f * kTile) + water(4.f * kTile) >= 2;
+            }
+            if (mouth) {
+                set(0x7fd8c1);
+            } else if (rock && grass > 0) {
+                set(lit ? 0x878b9c : 0x7a7e8f);
+            } else if (sea > 0) {
                 std::memset(p, 0, 4);
-            } else if (mouth) {
-                p[0] = 0x7f, p[1] = 0xd8, p[2] = 0xc1, p[3] = 255;
-            } else if (d > 0) {
-                p[0] = 0xf2, p[1] = 0xe6, p[2] = 0xb0, p[3] = 255;
+            } else if (grass > 0) {
+                const bool dot = (x / 6 + y / 6) % 2 == 0 && x % 6 == 2 && y % 6 == 2;
+                set(dot ? 0xdcd893 : 0xe6e3a0);
             } else if (p[3] < 255) {
                 const int a = p[3];
                 p[0] = static_cast<uint8_t>((p[0] * a + 0x7f * (255 - a) + 127) / 255);
