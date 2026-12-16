@@ -607,14 +607,11 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         if (pick) {
             name = name_of(pick->id, pick->free);
             const bool need = s.donated_ok && pick->tag == "real";
-            if (s.donated_ok) {
-                kind = need ? "Not in the museum yet" : "In the museum";
-                kicon = need ? std::string{} : std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit";
-            }
-            segs.push_back({0, "His price", true});
+            kind = std::string{"Real"} + (s.donated_ok ? std::string{kDot} + (need ? "not in the museum yet" : "in the museum") : "");
+            kicon = std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit";
+            segs.push_back({0, "Redd's price", true});
             segs.push_back({1, "", false});
             segs.push_back({0, Num(pick->each), false});
-            segs.push_back({0, "real", false});
         } else if (fake > 0) {
             name = "No real art today";
             wallet_segs();
@@ -857,27 +854,37 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.I("s2.band.fon", band >= 0 && !band_face.empty() ? 1 : 0);
     o_s2.T("s2.band.face", band_face);
     o_s2.I("s2.band.fx", tx0 + static_cast<int64_t>(widths.Measure(band_txt)) * 4 / 10 + 19);
-    int64_t x = 0;
+    int64_t x = 0, x_end = 0;
     int nt = 0, nb = 0;
+    int64_t tx_at[6] = {}, bx_at[3] = {};
     for (const auto& g : segs) {
         if (g.kind == 2) {
             x += 36;
         } else if (g.kind == 1) {
             if (nb < 3) {
+                bx_at[nb] = x;
                 const std::string p = "s2.fb." + std::to_string(nb++) + ".";
                 o_s2.I(p + "on", 1);
                 o_s2.I(p + "x", x);
             }
+            x_end = x + 30;
             x += 30 + 8;
         } else if (nt < 6) {
+            tx_at[nt] = x;
             const std::string p = "s2.f." + std::to_string(nt++) + ".";
             o_s2.I(p + "ink", g.sub ? 0 : 1);
             o_s2.I(p + "sub", g.sub ? 1 : 0);
             o_s2.T(p + "txt", g.t);
             o_s2.I(p + "x", x);
+            x_end = x + DrawnW(widths, g.t, 34);
             x += DrawnW(widths, g.t, 34) + 10;
         }
     }
+    for (int k = 0; k < 6; ++k)
+        o_s2.I("s2.fc." + std::to_string(k) + ".x", tx_at[k] - x_end / 2);
+    for (int k = 0; k < 3; ++k)
+        o_s2.I("s2.fbc." + std::to_string(k) + ".x", bx_at[k] - x_end / 2);
+    o_s2.I("s2.look.kcx", -((kicon.empty() ? 0 : 48 + 14) + DrawnW(widths, kind, 34)) / 2);
     for (; nt < 6; ++nt) {
         const std::string p = "s2.f." + std::to_string(nt) + ".";
         o_s2.I(p + "ink", 0);
