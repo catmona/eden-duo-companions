@@ -316,7 +316,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
                 const std::string q = pp + std::to_string(j++) + ".";
                 o.I(q + "on", 1);
                 o.T(q + "t", short_clock(sh.h, sh.mi));
-                o.T(q + "n", sh.w);
+                o.T(q + "n", sh.w == "Weather report" ? std::string{"Weather"} : sh.w);
             }
             for (; j < 11; ++j) {
                 const std::string q = pp + std::to_string(j) + ".";
