@@ -256,7 +256,7 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
         o_sold.T(p + "k", r.k >= 2 ? "x" + std::to_string(r.k) : "");
         const int nmw = DrawnW(widths, nm, 26);
         o_sold.I(p + "kx", nmw > 0 ? nmw + 12 : 0);
-        const bool v_on = r.v > 0 && nr > 1;
+        const bool v_on = r.v > 0;
         o_sold.T(p + "v", v_on ? Num(r.v) : "");
         o_sold.I(p + "vb", v_on ? 1 : 0);
         // WHY: the device draws digits up to 6% wider than measured, so the bell keeps clear

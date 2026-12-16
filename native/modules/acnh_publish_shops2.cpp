@@ -391,8 +391,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             held += field::Turnips(s.pockets[i].id);
         const int64_t n = price > 0 && wallet_ok ? wallet / (price * 10) * 10 : 0;
         if (here) {
-            band = held > 0 ? 0 : 2;
-            band_txt = held > 0 ? Num(held) + " turnips already in your pockets" : "None in your pockets yet";
+            fact = held > 0 ? Num(held) + " turnips in your pockets" : "No turnips in your pockets";
             if (price > 0) {
                 segs.push_back({0, "Her price today", true});
                 segs.push_back({1, "", false});
@@ -487,9 +486,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             }
             name = name_of(lk->id, lk->free);
             if (s.donated_ok) {
-                band = donated(lk->id) ? 0 : 1;
-                band_txt = band ? "Keep one for the museum - not donated yet" : "Donated to the museum";
-                band_face = std::string{Key} + "icon/npc/owl?s=36&trim=1";
+                kind = donated(lk->id) ? "In the museum" : "Not in the museum yet: keep one";
+                kicon = std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit";
             }
             segs.push_back({0, std::string{who} + " pays", true});
             segs.push_back({1, "", false});
@@ -596,11 +594,14 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         if (pick) {
             name = name_of(pick->id, pick->free);
             const bool need = s.donated_ok && pick->tag == "real";
-            band = need || !s.donated_ok ? 0 : 2;
-            band_txt = !s.donated_ok ? "Real" : need ? "Real, and the museum still needs it" : "Real, already in the museum";
+            if (s.donated_ok) {
+                kind = need ? "The museum still needs it" : "Already in the museum";
+                kicon = std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit";
+            }
             segs.push_back({0, "His price", true});
             segs.push_back({1, "", false});
             segs.push_back({0, Num(pick->each), false});
+            segs.push_back({0, "real", false});
             if (wallet_ok && wallet >= pick->each) {
                 segs.push_back({2, "", false});
                 segs.push_back({0, "Wallet after", true});
@@ -609,8 +610,6 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             }
         } else if (fake > 0) {
             name = "No real art today";
-            band = 1;
-            band_txt = "Every work of art on the boat is fake";
             wallet_segs();
         } else {
             wallet_segs();
@@ -675,8 +674,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                 if (fresh) {
                     look_icon = icon(fresh->id, 190);
                     name = name_of(fresh->id, fresh->free);
-                    band = 0;
-                    band_txt = "You never owned it";
+                    kind = "You never owned it";
+                    kicon = std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit";
                     segs.clear();
                     segs.push_back({0, "His price", true});
                     segs.push_back({1, "", false});
@@ -721,10 +720,9 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         if (tk) {
             look_icon = icon(tk, 190);
             name = name_of(tk, 0);
-            band = p + c > 0 ? 0 : 2;
-            band_txt = p + c == 0 ? "None in your pockets or storage"
-                                  : std::to_string(p + c) + (p + c == 1 ? " ticket: " : " tickets: ") + std::to_string(p) +
-                                        " in your pockets, " + std::to_string(c) + " in storage";
+            fact = p + c == 0 ? "No tickets in your pockets or storage"
+                              : std::to_string(p + c) + (p + c == 1 ? " ticket, " : " tickets, ") + std::to_string(p) +
+                                    " in your pockets";
         } else {
             nr = "Label's ticket is not read from the game";
         }
@@ -787,6 +785,9 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.I("s2.look.wt", look_bg.empty() ? 0 : 1);
     o_s2.T("s2.look.bg", look_bg);
     o_s2.T("s2.look.icon", look_icon);
+    const bool no_band = band < 0 || band_txt.empty();
+    o_s2.I("s2.hty", no_band ? (kind.empty() ? 40 : 30) : 0);
+    o_s2.I("s2.fly", no_band ? -60 : 0);
     o_s2.T("s2.look.kind", kind);
     o_s2.I("s2.look.kic", kicon.empty() ? 0 : 1);
     o_s2.T("s2.look.kicon", kicon);

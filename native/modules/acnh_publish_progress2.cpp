@@ -97,7 +97,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     o.I("pg2.C", layout == 3 ? 1 : 0);
     o.I("pg2.lk", layout != 2 ? 1 : 0);
 
-    int fy = 0;
+    int fy = 0, hty = 0;
     const auto title = [&](const std::string& t, const std::string& sub) {
         const int pw = std::clamp(w44(t) + 64, 160, 880);
         o.T("pg2.title", t);
@@ -250,18 +250,21 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             kic = std::string{Key} + "icon/menu/" + ci->menu_icon.substr(16) + "?s=34";
         look(icon(it.id, 190), "", "", name_of(it.id, it.free));
         if (wanted)
-            band(3, std::string{Key} + "icon/npc/owl?s=36&trim=1", "Blathers still wants this one");
+            look(icon(it.id, 190), std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit", "Not in the museum yet", name_of(it.id, it.free));
         else if (museum && donated)
-            band(2, std::string{Key} + "icon/npc/owl?s=36&trim=1", "Blathers has this one");
-        else if (counter <= 0)
-            band(1, ui + "icon/pocket?s=36", "Nook's Cranny does not buy this one");
-        else
-            band(0, "", "");
-        fy = wanted || museum || counter <= 0 ? 0 : -60;
+            look(icon(it.id, 190), std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit", "In the museum", name_of(it.id, it.free));
+        band(0, "", "");
+        fy = -50;
+        hty = 20;
+        int held_n = 0;
+        for (int i = 0; i < slots; ++i)
+            if (!s.pockets[i].Empty() && s.pockets[i].id == it.id)
+                held_n += StackCount(*cat, s.pockets[i]);
         if (counter > 0)
-            facts({{"The box pays", bell34, Num(box)}, {"The counter pays", bell34, Num(counter)}});
+            facts({{"The box pays", bell34, Num(box)}, {"The counter pays", bell34, Num(counter)},
+                   {"In your pockets", ui + "icon/pocket?s=34", Num(held_n)}});
         else
-            facts({});
+            facts({{"Nook's Cranny", "", "Does not buy it"}, {"In your pockets", ui + "icon/pocket?s=34", Num(held_n)}});
         std::vector<Row> rs;
         {
             int64_t all = 0, all_counter = 0;
@@ -408,10 +411,11 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
              "",
              "", globe ? name_of(globe) : "");
         if (globe && xs.collect_ok) // WHY: PlayerOther.ItemCollectBit holds the items the catalog lists
-            band(xs.Collected(globe) ? 2 : 3, "",
-                 xs.Collected(globe) ? "In your catalog" : "Not in your catalog yet");
-        else
-            band(0, "", "");
+            look(globe ? ItemArt(*cat, globe, 190) : ui + "icon/hotel?s=190", std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit",
+                 xs.Collected(globe) ? "In your catalog" : "Not in your catalog yet", name_of(globe));
+        band(0, "", "");
+        fy = -50;
+        hty = 20;
         const uint16_t tid = by_label("HotelTicket");
         int64_t have = -1;
         if (tid && s.pockets_ok) {
@@ -475,6 +479,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         break;
     }
     o.I("pg2.fy", fy);
+    o.I("pg2.hty", hty);
 }
 
 }
