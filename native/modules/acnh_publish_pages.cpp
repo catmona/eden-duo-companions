@@ -1105,6 +1105,14 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     o_bag.I("pk.v.head.qx", widths.Measure(head) * 4 / 10 + 28);
     const bool on = bag_sel >= 0 && bag_sel < 40;
     o_bag.I("pk.v.on", on ? 1 : 0);
+    // WHY: A103: the game's own rows, ten slots each (20, 30 or 40); what a short grid gives up goes to the item card
+    // (critic 12-16: no bare band at the foot), so the grid moves down and the card grows by the same
+    const int rows = std::clamp((s.pocket_slots + 9) / 10, 1, 4), grow = (4 - rows) * 96;
+    o_bag.I("pk.rows", rows);
+    o_bag.I("pk.g.top", grow);
+    o_bag.I("pk.v.grow", grow);
+    o_bag.I("pk.v.py", grow / 2);
+    o_bag.I("pk.v.by", grow / 2);
     const bool chest = !s.chest.empty();
     if (on) {
         const live::Item& it = s.pockets[bag_sel];
@@ -1176,9 +1184,9 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
         o_bag.I("pk.v.band.on", band.empty() ? 0 : 1);
         // WHY: with no band the column closes up: the kicker and name come down, the facts go up (no empty band, DESIGN.md 12-15)
         const int gap = band.empty() ? 32 : 0;
-        o_bag.I("pk.v.kind.dy", gap);
-        o_bag.I("pk.v.name.dy", (kicker.empty() ? -22 : 0) + gap);
-        o_bag.I("pk.v.fy", -gap);
+        o_bag.I("pk.v.kind.dy", gap + grow / 2);
+        o_bag.I("pk.v.name.dy", (kicker.empty() ? -22 : 0) + gap + grow / 2);
+        o_bag.I("pk.v.fy", -gap + grow / 2);
         o_bag.I("pk.v.bandk", band.empty() ? 0 : kind == 0 ? 3 : kind > 0 ? 1 : 2);
         o_bag.I("pk.v.band.qa", kind == 0 ? 1 : 0);
         o_bag.I("pk.v.band.qx", widths.Measure(band) * 4 / 10 + 28);
@@ -1224,22 +1232,17 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
                                       : (de ? "Alles verkauft bringt" : "All of it sells for"));
     o_bag.T("pk.b.free", s.pocket_slots <= 0 ? "" : Num(total) + (de ? " Sternis" : " Bells"));
     o_bag.I("pk.b.full", full ? 1 : 0);
-    o_bag.T("pk.b.l.drop", low > 0 ? (de ? "Am billigsten" : "Cheapest to drop") : (de ? "Platz" : "Room"));
+    // WHY: critic 12-16: "Room 40 spaces free" repeats the header's "0 of 40": with nothing to drop the column goes
+    o_bag.T("pk.b.l.drop", low > 0 ? (de ? "Am billigsten" : "Cheapest to drop") : "");
+    o_bag.I("pk.b.sx", low > 0 ? 0 : -390);
     o_bag.I("pk.b.drop.on", low > 0 ? 1 : 0);
     o_bag.I("pk.b.drop.dx", low > 0 ? 0 : -82);
-    // WHY: A103 (owner 12-15): the game's own rows, ten slots each (20, 30 or 40 slots); the card closes up to them
-    const int rows = std::clamp((s.pocket_slots + 9) / 10, 1, 4);
-    o_bag.I("pk.rows", rows);
-    o_bag.I("pk.g.dy", (rows - 4) * 96);
-    o_bag.I("pk.b.drop.dy", (low > 0 ? 0 : 17) + (rows - 4) * 96);
+    o_bag.I("pk.b.drop.dy", low > 0 ? 0 : 17);
     o_bag.T("pk.v.tap", used > 0 ? (de ? "Tippe etwas in deinen Taschen an" : "Tap something in your pockets to look at it")
                                  : (de ? "Deine Taschen sind leer" : "Your pockets are empty"));
-    o_bag.T("pk.v.tap2", used > 0 || s.pocket_slots <= 0 ? ""
-                         : (de ? "Was du aufhebst oder kaufst, steht hier mit seinem Preis"
-                               : "What you pick up or buy shows here, with what it sells for"));
+    o_bag.T("pk.v.tap2", "");  // WHY: critic 12-16: the hint repeated what the page shows
     o_bag.T("pk.b.drop", low > 0 ? ItemTitle(s, low_id, 0, low_n > 1) : "");
-    o_bag.T("pk.b.room", low > 0 || s.pocket_slots <= 0 ? ""
-                         : Num(free_) + (de ? (free_ == 1 ? " Platz frei" : " Plätze frei") : free_ == 1 ? " space free" : " spaces free"));
+    o_bag.T("pk.b.room", "");
     o_bag.T("pk.b.drop.v", low <= 0     ? ""
                            : low_n > 1  ? Num(low) + (de ? " Sternis für alle " : " Bells for all ") + Num(low_n)
                                         : Num(low) + (de ? " Sternis" : " Bells"));

@@ -732,6 +732,12 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
     if (g == "card") {
         const double w = key.Num("w", 200), h = key.Num("h", 120), r = key.Num("r", 44);
         out = Card(art, w, h, key.Col("c", C("fffbe8")), r);
+        if (key.Int("ne", 0)) {
+            // WHY: a band inside a card takes no line of its own in any look (DESIGN.md: no box with its own line inside a card)
+            const Rgba fill = theme::Fill(key.Col("c", C("fffbe8")));
+            const theme::Scope raw{0};
+            out = draw::MaskTint(draw::Nine(art.Tex("LMenuDeviceBtn", "DeviceBtnBase^s"), 52, w, h, r), fill);
+        }
         if (key.params.contains("e")) {
             const double t = std::clamp(key.Num("t", 2), 1.0, 8.0);
             Image o = Card(art, w, h, key.Col("e", C("e2d3a6")), r);

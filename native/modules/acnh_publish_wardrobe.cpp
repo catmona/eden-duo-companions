@@ -252,6 +252,9 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     const int nb = static_cast<int>(big.size());
     const int ns = std::min<int>(static_cast<int>(small.size()), MaxRest);
     o_ward.I("ward.rk", res.empty() ? 0 : (nb ? 1 : 0) + (ns ? 2 : 0));
+    // WHY: critic 12-16: with no residents read the item card takes the page; its picture and column sit at its middle
+    o_ward.T("ward.pic2", res.empty() ? "module:acnh/icon/itemart/" + std::to_string(id) + "?s=300" : std::string{});
+    o_ward.I("ward.cy", res.empty() ? 250 : 0);
     o_ward.I("ward.wn", nb);
     o_ward.I("ward.sn", ns);
     o_ward.T("txt.ward.wear", nb ? "Wear its style" : res.empty() ? "" : "Nobody here wears its style");
@@ -275,7 +278,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     }
     o_ward.T("txt.ward.others", ns ? (nb ? "The others like" : "What they like") : "");
     o_ward.I("ward.oy", nb ? 0 : -200);
-    const int cell = ns ? std::min(220, 1120 / ns) : 0;
+    const int cell = ns ? std::min(280, 1120 / ns) : 0;
     o_ward.I("ward.obig", ns > 0 && ns <= 5 ? 1 : 0);
     o_ward.I("ward.osm", ns > 5 ? 1 : 0);
     for (int k = 0; k < MaxRest; ++k) {
@@ -287,6 +290,11 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         o_ward.T("txt." + p + "name", on ? r->name : std::string{});
         for (int j = 0; j < 2; ++j)
             o_ward.T("txt." + p + "s" + std::to_string(j), on && r->st[j] ? StyleWord[r->st[j]] : "");
+        std::string both;
+        for (int j = 0; on && j < 2; ++j)
+            if (r->st[j])
+                both += (both.empty() ? "" : " \xC2\xB7 ") + std::string{StyleWord[r->st[j]]};
+        o_ward.T("txt." + p + "st", both);
     }
 }
 
