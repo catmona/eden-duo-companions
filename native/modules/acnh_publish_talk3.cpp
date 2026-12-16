@@ -61,7 +61,7 @@ std::string Hour12(int h) {
 
 constexpr uint16_t Ornaments[] = {5730, 5731, 5732};
 
-// WHY: the newday page's layout (acnh-v3/h/patch_v5rdhome1.py): the dated list moves up by the today row's height when there is no today row
+// WHY: the newday page's layout (acnh-v3/h/patch_v5rdhome1.py): the dated columns move up by the today row's height when there is no today row
 constexpr int NdTodayH = -224;
 
 int NdColX(int k, int n) {
@@ -525,6 +525,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
         if (k >= cn)
             continue;
         const Ymd d = CivilFromDays(soon[k].day);
+        o.I(p + "x", NdColX(k, cn));
         o.T(p + "icon", soon[k].icon);
         o.T("txt." + p + "mon", MonAp[d.m - 1]);
         o.T("txt." + p + "day", std::to_string(d.d));
