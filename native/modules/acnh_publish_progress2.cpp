@@ -13,6 +13,7 @@
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
 #include "acnh_lang.h"
+#include "acnh_shops.h"
 
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
 #include <sys/system_properties.h>
@@ -96,6 +97,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     o.I("pg2.C", layout == 3 ? 1 : 0);
     o.I("pg2.lk", layout != 2 ? 1 : 0);
 
+    int fy = 0, hty = 0;
     const auto title = [&](const std::string& t, const std::string& sub) {
         const int pw = std::clamp(w44(t) + 64, 160, 880);
         o.T("pg2.title", t);
@@ -140,7 +142,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         for (int k = 0; k <= 4; ++k)
             o.I(std::string{"pg2."} + X + "h" + std::to_string(k), k == rows ? 1 : 0);
         o.T(p, t.empty() ? std::string{}
-                         : ui + "nameplate?w=" + std::to_string(std::clamp(w30(t) + 48, 120, 700)) + "&h=56&c=" +
+                         : ui + "nameplate?w=" + std::to_string(std::clamp(w30(t) + 64, 120, 700)) + "&h=56&c=" +
                                kGreen + "&cw=700");
         o.T(p + "t", t);
         o.T(p + "n", note);
@@ -389,19 +391,20 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         break;
     }
     case 5: {
-        title("Hotel catalog", "Souvenir shop \xC2\xB7 paid in Hotel Tickets");
+        title("Hotel catalog", "");
         const uint16_t globe = by_label("FtrHotelSnowglobe");
         const auto* gi = globe ? cat->FindItem(globe) : nullptr;
         const int64_t tickets_price = gi && gi->price > 0 ? gi->price / 100 : 0;
         // WHY: the PC lab's romfs lacks the Happy Home Paradise furniture icons
-        look(globe ? std::string{Key} + "icon/item/" + std::to_string(globe) + "?s=190&trim=1" : ui + "icon/hotel?s=190",
+        look(globe ? ItemArt(*cat, globe, 190) : ui + "icon/hotel?s=190",
              "",
-             "Furniture", globe ? name_of(globe) : "");
+             "", globe ? name_of(globe) : "");
         if (globe && xs.collect_ok) // WHY: PlayerOther.ItemCollectBit holds the items the catalog lists
-            band(xs.Collected(globe) ? 2 : 3, "",
-                 xs.Collected(globe) ? "In your catalog" : "Not in your catalog yet");
-        else
-            band(0, "", "");
+            look(globe ? ItemArt(*cat, globe, 190) : ui + "icon/hotel?s=190", std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit",
+                 xs.Collected(globe) ? "In your catalog" : "Not in your catalog yet", name_of(globe));
+        band(0, "", "");
+        fy = -50;
+        hty = 20;
         const uint16_t tid = by_label("HotelTicket");
         int64_t have = -1;
         if (tid && s.pockets_ok) {
@@ -439,14 +442,14 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 ++known, listed += xs.Collected(id) ? 1 : 0;
         const bool same = known == 3 && (listed == 0 || listed == 3);
         section('T', 0, cheaper == 3 ? "For fewer tickets" : "Also at the desk",
-                same ? (listed == 0 ? "you have had none yet" : "you have had all three") : "");
+                same ? (listed == 0 ? "none in your catalog yet" : "all three in your catalog") : "");
         for (int k = 0; k < 3; ++k) {
             const uint16_t id = by_label(kOther[k]);
             const auto* ci = id ? cat->FindItem(id) : nullptr;
             o.T("pg2.t" + std::to_string(k) + ".n", id ? name_of(id) : "");
             o.T("pg2.t" + std::to_string(k) + ".v", ci && ci->price > 0 ? Num(ci->price / 100) : "");
             o.T("pg2.t" + std::to_string(k) + ".i",
-                id ? std::string{Key} + "icon/item/" + std::to_string(id) + "?s=120&trim=1" : std::string{});
+                id ? ItemArt(*cat, id, 120) : std::string{});
             o.T("pg2.t" + std::to_string(k) + ".c",
                 id && xs.collect_ok && !same ? (xs.Collected(id) ? "In your catalog" : "Not in catalog") : "");
         }
@@ -469,6 +472,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     default:
         break;
     }
+    o.I("pg2.fy", fy);
+    o.I("pg2.hty", hty);
 }
 
 }

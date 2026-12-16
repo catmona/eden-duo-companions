@@ -401,6 +401,7 @@ constexpr Field<S> SnapFields[] = {
         {"stock_catalog", [](LiveSnapshot& s, const J& v) { Items(v, s.stock_catalog); }},
         {"stock_leif", [](LiveSnapshot& s, const J& v) { Items(v, s.stock_leif); }},
         {"stock_redd", [](LiveSnapshot& s, const J& v) { Items(v, s.stock_redd); }},
+        {"stock_tailor", [](LiveSnapshot& s, const J& v) { Items(v, s.stock_tailor); }},
         {"stock_cranny",
          [](LiveSnapshot& s, const J& v) {
              for (size_t k = 0; k < v.a.size() && k < s.stock_cranny.size(); ++k)

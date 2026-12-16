@@ -225,6 +225,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     size_t tiles_n = 0;
     int list_extra = 0;
     std::vector<std::pair<std::string, std::string>> chips;
+    int hty = 0;
+    bool compact = false, tiny = false;
+    int p2y = 0;
     bool band_gap = false;
     int list_n = 0;
     const auto pill = [&](const char* n, const std::string& t, const std::string& note) {
@@ -638,11 +641,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         break;
     }
     case 5: {
-        title(kTitles[5], "Orville at the desk");
+        title(kTitles[5], "");
         const uint16_t tk = by_label("MilePlaneTicket");
         const int t = tk ? in_pockets(tk) : 0;
-        look(tk ? icon(tk, 190) : "", "", "", "Ticket  \xC2\xB7  a trip to a mystery island",
-             tk ? name_of(tk) : "Nook Miles Tickets are not read");
+        look(tk ? icon(tk, 190) : "", "", "", "", tk ? name_of(tk) : "Nook Miles Tickets are not read");
         band(tk ? 1 : 0, "",
              t > 0 ? "You have " + Num(t) + " in your pockets, one per trip" : "None in your pockets yet");
         const int64_t tsell = tk ? sell_of(tk) : 0;
@@ -655,32 +657,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                    {"Nook's buys", bell34, tsell > 0 ? Num(tsell) : ""}});
         else
             facts({{"Nook's buys", bell34, tsell > 0 ? Num(tsell) : ""}});
-        pill("p1", t > 0 ? "If you fly now" : "To get one", "");
-        if (t > 0)
-            tiles({{"Tickets after", icon(tk, 44), Num(t - 1), t - 1 > 0 ? "in your pockets" : "none left"},
-                   {"Your Nook Miles", mile44, miles, "buy more at the Nook Stop"}});
-        else
-            // WHY: no game table holds the ticket's miles price
-            tiles({{"Your Nook Miles", mile44, miles, "to spend"},
-                   {"Where", tk ? icon(tk, 44) : "", "Nook Stop", "in Resident Services"}});
-        // WHY: the mystery islands are not read
-        static const std::pair<uint32_t, const char*> kTools[] = {
-            {Crc32("Axe"), "Axe"},         {Crc32("Shovel"), "Shovel"}, {Crc32("Net"), "Net"},
-            {Crc32("FishingRod"), "Fishing rod"}, {Crc32("Ladder"), "Ladder"}, {Crc32("Slingshot"), "Slingshot"}};
-        std::vector<Row> rs;
-        int with = 0;
-        for (const auto& [kind, word] : kTools) {
-            const ToolPick tp = PickTool(*cat, s, slots, kind, kind == kTools[0].first);
-            const uint16_t got = tp.got, any = tp.any;
-            with += got ? 1 : 0;
-            if (got || any)
-                rs.push_back(got ? Row{icon(got, 52), "", "", "", "", word} : Row{icon(any, 52), word, "", "", "left at home"});
-        }
-        pill("p2", s.pockets_ok && !rs.empty() ? "Take on the trip" : "",
-             !s.pockets_ok || rs.empty()                     ? std::string{}
-             : with == static_cast<int>(rs.size())           ? std::string{"all with you"}
-                                                             : Num(static_cast<int64_t>(rs.size()) - with) + " left at home");
-        list(3, s.pockets_ok ? rs : std::vector<Row>{}, "");
+        pill("p1", "", "");
+        tiles({});
+        pill("p2", "", "");
+        list(3, {}, "");
         break;
     }
     case 6: {
@@ -851,7 +831,16 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         break;
     }
     o.T("m2.kicon40", kicon40);
-    o.I("m2.fy", band_gap ? -94 : 0);
+    o.I("m2.fy", compact ? -96 : band_gap ? -94 : 0);
+    o.I("m2.hty", hty);
+    const int cut = tiny ? 140 : compact ? 80 : 0;
+    o.I("m2.p2y", p2y - cut);
+    o.I("m2.hmn", 10 - cut / 20);
+    o.I("m2.hfy", -cut);
+    o.I("m2.htx", tiny ? -140 : 0);
+    if (tiny)
+        o.I("m2.kx", (kicon40.empty() ? 40 : 48) - 140);
+    o.I("m2.hsc", tiny ? 462 : compact ? 692 : 1000);
     const bool full2 = p2_on && (list_n > 0 || !slot_row.empty()) && wide.v.empty();
     o.I("m2.p2on", full2 ? 1 : 0);
     o.I("m2.p2dy", (want == 2 || want == 3) && !p1_on ? -304 : short_tiles ? -50 : 0);
