@@ -150,10 +150,14 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
                                        : out_now + "  ·  " + N(left) + " " + KindEn[k]);
     o_crit.I("crit.t.n", std::min(nl, LaterRows));
     o_crit.T("crit.h.empty", nh ? ""
-                             : !s.clock_ok ? (de ? "Die Uhrzeit ist noch nicht gelesen" : "The time is not read yet")
+                             : !s.clock_ok ? (de ? "Die Inselzeit ist nicht zu sehen" : "The island's time can't be seen")
                              : de          ? "Gerade ist nichts Neues draußen"
                                            : "Nothing new is out right now");
+    o_crit.I("crit.clk", s.clock_ok ? 1 : 0);
+    o_crit.T("crit.h.empty2", s.clock_ok ? (de ? "Schau in der nächsten Stunde wieder" : "Check again next hour")
+                                         : (de ? "Die Liste kommt mit der Inselzeit" : "The list comes back with the island's time"));
     o_crit.T("crit.t.empty", !later.empty() ? ""
+                             : !s.clock_ok ? (de ? "Später heute: auch mit der Inselzeit" : "Later today shows with it too")
                              : de          ? "Vor Mitternacht kommt nichts mehr dazu"
                                            : "Nothing more comes out before midnight");
     const auto water = [&](const CritterInfo& info) {
@@ -245,7 +249,8 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     }
     const int nd = static_cast<int>(now.size());
     o_crit.I("crit.h.n", std::min(nd, HereRows));
-    const int here_dy = -(HereRows - std::clamp(nd, 1, HereRows)) * 86;
+    // WHY: the empty tile (pe.crit) is 136 px tall, one row is 86 px: the card holds the tile when nothing is out
+    const int here_dy = -(HereRows - std::clamp(nd, 1, HereRows)) * 86 + (nd == 0 ? 50 : 0);
     o_crit.I("crit.v5.dy", here_dy);
     o_crit.I("crit.v5.hf0", 399 + here_dy);
     o_crit.I("crit.v5.hf1", 402 + here_dy);

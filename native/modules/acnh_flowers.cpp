@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
+#include <vector>
 
 namespace acnh::flowers {
 
@@ -339,6 +340,17 @@ void Page::Facts(int64_t ms) {
     T("v5.pnote", shown == 0 ? "" : (seeds ? (comma ? "Eltern aus Samen" : "parents from seed bags")
                                            : (comma ? "Samen- und gezüchtete Eltern" : "seed-bag and bred parents")) + tile);
     I("v5.goal", goal >= 0 ? 1 : 0);
+    std::vector<int> path;
+    for (int i = 0; i <= goal; ++i)
+        if (!(ok && Done(st.p[i], island)) && !bought(st.p[i].colour))
+            path.push_back(i);
+    constexpr size_t PathMax = 5;
+    const size_t skip = path.size() > PathMax ? path.size() - PathMax : 0;
+    const size_t pn = ok ? path.size() - skip : 0;
+    I("v5.path.n", static_cast<int64_t>(pn));
+    I("v5.path.na", pn > 1 ? static_cast<int64_t>(pn - 1) : 0);
+    for (size_t k = 0; k < PathMax; ++k)
+        T("v5.path." + std::to_string(k), k < pn ? crop(Pic(species, st.p[path[skip + k]].colour, true, 56, 56)) : "");
     if (goal >= 0) {
         const data::StepRow& r = st.p[goal];
         T("v5.goal.pic", crop(Pic(species, r.colour, true, 56, 56)));

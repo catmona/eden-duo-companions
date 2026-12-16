@@ -282,16 +282,16 @@ void Page::V5(const Values& v) {
 
     std::string head, value, tail;
     if (in.now < 0) {
-        head = de ? "Daisy Mae heute" : "Daisy Mae today";
-        value = in.buy > 0 ? Grouped(in.buy, de) + (de ? " pro St\xc3\xbc" "ck" : " each") : "-";
-        tail = in.hour >= 12 || in.hour < 5 ? (de ? "bis n\xc3\xa4" "chsten Sonntag weg" : "gone till next Sunday")
-                                           : (de ? "bis 12 Uhr" : "till noon");
+        const bool gone = in.hour >= 12 || in.hour < 5;
+        head = gone ? (de ? "Daisy Mae: wieder nä" "chsten Sonntag" : "Daisy Mae: back next Sunday")
+                    : (de ? "Daisy Mae verkauft bis 12 Uhr" : "Daisy Mae sells till noon");
+        value = in.buy > 0 ? Grouped(in.buy, de) + (de ? " pro Stü" "ck" : " each") : "-";
     } else {
         const int p = in.price[static_cast<size_t>(in.now)];
-        head = de ? "Nooks Laden zahlt heute" : "Nook's Cranny pays today";
-        value = p > 0 ? Grouped(p, de) + (de ? " pro St\xc3\xbc" "ck" : " each") : "-";
-        tail = p <= 0 ? (de ? "noch kein Preis" : "no price yet")
-                      : in.now % 2 == 0 ? (de ? "bis 12 Uhr" : "till noon") : (de ? "bis 22 Uhr" : "till 10 PM");
+        head = p <= 0 ? (de ? "Nooks Laden: noch kein Preis" : "Nook's Cranny: no price yet")
+                      : in.now % 2 == 0 ? (de ? "Nooks Laden zahlt bis 12 Uhr" : "Nook's Cranny pays till noon")
+                                        : (de ? "Nooks Laden zahlt bis 22 Uhr" : "Nook's Cranny pays till 10 PM");
+        value = p > 0 ? Grouped(p, de) + (de ? " pro Stü" "ck" : " each") : "-";
     }
     I("turn.f.sun", in.now < 0 ? 1 : 0);
     T("turn.f.a", head);
@@ -304,23 +304,22 @@ void Page::V5(const Values& v) {
     static const char* const DayDe[6] = {"Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa."};
     int64_t made_all = 0;
     const int held = in.Held();
-    const bool here = in.buy > 0 || held > 0;
-    const size_t off = here ? 1 : 0;
-    const size_t rows = std::min<size_t>(in.past.size(), 3 - off);
+    const size_t rows = std::min<size_t>(in.past.size(), 3);
     const int now_p = in.now >= 0 ? in.price[static_cast<size_t>(in.now)] : 0;
     for (size_t j = 0; j < 3; ++j) {
         const std::string n = std::to_string(j);
         std::string line, made;
-        const bool past = j >= off && j - off < rows;
+        const bool past = j < rows;
         if (past) {
-            const PastWeek& p = in.past[j - off];
+            const PastWeek& p = in.past[j];
             const std::string at = p.buy > 0 ? (de ? " zu " : " at ") + Grouped(p.buy, de) : "";
+            line = p.week + ": ";
             if (p.count <= 0) {
-                line = de ? "keine gekauft" : "You bought none";
+                line += de ? "keine gekauft" : "none bought";
                 if (p.buy > 0)
                     line += de ? ", Daisy Mae nahm " + Grouped(p.buy, de) : ", Daisy Mae asked " + Grouped(p.buy, de);
             } else {
-                line = Grouped(p.count, de) + (de ? " gekauft" : " bought") + at;
+                line += Grouped(p.count, de) + (de ? " gekauft" : " bought") + at;
                 if (p.best > 0 && p.half >= 0 && p.half < 12) {
                     const std::string when = std::string{de ? DayDe[p.half / 2] : DayEn[p.half / 2]} + " " +
                                              (p.half % 2 == 0 ? (de ? "vorm." : "AM") : (de ? "nachm." : "PM"));
@@ -334,39 +333,19 @@ void Page::V5(const Values& v) {
             if (sold)
                 made_all += p.profit;
         }
-        if (here && j == 0) {
-            const std::string own =
-                in.stored > 0 && in.owned > 0
-                    ? Grouped(in.owned, de) + (de ? " dabei + " : " with you + ") + Grouped(in.stored, de) + (de ? " gelagert" : " in storage")
-                : in.stored > 0 ? Grouped(in.stored, de) + (de ? " gelagert" : " in storage")
-                                : Grouped(in.owned, de) + (de ? " in den Taschen" : " in your pockets");
-            if (held <= 0)
-                line = in.stored == 0 ? (de ? "Keine Rüben dabei oder gelagert" : "No turnips with you or in storage")
-                                      : (de ? "Keine Rüben dabei" : "No turnips with you");
-            else if (in.now < 0)
-                line = own + (de ? ", Verkauf ab Montag" : ", sell from Monday on");
-            else if (now_p <= 0)
-                line = own + (de ? ", noch kein Preis" : ", no price yet");
-            else
-                line = own + (de ? ", jetzt " : ", sell now ") + Grouped(static_cast<int64_t>(now_p) * held, de);
-            const int64_t gain = static_cast<int64_t>(now_p - in.buy) * held;
-            made = held > 0 && now_p > 0 && in.buy > 0 ? (gain > 0 ? "+" : "") + Grouped(gain, de) : "";
-        }
-        std::string wk = past ? in.past[j - off].week : here && j == 0 ? (rows > 0 ? (de ? "Diese Woche" : "This week") : (de ? "Jetzt" : "Now")) : "";
-        const bool tip = here && rows == 0 && j > 0;
-        if (tip && j == 1) {
-            wk = de ? "Sonntag" : "Sunday";
-            line = de ? "Daisy Mae verkauft Rüben, 5 - 12 Uhr" : "Daisy Mae sells turnips, 5 AM - noon";
-        } else if (tip) {
-            wk = de ? "Danach" : "After";
-            line = de ? "Diese Woche bleibt hier stehen" : "This week stays here when it ends";
-        }
-        I("turn.past.r" + n, past || (here && j == 0) || tip ? 1 : 0);
-        T("turn.past.w" + n, wk);
+        I("turn.past.r" + n, past ? 1 : 0);
+        T("turn.past.w" + n, "");
         T("turn.past.s" + n, line);
         T("turn.past.p" + n, made);
     }
-    I("turn.past.none", rows == 0 && !here ? 1 : 0);
+    const int64_t gain = static_cast<int64_t>(now_p - in.buy) * held;
+    const std::string count = Grouped(held, de);
+    T("turn.f.held", held <= 0 ? (in.stored == 0 ? (de ? "Keine dabei oder gelagert" : "None with you or stored")
+                                                 : (de ? "Keine dabei" : "None with you"))
+                     : now_p > 0 && in.buy > 0 ? count + (de ? " · jetzt " : " · now ") + (gain > 0 ? "+" : "") + Grouped(gain, de)
+                     : count + (de ? " Rü" "ben" : " turnips"));
+    I("turn.f.gain", held > 0 && now_p > 0 && in.buy > 0 ? (gain >= 0 ? 1 : 2) : 0);
+    I("turn.past.none", rows == 0 ? 1 : 0);
     int sold_weeks = 0;
     for (size_t j = 0; j < rows; ++j)
         sold_weeks += in.past[j].best > 0 ? 1 : 0;
@@ -374,17 +353,15 @@ void Page::V5(const Values& v) {
     I("turn.past.dn", sold_weeks > 0 && made_all < 0 ? 1 : 0);
     const std::string weeks = std::to_string(rows) + (de ? (rows == 1 ? " Woche" : " Wochen") : rows == 1 ? " week" : " weeks");
     T("turn.past.t", sold_weeks == 0 ? "" : (made_all > 0 ? "+" : "") + Grouped(made_all, de) + (de ? " Sternis in " : " Bells in ") + weeks);
-    T("turn.past.a", rows > 0 || here ? "" : de ? "Noch keine vergangenen Wochen" : "No past weeks yet");
-    T("turn.past.b", rows > 0 ? "" : here ? (de ? "Wenn die Woche endet, bleibt sie hier stehen." : "When the week ends, it stays here.")
-                                         : de ? "Ab dieser Woche merkt sich die App, was du kaufst und verkaufst."
-                                              : "From this week on, what you buy and sell is kept here.");
-    T("turn.past.h", here ? (de ? "Deine Rü" "ben" : "Your turnips")
-                          : (de ? "Vergangene Wochen" : "Past weeks"));
-    I("turn.past.nar", !de || (here && rows == 0) ? 1 : 0);
-    I("turn.past.wide", !de || (here && rows == 0) ? 0 : 1);
+    T("turn.past.a", rows > 0 ? "" : de ? "Noch keine vergangenen Wochen" : "No past weeks yet");
+    T("turn.past.b", rows > 0 ? "" : de ? "Wenn diese Woche endet, steht sie hier mit Gewinn oder Verlust."
+                                        : "When this week ends, it shows here with what you made or lost.");
+    T("turn.past.h", de ? "Vergangene Wochen" : "Past weeks");
+    I("turn.past.nar", !de ? 1 : 0);
+    I("turn.past.wide", !de ? 0 : 1);
     T("turn.v5.h", de ? "Diese Woche" : "This week");
     T("turn.v5.daisy", in.buy > 0 ? (de ? "Daisy Maes Preis: " : "Daisy Mae's price: ") + Grouped(in.buy, de) : "");
-    T("turn.f.sh", de ? "Sie verderben" : "They spoil");
+    T("turn.f.sh", de ? "Deine Rü" "ben" : "Your turnips");
 }
 
 }
