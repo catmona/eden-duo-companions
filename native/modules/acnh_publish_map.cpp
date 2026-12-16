@@ -491,7 +491,7 @@ void Publisher::PublishVillagerFocus(const EdenDsmodHostApi& host, const live::L
             host.publish_text(host.userdata, (q + "hk" + std::to_string(bnd)).c_str(),
                               RingKey(IconBandScale(bnd), it != villager_last.end() ? 0 : HouseHalf).c_str());
         host.publish_text(host.userdata, (q + "pk").c_str(),
-                          (e < mres_sel.size() && !mres_sel[e].empty() ? mres_sel[e] + "&part=2&cap=0"
+                          (e < mres_sel.size() && !mres_sel[e].empty() ? mres_sel[e] + "&part=2&cap=300"
                                                                        : std::string{Key} + "map/none")
                               .c_str());
     }
@@ -846,7 +846,8 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
                             : en.fac_head + "&w=" + std::to_string(std::lround(en.fw * f)) +
                                   "&h=" + std::to_string(std::lround(en.fh * f)) + "&part=1");
             }
-            o_map.T(q + "pk", en.selkey + "&part=2&cap=0");
+            // WHY: the map draws the tapped resident's face marker (128 px, anchored near its foot) over the house; cap 300 lifts the name plate above the face
+            o_map.T(q + "pk", en.selkey + (en.fac_head.empty() ? "&part=2&cap=300" : "&part=2&cap=0"));
             const double half = en.fac_head.empty() ? 36 * kZoomPpu / 0.8 * 1.3 / 2 : en.fh / 2;
             o_map.I(q + "py", std::lround((en.wz - half / kZoomPpu) * 10));
             o_map.I("map.hit." + std::to_string(e) + ".x", std::lround(en.wx * 10));
