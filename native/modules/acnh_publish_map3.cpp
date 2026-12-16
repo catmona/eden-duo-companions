@@ -183,6 +183,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     o.I("mm.wing.pct", ok && all ? got * 1000 / all : 0);
     const std::string owl = NpcLabel("Blathers");
     o.T("mm.owl.name", owl.empty() ? std::string{} : Msg("String/Npc/STR_SNpcName", owl, "Blathers"));
+    o.T("mm.owl.poster", owl.empty() ? std::string{} : std::string{Key} + "ui/tposter?k=3&w=384&h=480&who=" + owl);
     const int slots = std::min<int>(s.pocket_slots, 40);
     const int give = ok ? std::min<int>(static_cast<int>(mus_give.size()), 4) : 0;
     for (int j = 0; j < 4; ++j) {
@@ -451,22 +452,22 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             }
         std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.price > b.price; });
     }
-    // WHY: the page holds four rows of six critter tiles in all; each kind gets a band of one row (or none), and the
-    // kinds with more than six share what is left, the most numerous first
-    constexpr int PerRow = 6, AllRows = 4, BandGap = 16, RowH = 196, EmptyH = 160;
+    // WHY: the column beside the island's map holds seven rows of two critters; each kind gets one row (or none),
+    // then each further row goes to the kind with the most critters still hidden; a kind shows at most twelve
+    constexpr int PerRow = 2, AllRows = 7, MaxRows = 6, HeadH = 66, RowH = 88, BandGap = 30, EmptyH = 40;
     int band_rows[3] = {};
     int left = AllRows;
     for (int k = 0; k < 3; ++k)
         band_rows[k] = kind_rows[k].empty() ? 0 : 1, left -= band_rows[k];
-    for (int pass = 0; pass < 3 && left > 0; ++pass) {
-        int best = -1;
+    while (left > 0) {
+        int best = -1, most = 0;
         for (int k = 0; k < 3; ++k)
-            if (band_rows[k] == 1 && static_cast<int>(kind_rows[k].size()) > PerRow &&
-                (best < 0 || kind_rows[k].size() > kind_rows[best].size()))
-                best = k;
+            if (const int hidden = static_cast<int>(kind_rows[k].size()) - band_rows[k] * PerRow;
+                band_rows[k] > 0 && band_rows[k] < MaxRows && hidden > most)
+                best = k, most = hidden;
         if (best < 0)
             break;
-        band_rows[best] = 2, --left;
+        ++band_rows[best], --left;
     }
     int band_y = 0;
     for (int k = 0; k < 3; ++k) {
@@ -475,7 +476,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         const std::string p = "mz." + std::to_string(k) + ".";
         o.I(p + "y", band_y);
         o.I(p + "rows", band_rows[k]);
-        band_y += (band_rows[k] ? band_rows[k] * RowH + 24 : EmptyH) + BandGap;
+        band_y += HeadH + (band_rows[k] ? band_rows[k] * RowH : EmptyH) + BandGap;
         o.I(p + "n", ok ? static_cast<int64_t>(rows.size()) : -1);
         o.T(p + "none", ok && rows.empty() ? (de ? "Gerade nichts Neues" : "Nothing new out now") : "");
         static const char* const En[] = {"bugs", "fish", "sea creatures"};
