@@ -213,7 +213,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         const bool few = n * 2 <= g.size();
         for (auto& x : g)
             if (x.tag.empty() && xs.Collected(x.id) != few)
-                x.tag = few ? "not owned" : "owned";
+                x.tag = few ? "· new to you" : "· owned";
     };
 
     const auto wallet_segs = [&] {
@@ -391,7 +391,6 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             held += field::Turnips(s.pockets[i].id);
         const int64_t n = price > 0 && wallet_ok ? wallet / (price * 10) * 10 : 0;
         if (here) {
-            fact = "On the island till noon";
             band = held > 0 ? 0 : 2;
             band_txt = held > 0 ? Num(held) + " turnips already in your pockets" : "None in your pockets yet";
             if (price > 0) {
@@ -856,7 +855,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         const int nmw = DrawnW(widths, nm, 26), cw = DrawnW(widths, ct, 26);
         const bool cnt = (g.count > 1 || !g.tag.empty()) && nmw > 0, two = nmw > NameFits(GridNameW);
         if (two) row_two[static_cast<size_t>(i / 3)] = 1;
-        if (cnt && (!g.tag.empty() || two || nmw + 10 + cw > NameFits(GridNameW))) row_low[static_cast<size_t>(i / 3)] = 1;
+        if (cnt && (two || nmw + 10 + cw > NameFits(GridNameW))) row_low[static_cast<size_t>(i / 3)] = 1;
     }
     const int rows_n = (ng + 2) / 3;
     bool two_any = false;
@@ -888,11 +887,24 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         const std::string nm = name_of(g.id, g.free);
         o_s2.I(p + "on", 1);
         o_s2.T(p + "icon", ItemArt(*cat, g.id, 96));
-        o_s2.T(p + "name", nm);
+        // WHY: a name measured as two lines (l2) gets its break where the lines are most even, so the device never draws it as one
+        std::string shown = nm;
+        if (DrawnW(widths, nm, 26) > NameFits(GridNameW)) {
+            size_t best = std::string::npos;
+            int worst = 1 << 30;
+            for (size_t sp = nm.find(' '); sp != std::string::npos; sp = nm.find(' ', sp + 1)) {
+                const int a = DrawnW(widths, nm.substr(0, sp), 26), b = DrawnW(widths, nm.substr(sp + 1), 26);
+                if (std::max(a, b) < worst)
+                    worst = std::max(a, b), best = sp;
+            }
+            if (best != std::string::npos)
+                shown[best] = '\n';
+        }
+        o_s2.T(p + "name", shown);
         const std::string tx = Num(g.each * g.count), ct = !g.tag.empty() ? g.tag : "x" + std::to_string(g.count);
         const int nmw = DrawnW(widths, nm, 26), cw = DrawnW(widths, ct, 26), tw = DrawnW(widths, tx, 34);
         const bool cnt = (g.count > 1 || !g.tag.empty()) && nmw > 0, two = nmw > NameFits(GridNameW),
-                   low = cnt && (row_low[static_cast<size_t>(i / 3)] || !g.tag.empty() || two || nmw + 10 + cw > NameFits(GridNameW));
+                   low = cnt && (row_low[static_cast<size_t>(i / 3)] || two || nmw + 10 + cw > NameFits(GridNameW));
         o_s2.I(p + "cx", cnt && !low ? nmw + 10 : 0);
         o_s2.I(p + "cx2", low && tw > 0 ? tw + 10 : 0);
         o_s2.I(p + "l2", two ? 1 : 0);

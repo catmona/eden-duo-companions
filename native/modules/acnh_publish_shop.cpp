@@ -248,8 +248,8 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         o_shop.T("shop.rule.2", "the most a shop on this island grows to.");
     } else if (stage == 2 && xs.market_construction2 > 0) {
         // WHY: the game shuts the shop the day after the upgrade starts and opens it bigger the day after that
-        o_shop.T("shop.rule.1", "Nook's Cranny closes tomorrow for its upgrade:");
-        o_shop.T("shop.rule.2", "it opens again bigger, more on its shelves.");
+        o_shop.T("shop.rule.1", "Nook's Cranny closes tomorrow for its upgrade");
+        o_shop.T("shop.rule.2", "");
     } else {
         o_shop.T("shop.rule.1", "To upgrade Nook's Cranny: open 30 days,");
         o_shop.T("shop.rule.2", "about 200,000 Bells traded, Mabel visited once.");
