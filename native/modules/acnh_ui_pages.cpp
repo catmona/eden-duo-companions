@@ -733,7 +733,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         static const char* const kTex[][2] = {{"WipeVisitorDemo", "WipeVisitorPattern00^s"},
                                               {"CatalogBG", "CatalogPattern^t"},
                                               {"CastCloset", "TapaPatternTriangleLine^r"},
-                                              {"MusicBoxWherearen", "MusicBoxTapaPattern^r"},
+                                              {"HotelRoomSelectEditVisitList", "HotelWaveLineS^s"},
                                               {"ShopSonkatsuBG", "ShopSonkatsuPattern^t"}};
         const int k = std::clamp(key.Int("k", 0), 0, 4);
         const int w = std::clamp(key.Int("w", 1192), 60, 1240), h = std::clamp(key.Int("h", 400), 60, 1000);
@@ -746,7 +746,8 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         for (size_t i = 3; i < t.rgba.size() && !cut; i += 4)
             cut = t.rgba[i] < 250;
         const Rgba ink = day ? C("a88a52") : C("aab0ee");
-        const double peak = day ? 0.2 : 0.24;
+        static const double kPeak[][2] = {{0.2, 0.24}, {0.2, 0.05}, {0.2, 0.24}, {0.13, 0.1}, {0.2, 0.24}};
+        const double peak = kPeak[k][day ? 0 : 1];
         out = Image(w, h);
         for (int y = 0; y < h; ++y)
             for (int x = 0; x < w; ++x) {
