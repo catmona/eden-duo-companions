@@ -297,6 +297,28 @@ bool BuildTurnipArt(Art& art, const ArtKey& key, const std::string& piece, Image
         Pattern(out, static_cast<int>(key.Num("k", 0)), col);
         return true;
     }
+    if (piece == "wave") {
+        const Image t = art.Tex("LProfileBtn", "ProfilePattern00^s");
+        if (t.Empty() || t.w <= 0 || t.h <= 0)
+            return false;
+        const bool day = theme::Mode() == 0;
+        const Rgba ink = day ? col : key.Col("nc", C(106, 100, 176));
+        const double a = day ? key.Num("a", 0.4) : key.Num("n", 0.5);
+        const int bh = h / t.h * t.h, top = (h - bh) / 2;
+        out = Image(w, h);
+        for (int y = 0; y < bh; ++y)
+            for (int x = 0; x < w; ++x) {
+                const double side = std::min({1.0, (x + 1) / 200.0, (w - x) / 200.0});
+                const double fade = std::min({1.0, (y + 1) / 60.0, (bh - y) / 60.0}) * side * side;
+                const double cov = t.At(x % t.w, y % t.h)[3] / 255.0 * fade * a;
+                if (cov <= 0)
+                    continue;
+                uint8_t* p = out.At(x, top + y);
+                p[0] = ink.r, p[1] = ink.g, p[2] = ink.b;
+                p[3] = static_cast<uint8_t>(std::lround(ink.a * std::min(cov, 1.0)));
+            }
+        return true;
+    }
     if (piece == "sw") {
         out = Image(w, h);
         const bool on = key.Num("on", 0) > 0;
