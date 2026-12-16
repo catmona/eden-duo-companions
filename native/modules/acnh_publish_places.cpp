@@ -48,7 +48,7 @@ int ForcedPlace() {
 
 struct Row {
     std::string pic, name, sub, v, vpic;
-    int bar = 0, frac = 0, dim = 0, face = 0, bell = 0;
+    int bar = 0, frac = 0, dim = 0, face = 0, bell = 0, tk = 0;
 };
 
 std::string Menu(const char* name, int px = 44) {
@@ -165,6 +165,8 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         for (const Stall& k : kStall) {
             const std::string lab = NpcLabel(k.who);
             Row r{lab.empty() ? std::string{} : Face(lab), Msg("String/Npc/STR_SNpcName", lab, k.who), k.sub};
+            if (k.shop == 7)
+                r.name += "'s art";
             r.face = 1;
             int order = 0;
             if (s.visitor_ok && s.visitor_today > 0 && !lab.empty() && s.visitor_label == lab) {
@@ -197,10 +199,10 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             const std::string kat = NpcLabel("Katrina"), har = NpcLabel("Harriet");
             const int in = xs.place[live::ExtraSnapshot::Katrina];
             Row k{kat.empty() ? std::string{} : Face(kat, 44), Msg("String/Npc/STR_SNpcName", kat, "Katrina"),
-                  in == 0 ? "not here yet" : ""};
+                  in == 0 ? "not here yet" : "here today"};
             k.face = 1, k.dim = in == 0 ? 1 : 0;
             Row h{har.empty() ? std::string{} : Face(har, 44), Msg("String/Npc/STR_SNpcName", har, "Harriet"),
-                  ""};
+                  "here today"};
             h.face = 1;
             b = {std::move(k), std::move(h)};
         }
@@ -238,7 +240,8 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
                 continue;
             const int64_t t = ci->price / 100;
             Row r{std::string{Key} + "icon/item/" + std::to_string(gift[k]) + "?s=44&trim=1",
-                  ItemTitle(s, gift[k], 0, false), Num(t) + " Hotel Tickets"};
+                  ItemTitle(s, gift[k], 0, false), Num(t)};
+            r.tk = 1;
             r.dim = have >= 0 && have < t ? 1 : 0;
             a.push_back(std::move(r));
         }
@@ -339,6 +342,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             o_place.I(p + "dim", r.dim);
             o_place.I(p + "face", r.face);
             o_place.I(p + "bell", r.bell);
+            o_place.I(p + "tk", r.tk);
             o_place.I(p + "bx", r.bell ? -DrawnW(widths, r.sub, 26) : 0);
             o_place.I(p + "bx20", r.bell ? -DrawnW(widths, r.sub, 20) : 0);
         }

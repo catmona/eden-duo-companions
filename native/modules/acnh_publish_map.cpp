@@ -923,6 +923,21 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
     }
 }
 
+namespace {
+constexpr int TileNameW = 168, ToolNameE = 32, ToolColEnd = 1056, ToolCardEMax = 112;
+std::string ToolSplit(TextWidth& w, const std::string& t, int px, int room) {
+    if (t.empty() || DrawnW(w, t, px) <= room)
+        return t;
+    size_t best = std::string::npos;
+    for (size_t k = t.find(' '); k != std::string::npos; k = t.find(' ', k + 1)) {
+        if (DrawnW(w, t.substr(0, k), px) > room)
+            break;
+        best = k;
+    }
+    return best == std::string::npos ? t : t.substr(0, best) + "\n" + t.substr(best + 1);
+}
+}
+
 // WHY: the mitten crab is a fish; squid and sea butterfly are dived
 void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
@@ -990,13 +1005,20 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
             for (const char* f : {"icon", "name", "sub", "price", "size"})
                 o.T(p + f, "");
             o.I(p + "bx", 0);
+            o.I(p + "ne", 0);
             continue;
         }
         const Row& r = rows[i];
         const CritterInfo info = FindCritterInfo(*cat, r.k, r.item);
         o.T(p + "icon", std::string{Key} + "ui/crit/pic/" + std::to_string(r.k) + "/" + std::to_string(r.uid) +
                             "?w=96&h=58");
-        o.T(p + "name", name(r.item));
+        {
+            std::string nm = name(r.item);
+            if (DrawnW(widths, nm, 26) > TileNameW)
+                nm = ToolSplit(widths, nm, 26, TileNameW);
+            o.T(p + "name", nm);
+            o.I(p + "ne", nm.find('\n') != std::string::npos ? 28 : 0);
+        }
         std::string place = info.place[de ? 1 : 0];
         if (r.k == 2)
             place = de ? "Tauchen" : "Diving";
@@ -1025,7 +1047,8 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
                 sub = c;
                 break;
             }
-        o.T(p + "sub", join(sub, size));
+        o.T(p + "sub", size.empty() ? sub
+                       : DrawnW(widths, join(sub, size), 20) > 150 ? sub + "\n" + size : join(sub, size));
         o.T(p + "price", r.price ? Num(r.price) : "");
         o.I(p + "bx", r.price ? -DrawnW(widths, Num(r.price), 26) : 0);
         o.T(p + "size", size);
@@ -1065,24 +1088,14 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
 }
 
 namespace {
-constexpr int ToolNameE = 32, ToolColEnd = 1056, ToolCardEMax = 112;
-std::string ToolSplit(TextWidth& w, const std::string& t, int px, int room) {
-    if (t.empty() || DrawnW(w, t, px) <= room)
-        return t;
-    size_t best = std::string::npos;
-    for (size_t k = t.find(' '); k != std::string::npos; k = t.find(' ', k + 1)) {
-        if (DrawnW(w, t.substr(0, k), px) > room)
-            break;
-        best = k;
-    }
-    return best == std::string::npos ? t : t.substr(0, best) + "\n" + t.substr(best + 1);
-}
 struct ToolRow {
     std::string icon, name, sub, price, size;
     bool bell = false;
     int e = 0;
 };
 void ToolFit(TextWidth& w, ToolRow& r, int sw) {
+    if (DrawnW(w, r.name, 26) > TileNameW)
+        r.name = ToolSplit(w, r.name, 26, TileNameW);
     if (r.sub.find('\n') == std::string::npos)
         r.sub = ToolSplit(w, r.sub, 20, sw);
     r.e = 0;
@@ -1095,6 +1108,7 @@ void ToolPut(O& o, TextWidth& w, const std::string& P, int c, int slots, const s
         const ToolRow r = i < static_cast<int>(rows.size()) ? rows[static_cast<size_t>(i)] : ToolRow{};
         o.T(q + "icon", r.icon);
         o.T(q + "name", r.name);
+        o.I(q + "ne", r.name.find('\n') != std::string::npos ? 28 : 0);
         o.T(q + "sub", r.sub);
         o.T(q + "price", r.price);
         o.I(q + "bell", r.bell && !r.price.empty() ? 1 : 0);
