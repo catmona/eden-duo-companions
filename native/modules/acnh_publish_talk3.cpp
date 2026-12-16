@@ -196,6 +196,7 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
         craft += lrn && CanCraft(*r, have_p, have_s, storage) ? 1 : 0;
         o.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(r->item) + "?s=64&trim=1");
         o.I(p + "lrn", lrn ? 1 : 0);
+        o.I(p + "nl", lrn ? 0 : 1);
         o.T("txt." + p + "lr", lrn ? "Learned" : "Not learned");
         o.T("txt." + p + "name", ItemTitle(s, r->item));
         int mx = 24 + 18 + static_cast<int>(k % 2) * (cw + 24) + 92;
