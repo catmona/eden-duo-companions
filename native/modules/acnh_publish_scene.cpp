@@ -786,11 +786,11 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             TalkPage(s, t, who, name, kick, tk_res);
         }
     }
-    tk_live = up && !at_home && !who.empty() && tk_mode > 0;
+    tk_live = up && !at_home && !who.empty() && tk_mode == 1;
     const bool house_up = at_home && !who.empty() && !page_priority::Yields(page_priority::Pg::TalkHouse, claims);
     o.I("tk.on", tk_live || house_up ? tk_mode : 0);
     lang = game_lang;
-    CardAnim(o, up || at_home);
+    CardAnim(o, (up && tk_mode != 2) || at_home);
     for (const auto& [n, v] : tc_out.ints)
         o.I(n, v);
     for (const auto& [n, v] : tc_out.texts)
@@ -832,10 +832,10 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     for (int k = 0; k < 3; ++k)
         if (on[k])
             top += SecH[k], ++ntop;
-    const int deco_top = ColTop + top + (ntop + 1) * Gap - Gap / 2, deco_bot = KeepTop - Gap / 2 - 36;
+    const int deco_top = ColTop + top + ntop * Gap, deco_bot = KeepTop - Gap / 2 - 36;
     const bool deco = card && deco_bot - deco_top >= DecoMin;
-    const int gap = deco ? Gap : std::max(Gap, (KeepTop - ColTop - top) / (ntop + 1));
-    int y = ColTop + gap;
+    const int gap = deco ? Gap : std::max(Gap, 2 * (KeepTop - ColTop - top) / (2 * ntop + 1));
+    int y = ColTop + gap / 2;
     bool first = true;
     for (int k = 0; k < TalkSections; ++k) {
         const int at = k == 3 ? KeepTop : y;
