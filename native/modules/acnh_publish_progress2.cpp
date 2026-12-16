@@ -110,6 +110,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         o.T("pg2.pic", pic);
         o.T("pg2.kicon", kicon);
         o.I("pg2.kx", kicon.empty() ? 0 : 44);
+        o.I("pg2.kcx", -((kicon.empty() ? 0 : 48 + 14) + DrawnW(widths, kind, 34)) / 2);
         o.T("pg2.kind", kind);
         o.T("pg2.name", name);
     };
@@ -134,6 +135,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             o.T(p + "i", f.i);
             o.T(p + "v", f.v.empty() ? std::string{"-"} : f.v);
             o.I(p + "vx", f.i.empty() ? 0 : 44);
+            o.I(p + "cx", -((f.i.empty() ? 0 : 44) + DrawnW(widths, f.v.empty() ? std::string{"-"} : f.v, 34)) / 2);
             o.I(p + "on", f.l.empty() ? 0 : 1);
         }
     };
