@@ -487,7 +487,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             name = name_of(lk->id, lk->free);
             if (s.donated_ok) {
                 kind = donated(lk->id) ? "In the museum" : "Not in the museum yet: keep one";
-                kicon = std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit";
+                kicon = donated(lk->id) ? std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit" : std::string{};
             }
             segs.push_back({0, std::string{who} + " pays", true});
             segs.push_back({1, "", false});
@@ -595,8 +595,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             name = name_of(pick->id, pick->free);
             const bool need = s.donated_ok && pick->tag == "real";
             if (s.donated_ok) {
-                kind = need ? "The museum still needs it" : "Already in the museum";
-                kicon = std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit";
+                kind = need ? "Not in the museum yet" : "In the museum";
+                kicon = need ? std::string{} : std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit";
             }
             segs.push_back({0, "His price", true});
             segs.push_back({1, "", false});
@@ -746,10 +746,11 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         fact[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(fact[0])));
 
     o_s2.T("s2.fact", fact);
-    const bool cat_page = (id == 1 && !nookstop_in) || (id == 6 && grid_on), big = (id == 1 || id == 6) && grid_on,
+    const bool cat_page = (id == 1 && !nookstop_in) || (id == 6 && grid_on), big = (id == 1 || id == 6 || id == 5) && grid_on,
                sec1 = !t1.empty() && s1 >= 0 && !(id == 1 && nookstop_in && big);
     // WHY: the sections sit at fixed places (look card 134, section 1 452, section 2 756); a missing one lifts the rest
-    const int lift_px = !cat_page ? (sec1 ? 0 : -320) : (sec1 ? -320 : -622);
+    const bool compact = !cat_page && (band < 0 || band_txt.empty());
+    const int lift_px = (!cat_page ? (sec1 ? 0 : -320) : (sec1 ? -320 : -622)) - (compact ? 80 : 0);
     const bool lift = lift_px != 0;
     if (!sec1) {
         t1.clear();
@@ -765,8 +766,11 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.T("s2.look.bg", look_bg);
     o_s2.T("s2.look.icon", look_icon);
     const bool no_band = band < 0 || band_txt.empty();
-    o_s2.I("s2.hty", no_band ? (kind.empty() ? 40 : 30) : 0);
-    o_s2.I("s2.fly", no_band ? -60 : 0);
+    o_s2.I("s2.hty", no_band ? (kind.empty() ? 6 : -4) : 0);
+    o_s2.I("s2.fly", no_band ? -96 : 0);
+    o_s2.I("s2.hmn", compact ? 6 : 10);
+    o_s2.I("s2.hfy", compact ? -80 : 0);
+    o_s2.I("s2.hsc", compact ? 692 : 1000);
     o_s2.T("s2.look.kind", kind);
     o_s2.I("s2.look.kic", kicon.empty() ? 0 : 1);
     o_s2.T("s2.look.kicon", kicon);

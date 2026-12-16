@@ -250,7 +250,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             kic = std::string{Key} + "icon/menu/" + ci->menu_icon.substr(16) + "?s=34";
         look(icon(it.id, 190), "", "", name_of(it.id, it.free));
         if (wanted)
-            look(icon(it.id, 190), std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit", "Not in the museum yet", name_of(it.id, it.free));
+            look(icon(it.id, 190), "", "Not in the museum yet", name_of(it.id, it.free));
         else if (museum && donated)
             look(icon(it.id, 190), std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit", "In the museum", name_of(it.id, it.free));
         band(0, "", "");

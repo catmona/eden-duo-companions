@@ -220,6 +220,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     };
     bool p2_on = false;
     int hty = 0;
+    bool compact = false;
     int p2y = 0;
     bool band_gap = false;
     int list_n = 0;
@@ -617,7 +618,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         look(tk ? icon(tk, 190) : "", "", "", "", tk ? name_of(tk) : "Nook Miles Tickets are not read");
         band(0, "", "");
         band_gap = true;
-        hty = 30;
+        compact = true;
+        hty = 6;
         title(kTitles[5], !tk ? "" : t > 0 ? Num(t) + (t == 1 ? " ticket" : " tickets") + " with you" : "No tickets with you");
         // WHY: the Nook Stop ticket price (miles) is not in a game table (ItemParam has Price only)
         int free = 0;
@@ -721,7 +723,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         look(rec ? art(rec->id, 190) : "", "", "", "",
              rec ? name_of(rec->id) : own_ok && songs > 0 ? "You have every K.K. song" : "K.K.'s songs are not read");
         band(0, "", "");
-        hty = 50;
+        compact = true;
+        hty = 30;
         pill("p1", "", "");
         const int days = s.clock_ok ? (6 - s.wday + 7) % 7 : -1;
         std::string when;
@@ -804,9 +807,12 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         break;
     }
     o.T("m2.kicon40", kicon40);
-    o.I("m2.fy", band_gap ? (hty ? -60 : -94) : 0);
+    o.I("m2.fy", compact ? -96 : band_gap ? -94 : 0);
     o.I("m2.hty", hty);
-    o.I("m2.p2y", p2y);
+    o.I("m2.p2y", p2y - (compact ? 80 : 0));
+    o.I("m2.hmn", compact ? 6 : 10);
+    o.I("m2.hfy", compact ? -80 : 0);
+    o.I("m2.hsc", compact ? 692 : 1000);
     const bool full2 = p2_on && (list_n > 0 || !slot_row.empty()) && wide.v.empty();
     o.I("m2.p2on", full2 ? 1 : 0);
     o.I("m2.p2w", p2_on && !wide.v.empty() ? 1 : 0);
