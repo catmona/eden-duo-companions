@@ -279,6 +279,13 @@ bool MapLoadImage(Romfs& romfs, std::string_view key, Image& out);
 /// the island submissions (module create / destroy: a new reader restarts its revisions).
 void MapSetFonts(Fonts* fonts);
 
+/// A mystery tour island's land from Param/Field/MysteryTourIslandPreset/Preset<field>_Field.byml
+/// (48 x 48 land-making units), placed in the middle of a home-sized grid with no coast acres.
+bool TourPresetInput(Romfs& romfs, int field, IslandInput& in);
+/// Key "<field>?w=&h=" (after "map/tour/"): that island drawn as the home map draws its land, framed
+/// in w x h with a sand rim and the sea see-through.
+bool TourMapImage(Romfs& romfs, std::string_view key, Image& out);
+
 /// The hotel pier art side of an island (FieldBlockData): 0 SE, 1 SW, 2 no jetty acre.
 int MapPierSide(const std::vector<uint8_t>& field_blocks);
 /// The jetty's spot in world units (Kapp'n's dock, the hotel's pier): false with no jetty acre.

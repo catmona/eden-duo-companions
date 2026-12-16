@@ -275,7 +275,7 @@ int main(int argc, char** argv) {
             for (const auto& [k, v] : g_host.out) {
                 const auto* s = std::get_if<std::string>(&v);
                 if (!s || !(s->starts_with("module:acnh/map/island/") || s->starts_with("module:acnh/map/ressel") ||
-                            s->starts_with("module:acnh/map/facsel")) ||
+                            s->starts_with("module:acnh/map/facsel") || s->starts_with("module:acnh/map/tour/")) ||
                     index.find(*s + '\t') != std::string::npos)
                     continue;
                 const std::string fn =

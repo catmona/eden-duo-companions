@@ -973,6 +973,8 @@ bool MapLoadImage(Romfs& rf, std::string_view key, Image& out) {
         return ResidentSelImage(rf, key, out);
     if (key.starts_with("map/facsel"))
         return FacilitySelImage(rf, key, out);
+    if (key.starts_with("map/tour/"))
+        return TourMapImage(rf, key.substr(9), out);
     if (key == "map/none") {
         out = Image{2, 2};
         return true;
