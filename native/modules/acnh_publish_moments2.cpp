@@ -283,6 +283,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         bool found = false;
     };
     std::vector<Slot> slot_row;
+    int deco = 0;
 
     const auto Plural = [&](int64_t n, const char* one, const char* many) {
         return Num(n) + " " + (n == 1 ? one : many);
@@ -648,6 +649,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                                                              : Num(static_cast<int64_t>(rs.size()) - with) + " left at home");
         const bool all_with = s.pockets_ok && !rs.empty() && with == static_cast<int>(rs.size());
         list(3, s.pockets_ok && !all_with ? rs : std::vector<Row>{}, all_with ? "All " + Num(with) + " tools with you" : "");
+        deco = all_with ? 1 : 0;
         break;
     }
     case 6: {
@@ -813,6 +815,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     o.I("m2.hty", hty);
     const int cut = tiny ? 140 : compact ? 80 : 0;
     o.I("m2.p2y", p2y - cut);
+    o.I("m2.dk", deco ? deco : want == 7 && !p2_on && tiny ? 2 : 0);
     o.I("m2.hmn", 10 - cut / 20);
     o.I("m2.hfy", -cut);
     o.I("m2.htx", tiny ? -140 : 0);

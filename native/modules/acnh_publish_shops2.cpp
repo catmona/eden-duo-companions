@@ -761,6 +761,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.I("s2.look.card", cat_page ? 0 : 1);
     o_s2.I("s2.sec2", s2 >= 0 || grid_on || !u.empty() ? 1 : 0);
     o_s2.I("s2.y1", lift_px);
+    o_s2.I("s2.dk", id == 1 && !nookstop_in ? 1 : id == 9 ? 2 : 0);
     o_s2.I("s2.big", big ? 1 : 0);
     o_s2.I("s2.sec1", sec1 ? 1 : 0);
     o_s2.I("s2.look.on", look_icon.empty() ? 0 : 1);

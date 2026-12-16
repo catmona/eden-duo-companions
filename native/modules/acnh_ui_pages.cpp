@@ -729,6 +729,37 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         out = draw::Fit(logo, key.Num("w", 900), key.Num("h", 600));
         return true;
     }
+    if (g == "deco") {
+        static const char* const kTex[][2] = {{"WipeVisitorDemo", "WipeVisitorPattern00^s"},
+                                              {"CatalogBG", "CatalogPattern^t"},
+                                              {"CastCloset", "TapaPatternTriangleLine^r"},
+                                              {"MusicBoxWherearen", "MusicBoxTapaPattern^r"},
+                                              {"ShopSonkatsuBG", "ShopSonkatsuPattern^t"}};
+        const int k = std::clamp(key.Int("k", 0), 0, 4);
+        const int w = std::clamp(key.Int("w", 1192), 60, 1240), h = std::clamp(key.Int("h", 400), 60, 1000);
+        const bool day = key.Int("th", 0) == 0;
+        const theme::Scope raw{0};
+        const Image t = art.Tex(kTex[k][0], kTex[k][1]);
+        if (t.Empty())
+            return false;
+        bool cut = false;
+        for (size_t i = 3; i < t.rgba.size() && !cut; i += 4)
+            cut = t.rgba[i] < 250;
+        const Rgba ink = day ? C("a88a52") : C("aab0ee");
+        const double peak = day ? 0.2 : 0.24;
+        out = Image(w, h);
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                const uint8_t* q = t.At(x % t.w, y % t.h);
+                const double m = cut ? q[3] / 255.0 : (q[0] + q[1] + q[2]) / 765.0;
+                const double side = std::min({1.0, (x + 1) / 200.0, (w - x) / 200.0});
+                const double fade = std::min({1.0, (y + 1) / 90.0, (h - y) / 90.0}) * side * side;
+                uint8_t* o = out.At(x, y);
+                o[0] = ink.r, o[1] = ink.g, o[2] = ink.b;
+                o[3] = static_cast<uint8_t>(std::clamp(m * fade * peak * 255.0 + 0.5, 0.0, 255.0));
+            }
+        return true;
+    }
     if (g == "card") {
         const double w = key.Num("w", 200), h = key.Num("h", 120), r = key.Num("r", 44);
         out = Card(art, w, h, key.Col("c", C("fffbe8")), r);
