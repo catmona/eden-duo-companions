@@ -71,6 +71,14 @@ struct ExtraSnapshot {
         bool look_ok = false;
     };
     std::vector<MapPlayer> players;
+    /// the other players walking on this island (A106): name, look and position; no game reader yet, the lab sets it
+    struct OtherPlayer {
+        std::u16string name;
+        std::array<uint8_t, P::LookSize> look{};
+        bool look_ok = false;
+        float x = 0, z = 0;
+    };
+    std::vector<OtherPlayer> others;
     /// facility stages for the map name plates (0x2ff51a8): Land.Shop.ShopLevel,
     /// ShopTailor.TailorLevel, Museum.MuseumLevel, CampSite.CampSiteLevel (-1 = not read)
     int shop_level_map = -1, tailor_level = -1, museum_level = -1, camp_level = -1;

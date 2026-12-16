@@ -532,6 +532,24 @@ constexpr Field<S> ExtraFields[] = {
                  x.players.push_back(p);
              }
          }},
+        {"others",
+         [](ExtraSnapshot& x, const J& v) {
+             x.others.clear();
+             for (const J& i : v.a) {
+                 ExtraSnapshot::OtherPlayer p;
+                 if (const J* f = i.Get("name"))
+                     p.name = U16(f->s);
+                 if (const J* f = i.Get("x"))
+                     p.x = static_cast<float>(f->n);
+                 if (const J* f = i.Get("z"))
+                     p.z = static_cast<float>(f->n);
+                 if (const J* f = i.Get("look")) {
+                     Nums(*f, p.look);
+                     p.look_ok = true;
+                 }
+                 x.others.push_back(p);
+             }
+         }},
         {"daily", [](ExtraSnapshot& x, const J& v) { Nums(v, x.daily); }},
         {"talked", [](ExtraSnapshot& x, const J& v) { Nums(v, x.talked); }},
         {"friendship", [](ExtraSnapshot& x, const J& v) { Nums(v, x.friendship); }},

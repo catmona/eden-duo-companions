@@ -1375,6 +1375,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_ndm);
     BuildMoments2(s);
     Emit(host, o_m2);
+    BuildNew(s);
+    Emit(host, o_nx);
     BuildShops2(s);
     Emit(host, o_s2);
     BuildProgress2(s);
@@ -1544,6 +1546,8 @@ bool Publisher::Action(const char* action, int64_t a) {
         return CalAction(n, a);
     if (n.substr(0, 5) == "coll_" || n.substr(0, 4) == "art_")
         return CollAction(n, v);
+    if (n.substr(0, 3) == "nx_")
+        return NewAction(n, a);
     if (n == "ward_open") {
         ward_chooser = true;
         ward_dismissed = false;
