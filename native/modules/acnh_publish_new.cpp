@@ -215,33 +215,35 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
         o.T("nx.list", nx_v2 ? "Every K.K. song" : "Songs to ask for");
     } else if (scr == 2) {
         // WHY: the game's three gyroid sound tables (romfs Bcsv/SoundHaniwaOf<Melody|Drum|Drums>,
-        // column 0x3637ebb9 = the item) list all 36 gyroids
-        static const char* const Groups[][2] = {{"SoundHaniwaOfMelody", "Melody"},
-                                                {"SoundHaniwaOfDrum", "Drum"},
-                                                {"SoundHaniwaOfDrums", "Drums"}};
+        // column 0x3637ebb9 = the item) list all 36 gyroids; the two drum tables make one group
+        static const char* const Groups[][3] = {
+            {"SoundHaniwaOfMelody", "", "Melody"},
+            {"SoundHaniwaOfDrum", "SoundHaniwaOfDrums", "Drums"}};
         const bool own_ok = xs.collect_ok;
         int have = 0, total = 0;
         std::vector<std::tuple<std::string, bool, uint16_t>> flat;
         const auto icon = [](uint16_t id) {
             return std::string{Key} + "icon/item/" + std::to_string(id) + "?s=56&trim=1";
         };
-        for (int g = 0; g < 3; ++g) {
-            const Bcsv* t = cat->Table(Groups[g][0]);
+        for (int g = 0; g < 2; ++g) {
             std::vector<std::tuple<std::string, bool, uint16_t>> rows;
-            for (size_t r = 0; t && r < t->Rows(); ++r) {
-                const uint16_t id = static_cast<uint16_t>(t->U(r, 0x3637ebb9));
-                std::string nm = ItemTitle(s, id, 0, false);
-                if (nm.empty())
-                    continue;
-                const bool got = own_ok && xs.Collected(id);
-                rows.emplace_back(std::move(nm), got, id);
+            for (int tb = 0; tb < 2; ++tb) {
+                const Bcsv* t = *Groups[g][tb] ? cat->Table(Groups[g][tb]) : nullptr;
+                for (size_t r = 0; t && r < t->Rows(); ++r) {
+                    const uint16_t id = static_cast<uint16_t>(t->U(r, 0x3637ebb9));
+                    std::string nm = ItemTitle(s, id, 0, false);
+                    if (nm.empty())
+                        continue;
+                    const bool got = own_ok && xs.Collected(id);
+                    rows.emplace_back(std::move(nm), got, id);
+                }
             }
             std::sort(rows.begin(), rows.end());
             flat.insert(flat.end(), rows.begin(), rows.end());
             const int g_have = static_cast<int>(std::count_if(
                 rows.begin(), rows.end(), [](const auto& r) { return std::get<1>(r); }));
             const std::string gp = "nx.g." + std::to_string(g) + ".";
-            o.T(gp + "t", Groups[g][1]);
+            o.T(gp + "t", Groups[g][2]);
             o.T(gp + "n", own_ok ? Num(g_have) + " of " + Num(static_cast<int64_t>(rows.size()))
                                  : Num(static_cast<int64_t>(rows.size())));
             for (size_t k = 0; k < rows.size(); ++k) {
@@ -353,7 +355,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
         std::map<std::string, int> counts;
         for (int k = from; k < static_cast<int>(shows.size()); ++k) {
             const auto& sh = shows[static_cast<size_t>(k)];
-            if (sh.w == "Color bars" || sh.w == "Static")
+            if (sh.w == "Color bars" || sh.w == "Static" || sh.w == "Weather report")
                 continue;
             auto it = std::find_if(kinds.begin(), kinds.end(),
                                    [&](const auto& x) { return x.first == sh.w; });
@@ -361,18 +363,19 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
                 kinds.emplace_back(sh.w, std::string{});
                 it = kinds.end() - 1;
             }
-            if (++counts[sh.w] <= 3)
+            if (++counts[sh.w] <= 1)
                 it->second += (it->second.empty() ? "" : ", ") + Clock(sh.h, sh.mi);
         }
         for (auto& [w, times] : kinds)
-            if (counts[w] > 3)
-                times += " and " + std::to_string(counts[w] - 3) + " more";
+            if (counts[w] > 1)
+                times += " (+" + std::to_string(counts[w] - 1) + ")";
         for (int k = 0; k < 12; ++k) {
             const std::string q = "nx.tv.k." + std::to_string(k) + ".";
             const bool on = k < static_cast<int>(kinds.size());
             o.I(q + "on", on ? 1 : 0);
             o.T(q + "t", on ? kinds[static_cast<size_t>(k)].first : "");
             o.T(q + "n", on ? kinds[static_cast<size_t>(k)].second : "");
+            o.T(q + "i", on ? ShowPic(kinds[static_cast<size_t>(k)].first) : "");
         }
         o.I("nx.tv.krows", (std::min<int>(static_cast<int>(kinds.size()), 12) + 2) / 3);
         o.I("nx.tv.krows4", (std::min<int>(static_cast<int>(kinds.size()), 12) + 3) / 4);
@@ -431,8 +434,8 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
         std::erase_if(res, [](const Res& r) { return r.f < 0 || r.f >= 150; });
         std::stable_sort(res.begin(), res.end(),
                          [](const Res& a, const Res& b) { return a.f < b.f; });
-        if (res.size() > 5)
-            res.resize(5);
+        if (res.size() > 3)
+            res.resize(3);
         for (const auto& rr : res) {
             const std::string& label = rr.label;
             const int f = rr.f;
@@ -463,7 +466,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
             o.I(p + "small", 0);
         }
         o.I("nx.r.on", n > 0 ? 1 : 0);
-        o.I("nx.r.dx", n <= 5 ? (5 - n) * 228 / 2 : 0);
+        o.I("nx.r.dx", (646 - std::min(n, 3) * 220) / 2);
         o.I("nx.r.n", n);
         o.I("nx.r.rows", (n + 1) / 2);
         o.I("nx.r.one", n > 0 && n <= 5 ? 1 : 0);
@@ -512,18 +515,39 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
         };
         // WHY: a vision is shown whole when it fits three lines, else up to its last phrase end
         // that fits
-        const auto vision = [&](const char* label) {
+        // WHY: each vision gets at most three lines at 26 px in its tile (the game font's widths,
+        // the runtime's 6% wider ink): shown whole, else cut at its last sentence or pause end that
+        // fits
+        const int space = DrawnW(widths, " ", 26);
+        const auto lines_of = [&](const std::string& s) {
+            int n = 1, run = 0;
+            for (size_t a0 = 0; a0 < s.size();) {
+                size_t a1 = s.find(' ', a0);
+                if (a1 == std::string::npos)
+                    a1 = s.size();
+                const int w = DrawnW(widths, s.substr(a0, a1 - a0), 26);
+                if (run > 0 && run + space + w > 470)
+                    ++n, run = w;
+                else
+                    run += (run > 0 ? space : 0) + w;
+                a0 = a1 + 1;
+            }
+            return n;
+        };
+        const auto vision = [&](const char* label, const std::string& lead) {
             const std::string v = plain(label);
-            if (v.size() <= 122)
-                return v;
-            size_t stop = std::string::npos, pause = std::string::npos;
-            for (size_t k = 30; k < 122 && k < v.size(); ++k)
+            std::vector<size_t> ends;
+            for (size_t k = 20; k < v.size(); ++k)
                 if (v[k] == '.' || v[k] == '!' || v[k] == '?')
-                    stop = k + 1;
+                    ends.push_back(k + 1);
                 else if (v.compare(k, 3, "…") == 0)
-                    pause = k + 3;
-            const size_t cut = stop != std::string::npos ? stop : pause;
-            return cut == std::string::npos ? v : v.substr(0, cut);
+                    ends.push_back(k + 3);
+            if (lines_of(lead + v) <= 3 || ends.empty())
+                return lead + v;
+            for (auto it = ends.rbegin(); it != ends.rend(); ++it)
+                if (lines_of(lead + v.substr(0, *it)) <= 3)
+                    return lead + v.substr(0, *it);
+            return lead + v.substr(0, ends.front());
         };
         static const char* const Menu[] = {"Coin", "Coffee", "Axe", "Medicine"};
         static const char* const Kind[] = {"Money", "Friendship", "Belongings", "Health"};
@@ -533,25 +557,11 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
             const std::string p = "nx.f." + std::to_string(k) + ".";
             o.T(p + "i", std::string{Key} + "icon/menu/" + Menu[k] + "?s=64&trim=1");
             o.T(p + "n", Kind[k]);
-            const std::string up = "Luck up: " + vision(Good[k]);
+            const std::string up = vision(Good[k], "Luck up: ");
             o.T(p + "g", up);
-            o.T(p + "b", "Luck down: " + vision(Bad[k]));
-            // WHY: the luck-down lines follow the luck-up lines, which take one to four lines at 26
-            // px in the tile
-            int lines = 1, run = 0;
-            const int space = DrawnW(widths, " ", 26);
-            for (size_t a0 = 0; a0 < up.size();) {
-                size_t a1 = up.find(' ', a0);
-                if (a1 == std::string::npos)
-                    a1 = up.size();
-                const int w = DrawnW(widths, up.substr(a0, a1 - a0), 26);
-                if (run > 0 && run + space + w > 488)
-                    ++lines, run = w;
-                else
-                    run += (run > 0 ? space : 0) + w;
-                a0 = a1 + 1;
-            }
-            o.I(p + "dy", (std::min(lines, 4) - 4) * 31);
+            o.T(p + "b", vision(Bad[k], "Luck down: "));
+            // WHY: the luck-down lines follow the luck-up lines (one to three, 37 px apart)
+            o.I(p + "dy", (std::min(lines_of(up), 3) - 3) * 37);
         }
     }
     if (scr == 0 || scr == 4)
