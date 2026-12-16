@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -172,7 +173,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
         o.T("nx.kk.line", own_ok ? Num(have) + " of " + Num(all) : "");
         o.T("nx.kk.left", own_ok ? Num(all - have) + " still to ask for" : "");
         o.T("nx.kk.face", std::string{Key} + "icon/npc/tkkA?s=150");
-        const auto& show = nx_v2 ? missing : rows;
+        const auto& show = nx_v2 ? rows : missing;
         const int per = KkPerPage;
         const int pages = std::max(1, (static_cast<int>(show.size()) + per - 1) / per);
         nx_page = std::min(nx_page, pages - 1);
@@ -299,14 +300,35 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
             slot(used++, Clock(sh.h, sh.mi), 1, sh.w);
         }
         o.I("nx.tv.rows", (used + 2) / 3);
-        static const char* const Parts[] = {"Morning", "Daytime", "Evening", "Night"};
-        static const int Edge[] = {5, 11, 17, 22, 29};
         const auto short_clock = [](int h, int mi) {
             h %= 12;
             char b[8];
             std::snprintf(b, sizeof b, "%d:%02d", h == 0 ? 12 : h, mi);
             return std::string{b};
         };
+        std::vector<std::pair<std::string, std::string>> kinds;
+        for (int k = from; k < static_cast<int>(shows.size()); ++k) {
+            const auto& sh = shows[static_cast<size_t>(k)];
+            if (sh.w == "Color bars" || sh.w == "Static")
+                continue;
+            auto it = std::find_if(kinds.begin(), kinds.end(),
+                                   [&](const auto& x) { return x.first == sh.w; });
+            if (it == kinds.end()) {
+                kinds.emplace_back(sh.w, std::string{});
+                it = kinds.end() - 1;
+            }
+            it->second += (it->second.empty() ? "" : ", ") + short_clock(sh.h, sh.mi);
+        }
+        for (int k = 0; k < 12; ++k) {
+            const std::string q = "nx.tv.k." + std::to_string(k) + ".";
+            const bool on = k < static_cast<int>(kinds.size());
+            o.I(q + "on", on ? 1 : 0);
+            o.T(q + "t", on ? kinds[static_cast<size_t>(k)].first : "");
+            o.T(q + "n", on ? kinds[static_cast<size_t>(k)].second : "");
+        }
+        o.I("nx.tv.krows", (std::min<int>(static_cast<int>(kinds.size()), 12) + 2) / 3);
+        static const char* const Parts[] = {"Morning", "Daytime", "Evening", "Night"};
+        static const int Edge[] = {5, 11, 17, 22, 29};
         for (int p = 0; p < 4; ++p) {
             const std::string pp = "nx.tv.p." + std::to_string(p) + ".";
             int j = 0;
@@ -357,7 +379,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
             bless += helps;
             known = known || rr.f >= 0;
         }
-        if (nx_v2)
+        if (!nx_v2)
             std::erase_if(res, [](const Res& r) { return r.f < 0 || r.f >= 150; });
         for (const auto& rr : res) {
             const std::string& label = rr.label;
@@ -392,7 +414,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
         o.I("nx.r.dx", n <= 5 ? (5 - n) * 228 / 2 : 0);
         o.I("nx.r.n", n);
         o.I("nx.r.rows", (n + 1) / 2);
-        o.I("nx.r.one", n <= 5 ? 1 : 0);
+        o.I("nx.r.one", n > 0 && n <= 5 ? 1 : 0);
         o.I("nx.r.two", n > 5 ? 1 : 0);
         o.I("nx.f.dy", n <= 5 ? 0 : 122);
         title(Msg("String/Npc/STR_SNpcName", NpcLabel("Katrina"), "Katrina"),
@@ -428,8 +450,8 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
             if (snow && (t == 4 || t == 5))
                 t += 2;
             const bool night = h % 24 < 6 || h % 24 >= 19;
-            const int shown = night && t == 1 ? 0 : t;
-            if (nx_v2 ? h == s.h || h % 3 == 0 : seg.empty() || seg.back().second != shown)
+            const int shown = t <= 1 ? (night ? 0 : 1) : t;
+            if (seg.empty() || seg.back().second != shown)
                 seg.emplace_back(h, shown);
         }
     }
@@ -456,7 +478,17 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
     const bool strip = wx_top && seg.size() > 1;
     o.I("nx.wx.strip", strip ? 1 : 0);
     o.I("nx.wx.keep", strip ? 0 : 1);
-    o.T("nx.wx.until", seg.empty() ? "" : "Until 5 AM, when the day's weather changes");
+    std::string line;
+    for (size_t k = 0; k < seg.size() && k < 3; ++k) {
+        const int t = std::clamp(seg[k].second, 0, 7);
+        const std::string w = Wx[t];
+        if (k == 0)
+            line = w + " now";
+        else
+            line += ", " + std::string{1, static_cast<char>(std::tolower(w[0]))} + w.substr(1) +
+                    " at " + ClockHour(seg[k].first);
+    }
+    o.T("nx.wx.line", line);
 
     const int mp = static_cast<int>(
         std::count_if(xs.others.begin(), xs.others.end(), [](const auto& p) { return p.look_ok; }));

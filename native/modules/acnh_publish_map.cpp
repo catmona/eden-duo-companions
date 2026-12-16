@@ -439,7 +439,7 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
                     const int pk = player ? std::atoi(x.label.c_str() + 2) % 7 : 0;
                     const std::string who =
                         player && colon != std::string::npos
-                            ? std::string{"&player="} + x.label.substr(colon + 1) + "&rim=" + (nx_v2 ? Rim[pk] : "2f7a5e") +
+                            ? std::string{"&player="} + x.label.substr(colon + 1) + "&rim=" + (nx_v2 ? "2f7a5e" : Rim[pk]) +
                                   "&fill=ffffff"
                             : "&npc=" + x.label;
                     return std::string{Key} + "ui/map/marker?c=" + std::to_string(canvas) + "&s=" +
