@@ -729,20 +729,22 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         out = draw::Fit(logo, key.Num("w", 900), key.Num("h", 600));
         return true;
     }
-    if (g == "deco") { // WHY: the DIY card's own acorn pattern (LRecipeBtn WorkBenchCardPatternA^r, a red-channel mask) as the game tints its masks, fading out at the ends
-        const int w = std::clamp(key.Int("w", 1192), 60, 1240), h = std::clamp(key.Int("h", 300), 40, 1080);
+    if (g == "deco") { // WHY: the passport's wave lines (LProfileBtn ProfilePattern00^s, an alpha mask) as the villager card draws them in a card's leftover part, fading at the ends
+        const int w = std::clamp(key.Int("w", 1156), 60, 1240), h = std::clamp(key.Int("h", 272), 40, 1080);
         const bool day = theme::Mode() == 0;
-        const Rgba ink = day ? C("b49c64") : C("c8cdf0");
+        const Rgba ink = day ? C("78aa8c") : C("c8cdf0");
         const theme::Scope raw{0};
-        const Image tex = art.Tex("LRecipeBtn", "WorkBenchCardPatternA^r");
+        const Image tex = art.Tex("LProfileBtn", "ProfilePattern00^s");
         if (tex.Empty() || tex.w <= 0 || tex.h <= 0)
             return false;
         out = Image(w, h);
-        for (int y = 0; y < h; ++y)
+        const int rows = h / tex.h, top = (h - rows * tex.h) / 2, bh = rows * tex.h;
+        for (int y = 0; y < bh; ++y)
             for (int x = 0; x < w; ++x) {
-                const double fade = std::min({1.0, (y + 1) / 70.0, (h - y) / 70.0}) * std::min({1.0, (x + 1) / 180.0, (w - x) / 180.0});
-                const double a = tex.At(x % tex.w, y % tex.h)[0] / 255.0 * fade * (day ? 0.2 : 0.14);
-                uint8_t* q = out.At(x, y);
+                const double side = std::min({1.0, (x + 1) / 160.0, (w - x) / 160.0});
+                const double fade = std::min({1.0, (y + 1) / 40.0, (bh - y) / 40.0}) * side * side;
+                const double a = tex.At(x % tex.w, y % tex.h)[3] / 255.0 * fade * (day ? 0.16 : 0.14);
+                uint8_t* q = out.At(x, top + y);
                 q[0] = ink.r, q[1] = ink.g, q[2] = ink.b, q[3] = static_cast<uint8_t>(a * 255);
             }
         return true;

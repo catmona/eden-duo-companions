@@ -854,6 +854,11 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     o.I("m2.fy", band_gap ? -94 : 0);
     const bool full2 = p2_on && (list_n > 0 || !slot_row.empty()) && wide.v.empty();
     o.I("m2.p2on", full2 ? 1 : 0);
+    {
+        const bool mine = want == 2 || want == 3, list_on = p2_on && list_n > 0;
+        o.I("m2.p2c", full2 && !(mine && list_on && !p1_on) ? 1 : 0);
+        o.I("m2.hc", mine && !list_on && !p1_on ? 0 : 1);
+    }
     o.I("m2.p2dy", (want == 2 || want == 3) && !p1_on ? -304 : short_tiles ? -50 : 0);
     o.I("m2.p2dy2", ((want == 2 || want == 3) && !p1_on ? -304 : short_tiles ? -50 : 0) + list_extra);
     {
