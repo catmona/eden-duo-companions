@@ -61,8 +61,8 @@ std::string Hour12(int h) {
 
 constexpr uint16_t Ornaments[] = {5730, 5731, 5732};
 
-// WHY: the newday page's layout (acnh-v3/h/patch_v5rdhome1.py): the dated columns move up by the today row's height when there is no today row
-constexpr int NdTodayH = -224;
+// WHY: the newday page's layout (acnh-v3/h/patch_v5rdhome1.py newday4): the date strip moves up by the today row's height when there is no today row
+constexpr int NdTodayH = -392;
 
 int NdColX(int k, int n) {
     return n <= 0 ? 0 : 1112 * (2 * k + 1) / (2 * n) - 1112 / 2;
@@ -478,7 +478,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     }
     if (s.bank >= 2000) {
         const int64_t first = DaysFromCivil(g.m == 12 ? g.y + 1 : g.y, g.m % 12 + 1, 1);
-        soon.push_back({first, std::string{Key} + "icon/menu/MoneyBag010?s=56",
+        soon.push_back({first, std::string{Key} + "ui/tex/LBellCounterRT/IconBell^w?w=80&h=80",
                         de ? Num(s.bank / 2000) + " Sternis Zinsen" : Num(s.bank / 2000) + " Bells interest"});
     }
     if (!later.icon.empty() && rows.size() < 6)
