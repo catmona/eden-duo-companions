@@ -97,6 +97,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     o.I("pg2.C", layout == 3 ? 1 : 0);
     o.I("pg2.lk", layout != 2 ? 1 : 0);
 
+    int fy = 0;
     const auto title = [&](const std::string& t, const std::string& sub) {
         const int pw = std::clamp(w44(t) + 64, 160, 880);
         o.T("pg2.title", t);
@@ -189,7 +190,17 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     };
     switch (want) {
     case 1: {
-        title("Drop-off box", "");
+        title("Drop-off box", [&]() -> std::string {
+            if (!s.clock_ok)
+                return "";
+            // WHY: the counter pays the full price, the box 80 % a day later: while the shop is open the counter wins
+            const auto at = shops::At(shops::HoursOf(0, shops::kOrdinance), s.h, s.mi);
+            const auto Clock12 = [](int h) {
+                return h == 12 ? std::string{"noon"}
+                               : std::to_string(h % 12 ? h % 12 : 12) + (h < 12 || h == 24 ? " AM" : " PM");
+            };
+            return at.open ? "Nook's Cranny open until " + Clock12(at.hour) : "Nook's Cranny opens at " + Clock12(at.hour);
+        }());
         int at = -1;
         if (s.bag_cursor >= 0 && s.bag_cursor < slots && !s.pockets[s.bag_cursor].Empty())
             at = s.bag_cursor;
@@ -242,18 +253,11 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             band(3, std::string{Key} + "icon/npc/owl?s=36&trim=1", "Blathers still wants this one");
         else if (museum && donated)
             band(2, std::string{Key} + "icon/npc/owl?s=36&trim=1", "Blathers has this one");
-        else if (counter > 0 && s.clock_ok) {
-            // WHY: the counter pays the full price, the box 80 % a day later: while the shop is open the counter wins
-            const auto at = shops::At(shops::HoursOf(0, shops::kOrdinance), s.h, s.mi);
-            const auto Clock12 = [](int h) {
-                return h == 12 ? std::string{"noon"}
-                               : std::to_string(h % 12 ? h % 12 : 12) + (h < 12 || h == 24 ? " AM" : " PM");
-            };
-            band(at.open ? 2 : 1, "",
-                 at.open ? "Nook's Cranny is open until " + Clock12(at.hour) : "Nook's Cranny opens at " + Clock12(at.hour));
-        }
-        else
+        else if (counter <= 0)
             band(1, ui + "icon/pocket?s=36", "Nook's Cranny does not buy this one");
+        else
+            band(0, "", "");
+        fy = wanted || museum || counter <= 0 ? 0 : -60;
         if (counter > 0)
             facts({{"The box pays", bell34, Num(box)}, {"The counter pays", bell34, Num(counter)}});
         else
@@ -470,6 +474,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     default:
         break;
     }
+    o.I("pg2.fy", fy);
 }
 
 }
