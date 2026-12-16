@@ -131,8 +131,18 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
         return;
     const Lang l = static_cast<Lang>(std::max(lang, 0));
     o.T("txt.ev3.sub", DLong(xe) + "  \xC2\xB7  " + InDays(xe - today, true));
-    o.T("txt.ev3.l1", today < r2s ? "Festive recipes from " + DLong(r2s) + ", " + InDays(r2s - today, false)
-                                  : "Festive recipes now, until " + DLong(r2e - 1));
+    const int64_t dday = today < r2s ? r2s : r2e - 1;
+    const Ymd dg = CivilFromDays(dday), xg = CivilFromDays(xe);
+    o.T("txt.ev3.dmo", MonAp[dg.m - 1]);
+    o.T("txt.ev3.dday", std::to_string(dg.d));
+    o.T("txt.ev3.xmo", MonAp[xg.m - 1]);
+    o.T("txt.ev3.xday", std::to_string(xg.d));
+    o.T("txt.ev3.ta", today < r2s ? "Festive recipes start" : "Festive recipes end");
+    o.T("txt.ev3.tas", std::string{WdAp[Weekday(dday)]} + "  \xC2\xB7  " + InDays(dday - today, true));
+    o.T("txt.ev3.tb", "Toy Day");
+    o.T("txt.ev3.tbs", std::string{WdAp[Weekday(xe)]} + "  \xC2\xB7  " + InDays(xe - today, true));
+    o.T("txt.ev3.l1", today < r2s ? "Festive recipes start " + std::string{WdFull[Weekday(r2s)]} + ", " + InDays(r2s - today, false)
+                                  : "Festive recipes until " + std::string{WdFull[Weekday(r2e - 1)]} + ", " + InDays(r2e - 1 - today, false));
     // WHY: the game's own words: rei/SP_rei.msbt 024
     o.T("txt.ev3.l2", today < r2s ? "From then on, decorated cedars drop ornaments" : "Decorated cedars drop ornaments until then");
     // WHY: the festive set: RecipeCraftParam rows whose CraftUnlock (raw column 0x34a742ad) is SeasonChristmasOrnament, matched by UniqueID

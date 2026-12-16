@@ -996,11 +996,17 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
                                  (storage && have_s.contains(m) ? have_s[m] : 0);
             most = std::min<int64_t>(most, need > 0 ? have / need : 0);
         }
-        o_diy.T("diy.v5.make", most > 0 ? (de ? "Du kannst " + num(most) + " machen"
-                                              : "You can make " + num(most) + " now")
-                                        : (de ? "Gerade nicht genug Material" : "Not enough to make it now"));
-        o_diy.T("diy.v5.from", storage ? (de ? "Mit dem, was du trägst und lagerst" : "With what you carry and store")
-                                       : (de ? "Mit dem, was du trägst" : "With what you carry"));
+        std::string lack;
+        int lacking = 0;
+        for (const auto& [m, need] : r.materials) {
+            const int64_t have = (have_p.contains(m) ? have_p[m] : 0) + (storage && have_s.contains(m) ? have_s[m] : 0);
+            if (have < need && lacking++ == 0)
+                lack = num(need - have) + " " + ItemTitle(s, m);
+        }
+        if (lacking > 1)
+            lack += de ? " und " + num(lacking - 1) + " mehr" : " and " + num(lacking - 1) + " more";
+        o_diy.T("diy.v5.make", most > 0 ? (de ? "Du kannst " + num(most) + " machen" : "You can make " + num(most) + " now")
+                                        : (de ? "Es fehlen: " : "Missing ") + lack);
         mats = static_cast<int64_t>(std::min<size_t>(r.materials.size(), 6));
         for (int j = 0; j < mats; ++j) {
             const auto [m, need] = r.materials[j];
@@ -1014,7 +1020,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             const int64_t got = hp + (storage ? hs : 0);
             o_diy.I(p + "k", mats * 2 + (got < need ? 1 : 0));
             o_diy.T(p + "name", ItemTitle(s, m));
-            o_diy.T(p + "need", (de ? "braucht " : "needs ") + num(need));
+            o_diy.T(p + "need", (de ? "hast " : "have ") + num(hp + (storage ? hs : 0)) + (de ? " von " : " of ") + num(need));
             o_diy.T(p + "short", got < need ? (de ? "noch " + num(need - got) + " nötig"
                                                   : num(need - got) + " more needed")
                                             : "");
@@ -1047,6 +1053,10 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             }
             if (bit(s.recipe_fav, r.uid))
                 f.emplace_back(mark("fav"), de ? "Favorit" : "Favorite");
+            std::string line;
+            for (const auto& [icon, txt] : f)
+                line += (line.empty() ? "" : "  \xC2\xB7  ") + txt;
+            o_diy.T("diy.v5.from", line);
             for (int k = 0; k < 6; ++k) {
                 const std::string q = "diy.v5.f" + num(k) + ".";
                 const bool on = k < static_cast<int>(f.size());

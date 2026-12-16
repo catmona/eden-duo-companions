@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // WHY: the personal save's caught lists grow at the end on a first catch and a repeat catch changes nothing, so a list that grew by one to three with its old entries in place names the catch
+#include "acnh_motion.h"
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -123,7 +124,7 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
         for (const char* n : {"catch.kind", "catch.lead", "catch.name", "catch.pic", "catch.nook", "catch.p2",
                               "catch.p2.lab", "catch.months", "catch.where", "catch.band.in.txt", "catch.band.on.txt"})
             o_catch.T(n, "");
-        for (const char* n : {"catch.band.on", "catch.band.in", "catch.p2.on", "catch.tick.on", "catch.tick.x"})
+        for (const char* n : {"catch.band.on", "catch.band.in", "catch.p2.on", "catch.tick.on", "catch.tick.x", "catch.mus.pct", "catch.mus.on"})
             o_catch.I(n, 0);
         for (int i = 0; i < 12; ++i) {
             o_catch.I("catch.m." + std::to_string(i), 0);
@@ -157,16 +158,34 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
     put("catch.band.on", !given);
     put("catch.band.in", given);
     {
+        LoadBook();
+        std::vector<uint16_t> in_book(book_items[k].begin(), book_items[k].end());
+        if (in_book.empty())
+            for (const int i : book_art[k])
+                in_book.push_back(cat->Critters(k)[static_cast<size_t>(i)].item);
         int got = 0;
-        for (const auto& cc : cat->Critters(k))
-            got += std::find(s.donated.begin(), s.donated.end(), cc.item) != s.donated.end() ? 1 : 0;
-        const std::string of = std::to_string(got) + (de ? " von " : " of ") + std::to_string(cat->Critters(k).size());
+        for (const uint16_t it : in_book)
+            got += std::find(s.donated.begin(), s.donated.end(), it) != s.donated.end() ? 1 : 0;
+        const std::string of = std::to_string(got) + (de ? " von " : " of ") + std::to_string(in_book.size());
         const char* kind = k == 0 ? (de ? " Insekten" : " insects") : k == 1 ? (de ? " Fischen" : " fish") : (de ? " Meerestieren" : " sea creatures");
-        const bool counts = kMomentsVersion == 2 && s.donated_ok;
+        const bool counts = s.donated_ok && !in_book.empty();
         o_catch.T("catch.band.in.txt", counts ? (de ? "Im Museum: " : "In the museum: ") + of + kind
                                               : de ? "Schon im Museum" : "Already in the museum");
         o_catch.T("catch.band.on.txt", counts ? (de ? "Neu f\xC3\xBC" "rs Museum: " : "New for the museum: ") + of + kind
                                               : de ? "Neu f\xC3\xBC" "rs Museum" : "New for the museum");
+        const int64_t want = counts ? got * 1000 / static_cast<int64_t>(in_book.size()) : 0;
+        // WHY: a donation made while the card is up eases the fill over motion::PopMs; the first value seen never moves (MOTION-LIMITS: NoPop)
+        static int64_t from = -1, to = -1;
+        static uint64_t t0 = 0;
+        const uint64_t now = live::NowMs();
+        if (to < 0 || want < to)
+            from = to = want, t0 = 0;
+        else if (want > to)
+            from = to, to = want, t0 = now;
+        const double f = t0 ? std::min(1.0, static_cast<double>(now - t0) / motion::PopMs) : 1.0;
+        const double e = 1 - (1 - f) * (1 - f) * (1 - f);
+        o_catch.I("catch.mus.pct", from + static_cast<int64_t>((to - from) * e));
+        o_catch.I("catch.mus.on", counts ? 1 : 0);
     }
     {
         std::string w = info.place[de ? 1 : 0];
