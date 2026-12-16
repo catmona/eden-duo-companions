@@ -40,6 +40,13 @@ inline uint64_t MixStr(uint64_t h, std::string_view s) {
     return MixBytes(h, s.data(), s.size());
 }
 
+/// A mystery tour's layout files: Param/Field/MysteryTourIslandPreset/Preset<field>_Field.byml and
+/// Preset<item>_Item.byml; -1 when the tour id has no MysteryTourParam row (a starter island).
+struct TourPreset {
+    int field = -1, item = -1;
+};
+TourPreset FindTourPreset(Catalog* cat, int tour_id);
+
 inline const char* const MonthShort[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
 

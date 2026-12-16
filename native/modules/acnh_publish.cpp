@@ -1175,7 +1175,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
 #if EDEN_ACNH_DIAGNOSTICS
     {
         static std::string was;
-        const std::string sig = "stage=" + s.stage_name + " id=" + std::to_string(s.scene_id) + " load=" +
+        const std::string sig = "stage=" + s.stage_name + " id=" + std::to_string(s.scene_id) +
+                                " tour=" + std::to_string(s.tour_id) + " load=" +
                                 std::to_string(s.loading) + " save=" + std::to_string(s.save_ok) +
                                 std::to_string(s.personal_ok) + " warm=" + std::to_string(warm) + " ready=" +
                                 std::to_string(ready) + " player=" + s.player.name + " cam=" + s.camera.name +
@@ -1367,6 +1368,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_vt);
     BuildMystery(s);
     Emit(host, o_mz);
+    BuildTour(s);
+    Emit(host, o_tour);
     BuildEvent3(s);
     Emit(host, o_ev3);
     BuildNewDay(s);

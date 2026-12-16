@@ -88,3 +88,7 @@ inline const Pin PinCaseTable{"CaseTable", 0x1aa26e8, {0x39492668, 0x34000488, 0
 // Current stage SafeString: scene transition hashes [object+8] and resolves its list index
 // into the same u16 scene global used by PlayerPos (0x2815f90..0x2815fe0).
 inline const Pin PinStageName{"StageName", 0x2815f2c, {0xd0011575, 0x790f9b08, 0xf94542b5}};
+
+// Mystery tour singleton: [0x524f200] -> object, +8 the tour's MysteryTourParam UniqueID (u16; the Nook Miles run
+// 0xcde258 stores the picker's row there, the stage build 0x1264cb0 reads it); this site compares it with 0x1c.
+inline const Pin PinTourId{"TourId", 0x251f830, {0x90016989, 0x91080129, 0xf9400129, 0x79401129, 0x7100713f}};
