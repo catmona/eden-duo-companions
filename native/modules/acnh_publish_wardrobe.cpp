@@ -129,9 +129,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
             ++pheld[pk.id];
         }
     }
-    o_ward.T("txt.ward.sub", (total == 0 ? std::string{"No clothes in storage"}
-                                         : std::to_string(total) + (total == 1 ? " piece of clothing" : " clothes") +
-                                               " in storage") +
+    o_ward.T("txt.ward.sub", (total == 0 ? std::string{"None in storage"} : std::to_string(total) + " in storage") +
                                  (s.pockets_ok ? ", " + std::to_string(ptotal) + " in your pockets" : std::string{}));
 
     const Catalog::Item* item = cat->FindItem(id);
