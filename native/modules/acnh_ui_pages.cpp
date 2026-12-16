@@ -731,12 +731,14 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
     }
     if (g == "card") {
         const double w = key.Num("w", 200), h = key.Num("h", 120), r = key.Num("r", 44);
-        out = Card(art, w, h, key.Col("c", C("fffbe8")), r);
-        if (key.params.contains("ne")) {
+        const bool flat = key.Flag("flat") || key.params.contains("ne");
+        if (flat) {
             const Rgba fill = theme::Fill(key.Col("c", C("fffbe8")));
             const theme::Scope raw{0};
             out = draw::MaskTint(draw::Nine(art.Tex("LMenuDeviceBtn", "DeviceBtnBase^s"), 52, w, h, std::max(r, 2.0)), fill);
-        } else if (key.params.contains("e")) {
+        } else
+            out = Card(art, w, h, key.Col("c", C("fffbe8")), r);
+        if (!key.params.contains("ne") && key.params.contains("e")) {
             const double t = std::clamp(key.Num("t", 2), 1.0, 8.0);
             Image o = Card(art, w, h, key.Col("e", C("e2d3a6")), r);
             draw::Composite(o, Card(art, w - 2 * t, h - 2 * t, key.Col("c", C("fffbe8")), std::max(r - t, 2.0)),
