@@ -280,11 +280,11 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 ++things;
             }
             if (things > 1 && all > box) {
-                rs.push_back({ui + "icon/box?s=64", "The box pays tomorrow", Num(all)});
-                rs.push_back({ui + "icon/bellr?s=64", "The counter pays", Num(all_counter)});
+                rs.push_back({ui + "icon/pocket?s=64", "All " + std::to_string(things) + " things in your pockets",
+                              "Box " + Num(all) + "  \xC2\xB7  counter " + Num(all_counter)});
             }
             section('A', rs.empty() ? -1 : static_cast<int>(std::min<size_t>(rs.size(), 3)), rs.empty() ? "" : "Everything you carry",
-                    rs.empty() ? "" : std::to_string(things) + " things, tools kept");
+                    "");
         }
         rows('A', 3, rs);
         break;
