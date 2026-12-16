@@ -108,6 +108,8 @@ struct ExtraSnapshot {
     /// ReputaionMyIsland (the island's stars)
     enum Rate { REvalUnlock, RClearKK, RLife, RNature, RDev, RToday, RUpLife, RUpNature, RUpDev, RStars, RateCount };
     std::array<int, RateCount> rating = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    /// Land EventFlag RcoUnlockBridgeSlopePlus2: the Pro Construction License (2 more bridges and inclines), -1 not read
+    int bridge_plus2 = -1;
 };
 
 class ExtraReader {
@@ -136,6 +138,7 @@ public:
     std::array<int, ExtraSnapshot::DailyCount> flag_daily = {-1, -1, -1, -1, -1, -1, -1, -1};
     std::array<int, ExtraSnapshot::PlaceCount> land_place = {-1, -1, -1, -1, -1, -1};
     std::array<int, ExtraSnapshot::RateCount> land_rating = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    int land_bridge_plus2 = -1; ///< land RcoUnlockBridgeSlopePlus2
 
 private:
     bool Resolve(const Guest& g);

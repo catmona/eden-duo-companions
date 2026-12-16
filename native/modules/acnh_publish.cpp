@@ -1315,6 +1315,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             for (size_t k = 0; k < extra.land_rating.size(); ++k)
                 if (extra.land_rating[k] < 0)
                     extra.land_rating[k] = FlagUid("EventFlagsLandParam", Rates[k]);
+            if (extra.land_bridge_plus2 < 0)
+                extra.land_bridge_plus2 = FlagUid("EventFlagsLandParam", "RcoUnlockBridgeSlopePlus2");
             if (extra.flag_kk_count < 0)
                 extra.flag_kk_count = FlagUid("EventFlagsPlayerParam", "TotakekeLiveCount");
             if (lab_xs) {
