@@ -615,7 +615,7 @@ bool Keepsake(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     if (pic.Empty())
         return false;
     out = Image(w, h);
-    Image f = draw::Fit(draw::CropAlpha(pic), w - 40, h - 8);
+    Image f = draw::Fit(draw::CropAlpha(pic), w - 16, h - 4);
     if (!have) {
         const bool day = theme::Mode() == 0;
         const Rgba bg = day ? Th(Cream) : C(196, 200, 226);

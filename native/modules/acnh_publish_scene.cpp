@@ -80,6 +80,9 @@ struct CardPiece {
     float scale0, back;
     int dy0, px, py;
 };
+// WHY: the photo and poster's picture heights; h/patch_v5talkr2.py KEEP_H draws one slot set per step
+constexpr int TalkKeepSizes = 5;
+constexpr int TalkKeepH[TalkKeepSizes] = {184, 224, 264, 304, 340};
 enum { PcScrim, PcBoard, PcPoster, PcPinL, PcPinR, PcRibbon, PcName, PcKick, PcFact0, PcCount = PcFact0 + 4 };
 constexpr CardPiece CardPieces[] = {
     {"scrim", 0, 200, 200, 1.0f, 0.0f, 0, 0, 0},
@@ -534,6 +537,9 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                             hb[0] = static_cast<char>(std::tolower(static_cast<unsigned char>(hb[0])));
                     }
                     tf.likes = hb.empty() ? std::string{} : L("Hobby: ", "Hobby: ") + hb;
+                    tf.hobby = hb.empty() ? 0 : v->hobby;
+                    tf.hobby_t = tf.likes;
+                    tf.style_t = st.empty() ? std::string{} : L("Style: ", "Stil: ") + st;
                     if (!st.empty())
                         tf.likes += (tf.likes.empty() ? "" : "  \xC2\xB7  ") + L("Style: ", "Stil: ") + st;
                 }
@@ -818,30 +824,49 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     t.T("tk.kick", card ? kick : std::string{});
     t.T("tk.face", card ? std::string{pub::Key} + "icon/npc/" + who + "?s=58" : std::string{});
     t.T("tk.kg.icon", card ? pre + "tglyph?k=1&d=68&i=" + std::to_string(resident || tk_house ? 12 : 4) : std::string{});
-    t.T("tk.lk", card ? f.likes : std::string{});
 
     // WHY: the page's places (h/patch_v5talkr2.py): the column runs ColTop .. Foot (the mat's foot); the photo and poster sit on its foot
-    constexpr int ColTop = 310, Foot = 990, Gap = 32, KeepBigH = 356;
-    constexpr int SecH[TalkSections] = {40, 180, 80, 220};
-    const bool on[TalkSections] = {card && f.notice > 0, card && f.tier >= 0, card && !f.bday.empty(),
-                                   card && f.keep != 0};
+    // WHY: Lift = the kicker's likes line (h/patch_v5talkr2.py, y 262): with the likes in their own section the kicker rule and column rise by it
+    constexpr int ColTop = 310, Foot = 990, Gap = 32, LabelH = 36, Lift = 36;
+    constexpr int SecH[TalkSections] = {40, 180, 80, 220, 80};
+    bool on[TalkSections] = {card && f.notice > 0, card && f.tier >= 0, card && !f.bday.empty(), card && f.keep != 0, false};
+    // WHY: no pattern in spare room (owner 12-16): the photo and poster take the largest size step that fits, and the likes get their own section when the slots can still be large
+    const auto fit = [&](bool likes) {
+        int top = likes ? SecH[4] : 0, ntop = likes ? 1 : 0;
+        for (const int k : {0, 1, 2})
+            if (on[k])
+                top += SecH[k], ++ntop;
+        const int room = Foot - ColTop + (likes ? Lift : 0) - top - Gap * (ntop + 1);
+        int sz = -1;
+        for (int i = 0; i < TalkKeepSizes; ++i)
+            if (TalkKeepH[i] + LabelH <= room)
+                sz = i;
+        return sz;
+    };
+    on[4] = on[3] && !f.hobby_t.empty() && fit(true) >= 2;
+    tk_keep_sz = std::max(0, fit(on[4]));
+    t.T("tk.lk", card && !on[4] ? f.likes : std::string{});
+    t.I("tk.kr.dy", on[4] ? -Lift : 0);
+    const int col = ColTop - (on[4] ? Lift : 0);
+    t.T("tk.hb.i", on[4] ? pre + "tglyph?k=1&d=68&i=" + std::to_string(11 + f.hobby) : std::string{});
+    t.T("tk.hb.t", on[4] ? f.hobby_t : std::string{});
+    t.T("tk.hb.s", on[4] ? f.style_t : std::string{});
     tk_variant = card ? 0 : -1;
     t.I("tk.cv0", card ? 1 : 0);
     t.T("tk.poster", card ? pre + "tposter?k=1&w=482&h=658&who=" + who : std::string{});
     const int plate = std::clamp((widths.Measure(name) * 7 + 9) / 10 + 120, 320, 490);
     t.T("tk.rib", card ? pre + "tribbon?k=1&w=" + std::to_string(plate) : std::string{});
     int top = 0, ntop = 0;
-    for (int k = 0; k < 3; ++k)
+    for (const int k : {0, 4, 1, 2})
         if (on[k])
             top += SecH[k], ++ntop;
-    tk_keep_big = on[3] && Foot - KeepBigH - ColTop - top >= Gap * (ntop + 1);
-    const int KeepTop = Foot - (tk_keep_big ? KeepBigH : SecH[3]);
-    const int gap = std::max(Gap, (KeepTop - ColTop - top) / (ntop + 1));
-    int y = ColTop + gap;
+    const int KeepTop = Foot - (on[3] ? TalkKeepH[tk_keep_sz] + LabelH : 0);
+    const int gap = std::max(Gap, (KeepTop - col - top) / (ntop + 1));
+    int y = col + gap;
     bool first = true;
-    for (int k = 0; k < TalkSections; ++k) {
+    for (const int k : {0, 4, 1, 2, 3}) {
         const int at = k == 3 ? KeepTop : y;
-        tk_sec_piece[k] = on[k] ? k : -1;
+        tk_sec_piece[k] = on[k] ? (k == 4 ? 1 : k) : -1;
         if (on[k])
             tk_sec_y[k] = at - ColTop;
         const int half = gap / 2;
@@ -875,7 +900,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
             continue;
         const std::string p = "tk.kp." + std::to_string(slot++);
         const bool known = f.own >= 0, have = known && (f.own >> k & 1) != 0;
-        t.T(p, pre + "tkeep?k=1&w=272&h=" + (tk_keep_big ? "310" : "184") + "&t=" + std::to_string(k) + "&s=" + (have ? "2" : "1") + "&who=" + who);
+        t.T(p, pre + "tkeep?k=1&w=272&h=" + std::to_string(TalkKeepH[tk_keep_sz]) + "&t=" + std::to_string(k) + "&s=" + (have ? "2" : "1") + "&who=" + who);
         t.T(p + ".l", k == 0 ? std::string{have || !known ? (de ? "Foto" : "Photo") : (de ? "Noch kein Foto" : "No photo yet")}
                              : std::string{have || !known ? "Poster" : (de ? "Noch kein Poster" : "No poster yet")});
     }
@@ -1020,10 +1045,9 @@ void Publisher::CardAnim(Out& o, bool wanted) {
         o.I(p + ".ry", y + std::max(0, tk_sec_rule[k]) - tk_sec_y[k]);
         const bool vis = pc >= 0 && card && a >= 0.25f;
         o.I(p + ".v", vis ? 1 : 0);
-        if (k == 3) {
-            o.I(p + ".vs", vis && !tk_keep_big ? 1 : 0);
-            o.I(p + ".vb", vis && tk_keep_big ? 1 : 0);
-        }
+        if (k == 3)
+            for (int i = 0; i < TalkKeepSizes; ++i)
+                o.I(p + ".v" + std::to_string(i), vis && tk_keep_sz == i ? 1 : 0);
     }
     for (const CardLabel& l : tc_labels) {
         const auto [a, dy] = now_at[l.piece];

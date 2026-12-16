@@ -634,9 +634,11 @@ private:
         int keep = 0;               ///< bit 0: they have a photo item, bit 1: a poster item
         int own = -1;               ///< bit 0: photo collected, bit 1: poster collected; -1 not read
         int talked = -1;            ///< at home: this player talked to them today (1), not yet (0), -1 not read
+        int hobby = 0;              ///< NmlNpcParam Hobby 1-6, 0 unknown
+        std::string hobby_t, style_t; ///< "Hobby: play", "Style: simple" (the likes section when the column has room)
     };
     TalkFacts tk_facts;
-    static constexpr int TalkSections = 4; ///< notice, friendship, birthday, keepsakes
+    static constexpr int TalkSections = 5; ///< notice, friendship, birthday, keepsakes, likes
     std::array<int, TalkSections> tk_sec_y{};      ///< each section's offset from its manifest place
     std::array<int, TalkSections> tk_sec_piece{};  ///< the drop-in piece it rides (CardPieces f0 .. f3), -1 off
     std::array<int, TalkSections> tk_sec_rule{};   ///< the dashed rule above it: its offset, or -1 for none
@@ -647,7 +649,7 @@ private:
         bool on = false;
     };
     std::array<TalkMove, TalkSections> tk_move{};
-    bool tk_keep_big = false;                      ///< the photo and poster drawn large: the column has room for them
+    int tk_keep_sz = 0;                            ///< the photo and poster's size step (TalkKeepH), the largest the column has room for
     void TalkPage(const live::LiveSnapshot& s, Out& t, const std::string& who, const std::string& name,
                   const std::string& kick, bool resident);
     /// The card's animation clock (BuildCard / CardAnim): the renderer has no overshoot and no
