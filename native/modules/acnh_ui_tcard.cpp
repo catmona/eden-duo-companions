@@ -594,24 +594,21 @@ bool Deco(Art& art, const ArtKey& key, const Pal& p, Image& out) {
         const Image t = art.Tex("LProfileBtn", "ProfilePattern00^s");
         if (t.Empty() || t.w <= 0 || t.h <= 0)
             return false;
-        const int rows = rh / t.h, top = y0 + (rh - rows * t.h) / 2;
-        const auto in = [&](int x, int y) { return t.At(x % t.w, (y % t.h + t.h) % t.h)[3] >= 128; };
-        const int bh = rows * t.h;
+        const int rows = rh / t.h, top = y0 + (rh - rows * t.h) / 2, bh = rows * t.h;
         for (int y = 0; y < bh; ++y)
-            for (int x = 0; x < w; ++x)
-                if (in(x, y) && (!in(x, y - 1) || !in(x, y + 1))) {
-                    const double side = std::min({1.0, (x + 1) / 160.0, (w - x) / 160.0});
-                    const double fade = std::min({1.0, (y + 1) / 40.0, (bh - y) / 40.0}) * side * side;
-                    Blend(out, x, top + y, ink, fade * (day ? 0.55 : 0.8));
-                }
+            for (int x = 0; x < w; ++x) {
+                const double side = std::min({1.0, (x + 1) / 160.0, (w - x) / 160.0});
+                const double fade = std::min({1.0, (y + 1) / 40.0, (bh - y) / 40.0}) * side * side;
+                Blend(out, x, top + y, ink, t.At(x % t.w, y % t.h)[3] / 255.0 * fade * (day ? 0.16 : 0.3));
+            }
         return true;
     }
-    if (rh < 120)
+    if (rh < 40)
         return true;
     const Image t = art.Tex("LProfileBtn", "ProfilePattern03^z");
     if (t.Empty())
         return false;
-    const double cover = std::max({double(w) / t.w, double(rh) / t.h, rh < 120 ? 0.6 : 0.0});
+    const double cover = std::max({double(w) / t.w, double(rh) / t.h, rh < 120 ? 1.0 : 0.0});
     const int tw = static_cast<int>(t.w * cover + 0.5), th = std::max(rh, static_cast<int>(t.h * cover + 0.5));
     const Image tile = draw::Crop(draw::Resize(t, tw, th), (tw - w) / 2, 0, (tw - w) / 2 + w, th);
     for (int y = y0; y < y1; ++y) {
