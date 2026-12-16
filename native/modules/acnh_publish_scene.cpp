@@ -754,9 +754,9 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     const bool chat = tk_mode == 2;
     t.T("tk.sub", island.empty() ? std::string{}
                   : chat         ? (de ? "Jemand auf " : "Someone on ") + island
-                  : tk_house     ? (de ? "Wohnt auf " : "A resident of ") + island
+                  : tk_house     ? std::string{}
                   : tk_staff     ? (de ? "Arbeitet auf " : "Works on ") + island
-                  : resident     ? (de ? "Wohnt auf " : "A resident of ") + island
+                  : resident     ? std::string{}
                                  : (de ? "Zu Besuch auf " : "Visiting ") + island);
     t.T("tk.title", tk_house ? (de ? "Zu Hause" : "At home") : (de ? "Gespräch" : "Talking"));
     t.T("tk.name", tk_mode == 1 ? name : std::string{});
