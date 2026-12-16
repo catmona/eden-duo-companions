@@ -494,7 +494,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                             st += (st.empty() ? "" : ", ") + L(StyleEn[x - 1], StyleDe[x - 1]);
                     if (!st.empty())
                         st = L("Style: ", "Stil: ") + st;
-                    if (tt.empty() && moving != 1) {
+                    if (rows.size() <= 1) {
                         text_row(11 + v->hobby, hb);
                         text_row(9, st);
                     } else if (!hb.empty() && !st.empty()) {
