@@ -548,16 +548,13 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                             in = d;
                     }
                     if (in >= 0) {
-                        tf.bday = de ? std::to_string(b->birth_day) + ". " + MonDeS[b->birth_month - 1]
-                                     : std::string{pub::MonthShort[b->birth_month - 1]} + ". " + std::to_string(b->birth_day);
-                        tf.bday_in = in == 0   ? L("Today!", "Heute!")
-                                     : in == 1 ? L("Tomorrow", "Morgen")
-                                               : (de ? "in " + std::to_string(in) + " Tagen" : "in " + std::to_string(in) + " days");
+                        tf.bday = std::to_string(b->birth_day);
+                        tf.bday_m = de ? std::string{MonDeS[b->birth_month - 1]} : std::string{pub::MonthShort[b->birth_month - 1]} + ".";
+                        tf.bday_in = in == 0   ? L("Birthday today!", "Geburtstag heute!")
+                                     : in == 1 ? L("Birthday tomorrow", "Geburtstag morgen")
+                                               : (de ? "Geburtstag in " + std::to_string(in) + " Tagen"
+                                                     : "Birthday in " + std::to_string(in) + " days");
                         tf.bday_warm = in <= 7;
-                        // WHY: the passport's signs (LProfileBtn BirthdayIcon*): Aries starts Mar. 21; the day each sign ends, January first
-                        static constexpr int Ends[12] = {19, 18, 20, 19, 20, 21, 22, 22, 22, 23, 22, 21};
-                        const int m = b->birth_month - 1, sign = (m + 9 + (b->birth_day > Ends[m] ? 1 : 0)) % 12;
-                        tf.zodiac = sign;
                     }
                 }
                 // WHY: friendship levels 1-6 start at 0/30/60/100/150/200 points (shared note acnh-friendship-levels); Katrina's reading gives 5 and 6 one line, so they are one tier here
@@ -567,7 +564,6 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 if (moving == 1) {
                     tf.notice = 1;
                     tf.notice_text = L("Moving out", "Zieht aus");
-                    tf.notice_icon = std::string{pub::Key} + "ui/icon/box?s=56";
                 } else if (gift_id != 0xFFFE && cat) {
                     const std::string nm = cat->PocketItemName(static_cast<Lang>(std::max(lang, 0)), gift_id, gift_free);
                     const auto* gi = cat->FindItem(gift_id);
@@ -583,7 +579,6 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     if (!nm.empty()) {
                         tf.notice = 2;
                         tf.notice_text = nm + (st.empty() ? "" : ": " + st);
-                        tf.notice_icon = std::string{pub::Key} + "icon/item/" + std::to_string(gift_id) + "?s=56&trim=1";
                     }
                 }
                 tf.keep = (item[0] >= 0 ? 1 : 0) | (item[1] >= 0 ? 2 : 0);
@@ -822,8 +817,8 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     t.T("tk.lk", card ? f.likes : std::string{});
 
     // WHY: the page's places (h/patch_v5talkr2.py): the column runs ColTop .. Foot (the mat's foot); the photo and poster sit on its foot
-    constexpr int ColTop = 310, KeepTop = 770, Gap = 32, DecoMin = 160;
-    constexpr int SecH[TalkSections] = {64, 172, 80, 220};
+    constexpr int ColTop = 310, KeepTop = 770, Gap = 32, DecoMin = 64;
+    constexpr int SecH[TalkSections] = {40, 180, 80, 220};
     const bool on[TalkSections] = {card && f.notice > 0, card && f.tier >= 0, card && !f.bday.empty(),
                                    card && f.keep != 0};
     tk_variant = card ? 0 : -1;
@@ -837,7 +832,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
             top += SecH[k], ++ntop;
     const int deco_top = ColTop + top + (ntop + 1) * Gap - Gap / 2, deco_bot = KeepTop - Gap;
     const bool deco = card && deco_bot - deco_top >= DecoMin;
-    const int gap = deco ? Gap : (KeepTop - ColTop - top) / (ntop + 1);
+    const int gap = deco ? Gap : std::max(Gap, (KeepTop - ColTop - top) / (ntop + 1));
     int y = ColTop + gap;
     bool first = true;
     for (int k = 0; k < TalkSections; ++k) {
@@ -857,7 +852,6 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     t.T("tk.deco", deco ? pre + "tdeco?k=1&w=562&h=688&y0=" + std::to_string(deco_top - ColTop) + "&y1=" +
                               std::to_string(deco_bot - ColTop) + "&d=" + std::to_string(TalkDeco)
                         : std::string{});
-    t.T("tk.nt.i", on[0] ? f.notice_icon : std::string{});
     t.T("tk.nt.t", on[0] ? f.notice_text : std::string{});
     static const char* const TierEn[] = {"Getting to know you", "Friends", "Good friends", "Best friends"};
     static const char* const TierDe[] = {"Ihr lernt euch kennen", "Befreundet", "Gut befreundet", "Beste Freunde"};
@@ -871,9 +865,9 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
         t.T(p + ".l", on[1] ? std::string{de ? StepDe[k] : StepEn[k]} : std::string{});
     }
     const bool bd = on[2];
-    t.T("tk.bd.z", on[2] && f.zodiac >= 0 ? pre + "tzod?k=1&d=80&z=" + std::to_string(f.zodiac) : std::string{});
-    t.T("tk.r0.a", bd ? f.bday : std::string{});
-    t.T("tk.r0.b", bd && !f.bday_warm ? f.bday_in : std::string{});
+    t.T("tk.bd.m", bd ? f.bday_m : std::string{});
+    t.T("tk.bd.d", bd ? f.bday : std::string{});
+    t.T("tk.r0.a", bd && !f.bday_warm ? f.bday_in : std::string{});
     t.T("tk.r0.bw", bd && f.bday_warm ? f.bday_in : std::string{});
     for (int k = 0, slot = 0; k < 2; ++k) {
         if (!on[3] || !(f.keep >> k & 1))

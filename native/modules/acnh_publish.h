@@ -627,11 +627,10 @@ private:
     struct TalkFacts {
         std::string likes;          ///< "Hobby: play · Style: simple"
         int notice = 0;             ///< 0 none, 1 packed up to move away, 2 a gift handed over in this talk
-        std::string notice_text, notice_icon;
+        std::string notice_text;
         int tier = -1;              ///< friendship: -1 not read, 0 level 1, 1 levels 2-3, 2 level 4, 3 levels 5-6
-        std::string bday, bday_in;  ///< "Jul. 8", "in 213 days" ("" no birthday)
+        std::string bday, bday_m, bday_in;  ///< the day "8", the month "Jul.", "Birthday in 213 days" ("" no birthday)
         bool bday_warm = false;
-        int zodiac = -1;            ///< 0 Aries .. 11 Pisces
         int keep = 0;               ///< bit 0: they have a photo item, bit 1: a poster item
         int own = -1;               ///< bit 0: photo collected, bit 1: poster collected; -1 not read
         int talked = -1;            ///< at home: this player talked to them today (1), not yet (0), -1 not read

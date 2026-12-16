@@ -582,28 +582,13 @@ bool GlyphDisc(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     return true;
 }
 
-bool Zodiac(Art& art, const ArtKey& key, const Pal& p, Image& out) {
-    static const char* const Sign[] = {"Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
-                                       "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"};
-    const int d = std::clamp(key.Int("d", 80), 24, 200), z = key.Int("z", -1);
-    if (z < 0 || z > 11)
-        return false;
-    const Image t = art.Tex("LProfileBtn", std::string{"BirthdayIcon"} + Sign[z] + "^s");
-    if (t.Empty())
-        return false;
-    out = Image(d, d);
-    const theme::Scope raw{0};
-    const Image f = draw::Fit(draw::CropAlpha(draw::MaskTint(t, Th(p.acc))), d, d);
-    draw::Composite(out, f, (d - f.w) / 2, (d - f.h) / 2);
-    return true;
-}
-
 bool Deco(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     const int w = std::clamp(key.Int("w", 562), 60, 1200), h = std::clamp(key.Int("h", 688), 60, 1000);
     const int y0 = std::clamp(key.Int("y0", 0), 0, h), y1 = std::clamp(key.Int("y1", h), y0, h), d = key.Int("d", 1);
     if (y1 - y0 < 40)
         return false;
     out = Image(w, h);
+    const bool day = theme::Mode() == 0;
     const theme::Scope raw{0};
     const Rgba ink = Th(draw::Mix(p.acc, Cream, 0.15f));
     const int rh = y1 - y0;
@@ -621,15 +606,19 @@ bool Deco(Art& art, const ArtKey& key, const Pal& p, Image& out) {
                              : art.Tex("LProfileBtn", "ProfilePattern00^s");
     if (t.Empty())
         return false;
-    const int tw = d == 2 ? 160 : w, th = d == 2 ? 160 : std::max(1, t.h * w / std::max(1, t.w));
+    const double cover = std::max(double(w) / t.w, double(rh) / t.h);
+    const int tw = d == 2 ? 160 : d == 4 ? static_cast<int>(t.w * cover + 0.5) : w;
+    const int th = d == 2 ? 160 : d == 4 ? std::max(rh, static_cast<int>(t.h * cover + 0.5)) : std::max(1, t.h * w / std::max(1, t.w));
     Image tile = draw::Resize(t, tw, th);
+    if (d == 4)
+        tile = draw::Crop(tile, (tw - w) / 2, 0, (tw - w) / 2 + w, th);
     for (int y = y0; y < y1; ++y) {
         const double edge = std::min({1.0, (y - y0) / 16.0, (y1 - 1 - y) / 16.0});
         for (int x = 0; x < w; ++x) {
             const uint8_t* q = tile.At(x % tile.w, (y - y0) % tile.h);
             const double side = std::min({1.0, x / 120.0, (w - 1 - x) / 120.0});
             const double line = d == 3 ? (q[3] >= 128 ? 1.0 : 0.0) : q[3] / 255.0;
-            const double cov = line * edge * side * side * (d == 4 ? 0.90 : 0.13);
+            const double cov = line * edge * side * side * (d == 4 ? 0.90 : day ? 0.13 : 0.34);
             Blend(out, x, y, ink, cov);
         }
     }
@@ -711,8 +700,6 @@ bool BuildTalkCard(Art& art, const ArtKey& key, const std::string& piece, Image&
         ok = ArtArea(art, key, kind, p, out);
     else if (piece == "tglyph")
         ok = GlyphDisc(art, key, p, out);
-    else if (piece == "tzod")
-        ok = Zodiac(art, key, p, out);
     else if (piece == "tnote")
         ok = Notice(art, key, out);
     else if (piece == "tkeep")
