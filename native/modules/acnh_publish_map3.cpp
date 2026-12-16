@@ -23,6 +23,22 @@ namespace acnh {
 using namespace pub;
 
 namespace {
+constexpr int MusTextW = 198, MzNameW = 118;
+// WHY: the runtime wraps a name past NameFits on its own and the lab does not, so the break is made here and both
+// draw the same lines; the pipeline grows a two-line name upward by the line pitch this returns 1 for
+std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* two) {
+    *two = 0;
+    if (DrawnW(w, t, px) <= NameFits(wrap))
+        return t;
+    for (size_t sp = t.rfind(' '); sp != std::string::npos && sp > 0; sp = t.rfind(' ', sp - 1)) {
+        if (DrawnW(w, t.substr(0, sp), px) <= NameFits(wrap)) {
+            *two = 1;
+            return t.substr(0, sp) + "\n" + t.substr(sp + 1);
+        }
+    }
+    *two = 1;
+    return t;
+}
 
 bool Prop(const char* name) {
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
@@ -266,15 +282,24 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
             for (const char* f : {"icon", "name", "sub", "price"})
                 o.T(p + f, "");
             o.I(p + "bx", 0);
+            o.I(p + "ny", 0);
             continue;
         }
         const Row& r = now[i];
         const CritterInfo info = FindCritterInfo(*cat, r.k, r.item);
         bool on = false;
-        std::string sub = r.k == 2 ? (de ? "Tauchen" : "Diving") : info.place[de ? 1 : 0];
-        sub += (sub.empty() ? "" : ", ") + WhenText(r.hrs, s.h, de, &on);
+        std::string place = r.k == 2 ? (de ? "Tauchen" : "Diving") : info.place[de ? 1 : 0];
+        const std::string when = WhenText(r.hrs, s.h, de, &on);
+        const auto join = [&] { return place + (place.empty() ? "" : ", ") + when; };
+        // WHY: the line under the name is one line (pipeline patch_rdmap1.py MUS_W) so the price row stays level across the row
+        if (DrawnW(widths, join(), 20) > NameFits(MusTextW))
+            place = place.substr(0, place.find(" ("));
+        std::string sub = DrawnW(widths, join(), 20) > NameFits(MusTextW) ? when : join();
+        int two = 0;
+        const std::string nm = BreakName(widths, name(r.item), 26, MusTextW, &two);
         o.T(p + "icon", pic(r, 96, 58));
-        o.T(p + "name", name(r.item));
+        o.T(p + "name", nm);
+        o.I(p + "ny", two ? -28 : 0);
         o.T(p + "sub", sub);
         o.T(p + "price", r.price ? Num(r.price) : "");
         o.I(p + "bx", r.price ? -DrawnW(widths, Num(r.price), 26) : 0);
@@ -475,6 +500,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         const std::vector<Row>& finds = kind_finds[k];
         const std::string p = "mz." + std::to_string(k) + ".";
         o.I(p + "y", band_y);
+        const int top_y = band_y;
         o.I(p + "rows", band_rows[k]);
         band_y += HeadH + (band_rows[k] ? band_rows[k] * RowH : EmptyH) + BandGap;
         o.I(p + "n", ok ? static_cast<int64_t>(rows.size()) : -1);
@@ -516,7 +542,11 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             o.T(q + "pic", i < pn ? std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" +
                                         std::to_string(rows[i].uid) + "?w=72&h=72"
                                   : std::string{});
-            o.T(q + "name", i < pn ? ItemTitle(s, rows[i].item) : std::string{});
+            int two = 0;
+            const std::string nm = i < pn ? BreakName(widths, ItemTitle(s, rows[i].item), 20, MzNameW, &two) : std::string{};
+            o.T(q + "name", nm);
+            // WHY: a two-line name grows upward so the price rows stay level across the row (pipeline MZ_NAME_W)
+            o.I(q + "ny", top_y - (two ? 22 : 0));
             const std::string price = i < pn && rows[i].price > 0 ? Num(rows[i].price) : std::string{};
             o.T(q + "price", price);
             o.I(q + "bx", price.empty() ? 0 : -DrawnW(widths, price, 26));
