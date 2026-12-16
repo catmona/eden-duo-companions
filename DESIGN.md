@@ -10,7 +10,7 @@ render: python ~/personal/eden-duo-build/acnh-v3/lab/lab.py --all --out .senti/r
 - No two borders close together, no coloured box with its own line inside a card; at least 18 px inside every card. source: owner 2026-12-03
 - The map is the focus: no heavy wooden board behind it, and no ticks or marks drawn on it. source: owner 2026-12-03, 2026-12-07
 - Panels are light themes close to the cream, sized to the content they expect; no new structures, nothing too colourful or distinct. source: owner 2026-12-02
-- No filler: when there is not enough to show, the panel shrinks instead of padding. source: owner 2026-11-30
+- No filler: when there is not enough to show, the panel shrinks instead of padding. source: owner 2026-11-30; narrowed 2026-12-16 for the villager card: it keeps one shape and its spare space carries decoration from the game's own art, never made-up information ("B, fill the extra space with nice designs or something")
 - One text size per line (never a small label beside a big value on one line), from four sizes in all. source: owner 2026-12-06, 2026-12-07
 - Not over-styled: no ribbons on tickets, tilted tickets or extra plates; the island-name ribbon is the one ribbon. source: owner 2026-12-07
 - A villager at home shows a small bare face at the house's corner, never a house behind or on the face; outdoor badges that would cover each other stand side by side, not fanned. source: owner 2026-12-02
@@ -21,6 +21,9 @@ render: python ~/personal/eden-duo-build/acnh-v3/lab/lab.py --all --out .senti/r
 - Special characters (Isabelle, Tom Nook, Resident Services and the like) have their own screen, not the resident card. source: owner 2026-12-15
 - The small leaf ornament never overlaps anything and never floats apart from what it marks; as built (12-15) it fails this on every screen. source: owner 2026-12-15 ("it overlaps a ton ... the leaf thing just floating there next to at home")
 - No friendship hearts or friendship numbers anywhere; a friendship level named from the game's own breakpoints is allowed. source: owner 2026-11-30, narrowed 2026-12-15
+
+- One card, one shape: the villager card keeps the same layout (tall poster, photo and poster side by side) in every state; only what is inside changes. source: owner 2026-12-16 ("B")
+- Every layout change is designed with its animation: how parts enter, and what moves when a state changes. source: owner 2026-12-16 ("also think about how the animation will look for this stuff")
 
 ## Open (needs the owner's detail before it can be judged)
 - <the line the owner named>: <what it should look like>. source: "i still dont like that line. make it look better" (2026-12-07, 9-replay #11; needs the owner's detail)
