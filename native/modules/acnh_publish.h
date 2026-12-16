@@ -627,7 +627,7 @@ private:
     struct TalkFacts {
         std::string likes;          ///< "Hobby: play · Style: simple"
         int notice = 0;             ///< 0 none, 1 packed up to move away, 2 a gift handed over in this talk
-        std::string notice_text;
+        std::string notice_text, notice_icon;
         int tier = -1;              ///< friendship: -1 not read, 0 level 1, 1 levels 2-3, 2 level 4, 3 levels 5-6
         std::string bday, bday_m, bday_in;  ///< the day "8", the month "Jul.", "Birthday in 213 days" ("" no birthday)
         bool bday_warm = false;

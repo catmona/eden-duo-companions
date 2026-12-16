@@ -564,6 +564,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 if (moving == 1) {
                     tf.notice = 1;
                     tf.notice_text = L("Moving out", "Zieht aus");
+                    tf.notice_icon = std::string{pub::Key} + "ui/icon/box?s=48";
                 } else if (gift_id != 0xFFFE && cat) {
                     const std::string nm = cat->PocketItemName(static_cast<Lang>(std::max(lang, 0)), gift_id, gift_free);
                     const auto* gi = cat->FindItem(gift_id);
@@ -579,6 +580,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     if (!nm.empty()) {
                         tf.notice = 2;
                         tf.notice_text = nm + (st.empty() ? "" : ": " + st);
+                        tf.notice_icon = std::string{pub::Key} + "icon/item/" + std::to_string(gift_id) + "?s=48&trim=1";
                     }
                 }
                 tf.keep = (item[0] >= 0 ? 1 : 0) | (item[1] >= 0 ? 2 : 0);
@@ -853,6 +855,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
                               std::to_string(deco_bot - ColTop) + "&d=" + std::to_string(TalkDeco)
                         : std::string{});
     t.T("tk.nt.t", on[0] ? f.notice_text : std::string{});
+    t.T("tk.nt.i", on[0] ? f.notice_icon : std::string{});
     static const char* const TierEn[] = {"Getting to know you", "Friends", "Good friends", "Best friends"};
     static const char* const TierDe[] = {"Ihr lernt euch kennen", "Befreundet", "Gut befreundet", "Beste Freunde"};
     static const char* const StepEn[] = {"Gifts", "Catchphrase", "Greeting"};
