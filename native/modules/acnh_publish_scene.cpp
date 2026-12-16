@@ -65,7 +65,7 @@ constexpr CardRole CardRoles[] = {
 };
 // WHY: the talk page's two boards (h/patch_v5talkr2.py BOARDS): the poster's width and the column's shift right
 // WHY: which of the decorations (acnh_ui_tcard.cpp Deco) fills the villager card's spare space
-constexpr int TalkDeco = 3;
+constexpr int TalkDeco = 4;
 constexpr uint32_t CardRib[] = {0, 0xFFFBE8, 0x5C4928, 0x5C4928, 0xFFFBE8};
 // WHY: 4.5:1 contrast or more on the cream card
 constexpr uint32_t CardAccText[] = {0, 0x285C42, 0x826028, 0x826028, 0x2F568C};
