@@ -257,7 +257,9 @@ bool BuildDayArt(const ArtKey& key, const std::string& piece, Image& out) {
         return true;
     }
     if (piece == "seam") {
-        const double w = key.Num("w", 400), h = key.Num("h", 200), t = key.Num("t", 4);
+        // WHY: the runtime counts every pixel of a picture against its 64 MiB (mod_module_services.cpp ImageBudget) and a seam is an empty middle: fw/fh name the whole seam, w/h and cx/cy the strip of it this key draws
+        const bool part = key.params.contains("fw");
+        const double w = part ? key.Num("fw", 400) : key.Num("w", 400), h = part ? key.Num("fh", 200) : key.Num("h", 200), t = key.Num("t", 4);
         const double r = std::clamp(key.Num("r", 20), t, std::min(w, h) / 2) - t / 2;
         const double x0 = t / 2, y0 = t / 2, x1 = w - t / 2, y1 = h - t / 2;
         const double a = x1 - x0 - 2 * r, b = y1 - y0 - 2 * r, pi = 3.14159265, len = 2 * a + 2 * b + 2 * pi * r;
@@ -286,6 +288,10 @@ bool BuildDayArt(const ArtKey& key, const std::string& piece, Image& out) {
                 u = 2 * a + 1.5 * r * pi + 2 * b + r * std::atan2(-dy, -dx);
             return std::max(line, std::abs(std::fmod(u + on / 2, per) - on / 2) - on / 2);
         });
+        if (part) {
+            const int cx = key.Int("cx", 0), cy = key.Int("cy", 0);
+            out = draw::Crop(out, cx, cy, cx + key.Int("w", out.w), cy + key.Int("h", out.h));
+        }
         return true;
     }
     if (piece == "plate") {
