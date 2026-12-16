@@ -1124,6 +1124,8 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         else if (n == "star")
             out = draw::CropAlpha(
                 draw::MaskTint(art.Tex("LMyDesignPenSizeBtn", "MyDesignEditToolStar^s"), key.Col("c", C("f2b632"))));
+        else if (n == "check")
+            out = draw::CropAlpha(draw::MaskTint(art.Tex("LRecipeBtn", "WorkBenchCardCheckMark^t"), key.Col("c", C("fffbe9"))));
         else if (n == "timer")
             out = draw::CropAlpha(art.Tex("LTimer", "IconTimer^w"));
         else if (n == "milec")
