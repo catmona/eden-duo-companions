@@ -6,11 +6,11 @@
 
 #include <algorithm>
 #include <array>
-#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <map>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
@@ -217,8 +217,8 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
         // WHY: the game's three gyroid sound tables (romfs Bcsv/SoundHaniwaOf<Melody|Drum|Drums>,
         // column 0x3637ebb9 = the item) list all 36 gyroids
         static const char* const Groups[][2] = {{"SoundHaniwaOfMelody", "Melody"},
-                                                {"SoundHaniwaOfDrum", "Beat"},
-                                                {"SoundHaniwaOfDrums", "Drum set"}};
+                                                {"SoundHaniwaOfDrum", "Drum"},
+                                                {"SoundHaniwaOfDrums", "Drums"}};
         const bool own_ok = xs.collect_ok;
         int have = 0, total = 0;
         std::vector<std::tuple<std::string, bool, uint16_t>> flat;
@@ -308,7 +308,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
         for (size_t k = 0; k < shows.size(); ++k)
             if (shows[k].h * 60 + shows[k].mi <= now && now < shows[k].end)
                 cur = static_cast<int>(k);
-        title("TV", WeekWords[wd]);
+        title("TV", "");
         o.T("nx.tv.now", cur >= 0 ? shows[static_cast<size_t>(cur)].w : "Commercials");
         o.T("nx.tv.till", cur >= 0 ? "until " + Clock(shows[static_cast<size_t>(cur)].end / 60,
                                                       shows[static_cast<size_t>(cur)].end % 60)
@@ -459,8 +459,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
                         : known ? std::string{"Every resident is a best friend"}
                                 : std::string{});
         // WHY: what each reading does, in her own lines (Message TalkSNpc bpt/SP_bpt_02_Commune:
-        // one vision per kind for "will improve" and one for "will diminish"); the prices are the
-        // numbers in her lines 001, 105, 223
+        // one vision per kind for "will improve" and one for "will diminish")
         const std::string her = "TalkSNpc/bpt/SP_bpt_02_Commune";
         // WHY: her lines put a pause tag (0x0E ...) between phrases with no space, so the plain
         // text is rebuilt with one
@@ -472,8 +471,13 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
                 const char16_t c = (*raw)[i];
                 if (c == 0x0E && i + 3 < raw->size()) {
                     i += 4 + (size_t{(*raw)[i + 3]} + 1) / 2;
-                    if (!out.empty() && out.back() != u' ')
-                        out += u' ';
+                    while (!out.empty() && out.back() == u' ')
+                        out.pop_back();
+                    if (!out.empty())
+                        out += std::u16string_view{u".,!?…"}.find(out.back()) ==
+                                       std::u16string_view::npos
+                                   ? u"… "
+                                   : u" ";
                     continue;
                 }
                 if (c == 0x0F) {
@@ -485,46 +489,37 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
             }
             std::string s8 = Utf16ToUtf8(out);
             for (size_t at; (at = s8.find("  ")) != std::string::npos;)
-                s8.replace(at, 2, "… ");
+                s8.erase(at, 1);
             while (!s8.empty() && s8.back() == ' ')
                 s8.pop_back();
             return s8;
         };
+        // WHY: a vision is shown whole when it fits three lines, else up to its last phrase end
+        // that fits
         const auto vision = [&](const char* label) {
-            std::string v = plain(label);
-            if (v.size() <= 92)
-                return v;
-            const size_t cut = v.rfind(' ', 90);
-            return v.substr(0, cut == std::string::npos ? 90 : cut) + "\xE2\x80\xA6";
-        };
-        const auto bells = [&](const char* label) {
             const std::string v = plain(label);
-            const size_t b = v.find("Bells");
-            if (b == std::string::npos)
-                return std::string{};
-            size_t e = b;
-            while (e > 0 && v[e - 1] == ' ')
-                --e;
-            size_t a = e;
-            while (a > 0 && (std::isdigit(static_cast<unsigned char>(v[a - 1])) || v[a - 1] == ','))
-                --a;
-            return a == e ? std::string{} : v.substr(a, e - a) + " Bells";
+            if (v.size() <= 122)
+                return v;
+            size_t stop = std::string::npos, pause = std::string::npos;
+            for (size_t k = 30; k < 122 && k < v.size(); ++k)
+                if (v[k] == '.' || v[k] == '!' || v[k] == '?')
+                    stop = k + 1;
+                else if (v.compare(k, 3, "…") == 0)
+                    pause = k + 3;
+            const size_t cut = stop != std::string::npos ? stop : pause;
+            return cut == std::string::npos ? v : v.substr(0, cut);
         };
         static const char* const Menu[] = {"Coin", "Coffee", "Axe", "Medicine"};
         static const char* const Kind[] = {"Money", "Friendship", "Belongings", "Health"};
-        static const char* const Good[] = {"111_03", "131_03", "151_02", "171_02"};
-        static const char* const Bad[] = {"121_03", "141_03", "161_03", "181_03"};
+        static const char* const Good[] = {"111_03", "131_01", "151_01", "171_02"};
+        static const char* const Bad[] = {"121_03", "141_02", "161_03", "181_03"};
         for (int k = 0; k < 4; ++k) {
             const std::string p = "nx.f." + std::to_string(k) + ".";
             o.T(p + "i", std::string{Key} + "icon/menu/" + Menu[k] + "?s=64&trim=1");
             o.T(p + "n", Kind[k]);
-            o.T(p + "g", vision(Good[k]));
-            o.T(p + "b", vision(Bad[k]));
+            o.T(p + "g", "Luck up: " + vision(Good[k]));
+            o.T(p + "b", "Luck down: " + vision(Bad[k]));
         }
-        const std::string read = bells("001"), clean = bells("105"), bless_p = bells("223");
-        o.T("nx.f.price", read.empty() ? std::string{}
-                                       : "Reading " + read + "  \xC2\xB7  purification " + clean +
-                                             "  \xC2\xB7  blessing " + bless_p);
     }
     if (scr == 0 || scr == 4)
         used = 0;
