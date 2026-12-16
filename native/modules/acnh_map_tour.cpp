@@ -161,12 +161,15 @@ bool TourMapImage(Romfs& rf, std::string_view key, Image& out) {
             bool mouth = false;
             const float ex = std::min(wx - kL0, kL1 - wx), ez = std::min(wz - kL0, kL1 - wz);
             if (sea <= 0 && std::min(ex, ez) < 2.f * kTile && (ex < ez) != (ez < ex)) {
-                auto water = [&](float in) {
-                    const float sx = ex < ez ? (wx < kMid ? kL0 + in : kL1 - in) : wx;
-                    const float sz = ez < ex ? (wz < kMid ? kL0 + in : kL1 - in) : wz;
+                // WHY: the mouth widens as it crosses the sand, so its banks meet the coast in a curve, not a square cut
+                const float out_d = std::max(0.f, -std::min(ex, ez)), fan = 0.7f * out_d * out_d / (out_d + kTile);
+                auto water = [&](float in, float lat) {
+                    const float sx = ex < ez ? (wx < kMid ? kL0 + in : kL1 - in) : wx + lat;
+                    const float sz = ez < ex ? (wz < kMid ? kL0 + in : kL1 - in) : wz + lat;
                     return alpha[size_t(to_px(sz + kZ0, v.z0, h)) * w + to_px(sx + kX0, v.x0, w)] < 255;
                 };
-                mouth = int(water(1.5f * kTile)) + water(2.5f * kTile) + water(4.f * kTile) >= 2;
+                for (const float lat : {0.f, -fan, fan})
+                    mouth = mouth || int(water(1.5f * kTile, lat)) + water(2.5f * kTile, lat) + water(4.f * kTile, lat) >= 2;
             }
             if (mouth) {
                 set(0x7fd8c1);
