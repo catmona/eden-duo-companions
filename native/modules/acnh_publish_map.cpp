@@ -315,9 +315,11 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
             sp_roam.clear();
         }
     }
+    // WHY: villagers are also read on a mystery tour for its own map; their tour-field spots must not move home's badges
+    const bool tour = s.stage_name.starts_with("MysteryTour");
     if (!island)
         villager_last.clear();
-    else if (s.villagers_ok || !s.villagers.empty()) {
+    else if (!tour && (s.villagers_ok || !s.villagers.empty())) {
         // WHY: right after a scene starts an actor stands at (0, 0)
         auto placed = s.villagers;
         std::erase_if(placed, [](const auto& v) { return v.x == 0.f && v.z == 0.f; });
