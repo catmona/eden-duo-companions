@@ -293,7 +293,8 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
                             (xs.online_players == 2 ? " visitor on your island" : " visitors on your island");
         else
             place_bar_lab = "Visitors on your island";
-        place_bar_ic = Menu("PlaneTicket", 48);
+        // WHY: the game draws players with this face mark (Layout CloudIslandDialogSelectIsland IconCatFaceColor64)
+        place_bar_ic = std::string{Key} + "ui/tex/CloudIslandDialogSelectIsland/IconCatFaceColor64^s?w=48&h=48&c=2f7a5e";
         break;
     default: break;
     }

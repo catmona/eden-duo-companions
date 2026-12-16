@@ -9,11 +9,11 @@
 #include <cmath>
 #include <cstdio>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
-#include "acnh_fortune.h"
 #include "acnh_lang.h"
 #include "acnh_ui_art.h"
 
@@ -117,9 +117,11 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
     };
     // WHY: a collection slot: cream tile when you have it, the page's own pale ground when not (the
     // Art grid's idiom)
-    const auto slot = [&](int j, const std::string& text, int own, const std::string& sub = {}) {
+    const auto slot = [&](int j, const std::string& text, int own, const std::string& sub = {},
+                          const std::string& pic = {}) {
         const std::string p = "nx.l." + std::to_string(j) + ".";
         o.I(p + "on", 1);
+        o.T(p + "i", pic);
         o.T(p + "t", text);
         o.T(p + "n", sub);
         o.I(p + "own", own);
@@ -129,6 +131,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
         for (int j = from; j < ListSlots; ++j) {
             const std::string p = "nx.l." + std::to_string(j) + ".";
             o.I(p + "on", 0);
+            o.T(p + "i", "");
             o.T(p + "t", "");
             o.T(p + "n", "");
             o.I(p + "own", 0);
@@ -169,20 +172,20 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
         o.T("nx.kk.line", own_ok ? Num(have) + " of " + Num(all) : "");
         o.T("nx.kk.left", own_ok ? Num(all - have) + " still to ask for" : "");
         o.T("nx.kk.face", std::string{Key} + "icon/npc/tkkA?s=150");
-        const auto& show = nx_v2 ? rows : missing;
+        const auto& show = nx_v2 ? missing : rows;
         const int per = KkPerPage;
         const int pages = std::max(1, (static_cast<int>(show.size()) + per - 1) / per);
         nx_page = std::min(nx_page, pages - 1);
         for (int j = 0; j < per && nx_page * per + j < static_cast<int>(show.size()); ++j) {
             const auto& r = show[static_cast<size_t>(nx_page * per + j)];
-            slot(j, r.first, nx_v2 && r.second ? 1 : 0);
+            slot(j, r.first, r.second ? 1 : 0);
             used = j + 1;
         }
         o.I("nx.pg.on", pages > 1 ? 1 : 0);
         o.T("nx.pg.t", std::to_string(nx_page + 1) + " / " + std::to_string(pages));
         o.I("nx.pg.prev", nx_page > 0 ? 1 : 0);
         o.I("nx.pg.next", nx_page + 1 < pages ? 1 : 0);
-        o.T("nx.list", nx_v2 ? "Every K.K. song" : "Songs to ask for");
+        o.T("nx.list", "Songs to ask for");
     } else if (scr == 2) {
         // WHY: the game's three gyroid sound tables (romfs Bcsv/SoundHaniwaOf<Melody|Drum|Drums>,
         // column 0x3637ebb9 = the item) list all 36 gyroids
@@ -191,36 +194,44 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
                                                 {"SoundHaniwaOfDrums", "Drum set"}};
         const bool own_ok = xs.collect_ok;
         int have = 0, total = 0;
+        std::vector<std::tuple<std::string, bool, uint16_t>> flat;
+        const auto icon = [](uint16_t id) {
+            return std::string{Key} + "icon/item/" + std::to_string(id) + "?s=56&trim=1";
+        };
         for (int g = 0; g < 3; ++g) {
             const Bcsv* t = cat->Table(Groups[g][0]);
-            std::vector<std::pair<std::string, bool>> rows;
+            std::vector<std::tuple<std::string, bool, uint16_t>> rows;
             for (size_t r = 0; t && r < t->Rows(); ++r) {
                 const uint16_t id = static_cast<uint16_t>(t->U(r, 0x3637ebb9));
                 std::string nm = ItemTitle(s, id, 0, false);
                 if (nm.empty())
                     continue;
                 const bool got = own_ok && xs.Collected(id);
-                rows.emplace_back(std::move(nm), got);
+                rows.emplace_back(std::move(nm), got, id);
             }
             std::sort(rows.begin(), rows.end());
-            const int g_have = static_cast<int>(
-                std::count_if(rows.begin(), rows.end(), [](const auto& r) { return r.second; }));
+            flat.insert(flat.end(), rows.begin(), rows.end());
+            const int g_have = static_cast<int>(std::count_if(
+                rows.begin(), rows.end(), [](const auto& r) { return std::get<1>(r); }));
             const std::string gp = "nx.g." + std::to_string(g) + ".";
             o.T(gp + "t", Groups[g][1]);
             o.T(gp + "n", own_ok ? Num(g_have) + " of " + Num(static_cast<int64_t>(rows.size()))
                                  : Num(static_cast<int64_t>(rows.size())));
-            o.I(gp + "first", used);
             for (size_t k = 0; k < rows.size(); ++k) {
+                const auto& [nm, got, id] = rows[k];
                 const std::string q = "nx.g" + std::to_string(g) + "." + std::to_string(k) + ".";
-                o.T(q + "t", rows[k].first);
-                o.I(q + "own", rows[k].second ? 1 : 0);
-                o.I(q + "miss", rows[k].second ? 0 : 1);
-                if (used < ListSlots)
-                    slot(used++, rows[k].first, rows[k].second ? 1 : 0);
+                o.T(q + "t", nm);
+                o.T(q + "i", icon(id));
+                o.I(q + "own", got ? 1 : 0);
+                o.I(q + "miss", got ? 0 : 1);
             }
             have += g_have;
             total += static_cast<int>(rows.size());
         }
+        std::sort(flat.begin(), flat.end());
+        for (const auto& [nm, got, id] : flat)
+            if (used < ListSlots)
+                slot(used++, nm, got ? 1 : 0, {}, icon(id));
         title("Gyroids",
               own_ok ? Num(have) + " of " + Num(total) + " found" : Num(total) + " gyroids");
         o.I("nx.gy.bar", total ? have * 1000 / total : 0);
@@ -283,59 +294,41 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
                    shows[static_cast<size_t>(from)].h * 60 + shows[static_cast<size_t>(from)].mi <
                        now)
                 ++from;
-        int weather_at = -1;
-        for (size_t k = static_cast<size_t>(std::max(from, 0)); k < shows.size(); ++k)
-            if (shows[k].w == "Weather report") {
-                weather_at = static_cast<int>(k);
-                break;
-            }
-        o.I("nx.tv.wx.on", weather_at >= 0 ? 1 : 0);
-        o.T("nx.tv.wx", weather_at >= 0 ? "Next weather report " +
-                                              Clock(shows[static_cast<size_t>(weather_at)].h,
-                                                    shows[static_cast<size_t>(weather_at)].mi)
-                                        : "");
-        int right = 0;
-        for (int k = from; k < static_cast<int>(shows.size()) && used + right < 18; ++k) {
+        for (int k = from; k < static_cast<int>(shows.size()) && used < 9; ++k) {
             const auto& sh = shows[static_cast<size_t>(k)];
-            if (used < 9) {
-                slot(used++, Clock(sh.h, sh.mi), 1, sh.w);
-                continue;
-            }
-            const std::string p = "nx.m." + std::to_string(right++) + ".";
-            o.I(p + "on", 1);
-            o.T(p + "t", Clock(sh.h, sh.mi));
-            o.T(p + "n", sh.w);
+            slot(used++, Clock(sh.h, sh.mi), 1, sh.w);
         }
-        o.I("nx.tv.rows", std::max(used, right));
-        for (int k = right; k < 9; ++k) {
-            const std::string p = "nx.m." + std::to_string(k) + ".";
-            o.I(p + "on", 0);
-            o.T(p + "t", "");
-            o.T(p + "n", "");
-        }
+        o.I("nx.tv.rows", (used + 2) / 3);
         static const char* const Parts[] = {"Morning", "Daytime", "Evening", "Night"};
         static const int Edge[] = {5, 11, 17, 22, 29};
+        const auto short_clock = [](int h, int mi) {
+            h %= 12;
+            char b[8];
+            std::snprintf(b, sizeof b, "%d:%02d", h == 0 ? 12 : h, mi);
+            return std::string{b};
+        };
         for (int p = 0; p < 4; ++p) {
-            std::string line;
-            int last = -1;
+            const std::string pp = "nx.tv.p." + std::to_string(p) + ".";
+            int j = 0;
             for (const auto& sh : shows) {
-                const int h = sh.h;
-                if (h < Edge[p] || h >= Edge[p + 1] || sh.w == "Color bars" || sh.w == "Static")
+                if (sh.h < Edge[p] || sh.h >= Edge[p + 1] || j >= 11)
                     continue;
-                if (last >= 0 && line.size() > 0)
-                    line += " \xC2\xB7 ";
-                line += sh.w;
-                last = h;
+                const std::string q = pp + std::to_string(j++) + ".";
+                o.I(q + "on", 1);
+                o.T(q + "t", short_clock(sh.h, sh.mi));
+                o.T(q + "n", sh.w);
             }
-            o.T("nx.tv.p." + std::to_string(p) + ".t", Parts[p]);
-            o.T("nx.tv.p." + std::to_string(p) + ".n", line);
-            o.T("nx.tv.p." + std::to_string(p) + ".h",
-                ClockHour(Edge[p]) + " to " + ClockHour(Edge[p + 1]));
-            o.I("nx.tv.p." + std::to_string(p) + ".now",
-                now / 60 + (now / 60 < 5 ? 24 : 0) >= Edge[p] &&
-                        now / 60 + (now / 60 < 5 ? 24 : 0) < Edge[p + 1]
-                    ? 1
-                    : 0);
+            for (; j < 11; ++j) {
+                const std::string q = pp + std::to_string(j) + ".";
+                o.I(q + "on", 0);
+                o.T(q + "t", "");
+                o.T(q + "n", "");
+            }
+            o.T(pp + "t", Parts[p]);
+            o.T(pp + "h", ClockHour(Edge[p]) + " to " + ClockHour(Edge[p + 1]));
+            const bool on = now >= Edge[p] * 60 && now < Edge[p + 1] * 60;
+            o.I(pp + "now", on ? 1 : 0);
+            o.I(pp + "off", on ? 0 : 1);
         }
     } else if (scr == 4) {
         const Bcsv* race = cat->Table("NmlNpcRaceParam");
@@ -359,9 +352,13 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
                 continue;
             res.push_back({label, v < xs.friendship.size() ? xs.friendship[v] : -1});
         }
+        for (const auto& rr : res) {
+            const bool helps = rr.f >= 0 && rr.f < 150;
+            bless += helps;
+            known = known || rr.f >= 0;
+        }
         if (nx_v2)
-            std::stable_sort(res.begin(), res.end(),
-                             [](const Res& a, const Res& b) { return a.f < b.f; });
+            std::erase_if(res, [](const Res& r) { return r.f < 0 || r.f >= 150; });
         for (const auto& rr : res) {
             const std::string& label = rr.label;
             const int f = rr.f;
@@ -370,14 +367,14 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
             // WHY: her blessing (10,000 Bells) is offered for levels 1-4 only, i.e. under 150
             // points (acnh-friendship-levels note)
             const bool helps = f >= 0 && f < 150;
-            bless += helps;
-            known = known || f >= 0;
             o.I(p + "on", 1);
             o.T(p + "face", std::string{Key} + "icon/npc/" + label + "?s=84");
             o.T(p + "name", cat->VillagerName(static_cast<Lang>(lang), label));
             o.T(p + "lvl", tier < 0 ? "" : Tier[tier]);
             o.I(p + "bless", helps ? 1 : 0);
             o.I(p + "tier", tier + 1);
+            o.I(p + "big", res.size() <= 5 ? 1 : 0);
+            o.I(p + "small", res.size() > 5 ? 1 : 0);
             ++n;
         }
         for (int k = n; k < 10; ++k) {
@@ -388,32 +385,32 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
             o.T(p + "lvl", "");
             o.I(p + "bless", 0);
             o.I(p + "tier", 0);
+            o.I(p + "big", 0);
+            o.I(p + "small", 0);
         }
+        o.I("nx.r.on", n > 0 ? 1 : 0);
+        o.I("nx.r.dx", n <= 5 ? (5 - n) * 228 / 2 : 0);
         o.I("nx.r.n", n);
         o.I("nx.r.rows", (n + 1) / 2);
         o.I("nx.r.one", n <= 5 ? 1 : 0);
         o.I("nx.r.two", n > 5 ? 1 : 0);
-        o.I("nx.f.dy", n <= 5 ? 0 : 200);
+        o.I("nx.f.dy", n <= 5 ? 0 : 122);
         title(Msg("String/Npc/STR_SNpcName", NpcLabel("Katrina"), "Katrina"),
               bless ? std::string{"A blessing still helps "} + Num(bless) +
                           (bless == 1 ? " resident" : " residents")
               : known ? std::string{"Every resident is a best friend"}
                       : std::string{});
-        static const char* const Menu[] = {"Axe", "MoneyBag010", "Pear", "Present"};
+        // WHY: her four readings and the prices, as her own lines say them (TalkSNpc
+        // SP_bpt_02_Commune: "your luck with money / friendship / belongings / health will improve
+        // / diminish", 1,000 Bells, 10,000 Bells)
+        static const char* const Menu[] = {"MoneyBag010", "Present", "Axe", "Pear"};
+        static const char* const Kind[] = {"Money", "Friendship", "Belongings", "Health"};
         for (int k = 0; k < 4; ++k) {
             const std::string p = "nx.f." + std::to_string(k) + ".";
-            const auto word = [&](const char* part) {
-                for (const auto& w : fortune::Words)
-                    if (std::string{w.key} == "kat." + std::to_string(k) + part)
-                        return std::string{w.en};
-                return std::string{};
-            };
-            o.T(p + "i", std::string{Key} + "icon/menu/" + Menu[k] + "?s=72&trim=1");
-            o.T(p + "n", word(".n"));
-            o.T(p + "g", "Lucky: " + word(".g"));
-            o.T(p + "b", "Unlucky: " + word(".b"));
+            o.T(p + "i", std::string{Key} + "icon/menu/" + Menu[k] + "?s=120&trim=1");
+            o.T(p + "n", Kind[k]);
         }
-        o.T("nx.f.price", "Fortune 1,000 Bells  \xC2\xB7  Blessing 10,000 Bells");
+        o.T("nx.f.price", "Reading 1,000 Bells  ·  Purification or blessing 10,000 Bells");
     }
     if (scr == 0 || scr == 4)
         used = 0;
@@ -432,7 +429,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
                 t += 2;
             const bool night = h % 24 < 6 || h % 24 >= 19;
             const int shown = night && t == 1 ? 0 : t;
-            if (seg.empty() || seg.back().second != shown)
+            if (nx_v2 ? h == s.h || h % 3 == 0 : seg.empty() || seg.back().second != shown)
                 seg.emplace_back(h, shown);
         }
     }
@@ -461,40 +458,8 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
     o.I("nx.wx.keep", strip ? 0 : 1);
     o.T("nx.wx.until", seg.empty() ? "" : "Until 5 AM, when the day's weather changes");
 
-    int mp = 0;
-    for (const auto& pl : xs.others) {
-        if (mp >= 7)
-            break;
-        const std::string face =
-            pl.look_ok ? PlayerFaceKey(pl.look.data(), pl.look.size()) : std::string{};
-        const std::string hex =
-            face.rfind("icon/player/", 0) == 0 ? face.substr(12) : std::string{};
-        if (hex.empty())
-            continue;
-        const std::string p = "mp." + std::to_string(mp) + ".";
-        static const char* const Rim[] = {"6fb5e6", "f39ab9", "8cc56a", "f7c948",
-                                          "b495e0", "f08a5d", "6ccfc1"};
-        const std::string look =
-            std::string{"&rim="} + (nx_v2 ? "2f7a5e" : Rim[mp]) + "&fill=ffffff";
-        o.T(p + "key", std::string{Key} + "ui/map/marker?c=96&s=50&player=" + hex + look);
-        o.T(p + "zkey", std::string{Key} + "ui/map/marker?c=128&s=70&player=" + hex + look);
-        o.T(p + "face", std::string{Key} + face + "?s=64");
-        o.T(p + "name", Utf16ToUtf8(pl.name));
-        o.I(p + "x", std::lround(pl.x));
-        o.I(p + "z", std::lround(pl.z));
-        o.I(p + "on", 1);
-        ++mp;
-    }
-    for (int k = mp; k < 7; ++k) {
-        const std::string p = "mp." + std::to_string(k) + ".";
-        o.T(p + "key", "");
-        o.T(p + "zkey", "");
-        o.T(p + "face", "");
-        o.T(p + "name", "");
-        o.I(p + "x", -9999);
-        o.I(p + "z", -9999);
-        o.I(p + "on", 0);
-    }
+    const int mp = static_cast<int>(
+        std::count_if(xs.others.begin(), xs.others.end(), [](const auto& p) { return p.look_ok; }));
     o.I("mp.n", mp);
 }
 

@@ -381,6 +381,13 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
     if (island)
         for (const size_t e : AtHome(mres_label, mres_home, out_now))
             b.push_back({mres_label[e], home_spread[e].first, home_spread[e].second, 2, static_cast<int>(e)});
+    if (island)
+        for (size_t k = 0; k < xs.others.size() && k < 7; ++k) {
+            const auto& pl = xs.others[k];
+            const std::string face = pl.look_ok ? PlayerFaceKey(pl.look.data(), pl.look.size()) : std::string{};
+            if (face.rfind("icon/player/", 0) == 0)
+                b.push_back({"@p" + std::to_string(k) + ":" + face.substr(12), pl.x, pl.z, 1, -1});
+        }
     for (Badge& x : b) {
         const auto at = PinOnMap(x.x, x.z, kPinBadge);
         x.x = static_cast<float>(at[0]), x.z = static_cast<float>(at[1]);
@@ -426,10 +433,18 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
             if (on) {
                 const Badge& x = b[i];
                 const auto make = [&](int h, const char* look) {
+                    static const char* const Rim[] = {"6fb5e6", "f39ab9", "8cc56a", "f7c948", "b495e0", "f08a5d", "6ccfc1"};
+                    const bool player = x.label.rfind("@p", 0) == 0;
+                    const size_t colon = x.label.find(':');
+                    const int pk = player ? std::atoi(x.label.c_str() + 2) % 7 : 0;
+                    const std::string who =
+                        player && colon != std::string::npos
+                            ? std::string{"&player="} + x.label.substr(colon + 1) + "&rim=" + (nx_v2 ? Rim[pk] : "2f7a5e") +
+                                  "&fill=ffffff"
+                            : "&npc=" + x.label;
                     return std::string{Key} + "ui/map/marker?c=" + std::to_string(canvas) + "&s=" +
                            std::to_string(x.cat == 2 ? h * 17 / 25 : h) +
-                           (x.cat == 2 ? "&in=" + std::to_string(head * 2 / 5) : std::string{}) + look +
-                           "&npc=" + x.label;
+                           (x.cat == 2 ? "&in=" + std::to_string(head * 2 / 5) : std::string{}) + look + who;
                 };
                 key = make(x.still ? head * 4 / 5 : head, x.cat == 3 ? "&rim=f7cf46&fill=fff3c4" : "");
                 hkey = make(head * 6 / 5, "&ring=ed9a21&fill=ed9a21");
