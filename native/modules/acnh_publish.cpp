@@ -1693,6 +1693,11 @@ bool Publisher::Action(const char* action, int64_t a) {
         o_pg2.key = ~uint64_t{0};
         return Action("ui_open", 25);
     }
+    if (n == "rs_close") {
+        rp_dismissed = true;
+        o_rp.key = ~uint64_t{0};
+        return true;
+    }
     if (n == "rp_close") {
         // WHY: the places page covers m2 / s2 / pg2 / abd, so its Island button puts the page under it away too
         rp_dismissed = m2_dismissed = s2_dismissed = pg2_dismissed = abd_dismissed = true;

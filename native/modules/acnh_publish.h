@@ -515,6 +515,7 @@ private:
     int Pg2Of(const live::LiveSnapshot& s) const;
     void BuildProgress2(const live::LiveSnapshot& s);
     Out o_rp;
+    bool rs_up = false; ///< the one-fact sheet is over Home (acnh_publish_rdplaces.cpp); the talk card stays away under it
     bool rp_dismissed = false; ///< the Island button closed the places screen until it changes
     int rp_was = 0;
     uint64_t rp_t0 = 0; ///< when the places screen last changed (its forms fade in after it)

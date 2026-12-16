@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -35,6 +36,17 @@ int ForcedRp() {
         return std::atoi(b);
 #endif
     return 0;
+}
+
+// WHY: lab rows rdp-*-sheet draw the one-fact screens as the small sheet over Home (the proposal); unset, the
+// full page stays, so the rdp-* rows keep their pictures
+bool ForcedSheet() {
+#if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
+    char b[PROP_VALUE_MAX] = {};
+    return __system_property_get("debug.acnh.rpsheet", b) > 0 && b[0] == '1';
+#else
+    return false;
+#endif
 }
 
 // WHY: the page numbers of ui.pg.base the screens sit on (ui.pg.base2 / base3)
@@ -133,8 +145,11 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
     const bool on = scr != None && !rp_dismissed;
     o.I("rp.on", on ? scr : 0);
     o.I("rp.base", base);
+    o.I("rs.on", 0);
+    rs_up = false;
     if (!on)
         return;
+    std::string sh_pic, sh_kind, sh_big;
     const std::string ui = std::string{Key} + "ui/";
     const auto item_icon = [&](uint16_t id, int px) {
         return std::string{Key} + "icon/item/" + std::to_string(id) + "?s=" + std::to_string(px) +
@@ -558,6 +573,11 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         const int days = xs.market_days;
         title("Nook's Cranny", "Timmy and Tommy");
         const std::string tim = NpcLabel("Timmy");
+        if (days >= 0) {
+            sh_pic = ui + "npcphoto?who=" + (tim.empty() ? std::string{"mmt"} : tim) + "&s=240";
+            sh_kind = "Toward a bigger shop";
+            sh_big = "Day " + Num(std::min(days, 30)) + " of 30";
+        }
         if (kVariant == 1 && days >= 0) {
             hero(ui + "npcphoto?who=" + (tim.empty() ? std::string{"mmt"} : tim) + "&s=220",
                  "Toward a bigger shop", "Day " + Num(std::min(days, 30)) + " of 30",
@@ -871,6 +891,9 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         } else if ((who == "otg" || who == "otgB" || who == "wrl") && hotel) {
             title(name, "At the hotel");
             hero(ui + "npcphoto?who=" + who + "&s=220", "", "VIP guest", 0, "", "", {});
+            sh_pic = ui + "npcphoto?who=" + who + "&s=240";
+            sh_kind = name + " at the hotel";
+            sh_big = "VIP guest";
         } else if (who == "otg" || who == "otgB") {
             title(name, "");
             static const char* const kF[][2] = {{"OtgTipsCompleteSchoolBuild", "School"},
@@ -898,11 +921,26 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             title(Msg("String/Npc/STR_SNpcName", wl.empty() ? who : wl, "Wisp"), "Tonight");
             hero(ui + "npcphoto?who=" + who + "&s=220", "",
                  until(4).empty() ? "Visiting tonight" : until(4), 0, "", "", {});
+            sh_pic = ui + "npcphoto?who=" + who + "&s=240";
+            sh_kind = Msg("String/Npc/STR_SNpcName", wl.empty() ? who : wl, "Wisp") + " tonight";
+            sh_big = until(4).empty() ? "Visiting tonight" : until(4);
         }
         break;
     }
     default:
         break;
+    }
+
+    if (ForcedSheet() && !sh_big.empty()) {
+        o.SetI("rp.on", 0);
+        o.SetI("rs.on", 1);
+        rs_up = true;
+        o.T("rs.pic", sh_pic);
+        o.T("rs.kind", sh_kind);
+        o.T("rs.big", sh_big);
+        o.T("rp.row", kRow[scr]);
+        o.key = Mix(Mix(0x5ee7, static_cast<uint64_t>(scr)), std::hash<std::string>{}(sh_big));
+        return;
     }
 
     // WHY: the order each version asks the owner about (report-places.md open questions)

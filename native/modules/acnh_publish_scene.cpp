@@ -739,7 +739,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
     const bool house_up = at_home && !who.empty() && !page_priority::Yields(page_priority::Pg::TalkHouse, claims);
     o.I("tk.on", tk_live || house_up ? tk_mode : 0);
     lang = game_lang;
-    CardAnim(o, up || at_home);
+    CardAnim(o, (up || at_home) && !rs_up);
     for (const auto& [n, v] : tc_out.ints)
         o.I(n, v);
     for (const auto& [n, v] : tc_out.texts)
