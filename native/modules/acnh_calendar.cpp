@@ -818,6 +818,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         }
     }
 
+    bool daisy = false;
     std::vector<std::pair<Mark, int>> legend;
     for (int i = 0; i < 42; ++i) {
         const std::string p = "cal.v." + std::to_string(i) + ".";
@@ -840,6 +841,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
                     legend.emplace_back(mk, d);
             }
             for (const Entry& e : list) {
+                daisy = daisy || e.kind == Kind::Daisy;
                 if (face.empty() && (e.kind == Kind::Daisy || e.kind == Kind::Kk) && mk.key.empty())
                     face = Pic(e.kind == Kind::Daisy ? "icon/npc/boc" : "icon/npc/tkkA", 44);
             }
@@ -854,6 +856,11 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     const auto KeyPic = [](const std::string& k) { return Pic(k, 40) + "&trim=1"; };
     std::vector<std::array<std::string, 3>> krows;
     std::vector<bool> tips, after;
+    if (daisy) {
+        krows.push_back({KeyPic("icon/npc/boc"), n.npc("boc"), L("Sunday mornings", "Sonntag vormittags")});
+        tips.push_back(false);
+        after.push_back(false);
+    }
     for (const auto& [mk, d] : legend) {
         const int64_t gap = first + d - 1 - today;
         const std::string when = gap == 0 ? L("today", "heute") : gap == 1 ? L("tomorrow", "morgen")

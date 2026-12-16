@@ -405,10 +405,10 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
             if (!fits(line) && comma != std::string::npos)
                 line = place.substr(0, comma) + sep + hrs;
             o_crit.T("crit.tm.names", line);
-            o_crit.T("crit.v5.tn", nl <= 0           ? ""
-                                   : nl <= LaterRows ? (de ? N(nl) + " noch vor Mitternacht" : N(nl) + " more before midnight")
-                                   : de ? N(LaterRows) + " von " + N(nl) + " vor Mitternacht"
-                                        : N(LaterRows) + " of " + N(nl) + " before midnight");
+            o_crit.T("crit.v5.tn", nl <= 0           ? (de ? "Heute nichts mehr · dann morgen" : "None more tonight · then tomorrow")
+                                   : nl <= LaterRows ? (de ? N(nl) + " noch heute · dann morgen" : N(nl) + " more tonight · then tomorrow")
+                                   : de ? N(LaterRows) + " von " + N(nl) + " heute · dann morgen"
+                                        : N(LaterRows) + " of " + N(nl) + " tonight · then tomorrow");
         } else {
             o_crit.T("crit.tm.head", "");
             o_crit.T("crit.tm.pic", "");

@@ -667,24 +667,7 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
         std::string ws;
         if (xs.field_ok && chk_field.flowers > 0)
             ws = of(chk_field.watered, chk_field.flowers);
-        rows.push_back({de ? "Blumen gießen" : "Water flowers", ws, "icon/menu/Rose7", wd > 0});
-        const int64_t gd = chk_day;
-        const int gw = static_cast<int>(((gd % 7) + 11) % 7);
-        if (gw == 0) {
-            const bool daisy = here("boc");
-            rows.push_back({de ? "Rüben kaufen" : "Buy turnips",
-                            daisy ? Msg("String/Npc/STR_SNpcName", "boc", "boc") + (de ? " ist bis Mittag da" : " is here till noon") : "",
-                            "icon/item/7734", talked("boc")});
-        } else {
-            const int am = (gw - 1) * 2;
-            const bool pm_time = s.h >= 12 || s.h <= 4;
-            const int asked = (s.kabu[am + 2] > 0) + (pm_time && s.kabu[am + 3] > 0);
-            // WHY: the store has two turnip prices a day, morning and afternoon
-            rows.push_back({de ? "Rübenpreis fragen" : "Ask the turnip price",
-                            asked == 1 && !pm_time ? (de ? "Morgens gefragt · wieder ab 12 Uhr" : "Morning asked · again after noon")
-                                                   : of(asked, 2),
-                            "icon/item/7734", asked >= 2});
-        }
+        rows.push_back({de ? "Blumen gießen" : "Water flowers", ws, "icon/menu/Watering", wd > 0});
     }
     int done = 0;
     for (size_t i = 0; i < rows.size(); ++i) {
