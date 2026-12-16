@@ -512,6 +512,11 @@ private:
     bool nookstop_in = false;  ///< the Nook Stop terminal / Nook Shopping is up (page_priority NookStop; s2 id 1)
     bool NookStopAt(const live::LiveSnapshot& s) const; ///< Resident Services, at the terminal (not a counter talk)
     void BuildShops2(const live::LiveSnapshot& s);
+    Out o_nx; ///< the new-family screens (acnh_publish_new.cpp): nx.* overlay over Home, nx.wx.* weather, mp.* players
+    int nx_scr = 0, nx_page = 0;
+    bool nx_v2 = false; ///< the alternative layout's data: every K.K. song, Katrina's residents lowest level first
+    void BuildNew(const live::LiveSnapshot& s);
+    bool NewAction(std::string_view n, int64_t v);
     Out o_pg2;
     bool pg2_dismissed = false; ///< the Island button closed it until the screen changes
     int pg2_was = 0, pg2_scr = 0;
