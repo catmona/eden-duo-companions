@@ -46,7 +46,7 @@ const Pin* const AllPins[] = {
     &PinPhoneSeqVt,     &PinPhoneCursor,  &PinPhoneList,    &PinResOrderCall,  &PinResOrderKey,
     &PinDateToCalendar, &PinBookLoad,     &PinBookCell,     &PinVisitorCall,   &PinTodayVisitor,
     &PinVisitorGst,     &PinVisitorLabel, &PinPocketSlot,   &PinPocketVt,      &PinPocketCursor,
-    &PinCaseTable, &PinStageName};
+    &PinCaseTable, &PinStageName, &PinTourId};
 
 void AddDiag(std::string& diag, std::string_view what) {
     if (diag.size() > 400)
@@ -83,7 +83,8 @@ enum Domain : uint32_t {
     DOrder = 256,
     DVisitor = 512,
     DPocketUi = 1024,
-    DText = 2048
+    DText = 2048,
+    DTour = 4096
 };
 uint32_t PinDomains(const Pin* p) {
     if (p == &PinSaveMgr || p == &PinSaveSlotData || p == &PinSaveSlotTree || p == &PinGetPersonal)
@@ -116,6 +117,8 @@ uint32_t PinDomains(const Pin* p) {
         return DPocketUi;
     if (p == &PinCaseTable)
         return DText;
+    if (p == &PinTourId)
+        return DTour;
     return DPlayer | DCamera;
 }
 
@@ -201,6 +204,7 @@ bool Reader::Resolve(const Guest& g, std::string& diag) {
     roots.pos_fallback = at(PinPlayerPos, 22, 23);
     roots.pos_scene = at(PinPlayerPos, 26, 27);
     roots.stage_name = at(PinStageName, 0, 2);
+    roots.tour = at(PinTourId, 0, 1);
     roots.device_mgr = at(PinDeviceSeq, 0, 1);
     roots.actor_list = at(PinActorList, 0, 1);
     roots.save_vt_slot2 = b + PinSaveSlotData.offset;
@@ -1177,6 +1181,13 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     out.pos_ok = !(dead_domains & DPos) && ReadPosition(g, out.player_no, out);
     if (out.scene_id != named_scene)
         out.stage_name.clear();
+    out.tour_id = -1;
+    if (!(dead_domains & DTour) && out.stage_name.starts_with("MysteryTour")) {
+        uint64_t object = 0;
+        uint16_t id = 0;
+        if (g.Get(roots.tour, object) && IsHeapPtr(object) && g.Get(object + 8, id))
+            out.tour_id = id;
+    }
 
     if (need.scene)
         ReadScene(g, out);

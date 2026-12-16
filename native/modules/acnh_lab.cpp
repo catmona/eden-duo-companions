@@ -344,7 +344,7 @@ constexpr Field<S> SnapFields[] = {
         LAB_I(tool_id), LAB_I(wallet), LAB_I(miles), LAB_I(bank), LAB_I(house_level), LAB_I(house_loan),
         LAB_I(house_paid), LAB_I(chest_cap), LAB_I(birth_m), LAB_I(birth_d), LAB_I(fruit), LAB_I(reg_y),
         LAB_I(reg_m), LAB_I(reg_d), LAB_I(wish), LAB_I(kabu_sun), LAB_I(kabu_pat), LAB_I(weather_today),
-        LAB_I(visitor_today), LAB_I(visitor_wday), LAB_I(island_rev), LAB_I(personal_at), LAB_I(actor_at),
+        LAB_I(visitor_today), LAB_I(visitor_wday), LAB_I(island_rev), LAB_I(personal_at), LAB_I(actor_at), LAB_I(tour_id),
         LAB_F(px), LAB_F(py), LAB_F(pz),
         LAB_S(diag), LAB_S(lang_folder), LAB_S(stage_name), LAB_S(visitor_label), LAB_S(talk_label),
         LAB_S(talk_near),
