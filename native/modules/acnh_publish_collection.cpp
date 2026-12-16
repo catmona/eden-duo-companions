@@ -174,7 +174,7 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
     // WHY: these works' fakes change at night
     constexpr std::array<uint16_t, 5> Haunted{1337, 6, 12535, 66, 28};
     const auto first = [](const std::string& n) { return n.substr(0, n.find(' ')); };
-    int done = 0, nofake = 0, mine = 0;
+    int done = 0, mine = 0;
     std::vector<std::string> own, fakes, haunt;
     for (int a = 0; a < N; ++a) {
         const coll::Artwork& w = coll::Artworks[a];
@@ -182,7 +182,6 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
         const bool h = held(w.id);
         done += d;
         mine += h && !d;
-        nofake += w.fake == 0;
         if (h)
             own.push_back(first(name(w.id)));
         if (held(w.fake))
@@ -209,27 +208,25 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
     o_artv5.T("art.v5.f0", own.empty() && fakes.empty() ? (de ? "Du hast gerade keine Werke" : "You hold no works now")
                            : de ? "Du hast " + num(static_cast<int64_t>(own.size() + fakes.size())) + " Werke"
                                 : "You hold " + num(static_cast<int64_t>(own.size() + fakes.size())) + " works");
-    std::string f0b = own.empty() && fakes.empty() ? (de ? "Eule Eugen nimmt nur echte an" : "Blathers takes real ones only") : "";
+    std::string f0b = own.empty() && fakes.empty() ? (de ? "Weder in den Taschen noch im Lager" : "None in your pockets or storage") : "";
     if (!own.empty())
         f0b = (de ? "Echt: " : "Real: ") + join(own);
     if (!fakes.empty())
         f0b += (f0b.empty() ? "" : " · ") + std::string{de ? "Fälschung: " : "Fake: "} + join(fakes);
     o_artv5.T("art.v5.f0b", f0b);
-    o_artv5.T("art.v5.f1", de ? num(nofake) + " Werke haben keine Fälschung" : num(nofake) + " works have no fake");
-    o_artv5.T("art.v5.f1b", de ? "Reiner verkauft sie immer echt" : "Redd always sells these real");
-    o_artv5.T("art.v5.f2", de ? num(static_cast<int64_t>(haunt.size())) + " Fälschungen ändern sich nachts"
+    o_artv5.T("art.v5.f1", de ? num(static_cast<int64_t>(haunt.size())) + " Fälschungen ändern sich nachts"
                               : num(static_cast<int64_t>(haunt.size())) + " fakes change at night");
-    o_artv5.T("art.v5.f2b", join(haunt));
+    o_artv5.T("art.v5.f1b", join(haunt));
     const bool here = s.visitor_ok && s.visitor_label == "fox";
     o_artv5.I("art.v5.redd", here);
-    o_artv5.T("art.v5.f3", here ? (de ? "Reiner ist heute am Strand" : "Redd is on the beach today")
-                           : s.visitor_ok ? (de ? "Reiner ist heute nicht da" : "Redd is not here today")
-                                          : (de ? "Reiners Boot: am geheimen Strand" : "Redd's boat docks at the secret beach"));
-    o_artv5.T("art.v5.f3b", here ? (de ? "Vergleiche jedes Werk mit seinen echten Zeichen" : "Check each work against its real signs")
-                                 : s.visitor_ok ? (de ? num(N - done - mine) + " Werke fehlen noch; sein Boot liegt am geheimen Strand"
-                                                      : num(N - done - mine) + " works still to find; he docks at the secret beach")
-                                                : (de ? num(N - done - mine) + " Werke fehlen dem Museum noch"
-                                                      : num(N - done - mine) + " works still to find for the museum"));
+    const std::string left = de ? num(N - done - mine) + " Werke fehlen dem Museum noch" : num(N - done - mine) + " works still to find";
+    const std::string f2 = here ? (de ? "Reiner ist heute am Strand" : "Redd is on the beach today")
+                                : s.visitor_ok ? (de ? "Reiner ist heute nicht da" : "Redd is not here today") : left;
+    o_artv5.T("art.v5.f2", f2);
+    o_artv5.I("art.v5.f2.w", widths.Measure(f2) * 4 / 10);
+    o_artv5.T("art.v5.f2b", s.visitor_ok ? left : "");
+    o_artv5.T("art.v5.f3", "");
+    o_artv5.T("art.v5.f3b", "");
 }
 
 }

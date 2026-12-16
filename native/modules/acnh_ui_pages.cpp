@@ -731,8 +731,11 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
     }
     if (g == "card") {
         const double w = key.Num("w", 200), h = key.Num("h", 120), r = key.Num("r", 44);
-        const bool flat = key.Flag("flat") || key.params.contains("ne");
-        if (flat) {
+        if (key.Flag("plain")) {
+            const Rgba fill = theme::Fill(key.Col("c", C("fffbe8")));
+            const theme::Scope raw{0};
+            out = Card(art, w, h, fill, r);
+        } else if (key.Flag("flat") || key.params.contains("ne")) {
             const Rgba fill = theme::Fill(key.Col("c", C("fffbe8")));
             const theme::Scope raw{0};
             out = draw::MaskTint(draw::Nine(art.Tex("LMenuDeviceBtn", "DeviceBtnBase^s"), 52, w, h, std::max(r, 2.0)), fill);
@@ -783,6 +786,17 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
     }
     if (g == "disc") {
         out = Disc(art, key.Num("d", 88), key.Col("c", C(ui::Cream)));
+        // WHY: DESIGN.md asks for the game's stripe (LPocketBtn DeviceAppPattern04) on every button, dark ones too; ButtonStripe marks light pixels only
+        if (key.Flag("stripe")) {
+            const Image t = draw::Resize(art.Tex("LPocketBtn", "DeviceAppPattern04^r"), 32, 32);
+            for (int y = 0; !t.Empty() && y < out.h; ++y)
+                for (int x = 0; x < out.w; ++x) {
+                    uint8_t* q = out.At(x, y);
+                    if (q[3] && t.At(x % 32, y % 32)[0] > 128)
+                        for (int k = 0; k < 3; ++k)
+                            q[k] = static_cast<uint8_t>(std::min(255, q[k] + 22));
+                }
+        }
         return true;
     }
     if (g == "ringdisc") {

@@ -264,21 +264,28 @@ Image Hole(Art& art, int s, Rgba ground, Rgba rim) {
     return out;
 }
 
-Image NotePage(Art& art) {
+struct NoteRule {
+    int w = NoteW, h = NoteH, top = 70, row = NoteRow, margin = 92, hole = 26, from = 5;
+};
+
+Image NotePage(Art& art, const NoteRule& k = {}) {
     const bool night = theme::Mode() != 0;
-    Image out = Card(art, NoteW, NoteH, C("d9c99a"), 26);
-    draw::Paste(out, Card(art, NoteW, NoteH - 4, C("d9c99a"), 26), 0, 0);
-    draw::Paste(out, Card(art, NoteW, NoteH - 4, C("e2d3a6"), 26), 0, 0);
-    draw::Paste(out, Card(art, NoteW - 4, NoteH - 8, C("fefbea"), 24), 2, 2);
-    const Image line = Pencil(art, NoteW - 6, night ? theme::Draw(C("c9d9e2")) : C("bacdd8"));
-    for (int i = 0; i < 11; ++i)
-        draw::Paste(out, line, 3, 70 + NoteRow * i);
-    draw::Paste(out, draw::Rotate90(Pencil(art, NoteH - 14, night ? theme::Draw(C("e9a39a")) : C("e28c82"))), 92, 5);
+    Image out = Card(art, k.w, k.h, C("d9c99a"), 26);
+    draw::Paste(out, Card(art, k.w, k.h - 4, C("d9c99a"), 26), 0, 0);
+    draw::Paste(out, Card(art, k.w, k.h - 4, C("e2d3a6"), 26), 0, 0);
+    draw::Paste(out, Card(art, k.w - 4, k.h - 8, C("fefbea"), 24), 2, 2);
+    const Image line = Pencil(art, k.w - 6, night ? theme::Draw(C("c9d9e2")) : C("bacdd8"));
+    for (int y = k.top; k.row > 0 && y + 32 <= k.h; y += k.row)
+        draw::Paste(out, line, 3, y);
+    if (k.margin >= 0)
+        draw::Paste(out, draw::Rotate90(Pencil(art, k.h - 9 - k.from, night ? theme::Draw(C("e9a39a")) : C("e28c82"))), k.margin, k.from);
     PaperGrain(art, out);
+    if (k.hole < 0)
+        return out;
     const Image hole = Hole(art, 36, night ? theme::Page(theme::Look(), 0, 0) : C("e8dbae"),
                             night ? theme::Fill(C("e2d3a6")) : Rgba{0, 0, 0, 0});
-    for (int i = 0; i < 11; ++i)
-        draw::Paste(out, hole, 26, 19 + NoteRow * i);
+    for (int y = k.top; k.row > 0 && y + 32 <= k.h; y += k.row)
+        draw::Paste(out, hole, k.hole, y - 51);
     return out;
 }
 
@@ -311,6 +318,41 @@ Image NoteCover(Art& art) {
     const Image line = Pencil(art, 300, C("b29a68"));
     draw::Paste(out, line, 320, 284);
     draw::Paste(out, line, 320, 340);
+    return out;
+}
+
+Image NoteBinder(Art& art, int w, int h, int spine) {
+    const bool night = theme::Mode() != 0;
+    const theme::Scope raw{0};
+    const Rgba edge = night ? C("5e3016") : C("b0581e"), face = night ? C("8a4a22") : C("e07a30"),
+               fold = night ? C("74401e") : C("c46424"), seam = night ? C("d9b48a") : C("fff0cd");
+    Image out = Card(art, w, h, edge, 30);
+    draw::Paste(out, Card(art, w - 4, h - 6, face, 30), 2, 0);
+    if (spine > 0)
+        draw::Paste(out, draw::Crop(Card(art, w - 4, h - 6, fold, 30), spine - 14, 0, spine + 14, h - 6), spine - 14, 0);
+    const Image t = art.Tex("FacilityTheme", "FacilityThemeFrameStitchU^s");
+    int top = 0, end = t.h - 1;
+    const auto blank = [&t](int y) {
+        for (int x = 0; x < t.w; ++x)
+            if (t.At(x, y)[3] > 127)
+                return false;
+        return true;
+    };
+    while (top < t.h && blank(top))
+        ++top;
+    while (end > top && blank(end))
+        --end;
+    if (top > 0 && top < t.h && end + 2 <= t.h) {
+        const Image row = draw::Crop(t, 0, top - 1, t.w, end + 2);
+        const int y0 = std::max(2, 9 - row.h / 2);
+        const Image across = draw::MaskTint(draw::Tile(w - 56, row.h, row), seam);
+        const Image down = draw::Rotate90(draw::MaskTint(draw::Tile(h - 62, row.h, row), seam));
+        draw::Paste(out, across, 28, y0);
+        draw::Paste(out, across, 28, h - 6 - y0 - row.h);
+        draw::Paste(out, down, y0, 28);
+        draw::Paste(out, down, w - 4 - y0 - row.h, 28);
+    }
+    PaperGrain(art, out);
     return out;
 }
 
@@ -383,7 +425,16 @@ bool BuildPaper(Art& art, const ArtKey& key, std::string_view n, Image& out) {
         out = CritterCard(art, key.parts.size() > 3 && key.parts[3] != "0", key.Int("w", 1160), key.Int("h", 202));
         PaperGrain(art, out);
     } else if (n == "note") {
-        out = NotePage(art);
+        NoteRule k;
+        k.w = std::clamp(key.Int("w", NoteW), 64, 1240);
+        k.h = std::clamp(key.Int("h", NoteH), 64, 1080);
+        k.top = key.Int("top", k.top), k.row = key.Int("row", k.row);
+        k.margin = key.Int("mx", k.margin), k.hole = key.Int("hx", k.hole);
+        k.from = std::clamp(key.Int("my", k.from), 0, k.h - 24);
+        out = NotePage(art, k);
+    } else if (n == "binder") {
+        out = NoteBinder(art, std::clamp(key.Int("w", 1232), 64, 1240), std::clamp(key.Int("h", 958), 64, 1080),
+                         key.Int("spine", 0));
     } else if (n == "turn" || n == "cover") {
         out = draw::Resize(n == "turn" ? NotePage(art) : NoteCover(art), key.Int("w", 422), key.Int("h", 421));
         Bend(out);

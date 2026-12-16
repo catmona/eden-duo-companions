@@ -203,7 +203,7 @@ constexpr Todo TodoList[Todos + 1] = {
     {"Buy art", "Kunst kaufen", "icon/npc/fox"},
     {"K.K. Slider", "K.K. Slider", "icon/npc/tkkA"},
     {"Island trip", "Inselausflug", "icon/menu/PlaneTicket"},
-    {"Send a gift", "Geschenk senden", "icon/menu/Present"},
+    {"Send a gift", "Geschenk senden", "icon/menu/WPaperGreen"},
     {"Craft a DIY", "Anleitung basteln", "icon/menu/BookRecipe"},
     {"Sell turnips", "Rüben verkaufen", "icon/menu/Kabu"},
     // WHY: appended only: reminder ids are saved in kept flags and must keep their meaning
@@ -818,7 +818,6 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         }
     }
 
-    bool daisy = false, kk = false;
     std::vector<std::pair<Mark, int>> legend;
     for (int i = 0; i < 42; ++i) {
         const std::string p = "cal.v." + std::to_string(i) + ".";
@@ -841,8 +840,6 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
                     legend.emplace_back(mk, d);
             }
             for (const Entry& e : list) {
-                daisy = daisy || e.kind == Kind::Daisy;
-                kk = kk || e.kind == Kind::Kk;
                 if (face.empty() && (e.kind == Kind::Daisy || e.kind == Kind::Kk) && mk.key.empty())
                     face = Pic(e.kind == Kind::Daisy ? "icon/npc/boc" : "icon/npc/tkkA", 44);
             }
@@ -855,22 +852,8 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     std::stable_sort(legend.begin(), legend.end(),
                      [](const auto& a, const auto& b) { return (a.first.key == "bday") > (b.first.key == "bday"); });
     const auto KeyPic = [](const std::string& k) { return Pic(k, 40) + "&trim=1"; };
-    std::vector<std::array<std::string, 2>> krows;
+    std::vector<std::array<std::string, 3>> krows;
     std::vector<bool> tips, after;
-    if (daisy) {
-        krows.push_back({KeyPic("icon/npc/boc"), n.npc("boc") + L(", Sun. AM", ", So. vormittags")});
-        tips.push_back(false);
-        after.push_back(false);
-    }
-    if (kk) {
-        krows.push_back({KeyPic("icon/npc/tkkA"), n.npc("tkkA") + L(", Sat. night", ", Sa. abends")});
-        tips.push_back(false);
-        after.push_back(false);
-    }
-    int64_t next_day = -1;
-    for (int d = 1; d <= mo.days && next_day < 0; ++d)
-        if (first + d - 1 > today && FirstLabelled(mo.day[static_cast<size_t>(d)]))
-            next_day = first + d - 1;
     for (const auto& [mk, d] : legend) {
         const int64_t gap = first + d - 1 - today;
         const std::string when = gap == 0 ? L("today", "heute") : gap == 1 ? L("tomorrow", "morgen")
@@ -878,17 +861,9 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             : gap > 1 ? L("in ", "in ") + std::to_string(gap) + L(" days", " Tagen")
                       : std::to_string(-gap) + L(" days ago", " Tage her");
         const Date end = DateOf(mk.to);
-        // WHY: the runtime font is about 6% wider than the width table, so the row picks the words that fit one line
-        const auto fits = [&](const std::string& t) { return !n.width || n.width(t) * 106 / 100 <= 298; };
-        std::string until = L(" until ", " bis ") + n.date(end.m, end.d);
-        if (!fits(mk.legend + until))
-            until = L(" to ", " bis ") + n.date(end.m, end.d);
-        const bool first_date = !fits(mk.legend + until);
-        krows.push_back({mk.pic.empty() ? "" : KeyPic(mk.pic),
-                         mk.to > 0 && first_date                  ? L("Until ", "Bis ") + n.date(end.m, end.d) + ": " + mk.legend
-                         : mk.to > 0                              ? mk.legend + until
-                         : mk.dated && first + d - 1 != next_day ? mk.legend + " " + when
-                                                                  : mk.legend});
+        const std::string sub = mk.to > 0 ? L("until ", "bis ") + n.date(end.m, end.d)
+                              : mk.dated && gap >= 0 ? when : "";
+        krows.push_back({mk.pic.empty() ? "" : KeyPic(mk.pic), mk.legend, sub});
         tips.push_back(mk.tip);
         after.push_back(mk.after);
     }
@@ -897,7 +872,10 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     for (size_t j = 0; j < 8; ++j) {
         const std::string p = "cal.k." + std::to_string(j) + ".";
         o.T(p + "pic", j < kn ? krows[j][0] : "");
-        o.T(p + "t", j < kn ? krows[j][1] : "");
+        // WHY: the 7- and 8-row legend has one line per row (55 px), so the when-line joins the name there
+        const bool one = kn > 6 && j < kn && !krows[j][2].empty();
+        o.T(p + "t", j >= kn ? "" : one ? krows[j][1] + ", " + krows[j][2] : krows[j][1]);
+        o.T(p + "s", j < kn && !one ? krows[j][2] : "");
         o.I(p + "tip", j < kn && tips[j]);
         o.I(p + "qa", j < kn && after[j]);
     }

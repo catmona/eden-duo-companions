@@ -837,12 +837,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
                         : cdef.rule == DiyRule::Seasonal ? "0905"
                                                          : "0904";
     o_diy.T("diy.empty.txt", diy_rows.empty() ? Msg("LayoutMsg/MenuRecipe", empty) : "");
-    o_diy.T("diy.empty.icon",
-            !diy_rows.empty() ? ""
-                              : std::string{Key} + "ui/diy/" +
-                                    (chip && diy_filter == 2   ? "star?d=132"
-                                     : chip && diy_filter == 1 ? "canmake?d=132"
-                                                               : "cat/" + std::to_string(cdef.icon) + "?s=132"));
+    o_diy.T("diy.empty.icon", diy_rows.empty() ? std::string{Key} + "icon/menu/BookRecipe?s=132" : "");
     const std::string cname = Msg("String/STR_CategoryName", cdef.label);
     o_diy.T("diy.cat.sel.name", cname);
     o_diy.I("diy.cat.sel.w", widths.Measure(cname));
