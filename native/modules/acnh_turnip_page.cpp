@@ -340,8 +340,7 @@ void Page::V5(const Values& v) {
     }
     const int64_t gain = static_cast<int64_t>(now_p - in.buy) * held;
     const std::string count = Grouped(held, de);
-    T("turn.f.held", held <= 0 ? (in.stored == 0 ? (de ? "Keine dabei oder gelagert" : "None with you or stored")
-                                                 : (de ? "Keine dabei" : "None with you"))
+    T("turn.f.held", held <= 0 ? ""
                      : now_p > 0 && in.buy > 0 ? count + (de ? " · jetzt " : " · now ") + (gain > 0 ? "+" : "") + Grouped(gain, de)
                      : count + (de ? " Rü" "ben" : " turnips"));
     I("turn.f.gain", held > 0 && now_p > 0 && in.buy > 0 ? (gain >= 0 ? 1 : 2) : 0);
@@ -360,7 +359,9 @@ void Page::V5(const Values& v) {
     I("turn.past.wide", !de ? 0 : 1);
     T("turn.v5.h", de ? "Diese Woche" : "This week");
     T("turn.v5.daisy", in.buy > 0 ? (de ? "Daisy Maes Preis: " : "Daisy Mae's price: ") + Grouped(in.buy, de) : "");
-    T("turn.f.sh", de ? "Deine Rü" "ben" : "Your turnips");
+    T("turn.f.sh", held > 0 ? (de ? "Deine Rü" "ben" : "Your turnips")
+                   : in.stored == 0 ? (de ? "Keine Rüben dabei oder gelagert" : "No turnips with you or stored")
+                                    : (de ? "Keine Rüben dabei" : "No turnips with you"));
 }
 
 }

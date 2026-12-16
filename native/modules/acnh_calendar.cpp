@@ -203,7 +203,7 @@ constexpr Todo TodoList[Todos + 1] = {
     {"Buy art", "Kunst kaufen", "icon/npc/fox"},
     {"K.K. Slider", "K.K. Slider", "icon/npc/tkkA"},
     {"Island trip", "Inselausflug", "icon/menu/PlaneTicket"},
-    {"Send a gift", "Geschenk senden", "icon/menu/Present"},
+    {"Send a gift", "Geschenk senden", "icon/menu/WPaperGreen"},
     {"Craft a DIY", "Anleitung basteln", "icon/menu/BookRecipe"},
     {"Sell turnips", "Rüben verkaufen", "icon/menu/Kabu"},
     // WHY: appended only: reminder ids are saved in kept flags and must keep their meaning
