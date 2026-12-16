@@ -808,7 +808,10 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     // WHY: the sections sit at fixed places (look card 134, section 1 452, section 2 756); a missing one lifts the rest
     const bool compact = !cat_page && (band < 0 || band_txt.empty());
     const bool tiny = compact && segs.empty() && kind.empty();
-    const int cut = tiny ? 140 : compact ? 80 : 0;
+    // WHY: the merchant stands framed in the looking-at card, as the villager card frames its poster (photo, pins, name plate)
+    const bool mf = (id == 5 || id == 12) && !cat_page && !look_icon.empty();
+    // WHY: with a merchant the card is 20 short of full height (230 inside), so the item and the poster read as its main pictures
+    const int cut = mf ? 20 : tiny ? 140 : compact ? 80 : 0;
     const int lift_px = (!cat_page ? (sec1 ? 0 : -320) : (sec1 ? -320 : -622)) - cut;
     const bool lift = lift_px != 0;
     if (!sec1) {
@@ -816,8 +819,6 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         s1 = -1;
     }
     o_s2.I("s2.look.card", cat_page ? 0 : 1);
-    // WHY: the merchant stands framed in the looking-at card, as the villager card frames its poster (photo, pins, name plate)
-    const bool mf = (id == 5 || id == 12) && !cat_page && !look_icon.empty();
     o_s2.I("s2.mf", mf ? 1 : 0);
     o_s2.T("s2.mf.photo", mf ? std::string{Key} + "ui/npcphoto?who=" + (id == 5 ? "fox" : "hgh") + "&s=190" : std::string{});
     o_s2.T("s2.mf.name", mf ? (id == 5 ? "Redd" : "Mabel") : "");
@@ -965,6 +966,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             o_s2.I(p + "yp", 0);
             o_s2.T(p + "pt", "");
             o_s2.I(p + "ptx", 0);
+            o_s2.I(p + "ny", 0);
             o_s2.I(p + "new", 0);
             o_s2.T(p + "kicon", "");
             continue;
@@ -983,7 +985,16 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                 if (std::max(a, b) < worst)
                     worst = std::max(a, b), best = sp;
             }
-            if (best != std::string::npos)
+            // WHY: a word too wide for a shelf tile's line (Magic-academy) breaks after its hyphen, as the game's names do
+            size_t hy = std::string::npos;
+            for (size_t h = nm.find('-'); shelf && h != std::string::npos; h = nm.find('-', h + 1)) {
+                const int a = DrawnW(widths, nm.substr(0, h + 1), 26), b = DrawnW(widths, nm.substr(h + 1), 26);
+                if (std::max(a, b) < worst)
+                    worst = std::max(a, b), hy = h;
+            }
+            if (hy != std::string::npos)
+                shown.insert(hy + 1, "\n");
+            else if (best != std::string::npos)
                 shown[best] = '\n';
         }
         o_s2.T(p + "name", shown);
@@ -1005,7 +1016,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         o_s2.T(p + "txt", tx);
         const std::string pt = tx + (id == 5 && !g.tag.empty() ? " " + g.tag : std::string{});
         o_s2.T(p + "pt", pt);
-        o_s2.I(p + "ptx", -(31 + DrawnW(widths, pt, 34)) / 2);
+        o_s2.I(p + "ptx", -(31 + DrawnW(widths, pt, shelf ? 26 : 34)) / 2);
+        o_s2.I(p + "ny", shelf && shelf_cols == 5 && shown.find('\n') == std::string::npos ? 15 : 0);
         const bool fresh = id == 12 && few_new && !xs.Collected(g.id);
         o_s2.I(p + "new", fresh ? 1 : 0);
         o_s2.T(p + "kicon", fresh ? std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit" : std::string{});
