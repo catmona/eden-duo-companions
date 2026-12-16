@@ -33,12 +33,43 @@ Image Surface(double w, double h, Rgba light, F mask) {
     draw::Composite(out, draw::MaskTint(mask(w - 4, h - 4, 2), fill), 2, 2);
     return out;
 }
+
+// WHY: LLoadTips P_TextBase is the game's loading-tip balloon in four 128 x 54 quarters (tail in LB), widened by its inner column
+Image TipsShape(Art& art, double w, double h) {
+    const int W = static_cast<int>(std::lround(w)), H = static_cast<int>(std::lround(h));
+    const double s = std::min(h / 108.0, w / 256.0);
+    const int qw = std::max(2, static_cast<int>(std::lround(128 * s))), top = H / 2;
+    if (W < 2 * qw || H < 4)
+        return {};
+    Image out{W, H};
+    constexpr std::array<const char*, 4> names{"LoadTipsTextBaseLT^s", "LoadTipsTextBaseRT^s", "LoadTipsTextBaseLB^s",
+                                               "LoadTipsTextBaseRB^s"};
+    for (int i = 0; i < 4; ++i) {
+        const Image t = art.Tex("LLoadTips", names[i]);
+        if (t.Empty())
+            return {};
+        const bool right = i % 2 != 0, low = i >= 2;
+        const int ph = low ? H - top : top, x0 = right ? W - qw : 0, y0 = low ? top : 0;
+        const Image q = draw::Resize(t, qw, ph);
+        const int inner = right ? 0 : qw - 1, from = right ? W / 2 : qw, to = right ? W - qw : W / 2;
+        for (int y = 0; y < ph; ++y) {
+            std::memcpy(out.At(x0, y0 + y), q.At(0, y), static_cast<size_t>(qw) * 4);
+            for (int x = from; x < to; ++x)
+                std::memcpy(out.At(x, y0 + y), q.At(inner, y), 4);
+        }
+    }
+    return out;
+}
 }
 
 Image Card(Art& art, double w, double h, Rgba colour, double r) {
     return Surface(w, h, colour, [&](double cw, double ch, double in) {
         return draw::Nine(art.Tex("LMenuDeviceBtn", "DeviceBtnBase^s"), 52, cw, ch, std::max(r - in, 2.0));
     });
+}
+
+Image Tips(Art& art, double w, double h, Rgba colour) {
+    return Surface(w, h, colour, [&](double cw, double ch, double) { return TipsShape(art, cw, ch); });
 }
 
 Image Capsule(Art& art, double w, double h, Rgba colour) {
@@ -747,6 +778,10 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             out = std::move(o);
         }
         return true;
+    }
+    if (g == "tips") {
+        out = ui::Tips(art, key.Num("w", 600), key.Num("h", 216), key.Col("c", C("fffbe8")));
+        return !out.Empty();
     }
     if (g == "paper")
         return ui::BuildPaper(art, key, n, out);
