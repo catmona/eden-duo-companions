@@ -61,7 +61,7 @@ const char* const kRow[] = {"",         "office", "house",   "abd",    "stop",
 constexpr int Y1 = 128, GAP = 24;
 constexpr int HeroTall = 296, HeroShort = 208, HeroCompact = 164, PathH = 312, PathShort = 248,
               SlotsH = 214, MeterH = 164, GridHead = 92, GridRow = 120, GridGap = 16, MoneyH = 150,
-              StarsH = 330, StarsShort = 260, StampH = 640, FeatureH = 460, FeatureRoomy = 520, HeroBig = 460;
+              StarsH = 330, StarsShort = 260, StampH = 640, FeatureH = 480, HeroBig = 460;
 
 // WHY: the game shows no points; community tiers (Nookipedia "Island evaluation"): development /
 // scenery minimum for 1-5 stars
@@ -168,15 +168,11 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         o.I(n, 0);
     o.T("rp.Hn.bicon", "");
     o.T("rp.Hn.btxt", "");
-    for (int g = 0; g <= 1; ++g) {
-        const std::string q = "rp.F.sp" + std::to_string(g);
-        o.I(q, 0);
-        o.I(q + ".ion", 0);
-        o.I(q + ".bon", 0);
-        for (int k = 0; k < 5; ++k)
-            for (const char* e : {".on", ".done", ".todo"})
-                o.I(q + ".c" + std::to_string(k) + e, 0);
-    }
+    o.I("rp.F.ion", 0);
+    o.I("rp.F.bon", 0);
+    for (int k = 0; k < 5; ++k)
+        for (const char* e : {".on", ".done", ".todo"})
+            o.I("rp.F.c" + std::to_string(k) + e, 0);
     std::string sh_pic, sh_kind, sh_big, sh_sub;
     const std::string ui = std::string{Key} + "ui/";
     const auto item_icon = [&](uint16_t id, int px) {
@@ -384,19 +380,20 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         put("C", MoneyH);
     };
 
+    // WHY: the column's parts in px (patch_v5rdplaces.feature): kicker 28, big line 56, the line under it 32, a bar 18,
+    // the checklist 40 + 56 a row, the slots 110, the caption 28, 32 apart; centred on the 480 card
+    int f_off[7] = {-1, -1, -1, -1, -1, -1, -1};
     const auto feature =
         [&](const std::string& pic, const std::string& kind, const std::string& big,
             const std::string& icon, const std::string& sub, int bar,
             const std::vector<std::pair<std::string, bool>>& checks,
-            const std::vector<std::pair<std::string, bool>>& sl, const std::string& cap, int sp) {
+            const std::vector<std::pair<std::string, bool>>& sl, const std::string& cap) {
             o.T("rp.F.pic", pic);
             o.T("rp.F.kind", kind);
             o.T("rp.F.big", big);
             o.T("rp.F.icon", icon);
-            const std::string q = "rp.F.sp" + std::to_string(sp);
-            o.SetI(q, 1);
-            o.SetI(q + ".ion", icon.empty() ? 0 : 1);
-            o.SetI(q + ".bon", bar >= 0 ? 1 : 0);
+            o.SetI("rp.F.ion", icon.empty() ? 0 : 1);
+            o.SetI("rp.F.bon", bar >= 0 ? 1 : 0);
             o.I("rp.F.bx", icon.empty() ? 0 : 72);
             o.T("rp.F.sub", sub);
             o.I("rp.F.pm", std::clamp(bar, 0, 1000));
@@ -406,10 +403,9 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             for (int k = 0; k < 5; ++k) {
                 const std::string p = "rp.F.c" + std::to_string(k) + ".";
                 const bool live = k < static_cast<int>(cs.size());
-                const std::string c = q + ".c" + std::to_string(k) + ".";
-                o.SetI(c + "on", live ? 1 : 0);
-                o.SetI(c + "done", live && cs[static_cast<size_t>(k)].second ? 1 : 0);
-                o.SetI(c + "todo", live && !cs[static_cast<size_t>(k)].second ? 1 : 0);
+                o.SetI(p + "on", live ? 1 : 0);
+                o.SetI(p + "done", live && cs[static_cast<size_t>(k)].second ? 1 : 0);
+                o.SetI(p + "todo", live && !cs[static_cast<size_t>(k)].second ? 1 : 0);
                 o.T(p + "l", live ? cs[static_cast<size_t>(k)].first : std::string{});
             }
             for (int k = 0; k < 5; ++k) {
@@ -421,7 +417,22 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                 o.I(p + "miss", live && !sl[static_cast<size_t>(k)].second ? 1 : 0);
             }
             o.T("rp.F.cap", cap);
-            put("F", sp == 1 ? FeatureRoomy : FeatureH);
+            const int nc = std::min(static_cast<int>(cs.size()), 5);
+            const int hs[7] = {kind.empty() ? 0 : 28, 56, sub.empty() ? 0 : 32, bar >= 0 ? 18 : 0,
+                               nc > 0 ? 40 + 56 * (nc - 1) : 0, sl.empty() ? 0 : 110,
+                               cap.empty() ? 0 : 28};
+            int tot = 0, n = 0;
+            for (const int h : hs)
+                if (h > 0)
+                    tot += h, ++n;
+            tot += 32 * std::max(n - 1, 0);
+            int y = (FeatureH - tot) / 2;
+            for (int q = 0; q < 7; ++q)
+                if (hs[q] > 0) {
+                    f_off[q] = y;
+                    y += hs[q] + 32;
+                }
+            put("F", FeatureH);
         };
 
     std::string bar_txt;
@@ -496,10 +507,50 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                      low ? 3 : 0, box34,
                      free == 0 ? "Storage is full" : "Only " + Num(free) + " spaces left", fs);
         }
-        rooms(true);
-        money({{"Loan left", bell34, loan > 0 ? Num(loan) : ""},
-               {"Paid so far", bell34, paid >= 0 ? Num(paid) : ""},
-               {"In savings", bell34, s.bank >= 0 ? Num(s.bank) : ""}});
+        // WHY: the storage's own sorting, the game's storage categories by ItemParam.ItemUICategory (the names the
+        // DIY app pairs with its LRecipeCategory icons, acnh_publish_pages.cpp DiyCatUi); the rest is "Other"
+        struct Kind {
+            const char* name;
+            int icon;
+            std::vector<std::string_view> ui;
+        };
+        static const Kind kKinds[] = {{"Furniture", 2, {"Floor"}},
+                                      {"Small items", 3, {"Upper"}},
+                                      {"Wall-mounted", 4, {"Wall"}},
+                                      {"Ceiling decor", 5, {"Ceiling"}},
+                                      {"Walls, floors, rugs", 6, {"RoomWall", "RoomFloor", "Ceiling_Rug"}},
+                                      {"Clothing", 7, {"Clothes"}},
+                                      {"Tools", 1, {"Tool"}},
+                                      {"Food", 9, {"Food", "Desert"}},
+                                      {"Other", 8, {}}};
+        constexpr int kOther = 8;
+        int per[std::size(kKinds)] = {};
+        for (const live::Item& it : s.chest) {
+            if (it.Empty())
+                continue;
+            const auto* ci = cat->FindItem(it.id);
+            int k = kOther;
+            for (int q = 0; ci && q < kOther && k == kOther; ++q)
+                for (const auto& u : kKinds[q].ui)
+                    if (ci->ui == Crc32(u))
+                        k = q;
+            ++per[k];
+        }
+        std::vector<std::pair<int, int>> order;
+        for (int q = 0; q < static_cast<int>(std::size(kKinds)); ++q)
+            if (per[q] > 0)
+                order.push_back({q, per[q]});
+        std::stable_sort(order.begin(), order.end(),
+                         [](const auto& a, const auto& b) { return a.second > b.second; });
+        std::vector<Cell> cs;
+        for (const auto& [q, n] : order) {
+            if (cs.size() >= 6)
+                break;
+            cs.push_back({ui + "diy/cat/" + std::to_string(kKinds[q].icon) + "?s=64", kKinds[q].name,
+                          Num(n) + (n == 1 ? " space" : " spaces"), ""});
+        }
+        if (!cs.empty())
+            grid("What fills it", "", cs);
         break;
     }
     case Abd: {
@@ -580,7 +631,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                   nat = xs.rating[live::ExtraSnapshot::RNature];
         const bool given = unlock > 0 && stars >= 1;
         if (!given) {
-            title("Island rating", "Isabelle");
+            title("Island rating", "");
             {
                 o.T("rp.R.pic", ui + "npcphoto?who=sza&s=192");
                 for (int k = 0; k < 5; ++k) {
@@ -723,10 +774,10 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             std::vector<std::pair<std::string, bool>> v;
             for (int k = 0; k < need; ++k)
                 v.push_back({part ? item_icon(part, 90) : std::string{}, k < have});
-            feature(ui + "npcphoto?who=" + (gul.empty() ? std::string{"gul"} : gul) + "&s=360", "",
+            feature(ui + "npcphoto?who=" + (gul.empty() ? std::string{"gul"} : gul) + "&s=404", "",
                     left.empty() ? "Until 5 AM" : left, ui + "icon/timer?s=56",
                     have >= need ? "You have every part: give them to him" : "", -1, {}, v,
-                    Num(have) + " of " + Num(need) + " communicator parts found", 0);
+                    Num(have) + " of " + Num(need) + " communicator parts found");
             break;
         }
         hero(ui + "npcphoto?who=" + (gul.empty() ? std::string{"gul"} : gul) + "&s=220",
@@ -781,7 +832,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         // OwsPresentTodayRecipe / OwsPresentThisZodiacRecipe and today's wishes; Lottie the five
         // OtgTipsComplete*Build flags; Wisp's spirit pieces have no known save flag
         const std::string name = Msg("String/Npc/STR_SNpcName", who, who);
-        const std::string pic = ui + "npcphoto?who=" + who + "&s=444";
+        const std::string pic = ui + "npcphoto?who=" + who + "&s=404";
         const auto until = [&](int h) {
             if (!s.clock_ok)
                 return std::string{};
@@ -812,7 +863,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                             : "No scallop with you",
                     sc ? item_icon(sc, 56) : "",
                     all ? "Mermaid DIYs learned: " + Num(got) + " of " + Num(all) : "",
-                    all ? got * 1000 / all : -1, {}, {}, "", 1);
+                    all ? got * 1000 / all : -1, {}, {}, "");
         } else if (who == "ows") {
             title(name, "Tonight");
             feature(pic, "", until(4).empty() ? "Visiting tonight" : until(4),
@@ -821,7 +872,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                     {{"Gave you a recipe tonight", PlayerFlag(s, "OwsPresentTodayRecipe") > 0},
                      {"Gave you this star sign's recipe",
                       PlayerFlag(s, "OwsPresentThisZodiacRecipe") > 0}},
-                    {}, "", 1);
+                    {}, "");
         } else if (who == "otg" || who == "otgB") {
             title(name, "");
             static const char* const kF[][2] = {{"OtgTipsCompleteSchoolBuild", "School"},
@@ -839,15 +890,18 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                 fs.push_back({f[1], v > 0});
             }
             feature(pic, "Facilities built", read ? Num(built) + " of 5" : "Not read", "", "", -1,
-                    read ? fs : std::vector<std::pair<std::string, bool>>{}, {}, "", 1);
+                    read ? fs : std::vector<std::pair<std::string, bool>>{}, {}, "");
         } else {
             const std::string wl = NpcLabel("Wisp");
             title(Msg("String/Npc/STR_SNpcName", wl.empty() ? who : wl, "Wisp"), "Tonight");
             hero(ui + "npcphoto?who=" + who + "&s=220", "",
                  until(4).empty() ? "Visiting tonight" : until(4), 0, "", "", {});
-            sh_pic = ui + "npcphoto?who=" + who + "&s=240";
-            sh_kind = Msg("String/Npc/STR_SNpcName", wl.empty() ? who : wl, "Wisp") + " tonight";
-            sh_big = until(4).empty() ? "Visiting tonight" : until(4);
+            sh_pic = ui + "npcphoto?who=" + who + "&s=340";
+            std::string until4 = until(4);
+            if (const size_t e = until4.rfind(" left"); e != std::string::npos)
+                until4.resize(e);
+            sh_kind = Msg("String/Npc/STR_SNpcName", wl.empty() ? who : wl, "Wisp") + " leaves in";
+            sh_big = until4.empty() ? "Visiting tonight" : until4;
         }
         break;
     }
@@ -863,15 +917,6 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         o.T("rs.kind", sh_kind);
         o.T("rs.big", sh_big);
         o.T("rs.sub", sh_sub);
-        // WHY: patch_v5rdsheet.py draws one card per width step (W0 640 + 40 a step, 4 steps, 760 the widest) and
-        // places the words for the widest; the card is the picture (240, 40 in) + 32 + the longest line + 40 to its edge
-        constexpr int kW0 = 640, kStep = 40, kSteps = 4, kWide = kW0 + kStep * (kSteps - 1);
-        const int tw = std::max({DrawnW(widths, sh_kind, 26), DrawnW(widths, sh_big, 44),
-                                 sh_sub.empty() ? 0 : DrawnW(widths, sh_sub, 26)});
-        const int k = std::clamp((40 + 240 + 32 + tw + 40 - kW0 + kStep - 1) / kStep, 0, kSteps - 1);
-        o.I("rs.wk", k);
-        o.I("rs.dx", (kWide - (kW0 + kStep * k)) / 2);
-        o.I("rs.dy", sh_sub.empty() ? 28 : 0);
         o.T("rp.row", kRow[scr]);
         o.key = Mix(Mix(Mix(0x5ee7, static_cast<uint64_t>(scr)), std::hash<std::string>{}(sh_big)),
                     std::hash<std::string>{}(sh_kind + "|" + sh_sub));
@@ -902,6 +947,12 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                 if (n == "rp.H.gpm")
                     pm = static_cast<int>(v);
             o.I("rp.H.gb", static_cast<int>(pm * motion::EaseOut(u)));
+        }
+        if (p.f == "F") {
+            static const char* const kFp[] = {"rp.Fk.y", "rp.Fg.y", "rp.Fs.y", "rp.Fb.y",
+                                              "rp.Fc.y", "rp.Fl.y", "rp.Fp.y"};
+            for (int q = 0; q < 7; ++q)
+                o.I(kFp[q], f_off[q] >= 0 ? y + f_off[q] : -2000);
         }
         if (p.f == "M1" || p.f == "M2" || p.f == "F") {
             const double u = std::clamp(
