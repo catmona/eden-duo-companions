@@ -190,7 +190,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     };
     switch (want) {
     case 1: {
-        title("Drop-off box", "Outside Nook's Cranny");
+        title("Drop-off box", "");
         int at = -1;
         if (s.bag_cursor >= 0 && s.bag_cursor < slots && !s.pockets[s.bag_cursor].Empty())
             at = s.bag_cursor;
@@ -464,9 +464,6 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         } else if (have >= 0) {
             section('C', 1, "Your tickets", buy);
             rows('C', 1, {{ui + "icon/ticket?s=64", "Hotel Tickets", Num(have)}});
-        } else {
-            section('C', 1, "At the hotel desk", "");
-            rows('C', 1, {{ui + "icon/hotel?s=64", "Each room you design earns", "200 Hotel Tickets"}});
         }
         break;
     }

@@ -229,6 +229,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         const bool b0 = band > 0 && !btxt.empty();
         const int hk = tall ? 1 : b0 ? 0 : 2;
         o.T("rp.H.pic", pic);
+        o.I("rp.Hc", pic.find("npcphoto") != std::string::npos ? 1 : 0);
         o.T("rp.H.kind", kind);
         o.T("rp.H.big", big);
         const bool b = band > 0 && !btxt.empty();
@@ -478,7 +479,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         break;
     }
     case House: {
-        title("Your house", lv >= 1 ? std::string{house::Stage(lv)} : std::string{});
+        title("Your house", "");
         std::vector<std::pair<uint16_t, int>> kinds;
         for (const live::Item& it : s.chest) {
             if (it.Empty())
@@ -753,7 +754,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
     case Gulliver: {
         const std::string gul = NpcLabel("Gulliver");
         title(Msg("String/Npc/STR_SNpcName", gul.empty() ? "gul" : gul, "Gulliver"),
-              "On your beach");
+              "");
         const uint16_t part = by_label("JohnnyQuest1");
         const int need_r = xs.place[live::ExtraSnapshot::JohnnyNeed];
         const int need = need_r > 0 && need_r <= 9 ? need_r : 5;
@@ -840,7 +841,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             return std::to_string(m / 60) + " h " + std::to_string(m % 60) + " min left";
         };
         if (who == "seo") {
-            title(name, "On the beach");
+            title(name, "");
             const uint16_t sc = by_label("FtrDiveFishHotate");
             int n = 0;
             if (sc && s.pockets_ok)
