@@ -268,15 +268,13 @@ int main(int argc, char** argv) {
                     acnh::LiveAction(live, "kf_next", 0);
             }
         }
-        // WHY: render.py --pics reads <id>.pics.txt ("key<TAB>file", file = int w, int h, RGBA rows) before its art2.exe pictures
+        // WHY: render.py --pics reads <id>.pics.txt ("key<TAB>file", file = int w, int h, RGBA rows) before its art2.exe pictures; art2.exe has no map code, so every map/ key goes through MapLoadImage here as on the Thor (01006F8002326000.cpp)
         {
             std::string index;
             int n = 0;
             for (const auto& [k, v] : g_host.out) {
                 const auto* s = std::get_if<std::string>(&v);
-                if (!s || !(s->starts_with("module:acnh/map/island/") || s->starts_with("module:acnh/map/ressel") ||
-                            s->starts_with("module:acnh/map/facsel") || s->starts_with("module:acnh/map/tour/")) ||
-                    index.find(*s + '\t') != std::string::npos)
+                if (!s || !s->starts_with("module:acnh/map/") || index.find(*s + '\t') != std::string::npos)
                     continue;
                 const std::string fn =
                     "pic-" + std::to_string(std::hash<std::string>{}(*s) & 0xffffffffffull) + ".bin";
