@@ -187,7 +187,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     const auto band = [&](int type, const std::string& bicon, const std::string& txt) {
         static const char* const cols[] = {"", "fbe9b8", "dcefd9", "fbe3d2"};
         const bool on = type > 0 && type < 4 && !txt.empty();
-        o.T("m2.band", on ? ui + "card?w=872&h=64&r=22&c=" + cols[type] + (band_flat ? "&ne=1" : "") : std::string{});
+        // WHY: final critic 12-16: Storage's flat band takes the Pockets DIY band's colour (its night tone too)
+        o.T("m2.band", on ? ui + "card?w=872&h=64&r=22&c=" + (band_flat && type == 2 ? std::string{"dcefe0"} : std::string{cols[type]}) +
+                                (band_flat ? "&ne=1" : "")
+                          : std::string{});
         o.T("m2.bicon", on ? bicon : std::string{});
         o.T("m2.btxt", on ? txt : std::string{});
         o.I("m2.bx", bicon.empty() ? -38 : band_face ? 12 : 0);
@@ -384,8 +387,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         for (const Have& h : hv)
             if (chest_read && h.room > 0 && h.home > 0 && !(cur >= 0 && h.id == s.pockets[cur].id))
                 fill.push_back(&h);
-        o.T("m2.f.l", chest_read ? "Fill from storage" : "");
-        o.T("m2.f.none", chest_read && fill.empty() ? "No other stack has more at home" : "");
+        // WHY: final critic 12-16: with nothing to fill, no "Fill from storage" line: the storage meter takes the row
+        o.T("m2.f.l", chest_read && !fill.empty() ? "Fill from storage" : "");
+        o.T("m2.f.none", "");
         for (int j = 0; j < 2; ++j) {
             const std::string p = "m2.f." + std::to_string(j) + ".";
             const bool on = j < static_cast<int>(fill.size());
@@ -397,7 +401,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         }
         o.T("m2.st.l", chest_read ? "Storage" : "");
         o.T("m2.st", chest_read ? Num(chest_n) + (chest_cap > 0 ? " of " + Num(chest_cap) : std::string{}) : "");
-        o.I("m2.st.m", chest_read && chest_cap > 0 ? 1 : 0);
+        o.I("m2.st.m", chest_read && chest_cap > 0 && !fill.empty() ? 1 : 0);
+        o.I("m2.st.wide", chest_read && chest_cap > 0 && fill.empty() ? 1 : 0);
+        o.I("m2.st.x", fill.empty() ? 60 - 842 : 0);
         o.I("m2.st.b", chest_read && chest_cap > 0 ? static_cast<int>(std::min<int64_t>(1000, int64_t{chest_n} * 1000 / chest_cap)) : 0);
         break;
     }
