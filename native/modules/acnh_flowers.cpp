@@ -336,9 +336,8 @@ void Page::Facts(int64_t ms) {
     }
     for (int j = shown; j < 3; ++j)
         I("p." + std::to_string(j) + ".on", 0);
-    const std::string tile = comma ? " · neben jedem Paar ein Feld frei" : " · an empty tile beside each pair";
-    T("v5.pnote", shown == 0 ? "" : (seeds ? (comma ? "Eltern aus Samen" : "parents from seed bags")
-                                           : (comma ? "Samen- und gezüchtete Eltern" : "seed-bag and bred parents")) + tile);
+    T("v5.pnote", shown == 0 ? "" : seeds ? (comma ? "Eltern aus Samen" : "parents from seed bags")
+                                          : (comma ? "Samen- und gezüchtete Eltern" : "seed-bag and bred parents"));
     I("v5.goal", goal >= 0 ? 1 : 0);
     std::vector<int> path;
     for (int i = 0; i <= goal; ++i)
