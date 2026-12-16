@@ -811,8 +811,9 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
                   : chat                            ? (de ? "Jemand auf " : "Someone on ") + island
                   : card && tk_house && f.talked == 1 ? std::string{de ? "Heute schon gesprochen" : "You talked today"}
                   : card && tk_house && f.talked == 0 ? std::string{de ? "Heute noch nicht gesprochen" : "Not talked to yet today"}
-                  : tk_house || resident            ? (de ? "Wohnt auf " : "A resident of ") + island
+                  : tk_house || resident            ? std::string{}
                                                     : (de ? "Zu Besuch auf " : "Visiting ") + island);
+    t.I("tk.sub.on", chat || (card && tk_house && f.talked >= 0) || (!island.empty() && !resident && !tk_house) ? 1 : 0);
     t.T("tk.title", tk_house ? (de ? "Zu Hause" : "At home") : (de ? "Gespräch" : "Talking"));
     t.T("tk.name", card ? name : std::string{});
     t.T("tk.kick", card ? kick : std::string{});
@@ -821,41 +822,40 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     t.T("tk.lk", card ? f.likes : std::string{});
 
     // WHY: the page's places (h/patch_v5talkr2.py): the column runs ColTop .. Foot (the mat's foot); the photo and poster sit on its foot
-    constexpr int ColTop = 310, Foot = 998, Gap = 32, DecoMin = 160;
+    constexpr int ColTop = 310, KeepTop = 770, SealTop = 522, Seal = 200, MinGap = 20;
     constexpr int SecH[TalkSections] = {64, 172, 80, 220};
     const bool on[TalkSections] = {card && f.notice > 0, card && f.tier >= 0, card && !f.bday.empty(),
-                                   card && f.keep != 0 && f.own >= 0};
+                                   card && f.keep != 0};
     tk_variant = card ? 0 : -1;
     t.I("tk.cv0", card ? 1 : 0);
     t.T("tk.poster", card ? pre + "tposter?k=1&w=482&h=658&who=" + who : std::string{});
     const int plate = std::clamp((widths.Measure(name) * 7 + 9) / 10 + 120, 320, 490);
     t.T("tk.rib", card ? pre + "tribbon?k=1&w=" + std::to_string(plate) : std::string{});
-    const int keep_top = Foot - SecH[3];
     int top = 0, ntop = 0;
     for (int k = 0; k < 3; ++k)
         if (on[k])
             top += SecH[k], ++ntop;
-    const int spare = (on[3] ? keep_top - Gap : Foot) - (ColTop + Gap + top + ntop * Gap - Gap / 2);
-    const bool deco = card && spare >= DecoMin;
-    const int gap = Gap + (!deco && on[3] && spare > 0 ? spare / (ntop + 1) : 0);
+    const bool deco = card && ColTop + top + (ntop + 1) * MinGap <= SealTop;
+    const int room = (deco ? SealTop : KeepTop) - ColTop - top;
+    const int gap = room / (ntop + 1);
     int y = ColTop + gap;
     bool first = true;
     for (int k = 0; k < TalkSections; ++k) {
-        const int at = k == 3 ? keep_top : y;
+        const int at = k == 3 ? KeepTop : y;
         tk_sec_piece[k] = on[k] ? k : -1;
         if (on[k])
             tk_sec_y[k] = at - ColTop;
-        tk_sec_rule[k] = on[k] && (k == 3 || !first) ? at - (k == 3 ? Gap : gap) / 2 - 2 - ColTop : -1;
+        const int half = k == 3 && deco ? (KeepTop - SealTop - Seal) / 2 : gap / 2;
+        tk_sec_rule[k] = on[k] && (k == 3 || !first) ? at - half - 2 - ColTop : -1;
         const std::string p = "tk.s" + std::to_string(k);
         t.I(p + ".on", on[k] ? 1 : 0);
         t.I(p + ".rl", tk_sec_rule[k] >= 0 ? 1 : 0);
         if (on[k] && k < 3)
             y += SecH[k] + gap, first = false;
     }
-    const int deco_top = y - gap / 2, deco_bot = on[3] ? keep_top - Gap : Foot;
     t.I("tk.deco.on", deco ? 1 : 0);
-    t.T("tk.deco", deco ? pre + "tdeco?k=1&w=562&h=688&y0=" + std::to_string(deco_top - ColTop) + "&y1=" +
-                              std::to_string(deco_bot - ColTop) + "&d=" + std::to_string(TalkDeco)
+    t.T("tk.deco", deco ? pre + "tdeco?k=1&w=562&h=688&y0=" + std::to_string(SealTop - ColTop) + "&y1=" +
+                              std::to_string(SealTop + Seal - ColTop) + "&d=" + std::to_string(TalkDeco)
                         : std::string{});
     t.T("tk.nt.i", on[0] ? f.notice_icon : std::string{});
     t.T("tk.nt.t", on[0] ? f.notice_text : std::string{});
@@ -879,10 +879,10 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
         if (!on[3] || !(f.keep >> k & 1))
             continue;
         const std::string p = "tk.kp." + std::to_string(slot++);
-        t.T(p, pre + "tkeep?k=1&w=272&h=184&t=" + std::to_string(k) + "&s=" + (f.own >> k & 1 ? "2" : "1") + "&who=" + who);
-        const bool have = (f.own >> k & 1) != 0;
-        t.T(p + ".l", k == 0 ? std::string{have ? (de ? "Foto" : "Photo") : (de ? "Noch kein Foto" : "No photo yet")}
-                             : std::string{have ? "Poster" : (de ? "Noch kein Poster" : "No poster yet")});
+        const bool known = f.own >= 0, have = known && (f.own >> k & 1) != 0;
+        t.T(p, pre + "tkeep?k=1&w=272&h=184&t=" + std::to_string(k) + "&s=" + (have ? "2" : "1") + "&who=" + who);
+        t.T(p + ".l", k == 0 ? std::string{have || !known ? (de ? "Foto" : "Photo") : (de ? "Noch kein Foto" : "No photo yet")}
+                             : std::string{have || !known ? "Poster" : (de ? "Noch kein Poster" : "No poster yet")});
     }
     for (int slot = on[3] ? std::popcount(static_cast<unsigned>(f.keep & 3)) : 0; slot < 2; ++slot) {
         t.T("tk.kp." + std::to_string(slot), std::string{});

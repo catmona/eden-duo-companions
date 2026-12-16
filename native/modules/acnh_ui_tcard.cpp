@@ -611,7 +611,7 @@ bool Deco(Art& art, const ArtKey& key, const Pal& p, Image& out) {
         const Image t = art.Tex("LProfileBtn", "ProfilePattern05^s");
         if (t.Empty())
             return false;
-        const int s = std::min(rh - 24, 300);
+        const int s = std::min(rh, 300);
         const Image f = draw::Fit(draw::MaskTint(draw::CropAlpha(t), ink, 46), s, s);
         draw::Composite(out, f, (w - f.w) / 2, y0 + (rh - f.h) / 2);
         return true;
@@ -625,7 +625,8 @@ bool Deco(Art& art, const ArtKey& key, const Pal& p, Image& out) {
         const double edge = std::min({1.0, (y - y0) / 48.0, (y1 - 1 - y) / 48.0});
         for (int x = 0; x < w; ++x) {
             const uint8_t* q = tile.At(x % tile.w, (y - y0) % tile.h);
-            const double cov = q[3] / 255.0 * edge * 0.20;
+            const double side = std::min({1.0, x / 120.0, (w - 1 - x) / 120.0});
+            const double cov = q[3] / 255.0 * edge * side * side * 0.13;
             Blend(out, x, y, ink, cov);
         }
     }
