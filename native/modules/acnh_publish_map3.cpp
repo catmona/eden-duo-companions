@@ -269,6 +269,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         if (i >= rows) {
             for (const char* f : {"icon", "name", "sub", "price"})
                 o.T(p + f, "");
+            o.I(p + "bx", 0);
             continue;
         }
         const Row& r = now[i];
@@ -283,6 +284,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         o.T(p + "name", name(r.item));
         o.T(p + "sub", sub);
         o.T(p + "price", r.price ? Num(r.price) : "");
+        o.I(p + "bx", r.price ? -DrawnW(widths, Num(r.price), 26) : 0);
     }
     o.I("mm.out.n", clk ? static_cast<int64_t>(rows) : -1);
     std::string more;
@@ -298,6 +300,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     struct Set {
         std::string name;
         int got = 0;
+        uint16_t miss = 0;
         std::vector<std::pair<std::string, bool>> parts;
     };
     std::vector<Set> sets;
@@ -314,6 +317,8 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
             Set& z = sets[it->second];
             const bool got = donated.contains(id);
             z.got += got;
+            if (!got && !z.miss)
+                z.miss = id;
             z.parts.emplace_back(part, got);
         }
         std::erase_if(sets, [](const Set& z) { return z.got == 0 || z.got == static_cast<int>(z.parts.size()); });
@@ -325,11 +330,12 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     for (size_t i = 0; i < 4; ++i) {
         const std::string p = "mm.fos." + std::to_string(i) + ".";
         if (i >= fos) {
-            for (const char* f : {"name", "n", "need"})
+            for (const char* f : {"name", "n", "need", "icon"})
                 o.T(p + f, "");
             continue;
         }
         const Set& z = sets[i];
+        o.T(p + "icon", z.miss ? std::string{Key} + "icon/item/" + std::to_string(z.miss) + "?s=72&trim=1" : std::string{});
         o.T(p + "name", Cap(z.name));
         o.T(p + "n", std::to_string(z.got) + " / " + std::to_string(z.parts.size()));
         std::string need;

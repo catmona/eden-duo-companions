@@ -1443,8 +1443,7 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
             if (DrawnW(widths, sum, 20) <= 220)
                 break;
         }
-        if (sum.empty() && n > 0)
-            sum = de ? "heute alles erledigt" : "all done today";
+        o.I(P + "done", sum.empty() && n > 0 ? 1 : 0);
     }
     {
         struct Tile {
