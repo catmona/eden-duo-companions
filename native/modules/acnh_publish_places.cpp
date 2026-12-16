@@ -125,7 +125,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
              {Menu("Haniwa"), "Gyroid island", "gyroids to dig up"},
              {Menu("BottleRecipe"), "Produce island", "a recipe in a bottle"},
              {Menu("PltVine"), "Vine island", "vines and moss"},
-             {Menu("Fishingrod"), "Rare island", "rare bugs and fish"},
+             {Menu("FishSame"), "Rare island", "rare bugs and fish"},
              {Menu("Pear"), "Other islands", "fruit or flowers"}};
         tb = "Also to find";
         b = {{Menu("HaniwaPiece"), "Gyroid fragment", "plant it, water it"},

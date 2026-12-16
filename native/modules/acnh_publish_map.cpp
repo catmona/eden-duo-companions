@@ -1319,12 +1319,12 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
             count = n;
         }
         if (w.ok_spot && w.spot == 0) {
-            rows.push_back({"icon/menu/MoneyBag010", de ? "Leuchtende Stelle" : "Glowing spot",
+            rows.push_back({"icon/menu/PltMoney", de ? "Leuchtende Stelle" : "Glowing spot",
                             de ? "Sternis eingraben: ein Geldbaum" : "bury Bells there for a money tree",
                             Num(1000), true});
             count = std::max(count, 0) + 1;
         } else if (w.ok_spot) {
-            rows.push_back({"icon/menu/MoneyBag010", de ? "Leuchtende Stelle" : "Glowing spot",
+            rows.push_back({"icon/menu/PltMoney", de ? "Leuchtende Stelle" : "Glowing spot",
                             de ? "heute schon ausgegraben" : "dug up today", ""});
         }
         if (xs.field_ok) {
@@ -1458,11 +1458,11 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
             if (w.ok_fossils)
                 t.push_back({"icon/menu/Fossil", de ? "Fossilien" : "Fossils", of(w.fossils, 4), w.fossils >= 4});
             if (w.ok_spot)
-                t.push_back({"icon/menu/MoneyBag010", de ? "Leuchtende Stelle" : "Glowing spot", of(w.spot ? 1 : 0, 1),
+                t.push_back({"icon/menu/PltMoney", de ? "Leuchtende Stelle" : "Glowing spot", of(w.spot ? 1 : 0, 1),
                              w.spot ? 1 : 0});
             if (xs.field_ok)
                 t.push_back({"icon/menu/HaniwaPiece", de ? "Gyroid-Fragmente" : "Gyroid fragments",
-                             num(chk_field.gyroids), chk_field.gyroids == 0});
+                             num(chk_field.gyroids), 0});
             break;
         case 1:
             if (w.ok_rocks) {
