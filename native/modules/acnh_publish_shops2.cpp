@@ -771,7 +771,9 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                sec1 = !t1.empty() && s1 >= 0 && !(id == 1 && nookstop_in && big);
     // WHY: the sections sit at fixed places (look card 134, section 1 452, section 2 756); a missing one lifts the rest
     const bool compact = !cat_page && (band < 0 || band_txt.empty());
-    const int lift_px = (!cat_page ? (sec1 ? 0 : -320) : (sec1 ? -320 : -622)) - (compact ? 80 : 0);
+    const bool tiny = compact && segs.empty() && kind.empty();
+    const int cut = tiny ? 140 : compact ? 80 : 0;
+    const int lift_px = (!cat_page ? (sec1 ? 0 : -320) : (sec1 ? -320 : -622)) - cut;
     const bool lift = lift_px != 0;
     if (!sec1) {
         t1.clear();
@@ -787,11 +789,12 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.T("s2.look.bg", look_bg);
     o_s2.T("s2.look.icon", look_icon);
     const bool no_band = band < 0 || band_txt.empty();
-    o_s2.I("s2.hty", no_band ? (kind.empty() ? 6 : -4) : 0);
+    o_s2.I("s2.hty", tiny ? -6 : no_band ? (kind.empty() ? 6 : -4) : 0);
     o_s2.I("s2.fly", no_band ? -96 : 0);
-    o_s2.I("s2.hmn", compact ? 6 : 10);
-    o_s2.I("s2.hfy", compact ? -80 : 0);
-    o_s2.I("s2.hsc", compact ? 692 : 1000);
+    o_s2.I("s2.hmn", 10 - cut / 20);
+    o_s2.I("s2.hfy", -cut);
+    o_s2.I("s2.htx", tiny ? -140 : 0);
+    o_s2.I("s2.hsc", tiny ? 462 : compact ? 692 : 1000);
     o_s2.T("s2.look.kind", kind);
     o_s2.I("s2.look.kic", kicon.empty() ? 0 : 1);
     o_s2.T("s2.look.kicon", kicon);
