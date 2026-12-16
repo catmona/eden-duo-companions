@@ -466,6 +466,10 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         } else if (have >= 0) {
             section('C', 1, "Your tickets", buy);
             rows('C', 1, {{ui + "icon/ticket?s=64", "Hotel Tickets", Num(have)}});
+        } else {
+            // WHY: owner 12-16 ("getting rid of that at the hotel desk thing is bad"): with no rooms or tickets read the desk card still tells what a room earns
+            section('C', 1, "At the hotel desk", "");
+            rows('C', 1, {{ui + "icon/hotel?s=64", "Each room you design earns", "200 Hotel Tickets"}});
         }
         break;
     }
