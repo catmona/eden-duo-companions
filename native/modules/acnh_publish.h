@@ -626,7 +626,7 @@ private:
     /// photo and poster slots. A section with nothing read is left out and the card closes up.
     struct TalkFacts {
         std::string likes;          ///< "Hobby: play · Style: simple"
-        int notice = 0;             ///< 0 none, 1 packed up to move away, 2 a gift handed over in this talk
+        int notice = 0;             ///< 0 none, 1 packed up to move away, 2 a gift handed over in this talk, 3 talked today (at home)
         std::string notice_text, notice_icon;
         int tier = -1;              ///< friendship: -1 not read, 0 level 1, 1 levels 2-3, 2 level 4, 3 levels 5-6
         std::string bday, bday_m, bday_in;  ///< the day "8", the month "Jul.", "Birthday in 213 days" ("" no birthday)
@@ -647,9 +647,7 @@ private:
         bool on = false;
     };
     std::array<TalkMove, TalkSections> tk_move{};
-    std::string tk_deco_was;                       ///< the decoration last published (its fade restarts on a change)
-    uint64_t tk_deco_t0 = 0;
-    std::string tk_deco_prev;                      ///< the decoration a state change replaced: it fades out over RevealMs
+    bool tk_keep_big = false;                      ///< the photo and poster drawn large: the column has room for them
     void TalkPage(const live::LiveSnapshot& s, Out& t, const std::string& who, const std::string& name,
                   const std::string& kick, bool resident);
     /// The card's animation clock (BuildCard / CardAnim): the renderer has no overshoot and no

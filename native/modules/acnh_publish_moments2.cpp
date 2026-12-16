@@ -655,7 +655,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         break;
     }
     case 6: {
-        title(kTitles[6], "Tom Nook's desk");
+        title(kTitles[6], "");
         // WHY: the loan is PlayerHouse and the storage capacity PlayerOther +0x496AC, not the 9,000-slot array
         kicon40 = ui + "icon/house?s=40";
         const int lv = s.house_level;

@@ -582,45 +582,6 @@ bool GlyphDisc(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     return true;
 }
 
-bool Deco(Art& art, const ArtKey& key, const Pal& p, Image& out) {
-    const int w = std::clamp(key.Int("w", 562), 60, 1200), h = std::clamp(key.Int("h", 688), 60, 1000);
-    const int y0 = std::clamp(key.Int("y0", 0), 0, h), y1 = std::clamp(key.Int("y1", h), y0, h), d = key.Int("d", 3);
-    out = Image(w, h);
-    const bool day = theme::Mode() == 0;
-    const theme::Scope raw{0};
-    const Rgba ink = Th(draw::Mix(p.acc, Cream, 0.15f));
-    const int rh = y1 - y0;
-    if (d == 3) {
-        const Image t = art.Tex("LProfileBtn", "ProfilePattern00^s");
-        if (t.Empty() || t.w <= 0 || t.h <= 0)
-            return false;
-        const int rows = rh / t.h, top = y0 + (rh - rows * t.h) / 2, bh = rows * t.h;
-        for (int y = 0; y < bh; ++y)
-            for (int x = 0; x < w; ++x) {
-                const double side = std::min({1.0, (x + 1) / 160.0, (w - x) / 160.0});
-                const double fade = std::min({1.0, (y + 1) / 40.0, (bh - y) / 40.0}) * side * side;
-                Blend(out, x, top + y, ink, t.At(x % t.w, y % t.h)[3] / 255.0 * fade * (day ? 0.16 : 0.3));
-            }
-        return true;
-    }
-    if (rh < 40)
-        return true;
-    const Image t = art.Tex("LProfileBtn", "ProfilePattern03^z");
-    if (t.Empty())
-        return false;
-    const double cover = std::max({double(w) / t.w, double(rh) / t.h, rh < 120 ? 1.0 : 0.0});
-    const int tw = static_cast<int>(t.w * cover + 0.5), th = std::max(rh, static_cast<int>(t.h * cover + 0.5));
-    const Image tile = draw::Crop(draw::Resize(t, tw, th), (tw - w) / 2, 0, (tw - w) / 2 + w, th);
-    for (int y = y0; y < y1; ++y) {
-        const double edge = std::min({1.0, (y - y0) / 16.0, (y1 - 1 - y) / 16.0});
-        for (int x = 0; x < w; ++x) {
-            const double side = std::min({1.0, x / 120.0, (w - 1 - x) / 120.0});
-            Blend(out, x, y, ink, tile.At(x, y - y0)[3] / 255.0 * edge * side * side * (day ? 0.45 : 0.9));
-        }
-    }
-    return true;
-}
-
 bool Chip(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     const int w = std::clamp(key.Int("w", 76), 24, 300), h = std::clamp(key.Int("h", 80), 24, 300);
     out = Image(w, h);
@@ -637,7 +598,7 @@ bool Notice(Art& art, const ArtKey& key, Image& out) {
 
 // WHY: the catalog's way: an item you have shows in colour, one you lack faded; the pictures are the items' own icons (Layout_FtrIcon_BromideNpc<Nml|Sp><Label>_Remake_0_0, Layout_FtrIcon_PosterNpc<Nml|Sp><Label>)
 bool Keepsake(Art& art, const ArtKey& key, const Pal& p, Image& out) {
-    const int w = std::clamp(key.Int("w", 272), 120, 400), h = std::clamp(key.Int("h", 200), 120, 300);
+    const int w = std::clamp(key.Int("w", 272), 120, 400), h = std::clamp(key.Int("h", 200), 120, 400);
     const bool poster = key.Int("t", 0) == 1, have = key.Int("s", 1) == 2;
     std::string up{key.Str("who")};
     if (up.empty())
@@ -707,8 +668,6 @@ bool BuildTalkCard(Art& art, const ArtKey& key, const std::string& piece, Image&
         ok = Notice(art, key, out);
     else if (piece == "tkeep")
         ok = Keepsake(art, key, p, out);
-    else if (piece == "tdeco")
-        ok = Deco(art, key, p, out);
     else if (piece == "tchip")
         ok = Chip(art, key, p, out);
     else
