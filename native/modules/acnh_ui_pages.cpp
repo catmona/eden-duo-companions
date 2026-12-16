@@ -754,6 +754,38 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         }
         return true;
     }
+    if (g == "inkbar") {
+        // WHY: critic 12-16: a meter takes the game's own meter art, the custom-design ink meter (LBoardEditInkMeter:
+        // a base, the empty groove and the ink, each a left end and a right end); part=track draws base and groove,
+        // part=fill the ink in the groove's shape (a sliced bar fill: ends kept, middle stretched)
+        const int w = std::clamp(key.Int("w", 334), 40, 1240), h = std::clamp(key.Int("h", 28), 12, 96);
+        const double k = h / 64.0;
+        const int lw = static_cast<int>(std::lround(44 * k)), rw = static_cast<int>(std::lround(16 * k));
+        const auto shape = [&](const char* l, const char* r, double y0, double y1) {
+            Image m{w, h};
+            const Image L = art.Tex("LBoardEditInkMeter", l), R = art.Tex("LBoardEditInkMeter", r);
+            if (L.Empty() || R.Empty())
+                return Image{};
+            draw::Composite(m, draw::AlphaMask(draw::Resize(L, lw, h)), 0, 0);
+            draw::Composite(m, draw::AlphaMask(draw::Resize(R, rw, h)), w - rw, 0);
+            draw::FillRect(m, lw - 1, y0 * k, w - rw + 1, y1 * k, C("ffffff"));
+            return m;
+        };
+        const Image base = shape("BoardInkBarBaseL^s", "BoardInkBarBaseR^s", 4, 61);
+        const Image groove = shape("BoardInkBarEmptyL^s", "BoardInkBarEmptyR^s", 10, 55);
+        if (base.Empty() || groove.Empty())
+            return false;
+        const Rgba edge = theme::Fill(key.Col("e", C("e2d3a6"))), track = theme::Fill(key.Col("k", C("f4ecd5"))),
+                   ink = theme::Fill(key.Col("c", C("4ba482")));
+        const theme::Scope raw{0};
+        if (key.Str("part", "track") == "fill") {
+            out = draw::MaskTint(groove, ink);
+        } else {
+            out = draw::MaskTint(base, edge);
+            draw::Composite(out, draw::MaskTint(groove, track), 0, 0);
+        }
+        return true;
+    }
     if (g == "paper")
         return ui::BuildPaper(art, key, n, out);
     if (g == "capsule") {
