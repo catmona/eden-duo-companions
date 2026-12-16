@@ -223,6 +223,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     bool p1_on = false;
     bool short_tiles = false;
     size_t tiles_n = 0;
+    int list_extra = 0;
     std::vector<std::pair<std::string, std::string>> chips;
     bool band_gap = false;
     int list_n = 0;
@@ -483,7 +484,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const int64_t sell = sell_of(top.item);
         const std::string sells = sell > 0 ? "Nook's buys one for " + Num(sell) : std::string{};
         if (n_top > 0)
-            band(2, "", "Enough for " + Num(n_top) + (sells.empty() ? "" : "  \xC2\xB7  " + sells));
+            band(2, "", "Enough for " + Num(n_top) + (sells.empty() || kMomentsVersion == 2 ? "" : "  \xC2\xB7  " + sells));
         else {
             const auto miss = missing(top);
             std::string t;
@@ -492,6 +493,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             band(1, "", "Still needs " + t);
         }
         facts({});
+        if (kMomentsVersion == 2)
+            facts({{"Nook's buys one", bell34, sell > 0 ? Num(sell) : ""}});
         if (kMomentsVersion == 2) {
             std::vector<Tile> ts;
             for (const auto& [m, n] : top.materials)
@@ -529,11 +532,12 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                 }
                 if (j < miss.size())
                     needs += " +" + std::to_string(miss.size() - j);
-                if (w26(needs) > 250)
-                    needs = miss.size() > 1 ? miss[0] + " +" + std::to_string(miss.size() - 1) : miss[0];
             }
             rs.push_back({art(r.item, 52), name_of(r.item), "", "", c > 0 ? "cook " + Num(c) : needs});
         }
+        std::stable_partition(rs.begin(), rs.end(), [&](const Row& x) { return w26(x.q) > 280; });
+        for (size_t k = 0; k < rs.size() && k < 3; ++k)
+            list_extra = rs.size() > 3 && w26(rs[k].q) > 280 ? 10 : list_extra;
         pill("p2", rs.empty() ? "" : "Your other recipes",
              Num(static_cast<int64_t>(mine.size())) + " learned");
         list(3, rs, "");
@@ -594,13 +598,13 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         }
         const Can& c = cans[static_cast<size_t>(at)];
         std::vector<Row> rs;
-        if (kMomentsVersion == 2) {
-            int low = 0;
+        if (kMomentsVersion == 2 && kits > 0) {
+            int low = 0, high = 0;
             for (const Can& x : cans)
-                low = x.cost > 0 && (low == 0 || x.cost < low) ? x.cost : low;
+                low = x.cost > 0 && (low == 0 || x.cost < low) ? x.cost : low, high = std::max(high, x.cost);
             look(kit ? icon(kit, 190) : "", "", "", "In your pockets", kits > 0 ? Plural(kits, "kit", "kits") : std::string{"No kits"});
-            band(kits > 0 && low > 0 ? 2 : 0, "", low > 0 ? "Enough for " + Plural(kits / low, "change", "changes") : std::string{});
-            facts({});
+            band(low > 0 ? 2 : 0, "", low > 0 ? "Enough for " + Plural(kits / low, "change", "changes") : std::string{});
+            facts({{"Each change takes", kit ? icon(kit, 34) : "", low <= 0 ? "" : low == high ? Plural(low, "kit", "kits") : Num(low) + " to " + Num(high) + " kits"}});
             pill("p1", "", "");
             tiles({});
             for (const Can& x : cans)
@@ -849,6 +853,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     const bool full2 = p2_on && (list_n > 0 || !slot_row.empty()) && wide.v.empty();
     o.I("m2.p2on", full2 ? 1 : 0);
     o.I("m2.p2dy", (want == 2 || want == 3) && !p1_on ? -304 : short_tiles ? -50 : 0);
+    o.I("m2.p2dy2", ((want == 2 || want == 3) && !p1_on ? -304 : short_tiles ? -50 : 0) + list_extra);
     o.I("m2.t3l", tiles_n == 3 && !short_tiles ? 1 : 0);
     o.I("m2.t3s", tiles_n == 3 && short_tiles ? 1 : 0);
     o.I("m2.p1l", p1_on && !short_tiles ? 1 : 0);
