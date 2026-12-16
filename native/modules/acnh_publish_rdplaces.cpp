@@ -54,18 +54,17 @@ enum Scr {
     Gulliver,
     Hotel,
     Dreamie,
+    Visitor,
     Count
 };
-const char* const kRow[] = {"",       "office", "house",  "abd",      "stop",  "mabel",  "cranny",
-                            "rating", "bridge", "stamps", "gulliver", "hotel", "dreamie"};
+const char* const kRow[] = {"",         "office", "house",   "abd",    "stop",
+                            "mabel",    "cranny", "rating",  "bridge", "stamps",
+                            "gulliver", "hotel",  "dreamie", "visitor"};
 
 constexpr int Y1 = 128, GAP = 24;
 constexpr int HeroTall = 296, HeroShort = 208, HeroCompact = 164, PathH = 312, PathShort = 248,
               SlotsH = 214, MeterH = 164, GridHead = 92, GridRow = 120, GridGap = 16, MoneyH = 150,
-              StarsH = 222, StarsShort = 200, StampH = 640, FeatureH = 600;
-
-const char* const kStage[] = {"",     "Tent",  "House",    "Bigger",  "Back",
-                              "Left", "Right", "Upstairs", "Basement"};
+              StarsH = 330, StarsShort = 260, StampH = 640, FeatureH = 600;
 
 // WHY: the game shows no points; community tiers (Nookipedia "Island evaluation"): development /
 // scenery minimum for 1-5 stars
@@ -90,11 +89,17 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
     const std::string who = talk.phase == TalkSession::Phase::Talk ? talk.who
                             : forced                               ? card_who
                                                                    : std::string{};
+    const auto visitor = [&](const std::string& w) {
+        return !w.empty() && (w == "seo" || w == "ows" || w == "otg" || w == "otgB" || w == "wrl" ||
+                              w == NpcLabel("Wisp"));
+    };
     if (!forced && cat && lang >= 0) {
         const std::string sza = NpcLabel("Isabelle"), tim = NpcLabel("Timmy"),
                           tom = NpcLabel("Tommy");
         if (!who.empty() && who == sza && xs.rating[live::ExtraSnapshot::REvalUnlock] >= 0)
             scr = Rating;
+        else if (visitor(who))
+            scr = Visitor;
         else if (!who.empty() && (who == tim || who == tom) && xs.market_construction2 == 0)
             scr = Cranny;
         else if (m2_scr == 6)
@@ -375,32 +380,15 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
     int stored = 0;
     for (const live::Item& it : s.chest)
         stored += it.Empty() ? 0 : 1;
-    const auto house_path = [&](const std::string& t, const std::string& note,
-                                bool caption = true) {
-        std::vector<Step> st;
+    const auto rooms = [&]() {
+        std::vector<std::pair<std::string, bool>> v;
         for (int k = 1; k <= house::Top; ++k)
-            st.push_back({ui + "icon/house?s=40" +
-                              std::string{k < lv    ? "&c=fffbe9"
-                                          : k == lv ? "&c=2f7a5e"
-                                                    : "&c=b8a77e"},
-                          kStage[k],
-                          lv < 1    ? 0
-                          : k < lv  ? 1
-                          : k == lv ? 2
-                                    : 0});
-        std::string cap_line;
+            v.push_back({ui + "icon/house?s=80&c=9a7a4a", k <= lv});
+        std::string t =
+            lv >= 1 ? "Rooms: " + Num(lv) + " of " + Num(house::Top) : std::string{"Rooms"};
         if (lv >= 1 && !top)
-            cap_line =
-                std::string{"Next: "} + house::Next(lv) + ", " + Num(house::Loan(lv)) + " Bells" +
-                (house::Storage(lv + 1) > 0 ? ", room for " + Num(house::Storage(lv + 1)) + " items"
-                                            : "");
-        else if (top && cap > 0) {
-            const int done = house::ExpansionsDone(cap);
-            cap_line = done < 6 ? "Every room built: storage can grow to " +
-                                      Num(house::Expansions[done]) + " items"
-                                : "Every room built and every storage upgrade bought";
-        }
-        path(t, note, st, caption ? cap_line : std::string{});
+            t += std::string{", next "} + Num(house::Loan(lv)) + " Bells";
+        slots("S1", t, v);
     };
 
     switch (scr) {
@@ -423,7 +411,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                  fs);
         else
             hero(pic, "Home loan", loan == 0 ? "Paid off" : "Not read", 0, "", "", fs);
-        house_path("Your house", "");
+        rooms();
         if (cap > 0)
             meter("M1", ui + "icon/box?s=64", "Home storage",
                   Num(stored) + " of " + Num(cap) + " used", Num(cap - stored) + " free",
@@ -462,10 +450,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         }
         if (cs.size() >= 3)
             grid("Taking the most room", "", cs);
-        if (kVariant == 1 && lv >= 1 && !top)
-            house_path("Next room: " + Num(house::Loan(lv)) + " Bells", "", false);
-        else
-            house_path("Rooms", "");
+        rooms();
         if (kVariant == 2 && s.pockets_ok) {
             const int slots_n = std::clamp(s.pocket_slots, 0, static_cast<int>(s.pockets.size()));
             int used = 0;
@@ -552,38 +537,21 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         const bool ready = xs.tailor_ready > 0;
         title("Mabel", ready ? "Her shop is ready to be built" : "Visiting today");
         const std::string hgh = NpcLabel("Mabel");
-        if (kVariant == 1) {
-            const auto yes = [](int v) { return v > 0; };
-            feature(ui + "npcphoto?who=" + (hgh.empty() ? std::string{"hgh"} : hgh) + "&s=500",
-                    "Toward the Able Sisters", ready ? "Ready to be built" : "Her shop: not yet",
-                    "", "", -1,
-                    {{"Bought from her on this visit", yes(xs.hgh_bought)},
-                     {"Nook's Cranny upgraded", yes(xs.market_construction2)},
-                     {"Resident Services upgraded", yes(xs.office_construction1)},
-                     {"Museum upgraded", yes(xs.museum_construction[0])}},
-                    {}, "");
-            break;
-        }
-        hero(ui + "npcphoto?who=" + (hgh.empty() ? std::string{"hgh"} : hgh) + "&s=220",
-             "On this visit",
-             xs.hgh_bought > 0    ? "You bought from her"
-             : xs.hgh_bought == 0 ? "Nothing bought yet"
-                                  : "Visiting today",
-             0, "", "", {});
-        const auto gate = [](int v) { return v < 0 ? 0 : v > 0 ? 1 : 0; };
-        std::vector<Step> st{
-            {ui + "icon/owl?s=40&c=fffbe9", "Museum", gate(xs.museum_construction[0])},
-            {ui + "npcphoto?who=" +
-                 (NpcLabel("Timmy").empty() ? std::string{"mmt"} : NpcLabel("Timmy")) + "&s=40",
-             "Cranny", gate(xs.market_construction2)},
-            {ui + "npcphoto?who=rco&face=1&s=40", "Services", gate(xs.office_construction1)},
-            {ui + "icon/bellc?s=40", "Buy from her",
-             xs.hgh_bought > 0    ? 1
-             : xs.hgh_bought == 0 ? 2
-                                  : 0},
-            {ui + "npcphoto?who=" + (hgh.empty() ? std::string{"hgh"} : hgh) + "&s=40", "Her shop",
-             ready ? 1 : 0}};
-        path("Toward the Able Sisters", "", st, "", true);
+        const auto yes = [](int v) { return v > 0; };
+        std::vector<std::pair<std::string, bool>> gates{
+            {"Nook's Cranny upgraded", yes(xs.market_construction2)},
+            {"Resident Services upgraded", yes(xs.office_construction1)},
+            {"Museum upgraded", yes(xs.museum_construction[0])}};
+        if (kVariant == 1)
+            gates.insert(gates.begin(), {"Bought from her on this visit", yes(xs.hgh_bought)});
+        feature(ui + "npcphoto?who=" + (hgh.empty() ? std::string{"hgh"} : hgh) + "&s=500",
+                kVariant == 1 ? "Toward the Able Sisters" : "On this visit",
+                kVariant == 1        ? (ready ? "Ready to be built" : "Her shop: not yet")
+                : xs.hgh_bought > 0  ? "You bought from her"
+                : xs.hgh_bought == 0 ? "Nothing bought yet"
+                                     : "Visiting today",
+                "", kVariant == 2 ? (ready ? "Her shop is ready to be built" : "") : "", -1, gates,
+                {}, "");
         break;
     }
     case Cranny: {
@@ -634,7 +602,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             if (kVariant == 2) {
                 hero(ui + "npcphoto?who=sza&s=220", "", "Not given yet", 0, "", "", {});
             } else {
-                o.T("rp.R.pic", ui + "npcphoto?who=sza&s=136");
+                o.T("rp.R.pic", ui + "npcphoto?who=sza&s=192");
                 for (int k = 0; k < 5; ++k) {
                     o.I("rp.R.s" + std::to_string(k) + ".on", 0);
                     o.I("rp.R.s" + std::to_string(k) + ".off", 1);
@@ -675,7 +643,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                  Num(stars) + (stars == 1 ? " star" : " stars"), held.empty() ? 0 : 3, "", held,
                  {});
         } else {
-            o.T("rp.R.pic", ui + "npcphoto?who=sza&s=136");
+            o.T("rp.R.pic", ui + "npcphoto?who=sza&s=192");
             o.I("rp.R.hk", held.empty() ? 0 : 1);
             o.I("rp.R.b", held.empty() ? 0 : 1);
             put("R", held.empty() ? StarsShort : StarsH);
@@ -780,10 +748,8 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             std::vector<std::pair<std::string, bool>> v;
             for (int k = 0; k < need; ++k)
                 v.push_back({part ? item_icon(part, 90) : std::string{}, k < have});
-            feature(ui + "npcphoto?who=" + (gul.empty() ? std::string{"gul"} : gul) + "&s=500",
-                    "He sails away at 5 AM",
-                    left.empty() ? "Until 5 AM" : left.substr(0, left.size() - 5),
-                    ui + "icon/timer?s=56",
+            feature(ui + "npcphoto?who=" + (gul.empty() ? std::string{"gul"} : gul) + "&s=500", "",
+                    left.empty() ? "Until 5 AM" : left, ui + "icon/timer?s=56",
                     have >= need ? "You have every part: give them to him" : "", -1, {}, v,
                     Num(have) + " of " + Num(need) + " communicator parts found");
             break;
@@ -854,6 +820,91 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         else
             hero(ui + "npcphoto?who=" + who + "&s=220", "Ask them to move in?", state, 0, "", "",
                  {});
+        break;
+    }
+    case Visitor: {
+        // WHY: what the module reads per visitor: Pascal SeoExchangeItemToday and scallops
+        // (FtrDiveFishHotate), mermaid DIYs = recipes whose item label holds "Mermaid"; Celeste
+        // OwsPresentTodayRecipe / OwsPresentThisZodiacRecipe and today's wishes; Lottie the five
+        // OtgTipsComplete*Build flags; Lottie and Wendell VIP rooms at the hotel
+        // (acnh_publish_events.cpp EventCard); Wisp's spirit pieces have no known save flag
+        const std::string name = Msg("String/Npc/STR_SNpcName", who, who);
+        const std::string pic = ui + "npcphoto?who=" + who + "&s=500";
+        const auto until = [&](int h) {
+            if (!s.clock_ok)
+                return std::string{};
+            const int now = s.h * 60 + s.mi, m = ((h * 60 - now) % 1440 + 1440) % 1440;
+            return std::to_string(m / 60) + " h " + std::to_string(m % 60) + " min left";
+        };
+        const std::string& st = s.stage_name;
+        const bool hotel = st.rfind("IdrHotel", 0) == 0 || st.rfind("Hotel", 0) == 0;
+        if (who == "seo") {
+            title(name, "On the beach");
+            const uint16_t sc = by_label("FtrDiveFishHotate");
+            int n = 0;
+            if (sc && s.pockets_ok)
+                for (int i = 0;
+                     i < std::clamp(s.pocket_slots, 0, static_cast<int>(s.pockets.size())); ++i)
+                    if (!s.pockets[i].Empty() && s.pockets[i].id == sc)
+                        n += StackCount(*cat, s.pockets[i]);
+            int all = 0, got = 0;
+            if (s.save_ok)
+                for (const auto& r : cat->Recipes())
+                    if (const auto* it = cat->FindItem(r.item);
+                        it && it->label.find("Mermaid") != std::string::npos) {
+                        ++all;
+                        got += r.uid < 2048 && (s.recipe_collect[r.uid >> 3] >> (r.uid & 7)) & 1;
+                    }
+            const bool traded = PlayerFlag(s, "SeoExchangeItemToday") > 0;
+            feature(pic, "For a scallop",
+                    traded  ? "Traded today"
+                    : n > 0 ? Num(n) + (n == 1 ? " scallop to give" : " scallops to give")
+                            : "No scallop with you",
+                    sc ? item_icon(sc, 56) : "",
+                    all ? "Mermaid DIYs learned: " + Num(got) + " of " + Num(all) : "",
+                    all ? got * 1000 / all : -1, {}, {}, "");
+        } else if (who == "ows") {
+            title(name, "Tonight");
+            feature(pic, "", until(4).empty() ? "Visiting tonight" : until(4),
+                    ui + "icon/timer?s=56", s.wish >= 0 ? Num(s.wish) + " wishes made tonight" : "",
+                    -1,
+                    {{"Gave you a recipe tonight", PlayerFlag(s, "OwsPresentTodayRecipe") > 0},
+                     {"Gave you this star sign's recipe",
+                      PlayerFlag(s, "OwsPresentThisZodiacRecipe") > 0}},
+                    {}, "");
+        } else if ((who == "otg" || who == "otgB" || who == "wrl") && hotel) {
+            title(name, "At the hotel");
+            feature(pic, "VIP guest",
+                    st.rfind("IdrHotelVipRoom", 0) == 0 ? "In this VIP room" : "In a VIP room", "",
+                    "", -1, {}, {}, "");
+        } else if (who == "otg" || who == "otgB") {
+            title(name, "Paradise Planning");
+            static const char* const kF[][2] = {{"OtgTipsCompleteSchoolBuild", "School"},
+                                                {"OtgTipsCompleteCafeBuild", "Café"},
+                                                {"OtgTipsCompleteRestaulantBuild", "Restaurant"},
+                                                {"OtgTipsCompleteHospitalBuild", "Hospital"},
+                                                {"OtgTipsCompleteBoutiqueBuild", "Boutique"}};
+            std::vector<std::pair<std::string, bool>> fs;
+            int built = 0;
+            bool read = true;
+            for (const auto& f : kF) {
+                const int v = PlayerFlag(s, f[0]);
+                read = read && v >= 0;
+                built += v > 0 ? 1 : 0;
+                fs.push_back({f[1], v > 0});
+            }
+            feature(pic, "Facilities built", read ? Num(built) + " of 5" : "Not read", "", "", -1,
+                    read ? fs : std::vector<std::pair<std::string, bool>>{}, {}, "");
+        } else if (who == "wrl") {
+            title(name, "Visiting today");
+            feature(pic, "", until(5).empty() ? "Visiting today" : until(5), ui + "icon/timer?s=56",
+                    "", -1, {}, {}, "");
+        } else {
+            const std::string wl = NpcLabel("Wisp");
+            title(Msg("String/Npc/STR_SNpcName", wl.empty() ? who : wl, "Wisp"), "Tonight");
+            feature(pic, "", until(4).empty() ? "Visiting tonight" : until(4),
+                    ui + "icon/timer?s=56", "", -1, {}, {}, "");
+        }
         break;
     }
     default:
