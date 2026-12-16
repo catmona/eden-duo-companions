@@ -61,6 +61,13 @@ std::string Hour12(int h) {
 
 constexpr uint16_t Ornaments[] = {5730, 5731, 5732};
 
+// WHY: the newday page's layout (acnh-v3/h/patch_v5rdhome1.py newday4): the date strip moves up by the today row's height when there is no today row
+constexpr int NdTodayH = -392;
+
+int NdColX(int k, int n) {
+    return n <= 0 ? 0 : 1112 * (2 * k + 1) / (2 * n) - 1112 / 2;
+}
+
 bool IsOrnament(uint16_t id) {
     return std::find(std::begin(Ornaments), std::end(Ornaments), id) != std::end(Ornaments);
 }
@@ -289,16 +296,30 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
         std::string icon, l1, l2;
     };
     std::vector<Row> rows;
+    struct Soon {
+        int64_t day;
+        std::string icon, l1;
+    };
+    std::vector<Row> now;
+    std::vector<Soon> soon;
     const std::string npc = std::string{Key} + "icon/npc/";
+    const std::string turnip = std::string{Key} + "icon/item/7734?s=96&trim=1";
     if (Weekday(today) == 0 && s.h < 12 && s.kabu_sun > 0)
         rows.push_back({std::string{Key} + "icon/item/7734?s=80&trim=1", Msg("String/Npc/STR_SNpcName", "boc", "Daisy Mae") + ": " +
                                               std::to_string(s.kabu_sun) + " till noon",
                         "Turnips for the week, on the plaza"});
+    if (Weekday(today) == 0 && s.h < 12 && s.kabu_sun > 0)
+        now.push_back({npc + "boc?s=96", Num(s.kabu_sun) + (de ? " Sternis" : " Bells"),
+                       de ? "Rüben von " + Msg("String/Npc/STR_SNpcName", "boc", "Daisy Mae")
+                          : Msg("String/Npc/STR_SNpcName", "boc", "Daisy Mae") + "'s turnips"});
     // WHY: the save holds the week's turnip prices from Sunday
     if (const int wd = Weekday(today); wd >= 1 && wd <= 6 && s.kabu_ok && s.kabu[2 + (wd - 1) * 2] > 0)
         rows.push_back({std::string{Key} + "icon/item/7734?s=80&trim=1",
                         "Turnips sell for " + Num(s.kabu[2 + (wd - 1) * 2]) + " this morning",
                         "At Nook's Cranny, 8 AM to noon"});
+    if (const int wd = Weekday(today); wd >= 1 && wd <= 6 && s.kabu_ok && s.kabu[2 + (wd - 1) * 2] > 0)
+        now.push_back({turnip, Num(s.kabu[2 + (wd - 1) * 2]) + (de ? " Sternis" : " Bells"),
+                       de ? "Rübenpreis heute früh" : "Turnip price this morning"});
     {
         live::LiveSnapshot c = s;
         for (int k = 0; k < 7; ++k) {
@@ -311,6 +332,12 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
                 rows.push_back({npc + "tkkA?s=80",
                                 Msg("String/Npc/STR_SNpcName", "tkkA", "K.K. Slider") + ": " + DLong(today + k),
                                 InDays(k, true) + ", on the plaza in the evening"});
+                if (k == 0)
+                    now.push_back({npc + "tkkA?s=96", Msg("String/Npc/STR_SNpcName", "tkkA", "K.K. Slider"),
+                                   de ? "Heute Abend auf dem Platz" : "On the plaza tonight"});
+                else
+                    soon.push_back({today + k, npc + "tkkA?s=64",
+                                    Msg("String/Npc/STR_SNpcName", "tkkA", "K.K. Slider")});
                 break;
             }
         }
@@ -319,6 +346,10 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
         rows.push_back({npc + s.visitor_label + "?s=80",
                         Msg("String/Npc/STR_SNpcName", s.visitor_label, s.visitor_label) + " is on the plaza today",
                         VisitWhat(s.visitor_label, de)});
+    if (s.visitor_ok && s.visitor_today > 0 && !s.visitor_label.empty() && s.visitor_label != "boc")
+        now.push_back({npc + s.visitor_label + "?s=96",
+                       Msg("String/Npc/STR_SNpcName", s.visitor_label, s.visitor_label),
+                       de ? "Heute auf dem Platz" : "On the plaza today"});
     Row later;
     if (const Bcsv* race = cat->Table("NmlNpcRaceParam")) {
         int64_t best = 367;
@@ -344,6 +375,14 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
         if (!who.empty())
             (best < 8 ? rows.emplace_back() : later) = {npc + who + "?s=80", cat->VillagerName(l, who) + "'s birthday: " +
                                                        DLong(today + best), InDays(best, true)};
+        if (!who.empty()) {
+            const std::string bday = de ? "Geburtstag von " + cat->VillagerName(l, who)
+                                        : cat->VillagerName(l, who) + "'s birthday";
+            if (best == 0)
+                now.push_back({npc + who + "?s=96", bday, de ? "Heute" : "Today"});
+            else
+                soon.push_back({today + best, npc + who + "?s=64", bday});
+        }
     }
     {
         int64_t xe = -1, r2s = -1, r2e = -1;
@@ -351,6 +390,11 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
             rows.push_back({std::string{Key} + "icon/menu/ChristmasOrnamentA?s=56",
                             "Festive recipes from " + DLong(r2s),
                             InDays(r2s - today, true) + "  \xC2\xB7  Toy Day is " + DLong(xe)});
+        if (FestiveDays(s, xe, r2s, r2e) && today >= r2s - 14 && today < r2s)
+            soon.push_back({r2s, std::string{Key} + "icon/menu/ChristmasOrnamentA?s=56",
+                            de ? "Festliche Anleitungen" : "Festive recipes"});
+        if (FestiveDays(s, xe, r2s, r2e) && xe >= today && xe - today <= 30)
+            soon.push_back({xe, npc + "rei?s=64", de ? "Spielzeugtag" : "Toy Day"});
     }
     {
         const auto& w = fw.Counts();
@@ -379,11 +423,16 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
                 rows.push_back({std::string{Key} + "ui/today/wx/" + std::to_string(t) + "?s=48&sky=1",
                                 std::string{words[t]} + (at <= std::max(s.h, 5) ? " this morning" : " from " + Hour12(at)),
                                 "Today's forecast"});
+            if (at >= 0 && t <= 7)
+                now.push_back({std::string{Key} + "ui/today/wx/" + std::to_string(t) + "?s=96&sky=1", words[t],
+                               at <= std::max(s.h, 5) ? std::string{"From this morning"} : "From " + Hour12(at)});
             else if (at < 0 && hours[std::max(s.h, 5)] >= 0 && hours[std::max(s.h, 5)] <= 3) {
                 const int t0 = hours[std::max(s.h, 5)];
                 rows.push_back({std::string{Key} + "ui/today/wx/" + std::to_string(t0) + "?s=48&sky=1",
                                 std::string{t0 == 0 ? "Clear" : t0 == 1 ? "Sunny" : t0 == 2 ? "Cloudy" : "Overcast"} + " all day",
                                 snow ? "No snow today" : "No rain today"});
+                now.push_back({std::string{Key} + "ui/today/wx/" + std::to_string(t0) + "?s=96&sky=1",
+                               t0 == 0 ? "Clear" : t0 == 1 ? "Sunny" : t0 == 2 ? "Cloudy" : "Overcast", "All day"});
             }
         }
     }
@@ -427,6 +476,11 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
                         "Interest on " + std::string{MonAp[g.m % 12]} + " 1: about " + Num(s.bank / 2000) + " Bells",
                         "On your savings of " + Num(s.bank) + ", " + InDays(first - today, false)});
     }
+    if (s.bank >= 2000) {
+        const int64_t first = DaysFromCivil(g.m == 12 ? g.y + 1 : g.y, g.m % 12 + 1, 1);
+        soon.push_back({first, std::string{Key} + "ui/tex/LBellCounterRT/IconBell^w?w=80&h=80",
+                        de ? Num(s.bank / 2000) + " Sternis Zinsen" : Num(s.bank / 2000) + " Bells interest"});
+    }
     if (!later.icon.empty() && rows.size() < 6)
         rows.push_back(later);
     if (rows.size() > 6)
@@ -441,6 +495,40 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
         o.T(p + "icon", rows[k].icon);
         o.T("txt." + p + "l1", rows[k].l1);
         o.T("txt." + p + "l2", rows[k].l2);
+    }
+    // WHY: one form per kind of fact (DESIGN.md, owner 12-15): today's things as big pictures side by side, dated things as a list by date
+    if (now.size() > 3)
+        now.resize(3);
+    std::stable_sort(soon.begin(), soon.end(), [](const Soon& a, const Soon& b) { return a.day < b.day; });
+    if (soon.size() > 4)
+        soon.resize(4);
+    const int tn = static_cast<int>(now.size()), cn = static_cast<int>(soon.size());
+    o.I("nd.tn", tn);
+    o.I("nd.cn", cn);
+    o.I("nd.hk", (tn > 0 ? 5 : 0) + cn);
+    o.I("nd.cy", tn > 0 ? 0 : NdTodayH);
+    for (int k = 0; k < 3; ++k) {
+        const std::string p = "nd.t" + std::to_string(k) + ".";
+        o.I(p + "on", k < tn ? 1 : 0);
+        if (k >= tn)
+            continue;
+        o.I(p + "x", NdColX(k, tn));
+        o.T(p + "icon", now[k].icon);
+        o.T("txt." + p + "l1", now[k].l1);
+        o.T("txt." + p + "l2", now[k].l2);
+    }
+    for (int k = 0; k < 4; ++k) {
+        const std::string p = "nd.c" + std::to_string(k) + ".";
+        o.I(p + "on", k < cn ? 1 : 0);
+        if (k >= cn)
+            continue;
+        const Ymd d = CivilFromDays(soon[k].day);
+        o.I(p + "x", NdColX(k, cn));
+        o.T(p + "icon", soon[k].icon);
+        o.T("txt." + p + "mon", MonAp[d.m - 1]);
+        o.T("txt." + p + "day", std::to_string(d.d));
+        o.T("txt." + p + "l1", soon[k].l1);
+        o.T("txt." + p + "l2", InDays(soon[k].day - today, true));
     }
 }
 

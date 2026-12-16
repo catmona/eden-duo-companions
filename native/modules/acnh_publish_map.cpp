@@ -168,35 +168,46 @@ void SideBySide(Publisher::NpcRow& r, std::vector<B>& b, float gap, uint64_t now
         }
     }
     for (size_t i = 0; i < p.size(); ++i) {
-        std::vector<std::pair<float, float>> no;
-        const auto keep_off = [&](float cx, float dz, float g) {
-            if (std::abs(dz) < g) {
-                const float w = std::sqrt(g * g - dz * dz);
-                no.emplace_back(cx - w, cx + w);
-            }
-        };
-        for (size_t j = 0; j < i; ++j)
-            keep_off(at[j], p[i]->z - p[j]->z, gap);
-        for (const auto& [fx, fz] : r.fixed)
-            if (!std::isnan(fx))
-                keep_off(fx, p[i]->z - fz, r.fixed_gap);
-        for (const auto& ic : r.icons)
-            if (std::abs(p[i]->z - r.icon_up - ic[1]) < ic[3] + r.icon_gap)
-                no.emplace_back(ic[0] - ic[2] - r.icon_gap, ic[0] + ic[2] + r.icon_gap);
         const float lo = std::min(p[i]->x, 200.f), hi = std::max(p[i]->x, 1240.f);
-        const auto free = [&](float x) {
-            return x >= lo && x <= hi && std::none_of(no.begin(), no.end(), [&](const std::pair<float, float>& n) {
-                       return x > n.first + 0.01f && x < n.second - 0.01f;
-                   });
-        };
-        if (free(at[i]))
-            continue;
-        float best = at[i], dist = 1e9f;
-        for (const auto& [a, b2] : no)
-            for (const float c : {a, b2})
-                if (free(c) && std::abs(c - at[i]) < dist)
-                    best = c, dist = std::abs(c - at[i]);
-        at[i] = best;
+        // WHY: a crowd wider than the island (ten residents on one street) cannot stand in one row; the badge then steps up or down one badge height into the next free row instead of covering a neighbour
+        const float z0 = p[i]->z;
+        bool placed = false;
+        for (const float step : {0.f, -gap, gap, -2.f * gap, 2.f * gap}) {
+            const float z = z0 + step;
+            std::vector<std::pair<float, float>> no;
+            const auto keep_off = [&](float cx, float dz, float g) {
+                if (std::abs(dz) < g) {
+                    const float w = std::sqrt(g * g - dz * dz);
+                    no.emplace_back(cx - w, cx + w);
+                }
+            };
+            for (size_t j = 0; j < i; ++j)
+                keep_off(at[j], z - p[j]->z, gap);
+            for (const auto& [fx, fz] : r.fixed)
+                if (!std::isnan(fx))
+                    keep_off(fx, z - fz, r.fixed_gap);
+            for (const auto& ic : r.icons)
+                if (std::abs(z - r.icon_up - ic[1]) < ic[3] + r.icon_gap)
+                    no.emplace_back(ic[0] - ic[2] - r.icon_gap, ic[0] + ic[2] + r.icon_gap);
+            const auto free = [&](float x) {
+                return x >= lo && x <= hi && std::none_of(no.begin(), no.end(), [&](const std::pair<float, float>& n) {
+                           return x > n.first + 0.01f && x < n.second - 0.01f;
+                       });
+            };
+            float best = at[i], dist = free(at[i]) ? 0.f : 1e9f;
+            for (const auto& [a, b2] : no)
+                for (const float c : {a, b2})
+                    if (free(c) && std::abs(c - at[i]) < dist)
+                        best = c, dist = std::abs(c - at[i]);
+            if (dist < 1e9f && (step == 0.f || dist < 2.f * gap)) {
+                at[i] = best;
+                p[i]->z = z;
+                placed = true;
+                break;
+            }
+        }
+        if (!placed)
+            p[i]->z = z0;
     }
     const float k = now - r.ms > 500 ? 1.f : 1.f - std::exp(-static_cast<float>(now - r.ms) / 90.f);
     r.ms = now;
@@ -486,11 +497,14 @@ void Publisher::PublishVillagerFocus(const EdenDsmodHostApi& host, const live::L
         host.publish_i64(host.userdata, (p + "ry1").c_str(), -std::lround(z - kZoomH / 4.f));
         host.publish_i64(host.userdata, (q + "x").c_str(), std::lround(ringx * 10.f));
         host.publish_i64(host.userdata, (q + "y").c_str(), std::lround(z * 10.f));
-        host.publish_i64(host.userdata, (q + "py").c_str(), std::lround(z * 10.f));
+        host.publish_i64(host.userdata, (q + "py").c_str(), std::lround((z - 36.f / 0.8f * 1.3f / 2.f - 22.f) * 10.f));
         for (int bnd = 0; bnd < kIconBands; ++bnd)
             host.publish_text(host.userdata, (q + "hk" + std::to_string(bnd)).c_str(),
                               RingKey(IconBandScale(bnd), it != villager_last.end() ? 0 : HouseHalf).c_str());
-        host.publish_text(host.userdata, (q + "pk").c_str(), (std::string{Key} + "map/none").c_str());
+        host.publish_text(host.userdata, (q + "pk").c_str(),
+                          (e < mres_sel.size() && !mres_sel[e].empty() ? mres_sel[e] + "&part=2&cap=300"
+                                                                       : std::string{Key} + "map/none")
+                              .c_str());
     }
 }
 
@@ -805,8 +819,10 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
             entries.resize(18);
         mres_label.clear();
         mres_home.clear();
+        mres_sel.clear();
         for (const auto& en : entries) {
             mres_label.push_back(en.label);
+            mres_sel.push_back(en.selkey);
             mres_home.emplace_back(en.house ? en.wx : NAN, en.house ? en.wz : NAN);
         }
         o_map.I("mres.n", static_cast<int64_t>(entries.size()));
@@ -841,9 +857,10 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
                             : en.fac_head + "&w=" + std::to_string(std::lround(en.fw * f)) +
                                   "&h=" + std::to_string(std::lround(en.fh * f)) + "&part=1");
             }
-            o_map.T(q + "pk", en.fac_head.empty() ? std::string{Key} + "map/none"
-                                                  : en.selkey + "&part=2&cap=0");
-            const double half = en.fac_head.empty() ? 36 * kZoomPpu / 0.8 * 1.3 / 2 : en.fh / 2;
+            // WHY: the map draws the tapped resident's face marker (128 px, anchored near its foot) over the house; cap 300 lifts the name plate above the face
+            o_map.T(q + "pk", en.selkey + (en.fac_head.empty() ? "&part=2&cap=300" : "&part=2&cap=0"));
+            // WHY: a tapped resident's face marker stands over the house; the plate sits 22 units above it, not on it
+            const double half = en.fac_head.empty() ? 36 * kZoomPpu / 0.8 * 1.3 / 2 + 22 * kZoomPpu : en.fh / 2;
             o_map.I(q + "py", std::lround((en.wz - half / kZoomPpu) * 10));
             o_map.I("map.hit." + std::to_string(e) + ".x", std::lround(en.wx * 10));
             o_map.I("map.hit." + std::to_string(e) + ".y", std::lround(en.wz * 10));
