@@ -1302,6 +1302,19 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             for (int k = 0; k < 4; ++k)
                 if (extra.land_shop_gate[k] < 0)
                     extra.land_shop_gate[k] = FlagUid("EventFlagsLandParam", Gates[k]);
+            static const char* const Rates[] = {"IslandEvaluationUnlock",
+                                                "IslandEvaluationClearTkkLive",
+                                                "SzaIslandEvaluationBeforeLife",
+                                                "SzaIslandEvaluationBeforeNatural",
+                                                "SzaIslandEvaluationBeforeDevelopment",
+                                                "SzaIslandEvaluationTodayRankUpdate",
+                                                "SzaIslandEvaluationImprovementLifeToday",
+                                                "SzaIslandEvaluationImprovementNaturalToday",
+                                                "SzaIslandEvaluationImprovementDevelopToday",
+                                                "ReputaionMyIsland"};
+            for (size_t k = 0; k < extra.land_rating.size(); ++k)
+                if (extra.land_rating[k] < 0)
+                    extra.land_rating[k] = FlagUid("EventFlagsLandParam", Rates[k]);
             if (extra.flag_kk_count < 0)
                 extra.flag_kk_count = FlagUid("EventFlagsPlayerParam", "TotakekeLiveCount");
             if (lab_xs) {
@@ -1379,6 +1392,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_s2);
     BuildProgress2(s);
     Emit(host, o_pg2);
+    BuildPlacesRd(s);
+    Emit(host, o_rp);
     if (warm) {
         BuildMap(s);
         Emit(host, o_map);
@@ -1674,6 +1689,12 @@ bool Publisher::Action(const char* action, int64_t a) {
     if (n == "pg2_close") {
         pg2_dismissed = true;
         o_pg2.key = ~uint64_t{0};
+        return Action("ui_open", 25);
+    }
+    if (n == "rp_close") {
+        // WHY: the places page covers m2 / s2 / pg2 / abd, so its Island button puts the page under it away too
+        rp_dismissed = m2_dismissed = s2_dismissed = pg2_dismissed = abd_dismissed = true;
+        o_rp.key = o_m2.key = o_s2.key = o_pg2.key = o_abd.key = ~uint64_t{0};
         return Action("ui_open", 25);
     }
     if (n == "m2_close") {

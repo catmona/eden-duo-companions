@@ -123,6 +123,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     if (id == 0)
         s2_dismissed = false;
     s2_in = id != 0;
+    s2_id = id;
     Catalog* cat = services.catalog;
     o_s2.Clear();
     const bool on = id != 0 && !s2_dismissed && cat && lang >= 0;

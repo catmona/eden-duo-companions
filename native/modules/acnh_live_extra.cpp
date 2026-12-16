@@ -183,6 +183,8 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
             out.tailor_count = land(land_shop_gate[1]);
             out.tailor_ready = land(land_shop_gate[2]);
             out.hgh_bought = land(land_shop_gate[3]);
+            for (size_t k = 0; k < out.rating.size(); ++k)
+                out.rating[k] = land(land_rating[k]);
             out.houses_ok = houses_read_ok && out.npc_houses.size() == 0xBD10;
             out.players.clear();
             uint32_t slots[16] = {};
