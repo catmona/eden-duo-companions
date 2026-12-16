@@ -27,7 +27,7 @@ using namespace pub;
 namespace {
 
 constexpr int ListSlots = 36;
-constexpr int KkPerPage = 14;
+constexpr int KkPerPage = 18;
 
 struct Program {
     uint32_t id = 0;
@@ -310,6 +310,20 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
                 cur = static_cast<int>(k);
         title("TV", "");
         o.T("nx.tv.now", cur >= 0 ? shows[static_cast<size_t>(cur)].w : "Commercials");
+        o.T("nx.tv.now.i", cur >= 0 ? ShowPic(shows[static_cast<size_t>(cur)].w) : std::string{});
+        {
+            int wx_at = -1;
+            for (int k = cur + 1; k < static_cast<int>(shows.size()); ++k)
+                if (shows[static_cast<size_t>(k)].w == "Weather report") {
+                    wx_at = k;
+                    break;
+                }
+            o.I("nx.tv.wx.on", wx_at >= 0 ? 1 : 0);
+            o.T("nx.tv.wx", wx_at >= 0 ? Clock(shows[static_cast<size_t>(wx_at)].h,
+                                               shows[static_cast<size_t>(wx_at)].mi)
+                                       : "");
+            o.T("nx.tv.wx.i", std::string{Key} + "ui/today/wx/2?s=96&sky=1");
+        }
         o.T("nx.tv.till", cur >= 0 ? "until " + Clock(shows[static_cast<size_t>(cur)].end / 60,
                                                       shows[static_cast<size_t>(cur)].end % 60)
                                    : "");
@@ -322,8 +336,10 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
                    shows[static_cast<size_t>(from)].h * 60 + shows[static_cast<size_t>(from)].mi <
                        now)
                 ++from;
-        for (int k = from; k < static_cast<int>(shows.size()) && used < 9; ++k) {
+        for (int k = from; k < static_cast<int>(shows.size()) && used < 12; ++k) {
             const auto& sh = shows[static_cast<size_t>(k)];
+            if (sh.w == "Weather report")
+                continue;
             slot(used++, Clock(sh.h, sh.mi), 1, sh.w, ShowPic(sh.w));
         }
         o.I("nx.tv.rows", (used + 2) / 3);
@@ -517,8 +533,25 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
             const std::string p = "nx.f." + std::to_string(k) + ".";
             o.T(p + "i", std::string{Key} + "icon/menu/" + Menu[k] + "?s=64&trim=1");
             o.T(p + "n", Kind[k]);
-            o.T(p + "g", "Luck up: " + vision(Good[k]));
+            const std::string up = "Luck up: " + vision(Good[k]);
+            o.T(p + "g", up);
             o.T(p + "b", "Luck down: " + vision(Bad[k]));
+            // WHY: the luck-down lines follow the luck-up lines, which take one to four lines at 26
+            // px in the tile
+            int lines = 1, run = 0;
+            const int space = DrawnW(widths, " ", 26);
+            for (size_t a0 = 0; a0 < up.size();) {
+                size_t a1 = up.find(' ', a0);
+                if (a1 == std::string::npos)
+                    a1 = up.size();
+                const int w = DrawnW(widths, up.substr(a0, a1 - a0), 26);
+                if (run > 0 && run + space + w > 488)
+                    ++lines, run = w;
+                else
+                    run += (run > 0 ? space : 0) + w;
+                a0 = a1 + 1;
+            }
+            o.I(p + "dy", (std::min(lines, 4) - 4) * 31);
         }
     }
     if (scr == 0 || scr == 4)
@@ -538,7 +571,10 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
                 t += 2;
             const bool night = h % 24 < 6 || h % 24 >= 19;
             const int shown = t <= 1 ? (night ? 0 : 1) : t;
-            if (seg.empty() || seg.back().second != shown)
+            // WHY: clear (0) and sunny (1) are one weather; the game draws sunny as the moon after
+            // 7 PM, which is nightfall, not a change
+            const auto kind = [](int w) { return w <= 1 ? 1 : w; };
+            if (seg.empty() || kind(seg.back().second) != kind(shown))
                 seg.emplace_back(h, shown);
         }
     }
