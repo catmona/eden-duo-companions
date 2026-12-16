@@ -395,16 +395,16 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             band = held > 0 ? 0 : 2;
             band_txt = held > 0 ? Num(held) + " turnips already in your pockets" : "None in your pockets yet";
             if (price > 0) {
-                segs.push_back({0, "Her price today", true});
+                segs.push_back({0, "Her price", true});
                 segs.push_back({1, "", false});
                 segs.push_back({0, Num(price), false});
-                segs.push_back({0, "a turnip", true});
+                if (wallet_ok) {
+                    segs.push_back({2, "", false});
+                    segs.push_back({0, "You can buy", true});
+                    segs.push_back({0, Num(n), false});
+                }
             }
-            s1 = 1;
-            if (price > 0)
-                t1.push_back({"Most you can buy", Num(n), "costs " + Num(n * price), 2, icon(kabu, 44)});
-            t1.push_back({"Wallet after", price > 0 && wallet_ok ? Num(wallet - n * price) : "",
-                          price > 0 && wallet_ok ? "if you buy them all" : "", 1, ""});
+            s1 = -1;
         } else {
             fact = "Sundays, 5 AM till noon";
             band = 2;
@@ -610,23 +610,27 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         } else {
             wallet_segs();
         }
-        s1 = 5;
-        if (wallet_ok && pick && pick->each > 0)
+        s1 = -1;
+        if (wallet_ok)
+            fact = Num(wallet) + " Bells in your wallet";
+        if (wallet_ok && pick && pick->each > 0 && s1 >= 0)
             t1.push_back({wallet >= pick->each ? "Wallet after" : "Short by",
                           Num(wallet >= pick->each ? wallet - pick->each : pick->each - wallet), "if you buy it", 1, ""});
         else if (wallet_ok)
             t1.push_back(wallet_tile);
+        int in_mus = -1;
         if (s.donated_ok) {
-            int done = 0;
+            in_mus = 0;
             for (const auto& w : coll::Artworks)
-                done += in_museum(w.id);
-            t1.push_back({"In the museum", std::to_string(done) + " of " + std::to_string(coll::Artworks.size()),
-                          "works of art", 0, ""});
+                in_mus += in_museum(w.id);
         }
         s2 = 4;
         note = "";
         if (s.stock_ok && real + fake > 0)
             note = std::to_string(real) + " real, " + std::to_string(fake) + " fake";
+        if (in_mus >= 0)
+            note += (note.empty() ? "" : kDot) + std::string{"museum "} + std::to_string(in_mus) + " of " +
+                    std::to_string(coll::Artworks.size());
         break;
     }
     case 6:
@@ -704,11 +708,6 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                                         " in your pockets, " + std::to_string(c) + " in storage";
         } else {
             nr = "Label's ticket is not read from the game";
-        }
-        if (!cap.empty()) {
-            segs.push_back({0, "One item up to", true});
-            segs.push_back({1, "", false});
-            segs.push_back({0, cap, false});
         }
         s1 = -1;
         s2 = -1;
@@ -867,7 +866,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.I("s2.bgt", big ? lift_px + 320 : 0);
     o_s2.I("s2.bgy", (bgn - 27) * 20 + (big ? lift_px + 320 : 0));
     o_s2.I("s2.sgn", sgn);
-    o_s2.I("s2.sgy", (sgn - 11) * 20);
+    o_s2.I("s2.sgt", big ? 0 : lift_px);
+    o_s2.I("s2.sgy", (sgn - 11) * 20 + (big ? 0 : lift_px));
     for (int i = 0; i < kGridN; ++i) {
         const std::string p = "s2.g." + std::to_string(i) + ".";
         if (i >= ng) {

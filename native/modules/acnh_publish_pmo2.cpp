@@ -233,6 +233,8 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
     o_sold.I("sold.best.bx", sold_before <= 0 ? 0 : -(static_cast<int64_t>(widths.Measure(Num(sold_before))) * 4 * 106 / 1000));
     // WHY: the sold items stand as tiles two to a row, each tile two rows tall, so one item takes the room of two
     o_sold.I("sold.n", shown == 1 ? 2 : shown);
+    o_sold.I("sold.one", shown == 1 ? 1 : 0);
+    o_sold.I("sold.r0.half", shown >= 2 ? 1 : 0);
     for (int j = 0; j < 4; ++j) {
         const std::string p = "sold.r" + std::to_string(j) + ".";
         if (j >= shown) {
@@ -341,8 +343,6 @@ void Publisher::BuildTailor(const live::LiveSnapshot& s) {
         const int n = static_cast<int>(w.size());
         o_tailor.T(p + "name", StyleWord[sx]);
         o_tailor.T(p + "cnt", n >= 2 ? std::to_string(n) + " residents" : n == 1 ? "1 resident" : "");
-        const int stw = DrawnW(widths, StyleWord[sx], 26);
-        o_tailor.I(p + "cx", stw > 0 ? stw + 16 : 0);
         o_tailor.I(p + "on", n > 0 || res.empty() ? 1 : 0);
         const int on_n = [&] {
             int c = 0;
@@ -351,6 +351,11 @@ void Publisher::BuildTailor(const live::LiveSnapshot& s) {
             return c;
         }();
         const bool wide = (on_n % 2) == 1 && j == on_n - 1;
+        // WHY: a lone last cell keeps its size and stands centred under the pair above it
+        const int shift = wide ? (1156 - CellW) / 2 : 0;
+        const int stw = DrawnW(widths, StyleWord[sx], 26);
+        o_tailor.I(p + "cx", stw > 0 ? stw + 16 + shift : 0);
+        o_tailor.I(p + "nx", shift);
         o_tailor.I(p + "wide", wide ? 1 : 0);
         o_tailor.I(p + "narrow", (n > 0 || res.empty()) && !wide ? 1 : 0);
         o_tailor.I(p + "none", 0);
@@ -377,6 +382,11 @@ void Publisher::BuildTailor(const live::LiveSnapshot& s) {
             o_tailor.T(q + "name", r->name);
         }
     }
+    std::string nobody;
+    for (int x = 1; x <= 6; ++x)
+        if (who[static_cast<size_t>(x)].empty() && !res.empty())
+            nobody += (nobody.empty() ? "" : ", ") + std::string{StyleWord[x]};
+    o_tailor.T("tailor.nobody", nobody.empty() ? "" : "nobody wears " + nobody);
     int cells = 0;
     for (int x = 1; x <= 6; ++x)
         cells += who[static_cast<size_t>(x)].empty() && !res.empty() ? 0 : 1;
