@@ -366,6 +366,11 @@ void Publisher::BuildTailor(const live::LiveSnapshot& s) {
             o_tailor.T(q + "name", r->name);
         }
     }
+    std::string nobody;
+    for (int x = 1; x <= 6; ++x)
+        if (who[static_cast<size_t>(x)].empty() && !res.empty())
+            nobody += (nobody.empty() ? "" : ", ") + std::string{StyleWord[x]};
+    o_tailor.T("tailor.nobody", nobody.empty() ? "" : "nobody wears " + nobody);
     int cells = 0;
     for (int x = 1; x <= 6; ++x)
         cells += who[static_cast<size_t>(x)].empty() && !res.empty() ? 0 : 1;

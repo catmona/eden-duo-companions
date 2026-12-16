@@ -636,6 +636,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             if (got || any)
                 rs.push_back(got ? Row{icon(got, 52), "", "", "", "", word} : Row{icon(any, 52), word, "", "", "left at home"});
         }
+        if (s.pockets_ok && !rs.empty() && with == static_cast<int>(rs.size())) {
+            facts({{"Free spaces", ui + "icon/pocket?s=34", Num(free)}, {"Tools", "", "all " + Num(with) + " with you"}});
+            rs.clear();
+        }
         pill("p2", s.pockets_ok && !rs.empty() ? "Take on the trip" : "",
              !s.pockets_ok || rs.empty()                     ? std::string{}
              : with == static_cast<int>(rs.size())           ? std::string{"all with you"}
@@ -752,8 +756,12 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         else if (!when.empty())
             title(kTitles[7], days == 1 ? "Next show tomorrow" : "Next show " + when);
         tiles({});
-        pill("p2", "", "");
-        list(3, {}, "");
+        std::vector<Row> rs;
+        for (size_t k = 1; k < ask.size() && k < 7; ++k)
+            rs.push_back({art(ask[k]->id, 52), "", "", "", "", name_of(ask[k]->id)});
+        pill("p2", rs.empty() ? "" : "Also not in your music", "");
+        list(3, rs, "");
+        p2y = -304;
         break;
     }
     case 8: {
