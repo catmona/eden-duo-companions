@@ -615,7 +615,7 @@ bool Deco(Art& art, const ArtKey& key, const Pal& p, Image& out) {
         const double edge = std::min({1.0, (y - y0) / 16.0, (y1 - 1 - y) / 16.0});
         for (int x = 0; x < w; ++x) {
             const double side = std::min({1.0, x / 120.0, (w - 1 - x) / 120.0});
-            Blend(out, x, y, ink, tile.At(x, y - y0)[3] / 255.0 * edge * side * side * 0.45);
+            Blend(out, x, y, ink, tile.At(x, y - y0)[3] / 255.0 * edge * side * side * (day ? 0.45 : 0.9));
         }
     }
     return true;
