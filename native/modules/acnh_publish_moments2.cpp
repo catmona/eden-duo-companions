@@ -219,6 +219,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         }
     };
     bool p2_on = false;
+    bool p2_one = false;
     bool band_gap = false;
     int list_n = 0;
     const auto pill = [&](const char* n, const std::string& t, const std::string& note) {
@@ -287,7 +288,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     const std::string wallet = s.wallet >= 0 ? Num(s.wallet) : "", miles = s.miles >= 0 ? Num(s.miles) : "";
     switch (want) {
     case 1: {
-        title(kTitles[1], "In your house");
+        // WHY: rd-1216 bag v1: "In your house" is a fact every player knows there (DESIGN.md 12-15); the plate stands alone
+        title(kTitles[1], "");
         struct Have {
             uint16_t id;
             uint32_t free;
@@ -364,8 +366,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                    chest_read && take > 0
                        ? Tile{"Left at home", ui + "icon/storage?s=44", Num(h.home - take),
                               h.home - take > 0 ? "from " + Num(h.home) : "none left"}
-                   : chest_read ? Tile{"Put away", ui + "icon/storage?s=44", Num(chest_n),
-                                       chest_cap > 0 ? "of " + Num(chest_cap) + " spaces" : ""}
+                   : chest_read && chest_cap > 0
+                       ? Tile{"Room at home", ui + "icon/storage?s=44", Num(std::max(0, chest_cap - chest_n)),
+                              "of " + Num(chest_cap) + " spaces free"}
+                   : chest_read ? Tile{"Put away", ui + "icon/storage?s=44", Num(chest_n), ""}
                                 : Tile{"Room in them", icon(h.id, 44), Num(h.room), h.room ? "more fit" : "all full"}});
         }
         std::vector<Row> rs;
@@ -379,34 +383,32 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                               (k == h.home ? "take all " : "take ") + Num(k), ""});
             }
         const bool topup = !rs.empty();
+        // WHY: rd-1216 bag v1: with nothing to top up, the list names what in the pockets is also put away (the
+        // "Biggest piles at home" list showed one beetle or two as piles: filler, DESIGN.md 12-15)
         if (!topup && chest_read) {
             std::vector<std::pair<uint16_t, uint32_t>> kinds;
-            std::vector<int> counts;
-            for (const live::Item& it : s.chest) {
-                if (it.Empty())
+            for (int i = 0; i < slots; ++i) {
+                const live::Item& it = s.pockets[i];
+                if (it.Empty() || std::any_of(kinds.begin(), kinds.end(), [&](const auto& k) { return k.first == it.id; }))
                     continue;
-                size_t k = 0;
-                while (k < kinds.size() && kinds[k].first != it.id)
-                    ++k;
-                if (const auto* ki = cat->FindItem(it.id); !ki || ki->stack_max <= 1)
+                int home = 0;
+                for (const live::Item& c : s.chest)
+                    if (!c.Empty() && c.id == it.id)
+                        home += StackCount(*cat, c);
+                if (home <= 0)
                     continue;
-                if (k == kinds.size())
-                    kinds.push_back({it.id, it.free}), counts.push_back(0);
-                counts[k] += StackCount(*cat, it);
-            }
-            std::vector<size_t> ord(kinds.size());
-            for (size_t k = 0; k < ord.size(); ++k)
-                ord[k] = k;
-            std::stable_sort(ord.begin(), ord.end(), [&](size_t a, size_t b) { return counts[a] > counts[b]; });
-            for (const size_t k : ord) {
-                if (at >= 0 && kinds[k].first == hv[static_cast<size_t>(at)].id)
+                kinds.push_back({it.id, it.free});
+                if (at >= 0 && it.id == hv[static_cast<size_t>(at)].id)
                     ring = static_cast<int>(rs.size());
-                rs.push_back({icon(kinds[k].first, 52), name_of(kinds[k].first, kinds[k].second), "",
-                              "x" + Num(counts[k]), ""});
+                rs.push_back({icon(it.id, 52), name_of(it.id, it.free), "", "x" + Num(home) + " at home", ""});
             }
         }
-        pill("p2", topup ? "Stacks with room" : chest_read && !rs.empty() ? "Biggest piles at home" : "Stacks with room", "");
-        list(3, rs, chest_read ? (chest_n ? "Nothing that stacks is put away" : "Your storage is empty") : "Open a storage page to match it to your pockets", ring < 6 ? ring : -1);
+        pill("p2", topup ? "Stacks with room" : "Also at home", "");
+        // WHY: with nothing to list the section goes (DESIGN.md: no card around a single line of text)
+        if (rs.empty())
+            pill("p2", "", "");
+        list(3, rs, "", ring < 6 ? ring : -1);
+        p2_one = !rs.empty() && rs.size() <= 3;
         break;
     }
     case 2: {
@@ -824,7 +826,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     o.T("m2.kicon40", kicon40);
     o.I("m2.fy", band_gap ? -94 : 0);
     const bool full2 = p2_on && (list_n > 0 || !slot_row.empty()) && wide.v.empty();
-    o.I("m2.p2on", full2 ? 1 : 0);
+    // WHY: rd-1216 bag v1: a list of one row takes a card of one row (no empty band); only Storage sets it
+    o.I("m2.p2on", full2 && !p2_one ? 1 : 0);
+    o.I("m2.p2one", full2 && p2_one ? 1 : 0);
     o.I("m2.p2w", p2_on && !wide.v.empty() ? 1 : 0);
     o.I("m2.p2l", p2_on && !full2 && wide.v.empty() ? 1 : 0);
     o.I("m2.w1", wide.v.empty() ? 0 : 1);

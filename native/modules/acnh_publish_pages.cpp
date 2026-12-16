@@ -1119,9 +1119,43 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
                 }
         static constexpr const char* KindEn[3] = {"Bug", "Fish", "Sea creature"};
         static constexpr const char* KindDe[3] = {"Insekt", "Fisch", "Meerestier"};
-        o_bag.T("pk.v.kind", kind >= 0 ? (de ? KindDe[kind] : KindEn[kind]) : "");
+        // WHY: A59 (owner 12-06): a piece of clothing under the cursor shows its style; the kind words are the game's wardrobe tabs (ItemKind labels)
+        std::string kicker = kind >= 0 ? (de ? KindDe[kind] : KindEn[kind]) : "";
+        std::string kicon;
+        Catalog::Outfit outfit;
+        if (kind < 0 && cat.OutfitOf(l, it.id, outfit)) {
+            static constexpr const char* Style[] = {"", "Simple", "Gorgeous", "Cool", "Cute", "Active", "Elegant"};
+            const auto* ci0 = cat.FindItem(it.id);
+            std::string kw;
+            if (const Bcsv* ik = cat.Table("ItemKind"); ik && ci0)
+                for (size_t r = 0; r < ik->Rows(); ++r) {
+                    const std::string lb = ik->Str(r, Bcsv::Key("Label", "string32"));
+                    if (Crc32(lb) == ci0->kind) {
+                        kw = lb.starts_with("Kind_") ? lb.substr(5) : lb;
+                        break;
+                    }
+                }
+            static const std::pair<const char*, const char*> Kinds[] = {
+                {"Tops", "Tops"},   {"OnePiece", "Onepiece"}, {"Bottoms", "Bottoms"}, {"Cap", "Cap"},
+                {"Helmet", "Cap"},  {"Shoes", "Shoes"},       {"Socks", "Socks"},     {"Bag", "Bag"}};
+            for (const auto& [k, ic] : Kinds)
+                if (kw == k)
+                    kicon = std::string{Key} + "icon/menu/" + ic + "?s=34";
+            if (kw == "OnePiece")
+                kw = de ? "Kleid" : "Dress";
+            else if (kw == "Cap" || kw == "Helmet")
+                kw = de ? "Kopfbedeckung" : "Headwear";
+            const int s1 = ci0 ? ci0->style1 : 0, s2 = ci0 && ci0->style2 != ci0->style1 ? ci0->style2 : 0;
+            std::string st = s1 > 0 && s1 < 7 ? Style[s1] : "";
+            if (s2 > 0 && s2 < 7)
+                st += (st.empty() ? "" : " / ") + std::string{Style[s2]};
+            kicker = kw.empty() ? st : st.empty() ? kw : kw + " \xC2\xB7 " + st + (de ? "" : " style");
+        }
+        o_bag.T("pk.v.kind", kicker);
+        o_bag.T("pk.v.kicon", kicon);
+        o_bag.I("pk.v.kicon.on", kicon.empty() ? 0 : 1);
+        o_bag.I("pk.v.kind.x", kind >= 0 || !kicon.empty() ? 0 : -44);
         o_bag.I("pk.v.kindn", kind + 1);
-        o_bag.I("pk.v.name.dy", kind >= 0 ? 0 : -22);
         std::string band;
         if (kind == 0) {
             band = de ? "Im Katalog - Tiere gibt es nie zu kaufen" : "In your catalog - critters are never for sale";
@@ -1140,6 +1174,11 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
         }
         o_bag.T("pk.v.band", band);
         o_bag.I("pk.v.band.on", band.empty() ? 0 : 1);
+        // WHY: with no band the column closes up: the kicker and name come down, the facts go up (no empty band, DESIGN.md 12-15)
+        const int gap = band.empty() ? 32 : 0;
+        o_bag.I("pk.v.kind.dy", gap);
+        o_bag.I("pk.v.name.dy", (kicker.empty() ? -22 : 0) + gap);
+        o_bag.I("pk.v.fy", -gap);
         o_bag.I("pk.v.bandk", band.empty() ? 0 : kind == 0 ? 3 : kind > 0 ? 1 : 2);
         o_bag.I("pk.v.band.qa", kind == 0 ? 1 : 0);
         o_bag.I("pk.v.band.qx", widths.Measure(band) * 4 / 10 + 28);
@@ -1188,7 +1227,11 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     o_bag.T("pk.b.l.drop", low > 0 ? (de ? "Am billigsten" : "Cheapest to drop") : (de ? "Platz" : "Room"));
     o_bag.I("pk.b.drop.on", low > 0 ? 1 : 0);
     o_bag.I("pk.b.drop.dx", low > 0 ? 0 : -82);
-    o_bag.I("pk.b.drop.dy", low > 0 ? 0 : 17);
+    // WHY: A103 (owner 12-15): the game's own rows, ten slots each (20, 30 or 40 slots); the card closes up to them
+    const int rows = std::clamp((s.pocket_slots + 9) / 10, 1, 4);
+    o_bag.I("pk.rows", rows);
+    o_bag.I("pk.g.dy", (rows - 4) * 96);
+    o_bag.I("pk.b.drop.dy", (low > 0 ? 0 : 17) + (rows - 4) * 96);
     o_bag.T("pk.v.tap", used > 0 ? (de ? "Tippe etwas in deinen Taschen an" : "Tap something in your pockets to look at it")
                                  : (de ? "Deine Taschen sind leer" : "Your pockets are empty"));
     o_bag.T("pk.v.tap2", used > 0 || s.pocket_slots <= 0 ? ""
@@ -1202,6 +1245,7 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
                                         : Num(low) + (de ? " Sternis" : " Bells"));
     o_bag.T("pk.b.drop.pic", low > 0 ? std::string{Key} + "icon/item/" + std::to_string(low_id) + "?s=72&trim=1" : "");
     o_bag.T("pk.b.l.stor", de ? "Lager" : "Storage");
+    o_bag.T("pk.b.diy", de ? "Bauanleitungen" : "DIY recipes");
     int slots = 0;
     for (const auto& c : s.chest)
         slots += c.Empty() ? 0 : 1;

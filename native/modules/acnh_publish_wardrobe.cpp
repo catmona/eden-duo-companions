@@ -22,7 +22,7 @@ namespace {
 // WHY: the style words as ItemNpcAiEquipTaste / ColStyle name them
 constexpr const char* StyleWord[] = {"", "Simple", "Gorgeous", "Cool", "Cute", "Active", "Elegant"};
 constexpr int X = 394, E = 1198;
-constexpr int MaxCols = 8, MaxBig = 4, MaxSmall = 10;
+constexpr int MaxCols = 8, MaxBig = 4;
 }
 
 void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
@@ -236,83 +236,57 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         x += sw;
     }
 
+    // WHY: rd-1216 bag v1 (owner 12-07 "I like what's shown on the wardrobe card", A67 not a spreadsheet; DESIGN.md 12-15
+    // no empty bands): the residents who wear its style stand in one centred row, the others in a smaller row under
+    // them with their own styles; the card takes one of three heights (ward.rk) and leaves out what it does not hold
     std::vector<const Res*> big, small;
     for (const auto& r : res) {
         const bool wears = (st1 && (r.st[0] == st1 || r.st[1] == st1)) || (st2 && (r.st[0] == st2 || r.st[1] == st2));
         (wears ? big : small).push_back(&r);
     }
-    int fx = 104 - 58;
-    int nb = 0;
-    const bool grid = big.size() <= 3 && small.size() <= 3;
-    const int col = (E - fx) / 3;
-    for (const Res* r : big) {
-        if (grid)
-            fx = 104 - 58 + nb * col;
-        const int tx = fx + 116 + 16;
-        int wmax = W(r->name, 4);
-        for (const int st : r->st)
-            if (st)
-                wmax = std::max(wmax, W(StyleWord[st], 4));
-        if (nb >= MaxBig || tx + wmax > (grid ? fx + col : E))
-            break;
-        const std::string p = "ward.w" + std::to_string(nb) + ".";
-        o_ward.I(p + "fx", fx);
-        o_ward.I(p + "tx", tx);
-        o_ward.T(p + "face", "module:acnh/icon/npc/" + r->label + "?s=104");
-        o_ward.T("txt." + p + "name", r->name);
-        for (int j = 0; j < 2; ++j) {
-            const int st = r->st[j];
-            const bool m = st && (st == st1 || st == st2);
-            o_ward.T("txt." + p + "s" + std::to_string(j) + ".ok", m ? StyleWord[st] : "");
-            o_ward.T("txt." + p + "s" + std::to_string(j) + ".no", st && !m ? StyleWord[st] : "");
-        }
-        fx = tx + wmax + 40;
-        ++nb;
+    constexpr int MaxWear = 5, MaxRest = 10, Mid = 620;
+    while (static_cast<int>(big.size()) > MaxWear) {
+        small.insert(small.begin(), big.back());
+        big.pop_back();
     }
-    // WHY: the runtime draws an unwritten x as 0, so unused slots are placed right of the screen
-    for (int j = nb; j < MaxBig; ++j) {
-        const std::string p = "ward.w" + std::to_string(j) + ".";
-        o_ward.I(p + "fx", 2000);
-        o_ward.I(p + "tx", 2000);
-        o_ward.T(p + "face", "");
-        o_ward.T("txt." + p + "name", "");
-        for (int i = 0; i < 2; ++i) {
-            o_ward.T("txt." + p + "s" + std::to_string(i) + ".ok", "");
-            o_ward.T("txt." + p + "s" + std::to_string(i) + ".no", "");
-        }
-    }
-    for (size_t j = static_cast<size_t>(nb); j < big.size(); ++j)
-        small.insert(small.begin(), big[j]);
+    const int nb = static_cast<int>(big.size());
+    const int ns = std::min<int>(static_cast<int>(small.size()), MaxRest);
+    o_ward.I("ward.rk", res.empty() ? 0 : (nb ? 1 : 0) + (ns ? 2 : 0));
     o_ward.I("ward.wn", nb);
-    o_ward.T("txt.ward.wear", nb ? "Wear its style" : "Nobody here wears its style");
-    const int sep = 40;
-    o_ward.I("ward.sep", sep);
-    const int ns = std::min<int>(static_cast<int>(small.size()), MaxSmall);
     o_ward.I("ward.sn", ns);
-    o_ward.I("ward.oy", nb ? 0 : -110);
-    o_ward.T("txt.ward.others", ns && nb ? "The others wear" : "");
-    const int share = ns ? (E - sep) / ns : 0;
-    const bool inl = grid && nb > 0 && ns > 0 && ns < 3;
-    o_ward.I("ward.hy", inl ? 66 : 0);
-    for (int k = 0; k < ns; ++k) {
-        const Res* r = small[static_cast<size_t>(k)];
-        const std::string p = "ward.o" + std::to_string(k) + ".";
-        const int cx = grid && ns <= 3 ? 104 + col * (k + (inl ? 1 : 0)) : sep + share * k + share / 2;
-        o_ward.I(p + "cx", cx);
-        o_ward.I(p + "dx", cx - 36);
-        o_ward.T(p + "face", "module:acnh/icon/npc/" + r->label + "?s=64");
-        o_ward.T("txt." + p + "name", r->name);
-        for (int j = 0; j < 2; ++j)
-            o_ward.T("txt." + p + "s" + std::to_string(j), r->st[j] ? StyleWord[r->st[j]] : "");
+    o_ward.T("txt.ward.wear", nb ? "Wear its style" : res.empty() ? "" : "Nobody here wears its style");
+    o_ward.I("ward.pw", W(nb ? "Wear its style" : "Nobody here wears its style", 5) + 48);
+    o_ward.T("ward.plate", res.empty() ? std::string{}
+                                       : "module:acnh/ui/nameplate?w=" +
+                                             std::to_string(W(nb ? "Wear its style" : "Nobody here wears its style", 5) + 48) +
+                                             "&h=56&c=2f7a5e&cw=700");
+    for (int j = 0; j < MaxBig + 1; ++j) {
+        const std::string p = "ward.w" + std::to_string(j) + ".";
+        const bool on = j < nb;
+        o_ward.I(p + "cx", on ? Mid + (2 * j - (nb - 1)) * 110 : 2000);
+        o_ward.T(p + "face", on ? "module:acnh/icon/npc/" + big[j]->label + "?s=104" : std::string{});
+        o_ward.T("txt." + p + "name", on ? big[j]->name : std::string{});
+        std::string st;
+        if (on)
+            for (const int k : big[j]->st)
+                if (k && (k == st1 || k == st2))
+                    st += (st.empty() ? "" : " \xC2\xB7 ") + std::string{StyleWord[k]};
+        o_ward.T("txt." + p + "st", st);
     }
-    for (int k = ns; k < MaxSmall; ++k) {
+    o_ward.T("txt.ward.others", ns ? (nb ? "The others like" : "What they like") : "");
+    o_ward.I("ward.oy", nb ? 0 : -200);
+    const int cell = ns ? std::min(220, 1120 / ns) : 0;
+    o_ward.I("ward.obig", ns > 0 && ns <= 5 ? 1 : 0);
+    o_ward.I("ward.osm", ns > 5 ? 1 : 0);
+    for (int k = 0; k < MaxRest; ++k) {
         const std::string p = "ward.o" + std::to_string(k) + ".";
-        o_ward.I(p + "cx", 2000);
-        o_ward.I(p + "dx", 2000);
-        o_ward.T(p + "face", "");
-        o_ward.T("txt." + p + "name", "");
+        const bool on = k < ns;
+        const Res* r = on ? small[static_cast<size_t>(k)] : nullptr;
+        o_ward.I(p + "cx", on ? Mid + (2 * k - (ns - 1)) * cell / 2 : 2000);
+        o_ward.T(p + "face", on ? "module:acnh/icon/npc/" + r->label + "?s=64" : std::string{});
+        o_ward.T("txt." + p + "name", on ? r->name : std::string{});
         for (int j = 0; j < 2; ++j)
-            o_ward.T("txt." + p + "s" + std::to_string(j), "");
+            o_ward.T("txt." + p + "s" + std::to_string(j), on && r->st[j] ? StyleWord[r->st[j]] : "");
     }
 }
 
