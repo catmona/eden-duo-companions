@@ -734,8 +734,9 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
                                               {"CatalogBG", "CatalogPattern^t"},
                                               {"CastCloset", "TapaPatternTriangleLine^r"},
                                               {"HotelRoomSelectEditVisitList", "HotelWaveLineS^s"},
-                                              {"ShopSonkatsuBG", "ShopSonkatsuPattern^t"}};
-        const int k = std::clamp(key.Int("k", 0), 0, 4);
+                                              {"ShopSonkatsuBG", "ShopSonkatsuPattern^t"},
+                                              {"HotelRoomSelectEditVisitList", "HotelWaveLineS^s"}};
+        const int k = std::clamp(key.Int("k", 0), 0, 5);
         const int w = std::clamp(key.Int("w", 1192), 60, 1240), h = std::clamp(key.Int("h", 400), 60, 1000);
         const bool day = key.Int("th", 0) == 0;
         const theme::Scope raw{0};
@@ -745,8 +746,8 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         bool cut = false;
         for (size_t i = 3; i < t.rgba.size() && !cut; i += 4)
             cut = t.rgba[i] < 250;
-        const Rgba ink = day ? C("a88a52") : C("aab0ee");
-        static const double kPeak[][2] = {{0.2, 0.24}, {0.2, 0.05}, {0.2, 0.24}, {0.13, 0.1}, {0.2, 0.24}};
+        const Rgba ink = k == 5 ? (day ? C("e2ead5") : C("aab0ee")) : day ? C("a88a52") : C("aab0ee");
+        static const double kPeak[][2] = {{0.2, 0.24}, {0.2, 0.05}, {0.2, 0.24}, {0.13, 0.1}, {0.2, 0.24}, {1.0, 0.1}};
         const double peak = kPeak[k][day ? 0 : 1];
         out = Image(w, h);
         for (int y = 0; y < h; ++y)
