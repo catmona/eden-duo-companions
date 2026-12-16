@@ -301,9 +301,7 @@ bool BuildTurnipArt(Art& art, const ArtKey& key, const std::string& piece, Image
         const Image t = art.Tex("LProfileBtn", "ProfilePattern00^s");
         if (t.Empty() || t.w <= 0 || t.h <= 0)
             return false;
-        const bool day = theme::Mode() == 0;
-        const Rgba ink = day ? col : key.Col("nc", C(106, 100, 176));
-        const double a = day ? key.Num("a", 0.4) : key.Num("n", 0.5);
+        const double a = key.Num("a", 0.4);
         const int bh = h / t.h * t.h, top = (h - bh) / 2;
         out = Image(w, h);
         for (int y = 0; y < bh; ++y)
@@ -314,8 +312,8 @@ bool BuildTurnipArt(Art& art, const ArtKey& key, const std::string& piece, Image
                 if (cov <= 0)
                     continue;
                 uint8_t* p = out.At(x, top + y);
-                p[0] = ink.r, p[1] = ink.g, p[2] = ink.b;
-                p[3] = static_cast<uint8_t>(std::lround(ink.a * std::min(cov, 1.0)));
+                p[0] = col.r, p[1] = col.g, p[2] = col.b;
+                p[3] = static_cast<uint8_t>(std::lround(col.a * std::min(cov, 1.0)));
             }
         return true;
     }
