@@ -10,7 +10,7 @@ render: python ~/personal/eden-duo-build/acnh-v3/lab/lab.py --all --out .senti/r
 - No two borders close together, no coloured box with its own line inside a card; at least 18 px inside every card. source: owner 2026-12-03
 - The map is the focus: no heavy wooden board behind it, and no ticks or marks drawn on it. source: owner 2026-12-03, 2026-12-07
 - Panels are light themes close to the cream, sized to the content they expect; no new structures, nothing too colourful or distinct. source: owner 2026-12-02
-- No filler: when there is not enough to show, the panel shrinks instead of padding. source: owner 2026-11-30; narrowed 2026-12-16 for the villager card: it keeps one shape and its spare space carries decoration from the game's own art, never made-up information ("B, fill the extra space with nice designs or something")
+- No filler: when there is not enough to show, the panel shrinks instead of padding. source: owner 2026-11-30; narrowed 2026-12-16 for the villager card: it keeps one shape ("B"); its spare space is not filled with pattern (see the 12-16 10 AM rule below)
 - One text size per line (never a small label beside a big value on one line), from four sizes in all. source: owner 2026-12-06, 2026-12-07
 - Not over-styled: no ribbons on tickets, tilted tickets or extra plates; the island-name ribbon is the one ribbon. source: owner 2026-12-07
 - A villager at home shows a small bare face at the house's corner, never a house behind or on the face; outdoor badges that would cover each other stand side by side, not fanned. source: owner 2026-12-02
@@ -24,6 +24,16 @@ render: python ~/personal/eden-duo-build/acnh-v3/lab/lab.py --all --out .senti/r
 
 - One card, one shape: the villager card keeps the same layout (tall poster, photo and poster side by side) in every state; only what is inside changes. source: owner 2026-12-16 ("B")
 - Every layout change is designed with its animation: how parts enter, and what moves when a state changes. source: owner 2026-12-16 ("also think about how the animation will look for this stuff")
+- No pattern or decoration filler in a card's spare space; the 12-16 pattern fill was rejected ("I really don't like how you filled the empty space ... it looks really bad", "shitty design filler"): the space goes to real content or the card fits what it holds. source: owner 2026-12-16 10 AM
+- Page header: the pill at its 12-15 size, no leaf, the title at one size; a subtitle only where it helps (the calendar's date yes; "A resident of ...", "Tom Nook's desk" no); no white chip behind the Pockets count. source: owner 2026-12-16 ("the size from now without the leaf and then the text size from version 1")
+- Home's cards are designed, not bare icons on cream: with the coloured inner boxes gone, the checklist gets stitching or other game design so it does not read plain. source: owner 2026-12-16 ("it's just being icons everywhere it just looks a little off")
+- The bar under the map keeps its dashed dividers between rows. source: owner 2026-12-16 ("bring back the [dashed] lines")
+- Tool moments (fishing, bugs, diving, digging, rocks, trees, watering) never take over Home; Home changes rarely. source: owner 2026-12-16
+- What opens from a tap on Home (event day, visitors, one-fact cards) is a sheet on the right with the stitched dashed edge over Home, not a whole page; with nothing worth showing, nothing opens. source: owner 2026-12-16
+- On the catch card the critter and whether the museum has it lead (the museum's green border and icon); a progress bar never leads a moment. source: owner 2026-12-16 ("the main focus is on the bar and the bar doesn't really matter in the moment")
+- Every visiting merchant gets the "looking at" card (Leif, Jolly Redd, C.J., Flick and the like). source: owner 2026-12-16
+- A shop screen shows what is sold, not what the shopkeepers wear; a shopkeeper gets no talk screen of their own, the shop screen stays. source: owner 2026-12-16 (Able Sisters, Mabel, Timmy and Tommy)
+- The notebook is drawn on the game's real paper. source: owner 2026-12-16 ("i liked the old notebook page with the real paper")
 
 ## Open (needs the owner's detail before it can be judged)
 - <the line the owner named>: <what it should look like>. source: "i still dont like that line. make it look better" (2026-12-07, 9-replay #11; needs the owner's detail)
