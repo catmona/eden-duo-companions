@@ -3,6 +3,7 @@
 
 #include "acnh_lab.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -561,6 +562,8 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
         out.id = v->s;
     if (const J* v = doc.Get("settle_ms"))
         out.settle_ms = static_cast<int>(v->I());
+    if (const J* v = doc.Get("step_ms"))
+        out.step_ms = std::clamp(static_cast<int>(v->I()), 5, 100);
     if (const J* v = doc.Get("props"))
         for (const auto& [k, x] : v->o)
             out.props[k] = x.t == J::Str ? x.s : std::to_string(x.I());

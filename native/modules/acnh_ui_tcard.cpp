@@ -600,13 +600,14 @@ bool Deco(Art& art, const ArtKey& key, const Pal& p, Image& out) {
         for (int y = 0; y < bh; ++y)
             for (int x = 0; x < w; ++x)
                 if (in(x, y) && (!in(x, y - 1) || !in(x, y + 1))) {
-                    const double fade = std::min({1.0, (y + 1) / 40.0, (bh - y) / 40.0, (x + 1) / 80.0, (w - x) / 80.0});
-                    Blend(out, x, top + y, ink, fade * (day ? 0.55 : 0.5));
+                    const double side = std::min({1.0, (x + 1) / 160.0, (w - x) / 160.0});
+                    const double fade = std::min({1.0, (y + 1) / 40.0, (bh - y) / 40.0}) * side * side;
+                    Blend(out, x, top + y, ink, fade * (day ? 0.55 : 0.8));
                 }
         return true;
     }
-    if (rh < 40)
-        return false;
+    if (rh < 120)
+        return true;
     const Image t = art.Tex("LProfileBtn", "ProfilePattern03^z");
     if (t.Empty())
         return false;

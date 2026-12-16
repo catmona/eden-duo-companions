@@ -1010,10 +1010,10 @@ void Publisher::CardAnim(Out& o, bool wanted) {
         if (to != mv.to)
             mv.from = mv.at, mv.to = to, mv.t0 = now;
         if ((pc >= 0) != mv.on)
-            mv.on = pc >= 0, mv.fade0 = now;
+            mv.on = pc >= 0, mv.fade0 = pc >= 0 ? now + motion::SectionMs : now;
         const float q = std::min(1.0f, static_cast<float>(now - mv.t0) / motion::SectionMs);
         mv.at = mv.from + (mv.to - mv.from) * EaseOut(q);
-        const float fade = std::min(1.0f, static_cast<float>(now - mv.fade0) / motion::RevealMs);
+        const float fade = std::clamp(static_cast<float>(static_cast<int64_t>(now) - static_cast<int64_t>(mv.fade0)) / motion::RevealMs, 0.0f, 1.0f);
         if (settled)
             a = pc >= 0 ? EaseOut(fade) : 0.0f;
         const int y = static_cast<int>(std::lround(mv.at)) + dy;
