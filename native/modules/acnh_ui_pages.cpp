@@ -731,6 +731,13 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
     }
     if (g == "card") {
         const double w = key.Num("w", 200), h = key.Num("h", 120), r = key.Num("r", 44);
+        if (key.Flag("ne")) {
+            const Rgba fill = theme::Fill(key.Col("c", C("fffbe8")));
+            const theme::Scope raw{0};
+            out = draw::MaskTint(draw::Nine(art.Tex("LMenuDeviceBtn", "DeviceBtnBase^s"), 52, w, h, std::max(r, 2.0)),
+                                 fill);
+            return true;
+        }
         out = Card(art, w, h, key.Col("c", C("fffbe8")), r);
         if (key.params.contains("e")) {
             const double t = std::clamp(key.Num("t", 2), 1.0, 8.0);
@@ -756,6 +763,33 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
     }
     if (g == "disc") {
         out = Disc(art, key.Num("d", 88), key.Col("c", C(ui::Cream)));
+        return true;
+    }
+    // WHY: the game's own wave (LProfileBtn ProfilePattern00^s) tiled 1:1 and tinted as the game tints its white masks
+    if (g == "pattern") {
+        const int w = std::clamp(key.Int("w", 600), 40, 1240), h = std::clamp(key.Int("h", 160), 40, 1080);
+        const Image t = art.Tex("LProfileBtn", "ProfilePattern00^s");
+        if (t.Empty() || t.w <= 0 || t.h <= 0)
+            return false;
+        const bool day = theme::Mode() == 0;
+        const Rgba ink = !day && key.params.contains("cn") ? key.Col("cn", C("3b3870"))
+                                                           : theme::Fill(key.Col("c", C("2f7a5e")));
+        const double a0 = (day ? key.Num("a", 16) : key.Num("an", 30)) / 100.0;
+        const theme::Scope raw{0};
+        out = Image(w, h);
+        const int rows = std::max(1, h / t.h), bh = std::min(h, rows * t.h), top = (h - bh) / 2;
+        const double sw = std::min(160.0, w / 4.0);
+        for (int y = 0; y < bh; ++y)
+            for (int x = 0; x < w; ++x) {
+                const double side = std::min({1.0, (x + 1) / sw, (w - x) / sw});
+                const double a = t.At(x % t.w, y % t.h)[3] / 255.0 *
+                                 std::min({1.0, (y + 1) / 40.0, (bh - y) / 40.0}) * side * side * a0;
+                if (a <= 0)
+                    continue;
+                uint8_t* p = out.At(x, top + y);
+                p[0] = ink.r, p[1] = ink.g, p[2] = ink.b;
+                p[3] = static_cast<uint8_t>(std::min(255.0, a * ink.a + 0.5));
+            }
         return true;
     }
     if (g == "ringdisc") {

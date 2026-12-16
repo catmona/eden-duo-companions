@@ -369,6 +369,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                 o.I(p + "miss", live && !sl[static_cast<size_t>(k)].second ? 1 : 0);
             }
             o.T("rp.F.cap", cap);
+            o.I("rp.F.w", bar >= 0 && checks.empty() && sl.empty() && cap.empty() ? 1 : 0);
             put("F", FeatureH);
         };
 
@@ -559,10 +560,10 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         title("Nook's Cranny", "Timmy and Tommy");
         const std::string tim = NpcLabel("Timmy");
         if (kVariant == 1 && days >= 0) {
-            hero(ui + "npcphoto?who=" + (tim.empty() ? std::string{"mmt"} : tim) + "&s=220",
-                 "Toward a bigger shop", "Day " + Num(std::min(days, 30)) + " of 30",
-                 xs.tailor_count > 0 ? 2 : 1, "",
-                 xs.tailor_count > 0 ? "Mabel has visited" : "Mabel has not visited yet", {});
+            feature(ui + "npcphoto?who=" + (tim.empty() ? std::string{"mmt"} : tim) + "&s=360",
+                    "Toward a bigger shop", "Day " + Num(std::min(days, 30)) + " of 30", "",
+                    xs.tailor_count > 0 ? "Mabel has visited" : "Mabel has not visited yet",
+                    std::min(days, 30) * 1000 / 30, {}, {}, "");
             break;
         }
         if (days < 0)
@@ -935,6 +936,11 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         y += p.h + GAP;
         ++k;
     }
+    const int rows = std::clamp((1080 - y) / 80, 0, 10);
+    for (int r = 2; r <= 10; ++r)
+        o.I("rp.D.r" + std::to_string(r), r == rows ? 1 : 0);
+    o.I("rp.D.y", y + ((1080 - y) - rows * 80) / 2);
+    o.I("rp.D.in", t >= static_cast<uint64_t>(k * motion::SectionMs / 2) ? 1 : 0);
     o.T("rp.row", kRow[scr]);
     o.key = Mix(Mix(0x7a1ace, static_cast<uint64_t>(scr)), t);
 }
