@@ -616,7 +616,9 @@ bool Deco(Art& art, const ArtKey& key, const Pal& p, Image& out) {
         draw::Composite(out, f, (w - f.w) / 2, y0 + (rh - f.h) / 2);
         return true;
     }
-    const Image t = d == 2 ? art.Tex("LRingMenuToolsBtn", "KumoPat^s") : art.Tex("LProfileBtn", "ProfilePattern00^s");
+    const Image t = d == 2   ? art.Tex("LRingMenuToolsBtn", "KumoPat^s")
+                    : d == 4 ? art.Tex("LProfileBtn", "ProfilePattern03^z")
+                             : art.Tex("LProfileBtn", "ProfilePattern00^s");
     if (t.Empty())
         return false;
     const int tw = d == 2 ? 160 : w, th = d == 2 ? 160 : std::max(1, t.h * w / std::max(1, t.w));
@@ -626,7 +628,7 @@ bool Deco(Art& art, const ArtKey& key, const Pal& p, Image& out) {
         for (int x = 0; x < w; ++x) {
             const uint8_t* q = tile.At(x % tile.w, (y - y0) % tile.h);
             const double side = std::min({1.0, x / 120.0, (w - 1 - x) / 120.0});
-            const double cov = q[3] / 255.0 * edge * side * side * 0.13;
+            const double cov = q[3] / 255.0 * edge * side * side * (d == 4 ? 0.30 : 0.13);
             Blend(out, x, y, ink, cov);
         }
     }

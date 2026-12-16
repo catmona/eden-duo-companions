@@ -65,7 +65,7 @@ constexpr CardRole CardRoles[] = {
 };
 // WHY: the talk page's two boards (h/patch_v5talkr2.py BOARDS): the poster's width and the column's shift right
 // WHY: which of the decorations (acnh_ui_tcard.cpp Deco) fills the villager card's spare space
-constexpr int TalkDeco = 1;
+constexpr int TalkDeco = 3;
 constexpr uint32_t CardRib[] = {0, 0xFFFBE8, 0x5C4928, 0x5C4928, 0xFFFBE8};
 // WHY: 4.5:1 contrast or more on the cream card
 constexpr uint32_t CardAccText[] = {0, 0x285C42, 0x826028, 0x826028, 0x2F568C};
@@ -846,7 +846,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
         if (on[k])
             tk_sec_y[k] = at - ColTop;
         const int half = k == 3 && deco ? (KeepTop - SealTop - Seal) / 2 : gap / 2;
-        tk_sec_rule[k] = on[k] && (k == 3 || !first) ? at - half - 2 - ColTop : -1;
+        tk_sec_rule[k] = on[k] && (k == 3 || (!first && !(k == 1 && on[0]))) ? at - half - 2 - ColTop : -1;
         const std::string p = "tk.s" + std::to_string(k);
         t.I(p + ".on", on[k] ? 1 : 0);
         t.I(p + ".rl", tk_sec_rule[k] >= 0 ? 1 : 0);
