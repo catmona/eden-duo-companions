@@ -606,7 +606,7 @@ bool Deco(Art& art, const ArtKey& key, const Pal& p, Image& out) {
                              : art.Tex("LProfileBtn", "ProfilePattern00^s");
     if (t.Empty())
         return false;
-    const double cover = std::max(double(w) / t.w, double(rh) / t.h);
+    const double cover = std::max({double(w) / t.w, double(rh) / t.h, rh < 120 ? 0.6 : 0.0});
     const int tw = d == 2 ? 160 : d == 4 ? static_cast<int>(t.w * cover + 0.5) : w;
     const int th = d == 2 ? 160 : d == 4 ? std::max(rh, static_cast<int>(t.h * cover + 0.5)) : std::max(1, t.h * w / std::max(1, t.w));
     Image tile = draw::Resize(t, tw, th);
@@ -618,7 +618,7 @@ bool Deco(Art& art, const ArtKey& key, const Pal& p, Image& out) {
             const uint8_t* q = tile.At(x % tile.w, (y - y0) % tile.h);
             const double side = std::min({1.0, x / 120.0, (w - 1 - x) / 120.0});
             const double line = d == 3 ? (q[3] >= 128 ? 1.0 : 0.0) : q[3] / 255.0;
-            const double cov = line * edge * side * side * (d == 4 ? 0.90 : day ? 0.13 : 0.34);
+            const double cov = line * edge * side * side * (d == 4 ? 0.90 : day ? 0.26 : 0.34);
             Blend(out, x, y, ink, cov);
         }
     }
