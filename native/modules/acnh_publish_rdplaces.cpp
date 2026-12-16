@@ -149,7 +149,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
     rs_up = false;
     if (!on)
         return;
-    std::string sh_pic, sh_kind, sh_big;
+    std::string sh_pic, sh_kind, sh_big, sh_sub;
     const std::string ui = std::string{Key} + "ui/";
     const auto item_icon = [&](uint16_t id, int px) {
         return std::string{Key} + "icon/item/" + std::to_string(id) + "?s=" + std::to_string(px) +
@@ -577,6 +577,8 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             sh_pic = ui + "npcphoto?who=" + (tim.empty() ? std::string{"mmt"} : tim) + "&s=240";
             sh_kind = "Toward a bigger shop";
             sh_big = "Day " + Num(std::min(days, 30)) + " of 30";
+            if (xs.tailor_count >= 0)
+                sh_sub = xs.tailor_count > 0 ? "Mabel has visited" : "Mabel has not visited yet";
         }
         if (kVariant == 1 && days >= 0) {
             hero(ui + "npcphoto?who=" + (tim.empty() ? std::string{"mmt"} : tim) + "&s=220",
@@ -893,7 +895,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             hero(ui + "npcphoto?who=" + who + "&s=220", "", "VIP guest", 0, "", "", {});
             sh_pic = ui + "npcphoto?who=" + who + "&s=240";
             sh_kind = name + " at the hotel";
-            sh_big = "VIP guest";
+            sh_big = st.rfind("IdrHotelVipRoom", 0) == 0 ? "In this VIP room" : "At the hotel";
         } else if (who == "otg" || who == "otgB") {
             title(name, "");
             static const char* const kF[][2] = {{"OtgTipsCompleteSchoolBuild", "School"},
@@ -938,8 +940,19 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         o.T("rs.pic", sh_pic);
         o.T("rs.kind", sh_kind);
         o.T("rs.big", sh_big);
+        o.T("rs.sub", sh_sub);
+        // WHY: patch_v5rdsheet.py draws one card per width step (W0 640 + 20 a step, 7 steps, 760 the widest) and
+        // places the words for the widest; the card is the picture (240, 40 in) + 32 + the longest line + 40 to its edge
+        constexpr int kW0 = 640, kStep = 20, kSteps = 7, kWide = kW0 + kStep * (kSteps - 1);
+        const int tw = std::max({DrawnW(widths, sh_kind, 26), DrawnW(widths, sh_big, 44),
+                                 sh_sub.empty() ? 0 : DrawnW(widths, sh_sub, 26)});
+        const int k = std::clamp((40 + 240 + 32 + tw + 40 - kW0 + kStep - 1) / kStep, 0, kSteps - 1);
+        o.I("rs.wk", k);
+        o.I("rs.dx", (kWide - (kW0 + kStep * k)) / 2);
+        o.I("rs.dy", sh_sub.empty() ? 28 : 0);
         o.T("rp.row", kRow[scr]);
-        o.key = Mix(Mix(0x5ee7, static_cast<uint64_t>(scr)), std::hash<std::string>{}(sh_big));
+        o.key = Mix(Mix(Mix(0x5ee7, static_cast<uint64_t>(scr)), std::hash<std::string>{}(sh_big)),
+                    std::hash<std::string>{}(sh_kind + "|" + sh_sub));
         return;
     }
 
