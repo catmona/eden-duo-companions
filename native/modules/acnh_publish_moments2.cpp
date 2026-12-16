@@ -368,19 +368,22 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             const Have& h = *have_of(it.id);
             const int take = chest_read ? std::min(h.room, h.home) : 0;
             band_flat = true;
-            look(icon(it.id, 190), "", ui + "icon/pocket?s=30",
+            // WHY: critic round 5: one pocket mark: the kicker takes the With you bag (icon/menu/Bag)
+            look(icon(it.id, 190), "", std::string{Key} + "icon/menu/Bag?s=30&trim=1",
                  s.bag_cursor == cur ? "Under your pockets cursor" : "In your pockets", name_of(it.id, it.free));
             const std::string tk =
                  !chest_read    ? std::string{}
-                 : h.home == 0  ? std::string{"None of it is put away at home"}
+                 : h.home == 0  ? std::string{}
                  : take == 0    ? "Your stack is full, " + Num(h.home) + " more at home"
                  : take == h.home ? "Take all " + Num(take) + " out and you carry " + Num(h.pockets + take)
                                   : "Take " + Num(take) + " out to fill it, " + Num(h.home - take) + " stay at home";
             band(0, "", "");
             facts({});
             // WHY: critic round 4, one format per kind: the facts as Pockets stacks them; the take-out sum on its own line
+            // WHY: critic round 5: "None of it is put away" said what "In storage 0" says; no line, the facts close up
             o.T("m2.tk", tk);
             o.I("m2.tk.on", tk.empty() ? 0 : 1);
+            o.I("m2.v.fy", tk.empty() ? -44 : 0);
             const int64_t sell = sell_of(it.id);
             o.T("m2.v.l.sell", "Sells for");
             o.T("m2.v.sell", sell > 0 ? Num(sell) : "-");
@@ -409,7 +412,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             const int k = on ? std::min(h->room, h->home) : 0;
             o.T(p + "t", on ? (k == h->home ? "take all " : "take ") + Num(k) : "");
         }
-        o.T("m2.st.l", chest_read ? "Storage" : "");
+        o.T("m2.st.l", chest_read ? "Spaces used at home" : "");  // WHY: critic round 5: the page is Storage already
         o.T("m2.st", chest_read ? Num(chest_n) + (chest_cap > 0 ? " of " + Num(chest_cap) : std::string{}) : "");
         o.I("m2.st.m", chest_read && chest_cap > 0 && !fill.empty() ? 1 : 0);
         o.I("m2.st.wide", chest_read && chest_cap > 0 && fill.empty() ? 1 : 0);
