@@ -463,7 +463,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                             if (const int h = in_pockets(m); h > most_n)
                                 most = m, most_n = h;
             look(most ? icon(most, 190) : "", "", "", most ? "In your pockets: " + Num(most_n) : "", most ? name_of(most) : "");
-            band(most ? 1 : 0, "", "Not learned yet: the recipes that cook it");
+            band(most ? 1 : 0, "", "No recipe for it learned yet");
+            if (most)
+                chips.push_back({"", "Recipes to find:"});
             for (const auto& r : recipes)
                 if (most && r.data_type == kCooking && chips.size() < 3 &&
                     std::any_of(r.materials.begin(), r.materials.end(), [&](const auto& mt) { return mt.first == most; }))
@@ -499,8 +501,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             std::vector<Tile> ts;
             for (const auto& [m, n] : top.materials)
                 if (ts.size() < 3)
-                    ts.push_back({name_of(m) + ", needs " + Num(n), icon(m, 44), Num(in_pockets(m)), ""});
-            pill("p1", ts.empty() ? "" : "What it takes", "you have");
+                    ts.push_back({name_of(m) + ", needs " + Num(n), icon(m, 44), "has " + Num(in_pockets(m)), ""});
+            pill("p1", ts.empty() ? "" : "What it takes", "");
             tiles(ts);
             short_tiles = !ts.empty();
         } else {
@@ -538,8 +540,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         std::stable_partition(rs.begin(), rs.end(), [&](const Row& x) { return w26(x.q) > 280; });
         for (size_t k = 0; k < rs.size() && k < 3; ++k)
             list_extra = rs.size() > 3 && w26(rs[k].q) > 280 ? 10 : list_extra;
-        pill("p2", rs.empty() ? "" : "Your other recipes",
-             Num(static_cast<int64_t>(mine.size())) + " learned");
+        pill("p2", rs.empty() ? "" : "Your other recipes", "");
         list(3, rs, "");
         break;
     }
@@ -603,8 +604,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             for (const Can& x : cans)
                 low = x.cost > 0 && (low == 0 || x.cost < low) ? x.cost : low, high = std::max(high, x.cost);
             look(kit ? icon(kit, 190) : "", "", "", "In your pockets", kits > 0 ? Plural(kits, "kit", "kits") : std::string{"No kits"});
-            band(low > 0 ? 2 : 0, "", low > 0 ? "Enough for " + Plural(kits / low, "change", "changes") : std::string{});
-            facts({{"Each change takes", kit ? icon(kit, 34) : "", low <= 0 ? "" : low == high ? Plural(low, "kit", "kits") : Num(low) + " to " + Num(high) + " kits"}});
+            band(low > 0 ? 2 : 0, "", low <= 0 ? std::string{} : "Each change takes " + (low == high ? Plural(low, "kit", "kits") : Num(low) + " to " + Num(high) + " kits"));
+            const int64_t ksell = kit ? sell_of(kit) : 0;
+            facts({{"Nook's buys a kit for", bell34, ksell > 0 ? Num(ksell) : ""}});
             pill("p1", "", "");
             tiles({});
             for (const Can& x : cans)
@@ -631,7 +633,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             if (const std::string nm = name_of(cans[k].id, cans[k].free); static_cast<int>(k) != at && w26(nm) <= 220)
                 rs.push_back({art(cans[k].id, 52), nm, "", "",
                               cans[k].colours > 0 ? Plural(cans[k].colours, "colour", "colours") : ""});
-        pill("p2", rs.empty() ? "" : "Also in your pockets", rs.empty() ? "" : Num(static_cast<int64_t>(cans.size() - 1)) + " in all");
+        pill("p2", rs.empty() ? "" : "Also in your pockets", "");
         list(3, rs, "");
         break;
     }
