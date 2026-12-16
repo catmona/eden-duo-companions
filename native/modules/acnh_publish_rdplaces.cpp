@@ -959,7 +959,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
     for (int r = 1; r <= 2; ++r)
         o.I("rp.D.r" + std::to_string(r), r == rows ? 1 : 0);
     o.I("rp.D.wy", stack.empty() ? 0 : ly + stack.back().h + (left - rows * 80) / 2);
-    o.I("rp.D.in", t >= static_cast<uint64_t>(k * motion::SectionMs / 2) ? 1 : 0);
+    o.I("rp.D.in", k > 0 && t >= static_cast<uint64_t>((k - 1) * motion::SectionMs / 2 + 180) ? 1 : 0);
     o.T("rp.row", kRow[scr]);
     o.key = Mix(Mix(0x7a1ace, static_cast<uint64_t>(scr)), t);
 }
