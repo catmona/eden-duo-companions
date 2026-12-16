@@ -258,11 +258,6 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     o_ward.I("ward.wn", nb);
     o_ward.I("ward.sn", ns);
     o_ward.T("txt.ward.wear", nb ? "Wear its style" : res.empty() ? "" : "Nobody here wears its style");
-    o_ward.I("ward.pw", W(nb ? "Wear its style" : "Nobody here wears its style", 5) + 48);
-    o_ward.T("ward.plate", res.empty() ? std::string{}
-                                       : "module:acnh/ui/nameplate?w=" +
-                                             std::to_string(W(nb ? "Wear its style" : "Nobody here wears its style", 5) + 48) +
-                                             "&h=56&c=2f7a5e&cw=700");
     for (int j = 0; j < MaxBig + 1; ++j) {
         const std::string p = "ward.w" + std::to_string(j) + ".";
         const bool on = j < nb;
