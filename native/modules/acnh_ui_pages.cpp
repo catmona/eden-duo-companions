@@ -766,7 +766,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         return true;
     }
     // WHY: the game's own wave (LProfileBtn ProfilePattern00^s) tiled 1:1 and tinted as the game tints its white masks
-    if (g == "pattern") {
+    if (g == "wave") {
         const int w = std::clamp(key.Int("w", 600), 40, 1240), h = std::clamp(key.Int("h", 160), 40, 1080);
         const Image t = art.Tex("LProfileBtn", "ProfilePattern00^s");
         if (t.Empty() || t.w <= 0 || t.h <= 0)
