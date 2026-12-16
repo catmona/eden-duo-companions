@@ -411,7 +411,8 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     key = Mix(key, clk ? (uint64_t(s.mo) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = Mix(key, xs.collect_ok ? MixBytes(1, xs.collect_bits.data(), xs.collect_bits.size()) : 0);
     const int slots = std::min<int>(s.pocket_slots, 40);
-    key = Mix(key, s.pockets_ok ? 1 : 0);
+    const bool dock = place_kind == 2;
+    key = Mix(key, (s.pockets_ok ? 1 : 0) | (dock ? 2 : 0));
     for (int i = 0; i < slots; ++i)
         key = Mix(key, s.pockets[i].Empty() ? 0 : s.pockets[i].id + 1);
     if (o_mz.key == key)
@@ -492,7 +493,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     int free = 0;
     for (int i = 0; i < slots; ++i)
         free += s.pockets[i].Empty() ? 1 : 0;
-    const bool pk = on && cat && s.pockets_ok;
+    const bool pk = (on || dock) && cat && s.pockets_ok;
     o.I("mz.pk", pk ? 1 : 0);
     std::string free_t = !pk ? "" : de ? std::to_string(free) + (free == 1 ? " freier Platz" : " freie Plätze")
                                        : std::to_string(free) + (free == 1 ? " free space" : " free spaces");
@@ -528,6 +529,10 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         free_t = DrawnW(widths, longer, 20) <= 330 ? longer : free_t + "  ·  " + w6 + (de ? "Werkzeuge" : "tools");
     }
     o.T("mz.pk.free", free_t);
+    o.T("mz.pk.nf", pk ? std::to_string(free) : "");
+    o.T("mz.pk.title", !pk ? "" : on ? (de ? "Deine Taschen" : "Your pockets") : (de ? "Für die Insel packen" : "Pack for the island"));
+    o.T("mz.pk.nfw", !pk ? "" : de ? (free == 1 ? "Platz frei" : "Plätze frei") : (free == 1 ? "space free" : "spaces free"));
+    o.T("mz.t.withw", !pk ? "" : de ? std::to_string(with) + " von 6 Werkzeugen dabei" : std::to_string(with) + " of 6 tools with you");
 }
 
 }
