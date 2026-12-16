@@ -122,7 +122,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     }
     const bool pockets = slots > 0;
     o_shop.I("shop.rd.pk", pockets ? 1 : 0);
-    o_shop.I("shop.rd.lk", s.cranny_ok ? 1 : 0);
+    o_shop.I("shop.rd.wl", s.wallet >= 0 ? 1 : 0);
     o_shop.T("shop.sell", pockets ? Num(sell) : "");
     o_shop.T("shop.after", pockets && s.wallet >= 0 ? "Wallet after " + Num(s.wallet + sell) : "");
     o_shop.T("shop.after.n", pockets && s.wallet >= 0 ? Num(s.wallet + sell) : "");
@@ -230,9 +230,10 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
             o_shop.T(p + "txt", tx);
             o_shop.I(p + "px", pr ? -(31 + DrawnW(widths, tx, 34)) / 2 : 0);
         }
-        o_shop.I("shop.look.on", 0);
-        o_shop.T("shop.look.icon", "");
-        o_shop.T("shop.look.kind", "On the Cranny's shelf");
+        // WHY: with the shelf unread the card keeps what is still true (the shop's stage), under Timmy and Tommy's own photo
+        o_shop.I("shop.look.on", shelf_on ? 0 : 1);
+        o_shop.T("shop.look.icon", shelf_on ? std::string{} : std::string{Key} + "ui/npcphoto?who=rcm&s=190");
+        o_shop.T("shop.look.kind", shelf_on ? "On the Cranny's shelf" : "");
         o_shop.T("shop.look.name", "");
         o_shop.T("shop.look.price", "");
         o_shop.I("shop.look.sell", 0);

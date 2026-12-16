@@ -610,7 +610,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         break;
     }
     case 5: {
-        title(kTitles[5], "Orville at the desk");
+        title(kTitles[5], "");
         const uint16_t tk = by_label("MilePlaneTicket");
         const int t = tk ? in_pockets(tk) : 0;
         look(tk ? icon(tk, 190) : "", "", "", "", tk ? name_of(tk) : "Nook Miles Tickets are not read");
@@ -635,6 +635,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             with += got ? 1 : 0;
             if (got || any)
                 rs.push_back(got ? Row{icon(got, 52), "", "", "", "", word} : Row{icon(any, 52), word, "", "", "left at home"});
+        }
+        if (s.pockets_ok && !rs.empty() && with == static_cast<int>(rs.size())) {
+            title(kTitles[5], "All " + Num(with) + " tools with you");
+            rs.clear();
         }
         pill("p2", s.pockets_ok && !rs.empty() ? "Take on the trip" : "",
              !s.pockets_ok || rs.empty()                     ? std::string{}
