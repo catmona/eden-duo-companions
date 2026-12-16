@@ -220,6 +220,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     };
     bool p2_on = false;
     bool p2_one = false;
+    bool p2_up = false;
     bool band_gap = false;
     int list_n = 0;
     const auto pill = [&](const char* n, const std::string& t, const std::string& note) {
@@ -289,7 +290,11 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     switch (want) {
     case 1: {
         // WHY: rd-1216 bag v1: "In your house" is a fact every player knows there (DESIGN.md 12-15); the plate stands alone
-        title(kTitles[1], "");
+        // WHY: rd-1216 bag v2: the room left at home heads the page; the stack tiles show only when some can be taken out
+        title(kTitles[1], !s.chest.empty() && house::Cap(s) > 0
+                              ? Num(std::max<int>(0, house::Cap(s) - static_cast<int>(std::count_if(s.chest.begin(), s.chest.end(), [](const live::Item& c) { return !c.Empty(); })))) +
+                                    " of " + Num(house::Cap(s)) + " spaces free"
+                              : std::string{});
         struct Have {
             uint16_t id;
             uint32_t free;
@@ -358,10 +363,16 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                        : h.home > 0    ? "Your stack is full"
                                        : "Your stack and your storage",
                  "");
+            if (take == 0) {
+                pill("p1", "", "");
+                tiles({});
+                p2_up = true;
+            }
             const int after = h.pockets + take;
             const int stacks = mx > 0 ? (after + mx - 1) / mx : 0;
             const int room_after = stacks * mx - after;
-            tiles({{take > 0 ? "You will carry" : "Your stack", icon(h.id, 44), Num(after),
+            if (take > 0) {
+            tiles({{"You will carry", icon(h.id, 44), Num(after),
                     room_after == 0 ? "a full stack" : "room for " + Num(room_after) + " more"},
                    chest_read && take > 0
                        ? Tile{"Left at home", ui + "icon/storage?s=44", Num(h.home - take),
@@ -371,6 +382,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                               "of " + Num(chest_cap) + " spaces free"}
                    : chest_read ? Tile{"Put away", ui + "icon/storage?s=44", Num(chest_n), ""}
                                 : Tile{"Room in them", icon(h.id, 44), Num(h.room), h.room ? "more fit" : "all full"}});
+            }
         }
         std::vector<Row> rs;
         int ring = -1;
@@ -829,6 +841,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     // WHY: rd-1216 bag v1: a list of one row takes a card of one row (no empty band); only Storage sets it
     o.I("m2.p2on", full2 && !p2_one ? 1 : 0);
     o.I("m2.p2one", full2 && p2_one ? 1 : 0);
+    o.I("m2.p2y", p2_up ? -304 : 0);
     o.I("m2.p2w", p2_on && !wide.v.empty() ? 1 : 0);
     o.I("m2.p2l", p2_on && !full2 && wide.v.empty() ? 1 : 0);
     o.I("m2.w1", wide.v.empty() ? 0 : 1);

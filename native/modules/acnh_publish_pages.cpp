@@ -1105,6 +1105,8 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     o_bag.I("pk.v.head.qx", widths.Measure(head) * 4 / 10 + 28);
     const bool on = bag_sel >= 0 && bag_sel < 40;
     o_bag.I("pk.v.on", on ? 1 : 0);
+    // WHY: rd-1216 bag v2: the item card sits under the grid, so it follows the grid's rows (A103) as the bottom does
+    const int rows_dy = (std::clamp((s.pocket_slots + 9) / 10, 1, 4) - 4) * 96;
     const bool chest = !s.chest.empty();
     if (on) {
         const live::Item& it = s.pockets[bag_sel];
@@ -1176,9 +1178,9 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
         o_bag.I("pk.v.band.on", band.empty() ? 0 : 1);
         // WHY: with no band the column closes up: the kicker and name come down, the facts go up (no empty band, DESIGN.md 12-15)
         const int gap = band.empty() ? 32 : 0;
-        o_bag.I("pk.v.kind.dy", gap);
-        o_bag.I("pk.v.name.dy", (kicker.empty() ? -22 : 0) + gap);
-        o_bag.I("pk.v.fy", -gap);
+        o_bag.I("pk.v.kind.dy", gap + rows_dy);
+        o_bag.I("pk.v.name.dy", (kicker.empty() ? -22 : 0) + gap + rows_dy);
+        o_bag.I("pk.v.fy", -gap + rows_dy);
         o_bag.I("pk.v.bandk", band.empty() ? 0 : kind == 0 ? 3 : kind > 0 ? 1 : 2);
         o_bag.I("pk.v.band.qa", kind == 0 ? 1 : 0);
         o_bag.I("pk.v.band.qx", widths.Measure(band) * 4 / 10 + 28);

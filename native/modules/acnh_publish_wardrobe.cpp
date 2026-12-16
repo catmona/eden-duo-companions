@@ -273,6 +273,33 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
                     st += (st.empty() ? "" : " \xC2\xB7 ") + std::string{StyleWord[k]};
         o_ward.T("txt." + p + "st", st);
     }
+    // WHY: rd-1216 bag v2: the wearers grouped by the piece's own styles, one column a style (the style word heads it)
+    const int sts[2] = {st1, st2};
+    const int kn = st2 ? 2 : st1 ? 1 : 0;
+    o_ward.I("ward.kn", kn);
+    for (int c = 0; c < 2; ++c) {
+        const std::string q = "ward.k" + std::to_string(c) + ".";
+        const bool con = c < kn;
+        const int cx = kn == 2 ? (c == 0 ? 322 : 918) : 620;
+        std::vector<const Res*> who;
+        if (con)
+            for (const auto& r : res)
+                if (r.st[0] == sts[c] || r.st[1] == sts[c])
+                    who.push_back(&r);
+        const int cap = kn == 2 ? 4 : 5, cellw = kn == 2 ? 140 : 220;
+        const int n = std::min<int>(static_cast<int>(who.size()), cap);
+        o_ward.I(q + "cx", con ? cx : 2000);
+        o_ward.T("txt." + q + "t", con ? std::string{StyleWord[sts[c]]} : std::string{});
+        o_ward.T("txt." + q + "none", con && n == 0 ? "Nobody here likes it" : "");
+        o_ward.I(q + "n", n);
+        for (int j = 0; j < 5; ++j) {
+            const std::string f = q + "f" + std::to_string(j) + ".";
+            const bool on = j < n;
+            o_ward.I(f + "cx", on ? cx + (2 * j - (n - 1)) * cellw / 2 : 2000);
+            o_ward.T(f + "face", on ? "module:acnh/icon/npc/" + who[j]->label + "?s=88" : std::string{});
+            o_ward.T("txt." + f + "name", on ? who[j]->name : std::string{});
+        }
+    }
     o_ward.T("txt.ward.others", ns ? (nb ? "The others like" : "What they like") : "");
     o_ward.I("ward.oy", nb ? 0 : -200);
     const int cell = ns ? std::min(220, 1120 / ns) : 0;
