@@ -249,7 +249,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 return h == 12 ? std::string{"noon"}
                                : std::to_string(h % 12 ? h % 12 : 12) + (h < 12 || h == 24 ? " AM" : " PM");
             };
-            band(at.open ? 2 : 1, std::string{Key} + "map/facsel?k=market&n=Nook%27s%20Cranny&f=ui&w=40&h=40&part=1",
+            band(at.open ? 2 : 1, "",
                  at.open ? "Nook's Cranny is open until " + Clock12(at.hour) : "Nook's Cranny opens at " + Clock12(at.hour));
         }
         else
