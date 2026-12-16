@@ -243,14 +243,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         const auto nb = out_k(0), ns = out_k(2);
         std::string t;
         if (clk && (nb || ns)) {
-            t = "Museum: ";
-            if (nb)
-                t += std::to_string(nb) + (de ? " Insekten" : nb == 1 ? " bug" : " bugs");
-            if (nb && ns)
-                t += ", ";
-            if (ns)
-                t += std::to_string(ns) + (de ? " Meerestiere" : ns == 1 ? " sea creature" : " sea creatures");
-            t += de ? " jetzt da" : " out now";
+            t = (de ? "Museum: " : "Museum: ") + std::to_string(nb + ns) + (de ? " jetzt zu fangen" : " to catch now");
         } else if (clk) {
             t = de ? "Museum: alle Insekten und Meerestiere von jetzt gespendet"
                : "Museum: all bugs and sea creatures out now donated";
