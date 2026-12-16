@@ -521,7 +521,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     {
         char mask[8];
         std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(cr->hours & 0xffffff));
-        o_crit.T("crit.c.bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=360&h=24");
+        o_crit.T("crit.c.h.bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=360&h=24");
         o_crit.I("crit.c.bar.on", (cr->hours & 0xffffff) != 0xffffff ? 1 : 0);
     }
     std::string pill;

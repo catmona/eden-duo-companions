@@ -499,9 +499,13 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         } else {
             pill("p1", "", "");
             tiles({});
-            for (size_t k = 0; k < top.materials.size() && k < 4; ++k) {
+            const size_t nm = top.materials.size();
+            for (size_t k = 0; k < nm && k < 3; ++k) {
                 const auto& [m, n] = top.materials[k];
-                chips.push_back({icon(m, 40), "needs " + Num(n) + " \xC2\xB7  has " + Num(in_pockets(m))});
+                if (k == 2 && nm > 3)
+                    chips.push_back({"", "and " + Num(static_cast<int64_t>(nm - 2)) + " more"});
+                else
+                    chips.push_back({icon(m, 40), "needs " + Num(n) + " \xC2\xB7  has " + Num(in_pockets(m))});
             }
         }
         std::vector<Row> rs;
