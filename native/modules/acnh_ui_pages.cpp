@@ -791,6 +791,8 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
     }
     if (g == "gear") {
         out = Gear(art, key.Num("d", 96), key.Flag("pressed"));
+        if (key.Flag("stripe"))
+            ui::ButtonStripe(art, out);
         return true;
     }
     if (g == "close") {

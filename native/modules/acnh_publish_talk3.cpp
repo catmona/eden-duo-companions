@@ -337,8 +337,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
                                    de ? "Heute Abend auf dem Platz" : "On the plaza tonight"});
                 else
                     soon.push_back({today + k, npc + "tkkA?s=64",
-                                    Msg("String/Npc/STR_SNpcName", "tkkA", "K.K. Slider") +
-                                        (de ? " auf dem Platz" : " on the plaza")});
+                                    Msg("String/Npc/STR_SNpcName", "tkkA", "K.K. Slider")});
                 break;
             }
         }
@@ -393,7 +392,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
                             InDays(r2s - today, true) + "  \xC2\xB7  Toy Day is " + DLong(xe)});
         if (FestiveDays(s, xe, r2s, r2e) && today >= r2s - 14 && today < r2s)
             soon.push_back({r2s, std::string{Key} + "icon/menu/ChristmasOrnamentA?s=56",
-                            de ? "Festliche Anleitungen" : "Festive recipes start"});
+                            de ? "Festliche Anleitungen" : "Festive recipes"});
         if (FestiveDays(s, xe, r2s, r2e) && xe >= today && xe - today <= 30)
             soon.push_back({xe, npc + "rei?s=64", de ? "Spielzeugtag" : "Toy Day"});
     }
@@ -480,8 +479,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     if (s.bank >= 2000) {
         const int64_t first = DaysFromCivil(g.m == 12 ? g.y + 1 : g.y, g.m % 12 + 1, 1);
         soon.push_back({first, std::string{Key} + "icon/menu/MoneyBag010?s=56",
-                        de ? "Etwa " + Num(s.bank / 2000) + " Sternis Zinsen"
-                           : "About " + Num(s.bank / 2000) + " Bells interest"});
+                        de ? Num(s.bank / 2000) + " Sternis Zinsen" : Num(s.bank / 2000) + " Bells interest"});
     }
     if (!later.icon.empty() && rows.size() < 6)
         rows.push_back(later);
