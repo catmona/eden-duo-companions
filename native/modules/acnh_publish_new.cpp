@@ -17,6 +17,7 @@
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
 #include "acnh_lang.h"
+#include "acnh_msbt.h"
 #include "acnh_ui_art.h"
 
 namespace acnh {
@@ -26,7 +27,7 @@ using namespace pub;
 namespace {
 
 constexpr int ListSlots = 36;
-constexpr int KkPerPage = 27;
+constexpr int KkPerPage = 14;
 
 struct Program {
     uint32_t id = 0;
@@ -125,7 +126,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     const int scr = cat && lang >= 0 ? nx_scr : 0;
     o.I("nx.on", scr);
-    o.I("nx.page", scr >= 1 && (scr <= 3 || nx_v2) ? 1 : 0);
+    o.I("nx.page", scr >= 1 ? 1 : 0);
     for (int k = 1; k <= 4; ++k)
         o.I("nx.s" + std::to_string(k), scr == k ? 1 : 0);
     const std::string ui = std::string{Key} + "ui/";
@@ -192,9 +193,9 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
         o.T("nx.count",
             own_ok ? Num(have) + " of " + Num(all) + " in your music" : Num(all) + " songs");
         o.I("nx.kk.bar", all ? have * 1000 / all : 0);
-        o.T("nx.kk.line", own_ok ? Num(have) + " of " + Num(all) : "");
+        o.T("nx.kk.have", own_ok ? Num(have) : "");
+        o.T("nx.kk.of", own_ok ? "of " + Num(all) + " songs in your music" : Num(all) + " songs");
         o.T("nx.kk.left", own_ok ? Num(all - have) + " still to ask for" : "");
-        o.T("nx.kk.face", std::string{Key} + "icon/npc/tkkA?s=150");
         const auto& show = nx_v2 ? rows : missing;
         const int per = KkPerPage;
         const int pages = std::max(1, (static_cast<int>(show.size()) + per - 1) / per);
@@ -211,7 +212,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
         o.T("nx.pg.t", std::to_string(nx_page + 1) + " / " + std::to_string(pages));
         o.I("nx.pg.prev", nx_page > 0 ? 1 : 0);
         o.I("nx.pg.next", nx_page + 1 < pages ? 1 : 0);
-        o.T("nx.list", "Songs to ask for");
+        o.T("nx.list", nx_v2 ? "Every K.K. song" : "Songs to ask for");
     } else if (scr == 2) {
         // WHY: the game's three gyroid sound tables (romfs Bcsv/SoundHaniwaOf<Melody|Drum|Drums>,
         // column 0x3637ebb9 = the item) list all 36 gyroids
@@ -412,6 +413,10 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
             known = known || rr.f >= 0;
         }
         std::erase_if(res, [](const Res& r) { return r.f < 0 || r.f >= 150; });
+        std::stable_sort(res.begin(), res.end(),
+                         [](const Res& a, const Res& b) { return a.f < b.f; });
+        if (res.size() > 5)
+            res.resize(5);
         for (const auto& rr : res) {
             const std::string& label = rr.label;
             const int f = rr.f;
@@ -453,17 +458,73 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
                                     (bless == 1 ? " resident" : " residents")
                         : known ? std::string{"Every resident is a best friend"}
                                 : std::string{});
-        // WHY: her four readings and the prices, as her own lines say them (TalkSNpc
-        // SP_bpt_02_Commune: "your luck with money / friendship / belongings / health will improve
-        // / diminish", 1,000 Bells, 10,000 Bells)
-        static const char* const Menu[] = {"MoneyBag010", "Present", "Axe", "Pear"};
+        // WHY: what each reading does, in her own lines (Message TalkSNpc bpt/SP_bpt_02_Commune:
+        // one vision per kind for "will improve" and one for "will diminish"); the prices are the
+        // numbers in her lines 001, 105, 223
+        const std::string her = "TalkSNpc/bpt/SP_bpt_02_Commune";
+        // WHY: her lines put a pause tag (0x0E ...) between phrases with no space, so the plain
+        // text is rebuilt with one
+        const auto plain = [&](const char* label) {
+            const auto msbt = services.catalog->Message(static_cast<Lang>(lang), her);
+            const std::u16string* raw = msbt ? msbt->Raw(label) : nullptr;
+            std::u16string out;
+            for (size_t i = 0; raw && i < raw->size();) {
+                const char16_t c = (*raw)[i];
+                if (c == 0x0E && i + 3 < raw->size()) {
+                    i += 4 + (size_t{(*raw)[i + 3]} + 1) / 2;
+                    if (!out.empty() && out.back() != u' ')
+                        out += u' ';
+                    continue;
+                }
+                if (c == 0x0F) {
+                    i += 3;
+                    continue;
+                }
+                out += c == u'\n' ? u' ' : c;
+                ++i;
+            }
+            std::string s8 = Utf16ToUtf8(out);
+            for (size_t at; (at = s8.find("  ")) != std::string::npos;)
+                s8.replace(at, 2, "… ");
+            while (!s8.empty() && s8.back() == ' ')
+                s8.pop_back();
+            return s8;
+        };
+        const auto vision = [&](const char* label) {
+            std::string v = plain(label);
+            if (v.size() <= 92)
+                return v;
+            const size_t cut = v.rfind(' ', 90);
+            return v.substr(0, cut == std::string::npos ? 90 : cut) + "\xE2\x80\xA6";
+        };
+        const auto bells = [&](const char* label) {
+            const std::string v = plain(label);
+            const size_t b = v.find("Bells");
+            if (b == std::string::npos)
+                return std::string{};
+            size_t e = b;
+            while (e > 0 && v[e - 1] == ' ')
+                --e;
+            size_t a = e;
+            while (a > 0 && (std::isdigit(static_cast<unsigned char>(v[a - 1])) || v[a - 1] == ','))
+                --a;
+            return a == e ? std::string{} : v.substr(a, e - a) + " Bells";
+        };
+        static const char* const Menu[] = {"Coin", "Coffee", "Axe", "Medicine"};
         static const char* const Kind[] = {"Money", "Friendship", "Belongings", "Health"};
+        static const char* const Good[] = {"111_03", "131_03", "151_02", "171_02"};
+        static const char* const Bad[] = {"121_03", "141_03", "161_03", "181_03"};
         for (int k = 0; k < 4; ++k) {
             const std::string p = "nx.f." + std::to_string(k) + ".";
-            o.T(p + "i", std::string{Key} + "icon/menu/" + Menu[k] + "?s=120&trim=1");
+            o.T(p + "i", std::string{Key} + "icon/menu/" + Menu[k] + "?s=64&trim=1");
             o.T(p + "n", Kind[k]);
+            o.T(p + "g", vision(Good[k]));
+            o.T(p + "b", vision(Bad[k]));
         }
-        o.T("nx.f.price", "Reading 1,000 Bells  ·  Purification or blessing 10,000 Bells");
+        const std::string read = bells("001"), clean = bells("105"), bless_p = bells("223");
+        o.T("nx.f.price", read.empty() ? std::string{}
+                                       : "Reading " + read + "  \xC2\xB7  purification " + clean +
+                                             "  \xC2\xB7  blessing " + bless_p);
     }
     if (scr == 0 || scr == 4)
         used = 0;
