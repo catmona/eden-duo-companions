@@ -186,12 +186,13 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
         if (!it.Empty())
             have_s[it.id] += StackCount(*cat, it);
     const bool storage = PlayerFlag(s, "HasLookMyHouseExplain") > 0;
-    const size_t n = std::min<size_t>(set.size(), 6);
+    constexpr size_t EvRows = 5;
+    const size_t n = std::min<size_t>(set.size(), EvRows);
     o.I("ev3.n", static_cast<int64_t>(n));
     std::vector<uint16_t> mats;
     int craft = 0, lshown = 0;
     const int cw = (1192 - 36 - 24) / 2;
-    for (size_t k = 0; k < 6; ++k) {
+    for (size_t k = 0; k < EvRows; ++k) {
         const std::string p = "ev3.r" + std::to_string(k) + ".";
         o.I(p + "on", k < n ? 1 : 0);
         if (k >= n)
