@@ -168,35 +168,46 @@ void SideBySide(Publisher::NpcRow& r, std::vector<B>& b, float gap, uint64_t now
         }
     }
     for (size_t i = 0; i < p.size(); ++i) {
-        std::vector<std::pair<float, float>> no;
-        const auto keep_off = [&](float cx, float dz, float g) {
-            if (std::abs(dz) < g) {
-                const float w = std::sqrt(g * g - dz * dz);
-                no.emplace_back(cx - w, cx + w);
-            }
-        };
-        for (size_t j = 0; j < i; ++j)
-            keep_off(at[j], p[i]->z - p[j]->z, gap);
-        for (const auto& [fx, fz] : r.fixed)
-            if (!std::isnan(fx))
-                keep_off(fx, p[i]->z - fz, r.fixed_gap);
-        for (const auto& ic : r.icons)
-            if (std::abs(p[i]->z - r.icon_up - ic[1]) < ic[3] + r.icon_gap)
-                no.emplace_back(ic[0] - ic[2] - r.icon_gap, ic[0] + ic[2] + r.icon_gap);
         const float lo = std::min(p[i]->x, 200.f), hi = std::max(p[i]->x, 1240.f);
-        const auto free = [&](float x) {
-            return x >= lo && x <= hi && std::none_of(no.begin(), no.end(), [&](const std::pair<float, float>& n) {
-                       return x > n.first + 0.01f && x < n.second - 0.01f;
-                   });
-        };
-        if (free(at[i]))
-            continue;
-        float best = at[i], dist = 1e9f;
-        for (const auto& [a, b2] : no)
-            for (const float c : {a, b2})
-                if (free(c) && std::abs(c - at[i]) < dist)
-                    best = c, dist = std::abs(c - at[i]);
-        at[i] = best;
+        // WHY: a crowd wider than the island (ten residents on one street) cannot stand in one row; the badge then steps up or down one badge height into the next free row instead of covering a neighbour
+        const float z0 = p[i]->z;
+        bool placed = false;
+        for (const float step : {0.f, -gap, gap, -2.f * gap, 2.f * gap}) {
+            const float z = z0 + step;
+            std::vector<std::pair<float, float>> no;
+            const auto keep_off = [&](float cx, float dz, float g) {
+                if (std::abs(dz) < g) {
+                    const float w = std::sqrt(g * g - dz * dz);
+                    no.emplace_back(cx - w, cx + w);
+                }
+            };
+            for (size_t j = 0; j < i; ++j)
+                keep_off(at[j], z - p[j]->z, gap);
+            for (const auto& [fx, fz] : r.fixed)
+                if (!std::isnan(fx))
+                    keep_off(fx, z - fz, r.fixed_gap);
+            for (const auto& ic : r.icons)
+                if (std::abs(z - r.icon_up - ic[1]) < ic[3] + r.icon_gap)
+                    no.emplace_back(ic[0] - ic[2] - r.icon_gap, ic[0] + ic[2] + r.icon_gap);
+            const auto free = [&](float x) {
+                return x >= lo && x <= hi && std::none_of(no.begin(), no.end(), [&](const std::pair<float, float>& n) {
+                           return x > n.first + 0.01f && x < n.second - 0.01f;
+                       });
+            };
+            float best = at[i], dist = free(at[i]) ? 0.f : 1e9f;
+            for (const auto& [a, b2] : no)
+                for (const float c : {a, b2})
+                    if (free(c) && std::abs(c - at[i]) < dist)
+                        best = c, dist = std::abs(c - at[i]);
+            if (dist < 1e9f && (step == 0.f || dist < 2.f * gap)) {
+                at[i] = best;
+                p[i]->z = z;
+                placed = true;
+                break;
+            }
+        }
+        if (!placed)
+            p[i]->z = z0;
     }
     const float k = now - r.ms > 500 ? 1.f : 1.f - std::exp(-static_cast<float>(now - r.ms) / 90.f);
     r.ms = now;
