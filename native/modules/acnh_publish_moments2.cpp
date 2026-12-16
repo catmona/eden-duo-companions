@@ -612,11 +612,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         break;
     }
     case 5: {
-        title(kTitles[5], "Orville at the desk");
+        title(kTitles[5], "");
         const uint16_t tk = by_label("MilePlaneTicket");
         const int t = tk ? in_pockets(tk) : 0;
-        look(tk ? icon(tk, 190) : "", "", "", "Ticket  \xC2\xB7  a trip to a mystery island",
-             tk ? name_of(tk) : "Nook Miles Tickets are not read");
+        look(tk ? icon(tk, 190) : "", "", "", "", tk ? name_of(tk) : "Nook Miles Tickets are not read");
         band(tk ? 1 : 0, "",
              t > 0 ? "You have " + Num(t) + " in your pockets, one per trip" : "None in your pockets yet");
         const int64_t tsell = tk ? sell_of(tk) : 0;

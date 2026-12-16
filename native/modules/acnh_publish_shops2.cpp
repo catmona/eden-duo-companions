@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// WHY: read from the save (Land.Shop, acnh_live.h M::Stock*): Nook Shopping's daily selection, Redd's boat, Leif's stall; not read: the catalog cursor, Kicks' and Saharah's stock, today's orders, Daisy Mae's last price, Label's theme and what the player wears
+// WHY: read from the save (Land.Shop, acnh_live.h M::Stock*): Nook Shopping's daily selection, Redd's boat, Leif's stall, the Able Sisters' racks; not read: the catalog cursor, Kicks' and Saharah's stock, today's orders, Daisy Mae's last price, Label's theme and what the player wears
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -45,7 +45,7 @@ int ForcedId() {
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
     char b[PROP_VALUE_MAX] = {};
     if (__system_property_get("debug.acnh.shops2", b) > 0)
-        return std::clamp(std::atoi(b), 0, 10);
+        return std::clamp(std::atoi(b), 0, 12);
 #endif
     return 0;
 }
@@ -73,7 +73,7 @@ int IdOf(std::string_view who) {
 }
 
 const char* const kTitles[] = {"", "Nook Shopping", "Daisy Mae", "C.J.", "Flick", "Jolly Redd",
-                               "Leif", "Kicks", "Saharah", "Label", "Mabel"};
+                               "Leif", "Kicks", "Saharah", "Label", "Mabel", "Nook Stop", "Able Sisters"};
 const char* const kSec1[] = {"If you order today", "If you buy now", "Next Sunday", "If you sell your fish to C.J.",
                              "If you sell your bugs to Flick", "If you buy it", "Her theme today", "To open the Able Sisters",
                              "Nook Miles+ today"};
@@ -119,7 +119,10 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     const int forced = ForcedId();
     const bool talking = talk.phase == TalkSession::Phase::Talk;
     nookstop_in = !forced && NookStopAt(s);
-    const int id = forced ? forced : nookstop_in ? 1 : talking ? IdOf(talk.who) : 0;
+    const int talk_id = talking ? IdOf(talk.who) : 0;
+    // WHY: inside the Able Sisters (structure 24) the shop screen shows what is sold; a talk there keeps it unless the talker has a screen
+    const bool tailor_here = live::SceneStructure(s.stage_name) == 24;
+    const int id = forced ? forced : nookstop_in ? 1 : talk_id ? talk_id : tailor_here ? 12 : 0;
     if (id == 0)
         s2_dismissed = false;
     s2_in = id != 0;
@@ -131,6 +134,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     for (int i = 1; i <= 10; ++i)
         o_s2.I("s2.is." + std::to_string(i), on && id == i && !(i == 1 && nookstop_in) ? 1 : 0);
     o_s2.I("s2.is.11", on && id == 1 && nookstop_in ? 1 : 0);
+    o_s2.I("s2.is.12", on && id == 12 ? 1 : 0);
     if (!on)
         return;
     const Lang l = static_cast<Lang>(lang);
@@ -431,7 +435,6 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         const int ck = id == 3 ? 1 : 0;
         const char* who = id == 3 ? "C.J." : "Flick";
         const char* what = id == 3 ? "fish" : "bugs";
-        fact = std::string{"Here today"} + kDot + "pays 1.5x for " + what;
         const auto is_kind = [&](uint16_t it) {
             for (const auto& c : cat->Critters(ck))
                 if (c.item == it)
@@ -640,6 +643,34 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                     std::to_string(coll::Artworks.size());
         break;
     }
+    case 12: {
+        if (wallet_ok)
+            fact = Num(wallet) + " Bells in your wallet";
+        s1 = -1;
+        if (s.stock_ok)
+            stock_grid(s.stock_tailor.data(), s.stock_tailor.size());
+        s2 = grid_on ? 5 : -1;
+        if (grid_on) {
+            int64_t all = 0;
+            for (const auto& g : grid)
+                all += g.each;
+            note = all > 0 ? "all " + std::to_string(grid.size()) + " for " + Num(all) + " Bells" : "";
+            not_owned(grid);
+            // WHY: the tailor's cursor is not read, so the card holds the first piece on the racks the player never owned
+            for (const auto& g : grid)
+                if (xs.collect_ok && !xs.Collected(g.id)) {
+                    look_icon = ItemArt(*cat, g.id, 190);
+                    name = name_of(g.id, g.free);
+                    kind = "You never owned it";
+                    kicon = std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit";
+                    segs.push_back({0, "Mabel's price", true});
+                    segs.push_back({1, "", false});
+                    segs.push_back({0, Num(g.each), false});
+                    break;
+                }
+        }
+        break;
+    }
     case 6:
     case 7:
     case 8: { // WHY: the visitors' stall stock is not read
@@ -769,8 +800,9 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         fact[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(fact[0])));
 
     o_s2.T("s2.fact", fact);
-    const bool cat_page = (id == 1 && !nookstop_in) || (id == 6 && grid_on && look_icon.find("npcphoto") != std::string::npos),
-               big = (id == 1 || id == 6 || id == 5) && grid_on,
+    const bool cat_page = (id == 1 && !nookstop_in) || (id == 6 && grid_on && look_icon.find("npcphoto") != std::string::npos) ||
+                          (id == 12 && look_icon.empty()),
+               big = (id == 1 || id == 6 || id == 5 || id == 12) && grid_on,
                sec1 = !t1.empty() && s1 >= 0 && !(id == 1 && nookstop_in && big);
     // WHY: the sections sit at fixed places (look card 134, section 1 452, section 2 756); a missing one lifts the rest
     const bool compact = !cat_page && (band < 0 || band_txt.empty());

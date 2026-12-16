@@ -1268,7 +1268,8 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
             };
             out.stock_ok = stock(M::StockCatalog, out.stock_catalog.data(), M::StockCatalogN) &&
                            stock(M::StockLeif, out.stock_leif.data(), M::StockLeifN) &&
-                           stock(M::StockRedd, out.stock_redd.data(), M::StockReddN);
+                           stock(M::StockRedd, out.stock_redd.data(), M::StockReddN) &&
+                           stock(M::StockTailor, out.stock_tailor.data(), M::StockTailorN);
             out.cranny_ok = true;
             for (uint32_t k = 0; k < M::StockCrannyDays && out.cranny_ok; ++k)
                 out.cranny_ok = stock(M::StockCranny + k * M::StockCrannyStride, out.stock_cranny[k].data(),

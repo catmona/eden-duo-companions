@@ -32,6 +32,8 @@ inline constexpr uint32_t ShopKabu = 0x490770; // WHY: KaburibaKabuka, ShopKabuk
 inline constexpr uint32_t StockCatalog = 0x4907B4, StockCatalogN = 10;
 inline constexpr uint32_t StockLeif = 0x490B38, StockLeifN = 10;
 inline constexpr uint32_t StockRedd = 0x490C38, StockReddN = 6;
+// WHY: the Able Sisters' racks of the day, Land.Shop 0x48DA60 (tailor block 0x48DA30), found by decoding two saves: 9 or 10 clothing records, then 0xFFFE
+inline constexpr uint32_t StockTailor = 0x48DA60, StockTailorN = 10;
 // WHY: Nook's Cranny's shelf: seven arrays of 22 records, 0x200 apart, one per weekday (Sunday first, tested by save decode only): 4 furniture, 6 flower bags, 4 walls, 4 floors, an umbrella, wrapping paper, a wet suit, a balloon or party item; rolled once a week
 inline constexpr uint32_t StockCranny = 0x48EF48, StockCrannyStride = 0x200, StockCrannyN = 22, StockCrannyDays = 7;
 inline constexpr uint32_t Museum = 0x491220;   // WHY: MuseumLevel, Date[1024], Item[1024]
@@ -164,6 +166,7 @@ struct LiveSnapshot {
     std::array<Item, M::StockCatalogN> stock_catalog{};
     std::array<Item, M::StockLeifN> stock_leif{};
     std::array<Item, M::StockReddN> stock_redd{};
+    std::array<Item, M::StockTailorN> stock_tailor{};
     /// Nook's Cranny's shelf, one array per weekday (M::StockCranny); read with the stocks above
     bool cranny_ok = false;
     std::array<std::array<Item, M::StockCrannyN>, M::StockCrannyDays> stock_cranny{};
