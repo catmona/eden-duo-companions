@@ -604,35 +604,40 @@ bool Notice(Art& art, const ArtKey& key, Image& out) {
     return true;
 }
 
-// WHY: the catalog's way: an item you have shows in colour, one you lack as a pale silhouette
+// WHY: the catalog's way: an item you have shows in colour, one you lack faded; the pictures are the items' own icons (Layout_FtrIcon_BromideNpc<Nml|Sp><Label>_Remake_0_0, Layout_FtrIcon_PosterNpc<Nml|Sp><Label>)
 bool Keepsake(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     const int w = std::clamp(key.Int("w", 272), 120, 400), h = std::clamp(key.Int("h", 200), 120, 300);
     const bool poster = key.Int("t", 0) == 1, have = key.Int("s", 1) == 2;
+    std::string up{key.Str("who")};
+    if (up.empty())
+        return false;
+    if (up[0] >= 'a' && up[0] <= 'z')
+        up[0] = static_cast<char>(up[0] - 'a' + 'A');
+    Image pic;
+    for (const char* fam : {"Nml", "Sp"}) {
+        pic = art.ModelIcon(poster ? "Layout_FtrIcon_PosterNpc" + std::string{fam} + up
+                                   : "Layout_FtrIcon_BromideNpc" + std::string{fam} + up + "_Remake_0_0");
+        if (!pic.Empty())
+            break;
+    }
+    if (pic.Empty())
+        return false;
     out = Image(w, h);
-    const int fh = h - 12, fw = poster ? fh * 4 / 5 : fh, x0 = (w - fw) / 2, y0 = poster ? 10 : 4;
-    const int b = poster ? 6 : 14;
-    const int ix0 = x0 + b, iy0 = y0 + b, ix1 = x0 + fw - b, iy1 = y0 + fh - (poster ? 10 : 4) - b;
-    if (have) {
-        Plate(art, out, x0, y0 + 6, x0 + fw, y0 + fh - (poster ? 10 : 4) + 6, poster ? 4 : 8, Th(Shade));
-        Plate(art, out, x0, y0, x0 + fw, y0 + fh - (poster ? 10 : 4), poster ? 4 : 8, Th(Cream));
-        RRect(out, ix0, iy0, ix1, iy1, 3, Th(p.light));
-    } else {
-        const gameicons::Source src = gameicons::From(art);
-        const Rgba edge = Th(draw::Mix(p.acc, Cream, 0.45f));
-        if (!gameicons::Stitch(src, out, x0 + 3, y0 + 3, x0 + fw - 3, y0 + fh - (poster ? 10 : 4) - 3, poster ? 6 : 12, 4, 14, 10, edge))
-            DashedRound(out, x0 + 3, y0 + 3, x0 + fw - 3, y0 + fh - (poster ? 10 : 4) - 3, poster ? 6 : 12, 4, 14, 10, edge);
+    Image f = draw::Fit(draw::CropAlpha(pic), w - 40, h - 8);
+    if (!have) {
+        const Rgba bg = Th(Cream);
+        for (size_t i = 0; i + 3 < f.rgba.size(); i += 4) {
+            const int l = (f.rgba[i] * 30 + f.rgba[i + 1] * 59 + f.rgba[i + 2] * 11) / 100;
+            f.rgba[i] = static_cast<uint8_t>((l * 45 + bg.r * 55) / 100);
+            f.rgba[i + 1] = static_cast<uint8_t>((l * 45 + bg.g * 55) / 100);
+            f.rgba[i + 2] = static_cast<uint8_t>((l * 45 + bg.b * 55) / 100);
+            f.rgba[i + 3] = static_cast<uint8_t>(f.rgba[i + 3] * 70 / 100);
+        }
     }
-    Image face;
-    if (const std::string who = key.Str("who"); !who.empty() && art.Load("icon/npc/" + who, face) && !face.Empty()) {
-        Image f = draw::Fit(draw::CropAlpha(face), (ix1 - ix0) * 0.86, (iy1 - iy0) * 0.86);
-        if (!have)
-            f = draw::MaskTint(f, Th(p.acc), 40);
-        draw::Composite(out, f, (ix0 + ix1 - f.w) / 2, (iy0 + iy1 - f.h) / 2);
-    }
-    if (poster && have)
-        Pin(art, out, w / 2.0 - 12, 0, 24 / 36.0, p.acc, true);
+    const int x0 = (w - f.w) / 2, y0 = (h - f.h) / 2;
+    draw::Composite(out, f, x0, y0);
     if (have) {
-        const int d = 52, cx = x0 + fw - d / 2 + 8, cy = y0 + d / 2 - 4;
+        const int d = 52, cx = std::min(w - d / 2, x0 + f.w - d / 4), cy = std::max(d / 2, y0 + d / 4);
         Disc(art, out, cx - d / 2, cy - d / 2, d, Th(p.acc));
         Glyph(art, out, 11, cx, cy, d * 0.56, Cream);
     }
