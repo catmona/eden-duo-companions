@@ -64,7 +64,7 @@ const char* const kRow[] = {"",         "office", "house",   "abd",    "stop",
 constexpr int Y1 = 128, GAP = 24;
 constexpr int HeroTall = 296, HeroShort = 208, HeroCompact = 164, PathH = 312, PathShort = 248,
               SlotsH = 214, MeterH = 164, GridHead = 92, GridRow = 120, GridGap = 16, MoneyH = 150,
-              StarsH = 330, StarsShort = 260, StampH = 640, FeatureH = 600;
+              StarsH = 330, StarsShort = 260, StampH = 640, FeatureH = 460;
 
 // WHY: the game shows no points; community tiers (Nookipedia "Island evaluation"): development /
 // scenery minimum for 1-5 stars
@@ -463,7 +463,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         break;
     }
     case Abd: {
-        title("ABD", "Bank of Nook");
+        title("ABD", "");
         std::string itxt;
         if (s.bank >= 0 && s.clock_ok && s.mo >= 1 && s.mo <= 12) {
             static const char* const mon[] = {"Jan.", "Feb.", "Mar.",  "Apr.", "May",  "June",
@@ -544,7 +544,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             {"Museum upgraded", yes(xs.museum_construction[0])}};
         if (kVariant == 1)
             gates.insert(gates.begin(), {"Bought from her on this visit", yes(xs.hgh_bought)});
-        feature(ui + "npcphoto?who=" + (hgh.empty() ? std::string{"hgh"} : hgh) + "&s=500",
+        feature(ui + "npcphoto?who=" + (hgh.empty() ? std::string{"hgh"} : hgh) + "&s=360",
                 kVariant == 1 ? "Toward the Able Sisters" : "On this visit",
                 kVariant == 1        ? (ready ? "Ready to be built" : "Her shop: not yet")
                 : xs.hgh_bought > 0  ? "You bought from her"
@@ -559,13 +559,10 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         title("Nook's Cranny", "Timmy and Tommy");
         const std::string tim = NpcLabel("Timmy");
         if (kVariant == 1 && days >= 0) {
-            feature(ui + "npcphoto?who=" + (tim.empty() ? std::string{"mmt"} : tim) + "&s=500",
-                    "Toward a bigger shop", "Day " + Num(std::min(days, 30)) + " of 30", "",
-                    days >= 30 ? "Open long enough" : Num(30 - days) + " more days open",
-                    std::min(days, 30) * 1000 / 30,
-                    {{"Mabel has visited", xs.tailor_count > 0},
-                     {"Sold about 200,000 Bells (not tracked)", false}},
-                    {}, "");
+            hero(ui + "npcphoto?who=" + (tim.empty() ? std::string{"mmt"} : tim) + "&s=220",
+                 "Toward a bigger shop", "Day " + Num(std::min(days, 30)) + " of 30",
+                 xs.tailor_count > 0 ? 2 : 1, "",
+                 xs.tailor_count > 0 ? "Mabel has visited" : "Mabel has not visited yet", {});
             break;
         }
         if (days < 0)
@@ -618,8 +615,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         const int up0 = std::max({xs.rating[live::ExtraSnapshot::RUpLife],
                                   xs.rating[live::ExtraSnapshot::RUpNature],
                                   xs.rating[live::ExtraSnapshot::RUpDev]});
-        title("Island rating", up0 > 0 ? "Isabelle's last report: better since this morning"
-                                       : "Isabelle's last report");
+        title("Island rating", up0 > 0 ? "Better since this morning" : "Isabelle's last report");
         o.I("rp.R.n", stars);
         for (int k = 0; k < 5; ++k) {
             o.I("rp.R.s" + std::to_string(k) + ".on", k < stars ? 1 : 0);
@@ -748,7 +744,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             std::vector<std::pair<std::string, bool>> v;
             for (int k = 0; k < need; ++k)
                 v.push_back({part ? item_icon(part, 90) : std::string{}, k < have});
-            feature(ui + "npcphoto?who=" + (gul.empty() ? std::string{"gul"} : gul) + "&s=500", "",
+            feature(ui + "npcphoto?who=" + (gul.empty() ? std::string{"gul"} : gul) + "&s=360", "",
                     left.empty() ? "Until 5 AM" : left, ui + "icon/timer?s=56",
                     have >= need ? "You have every part: give them to him" : "", -1, {}, v,
                     Num(have) + " of " + Num(need) + " communicator parts found");
@@ -814,8 +810,8 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             residents < 0 ? nm
             : room ? Num(10 - residents) + (10 - residents == 1 ? " plot free" : " plots free")
                    : "Your island is full";
-        if (kVariant == 1)
-            feature(ui + "npcphoto?who=" + who + "&s=500", "Ask them to move in?", state, "", "",
+        if (kVariant == 2)
+            feature(ui + "npcphoto?who=" + who + "&s=360", "Ask them to move in?", state, "", "",
                     -1, {}, {}, "");
         else
             hero(ui + "npcphoto?who=" + who + "&s=220", "Ask them to move in?", state, 0, "", "",
@@ -829,7 +825,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         // OtgTipsComplete*Build flags; Lottie and Wendell VIP rooms at the hotel
         // (acnh_publish_events.cpp EventCard); Wisp's spirit pieces have no known save flag
         const std::string name = Msg("String/Npc/STR_SNpcName", who, who);
-        const std::string pic = ui + "npcphoto?who=" + who + "&s=500";
+        const std::string pic = ui + "npcphoto?who=" + who + "&s=360";
         const auto until = [&](int h) {
             if (!s.clock_ok)
                 return std::string{};
@@ -874,11 +870,9 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                     {}, "");
         } else if ((who == "otg" || who == "otgB" || who == "wrl") && hotel) {
             title(name, "At the hotel");
-            feature(pic, "VIP guest",
-                    st.rfind("IdrHotelVipRoom", 0) == 0 ? "In this VIP room" : "In a VIP room", "",
-                    "", -1, {}, {}, "");
+            hero(ui + "npcphoto?who=" + who + "&s=220", "", "VIP guest", 0, "", "", {});
         } else if (who == "otg" || who == "otgB") {
-            title(name, "Paradise Planning");
+            title(name, "");
             static const char* const kF[][2] = {{"OtgTipsCompleteSchoolBuild", "School"},
                                                 {"OtgTipsCompleteCafeBuild", "Café"},
                                                 {"OtgTipsCompleteRestaulantBuild", "Restaurant"},
@@ -897,13 +891,13 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                     read ? fs : std::vector<std::pair<std::string, bool>>{}, {}, "");
         } else if (who == "wrl") {
             title(name, "Visiting today");
-            feature(pic, "", until(5).empty() ? "Visiting today" : until(5), ui + "icon/timer?s=56",
-                    "", -1, {}, {}, "");
+            hero(ui + "npcphoto?who=" + who + "&s=220", "",
+                 until(5).empty() ? "Visiting today" : until(5), 0, "", "", {});
         } else {
             const std::string wl = NpcLabel("Wisp");
             title(Msg("String/Npc/STR_SNpcName", wl.empty() ? who : wl, "Wisp"), "Tonight");
-            feature(pic, "", until(4).empty() ? "Visiting tonight" : until(4),
-                    ui + "icon/timer?s=56", "", -1, {}, {}, "");
+            hero(ui + "npcphoto?who=" + who + "&s=220", "",
+                 until(4).empty() ? "Visiting tonight" : until(4), 0, "", "", {});
         }
         break;
     }
