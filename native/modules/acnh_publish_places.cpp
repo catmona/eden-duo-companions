@@ -133,7 +133,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         if (s.miles >= 0)
             trips = Num(s.miles / 1000), trips_w = s.miles / 1000 == 1 ? "trip" : "trips",
             trips_s = miles + " miles";
-        place_bar_lab = "Kapp'n: at the dock";
+        place_bar_lab.clear();
         place_bar_ic = Face("kpp");
         place_bar_who = "kpp";
         break;
@@ -247,7 +247,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         // WHY: 200 Hotel Tickets per room designed is the game's constant; no table read holds it
         static constexpr int kTicketsPerDesign = 200;
         tb = "Room designs";
-        place_bar_lab = have >= 0 ? "Hotel Tickets in your pockets: " + Num(have) : "At the hotel";
+        place_bar_lab = have >= 0 ? "Hotel Tickets in your pockets: " + Num(have) : std::string{};
         place_bar_ic = std::string{Key} + "ui/icon/ticket?s=48";
         (void)kTicketsPerDesign;
         b = {{std::string{Key} + "ui/icon/ticket?s=44", "Hotel Tickets", "in your pockets", have >= 0 ? Num(have) : ""}};

@@ -949,7 +949,7 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     o.I("fw.force", force ? 1 : 0);
     o.I("fw.ok", ok ? 1 : 0);
     const bool de = lang == static_cast<int>(Lang::EUde);
-    const int rows_max = 7;
+    const int rows_max = 6;
     struct Row {
         int k;
         uint16_t uid, item;
@@ -1024,7 +1024,7 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
                 sub = c;
                 break;
             }
-        o.T(p + "sub", sub);
+        o.T(p + "sub", join(sub, size));
         o.T(p + "price", r.price ? Num(r.price) : "");
         o.I(p + "bx", r.price ? -DrawnW(widths, Num(r.price), 26) : 0);
         o.T(p + "size", size);
@@ -1064,7 +1064,7 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
 }
 
 namespace {
-constexpr int ToolTextW = 318, ToolNameE = 32, ToolSubE = 30, ToolColEnd = 1056, ToolCardEMax = 112;
+constexpr int ToolNameE = 32, ToolColEnd = 1056, ToolCardEMax = 112;
 std::string ToolSplit(TextWidth& w, const std::string& t, int px, int room) {
     if (t.empty() || DrawnW(w, t, px) <= room)
         return t;
@@ -1082,11 +1082,9 @@ struct ToolRow {
     int e = 0;
 };
 void ToolFit(TextWidth& w, ToolRow& r, int sw) {
-    const int pw = r.price.empty() ? 0 : DrawnW(w, r.price, 26) + (r.bell ? 28 : 12);
-    r.name = ToolSplit(w, r.name, 26, ToolTextW - 16 - pw);
-    r.sub = ToolSplit(w, r.sub, 26, sw);
-    r.e = (r.name.find('\n') != std::string::npos ? ToolNameE : 0) +
-          (r.sub.find('\n') != std::string::npos ? ToolSubE : 0);
+    if (r.sub.find('\n') == std::string::npos)
+        r.sub = ToolSplit(w, r.sub, 20, sw);
+    r.e = 0;
 }
 template <class O>
 void ToolPut(O& o, TextWidth& w, const std::string& P, int c, int slots, const std::vector<ToolRow>& rows, int base) {
@@ -1185,11 +1183,11 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
     const int nw = static_cast<int>(now.size()), nl = static_cast<int>(later.size());
     int a, b;
     if (nl == 0) {
-        a = std::min(std::max(nw, 1), 9);
+        a = std::min(std::max(nw, 1), 5);
         b = 0;
     } else {
-        a = std::min(std::max(nw, 1), 7 - std::min(nl, 2));
-        b = std::min(nl, 7 - a);
+        a = std::min(std::max(nw, 1), 5);
+        b = std::min({nl, 7 - a, 3});
     }
     const auto content = [&](int card, int i, int shown, const std::vector<Row>& rows) {
         std::string icon, nm, sub, price, size;
@@ -1220,7 +1218,7 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
                 if (info.shadow >= 0 && info.shadow < 8)
                     sub = de ? std::string{"Schatten "} + ShDe[info.shadow] : std::string{ShEn[info.shadow]} + " shadow";
                 if (info.speed >= 0 && info.speed <= 5)
-                    sub += (sub.empty() ? "" : ", ") + std::string{(de ? SpDe : SpEn)[info.speed]};
+                    sub += (sub.empty() ? "" : "\n") + std::string{(de ? SpDe : SpEn)[info.speed]};
             }
             else {
                 sub = info.place[de ? 1 : 0];
@@ -1232,7 +1230,7 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
             price = r.price ? Num(r.price) : "";
         }
         ToolRow t{icon, nm, sub, price, size, !price.empty()};
-        ToolFit(widths, t, 286);
+        ToolFit(widths, t, 150);
         return t;
     };
     const auto card_rows = [&](int card, int shown, const std::vector<Row>& rows) {
@@ -1514,7 +1512,7 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
     for (int i = 0; i < n; ++i) {
         const Row& r = rows[static_cast<size_t>(i)];
         ToolRow t{r.icon.empty() ? "" : std::string{Key} + r.icon + "?s=64", r.name, r.sub, r.val, "", r.bell};
-        ToolFit(widths, t, 286);
+        ToolFit(widths, t, 150);
         tr.push_back(t);
     }
     const int e0 = ToolE(tr);
