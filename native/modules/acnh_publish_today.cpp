@@ -691,7 +691,7 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
             own.push_back({de ? "Geschenk schicken" : "Send a gift",
                            nm + (de ? " hat Geburtstag, " : "'s birthday, ") + (de ? std::to_string(day) + ". " + mon
                                                                                   : mon + " " + std::to_string(day)),
-                           "icon/menu/Present", false});
+                           "icon/menu/WPaperGreen", false});
         }
     struct V {
         const char* who;
