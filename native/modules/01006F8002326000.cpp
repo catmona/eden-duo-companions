@@ -511,7 +511,8 @@ private:
 #if EDEN_ACNH_DIAGNOSTICS
     std::atomic<u64> img_count{0}, img_fail{0}, img_us_last{0}, img_us_max{0}, img_us_total{0};
 #endif
-    static constexpr std::array<std::string_view, 4> BootArt = {"bg/", "ui/nav/panel", "ui/title/logo", "ui/tex/WaitIcon"};
+    static constexpr std::array<std::string_view, 6> BootArt = {
+        "bg/", "ui/nav/panel", "ui/title/logo", "ui/tips", "ui/tex/LLoadTips", "ui/tex/WaitIcon"};
     static constexpr uint64_t BootMaxMs = 12000, BootUploadMs = 150;
     uint64_t boot_ms = 0;
     bool boot_shown = false;
