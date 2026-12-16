@@ -854,6 +854,8 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             return true;
         }
         out = art.ModelIcon("Layout_NpcBromide_NpcSp" + who);
+        if (out.Empty()) // WHY: a villager's photo is Layout_NpcBromide_NpcNml<who> (the places page's mystery-island visitor)
+            out = art.ModelIcon("Layout_NpcBromide_NpcNml" + who);
         if (const double s = key.Num("s", 0); s > 0 && !out.Empty())
             out = draw::Fit(out, s, s);
         return !out.Empty();
@@ -1147,6 +1149,12 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             out = draw::CropAlpha(out);
         } else if (n == "box")
             out = draw::CropAlpha(art.Tex("LPostBtn", "Icon_Box^w"));
+        // WHY: the game draws no rating stars; this is the custom design tool's own star
+        else if (n == "star")
+            out = draw::CropAlpha(
+                draw::MaskTint(art.Tex("LMyDesignPenSizeBtn", "MyDesignEditToolStar^s"), key.Col("c", C("f2b632"))));
+        else if (n == "check")
+            out = draw::CropAlpha(draw::MaskTint(art.Tex("LRecipeBtn", "WorkBenchCardCheckMark^t"), key.Col("c", C("fffbe9"))));
         else if (n == "timer")
             out = draw::CropAlpha(art.Tex("LTimer", "IconTimer^w"));
         else if (n == "milec")

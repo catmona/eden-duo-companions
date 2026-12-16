@@ -102,6 +102,14 @@ struct ExtraSnapshot {
     /// (HotelUnlockNormalRoomNumber, 0..8)
     enum Place { Roost, Pier, Katrina, Tailor, JohnnyNeed, HotelRooms, PlaceCount };
     std::array<int, PlaceCount> place = {-1, -1, -1, -1, -1, -1};
+    /// Isabelle's island rating, Land.EventFlag values (-1 not read; shared note acnh-island-rating-flags):
+    /// IslandEvaluationUnlock, IslandEvaluationClearTkkLive, SzaIslandEvaluationBeforeLife / BeforeNatural (last
+    /// points), BeforeDevelopment (elements), TodayRankUpdate, Improvement{Life,Natural,Develop}Today, and
+    /// ReputaionMyIsland (the island's stars)
+    enum Rate { REvalUnlock, RClearKK, RLife, RNature, RDev, RToday, RUpLife, RUpNature, RUpDev, RStars, RateCount };
+    std::array<int, RateCount> rating = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    /// Land EventFlag RcoUnlockBridgeSlopePlus2: the Pro Construction License (2 more bridges and inclines), -1 not read
+    int bridge_plus2 = -1;
 };
 
 class ExtraReader {
@@ -129,6 +137,8 @@ public:
     int land_shop_gate[4] = {-1, -1, -1, -1};
     std::array<int, ExtraSnapshot::DailyCount> flag_daily = {-1, -1, -1, -1, -1, -1, -1, -1};
     std::array<int, ExtraSnapshot::PlaceCount> land_place = {-1, -1, -1, -1, -1, -1};
+    std::array<int, ExtraSnapshot::RateCount> land_rating = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    int land_bridge_plus2 = -1; ///< land RcoUnlockBridgeSlopePlus2
 
 private:
     bool Resolve(const Guest& g);

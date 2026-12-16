@@ -517,6 +517,13 @@ private:
     int pg2_was = 0, pg2_scr = 0;
     int Pg2Of(const live::LiveSnapshot& s) const;
     void BuildProgress2(const live::LiveSnapshot& s);
+    Out o_rp;
+    bool rs_up = false; ///< the one-fact sheet is over Home (acnh_publish_rdplaces.cpp); the talk card stays away under it
+    bool rp_dismissed = false; ///< the Island button closed the places screen until it changes
+    int rp_was = 0;
+    uint64_t rp_t0 = 0; ///< when the places screen last changed (its forms fade in after it)
+    int s2_id = 0;      ///< BuildShops2's screen this tick (0 none)
+    void BuildPlacesRd(const live::LiveSnapshot& s);
     Out o_ward;
     bool ward_dismissed = false; ///< the Island button closed it until the pockets close
     bool ward_chooser = false;   ///< opened from the Pages chooser's Wardrobe tile (no game signal needed); the Island button ends it

@@ -97,6 +97,10 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         kind = 5;
     else if (xs.online)
         kind = 7;
+    // WHY: the one-fact sheet lies over Home's own page (owner A97), so a visit at the hotel keeps Home under it
+    // (rs_up: acnh_publish_rdplaces.cpp, set the frame before, BuildPlacesRd runs after this)
+    if (rs_up && kind >= 2)
+        kind = xs.online ? 7 : 0;
     if (const int f = ForcedPlace(); f >= 0 && f <= 7)
         kind = f;
     place_kind = kind;

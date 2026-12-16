@@ -474,7 +474,7 @@ constexpr Field<S> ExtraFields[] = {
         LAB_I(market_construction2), LAB_I(shop_level_map), LAB_I(tailor_level), LAB_I(museum_level),
         LAB_I(camp_level), LAB_I(field_rev), LAB_I(field_y), LAB_I(field_m), LAB_I(field_d),
         LAB_I(land_id), LAB_I(recipes), LAB_I(market_days), LAB_I(tailor_count), LAB_I(tailor_ready),
-        LAB_I(hgh_bought),
+        LAB_I(hgh_bought), LAB_I(bridge_plus2),
         {"collect",
          [](ExtraSnapshot& x, const J& v) {
              x.collect_bits.assign(0x754, 0);
@@ -540,6 +540,7 @@ constexpr Field<S> ExtraFields[] = {
         {"moving", [](ExtraSnapshot& x, const J& v) { Nums(v, x.moving); }},
         {"gave", [](ExtraSnapshot& x, const J& v) { Nums(v, x.gave); }},
         {"place", [](ExtraSnapshot& x, const J& v) { Nums(v, x.place); }},
+        {"rating", [](ExtraSnapshot& x, const J& v) { Nums(v, x.rating); }},
     };
 }
 namespace {
