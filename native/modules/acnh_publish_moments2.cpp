@@ -854,8 +854,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     o.I("m2.hsc", tiny ? 462 : compact ? 692 : 1000);
     const bool full2 = p2_on && (list_n > 0 || !slot_row.empty()) && wide.v.empty();
     o.I("m2.p2on", full2 ? 1 : 0);
-    o.I("m2.p2dy", (want == 2 || want == 3) && !p1_on ? -304 : short_tiles ? -50 : 0);
-    o.I("m2.p2dy2", ((want == 2 || want == 3) && !p1_on ? -304 : short_tiles ? -50 : 0) + list_extra);
+    o.I("m2.p2dy", ((want == 2 || want == 3) && !p1_on ? -304 : short_tiles ? -50 : 0) + p2y - cut);
+    o.I("m2.p2dy2", ((want == 2 || want == 3) && !p1_on ? -304 : short_tiles ? -50 : 0) + list_extra + p2y - cut);
     o.I("m2.t3l", tiles_n == 3 && !short_tiles ? 1 : 0);
     o.I("m2.t3s", tiles_n == 3 && short_tiles ? 1 : 0);
     o.I("m2.p1l", p1_on && !short_tiles ? 1 : 0);
