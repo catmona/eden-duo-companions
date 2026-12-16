@@ -828,7 +828,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     // WHY: the page's places (h/patch_v5talkr2.py): the column runs ColTop .. Foot (the mat's foot); the photo and poster sit on its foot
     // WHY: Lift = the kicker's likes line (h/patch_v5talkr2.py, y 262): with the likes in their own section the kicker rule and column rise by it
     constexpr int ColTop = 310, Foot = 990, Gap = 32, LabelH = 36, Lift = 36;
-    constexpr int SecH[TalkSections] = {40, 180, 80, 220, 80};
+    constexpr int SecH[TalkSections] = {80, 180, 80, 220, 80};
     bool on[TalkSections] = {card && f.notice > 0, card && f.tier >= 0, card && !f.bday.empty(), card && f.keep != 0, false};
     // WHY: no pattern in spare room (owner 12-16): the photo and poster take the largest size step that fits, and the likes get their own section when the slots can still be large
     const auto fit = [&](bool likes) {
