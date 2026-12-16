@@ -490,7 +490,10 @@ void Publisher::PublishVillagerFocus(const EdenDsmodHostApi& host, const live::L
         for (int bnd = 0; bnd < kIconBands; ++bnd)
             host.publish_text(host.userdata, (q + "hk" + std::to_string(bnd)).c_str(),
                               RingKey(IconBandScale(bnd), it != villager_last.end() ? 0 : HouseHalf).c_str());
-        host.publish_text(host.userdata, (q + "pk").c_str(), (std::string{Key} + "map/none").c_str());
+        host.publish_text(host.userdata, (q + "pk").c_str(),
+                          (e < mres_sel.size() && !mres_sel[e].empty() ? mres_sel[e] + "&part=2&cap=0"
+                                                                       : std::string{Key} + "map/none")
+                              .c_str());
     }
 }
 
@@ -805,8 +808,10 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
             entries.resize(18);
         mres_label.clear();
         mres_home.clear();
+        mres_sel.clear();
         for (const auto& en : entries) {
             mres_label.push_back(en.label);
+            mres_sel.push_back(en.selkey);
             mres_home.emplace_back(en.house ? en.wx : NAN, en.house ? en.wz : NAN);
         }
         o_map.I("mres.n", static_cast<int64_t>(entries.size()));
@@ -841,8 +846,7 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
                             : en.fac_head + "&w=" + std::to_string(std::lround(en.fw * f)) +
                                   "&h=" + std::to_string(std::lround(en.fh * f)) + "&part=1");
             }
-            o_map.T(q + "pk", en.fac_head.empty() ? std::string{Key} + "map/none"
-                                                  : en.selkey + "&part=2&cap=0");
+            o_map.T(q + "pk", en.selkey + "&part=2&cap=0");
             const double half = en.fac_head.empty() ? 36 * kZoomPpu / 0.8 * 1.3 / 2 : en.fh / 2;
             o_map.I(q + "py", std::lround((en.wz - half / kZoomPpu) * 10));
             o_map.I("map.hit." + std::to_string(e) + ".x", std::lround(en.wx * 10));

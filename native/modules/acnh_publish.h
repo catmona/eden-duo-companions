@@ -184,6 +184,7 @@ private:
     std::vector<std::string> mres_label; ///< villager label per mres entry (empty: a player)
     /// world (x, z) of each mres entry's house (NaN: none), for the at-home badges
     std::vector<std::pair<float, float>> mres_home;
+    std::vector<std::string> mres_sel;
     /// the at-home badges pushed apart (pilot3 home.py spread), worked out once per house list and
     /// map scale: the list it was made from, the gap (world units) and the result
     std::vector<std::pair<float, float>> home_spread_src, home_spread;
