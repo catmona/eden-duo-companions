@@ -766,13 +766,13 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             const Rgba fill = theme::Fill(key.Col("c", C("fffbe8")));
             const theme::Scope raw{0};
             out = Card(art, w, h, fill, r);
-        } else if (key.Flag("flat") || key.params.contains("ne")) {
+        } else if (key.Flag("flat") || key.Int("ne", 0)) {
             const Rgba fill = theme::Fill(key.Col("c", C("fffbe8")));
             const theme::Scope raw{0};
             out = draw::MaskTint(draw::Nine(art.Tex("LMenuDeviceBtn", "DeviceBtnBase^s"), 52, w, h, std::max(r, 2.0)), fill);
         } else
             out = Card(art, w, h, key.Col("c", C("fffbe8")), r);
-        if (!key.params.contains("ne") && key.params.contains("e")) {
+        if (!key.Int("ne", 0) && key.params.contains("e")) {
             const double t = std::clamp(key.Num("t", 2), 1.0, 8.0);
             Image o = Card(art, w, h, key.Col("e", C("e2d3a6")), r);
             draw::Composite(o, Card(art, w - 2 * t, h - 2 * t, key.Col("c", C("fffbe8")), std::max(r - t, 2.0)),
@@ -791,6 +791,38 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
     if (g == "tips") {
         out = ui::Tips(art, key.Num("w", 600), key.Num("h", 216), key.Col("c", C("fffbe8")));
         return !out.Empty();
+    }
+    if (g == "inkbar") {
+        // WHY: critic 12-16: a meter takes the game's own meter art, the custom-design ink meter (LBoardEditInkMeter:
+        // a base, the empty groove and the ink, each a left end and a right end); part=track draws base and groove,
+        // part=fill the ink in the groove's shape (a sliced bar fill: ends kept, middle stretched)
+        const int w = std::clamp(key.Int("w", 334), 40, 1240), h = std::clamp(key.Int("h", 28), 12, 96);
+        const double k = h / 64.0;
+        const int lw = static_cast<int>(std::lround(44 * k)), rw = static_cast<int>(std::lround(16 * k));
+        const auto shape = [&](const char* l, const char* r, double y0, double y1) {
+            Image m{w, h};
+            const Image L = art.Tex("LBoardEditInkMeter", l), R = art.Tex("LBoardEditInkMeter", r);
+            if (L.Empty() || R.Empty())
+                return Image{};
+            draw::Composite(m, draw::AlphaMask(draw::Resize(L, lw, h)), 0, 0);
+            draw::Composite(m, draw::AlphaMask(draw::Resize(R, rw, h)), w - rw, 0);
+            draw::FillRect(m, lw - 1, y0 * k, w - rw + 1, y1 * k, C("ffffff"));
+            return m;
+        };
+        const Image base = shape("BoardInkBarBaseL^s", "BoardInkBarBaseR^s", 4, 61);
+        const Image groove = shape("BoardInkBarEmptyL^s", "BoardInkBarEmptyR^s", 10, 55);
+        if (base.Empty() || groove.Empty())
+            return false;
+        const Rgba edge = theme::Fill(key.Col("e", C("e2d3a6"))), track = theme::Fill(key.Col("k", C("f4ecd5"))),
+                   ink = theme::Fill(key.Col("c", C("4ba482")));
+        const theme::Scope raw{0};
+        if (key.Str("part", "track") == "fill") {
+            out = draw::MaskTint(groove, ink);
+        } else {
+            out = draw::MaskTint(base, edge);
+            draw::Composite(out, draw::MaskTint(groove, track), 0, 0);
+        }
+        return true;
     }
     if (g == "paper")
         return ui::BuildPaper(art, key, n, out);

@@ -166,6 +166,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     // WHY: the Nook Miles ticket of the shop list (LBtnListShopBtn Icon_Mile_S^t), not the pale menu mark
     const std::string mile34 = ui + "icon/miles?s=34", mile44 = ui + "icon/miles?s=44";
     bool band_face = false;
+    bool band_flat = false;
     std::string kicon40;
 
     const auto title = [&](const std::string& t, const std::string& sub) {
@@ -187,7 +188,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     const auto band = [&](int type, const std::string& bicon, const std::string& txt) {
         static const char* const cols[] = {"", "fbe9b8", "dcefd9", "fbe3d2"};
         const bool on = type > 0 && type < 4 && !txt.empty();
-        o.T("m2.band", on ? ui + "card?w=872&h=64&r=22&c=" + cols[type] : std::string{});
+        // WHY: final critic 12-16: Storage's flat band takes the Pockets DIY band's colour (its night tone too)
+        o.T("m2.band", on ? ui + "card?w=872&h=64&r=22&c=" + (band_flat && type == 2 ? std::string{"dcefe0"} : std::string{cols[type]}) +
+                                (band_flat ? "&ne=1" : "")
+                          : std::string{});
         o.T("m2.bicon", on ? bicon : std::string{});
         o.T("m2.btxt", on ? txt : std::string{});
         o.I("m2.bx", bicon.empty() ? -38 : band_face ? 12 : 0);
@@ -297,7 +301,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     const std::string wallet = s.wallet >= 0 ? Num(s.wallet) : "", miles = s.miles >= 0 ? Num(s.miles) : "";
     switch (want) {
     case 1: {
-        title(kTitles[1], "In your house");
+        // WHY: rd-1216 bag round 2 (critic: the page was bare under y725): Storage takes the game's own storage-screen
+        // form: the item card, then the pockets in the game's rows with a box on every stack that has more at home,
+        // then what can be filled from storage and the storage meter (Pockets' bottom row form)
+        title(kTitles[1], "");
         struct Have {
             uint16_t id;
             uint32_t free;
@@ -308,115 +315,119 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             const live::Item& it = s.pockets[i];
             if (it.Empty())
                 continue;
-            const auto* ci = cat->FindItem(it.id);
-            const int mx = ci ? ci->stack_max : 0;
-            if (mx <= 1)
-                continue;
             auto h = std::find_if(hv.begin(), hv.end(), [&](const Have& x) { return x.id == it.id; });
             if (h == hv.end())
                 hv.push_back({it.id, it.free, 0, 0, 0}), h = hv.end() - 1;
+            const auto* ci = cat->FindItem(it.id);
+            const int mx = ci ? ci->stack_max : 0;
             const int n = StackCount(*cat, it);
             h->pockets += n;
-            h->room += std::max(0, mx - n);
+            h->room += mx > 1 ? std::max(0, mx - n) : 0;
         }
         for (const live::Item& it : s.chest)
             if (!it.Empty())
                 for (auto& h : hv)
                     if (h.id == it.id)
                         h.home += StackCount(*cat, it);
-        int at = -1;
-        if (s.bag_cursor >= 0 && s.bag_cursor < slots && !s.pockets[s.bag_cursor].Empty())
-            for (size_t k = 0; k < hv.size(); ++k)
-                if (hv[k].id == s.pockets[s.bag_cursor].id)
-                    at = static_cast<int>(k);
-        const bool on_cursor = at >= 0;
-        if (at < 0)
-            for (size_t k = 0; k < hv.size() && at < 0; ++k)
-                if (hv[k].home > 0)
-                    at = static_cast<int>(k);
-        if (at < 0 && !hv.empty())
-            at = 0;
         const bool chest_read = !s.chest.empty();
         int chest_n = 0;
         for (const live::Item& it : s.chest)
             chest_n += it.Empty() ? 0 : 1;
         const int chest_cap = house::Cap(s);
-        if (at < 0) {
-            look("", "", ui + "icon/storage?s=30", "Under your pockets cursor", "Nothing that stacks in your pockets");
+        const auto have_of = [&](uint16_t id) -> const Have* {
+            for (const Have& h : hv)
+                if (h.id == id)
+                    return &h;
+            return nullptr;
+        };
+        int cur = s.bag_cursor >= 0 && s.bag_cursor < slots && !s.pockets[s.bag_cursor].Empty() ? s.bag_cursor : -1;
+        // WHY: with no game cursor read, the first stack that can be filled from storage, else the first stack, else the first item
+        for (int pass = 0; pass < 3 && cur < 0; ++pass)
+            for (int i = 0; i < slots && cur < 0; ++i) {
+                if (s.pockets[i].Empty())
+                    continue;
+                const Have* h = have_of(s.pockets[i].id);
+                if (pass == 2 || (h && h->room > 0 && (pass == 1 || h->home > 0)))
+                    cur = i;
+            }
+        o.I("m2.chest", 1);
+        const int rows = std::clamp((slots + 9) / 10, 1, 4);
+        o.I("m2.k.rows", rows);
+        o.I("m2.k.dy", (rows - 4) * 96);
+        for (int i = 0; i < 40; ++i) {
+            const std::string p = "m2.k." + std::to_string(i) + ".";
+            const bool in = i < slots;
+            const live::Item& it = s.pockets[i];
+            const int n = in && !it.Empty() ? StackCount(*cat, it) : 0;
+            const Have* h = n > 0 ? have_of(it.id) : nullptr;
+            o.I(p + "in", in ? 1 : 0);
+            o.T(p + "icon", n > 0 ? std::string{Key} + "icon/item/" + std::to_string(it.id) + "?s=96&trim=1" : "");
+            o.I(p + "n", n);
+            o.T(p + "x", n >= 2 ? "x" + Num(n) : "");
+            o.I(p + "home", h && h->home > 0 ? 1 : 0);
+        }
+        o.I("m2.k.cur.on", cur >= 0 ? 1 : 0);
+        o.I("m2.k.cx", cur >= 0 ? (cur % 10) * 116 : 0);
+        o.I("m2.k.cy", cur >= 0 ? (cur / 10) * 96 : 0);
+        if (cur < 0) {
+            look("", "", ui + "icon/pocket?s=30", "Under your pockets cursor", "Your pockets are empty");
             band(0, "", "");
             facts({});
-            pill("p1", "", "");
-            tiles({});
         } else {
-            const Have& h = hv[static_cast<size_t>(at)];
-            const auto* ci = cat->FindItem(h.id);
-            const int mx = ci ? ci->stack_max : 0;
-            const std::string nm = name_of(h.id, h.free);
-            look(icon(h.id, 190), "", ui + "icon/pocket?s=30", on_cursor ? "Under your pockets cursor" : "In your pockets", nm);
-            band(1, "",
-                 !chest_read   ? "You carry " + Num(h.pockets)
-                 : h.home == 0 ? std::string{"None of it is put away at home"}
-                               : "You carry " + Num(h.pockets) + ", and " + Num(h.home) + " more are put away");
-            const int64_t sell = sell_of(h.id);
-            facts({{"Stacks of", "", Num(mx)}, {"Nook's buys", bell34, sell > 0 ? Num(sell) : ""}});
+            const live::Item& it = s.pockets[cur];
+            const Have& h = *have_of(it.id);
             const int take = chest_read ? std::min(h.room, h.home) : 0;
-            pill("p1", !chest_read     ? "Your pocket stacks"
-                       : take > 0      ? (take == h.home ? "If you take all " + Num(take) + " out"
-                                                         : "If you take " + Num(take) + " out")
-                       : h.home > 0    ? "Your stack is full"
-                                       : "Your stack and your storage",
-                 "");
-            const int after = h.pockets + take;
-            const int stacks = mx > 0 ? (after + mx - 1) / mx : 0;
-            const int room_after = stacks * mx - after;
-            tiles({{take > 0 ? "You will carry" : "Your stack", icon(h.id, 44), Num(after),
-                    room_after == 0 ? "a full stack" : "room for " + Num(room_after) + " more"},
-                   chest_read && take > 0
-                       ? Tile{"Left at home", ui + "icon/storage?s=44", Num(h.home - take),
-                              h.home - take > 0 ? "from " + Num(h.home) : "none left"}
-                   : chest_read ? Tile{"Put away", ui + "icon/storage?s=44", Num(chest_n),
-                                       chest_cap > 0 ? "of " + Num(chest_cap) + " spaces" : ""}
-                                : Tile{"Room in them", icon(h.id, 44), Num(h.room), h.room ? "more fit" : "all full"}});
+            band_flat = true;
+            // WHY: critic round 5: one pocket mark: the kicker takes the With you bag (icon/menu/Bag)
+            look(icon(it.id, 190), "", std::string{Key} + "icon/menu/Bag?s=30&trim=1",
+                 s.bag_cursor == cur ? "Under your pockets cursor" : "In your pockets", name_of(it.id, it.free));
+            const std::string tk =
+                 !chest_read    ? std::string{}
+                 : h.home == 0  ? std::string{}
+                 : take == 0    ? "Your stack is full, " + Num(h.home) + " more at home"
+                 : take == h.home ? "Take all " + Num(take) + " out and you carry " + Num(h.pockets + take)
+                                  : "Take " + Num(take) + " out to fill it, " + Num(h.home - take) + " stay at home";
+            band(0, "", "");
+            facts({});
+            // WHY: critic round 4, one format per kind: the facts as Pockets stacks them; the take-out sum on its own line
+            // WHY: critic round 5: "None of it is put away" said what "In storage 0" says; no line, the facts close up
+            o.T("m2.tk", tk);
+            o.I("m2.tk.on", tk.empty() ? 0 : 1);
+            o.I("m2.v.fy", tk.empty() ? -44 : 0);
+            const int64_t sell = sell_of(it.id);
+            o.T("m2.v.l.sell", "Sells for");
+            o.T("m2.v.sell", sell > 0 ? Num(sell) : "-");
+            o.T("m2.v.l.held", "With you");
+            o.T("m2.v.held", Num(h.pockets));
+            o.T("m2.v.l.stor", "In storage");
+            o.T("m2.v.stor", chest_read ? Num(h.home) : "");
         }
-        std::vector<Row> rs;
-        int ring = -1;
+        pill("p1", "", "");
+        tiles({});
+        pill("p2", "", "");
+        list(3, {}, "");
+        std::vector<const Have*> fill;
         for (const Have& h : hv)
-            if (h.room > 0 && h.home > 0) {
-                if (at >= 0 && h.id == hv[static_cast<size_t>(at)].id)
-                    ring = static_cast<int>(rs.size());
-                const int k = std::min(h.room, h.home);
-                rs.push_back({icon(h.id, 52), name_of(h.id, h.free) + " x" + Num(h.pockets), "",
-                              (k == h.home ? "take all " : "take ") + Num(k), ""});
-            }
-        const bool topup = !rs.empty();
-        if (!topup && chest_read) {
-            std::vector<std::pair<uint16_t, uint32_t>> kinds;
-            std::vector<int> counts;
-            for (const live::Item& it : s.chest) {
-                if (it.Empty())
-                    continue;
-                size_t k = 0;
-                while (k < kinds.size() && kinds[k].first != it.id)
-                    ++k;
-                if (const auto* ki = cat->FindItem(it.id); !ki || ki->stack_max <= 1)
-                    continue;
-                if (k == kinds.size())
-                    kinds.push_back({it.id, it.free}), counts.push_back(0);
-                counts[k] += StackCount(*cat, it);
-            }
-            std::vector<size_t> ord(kinds.size());
-            for (size_t k = 0; k < ord.size(); ++k)
-                ord[k] = k;
-            std::stable_sort(ord.begin(), ord.end(), [&](size_t a, size_t b) { return counts[a] > counts[b]; });
-            for (const size_t k : ord) {
-                if (at >= 0 && kinds[k].first == hv[static_cast<size_t>(at)].id)
-                    ring = static_cast<int>(rs.size());
-                rs.push_back({icon(kinds[k].first, 52), name_of(kinds[k].first, kinds[k].second), "",
-                              "x" + Num(counts[k]), ""});
-            }
+            if (chest_read && h.room > 0 && h.home > 0 && !(cur >= 0 && h.id == s.pockets[cur].id))
+                fill.push_back(&h);
+        // WHY: final critic 12-16: with nothing to fill, no "Fill from storage" line: the storage meter takes the row
+        o.T("m2.f.l", chest_read && !fill.empty() ? "Fill from storage" : "");
+        o.T("m2.f.none", "");
+        for (int j = 0; j < 2; ++j) {
+            const std::string p = "m2.f." + std::to_string(j) + ".";
+            const bool on = j < static_cast<int>(fill.size());
+            const Have* h = on ? fill[static_cast<size_t>(j)] : nullptr;
+            o.T(p + "i", on ? icon(h->id, 52) : "");
+            o.T(p + "n", on ? name_of(h->id, h->free) : "");
+            const int k = on ? std::min(h->room, h->home) : 0;
+            o.T(p + "t", on ? (k == h->home ? "take all " : "take ") + Num(k) : "");
         }
-        pill("p2", topup ? "Stacks with room" : chest_read && !rs.empty() ? "Biggest piles at home" : "Stacks with room", "");
-        list(3, rs, chest_read ? (chest_n ? "Nothing that stacks is put away" : "Your storage is empty") : "Open a storage page to match it to your pockets", ring < 6 ? ring : -1);
+        o.T("m2.st.l", chest_read ? "Spaces used at home" : "");  // WHY: critic round 5: the page is Storage already
+        o.T("m2.st", chest_read ? Num(chest_n) + (chest_cap > 0 ? " of " + Num(chest_cap) : std::string{}) : "");
+        o.I("m2.st.m", chest_read && chest_cap > 0 && !fill.empty() ? 1 : 0);
+        o.I("m2.st.wide", chest_read && chest_cap > 0 && fill.empty() ? 1 : 0);
+        o.I("m2.st.x", fill.empty() ? 60 - 842 : 0);
+        o.I("m2.st.b", chest_read && chest_cap > 0 ? static_cast<int>(std::min<int64_t>(1000, int64_t{chest_n} * 1000 / chest_cap)) : 0);
         break;
     }
     case 2: {
