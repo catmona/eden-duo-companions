@@ -477,18 +477,22 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                             if (const int h = in_pockets(m); h > most_n)
                                 most = m, most_n = h;
             look(most ? icon(most, 190) : "", "", "", most ? "In your pockets: " + Num(most_n) : "", most ? name_of(most) : "");
-            band(most ? 1 : 0, "", "No recipe for it learned yet");
-            if (most)
-                chips.push_back({"", "Recipes to find:"});
-            for (const auto& r : recipes)
-                if (most && r.data_type == kCooking && chips.size() < 3 &&
-                    std::any_of(r.materials.begin(), r.materials.end(), [&](const auto& mt) { return mt.first == most; }))
-                    chips.push_back({art(r.item, 40), name_of(r.item)});
-            facts({});
+            band(0, "", "");
+            const int64_t msell = most ? sell_of(most) : 0;
+            facts({{"Nook's buys one", bell34, msell > 0 ? Num(msell) : ""}});
             pill("p1", "", "");
             tiles({});
-            list(3, {}, "");
-            pill("p2", "", "");
+            std::vector<Row> rs;
+            for (const auto& r : recipes)
+                if (most && r.data_type == kCooking && rs.size() < 6 && w26(name_of(r.item)) <= 220)
+                    for (const auto& [m, n] : r.materials)
+                        if (m == most) {
+                            rs.push_back({art(r.item, 52), name_of(r.item), "", "",
+                                          "needs " + Num(n) + " \xC2\xB7  has " + Num(most_n)});
+                            break;
+                        }
+            pill("p2", rs.empty() ? "" : "Recipes to find", "");
+            list(3, rs, "");
             break;
         }
         const Catalog::Recipe& top = *mine.front();
