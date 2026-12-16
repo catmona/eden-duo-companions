@@ -431,6 +431,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         const int ck = id == 3 ? 1 : 0;
         const char* who = id == 3 ? "C.J." : "Flick";
         const char* what = id == 3 ? "fish" : "bugs";
+        fact = std::string{"Here today"} + kDot + "pays 1.5x for " + what;
         const auto is_kind = [&](uint16_t it) {
             for (const auto& c : cat->Critters(ck))
                 if (c.item == it)
@@ -484,10 +485,17 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                                                                                                         : 0;
                 look_bg = std::string{Key} + "ui/crit/wpic/1/0?w=260&h=260&bare=1&water=" + std::to_string(wt);
             }
+            const bool de = l == Lang::EUde;
+            std::string place = ci.place[de ? 1 : 0];
+            if (!de && !place.empty() && place[0] >= 'A' && place[0] <= 'Z')
+                place[0] = static_cast<char>(place[0] - 'A' + 'a');
+            kind = std::string{id == 3 ? (de ? "Fisch" : "Fish") : (de ? "Insekt" : "Bug")} + (place.empty() ? "" : kDot + place);
+            kicon = std::string{Key} + (id == 3 ? "ui/tex/LBookCatBtnS_00/IconCatFish^s?w=34&h=34&fill=fit&c=ffffffff" : "ui/tex/LBookCatBtnS_00/IconCatInsect^s?w=34&h=34&fill=fit&c=ffffffff");
             name = name_of(lk->id, lk->free);
             if (s.donated_ok) {
-                kind = donated(lk->id) ? "In the museum" : "Not in the museum yet: keep one";
-                kicon = donated(lk->id) ? std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit" : std::string{};
+                band = donated(lk->id) ? 0 : 1;
+                band_txt = band ? "Keep one for the museum - not donated yet" : "Donated to the museum";
+                band_face = std::string{Key} + "icon/npc/owl?s=36&trim=1";
             }
             segs.push_back({0, std::string{who} + " pays", true});
             segs.push_back({1, "", false});
@@ -497,13 +505,14 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             segs.push_back({1, "", false});
             segs.push_back({0, Num(lk->each), false});
         } else {
+            kind = std::string{"In your pockets"};
             nrt = std::string{"No "} + what + " in your pockets";
             nr = std::string{"Hold "} + (id == 3 ? "a fish" : "a bug") + " to see what " + who + " pays";
             segs.push_back({0, std::string{who} + " pays", true});
             segs.push_back({2, "", false});
             segs.push_back({0, "Nook's Cranny", true});
         }
-        s1 = -1;
+        s1 = id == 3 ? 3 : 4;
         int nkeep = 0;
         for (const auto& g : held)
             nkeep += s.donated_ok && !donated(g.id) ? 1 : 0;
@@ -511,7 +520,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                       "for " + std::to_string(nf) + (id == 3 ? " fish" : nf == 1 ? " bug" : " bugs") +
                           (nkeep > 0 ? ", " + std::to_string(nkeep) + " kept" : ""),
                       1, ""});
-        t1.push_back({"Nook's Cranny pays", slots ? Num(nk) : "", slots ? Num(tot - nk) + " less" : "", 1, ""});
+        t1.push_back({"Nook's would pay", slots ? Num(nk) : "", slots ? Num(tot - nk) + " less" : "", 1, ""});
         s2 = id == 3 ? 2 : 3;
         note = "best first";
         std::stable_sort(grid.begin(), grid.end(),
@@ -602,12 +611,6 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             segs.push_back({1, "", false});
             segs.push_back({0, Num(pick->each), false});
             segs.push_back({0, "real", false});
-            if (wallet_ok && wallet >= pick->each) {
-                segs.push_back({2, "", false});
-                segs.push_back({0, "Wallet after", true});
-                segs.push_back({1, "", false});
-                segs.push_back({0, Num(wallet - pick->each), false});
-            }
         } else if (fake > 0) {
             name = "No real art today";
             wallet_segs();

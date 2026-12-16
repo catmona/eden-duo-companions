@@ -231,10 +231,7 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
     o_sold.T("sold.best", sold_before <= 0 ? std::string{} : Num(sold_before));
     o_sold.T("sold.best.k", sold_before <= 0 ? std::string{} : rec ? "Record, was" : "Best sale ever");
     o_sold.I("sold.best.bx", sold_before <= 0 ? 0 : -(static_cast<int64_t>(widths.Measure(Num(sold_before))) * 4 * 106 / 1000));
-    // WHY: the sold items stand as tiles two to a row, each tile two rows tall, so one item takes the room of two
-    o_sold.I("sold.n", shown == 1 ? 2 : shown);
-    o_sold.I("sold.one", shown == 1 ? 1 : 0);
-    o_sold.I("sold.r0.half", shown >= 2 ? 1 : 0);
+    o_sold.I("sold.n", shown);
     for (int j = 0; j < 4; ++j) {
         const std::string p = "sold.r" + std::to_string(j) + ".";
         if (j >= shown) {
@@ -256,11 +253,13 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
         o_sold.T(p + "k", r.k >= 2 ? "x" + std::to_string(r.k) : "");
         const int nmw = DrawnW(widths, nm, 26);
         o_sold.I(p + "kx", nmw > 0 ? nmw + 12 : 0);
-        const bool v_on = r.v > 0;
-        o_sold.T(p + "v", v_on ? Num(r.v) : "");
+        // WHY: a lone row is the whole sale, so its value is the total even when today's unit price is not read (turnips after 10 PM)
+        const int64_t rv = r.v > 0 ? r.v : nr == 1 ? total : 0;
+        const bool v_on = rv > 0;
+        o_sold.T(p + "v", v_on ? Num(rv) : "");
         o_sold.I(p + "vb", v_on ? 1 : 0);
         // WHY: the device draws digits up to 6% wider than measured, so the bell keeps clear
-        o_sold.I(p + "bx", -(static_cast<int64_t>(widths.Measure(Num(r.v))) * 4 * 106 / 1000));
+        o_sold.I(p + "bx", -(static_cast<int64_t>(widths.Measure(Num(rv))) * 4 * 106 / 1000));
     }
     const int rest = nr - shown;
     const std::string more = rest ? "and " + std::to_string(rest) + " more" : "";

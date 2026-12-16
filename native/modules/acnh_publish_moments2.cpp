@@ -612,42 +612,27 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         break;
     }
     case 5: {
-        title(kTitles[5], "");
+        title(kTitles[5], "Orville at the desk");
         const uint16_t tk = by_label("MilePlaneTicket");
         const int t = tk ? in_pockets(tk) : 0;
-        look(tk ? icon(tk, 190) : "", "", "", "", tk ? name_of(tk) : "Nook Miles Tickets are not read");
-        band(0, "", "");
-        band_gap = true;
-        compact = true;
-        hty = 6;
-        title(kTitles[5], !tk ? "" : t > 0 ? Num(t) + (t == 1 ? " ticket" : " tickets") + " with you" : "No tickets with you");
+        look(tk ? icon(tk, 190) : "", "", "", "Ticket  \xC2\xB7  a trip to a mystery island",
+             tk ? name_of(tk) : "Nook Miles Tickets are not read");
+        band(tk ? 1 : 0, "",
+             t > 0 ? "You have " + Num(t) + " in your pockets, one per trip" : "None in your pockets yet");
+        const int64_t tsell = tk ? sell_of(tk) : 0;
         // WHY: the Nook Stop ticket price (miles) is not in a game table (ItemParam has Price only)
         int free = 0;
         for (int i = 0; i < slots; ++i)
             free += s.pockets[i].Empty() ? 1 : 0;
-        facts({{"Free spaces", ui + "icon/pocket?s=34", s.pockets_ok ? Num(free) : ""}, {"Nook Miles", mile34, miles}});
+        if (s.pockets_ok)
+            facts({{"Free spaces", ui + "icon/pocket?s=34", Num(free)},
+                   {"Nook's buys", bell34, tsell > 0 ? Num(tsell) : ""}});
+        else
+            facts({{"Nook's buys", bell34, tsell > 0 ? Num(tsell) : ""}});
         pill("p1", "", "");
         tiles({});
-        p2y = -304;
-        // WHY: the mystery islands are not read
-        static const std::pair<uint32_t, const char*> kTools[] = {
-            {Crc32("Axe"), "Axe"},         {Crc32("Shovel"), "Shovel"}, {Crc32("Net"), "Net"},
-            {Crc32("FishingRod"), "Fishing rod"}, {Crc32("Ladder"), "Ladder"}, {Crc32("Slingshot"), "Slingshot"}};
-        std::vector<Row> rs;
-        int with = 0;
-        for (const auto& [kind, word] : kTools) {
-            const ToolPick tp = PickTool(*cat, s, slots, kind, kind == kTools[0].first);
-            const uint16_t got = tp.got, any = tp.any;
-            with += got ? 1 : 0;
-            if (got || any)
-                rs.push_back(got ? Row{icon(got, 52), "", "", "", "", word} : Row{icon(any, 52), word, "", "", "left at home"});
-        }
-        pill("p2", s.pockets_ok && !rs.empty() ? "Take on the trip" : "",
-             !s.pockets_ok || rs.empty()                     ? std::string{}
-             : with == static_cast<int>(rs.size())           ? std::string{}
-                                                             : Num(static_cast<int64_t>(rs.size()) - with) + " left at home");
-        const bool all_with = s.pockets_ok && !rs.empty() && with == static_cast<int>(rs.size());
-        list(3, s.pockets_ok && !all_with ? rs : std::vector<Row>{}, all_with ? "All " + Num(with) + " tools with you" : "");
+        pill("p2", "", "");
+        list(3, {}, "");
         break;
     }
     case 6: {
@@ -721,13 +706,16 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                 ask.push_back(it);
         }
         const Catalog::Item* rec = ask.empty() ? nullptr : ask[0];
-        look(rec ? art(rec->id, 190) : "", "", "", "",
+        look(rec ? art(rec->id, 190) : "", "", "",
+             own_ok ? "Song  \xC2\xB7  not in your music yet" : "Song  \xC2\xB7  a K.K. record",
              rec ? name_of(rec->id) : own_ok && songs > 0 ? "You have every K.K. song" : "K.K.'s songs are not read");
-        band(0, "", "");
-        compact = true;
-        tiny = true;
-        hty = 14;
-        pill("p1", "", "");
+        const bool sat = s.clock_ok && s.wday == 6;
+        band_face = true;
+        band(3, std::string{Key} + "icon/npc/tkkA?s=40",
+             sat ? "Ask for it at his show tonight" : "Ask for it at his show");
+        // WHY: Nook's Cranny does not sell K.K. songs; K.K. gives the one he plays, and Nook Shopping orders only songs you have
+        facts({{"Its price", "", rec ? std::string{"Free"} : ""}});
+        pill("p1", "Your music", "");
         const int days = s.clock_ok ? (6 - s.wday + 7) % 7 : -1;
         std::string when;
         if (days >= 0) {
@@ -748,19 +736,25 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             }
         }
         const std::string note = rec && !rec->menu_icon.empty() && rec->menu_icon.rfind("Layout_MenuIcon_", 0) == 0
-                                     ? std::string{Key} + "icon/menu/" + rec->menu_icon.substr(16) + "?s=34&trim=1"
+                                     ? std::string{Key} + "icon/menu/" + rec->menu_icon.substr(16) + "?s=44&trim=1"
                                      : std::string{};
-        facts({});
-        if (rec && own_ok)
-            look(art(rec->id, 190), "", note, "Not in your music yet: you have " + Num(have) + " of " + Num(songs),
-                 name_of(rec->id));
-        if (days == 0)
-            title(kTitles[7], "Playing tonight from 6 PM");
-        else if (!when.empty())
-            title(kTitles[7], days == 1 ? "Next show tomorrow" : "Next show " + when);
-        tiles({});
-        pill("p2", "", "");
-        list(3, {}, "");
+        const Tile show{"K.K.'s next show", "", when,
+                        days < 0 ? "" : days == 0 ? "tonight from 6 PM" : days == 1 ? "tomorrow" : "in " + Num(days) + " days"};
+        if (own_ok)
+            tiles({{"Songs you have", note, Num(have), songs > 0 ? Num(songs - have) + " still to get" : ""}, show});
+        else if (songs > 0)
+            tiles({{"K.K. songs", note, Num(songs), "ask for any at his show"}, show});
+        else
+            tiles({});
+        pill("p2", "Songs you could ask for",
+             ask.size() > 6 ? "6 of the " + Num(static_cast<int64_t>(ask.size())) + (own_ok ? " you do not have" : " he knows")
+                            : std::string{});
+        std::vector<Row> rs;
+        for (size_t k = 0; k < ask.size() && k < 6; ++k) {
+            const auto* it = ask[k];
+            rs.push_back({art(it->id, 52), "", "", "", "", name_of(it->id)});
+        }
+        list(3, rs, "", 0);
         break;
     }
     case 8: {

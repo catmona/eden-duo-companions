@@ -190,17 +190,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     };
     switch (want) {
     case 1: {
-        title("Drop-off box", [&]() -> std::string {
-            if (!s.clock_ok)
-                return "";
-            // WHY: the counter pays the full price, the box 80 % a day later: while the shop is open the counter wins
-            const auto at = shops::At(shops::HoursOf(0, shops::kOrdinance), s.h, s.mi);
-            const auto Clock12 = [](int h) {
-                return h == 12 ? std::string{"noon"}
-                               : std::to_string(h % 12 ? h % 12 : 12) + (h < 12 || h == 24 ? " AM" : " PM");
-            };
-            return at.open ? "Nook's Cranny open until " + Clock12(at.hour) : "Nook's Cranny opens at " + Clock12(at.hour);
-        }());
+        title("Drop-off box", "Outside Nook's Cranny");
         int at = -1;
         if (s.bag_cursor >= 0 && s.bag_cursor < slots && !s.pockets[s.bag_cursor].Empty())
             at = s.bag_cursor;
@@ -248,24 +238,23 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             kic = std::string{Key} + "map/icon/museum?s=34";
         else if (ci && ci->menu_icon.starts_with("Layout_MenuIcon_"))
             kic = std::string{Key} + "icon/menu/" + ci->menu_icon.substr(16) + "?s=34";
-        look(icon(it.id, 190), "", "", name_of(it.id, it.free));
+        look(icon(it.id, 190), kic, std::string{word} + "  \xC2\xB7  in your pockets", name_of(it.id, it.free));
         if (wanted)
-            look(icon(it.id, 190), "", "Not in the museum yet", name_of(it.id, it.free));
+            band(3, std::string{Key} + "icon/npc/owl?s=36&trim=1", "Blathers still wants this one");
         else if (museum && donated)
-            look(icon(it.id, 190), std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit", "In the museum", name_of(it.id, it.free));
-        band(0, "", "");
-        fy = -50;
-        hty = 20;
-        int held_n = 0;
-        for (int i = 0; i < slots; ++i)
-            if (!s.pockets[i].Empty() && s.pockets[i].id == it.id)
-                held_n += StackCount(*cat, s.pockets[i]);
-        if (counter > 0)
-            facts({{"The box pays", bell34, Num(box)}, {"The counter pays", bell34, Num(counter)},
-                   {"In your pockets", ui + "icon/pocket?s=34", Num(held_n)}});
+            band(2, std::string{Key} + "icon/npc/owl?s=36&trim=1", "Blathers has this one");
+        else if (counter > 0)
+            band(1, ui + "icon/box?s=36", "The box takes it at any hour");
         else
-            facts({{"Nook's Cranny", "", "Does not buy it"}, {"In your pockets", ui + "icon/pocket?s=34", Num(held_n)}});
+            band(1, ui + "icon/pocket?s=36", "Nook's Cranny does not buy this one");
+        facts({{"The box pays", bell34, counter > 0 ? Num(box) : ""},
+               {"Paid", "", "Tomorrow"},
+               {"The counter pays", bell34, counter > 0 ? Num(counter) : ""}});
         std::vector<Row> rs;
+        if (wanted)
+            rs.push_back({std::string{Key} + "map/icon/museum?s=60", "Give it to Blathers", "Donate it at the museum"});
+        if (counter > 0)
+            rs.push_back({ui + "icon/bellr?s=64", "Or sell it at the counter today", "8 AM to 10 PM"});
         {
             int64_t all = 0, all_counter = 0;
             int things = 0;
@@ -283,12 +272,12 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 ++things;
             }
             if (things > 1 && all > box) {
-                rs.push_back({ui + "icon/pocket?s=64", "All " + std::to_string(things) + " things in your pockets",
-                              "Box " + Num(all) + "  \xC2\xB7  counter " + Num(all_counter)});
+                rs.push_back({ui + "icon/box?s=64",
+                              "With the " + std::to_string(things - 1) + " other things you carry: box " + Num(all) + " Bells",
+                              "counter " + Num(all_counter)});
             }
-            section('A', rs.empty() ? -1 : static_cast<int>(std::min<size_t>(rs.size(), 3)), rs.empty() ? "" : "Everything you carry",
-                    "");
         }
+        section('A', static_cast<int>(std::min<size_t>(rs.size(), 3)), "Other ways to part with it", "");
         rows('A', 3, rs);
         break;
     }
@@ -431,7 +420,10 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             fs.push_back(have >= tickets_price ? Fact{"After buying", ticket34, Num(have - tickets_price)}
                                                : Fact{"Tickets short", ticket34, Num(tickets_price - have)});
         // WHY: the tickets held are no item in ItemParam (no HotelTicket label in the 11,445 items)
-
+        if (have < 0 && tickets_price > 0) {
+            const int64_t r = (tickets_price + 199) / 200;
+            fs.push_back({"Earned by", ui + "icon/hotel?s=34", Num(r) + (r == 1 ? " design" : " designs")});
+        }
         static const char* const kOther[] = {"FtrHotelMug", "FtrHotelClockW", "FtrHotelTowelrackWall"};
         // WHY: a souvenir costs ItemParam.Price / 100 tickets
         int64_t all4 = tickets_price, cheaper = 0;
@@ -441,6 +433,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                     all4 += ci->price / 100;
                     cheaper += ci->price / 100 < tickets_price ? 1 : 0;
                 }
+        if (fs.size() < 3 && tickets_price > 0 && all4 > tickets_price)
+            fs.push_back({"All four", ticket34, Num(all4)});
         facts(fs);
         int listed = 0, known = 0;
         for (int k = 0; k < 3; ++k)
@@ -470,8 +464,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             section('C', 1, "Your tickets", buy);
             rows('C', 1, {{ui + "icon/ticket?s=64", "Hotel Tickets", Num(have)}});
         } else {
-            section('C', -1, "", "");
-            rows('C', 0, {});
+            section('C', 1, "At the hotel desk", "");
+            rows('C', 1, {{ui + "icon/hotel?s=64", "Each room you design earns", "200 Hotel Tickets"}});
         }
         break;
     }
