@@ -343,6 +343,7 @@ void Page::V5(const Values& v) {
     T("turn.f.held", held <= 0 ? ""
                      : now_p > 0 && in.buy > 0 ? count + (de ? " · jetzt " : " · now ") + (gain > 0 ? "+" : "") + Grouped(gain, de)
                      : count + (de ? " Rü" "ben" : " turnips"));
+    I("turn.f.has", held > 0 ? 1 : 0);
     I("turn.f.gain", held > 0 && now_p > 0 && in.buy > 0 ? (gain >= 0 ? 1 : 2) : 0);
     I("turn.past.none", rows == 0 ? 1 : 0);
     int sold_weeks = 0;
