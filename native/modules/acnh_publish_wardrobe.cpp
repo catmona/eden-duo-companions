@@ -173,10 +173,15 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     std::string facts = style.empty() ? std::string{} : style + " style";
     if (price >= 0)
         facts += facts.empty() ? "sells for" : " \xC2\xB7 sells for";
+    // WHY: critic round 4, one format per kind: the price stands as Pockets stacks it (Sells for, the Bells bag, the sum)
+    facts = style.empty() ? std::string{} : style + " style";
     o_ward.T("txt.ward.facts", facts);
     o_ward.I("ward.bell.x", W(facts, 4) + 8);
-    o_ward.I("ward.price.on", price >= 0 ? 1 : 0);
-    o_ward.T("txt.ward.price", price >= 0 ? std::to_string(price) : std::string{});
+    o_ward.I("ward.price.on", 0);
+    o_ward.T("txt.ward.price", "");
+    o_ward.I("ward.sell.on", price >= 0 ? 1 : 0);
+    o_ward.T("txt.ward.l.sell", "Sells for");
+    o_ward.T("txt.ward.sell", price >= 0 ? Num(price) : "");
     o_ward.I("ward.price.x", W(facts, 4) + 8 + 30 + 6);
 
     const int n = std::min<int>(static_cast<int>(of.colours.size()), MaxCols);
@@ -203,9 +208,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     };
     int sum = widths_at(4);
     const bool csmall = n && sum + n * 16 > E - X;
-    if (csmall)
-        sum = widths_at(3);
-    if (n && sum + n * 8 > E - X) {
+    if (n && (csmall || sum + n * 8 > E - X)) {
         for (int i = 0; i < n; ++i)
             lw[i] = (E - X) / n;
         sum = lw[0] * n;
@@ -270,9 +273,10 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     }
     o_ward.T("txt.ward.others", ns ? (nb ? "The others like" : "What they like") : "");
     o_ward.I("ward.oy", nb ? 0 : -200);
-    const int cell = ns ? std::min(280, 1120 / ns) : 0;
-    o_ward.I("ward.obig", ns > 0 && ns <= 5 ? 1 : 0);
-    o_ward.I("ward.osm", ns > 5 ? 1 : 0);
+    // WHY: critic round 4: up to three others take a wide cell with both styles on one 26 px line; more share 20 px
+    const int cell = ns ? (ns <= 3 ? std::min(340, 1120 / ns) : 1120 / ns) : 0;
+    o_ward.I("ward.obig", ns > 0 && ns <= 3 ? 1 : 0);
+    o_ward.I("ward.osm", ns > 3 ? 1 : 0);
     for (int k = 0; k < MaxRest; ++k) {
         const std::string p = "ward.o" + std::to_string(k) + ".";
         const bool on = k < ns;

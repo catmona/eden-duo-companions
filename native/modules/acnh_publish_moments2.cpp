@@ -370,14 +370,24 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             band_flat = true;
             look(icon(it.id, 190), "", ui + "icon/pocket?s=30",
                  s.bag_cursor == cur ? "Under your pockets cursor" : "In your pockets", name_of(it.id, it.free));
-            band(2, "",
+            const std::string tk =
                  !chest_read    ? std::string{}
                  : h.home == 0  ? std::string{"None of it is put away at home"}
                  : take == 0    ? "Your stack is full, " + Num(h.home) + " more at home"
                  : take == h.home ? "Take all " + Num(take) + " out and you carry " + Num(h.pockets + take)
-                                  : "Take " + Num(take) + " out to fill it, " + Num(h.home - take) + " stay at home");
+                                  : "Take " + Num(take) + " out to fill it, " + Num(h.home - take) + " stay at home";
+            band(0, "", "");
+            facts({});
+            // WHY: critic round 4, one format per kind: the facts as Pockets stacks them; the take-out sum on its own line
+            o.T("m2.tk", tk);
+            o.I("m2.tk.on", tk.empty() ? 0 : 1);
             const int64_t sell = sell_of(it.id);
-            facts({{"With you", "", Num(h.pockets)}, {"Nook's buys", bell34, sell > 0 ? Num(sell) : ""}});
+            o.T("m2.v.l.sell", "Sells for");
+            o.T("m2.v.sell", sell > 0 ? Num(sell) : "-");
+            o.T("m2.v.l.held", "With you");
+            o.T("m2.v.held", Num(h.pockets));
+            o.T("m2.v.l.stor", "In storage");
+            o.T("m2.v.stor", chest_read ? Num(h.home) : "");
         }
         pill("p1", "", "");
         tiles({});
