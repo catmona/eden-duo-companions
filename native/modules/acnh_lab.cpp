@@ -538,6 +538,7 @@ constexpr Field<S> ExtraFields[] = {
         {"moving", [](ExtraSnapshot& x, const J& v) { Nums(v, x.moving); }},
         {"gave", [](ExtraSnapshot& x, const J& v) { Nums(v, x.gave); }},
         {"place", [](ExtraSnapshot& x, const J& v) { Nums(v, x.place); }},
+        {"rating", [](ExtraSnapshot& x, const J& v) { Nums(v, x.rating); }},
     };
 }
 namespace {
