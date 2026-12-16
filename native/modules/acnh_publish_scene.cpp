@@ -997,7 +997,7 @@ void Publisher::CardAnim(Out& o, bool wanted) {
     o.I("tk.card.name", card && half(PcName));
     o.I("tk.card.kick", card && half(PcKick));
     o.I("tk.card.kick0", card && half(PcKick));
-    o.I("tk.cv0.name", card && half(PcName));
+    o.I("tk.cv0.name", card && now_at[PcRibbon].first >= 0.25f);
     const bool settled = cc.phase == 2;
     for (int k = 0; k < TalkSections; ++k) {
         const std::string p = "tk.s" + std::to_string(k);
@@ -1020,7 +1020,7 @@ void Publisher::CardAnim(Out& o, bool wanted) {
         o.I(p + ".a", static_cast<int64_t>(a * (CardAlphaSteps - 1) + 0.5f));
         o.I(p + ".y", y);
         o.I(p + ".ry", y + std::max(0, tk_sec_rule[k]) - tk_sec_y[k]);
-        o.I(p + ".v", pc >= 0 && card && a >= 0.5f ? 1 : 0);
+        o.I(p + ".v", pc >= 0 && card && a >= 0.25f ? 1 : 0);
     }
     std::string d;
     for (const auto& [n, v] : tc_out.texts)
