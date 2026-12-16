@@ -894,8 +894,9 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             title(name, "At the hotel");
             hero(ui + "npcphoto?who=" + who + "&s=220", "", "VIP guest", 0, "", "", {});
             sh_pic = ui + "npcphoto?who=" + who + "&s=240";
-            sh_kind = name + " at the hotel";
-            sh_big = st.rfind("IdrHotelVipRoom", 0) == 0 ? "In this VIP room" : "At the hotel";
+            const bool vip = st.rfind("IdrHotelVipRoom", 0) == 0;
+            sh_kind = vip ? name + " at the hotel" : name;
+            sh_big = vip ? "In this VIP room" : "At the hotel";
         } else if (who == "otg" || who == "otgB") {
             title(name, "");
             static const char* const kF[][2] = {{"OtgTipsCompleteSchoolBuild", "School"},
