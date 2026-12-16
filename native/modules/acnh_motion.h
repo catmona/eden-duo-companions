@@ -86,6 +86,8 @@ inline constexpr GroupTiming Groups[] = {
     {"crit_lv*", ListOutMs, Easing::In},     ///< the caught critter's row leaves (crit_lv<r>)
     {"crit_band", PageOpenMs, Easing::InOut}, ///< the caught band fades in
     {"pmo_band", PageOpenMs, Easing::InOut},  ///< Pockets' band
+    // rd-1216 bag (h/patch_rdbag1.py applies these rows: the groups come after patch_motion runs)
+    {"rdbag_pkband", QuickMs, Easing::Out},    ///< the Pockets item card's band (DIY, museum, catalog) as the cursor moves
 };
 
 // WHY: h/patch_motion.py reads the page transition rows
