@@ -882,6 +882,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         o.I(p + "f", k < slot_row.size() && sl.found ? 1 : 0);
         o.I(p + "nf", k < slot_row.size() && !sl.found ? 1 : 0);
     }
+    for (const char* n : {"m2.f.l", "m2.f.none", "m2.f.0.i", "m2.f.0.n", "m2.f.0.t", "m2.f.1.i", "m2.f.1.n", "m2.f.1.t", "m2.st.l", "m2.st"})
+        if (std::none_of(o.texts.begin(), o.texts.end(), [&](const auto& e) { return e.first == n; }))
+            o.T(n, "");
 }
 
 }

@@ -277,6 +277,9 @@ int main(int argc, char** argv) {
         g_host.out.clear();
         g_host.out["acnh.build_ok"] = int64_t{1};
         g_host.out["acnh.ver.idx"] = int64_t{acnh::flavor::BuildIndex("FF1D1C05670DB602")};
+        // WHY: the module's Sample (01006F8002326000.cpp) publishes these two from the running game's build id, which the lab has none of; the lab shows the 3.0.3 id it needs for both
+        g_host.out["acnh.ver.need"] = std::string{"ff1d1c05670db6021c85b624a710b963"};
+        g_host.out["acnh.ver.run"] = std::string{"ff1d1c05670db6021c85b624a710b963"};
         g_host.out["acnh.font"] = int64_t{1};
         g_host.out["boot.art"] = int64_t{1};
         g_host.props = scn.props;
