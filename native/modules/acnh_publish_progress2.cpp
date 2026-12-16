@@ -111,6 +111,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         o.T("pg2.kicon", kicon);
         o.I("pg2.kx", kicon.empty() ? 0 : 44);
         o.T("pg2.kind", kind);
+        o.I("pg2.kr", -(static_cast<int>(widths.Measure(kind)) * TypeScale(26) / 10 + (kicon.empty() ? 0 : 44)));
+        o.I("pg2.krt", -(static_cast<int>(widths.Measure(kind)) * TypeScale(26) / 10));
         o.T("pg2.name", name);
     };
     const auto band = [&](int type, const std::string& bicon, const std::string& txt) {
@@ -134,6 +136,9 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             o.T(p + "i", f.i);
             o.T(p + "v", f.v.empty() ? std::string{"-"} : f.v);
             o.I(p + "vx", f.i.empty() ? 0 : 44);
+            const std::string v = f.v.empty() ? std::string{"-"} : f.v;
+            const int vw = k == 0 ? w44(v) : w30(v);
+            o.I(p + "gx", k == 0 ? -((f.i.empty() ? 0 : 56) + vw) : -((f.i.empty() ? 0 : 44) + vw) / 2);
             o.I(p + "on", f.l.empty() ? 0 : 1);
         }
     };

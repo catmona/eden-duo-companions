@@ -183,6 +183,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     std::string nrt = "Not read yet";
     int band = -1;
     std::vector<Seg> segs;
+    std::string pv;
     int s1 = 0, s2 = 0;
     std::vector<Tile> t1;
     std::string note, msg;
@@ -608,13 +609,14 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             name = name_of(pick->id, pick->free);
             const bool need = s.donated_ok && pick->tag == "real";
             if (s.donated_ok) {
-                kind = need ? "Not in the museum yet" : "In the museum";
+                kind = need ? "Real, not in the museum yet" : "Real, in the museum";
                 kicon = need ? std::string{} : std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit";
             }
             segs.push_back({0, "His price", true});
             segs.push_back({1, "", false});
             segs.push_back({0, Num(pick->each), false});
             segs.push_back({0, "real", false});
+            pv = Num(pick->each);
         } else if (fake > 0) {
             name = "No real art today";
             wallet_segs();
@@ -667,6 +669,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                     segs.push_back({0, "Mabel's price", true});
                     segs.push_back({1, "", false});
                     segs.push_back({0, Num(g.each), false});
+                    pv = Num(g.each);
                     break;
                 }
         }
@@ -822,6 +825,10 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.I("s2.mf", mf ? 1 : 0);
     o_s2.T("s2.mf.photo", mf ? std::string{Key} + "ui/npcphoto?who=" + (id == 5 ? "fox" : "hgh") + "&s=190" : std::string{});
     o_s2.T("s2.mf.name", mf ? (id == 5 ? "Redd" : "Mabel") : "");
+    o_s2.T("s2.mf.face", mf ? std::string{Key} + "ui/npcphoto?who=" + (id == 5 ? "fox" : "hgh") + "&face=1&s=88" : std::string{});
+    o_s2.T("s2.look.pv", pv);
+    o_s2.I("s2.look.pvn", pv.empty() ? 0 : 1);
+    o_s2.I("s2.look.pvx", pv.empty() ? 0 : -(DrawnW(widths, pv, 44) + 44 + 12));
     o_s2.I("s2.sec2", s2 >= 0 || grid_on || !u.empty() ? 1 : 0);
     o_s2.I("s2.y1", lift_px);
     o_s2.I("s2.big", big ? 1 : 0);
@@ -840,6 +847,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.T("s2.look.kind", kind);
     o_s2.I("s2.look.kic", kicon.empty() ? 0 : 1);
     o_s2.T("s2.look.kicon", kicon);
+    o_s2.I("s2.look.kx", -(static_cast<int>(widths.Measure(kind)) * TypeScale(26) / 10 + (kicon.empty() ? 0 : 44)));
+    o_s2.I("s2.look.kxt", -(static_cast<int>(widths.Measure(kind)) * TypeScale(26) / 10));
     o_s2.T("s2.look.name", nr.empty() ? name : "");
     o_s2.I("s2.look.nr", nr.empty() ? 0 : 1);
     o_s2.T("s2.look.nrt", nr.empty() ? "" : nrt);
