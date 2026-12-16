@@ -336,7 +336,7 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
             continue;
         }
         const int k = SpecialKind(lab);
-        if (StillVisitor(lab) || (place_kind == 2 && lab.substr(0, 3) == "kpp")) {
+        if (StillVisitor(lab)) {
             b.push_back({std::string{lab}, n.x, n.z, 3, -1, true});
             out_now.emplace(lab);
             continue;
@@ -367,12 +367,6 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
         for (size_t e = 0; e < home_spread.size(); ++e)
             if (std::isnan(home_spread[e].first))
                 home_spread[e] = mres_home[e];
-    }
-    if (island && place_kind == 2 && std::none_of(out_now.begin(), out_now.end(),
-                                                   [](const std::string& l) { return l.substr(0, 3) == "kpp"; })) {
-        float jx = 0, jz = 0;
-        if (MapJettySpot(s.field_blocks, jx, jz))
-            b.push_back({"kpp", jx, jz, 3, -1, true});
     }
     if (island && !std::isnan(plaza_spot.first))
         for (const auto& v : vis_today)

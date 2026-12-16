@@ -48,7 +48,7 @@ int ForcedPlace() {
 
 struct Row {
     std::string pic, name, sub, v, vpic;
-    int bar = 0, frac = 0, dim = 0, face = 0, bell = 0, tk = 0;
+    int bar = 0, frac = 0, dim = 0, face = 0, bell = 0;
 };
 
 std::string Menu(const char* name, int px = 44) {
@@ -95,18 +95,15 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         kind = 4;
     else if (StartsWith(st, "IdrHotel") || StartsWith(st, "Hotel") || st.find("Paradise") != std::string::npos)
         kind = 5;
-    else if (s.talk_label == "kpp" || StartsWith(s.talk_near, "kpp"))
-        kind = 2;
     else if (xs.online)
         kind = 7;
     if (const int f = ForcedPlace(); f >= 0 && f <= 7)
         kind = f;
     place_kind = kind;
 
-    std::string rib, ta, tb, trips, trips_w, trips_s;
+    std::string rib, ta, tb;
     std::vector<Row> a, b;
     place_bar_lab.clear(), place_bar_ic.clear(), place_bar_who.clear();
-    const std::string miles = s.miles >= 0 ? Num(s.miles) : std::string{};
     switch (kind) {
     case 1:
         rib = "Your island";
@@ -116,26 +113,6 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
              {Menu("PlaneTicket"), "Nook Miles+", "Tasks and miles", "", "", 0, 0, 1}};
         place_bar_lab = "Waiting for the game";
         place_bar_ic = "module:acnh/icon/menu/Timer?s=48";
-        break;
-    case 2:
-        // WHY: Kapp'n's fare is 1,000 Nook Miles; each island's odds are not in the save
-        ta = "Boat tour";
-        a = {{"module:acnh/ui/icon/milepict?s=44", "A trip", miles.empty() ? "" : "you have " + miles, "1,000",
-              "module:acnh/ui/icon/miles?s=30"},
-             {Menu("Haniwa"), "Gyroid island", "gyroids to dig up"},
-             {Menu("BottleRecipe"), "Produce island", "a recipe in a bottle"},
-             {Menu("PltVine"), "Vine island", "vines and moss"},
-             {Menu("FishSame"), "Rare island", "rare bugs and fish"},
-             {Menu("Pear"), "Other islands", "fruit or flowers"}};
-        tb = "Also to find";
-        b = {{Menu("HaniwaPiece"), "Gyroid fragment", "plant it, water it"},
-             {Menu("MoneyBag010"), "Money tree", "on some islands"}};
-        if (s.miles >= 0)
-            trips = Num(s.miles / 1000), trips_w = s.miles / 1000 == 1 ? "trip" : "trips",
-            trips_s = miles + " miles";
-        place_bar_lab.clear();
-        place_bar_ic = Face("kpp");
-        place_bar_who = "kpp";
         break;
     case 3:
         rib = "Boat tour island";
@@ -240,8 +217,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
                 continue;
             const int64_t t = ci->price / 100;
             Row r{std::string{Key} + "icon/item/" + std::to_string(gift[k]) + "?s=44&trim=1",
-                  ItemTitle(s, gift[k], 0, false), Num(t)};
-            r.tk = 1;
+                  ItemTitle(s, gift[k], 0, false), Num(t) + " Hotel Tickets"};
             r.dim = have >= 0 && have < t ? 1 : 0;
             a.push_back(std::move(r));
         }
@@ -250,10 +226,10 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         // WHY: 200 Hotel Tickets per room designed is the game's constant; no table read holds it
         static constexpr int kTicketsPerDesign = 200;
         tb = "Room designs";
-        place_bar_lab = have >= 0 ? "Hotel Tickets in your pockets: " + Num(have) : std::string{};
+        place_bar_lab = have >= 0 ? "Hotel Tickets in your pockets: " + Num(have) : "At the hotel";
         place_bar_ic = std::string{Key} + "ui/icon/ticket?s=48";
-        (void)kTicketsPerDesign;
-        b = {{std::string{Key} + "ui/icon/ticket?s=44", "Hotel Tickets", "in your pockets", have >= 0 ? Num(have) : ""}};
+        b = {{std::string{Key} + "ui/icon/ticket?s=44", "Hotel tickets",
+              std::to_string(kTicketsPerDesign) + " earned for each room you design", have >= 0 ? Num(have) : ""}};
         break;
     }
     case 6: {
@@ -309,9 +285,6 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
     o_place.I("place.kind", kind);
     o_place.I("place.away", kind == 1 || kind == 3 || kind == 4 || kind == 5 || kind == 6 ? 1 : 0);
     o_place.T("place.rib", rib);
-    o_place.T("place.trips", trips);
-    o_place.T("place.trips.w", trips_w);
-    o_place.T("place.trips.s", trips_s);
     if (kind == 1) {
         const bool de = lang == static_cast<int>(Lang::EUde);
         o_place.T("place.none.t", de ? "Deine Inselkarte" : "Your island map");
@@ -342,7 +315,6 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             o_place.I(p + "dim", r.dim);
             o_place.I(p + "face", r.face);
             o_place.I(p + "bell", r.bell);
-            o_place.I(p + "tk", r.tk);
             {
                 const size_t at = r.pic.find("icon/npc/");
                 std::string lab = at == std::string::npos ? std::string{} : r.pic.substr(at + 9);

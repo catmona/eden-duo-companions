@@ -181,6 +181,8 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     o.T("mm.wing", ok ? (de ? "Tiere" : "Critters") : "");
     o.T("mm.wing.n", ok ? std::to_string(got) + " / " + std::to_string(all) : "");
     o.I("mm.wing.pct", ok && all ? got * 1000 / all : 0);
+    const std::string owl = NpcLabel("Blathers");
+    o.T("mm.owl.name", owl.empty() ? std::string{} : Msg("String/Npc/STR_SNpcName", owl, "Blathers"));
     const int slots = std::min<int>(s.pocket_slots, 40);
     const int give = ok ? std::min<int>(static_cast<int>(mus_give.size()), 4) : 0;
     for (int j = 0; j < 4; ++j) {
@@ -407,8 +409,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     key = Mix(key, clk ? (uint64_t(s.mo) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = Mix(key, xs.collect_ok ? MixBytes(1, xs.collect_bits.data(), xs.collect_bits.size()) : 0);
     const int slots = std::min<int>(s.pocket_slots, 40);
-    const bool dock = place_kind == 2;
-    key = Mix(key, (s.pockets_ok ? 1 : 0) | (dock ? 2 : 0));
+    key = Mix(key, s.pockets_ok ? 1 : 0);
     for (int i = 0; i < slots; ++i)
         key = Mix(key, s.pockets[i].Empty() ? 0 : s.pockets[i].id + 1);
     if (o_mz.key == key)
@@ -449,6 +450,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.price > b.price; });
         const std::string p = "mz." + std::to_string(k) + ".";
         o.I(p + "n", ok ? static_cast<int64_t>(rows.size()) : -1);
+        o.T(p + "none", ok && rows.empty() ? (de ? "Gerade nichts Neues" : "Nothing new out now") : "");
         static const char* const En[] = {"bugs", "fish", "sea creatures"};
         static const char* const De[] = {"Insekten", "Fische", "Meerestiere"};
         const int64_t top = rows.empty() ? 0 : rows.front().price;
@@ -479,11 +481,16 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         o.T(p + "names", names);
         const size_t pn = std::min<size_t>(rows.size(), Pics);
         o.I(p + "pn", static_cast<int64_t>(pn));
-        for (size_t i = 0; i < 8; ++i)
-            o.T(p + std::to_string(i) + ".pic",
-                i < pn ? std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" + std::to_string(rows[i].uid) +
-                             "?w=56&h=56"
-                       : std::string{});
+        for (size_t i = 0; i < 8; ++i) {
+            const std::string q = p + std::to_string(i) + ".";
+            o.T(q + "pic", i < pn ? std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" +
+                                        std::to_string(rows[i].uid) + "?w=72&h=72"
+                                  : std::string{});
+            o.T(q + "name", i < pn ? ItemTitle(s, rows[i].item) : std::string{});
+            const std::string price = i < pn && rows[i].price > 0 ? Num(rows[i].price) : std::string{};
+            o.T(q + "price", price);
+            o.I(q + "bx", price.empty() ? 0 : -DrawnW(widths, price, 26));
+        }
         // WHY: trim=1 drops each menu icon texture's own margin, which differs between tools
         static const char* const Tool[] = {"Net", "Fishingrod", "ShellFishAsari"};
         o.T(p + "icon", ok ? std::string{Key} + "icon/menu/" + Tool[k] + "?s=58&trim=1" : std::string{});
@@ -493,7 +500,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     int free = 0;
     for (int i = 0; i < slots; ++i)
         free += s.pockets[i].Empty() ? 1 : 0;
-    const bool pk = (on || dock) && cat && s.pockets_ok;
+    const bool pk = on && cat && s.pockets_ok;
     o.I("mz.pk", pk ? 1 : 0);
     std::string free_t = !pk ? "" : de ? std::to_string(free) + (free == 1 ? " freier Platz" : " freie Plätze")
                                        : std::to_string(free) + (free == 1 ? " free space" : " free spaces");
