@@ -624,11 +624,12 @@ bool Deco(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     const int tw = d == 2 ? 160 : w, th = d == 2 ? 160 : std::max(1, t.h * w / std::max(1, t.w));
     Image tile = draw::Resize(t, tw, th);
     for (int y = y0; y < y1; ++y) {
-        const double edge = std::min({1.0, (y - y0) / 48.0, (y1 - 1 - y) / 48.0});
+        const double edge = std::min({1.0, (y - y0) / 16.0, (y1 - 1 - y) / 16.0});
         for (int x = 0; x < w; ++x) {
             const uint8_t* q = tile.At(x % tile.w, (y - y0) % tile.h);
             const double side = std::min({1.0, x / 120.0, (w - 1 - x) / 120.0});
-            const double cov = q[3] / 255.0 * edge * side * side * (d == 4 ? 0.30 : 0.13);
+            const double line = d == 3 ? (q[3] >= 128 ? 1.0 : 0.0) : q[3] / 255.0;
+            const double cov = line * edge * side * side * (d == 4 ? 0.90 : 0.13);
             Blend(out, x, y, ink, cov);
         }
     }
