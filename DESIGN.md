@@ -15,6 +15,7 @@ render: python ~/personal/eden-duo-build/acnh-v3/lab/lab.py --all --out .senti/r
 - Not over-styled: no ribbons on tickets, tilted tickets or extra plates; the island-name ribbon is the one ribbon. source: owner 2026-12-07
 - A villager at home shows a small bare face at the house's corner, never a house behind or on the face; outdoor badges that would cover each other stand side by side, not fanned. source: owner 2026-12-02
 - One mark means one thing: no icon reused for two meanings. source: owner 2026-12-03
+- No empty bands: a card fits what it holds in every state; when a row goes away the card closes up or the space goes to something worth showing, never a gap. source: owner 2026-12-15 (talk card: "empty space ... the friendship thing being missing just adds a lot of empty space")
 - No friendship hearts or friendship numbers anywhere. source: owner 2026-11-30, repeated 2026-12-15
 
 ## Open (needs the owner's detail before it can be judged)
