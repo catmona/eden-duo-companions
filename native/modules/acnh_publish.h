@@ -472,6 +472,8 @@ private:
     Out o_mz; ///< map-mystery: mz.* on a mystery tour island, what is worth catching there
     void BuildMystery(const live::LiveSnapshot& s);
     bool mz_was = false;
+    Out o_tour; ///< map-mystery: mz.tour.* which tour island (MysteryTourParam UniqueID) and its preset ids
+    void BuildTour(const live::LiveSnapshot& s);
     bool mm_was = false;
     int mm_visit = 0;
     int mz_visit = 0;

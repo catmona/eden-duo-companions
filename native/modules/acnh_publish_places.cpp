@@ -48,7 +48,7 @@ int ForcedPlace() {
 
 struct Row {
     std::string pic, name, sub, v, vpic;
-    int bar = 0, frac = 0, dim = 0, face = 0;
+    int bar = 0, frac = 0, dim = 0, face = 0, bell = 0;
 };
 
 std::string Menu(const char* name, int px = 44) {
@@ -95,8 +95,6 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         kind = 4;
     else if (StartsWith(st, "IdrHotel") || StartsWith(st, "Hotel") || st.find("Paradise") != std::string::npos)
         kind = 5;
-    else if (s.talk_label == "kpp" || StartsWith(s.talk_near, "kpp"))
-        kind = 2;
     else if (xs.online)
         kind = 7;
     if (const int f = ForcedPlace(); f >= 0 && f <= 7)
@@ -106,7 +104,6 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
     std::string rib, ta, tb;
     std::vector<Row> a, b;
     place_bar_lab.clear(), place_bar_ic.clear(), place_bar_who.clear();
-    const std::string miles = s.miles >= 0 ? Num(s.miles) : std::string{};
     switch (kind) {
     case 1:
         rib = "Your island";
@@ -116,23 +113,6 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
              {Menu("PlaneTicket"), "Nook Miles+", "Tasks and miles", "", "", 0, 0, 1}};
         place_bar_lab = "Waiting for the game";
         place_bar_ic = "module:acnh/icon/menu/Timer?s=48";
-        break;
-    case 2:
-        // WHY: Kapp'n's fare is 1,000 Nook Miles; each island's odds are not in the save
-        ta = "Boat tour";
-        a = {{"module:acnh/ui/icon/milepict?s=44", "A trip", miles.empty() ? "" : "you have " + miles, "1,000",
-              "module:acnh/ui/icon/miles?s=30"},
-             {Menu("Haniwa"), "Gyroid island", "gyroids to dig up"},
-             {Menu("BottleRecipe"), "Produce island", "a recipe in a bottle"},
-             {Menu("PltVine"), "Vine island", "vines and moss"},
-             {Menu("Fishingrod"), "Rare island", "rare bugs and fish"},
-             {Menu("Pear"), "Other islands", "fruit or flowers"}};
-        tb = "Also to find";
-        b = {{Menu("HaniwaPiece"), "Gyroid fragment", "plant it, water it"},
-             {Menu("MoneyBag010"), "Money tree", "on some islands"}};
-        place_bar_lab = "Kapp'n: at the dock";
-        place_bar_ic = Face("kpp");
-        place_bar_who = "kpp";
         break;
     case 3:
         rib = "Boat tour island";
@@ -145,7 +125,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         break;
     case 4: {
         rib = "Harv's island";
-        ta = "Open until";
+        ta = "Plaza stalls";
         struct Stall {
             int shop;
             const char* who;
@@ -153,7 +133,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         };
         static constexpr Stall kStall[] = {{6, "Tortimer", "home storage"},     {2, "Kicks", "shoes and bags"},
                                            {3, "Saharah", "rugs and wallpaper"}, {4, "Cyrus", "remakes, with Reese"},
-                                           {7, "Redd", "art, 4,980 Bells"}, {5, "Leif", "plants and shrubs"}};
+                                           {7, "Redd", "4,980"}, {5, "Leif", "plants and shrubs"}};
         struct Sorted {
             Row r;
             int order;
@@ -162,6 +142,8 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         for (const Stall& k : kStall) {
             const std::string lab = NpcLabel(k.who);
             Row r{lab.empty() ? std::string{} : Face(lab), Msg("String/Npc/STR_SNpcName", lab, k.who), k.sub};
+            if (k.shop == 7)
+                r.name += "'s art";
             r.face = 1;
             int order = 0;
             if (s.visitor_ok && s.visitor_today > 0 && !lab.empty() && s.visitor_label == lab) {
@@ -169,7 +151,8 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             } else if (s.clock_ok) {
                 const auto st = shops::At(shops::HoursOf(k.shop, shops::kOrdinance), s.h, s.mi);
                 if (st.open)
-                    r.v = HourWord(st.hour), order = st.left;
+                    r.v = HourWord(st.hour), r.sub = k.shop == 7 ? std::string{k.sub} : "until " + HourWord(st.hour),
+                    r.bell = k.shop == 7 ? 1 : 0, order = st.left;
                 else
                     r.sub = "opens at " + HourWord(st.hour), r.v = "closed", r.dim = 1, order = 50000;
             } else {
@@ -193,10 +176,10 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             const std::string kat = NpcLabel("Katrina"), har = NpcLabel("Harriet");
             const int in = xs.place[live::ExtraSnapshot::Katrina];
             Row k{kat.empty() ? std::string{} : Face(kat, 44), Msg("String/Npc/STR_SNpcName", kat, "Katrina"),
-                  in == 0 ? "not on the plaza yet" : "fortunes"};
+                  in == 0 ? "not here yet" : "here today"};
             k.face = 1, k.dim = in == 0 ? 1 : 0;
             Row h{har.empty() ? std::string{} : Face(har, 44), Msg("String/Npc/STR_SNpcName", har, "Harriet"),
-                  "hairstyles"};
+                  "here today"};
             h.face = 1;
             b = {std::move(k), std::move(h)};
         }
@@ -331,6 +314,15 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             o_place.I(p + "frac", r.frac);
             o_place.I(p + "dim", r.dim);
             o_place.I(p + "face", r.face);
+            o_place.I(p + "bell", r.bell);
+            {
+                const size_t at = r.pic.find("icon/npc/");
+                std::string lab = at == std::string::npos ? std::string{} : r.pic.substr(at + 9);
+                lab = lab.substr(0, lab.find('?'));
+                o_place.T(p + "mk", r.face && !lab.empty() ? std::string{Key} + "ui/map/marker?c=96&s=50&npc=" + lab : std::string{});
+            }
+            o_place.I(p + "bx", r.bell ? -DrawnW(widths, r.sub, 26) : 0);
+            o_place.I(p + "bx20", r.bell ? -DrawnW(widths, r.sub, 20) : 0);
         }
     };
     rows("a", ta, a, RowsA);

@@ -118,6 +118,9 @@ struct LiveSnapshot {
     /// carries the same id), -1 unread.
     int scene_id = -1;
     std::string stage_name; ///< current stage SafeString, read directly; empty when unavailable
+    /// On a mystery tour island: the tour's MysteryTourParam UniqueID (PinTourId), else -1. An id with no row is
+    /// one of the game's starter islands, picked by a fresh random number that is stored nowhere.
+    int tour_id = -1;
 
     std::array<Item, 40> pockets{};
     int pocket_slots = 0; ///< 20 / 30 / 40 (ExpandBaggage)
@@ -274,6 +277,7 @@ public:
         uint64_t lang_table = 0; ///< GOT slot of the folder table
         uint64_t pno_override = 0, pno_session = 0, pno_local = 0;
         uint64_t pos_table = 0, pos_fallback = 0, pos_scene = 0, stage_name = 0;
+        uint64_t tour = 0; ///< address of the mystery tour singleton pointer
         uint64_t device_mgr = 0; ///< address of the NookPhone device manager pointer
         uint64_t actor_list = 0; ///< address of the actor list manager pointer
         uint64_t save_vt_slot2 = 0, save_vt_slot7 = 0;

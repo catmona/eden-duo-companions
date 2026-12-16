@@ -181,6 +181,9 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     o.T("mm.wing", ok ? (de ? "Tiere" : "Critters") : "");
     o.T("mm.wing.n", ok ? std::to_string(got) + " / " + std::to_string(all) : "");
     o.I("mm.wing.pct", ok && all ? got * 1000 / all : 0);
+    const std::string owl = NpcLabel("Blathers");
+    o.T("mm.owl.name", owl.empty() ? std::string{} : Msg("String/Npc/STR_SNpcName", owl, "Blathers"));
+    o.T("mm.owl.poster", owl.empty() ? std::string{} : std::string{Key} + "ui/tposter?k=3&w=384&h=480&who=" + owl);
     const int slots = std::min<int>(s.pocket_slots, 40);
     const int give = ok ? std::min<int>(static_cast<int>(mus_give.size()), 4) : 0;
     for (int j = 0; j < 4; ++j) {
@@ -243,14 +246,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         const auto nb = out_k(0), ns = out_k(2);
         std::string t;
         if (clk && (nb || ns)) {
-            t = "Museum: ";
-            if (nb)
-                t += std::to_string(nb) + (de ? " Insekten" : nb == 1 ? " bug" : " bugs");
-            if (nb && ns)
-                t += ", ";
-            if (ns)
-                t += std::to_string(ns) + (de ? " Meerestiere" : ns == 1 ? " sea creature" : " sea creatures");
-            t += de ? " jetzt da" : " out now";
+            t = (de ? "Museum: " : "Museum: ") + std::to_string(nb + ns) + (de ? " jetzt zu fangen" : " to catch now");
         } else if (clk) {
             t = de ? "Museum: alle Insekten und Meerestiere von jetzt gespendet"
                : "Museum: all bugs and sea creatures out now donated";
@@ -269,20 +265,19 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         if (i >= rows) {
             for (const char* f : {"icon", "name", "sub", "price"})
                 o.T(p + f, "");
+            o.I(p + "bx", 0);
             continue;
         }
         const Row& r = now[i];
         const CritterInfo info = FindCritterInfo(*cat, r.k, r.item);
         bool on = false;
-        std::string sub = KindWord(r.k, de);
-        const std::string place = r.k == 2 ? (de ? "Tauchen" : "diving") : info.place[de ? 1 : 0];
-        if (!place.empty())
-            sub += ", " + (de ? place : Lower(place));
-        sub += ", " + WhenText(r.hrs, s.h, de, &on);
+        std::string sub = r.k == 2 ? (de ? "Tauchen" : "Diving") : info.place[de ? 1 : 0];
+        sub += (sub.empty() ? "" : ", ") + WhenText(r.hrs, s.h, de, &on);
         o.T(p + "icon", pic(r, 96, 58));
         o.T(p + "name", name(r.item));
         o.T(p + "sub", sub);
         o.T(p + "price", r.price ? Num(r.price) : "");
+        o.I(p + "bx", r.price ? -DrawnW(widths, Num(r.price), 26) : 0);
     }
     o.I("mm.out.n", clk ? static_cast<int64_t>(rows) : -1);
     std::string more;
@@ -298,6 +293,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     struct Set {
         std::string name;
         int got = 0;
+        uint16_t miss = 0;
         std::vector<std::pair<std::string, bool>> parts;
     };
     std::vector<Set> sets;
@@ -314,6 +310,8 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
             Set& z = sets[it->second];
             const bool got = donated.contains(id);
             z.got += got;
+            if (!got && !z.miss)
+                z.miss = id;
             z.parts.emplace_back(part, got);
         }
         std::erase_if(sets, [](const Set& z) { return z.got == 0 || z.got == static_cast<int>(z.parts.size()); });
@@ -325,11 +323,12 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     for (size_t i = 0; i < 4; ++i) {
         const std::string p = "mm.fos." + std::to_string(i) + ".";
         if (i >= fos) {
-            for (const char* f : {"name", "n", "need"})
+            for (const char* f : {"name", "n", "need", "icon"})
                 o.T(p + f, "");
             continue;
         }
         const Set& z = sets[i];
+        o.T(p + "icon", z.miss ? std::string{Key} + "icon/item/" + std::to_string(z.miss) + "?s=72&trim=1" : std::string{});
         o.T(p + "name", Cap(z.name));
         o.T(p + "n", std::to_string(z.got) + " / " + std::to_string(z.parts.size()));
         std::string need;
@@ -425,12 +424,14 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     const Lang l = static_cast<Lang>(std::max(lang, 0));
     const bool ok = on && clk && xs.collect_ok;
     o.I("mz.ok", ok ? 1 : 0);
+    struct Row {
+        uint16_t uid, item;
+        int64_t price;
+    };
+    std::vector<Row> kind_rows[3], kind_finds[3];
     for (int k = 0; k < 3; ++k) {
-        struct Row {
-            uint16_t uid, item;
-            int64_t price;
-        };
-        std::vector<Row> rows, finds;
+        std::vector<Row>& rows = kind_rows[k];
+        std::vector<Row>& finds = kind_finds[k];
         if (ok)
             for (const auto& c : cat->Critters(k)) {
                 if (xs.Collected(c.item) || !(CritterHours(*cat, k, c.item, s.mo, s.hemi) & (1u << s.h)))
@@ -450,15 +451,44 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
                 rows.push_back({c.uid, c.item, it && it->price > 0 ? it->price / 4 : 0});
             }
         std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.price > b.price; });
+    }
+    // WHY: the column beside the island's map holds seven rows of two critters; each kind gets one row (or none),
+    // then each further row goes to the kind with the most critters still hidden; a kind shows at most twelve
+    constexpr int PerRow = 2, AllRows = 7, MaxRows = 6, HeadH = 66, RowH = 88, BandGap = 30, EmptyH = 40;
+    int band_rows[3] = {};
+    int left = AllRows;
+    for (int k = 0; k < 3; ++k)
+        band_rows[k] = kind_rows[k].empty() ? 0 : 1, left -= band_rows[k];
+    while (left > 0) {
+        int best = -1, most = 0;
+        for (int k = 0; k < 3; ++k)
+            if (const int hidden = static_cast<int>(kind_rows[k].size()) - band_rows[k] * PerRow;
+                band_rows[k] > 0 && band_rows[k] < MaxRows && hidden > most)
+                best = k, most = hidden;
+        if (best < 0)
+            break;
+        ++band_rows[best], --left;
+    }
+    int band_y = 0;
+    for (int k = 0; k < 3; ++k) {
+        const std::vector<Row>& rows = kind_rows[k];
+        const std::vector<Row>& finds = kind_finds[k];
         const std::string p = "mz." + std::to_string(k) + ".";
+        o.I(p + "y", band_y);
+        o.I(p + "rows", band_rows[k]);
+        band_y += HeadH + (band_rows[k] ? band_rows[k] * RowH : EmptyH) + BandGap;
         o.I(p + "n", ok ? static_cast<int64_t>(rows.size()) : -1);
+        o.T(p + "none", ok && rows.empty() ? (de ? "Gerade nichts Neues" : "Nothing new out now") : "");
         static const char* const En[] = {"bugs", "fish", "sea creatures"};
         static const char* const De[] = {"Insekten", "Fische", "Meerestiere"};
         const int64_t top = rows.empty() ? 0 : rows.front().price;
-        o.T(p + "head", ok ? std::to_string(rows.size()) + " " + (de ? De : En)[k] +
-                                 (top > 0 ? (de ? ", bis " : ", up to ") + Num(top) + (de ? " Sternis" : " Bells") : "")
-                           : "");
-        constexpr size_t Pics = 8;
+        const std::string head = ok ? std::to_string(rows.size()) + " " + (de ? De : En)[k] +
+                                          (top > 0 ? (de ? ", bis" : ", up to") : "")
+                                    : "";
+        o.T(p + "head", head);
+        o.T(p + "top", ok && top > 0 ? Num(top) : "");
+        o.I(p + "tp", ok && top > 0 ? 1 : 0);
+        o.I(p + "hw", DrawnW(widths, head, 26));
         std::string tail;
         for (size_t i = 0; i < finds.size(); ++i)
             tail += (i ? ", " : (de ? (rows.empty() ? "Beim Tauchen: " : ". Beim Tauchen auch: ")
@@ -476,13 +506,21 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
                 break;
         }
         o.T(p + "names", names);
-        const size_t pn = std::min<size_t>(rows.size(), Pics);
+        const size_t pn = std::min<size_t>(rows.size(), static_cast<size_t>(band_rows[k] * PerRow));
         o.I(p + "pn", static_cast<int64_t>(pn));
-        for (size_t i = 0; i < 8; ++i)
-            o.T(p + std::to_string(i) + ".pic",
-                i < pn ? std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" + std::to_string(rows[i].uid) +
-                             "?w=56&h=56"
-                       : std::string{});
+        o.T(p + "more", rows.size() > pn ? (de ? "und " : "and ") + std::to_string(rows.size() - pn) +
+                                               (de ? " weitere" : " more")
+                                         : std::string{});
+        for (size_t i = 0; i < 12; ++i) {
+            const std::string q = p + std::to_string(i) + ".";
+            o.T(q + "pic", i < pn ? std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" +
+                                        std::to_string(rows[i].uid) + "?w=72&h=72"
+                                  : std::string{});
+            o.T(q + "name", i < pn ? ItemTitle(s, rows[i].item) : std::string{});
+            const std::string price = i < pn && rows[i].price > 0 ? Num(rows[i].price) : std::string{};
+            o.T(q + "price", price);
+            o.I(q + "bx", price.empty() ? 0 : -DrawnW(widths, price, 26));
+        }
         // WHY: trim=1 drops each menu icon texture's own margin, which differs between tools
         static const char* const Tool[] = {"Net", "Fishingrod", "ShellFishAsari"};
         o.T(p + "icon", ok ? std::string{Key} + "icon/menu/" + Tool[k] + "?s=58&trim=1" : std::string{});
@@ -528,6 +566,10 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         free_t = DrawnW(widths, longer, 20) <= 330 ? longer : free_t + "  ·  " + w6 + (de ? "Werkzeuge" : "tools");
     }
     o.T("mz.pk.free", free_t);
+    o.T("mz.pk.nf", pk ? std::to_string(free) : "");
+    o.T("mz.pk.title", !pk ? "" : on ? (de ? "Deine Taschen" : "Your pockets") : (de ? "Für die Insel packen" : "Pack for the island"));
+    o.T("mz.pk.nfw", !pk ? "" : de ? (free == 1 ? "Platz frei" : "Plätze frei") : (free == 1 ? "space free" : "spaces free"));
+    o.T("mz.t.withw", !pk ? "" : de ? std::to_string(with) + " von 6 Werkzeugen dabei" : std::to_string(with) + " of 6 tools with you");
 }
 
 }

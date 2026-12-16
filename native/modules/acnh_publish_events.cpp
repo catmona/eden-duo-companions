@@ -433,7 +433,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
                                             "Erntedankfest", "Maifeiertag"};
     const auto where = [&](const std::string& v) -> std::string {
         const std::string b = v.substr(0, 3);
-        if (b == "slo") return L(": by the shops", ": bei den Läden");
+        if (b == "slo") return L(": in the plaza", ": auf dem Platz");
         if (b == "hgh" || b == "skk" || b == "cml" || b == "hgc") return L(": in the plaza", ": auf dem Platz");
         if (b == "bey" || b == "chy") return L(": around the island", ": auf der Insel");
         if (b == "gul") return L(": on the beach", ": am Strand");

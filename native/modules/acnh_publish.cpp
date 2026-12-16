@@ -199,9 +199,9 @@ const OwnWord Own[] = {
     {"v5.mom.mfos0", "No fossil half done", "Kein Fossil halb fertig"},
     {"v5.mom.mrare0", "Nothing rare out now", "Gerade nichts Seltenes da"},
     {"v5.mom.zworth", "Never caught, out now", "Nie gefangen, jetzt unterwegs"},
-    {"v5.mom.zbug", "Bugs to catch", "Insekten zu fangen"},
-    {"v5.mom.zfish", "Fish, with a rod", "Fische, mit der Angel"},
-    {"v5.mom.zsea", "Sea creatures, diving", "Meerestiere, tauchend"},
+    {"v5.mom.zbug", "Bugs", "Insekten"},
+    {"v5.mom.zfish", "Fish", "Fische"},
+    {"v5.mom.zsea", "Sea creatures", "Meerestiere"},
     {"v5.mom.z0", "Nothing here you have not caught", "Hier nichts, was du nicht schon hast"},
     {"v5.mom.zlast", "Going home", "Heimreise"},
     {"v5.mom.zpk", "Your pockets", "Deine Taschen"},
@@ -1175,7 +1175,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
 #if EDEN_ACNH_DIAGNOSTICS
     {
         static std::string was;
-        const std::string sig = "stage=" + s.stage_name + " id=" + std::to_string(s.scene_id) + " load=" +
+        const std::string sig = "stage=" + s.stage_name + " id=" + std::to_string(s.scene_id) +
+                                " tour=" + std::to_string(s.tour_id) + " load=" +
                                 std::to_string(s.loading) + " save=" + std::to_string(s.save_ok) +
                                 std::to_string(s.personal_ok) + " warm=" + std::to_string(warm) + " ready=" +
                                 std::to_string(ready) + " player=" + s.player.name + " cam=" + s.camera.name +
@@ -1367,6 +1368,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_vt);
     BuildMystery(s);
     Emit(host, o_mz);
+    BuildTour(s);
+    Emit(host, o_tour);
     BuildEvent3(s);
     Emit(host, o_ev3);
     BuildNewDay(s);

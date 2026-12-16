@@ -732,7 +732,11 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
     if (g == "card") {
         const double w = key.Num("w", 200), h = key.Num("h", 120), r = key.Num("r", 44);
         out = Card(art, w, h, key.Col("c", C("fffbe8")), r);
-        if (key.params.contains("e")) {
+        if (key.params.contains("ne")) {
+            const Rgba fill = theme::Fill(key.Col("c", C("fffbe8")));
+            const theme::Scope raw{0};
+            out = draw::MaskTint(draw::Nine(art.Tex("LMenuDeviceBtn", "DeviceBtnBase^s"), 52, w, h, std::max(r, 2.0)), fill);
+        } else if (key.params.contains("e")) {
             const double t = std::clamp(key.Num("t", 2), 1.0, 8.0);
             Image o = Card(art, w, h, key.Col("e", C("e2d3a6")), r);
             draw::Composite(o, Card(art, w - 2 * t, h - 2 * t, key.Col("c", C("fffbe8")), std::max(r - t, 2.0)),
@@ -746,6 +750,27 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             draw::Paste(o, out, 0, 0);
             out = std::move(o);
         }
+        return true;
+    }
+    if (g == "pattern") {
+        const int w = std::clamp(key.Int("w", 376), 16, 1200), h = std::clamp(key.Int("h", 120), 16, 600);
+        const Image t = art.Tex("LProfileBtn", "ProfilePattern00^s");
+        if (t.Empty() || t.w <= 0 || t.h <= 0)
+            return false;
+        const bool day = theme::Mode() == 0;
+        const Rgba ink = day ? key.Col("c", C("accab2")) : key.Col("cn", C("c8d6be"));
+        const bool ft = key.Flag("ft"), fb = key.Flag("fb");
+        out = Image(w, h);
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                const double side = std::min({1.0, (x + 1) / 120.0, (w - x) / 120.0});
+                const double top = ft ? std::min(1.0, (y + 1) / 48.0) : 1.0, bot = fb ? std::min(1.0, (h - y) / 48.0) : 1.0;
+                const double a = t.At(x % t.w, y % t.h)[3] / 255.0 * side * side * top * bot * (day ? 0.35 : 0.16);
+                if (a <= 0)
+                    continue;
+                uint8_t* q = out.At(x, y);
+                q[0] = ink.r, q[1] = ink.g, q[2] = ink.b, q[3] = static_cast<uint8_t>(a * 255 + 0.5);
+            }
         return true;
     }
     if (g == "paper")

@@ -347,7 +347,7 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
             continue;
         }
         const int k = SpecialKind(lab);
-        if (StillVisitor(lab) || (place_kind == 2 && lab.substr(0, 3) == "kpp")) {
+        if (StillVisitor(lab)) {
             b.push_back({std::string{lab}, n.x, n.z, 3, -1, true});
             out_now.emplace(lab);
             continue;
@@ -378,12 +378,6 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
         for (size_t e = 0; e < home_spread.size(); ++e)
             if (std::isnan(home_spread[e].first))
                 home_spread[e] = mres_home[e];
-    }
-    if (island && place_kind == 2 && std::none_of(out_now.begin(), out_now.end(),
-                                                   [](const std::string& l) { return l.substr(0, 3) == "kpp"; })) {
-        float jx = 0, jz = 0;
-        if (MapJettySpot(s.field_blocks, jx, jz))
-            b.push_back({"kpp", jx, jz, 3, -1, true});
     }
     if (island && !std::isnan(plaza_spot.first))
         for (const auto& v : vis_today)
@@ -940,6 +934,73 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
     }
 }
 
+namespace {
+constexpr int TileRoom = 132, TileRoomSmall = 142, ToolNameE = 32, ToolColEnd = 1056, ToolCardEMax = 112;
+std::vector<std::string> TileLines(TextWidth& w, const std::string& t, int px) {
+    const int room = px >= 26 ? TileRoom : TileRoomSmall;
+    std::vector<std::string> out;
+    size_t a = 0;
+    while (a <= t.size()) {
+        const size_t e = std::min(t.find('\n', a), t.size());
+        std::vector<std::pair<std::string, bool>> words;
+        for (size_t k = a; k < e;) {
+            const size_t sp = std::min(t.find(' ', k), e);
+            std::string word = t.substr(k, sp - k);
+            bool space = true;
+            for (size_t h = word.find('-'); DrawnW(w, word, px) > room && h != std::string::npos && h + 1 < word.size();
+                 h = word.find('-')) {
+                words.emplace_back(word.substr(0, h + 1), space);
+                word = word.substr(h + 1), space = false;
+            }
+            words.emplace_back(word, space);
+            k = sp + 1;
+        }
+        std::string line;
+        for (const auto& [word, space] : words) {
+            const std::string tryl = line.empty() ? word : line + (space ? " " : "") + word;
+            if (!line.empty() && DrawnW(w, tryl, px) > room)
+                out.push_back(line), line = word;
+            else
+                line = tryl;
+        }
+        if (!line.empty())
+            out.push_back(line);
+        a = e + 1;
+    }
+    return out;
+}
+std::string TileJoin(const std::vector<std::string>& v, size_t n) {
+    std::string s;
+    for (size_t i = 0; i < std::min(n, v.size()); ++i)
+        s += (i ? "\n" : "") + v[i];
+    return s;
+}
+struct TileText {
+    int ne = 0, small = 0;
+};
+TileText TileFit(TextWidth& w, std::string& name, std::string& sub) {
+    auto nl = TileLines(w, name, 26);
+    TileText out;
+    if (nl.size() > 2)
+        nl = TileLines(w, name, 20), out.small = 1;
+    name = TileJoin(nl, nl.size());
+    out.ne = static_cast<int>(nl.empty() ? 0 : nl.size() - 1) * (out.small ? 22 : 28);
+    const size_t room = nl.size() >= 3 ? 0 : 3 - nl.size();
+    std::vector<std::string> keep;
+    size_t a = 0;
+    while (a <= sub.size()) {
+        const size_t e = std::min(sub.find('\n', a), sub.size());
+        const auto seg = TileLines(w, sub.substr(a, e - a), 20);
+        if (keep.size() + seg.size() > room)
+            break;
+        keep.insert(keep.end(), seg.begin(), seg.end());
+        a = e + 1;
+    }
+    sub = TileJoin(keep, keep.size());
+    return out;
+}
+}
+
 // WHY: the mitten crab is a fish; squid and sea butterfly are dived
 void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
@@ -966,7 +1027,7 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     o.I("fw.force", force ? 1 : 0);
     o.I("fw.ok", ok ? 1 : 0);
     const bool de = lang == static_cast<int>(Lang::EUde);
-    const int rows_max = 8;
+    const int rows_max = 4;
     struct Row {
         int k;
         uint16_t uid, item;
@@ -1006,13 +1067,16 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
         if (static_cast<size_t>(i) >= shown) {
             for (const char* f : {"icon", "name", "sub", "price", "size"})
                 o.T(p + f, "");
+            o.I(p + "bx", 0);
+            o.I(p + "ne", 0);
+            o.I(p + "ns", 0);
             continue;
         }
         const Row& r = rows[i];
         const CritterInfo info = FindCritterInfo(*cat, r.k, r.item);
         o.T(p + "icon", std::string{Key} + "ui/crit/pic/" + std::to_string(r.k) + "/" + std::to_string(r.uid) +
                             "?w=96&h=58");
-        o.T(p + "name", name(r.item));
+        std::string tile_name = name(r.item);
         std::string place = info.place[de ? 1 : 0];
         if (r.k == 2)
             place = de ? "Tauchen" : "Diving";
@@ -1028,7 +1092,7 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
                    (de ? std::to_string(end) + " Uhr" : std::to_string(h12) + (end < 12 ? " AM" : " PM"));
         }
         const std::string size = info.shadow >= 0 && info.shadow < 8 ? (de ? ShDe : ShEn)[info.shadow] : "";
-        const int room = (286 - (size.empty() ? 0 : DrawnW(widths, size, 26) + 14)) * 9 / 10;
+        const int room = 180;
         const std::string head = place.substr(0, std::min(place.find_first_of(",("), place.size()));
         const auto join = [](std::string a, const std::string& b) {
             while (!a.empty() && a.back() == ' ')
@@ -1041,8 +1105,14 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
                 sub = c;
                 break;
             }
-        o.T(p + "sub", sub);
+        std::string tile_sub = size.empty() ? sub : sub + "\n" + size;
+        const TileText tt = TileFit(widths, tile_name, tile_sub);
+        o.I(p + "ne", tt.ne);
+        o.I(p + "ns", tt.small);
+        o.T(p + "name", tile_name);
+        o.T(p + "sub", tile_sub);
         o.T(p + "price", r.price ? Num(r.price) : "");
+        o.I(p + "bx", r.price ? -DrawnW(widths, Num(r.price), 26) : 0);
         o.T(p + "size", size);
     }
     std::string more;
@@ -1080,29 +1150,18 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
 }
 
 namespace {
-constexpr int ToolTextW = 318, ToolNameE = 32, ToolSubE = 30, ToolColEnd = 1056, ToolCardEMax = 112;
-std::string ToolSplit(TextWidth& w, const std::string& t, int px, int room) {
-    if (t.empty() || DrawnW(w, t, px) <= room)
-        return t;
-    size_t best = std::string::npos;
-    for (size_t k = t.find(' '); k != std::string::npos; k = t.find(' ', k + 1)) {
-        if (DrawnW(w, t.substr(0, k), px) > room)
-            break;
-        best = k;
-    }
-    return best == std::string::npos ? t : t.substr(0, best) + "\n" + t.substr(best + 1);
-}
 struct ToolRow {
     std::string icon, name, sub, price, size;
     bool bell = false;
-    int e = 0;
+    int e = 0, ne = 0, ns = 0;
 };
 void ToolFit(TextWidth& w, ToolRow& r, int sw) {
-    const int pw = r.price.empty() ? 0 : DrawnW(w, r.price, 26) + (r.bell ? 28 : 12);
-    r.name = ToolSplit(w, r.name, 26, ToolTextW - 16 - pw);
-    r.sub = ToolSplit(w, r.sub, 26, sw);
-    r.e = (r.name.find('\n') != std::string::npos ? ToolNameE : 0) +
-          (r.sub.find('\n') != std::string::npos ? ToolSubE : 0);
+    (void)sw;
+    if (r.bell) {
+        const TileText tt = TileFit(w, r.name, r.sub);
+        r.ne = tt.ne, r.ns = tt.small;
+    }
+    r.e = 0;
 }
 template <class O>
 void ToolPut(O& o, TextWidth& w, const std::string& P, int c, int slots, const std::vector<ToolRow>& rows, int base) {
@@ -1112,6 +1171,8 @@ void ToolPut(O& o, TextWidth& w, const std::string& P, int c, int slots, const s
         const ToolRow r = i < static_cast<int>(rows.size()) ? rows[static_cast<size_t>(i)] : ToolRow{};
         o.T(q + "icon", r.icon);
         o.T(q + "name", r.name);
+        o.I(q + "ne", r.ne);
+        o.I(q + "ns", r.ns);
         o.T(q + "sub", r.sub);
         o.T(q + "price", r.price);
         o.I(q + "bell", r.bell && !r.price.empty() ? 1 : 0);
@@ -1201,11 +1262,11 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
     const int nw = static_cast<int>(now.size()), nl = static_cast<int>(later.size());
     int a, b;
     if (nl == 0) {
-        a = std::min(std::max(nw, 1), 9);
+        a = std::min(std::max(nw, 1), 5);
         b = 0;
     } else {
-        a = std::min(std::max(nw, 1), 7 - std::min(nl, 2));
-        b = std::min(nl, 7 - a);
+        a = std::min(std::max(nw, 1), 5);
+        b = std::min({nl, 7 - a, 3});
     }
     const auto content = [&](int card, int i, int shown, const std::vector<Row>& rows) {
         std::string icon, nm, sub, price, size;
@@ -1220,10 +1281,8 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
             nm = std::to_string(total - i) + (de ? " weitere" : " more");
             icon = std::string{Key} + "ui/crit/pic/" + std::to_string(kind) + "/" + std::to_string(rows[i].uid) +
                    "?w=64&h=64";
-            if (rows[i].price) {
-                nm += de ? ", billiger" : ", cheaper";
-                sub = (de ? "bis " : "up to ") + Num(rows[i].price);
-            }
+            if (rows[i].price)
+                nm += (de ? ", bis " : ", up to ") + Num(rows[i].price);
         } else {
             const Row& r = rows[i];
             const CritterInfo info = FindCritterInfo(*cat, kind, r.item);
@@ -1236,7 +1295,7 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
                 if (info.shadow >= 0 && info.shadow < 8)
                     sub = de ? std::string{"Schatten "} + ShDe[info.shadow] : std::string{ShEn[info.shadow]} + " shadow";
                 if (info.speed >= 0 && info.speed <= 5)
-                    sub += (sub.empty() ? "" : ", ") + std::string{(de ? SpDe : SpEn)[info.speed]};
+                    sub += (sub.empty() ? "" : "\n") + std::string{(de ? SpDe : SpEn)[info.speed]};
             }
             else {
                 sub = info.place[de ? 1 : 0];
@@ -1248,7 +1307,7 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
             price = r.price ? Num(r.price) : "";
         }
         ToolRow t{icon, nm, sub, price, size, !price.empty()};
-        ToolFit(widths, t, 302);
+        ToolFit(widths, t, 140);
         return t;
     };
     const auto card_rows = [&](int card, int shown, const std::vector<Row>& rows) {
@@ -1335,12 +1394,12 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
             count = n;
         }
         if (w.ok_spot && w.spot == 0) {
-            rows.push_back({"icon/menu/MoneyBag010", de ? "Leuchtende Stelle" : "Glowing spot",
+            rows.push_back({"icon/menu/PltMoney", de ? "Leuchtende Stelle" : "Glowing spot",
                             de ? "Sternis eingraben: ein Geldbaum" : "bury Bells there for a money tree",
                             Num(1000), true});
             count = std::max(count, 0) + 1;
         } else if (w.ok_spot) {
-            rows.push_back({"icon/menu/MoneyBag010", de ? "Leuchtende Stelle" : "Glowing spot",
+            rows.push_back({"icon/menu/PltMoney", de ? "Leuchtende Stelle" : "Glowing spot",
                             de ? "heute schon ausgegraben" : "dug up today", ""});
         }
         if (xs.field_ok) {
@@ -1459,8 +1518,68 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
             if (DrawnW(widths, sum, 20) <= 220)
                 break;
         }
-        if (sum.empty() && n > 0)
-            sum = de ? "heute alles erledigt" : "all done today";
+        o.I(P + "done", sum.empty() && n > 0 ? 1 : 0);
+    }
+    {
+        struct Tile {
+            std::string icon, name, v;
+            int done = 0;
+        };
+        std::vector<Tile> t;
+        const auto of = [&](int d, int all) { return num(std::min(d, all)) + " / " + num(all); };
+        switch (screen) {
+        case 0:
+            if (w.ok_fossils)
+                t.push_back({"icon/menu/Fossil", de ? "Fossilien" : "Fossils", of(w.fossils, 4), w.fossils >= 4});
+            if (w.ok_spot)
+                t.push_back({"icon/menu/PltMoney", de ? "Leuchtende Stelle" : "Glowing spot", of(w.spot ? 1 : 0, 1),
+                             w.spot ? 1 : 0});
+            if (xs.field_ok)
+                t.push_back({"icon/menu/HaniwaPiece", de ? "Gyroid-Fragmente" : "Gyroid fragments",
+                             num(chk_field.gyroids), 0});
+            break;
+        case 1:
+            if (w.ok_rocks) {
+                const int hit = std::max(w.rocks - (w.money ? 1 : 0), 0);
+                t.push_back({"icon/menu/OreStone", de ? "Steine" : "Rocks", of(hit, 5), hit >= 5});
+                t.push_back({"icon/menu/MoneyBag010", de ? "Geldstein" : "Money rock", of(w.money ? 1 : 0, 1),
+                             w.money ? 1 : 0});
+            }
+            break;
+        case 2:
+            if (w.ok_nests)
+                t.push_back({"icon/item/643", de ? "Wespennester" : "Wasp nests", of(w.nests, 5), w.nests >= 5});
+            if (w.ok_trees)
+                t.push_back({"icon/menu/Leaf", de ? "Möbelbäume" : "Furniture trees", of(w.trees, 2), w.trees >= 2});
+            break;
+        default:
+            if (rain_now)
+                t.push_back({"icon/menu/Rose7", de ? "Vom Regen gegossen" : "Watered by the rain", "", 1});
+            else if (xs.field_ok && chk_field.flowers > 0)
+                t.push_back({"icon/menu/Rose7", de ? "Blumen gegossen" : "Flowers watered",
+                             of(chk_field.watered, chk_field.flowers), chk_field.watered >= chk_field.flowers});
+            break;
+        }
+        for (size_t i = 0; i < 3; ++i) {
+            const std::string q = P + "t." + std::to_string(i) + ".";
+            const Tile x = i < t.size() ? t[i] : Tile{};
+            o.T(q + "icon", x.icon.empty() ? "" : std::string{Key} + x.icon + "?s=72&trim=1");
+            o.T(q + "name", x.name);
+            o.T(q + "v", x.v);
+            o.I(q + "done", x.done);
+        }
+        o.I(P + "tn", static_cast<int64_t>(std::min<size_t>(t.size(), 3)));
+        std::string rain;
+        if (screen == 3 && !rain_now && rain_from >= 0) {
+            const int h12 = rain_from % 12 == 0 ? 12 : rain_from % 12;
+            rain = de ? "Regen ab " + num(rain_from) + " Uhr gießt jede Blume"
+                      : "Rain from " + num(h12) + (rain_from < 12 ? " AM" : " PM") + " waters every flower";
+        }
+        o.T(P + "rain", rain);
+        static const char* const WhatEn[] = {"Dig", "Rocks", "Trees", "Flowers"};
+        static const char* const WhatDe[] = {"Graben", "Steine", "Bäume", "Blumen"};
+        o.T(P + "what", (de ? WhatDe : WhatEn)[std::clamp(screen, 0, 3)]);
+        o.I(P + "rn", rain.empty() ? 0 : 1);
     }
     o.T(P + "sum", sum);
     o.T(P + "ac", cut && count > 0 ? std::to_string(count) : "");
@@ -1473,7 +1592,7 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
     for (int i = 0; i < n; ++i) {
         const Row& r = rows[static_cast<size_t>(i)];
         ToolRow t{r.icon.empty() ? "" : std::string{Key} + r.icon + "?s=64", r.name, r.sub, r.val, "", r.bell};
-        ToolFit(widths, t, 302);
+        ToolFit(widths, t, 140);
         tr.push_back(t);
     }
     const int e0 = ToolE(tr);
