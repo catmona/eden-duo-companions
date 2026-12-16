@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cctype>
 #include <chrono>
 #include <cmath>
@@ -45,8 +46,6 @@ constexpr CardRole CardRoles[] = {
      "8 - 22 Uhr"},
     {"rco", 3, "Resident Services", "Bürgerservice", 5, "Home loans and island plans",
      "Hauskredite und Inselpläne", 0, "", ""},
-    {"sza", 3, "Resident Services", "Bürgerservice", 24, "Rates your island",
-     "Bewertet deine Insel", 6, "Changes the island flag and tune", "Ändert Inselflagge und Inselmelodie"},
     {"doc", 3, "Airport", "Flughafen", 22, "Flights and mail", "Flüge und Post", 0, "", ""},
     {"hgh", 2, "Able Sisters", "Schneiderei", 17, "Clothes and accessories",
      "Kleidung und Accessoires", 3, "9 AM - 9 PM", "9 - 21 Uhr"},
@@ -64,6 +63,7 @@ constexpr CardRole CardRoles[] = {
     {"alp", 2, "Remakes", "Umgestalten", 20, "Customizes furniture", "Gestaltet Möbel um", 0, "", ""},
     {"alw", 2, "Remakes", "Umgestalten", 20, "Customizes furniture", "Gestaltet Möbel um", 0, "", ""},
 };
+// WHY: the talk page's two boards (h/patch_v5talkr2.py BOARDS): the poster's width and the column's shift right
 constexpr uint32_t CardRib[] = {0, 0xFFFBE8, 0x5C4928, 0x5C4928, 0xFFFBE8};
 // WHY: 4.5:1 contrast or more on the cream card
 constexpr uint32_t CardAccText[] = {0, 0x285C42, 0x826028, 0x826028, 0x2F568C};
@@ -80,6 +80,9 @@ struct CardPiece {
     float scale0, back;
     int dy0, px, py;
 };
+// WHY: the photo and poster's picture heights; h/patch_v5talkr2.py KEEP_H draws one slot set per step
+constexpr int TalkKeepSizes = 5;
+constexpr int TalkKeepH[TalkKeepSizes] = {184, 224, 264, 304, 340};
 enum { PcScrim, PcBoard, PcPoster, PcPinL, PcPinR, PcRibbon, PcName, PcKick, PcFact0, PcCount = PcFact0 + 4 };
 constexpr CardPiece CardPieces[] = {
     {"scrim", 0, 200, 200, 1.0f, 0.0f, 0, 0, 0},
@@ -123,10 +126,10 @@ void Publisher::BuildScene(const live::LiveSnapshot& s, bool ready, Out& o) {
                .near = s.talk_near,
                .now = now});
     BuildEvents(s);
-    bool up = talk.Shown() && talk.who != "fox";
+    bool up = talk.Shown() && talk.who != "fox" && talk.who != "sza";
 #if EDEN_ACNH_DIAGNOSTICS
     PollCardPreview(now);
-    up = up || !pv.who.empty();
+    up = up || (!pv.who.empty() && pv.who != "sza");
 #endif
     // WHY: inside NpcHouse<N>, NpcHouseList.HouseList[N].NpcList[0] (s8 at +0x1C4 of the N-th 0x12E8 record) is the owner's resident slot
     house_who.clear();
@@ -242,7 +245,8 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
         for (const CardLine& c : day)
             key += "/" + c.text;
         for (size_t k = 0; k < 10; ++k)
-            key += "/" + std::to_string(xs.talked[k]) + "," + std::to_string(xs.moving[k]) + "," + std::to_string(xs.gave[k]);
+            key += "/" + std::to_string(xs.talked[k]) + "," + std::to_string(xs.moving[k]) + "," + std::to_string(xs.gave[k]) + "," +
+                   std::to_string(xs.friendship[k]);
         key += "/g" + std::to_string(gift_id) + "." + std::to_string(gift_free);
         key += at_home ? "/h" : "/t";
         if (s.pockets_ok)
@@ -274,7 +278,8 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             int kind = 1;
             std::string name, kick;
             tk_mode = 0;
-            tk_staff = false;
+            tk_facts = {};
+            TalkFacts& tf = tk_facts;
             bool tk_res = false;
             struct R {
                 int icon = 0, type = 0;
@@ -361,10 +366,6 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                         if (name == Msg("String/Npc/STR_SNpcName", e.lab))
                             role = &e;
                 kind = role ? role->kind : has_day && who != "dod" ? 4 : 3;
-                if (who == "sza") {
-                    tk_mode = 1;
-                    tk_staff = true;
-                }
                 kick = has_day ? day_kick : role ? L(role->kick_en, role->kick_de) : VisitWhat(who, de);
                 if (kick.empty())
                     kick = L("Guest", "Gast");
@@ -412,7 +413,22 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     std::string sp = Msg("String/STR_Race", rl + (male ? "_M" : "_F"));
                     if (sp.empty())
                         sp = Msg("String/STR_Race", rl + (male ? "_F" : "_M"));
-                    if (!sp.empty() && de) {
+                    // WHY: the species name's grammar tag {50:0:g,i,d} (String/STR_Race, EUde): g 1 masculine, 2 feminine, 3 neuter; an adjective before it takes -er / -e / -es
+                    int g = 0;
+                    if (const auto ms = de && cat ? cat->Message(static_cast<Lang>(lang), "String/STR_Race") : nullptr) {
+                        const std::u16string* raw = ms->Raw(rl + (male ? "_M" : "_F"));
+                        if (!raw)
+                            raw = ms->Raw(rl + (male ? "_F" : "_M"));
+                        for (size_t i = 0; raw && i + 4 < raw->size(); ++i)
+                            if ((*raw)[i] == 0x0E && (*raw)[i + 1] == 50 && (*raw)[i + 2] == 0 && (*raw)[i + 3] >= 2) {
+                                g = (*raw)[i + 4] & 0xFF;
+                                break;
+                            }
+                    }
+                    if (!sp.empty() && de && g >= 1 && g <= 3) {
+                        static const char* const End[] = {"er", "e", "es"};
+                        kick = std::string{PersDe[pers]} + End[g - 1] + " " + sp;
+                    } else if (!sp.empty() && de) {
                         kick = std::string{PersDe[pers]} + " · " + sp;
                     } else if (!sp.empty()) {
                         for (char& c : sp)
@@ -505,6 +521,80 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                         text_row(hb.empty() ? 9 : 11 + v->hobby, hb + st);
                     }
                 }
+                if (v) {
+                    std::string st;
+                    for (const int x : {int{v->style1}, v->style2 == v->style1 ? 0 : int{v->style2}})
+                        if (x >= 1 && x <= 6) {
+                            std::string w = L(StyleEn[x - 1], StyleDe[x - 1]);
+                            if (!de)
+                                w[0] = static_cast<char>(std::tolower(static_cast<unsigned char>(w[0])));
+                            st += (st.empty() ? "" : L(" and ", " und ")) + w;
+                        }
+                    std::string hb;
+                    if (v->hobby >= 1 && v->hobby <= 6) {
+                        hb = L(HobbyEn[v->hobby - 1], HobbyDe[v->hobby - 1]);
+                        if (!de)
+                            hb[0] = static_cast<char>(std::tolower(static_cast<unsigned char>(hb[0])));
+                    }
+                    tf.likes = hb.empty() ? std::string{} : L("Hobby: ", "Hobby: ") + hb;
+                    tf.hobby = hb.empty() ? 0 : v->hobby;
+                    tf.hobby_t = tf.likes;
+                    tf.style_t = st.empty() ? std::string{} : L("Style: ", "Stil: ") + st;
+                    if (!st.empty())
+                        tf.likes += (tf.likes.empty() ? "" : "  \xC2\xB7  ") + L("Style: ", "Stil: ") + st;
+                }
+                if (const auto* b = cat ? cat->FindVillager(who) : nullptr;
+                    b && b->birth_month >= 1 && b->birth_month <= 12 && b->birth_day >= 1 && s.clock_ok) {
+                    int64_t in = -1;
+                    for (int y = s.y - 1; y <= s.y + 1; ++y) {
+                        const int64_t d = pub::DaysFromCivil(y, b->birth_month, b->birth_day) - gd;
+                        if (d >= 0 && (in < 0 || d < in))
+                            in = d;
+                    }
+                    if (in >= 0) {
+                        tf.bday = std::to_string(b->birth_day);
+                        tf.bday_m = de ? std::string{MonDeS[b->birth_month - 1]} : std::string{pub::MonthShort[b->birth_month - 1]} + ".";
+                        tf.bday_in = in == 0   ? L("Birthday today!", "Geburtstag heute!")
+                                     : in == 1 ? L("Birthday tomorrow", "Geburtstag morgen")
+                                               : (de ? "Geburtstag in " + std::to_string(in) + " Tagen"
+                                                     : "Birthday in " + std::to_string(in) + " days");
+                        tf.bday_warm = in <= 7;
+                    }
+                }
+                // WHY: friendship levels 1-6 start at 0/30/60/100/150/200 points (shared note acnh-friendship-levels); Katrina's reading gives 5 and 6 one line, so they are one tier here
+                if (const int f = at(xs.friendship); f >= 0)
+                    tf.tier = f >= 150 ? 3 : f >= 100 ? 2 : f >= 30 ? 1 : 0;
+                tf.talked = at_home ? talked : -1;
+                if (moving == 1) {
+                    tf.notice = 1;
+                    tf.notice_text = L("Moving out", "Zieht aus");
+                    tf.notice_icon = std::string{pub::Key} + "ui/icon/box?s=48";
+                } else if (gift_id != 0xFFFE && cat) {
+                    const std::string nm = cat->PocketItemName(static_cast<Lang>(std::max(lang, 0)), gift_id, gift_free);
+                    const auto* gi = cat->FindItem(gift_id);
+                    std::string st;
+                    if (gi && gi->label == "DIYRecipe") {
+                        if (s.save_ok && gift_free < 2048)
+                            st = (s.recipe_collect[gift_free >> 3] >> (gift_free & 7)) & 1 ? L("already learned", "schon gelernt")
+                                                                                         : L("a new recipe", "neues Rezept");
+                    } else if ((gift_id >> 3) < gift_collect.size()) {
+                        st = gift_collect[gift_id >> 3] >> (gift_id & 7) & 1 ? L("already in your catalog", "schon im Katalog")
+                                                                             : L("new to your catalog", "neu im Katalog");
+                    }
+                    if (!nm.empty()) {
+                        tf.notice = 2;
+                        tf.notice_text = nm + (st.empty() ? "" : ": " + st);
+                        tf.notice_icon = std::string{pub::Key} + "icon/item/" + std::to_string(gift_id) + "?s=48&trim=1";
+                    }
+                }
+                if (tf.notice == 0 && at_home && talked >= 0) {
+                    tf.notice = 3;
+                    tf.notice_text = talked ? L("You talked today", "Heute schon gesprochen")
+                                            : L("Not talked to yet today", "Heute noch nicht gesprochen");
+                    tf.notice_icon = std::string{pub::Key} + "icon/npc/" + who + "?s=48";
+                }
+                tf.keep = (item[0] >= 0 ? 1 : 0) | (item[1] >= 0 ? 2 : 0);
+                tf.own = own;
                 if (has_day)
                     kick = day_kick;
             }
@@ -703,43 +793,14 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             for (int c = 0; c < 2; ++c)
                 label(num("tc.own", c), own_txt[c], (own >> c & 1) != 0 ? CardAccText[kind] : CardOff,
                       own_piece, own_x[c], own_y);
-            TalkPage(s, t, who, name, kick, tk_res, [&] {
-                std::vector<TalkRow> out;
-                for (const R& r : rows) {
-                    TalkRow e{r.icon};
-                    if (r.type == 3) {
-                        e.a = r.a, e.b = r.cap, e.warm = r.warm;
-                        if (!e.b.empty() && e.b[0] >= 'a' && e.b[0] <= 'z')
-                            e.b[0] = static_cast<char>(e.b[0] - 0x20);
-                    } else if (r.type == 4) {
-                        const bool ph = item[0] >= 0, po = item[1] >= 0, hp = (own & 1) != 0, hq = (own & 2) != 0;
-                        const std::string pn = name + "'s ", dn = " von " + name;
-                        const auto both = [&](const char* en, const char* de) { return L(pn + "photo and poster: " + en, "Foto und Poster" + dn + ": " + de); };
-                        const auto one = [&](const char* it, const char* itd, const char* en, const char* de) {
-                            return L(pn + it + ": " + en, std::string{itd} + dn + ": " + de);
-                        };
-                        e.one = ph && po ? (hp && hq   ? both("collected", "gesammelt")
-                                            : hp       ? L(pn + "photo collected, poster not yet", "Foto" + dn + " gesammelt, Poster noch nicht")
-                                            : hq       ? L(pn + "poster collected, photo not yet", "Poster" + dn + " gesammelt, Foto noch nicht")
-                                                       : both("still to collect", "noch zu sammeln"))
-                                : ph     ? one("photo", "Foto", hp ? "collected" : "still to collect", hp ? "gesammelt" : "noch zu sammeln")
-                                         : one("poster", "Poster", hq ? "collected" : "still to collect", hq ? "gesammelt" : "noch zu sammeln");
-                    } else if (r.type == 1 || r.type == 2) {
-                        e.one = r.b.empty() ? r.a : r.a + " " + r.b;
-                    } else {
-                        continue;
-                    }
-                    out.push_back(std::move(e));
-                }
-                return out;
-            }());
+            TalkPage(s, t, who, name, kick, tk_res);
         }
     }
-    tk_live = up && !at_home && !who.empty() && tk_mode > 0;
+    tk_live = up && !at_home && !who.empty() && tk_mode == 1;
     const bool house_up = at_home && !who.empty() && !page_priority::Yields(page_priority::Pg::TalkHouse, claims);
     o.I("tk.on", tk_live || house_up ? tk_mode : 0);
     lang = game_lang;
-    CardAnim(o, up || at_home);
+    CardAnim(o, (up && tk_mode != 2) || at_home);
     for (const auto& [n, v] : tc_out.ints)
         o.I(n, v);
     for (const auto& [n, v] : tc_out.texts)
@@ -748,35 +809,104 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
 
 // WHY: the game's island has up to 10 residents
 void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string& who, const std::string& name,
-                         const std::string& kick, bool resident, const std::vector<TalkRow>& rows) {
+                         const std::string& kick, bool resident) {
     const std::string pre = std::string{pub::Key} + "ui/", island = Utf16ToUtf8(s.island_name);
     const bool de = lang == static_cast<int>(Lang::EUde);
-    const bool chat = tk_mode == 2;
-    t.T("tk.sub", island.empty() ? std::string{}
-                  : chat         ? (de ? "Jemand auf " : "Someone on ") + island
-                  : tk_house     ? std::string{}
-                  : tk_staff     ? (de ? "Arbeitet auf " : "Works on ") + island
-                  : resident     ? std::string{}
-                                 : (de ? "Zu Besuch auf " : "Visiting ") + island);
+    const bool chat = tk_mode == 2, card = tk_mode == 1;
+    const TalkFacts& f = tk_facts;
+    t.T("tk.sub", island.empty()        ? std::string{}
+                  : chat                  ? (de ? "Jemand auf " : "Someone on ") + island
+                  : tk_house || resident  ? std::string{}
+                                          : (de ? "Zu Besuch auf " : "Visiting ") + island);
+    t.I("tk.sub.on", chat || (!island.empty() && !resident && !tk_house) ? 1 : 0);
     t.T("tk.title", tk_house ? (de ? "Zu Hause" : "At home") : (de ? "Gespräch" : "Talking"));
-    t.T("tk.name", tk_mode == 1 ? name : std::string{});
-    t.T("tk.kick", tk_mode == 1 ? kick : std::string{});
-    t.T("tk.face", tk_mode == 1 ? std::string{pub::Key} + "icon/npc/" + who + "?s=58" : std::string{});
-    t.T("tk.kg.icon", tk_mode == 1 ? pre + "tglyph?k=1&d=68&i=" + std::to_string(resident || tk_house ? 12 : 4) : std::string{});
-    t.T("tk.poster", tk_mode == 1 ? pre + "tposter?k=1&w=482&h=536&who=" + who : std::string{});
+    t.T("tk.name", card ? name : std::string{});
+    t.T("tk.kick", card ? kick : std::string{});
+    t.T("tk.face", card ? std::string{pub::Key} + "icon/npc/" + who + "?s=58" : std::string{});
+    t.T("tk.kg.icon", card ? pre + "tglyph?k=1&d=68&i=" + std::to_string(resident || tk_house ? 12 : 4) : std::string{});
+
+    // WHY: the page's places (h/patch_v5talkr2.py): the column runs ColTop .. Foot (the mat's foot); the photo and poster sit on its foot
+    // WHY: Lift = the kicker's likes line (h/patch_v5talkr2.py, y 262): with the likes in their own section the kicker rule and column rise by it
+    constexpr int ColTop = 310, Foot = 990, Gap = 32, LabelH = 36, Lift = 36;
+    constexpr int SecH[TalkSections] = {40, 180, 80, 220, 80};
+    bool on[TalkSections] = {card && f.notice > 0, card && f.tier >= 0, card && !f.bday.empty(), card && f.keep != 0, false};
+    // WHY: no pattern in spare room (owner 12-16): the photo and poster take the largest size step that fits, and the likes get their own section when the slots can still be large
+    const auto fit = [&](bool likes) {
+        int top = likes ? SecH[4] : 0, ntop = likes ? 1 : 0;
+        for (const int k : {0, 1, 2})
+            if (on[k])
+                top += SecH[k], ++ntop;
+        const int room = Foot - ColTop + (likes ? Lift : 0) - top - Gap * (ntop + 1);
+        int sz = -1;
+        for (int i = 0; i < TalkKeepSizes; ++i)
+            if (TalkKeepH[i] + LabelH <= room)
+                sz = i;
+        return sz;
+    };
+    on[4] = on[3] && !f.hobby_t.empty() && fit(true) >= 2;
+    tk_keep_sz = std::max(0, fit(on[4]));
+    t.T("tk.lk", card && !on[4] ? f.likes : std::string{});
+    t.I("tk.kr.dy", on[4] ? -Lift : 0);
+    const int col = ColTop - (on[4] ? Lift : 0);
+    t.T("tk.hb.i", on[4] ? pre + "tglyph?k=1&d=68&i=" + std::to_string(11 + f.hobby) : std::string{});
+    t.T("tk.hb.t", on[4] ? f.hobby_t : std::string{});
+    t.T("tk.hb.s", on[4] ? f.style_t : std::string{});
+    tk_variant = card ? 0 : -1;
+    t.I("tk.cv0", card ? 1 : 0);
+    t.T("tk.poster", card ? pre + "tposter?k=1&w=482&h=658&who=" + who : std::string{});
     const int plate = std::clamp((widths.Measure(name) * 7 + 9) / 10 + 120, 320, 490);
-    t.T("tk.rib", tk_mode == 1 ? pre + "tribbon?k=1&w=" + std::to_string(plate) : std::string{});
-    const int n = tk_mode == 1 ? static_cast<int>(std::min<size_t>(rows.size(), 4)) : 0;
-    for (int l = 1; l <= 4; ++l)
-        t.I("tk.l" + std::to_string(l), n == l ? 1 : 0);
-    for (int k = 0; k < 4; ++k) {
-        const std::string p = "tk.r" + std::to_string(k) + ".";
-        const TalkRow r = k < n ? rows[k] : TalkRow{};
-        t.T(p + "i", k < n ? pre + "tglyph?k=1&d=68&i=" + std::to_string(r.icon) : std::string{});
-        t.T(p + "one", r.one);
-        t.T(p + "a", r.a);
-        t.T(p + "b", r.warm ? std::string{} : r.b);
-        t.T(p + "bw", r.warm ? r.b : std::string{});
+    t.T("tk.rib", card ? pre + "tribbon?k=1&w=" + std::to_string(plate) : std::string{});
+    int top = 0, ntop = 0;
+    for (const int k : {0, 4, 1, 2})
+        if (on[k])
+            top += SecH[k], ++ntop;
+    const int KeepTop = Foot - (on[3] ? TalkKeepH[tk_keep_sz] + LabelH : 0);
+    const int gap = std::max(Gap, (KeepTop - col - top) / (ntop + 1));
+    int y = col + gap;
+    bool first = true;
+    for (const int k : {0, 4, 1, 2, 3}) {
+        const int at = k == 3 ? KeepTop : y;
+        tk_sec_piece[k] = on[k] ? (k == 4 ? 1 : k) : -1;
+        if (on[k])
+            tk_sec_y[k] = at - ColTop;
+        const int half = gap / 2;
+        tk_sec_rule[k] = on[k] && !first ? at - half - 2 - ColTop : -1;
+        const std::string p = "tk.s" + std::to_string(k);
+        t.I(p + ".on", on[k] ? 1 : 0);
+        t.I(p + ".rl", tk_sec_rule[k] >= 0 ? 1 : 0);
+        if (on[k])
+            y += SecH[k] + gap, first = false;
+    }
+    t.T("tk.nt.t", on[0] ? f.notice_text : std::string{});
+    t.T("tk.nt.i", on[0] ? f.notice_icon : std::string{});
+    static const char* const TierEn[] = {"Getting to know you", "Friends", "Good friends", "Best friends"};
+    static const char* const TierDe[] = {"Ihr lernt euch kennen", "Befreundet", "Gut befreundet", "Beste Freunde"};
+    static const char* const StepEn[] = {"Gifts", "Catchphrase", "Greeting"};
+    static const char* const StepDe[] = {"Geschenke", "Spruch", "Gru\xC3\x9F"};
+    static constexpr int StepMark[] = {21, 6, 8};
+    t.T("tk.fr.t", on[1] ? std::string{de ? TierDe[f.tier] : TierEn[f.tier]} : std::string{});
+    for (int k = 0; k < 3; ++k) {
+        const std::string p = "tk.fr." + std::to_string(k);
+        t.T(p + ".i", on[1] ? pre + "tglyph?k=1&d=96&i=" + std::to_string(StepMark[k]) + (f.tier > k ? "" : "&o=1") : std::string{});
+        t.T(p + ".l", on[1] ? std::string{de ? StepDe[k] : StepEn[k]} : std::string{});
+    }
+    const bool bd = on[2];
+    t.T("tk.bd.m", bd ? f.bday_m : std::string{});
+    t.T("tk.bd.d", bd ? f.bday : std::string{});
+    t.T("tk.r0.a", bd && !f.bday_warm ? f.bday_in : std::string{});
+    t.T("tk.r0.bw", bd && f.bday_warm ? f.bday_in : std::string{});
+    for (int k = 0, slot = 0; k < 2; ++k) {
+        if (!on[3] || !(f.keep >> k & 1))
+            continue;
+        const std::string p = "tk.kp." + std::to_string(slot++);
+        const bool known = f.own >= 0, have = known && (f.own >> k & 1) != 0;
+        t.T(p, pre + "tkeep?k=1&w=272&h=" + std::to_string(TalkKeepH[tk_keep_sz]) + "&t=" + std::to_string(k) + "&s=" + (have ? "2" : "1") + "&who=" + who);
+        t.T(p + ".l", k == 0 ? std::string{have || !known ? (de ? "Foto" : "Photo") : (de ? "Noch kein Foto" : "No photo yet")}
+                             : std::string{have || !known ? "Poster" : (de ? "Noch kein Poster" : "No poster yet")});
+    }
+    for (int slot = on[3] ? std::popcount(static_cast<unsigned>(f.keep & 3)) : 0; slot < 2; ++slot) {
+        t.T("tk.kp." + std::to_string(slot), std::string{});
+        t.T("tk.kp." + std::to_string(slot) + ".l", std::string{});
     }
     t.I("tk.chat", chat ? 1 : 0);
     t.I("tk.card", tk_mode == 1 ? 1 : 0);
@@ -889,10 +1019,35 @@ void Publisher::CardAnim(Out& o, bool wanted) {
     const bool card = held("tk.card");
     o.I("tk.card.name", card && half(PcName));
     o.I("tk.card.kick", card && half(PcKick));
-    for (int l = 1; l <= 4; ++l) {
-        const bool on = held("tk.l" + std::to_string(l));
-        for (int k = 0; k < l; ++k)
-            o.I("tk.l" + std::to_string(l) + ".f" + std::to_string(k), on && half(PcFact0 + k));
+    o.I("tk.card.kick0", card && half(PcKick));
+    o.I("tk.cv0.name", card && now_at[PcRibbon].first >= 0.25f);
+    const bool settled = cc.phase == 2;
+    for (int k = 0; k < TalkSections; ++k) {
+        const std::string p = "tk.s" + std::to_string(k);
+        const int pc = tk_sec_piece[k];
+        auto [a, dy] = pc >= 0 && card ? now_at[size_t(PcFact0 + pc)] : std::pair<float, int>{0.0f, 0};
+        TalkMove& mv = tk_move[k];
+        const float to = static_cast<float>(tk_sec_y[k]);
+        if (!settled || mv.t0 == 0)
+            mv = {to, to, to, now - motion::SectionMs, now - motion::RevealMs, pc >= 0};
+        if (to != mv.to)
+            mv.from = mv.at, mv.to = to, mv.t0 = now;
+        if ((pc >= 0) != mv.on)
+            mv.on = pc >= 0, mv.fade0 = pc >= 0 ? now + motion::SectionMs : now;
+        const float q = std::min(1.0f, static_cast<float>(now - mv.t0) / motion::SectionMs);
+        mv.at = mv.from + (mv.to - mv.from) * EaseOut(q);
+        const float fade = std::clamp(static_cast<float>(static_cast<int64_t>(now) - static_cast<int64_t>(mv.fade0)) / motion::RevealMs, 0.0f, 1.0f);
+        if (settled)
+            a = pc >= 0 ? EaseOut(fade) : 0.0f;
+        const int y = static_cast<int>(std::lround(mv.at)) + dy;
+        o.I(p + ".a", static_cast<int64_t>(a * (CardAlphaSteps - 1) + 0.5f));
+        o.I(p + ".y", y);
+        o.I(p + ".ry", y + std::max(0, tk_sec_rule[k]) - tk_sec_y[k]);
+        const bool vis = pc >= 0 && card && a >= 0.25f;
+        o.I(p + ".v", vis ? 1 : 0);
+        if (k == 3)
+            for (int i = 0; i < TalkKeepSizes; ++i)
+                o.I(p + ".v" + std::to_string(i), vis && tk_keep_sz == i ? 1 : 0);
     }
     for (const CardLabel& l : tc_labels) {
         const auto [a, dy] = now_at[l.piece];

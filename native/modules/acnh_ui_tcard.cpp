@@ -426,9 +426,9 @@ bool Board(Art& art, const ArtKey& key, int kind, const Pal& p, Image& out) {
 }
 
 bool Poster(Art& art, const ArtKey& key, const Pal& p, Image& out, std::string& note) {
-    const int w = std::clamp(key.Int("w", 488), 100, 488), h = std::clamp(key.Int("h", 610), 100, 610);
+    const int w = std::clamp(key.Int("w", 488), 100, 640), h = std::clamp(key.Int("h", 610), 100, 700);
     constexpr int B = 12;
-    out = Image(488, 616);
+    out = Image(std::max(488, w + 6), std::max(616, h + 6));
     Plate(art, out, 0, 6, w, h + 6, 8, Th(Shade));
     Plate(art, out, 0, 0, w, h, 8, Th(Cream));
     const PosterSource src = FindPoster(art, key.Str("who"));
@@ -437,12 +437,12 @@ bool Poster(Art& art, const ArtKey& key, const Pal& p, Image& out, std::string& 
         draw::Composite(out, CoverPicture(src, w - 2 * B, h - 2 * B), B, B);
         return true;
     }
-    draw::FillRect(out, B, B, w - B, h - B, p.pat);
+    draw::FillRect(out, B, B, w - B, h - B, p.light);
     const std::string who = key.Str("who");
     Image face;
     if (!who.empty() && art.Load("icon/npc/" + who, face) && !face.Empty()) {
-        const Image f = draw::Fit(face, (w - 2 * B) * 0.8, (h - 2 * B) * 0.8);
-        draw::Composite(out, f, (w - f.w) / 2, (h - f.h) / 2 - 20);
+        const Image f = draw::Fit(face, (w - 2 * B) * 0.9, (h - 2 * B) * 0.9);
+        draw::Composite(out, f, (w - f.w) / 2, (h - f.h) / 2);
     }
     return true;
 }
@@ -573,10 +573,67 @@ bool ArtArea(Art& art, const ArtKey& key, int kind, const Pal& p, Image& out) {
 
 bool GlyphDisc(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     const int d = std::clamp(key.Int("d", 68), 24, 200);
+    const bool off = key.Flag("o");
     out = Image(d, d);
-    Disc(art, out, 0, 0, d, Th(p.acc));
+    Disc(art, out, 0, 0, d, off ? Th(p.light) : Th(p.acc));
     if (const int i = key.Int("i", 0); i > 0)
-        Glyph(art, out, i, d / 2.0, d / 2.0, d * 40 / 64.0, Cream);
+        Glyph(art, out, i, d / 2.0, d / 2.0, d * 40 / 64.0,
+              !off ? Cream : theme::Mode() == 0 ? Th(draw::Mix(p.acc, p.light, 0.45f)) : C(150, 186, 170));
+    return true;
+}
+
+bool Chip(Art& art, const ArtKey& key, const Pal& p, Image& out) {
+    const int w = std::clamp(key.Int("w", 76), 24, 300), h = std::clamp(key.Int("h", 80), 24, 300);
+    out = Image(w, h);
+    Plate(art, out, 0, 0, w, h, 14, Th(p.light));
+    return true;
+}
+
+bool Notice(Art& art, const ArtKey& key, Image& out) {
+    const int w = std::clamp(key.Int("w", 568), 100, 1200), h = std::clamp(key.Int("h", 80), 40, 200);
+    out = Image(w, h);
+    Plate(art, out, 0, 0, w, h, 22, Th(NearLight));
+    return true;
+}
+
+// WHY: the catalog's way: an item you have shows in colour, one you lack faded; the pictures are the items' own icons (Layout_FtrIcon_BromideNpc<Nml|Sp><Label>_Remake_0_0, Layout_FtrIcon_PosterNpc<Nml|Sp><Label>)
+bool Keepsake(Art& art, const ArtKey& key, const Pal& p, Image& out) {
+    const int w = std::clamp(key.Int("w", 272), 120, 400), h = std::clamp(key.Int("h", 200), 120, 400);
+    const bool poster = key.Int("t", 0) == 1, have = key.Int("s", 1) == 2;
+    std::string up{key.Str("who")};
+    if (up.empty())
+        return false;
+    if (up[0] >= 'a' && up[0] <= 'z')
+        up[0] = static_cast<char>(up[0] - 'a' + 'A');
+    Image pic;
+    for (const char* fam : {"Nml", "Sp"}) {
+        pic = art.ModelIcon(poster ? "Layout_FtrIcon_PosterNpc" + std::string{fam} + up
+                                   : "Layout_FtrIcon_BromideNpc" + std::string{fam} + up + "_Remake_0_0");
+        if (!pic.Empty())
+            break;
+    }
+    if (pic.Empty())
+        return false;
+    out = Image(w, h);
+    Image f = draw::Fit(draw::CropAlpha(pic), w - 16, h - 4);
+    if (!have) {
+        const bool day = theme::Mode() == 0;
+        const Rgba bg = day ? Th(Cream) : C(196, 200, 226);
+        for (size_t i = 0; i + 3 < f.rgba.size(); i += 4) {
+            const int l = (f.rgba[i] * 30 + f.rgba[i + 1] * 59 + f.rgba[i + 2] * 11) / 100;
+            f.rgba[i] = static_cast<uint8_t>((l * 45 + bg.r * 55) / 100);
+            f.rgba[i + 1] = static_cast<uint8_t>((l * 45 + bg.g * 55) / 100);
+            f.rgba[i + 2] = static_cast<uint8_t>((l * 45 + bg.b * 55) / 100);
+            f.rgba[i + 3] = static_cast<uint8_t>(f.rgba[i + 3] * (day ? 70 : 60) / 100);
+        }
+    }
+    const int x0 = (w - f.w) / 2, y0 = h - f.h;
+    draw::Composite(out, f, x0, y0);
+    if (have) {
+        const int d = 52, cx = std::min(w - d / 2, x0 + f.w - d / 4), cy = std::max(d / 2, y0 + d / 4);
+        Disc(art, out, cx - d / 2, cy - d / 2, d, Th(p.acc));
+        Glyph(art, out, 11, cx, cy, d * 0.56, Cream);
+    }
     return true;
 }
 }
@@ -607,6 +664,12 @@ bool BuildTalkCard(Art& art, const ArtKey& key, const std::string& piece, Image&
         ok = ArtArea(art, key, kind, p, out);
     else if (piece == "tglyph")
         ok = GlyphDisc(art, key, p, out);
+    else if (piece == "tnote")
+        ok = Notice(art, key, out);
+    else if (piece == "tkeep")
+        ok = Keepsake(art, key, p, out);
+    else if (piece == "tchip")
+        ok = Chip(art, key, p, out);
     else
         return false;
 #if EDEN_ACNH_DIAGNOSTICS
