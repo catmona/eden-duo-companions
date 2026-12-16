@@ -10,15 +10,20 @@ render: python ~/personal/eden-duo-build/acnh-v3/lab/lab.py --all --out .senti/r
 - No two borders close together, no coloured box with its own line inside a card; at least 18 px inside every card. source: owner 2026-12-03
 - The map is the focus: no heavy wooden board behind it, and no ticks or marks drawn on it. source: owner 2026-12-03, 2026-12-07
 - Panels are light themes close to the cream, sized to the content they expect; no new structures, nothing too colourful or distinct. source: owner 2026-12-02
-- No filler: when there is not enough to show, the panel shrinks instead of padding. source: owner 2026-11-30
+- No filler: when there is not enough to show, the panel shrinks instead of padding. source: owner 2026-11-30; narrowed 2026-12-16 for the villager card: it keeps one shape and its spare space carries decoration from the game's own art, never made-up information ("B, fill the extra space with nice designs or something")
 - One text size per line (never a small label beside a big value on one line), from four sizes in all. source: owner 2026-12-06, 2026-12-07
 - Not over-styled: no ribbons on tickets, tilted tickets or extra plates; the island-name ribbon is the one ribbon. source: owner 2026-12-07
 - A villager at home shows a small bare face at the house's corner, never a house behind or on the face; outdoor badges that would cover each other stand side by side, not fanned. source: owner 2026-12-02
 - One mark means one thing: no icon reused for two meanings. source: owner 2026-12-03
 - No empty bands: a card fits what it holds in every state; when a row goes away the card closes up or the space goes to something worth showing, never a gap. source: owner 2026-12-15 (talk card: "empty space ... the friendship thing being missing just adds a lot of empty space")
-- No friendship hearts or friendship numbers anywhere; friendship shows as the game's levels, by what each level means to the player. source: owner 2026-11-30, repeated 2026-12-15 ("the friendship thing doesn't really have to go away ... find the breakpoints")
-- One format per kind of information: a pinned row with an icon, a header and a subheader is not reused for dates, daily states and collection states. source: owner 2026-12-15 ("the same format being used in different contexts too often ... it just looks ridiculous")
-- No fact every player already knows (what a special character does); when that is all there is, the screen changes instead. source: owner 2026-12-15 ("Do we really need a card saying Isabel rates your island ... If there's nothing to show, don't fill that space")
+- No fact every player already knows (what a character's job is, "rates your island"); when a screen has too little left to show, its form changes, it is not filled. source: owner 2026-12-15
+- One format per kind of information: a pinned row with icon, header and subheader is not reused for dates, yes/no states or collection status; each kind gets the form that suits it. source: owner 2026-12-15 ("the same format being used in different contexts too often ... it just looks ridiculous")
+- Special characters (Isabelle, Tom Nook, Resident Services and the like) have their own screen, not the resident card. source: owner 2026-12-15
+- The small leaf ornament never overlaps anything and never floats apart from what it marks; as built (12-15) it fails this on every screen. source: owner 2026-12-15 ("it overlaps a ton ... the leaf thing just floating there next to at home")
+- No friendship hearts or friendship numbers anywhere; a friendship level named from the game's own breakpoints is allowed. source: owner 2026-11-30, narrowed 2026-12-15
+
+- One card, one shape: the villager card keeps the same layout (tall poster, photo and poster side by side) in every state; only what is inside changes. source: owner 2026-12-16 ("B")
+- Every layout change is designed with its animation: how parts enter, and what moves when a state changes. source: owner 2026-12-16 ("also think about how the animation will look for this stuff")
 
 ## Open (needs the owner's detail before it can be judged)
 - <the line the owner named>: <what it should look like>. source: "i still dont like that line. make it look better" (2026-12-07, 9-replay #11; needs the owner's detail)
