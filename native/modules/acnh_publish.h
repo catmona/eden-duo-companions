@@ -641,7 +641,15 @@ private:
     std::array<int, TalkSections> tk_sec_y{};      ///< each section's offset from its manifest place
     std::array<int, TalkSections> tk_sec_piece{};  ///< the drop-in piece it rides (CardPieces f0 .. f3), -1 off
     std::array<int, TalkSections> tk_sec_rule{};   ///< the dashed rule above it: its offset, or -1 for none
-    int tk_variant = -1;                           ///< the card's board: 0 the column at full width, 1 a wider poster, -1 no card
+    int tk_variant = -1;                           ///< 0 a villager card is built, -1 none
+    struct TalkMove {                              ///< a section's place while the card is up (CardAnim)
+        float at = 0, from = 0, to = 0;
+        uint64_t t0 = 0, fade0 = 0;
+        bool on = false;
+    };
+    std::array<TalkMove, TalkSections> tk_move{};
+    std::string tk_deco_was;                       ///< the decoration last published (its fade restarts on a change)
+    uint64_t tk_deco_t0 = 0;
     void TalkPage(const live::LiveSnapshot& s, Out& t, const std::string& who, const std::string& name,
                   const std::string& kick, bool resident);
     /// The card's animation clock (BuildCard / CardAnim): the renderer has no overshoot and no

@@ -598,6 +598,40 @@ bool Zodiac(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     return true;
 }
 
+bool Deco(Art& art, const ArtKey& key, const Pal& p, Image& out) {
+    const int w = std::clamp(key.Int("w", 562), 60, 1200), h = std::clamp(key.Int("h", 688), 60, 1000);
+    const int y0 = std::clamp(key.Int("y0", 0), 0, h), y1 = std::clamp(key.Int("y1", h), y0, h), d = key.Int("d", 1);
+    if (y1 - y0 < 40)
+        return false;
+    out = Image(w, h);
+    const theme::Scope raw{0};
+    const Rgba ink = Th(draw::Mix(p.acc, Cream, 0.15f));
+    const int rh = y1 - y0;
+    if (d == 1) {
+        const Image t = art.Tex("LProfileBtn", "ProfilePattern05^s");
+        if (t.Empty())
+            return false;
+        const int s = std::min(rh - 24, 300);
+        const Image f = draw::Fit(draw::MaskTint(draw::CropAlpha(t), ink, 46), s, s);
+        draw::Composite(out, f, (w - f.w) / 2, y0 + (rh - f.h) / 2);
+        return true;
+    }
+    const Image t = d == 2 ? art.Tex("LRingMenuToolsBtn", "KumoPat^s") : art.Tex("LProfileBtn", "ProfilePattern00^s");
+    if (t.Empty())
+        return false;
+    const int tw = d == 2 ? 160 : w, th = d == 2 ? 160 : std::max(1, t.h * w / std::max(1, t.w));
+    Image tile = draw::Resize(t, tw, th);
+    for (int y = y0; y < y1; ++y) {
+        const double edge = std::min({1.0, (y - y0) / 48.0, (y1 - 1 - y) / 48.0});
+        for (int x = 0; x < w; ++x) {
+            const uint8_t* q = tile.At(x % tile.w, (y - y0) % tile.h);
+            const double cov = q[3] / 255.0 * edge * 0.20;
+            Blend(out, x, y, ink, cov);
+        }
+    }
+    return true;
+}
+
 bool Notice(Art& art, const ArtKey& key, Image& out) {
     const int w = std::clamp(key.Int("w", 568), 100, 1200), h = std::clamp(key.Int("h", 80), 40, 200);
     out = Image(w, h);
@@ -679,6 +713,8 @@ bool BuildTalkCard(Art& art, const ArtKey& key, const std::string& piece, Image&
         ok = Notice(art, key, out);
     else if (piece == "tkeep")
         ok = Keepsake(art, key, p, out);
+    else if (piece == "tdeco")
+        ok = Deco(art, key, p, out);
     else
         return false;
 #if EDEN_ACNH_DIAGNOSTICS

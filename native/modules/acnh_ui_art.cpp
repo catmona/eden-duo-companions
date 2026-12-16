@@ -819,7 +819,7 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
     }
     if (family == "ui" && p.size() == 2 &&
         (p[1] == "tboard" || p[1] == "tposter" || p[1] == "tpin" || p[1] == "tribbon" || p[1] == "tfact" ||
-         p[1] == "tsheet" || p[1] == "tart" || p[1] == "tglyph" || p[1] == "tzod" || p[1] == "tnote" || p[1] == "tkeep"))
+         p[1] == "tsheet" || p[1] == "tart" || p[1] == "tglyph" || p[1] == "tzod" || p[1] == "tnote" || p[1] == "tkeep" || p[1] == "tdeco"))
         return BuildTalkCard(*this, key, std::string{p[1]}, out);
     if (family == "ui" && p.size() == 3 && p[1] == "board")
         return BuildBoard(*this, key, std::string{p[2]}, out);

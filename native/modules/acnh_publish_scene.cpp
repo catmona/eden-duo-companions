@@ -64,8 +64,8 @@ constexpr CardRole CardRoles[] = {
     {"alw", 2, "Remakes", "Umgestalten", 20, "Customizes furniture", "Gestaltet Möbel um", 0, "", ""},
 };
 // WHY: the talk page's two boards (h/patch_v5talkr2.py BOARDS): the poster's width and the column's shift right
-constexpr int TalkPosterW[] = {482, 658};
-constexpr int TalkColShift[] = {0, 176};
+// WHY: which of the decorations (acnh_ui_tcard.cpp Deco) fills the villager card's spare space
+constexpr int TalkDeco = 1;
 constexpr uint32_t CardRib[] = {0, 0xFFFBE8, 0x5C4928, 0x5C4928, 0xFFFBE8};
 // WHY: 4.5:1 contrast or more on the cream card
 constexpr uint32_t CardAccText[] = {0, 0x285C42, 0x826028, 0x826028, 0x2F568C};
@@ -820,41 +820,43 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     t.T("tk.kg.icon", card ? pre + "tglyph?k=1&d=68&i=" + std::to_string(resident || tk_house ? 12 : 4) : std::string{});
     t.T("tk.lk", card ? f.likes : std::string{});
 
-    // WHY: the page's places (h/patch_v5talkr2.py): sections start at ColTop and end at the mat's foot; the kicker block is KickTop .. ColTop
-    constexpr int KickTop = 184, ColTop = 310, Foot = 998, Roomy = 80, Group = 36;
-    constexpr int SecH[TalkSections] = {64, 172, 80, 220}, NarrowKeep = 454;
+    // WHY: the page's places (h/patch_v5talkr2.py): the column runs ColTop .. Foot (the mat's foot); the photo and poster sit on its foot
+    constexpr int ColTop = 310, Foot = 998, Gap = 32, DecoMin = 160;
+    constexpr int SecH[TalkSections] = {64, 172, 80, 220};
     const bool on[TalkSections] = {card && f.notice > 0, card && f.tier >= 0, card && !f.bday.empty(),
                                    card && f.keep != 0 && f.own >= 0};
-    int total = 0, n = 0;
-    for (int k = 0; k < TalkSections; ++k)
-        if (on[k])
-            total += SecH[k], ++n;
-    const bool wide = card && ColTop + total + n * Roomy < Foot;
-    if (wide && on[3])
-        total += NarrowKeep - SecH[3];
-    tk_variant = card ? (wide ? 1 : 0) : -1;
-    const int gap = !n ? 0 : wide ? std::min(Group, (Foot - ColTop - total) / n) : std::max(0, Foot - ColTop - total) / n;
-    const int ky = wide ? std::max(0, (Foot - KickTop - (ColTop - KickTop) - total - n * gap) / 2) : 0;
-    for (int v = 0; v < static_cast<int>(std::size(TalkPosterW)); ++v)
-        t.I("tk.cv" + std::to_string(v), tk_variant == v ? 1 : 0);
-    t.I("tk.cx", TalkColShift[wide ? 1 : 0]);
-    t.I("tk.ky", ky);
-    t.T("tk.poster", card ? pre + "tposter?k=1&w=" + std::to_string(TalkPosterW[wide ? 1 : 0]) + "&h=658&who=" + who : std::string{});
+    tk_variant = card ? 0 : -1;
+    t.I("tk.cv0", card ? 1 : 0);
+    t.T("tk.poster", card ? pre + "tposter?k=1&w=482&h=658&who=" + who : std::string{});
     const int plate = std::clamp((widths.Measure(name) * 7 + 9) / 10 + 120, 320, 490);
     t.T("tk.rib", card ? pre + "tribbon?k=1&w=" + std::to_string(plate) : std::string{});
-    int y = ColTop + ky + gap, piece = 0;
+    const int keep_top = Foot - SecH[3];
+    int top = 0, ntop = 0;
+    for (int k = 0; k < 3; ++k)
+        if (on[k])
+            top += SecH[k], ++ntop;
+    const int spare = (on[3] ? keep_top - Gap : Foot) - (ColTop + Gap + top + ntop * Gap - Gap / 2);
+    const bool deco = card && spare >= DecoMin;
+    const int gap = Gap + (!deco && on[3] && spare > 0 ? spare / (ntop + 1) : 0);
+    int y = ColTop + gap;
     bool first = true;
     for (int k = 0; k < TalkSections; ++k) {
-        tk_sec_piece[k] = on[k] ? piece++ : -1;
-        tk_sec_y[k] = on[k] ? y - ColTop : 0;
-        tk_sec_rule[k] = on[k] && !first && !wide && gap >= 36 ? y - gap / 2 - 2 - ColTop : -1;
-        const std::string p = "tk.s" + std::to_string(k);
-        t.I(p + ".on", on[k] && !wide ? 1 : 0);
-        t.I(p + ".won", on[k] && wide ? 1 : 0);
-        t.I(p + ".rl", tk_sec_rule[k] >= 0 ? 1 : 0);
+        const int at = k == 3 ? keep_top : y;
+        tk_sec_piece[k] = on[k] ? k : -1;
         if (on[k])
-            y += (wide && k == 3 ? NarrowKeep : SecH[k]) + gap, first = false;
+            tk_sec_y[k] = at - ColTop;
+        tk_sec_rule[k] = on[k] && (k == 3 || !first) ? at - (k == 3 ? Gap : gap) / 2 - 2 - ColTop : -1;
+        const std::string p = "tk.s" + std::to_string(k);
+        t.I(p + ".on", on[k] ? 1 : 0);
+        t.I(p + ".rl", tk_sec_rule[k] >= 0 ? 1 : 0);
+        if (on[k] && k < 3)
+            y += SecH[k] + gap, first = false;
     }
+    const int deco_top = y - gap / 2, deco_bot = on[3] ? keep_top - Gap : Foot;
+    t.I("tk.deco.on", deco ? 1 : 0);
+    t.T("tk.deco", deco ? pre + "tdeco?k=1&w=562&h=688&y0=" + std::to_string(deco_top - ColTop) + "&y1=" +
+                              std::to_string(deco_bot - ColTop) + "&d=" + std::to_string(TalkDeco)
+                        : std::string{});
     t.T("tk.nt.i", on[0] ? f.notice_icon : std::string{});
     t.T("tk.nt.t", on[0] ? f.notice_text : std::string{});
     static const char* const TierEn[] = {"Getting to know you", "Friends", "Good friends", "Best friends"};
@@ -877,7 +879,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
         if (!on[3] || !(f.keep >> k & 1))
             continue;
         const std::string p = "tk.kp." + std::to_string(slot++);
-        t.T(p, pre + "tkeep?k=1&w=272&h=" + (wide ? "180" : "184") + "&t=" + std::to_string(k) + "&s=" + (f.own >> k & 1 ? "2" : "1") + "&who=" + who);
+        t.T(p, pre + "tkeep?k=1&w=272&h=184&t=" + std::to_string(k) + "&s=" + (f.own >> k & 1 ? "2" : "1") + "&who=" + who);
         const bool have = (f.own >> k & 1) != 0;
         t.T(p + ".l", k == 0 ? std::string{have ? (de ? "Foto" : "Photo") : (de ? "Noch kein Foto" : "No photo yet")}
                              : std::string{have ? "Poster" : (de ? "Noch kein Poster" : "No poster yet")});
@@ -997,20 +999,40 @@ void Publisher::CardAnim(Out& o, bool wanted) {
     const bool card = held("tk.card");
     o.I("tk.card.name", card && half(PcName));
     o.I("tk.card.kick", card && half(PcKick));
-    o.I("tk.card.kick0", card && tk_variant == 0 && half(PcKick));
-    o.I("tk.card.kick1", card && tk_variant == 1 && half(PcKick));
-    for (int v = 0; v < static_cast<int>(std::size(TalkPosterW)); ++v)
-        o.I("tk.cv" + std::to_string(v) + ".name", card && tk_variant == v && half(PcName));
+    o.I("tk.card.kick0", card && half(PcKick));
+    o.I("tk.cv0.name", card && half(PcName));
+    const bool settled = cc.phase == 2;
     for (int k = 0; k < TalkSections; ++k) {
         const std::string p = "tk.s" + std::to_string(k);
         const int pc = tk_sec_piece[k];
-        const auto [a, dy] = pc >= 0 && card ? now_at[size_t(PcFact0 + pc)] : std::pair<float, int>{0.0f, 0};
+        auto [a, dy] = pc >= 0 && card ? now_at[size_t(PcFact0 + pc)] : std::pair<float, int>{0.0f, 0};
+        TalkMove& mv = tk_move[k];
+        const float to = static_cast<float>(tk_sec_y[k]);
+        if (!settled || mv.t0 == 0)
+            mv = {to, to, to, now - motion::SectionMs, now - motion::RevealMs, pc >= 0};
+        if (to != mv.to)
+            mv.from = mv.at, mv.to = to, mv.t0 = now;
+        if ((pc >= 0) != mv.on)
+            mv.on = pc >= 0, mv.fade0 = now;
+        const float q = std::min(1.0f, static_cast<float>(now - mv.t0) / motion::SectionMs);
+        mv.at = mv.from + (mv.to - mv.from) * EaseOut(q);
+        const float fade = std::min(1.0f, static_cast<float>(now - mv.fade0) / motion::RevealMs);
+        if (settled)
+            a = pc >= 0 ? EaseOut(fade) : 0.0f;
+        const int y = static_cast<int>(std::lround(mv.at)) + dy;
         o.I(p + ".a", static_cast<int64_t>(a * (CardAlphaSteps - 1) + 0.5f));
-        o.I(p + ".y", tk_sec_y[k] + dy);
-        o.I(p + ".ry", std::max(0, tk_sec_rule[k]) + dy);
-        o.I(p + ".v", pc >= 0 && card && tk_variant == 0 && a >= 0.5f ? 1 : 0);
-        o.I(p + ".wv", pc >= 0 && card && tk_variant == 1 && a >= 0.5f ? 1 : 0);
+        o.I(p + ".y", y);
+        o.I(p + ".ry", y + std::max(0, tk_sec_rule[k]) - tk_sec_y[k]);
+        o.I(p + ".v", pc >= 0 && card && a >= 0.5f ? 1 : 0);
     }
+    std::string d;
+    for (const auto& [n, v] : tc_out.texts)
+        if (n == "tk.deco")
+            d = v;
+    if (d != tk_deco_was)
+        tk_deco_was = d, tk_deco_t0 = now;
+    const float deco_in = settled ? std::min(1.0f, static_cast<float>(now - tk_deco_t0) / motion::RevealMs) : 1.0f;
+    o.I("tk.deco.a", static_cast<int64_t>(std::min(now_at[size_t(PcFact0 + 3)].first, EaseOut(deco_in)) * (CardAlphaSteps - 1) + 0.5f));
     for (const CardLabel& l : tc_labels) {
         const auto [a, dy] = now_at[l.piece];
         const int step = static_cast<int>(a * 15 + 0.5f);
