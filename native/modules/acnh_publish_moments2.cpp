@@ -229,7 +229,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     size_t tiles_n = 0;
     int list_extra = 0;
     std::vector<std::pair<std::string, std::string>> chips;
-    int hty = 0;
+    int hty = 0, bdy = 0;
     bool compact = false, tiny = false;
     int p2y = 0;
     bool band_gap = false;
@@ -727,7 +727,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         break;
     }
     case 7: {
-        title(kTitles[7], "His records");
+        title(kTitles[7], "");
         static const uint32_t kMusic = Crc32("Music");
         std::vector<const Catalog::Item*> kk;
         for (const auto& it : cat->Items())
@@ -753,7 +753,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         band(3, std::string{Key} + "icon/npc/tkkA?s=40",
              sat ? "Ask for it at his show tonight" : "Ask for it at his show");
         // WHY: Nook's Cranny does not sell K.K. songs; K.K. gives the one he plays, and Nook Shopping orders only songs you have
-        facts({{"Its price", "", rec ? std::string{"Free"} : ""}});
+        facts({});
+        hty = 50;
+        bdy = 50;
         pill("p1", "Your music", "");
         const int days = s.clock_ok ? (6 - s.wday + 7) % 7 : -1;
         std::string when;
@@ -797,7 +799,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         break;
     }
     case 8: {
-        title(kTitles[8], "On your beach");
+        title(kTitles[8], "");
         const uint16_t part = by_label("JohnnyQuest1"); // WHY: ItemParam 2381, the communicator part
         // WHY: Player.EventFlag JohnnyPartsCount (EventFlagsPlayerParam uid 387) is the count found, Land.EventFlag JohnnyRequirePartsNum (EventFlagsLandParam uid 169) the count he asks for
         const int need_r = xs.place[live::ExtraSnapshot::JohnnyNeed];
@@ -844,6 +846,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     o.T("m2.kicon40", kicon40);
     o.I("m2.fy", compact ? -96 : band_gap ? -94 : 0);
     o.I("m2.hty", hty);
+    o.I("m2.bdy", bdy);
     const int cut = tiny ? 140 : compact ? 80 : 0;
     o.I("m2.p2y", p2y - cut);
     o.I("m2.hmn", 10 - cut / 20);
@@ -851,7 +854,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     o.I("m2.htx", tiny ? -140 : 0);
     if (tiny)
         o.I("m2.kx", (kicon40.empty() ? 40 : 48) - 140);
-    o.I("m2.hsc", tiny ? 462 : compact ? 692 : 1000);
+    o.I("m2.hsc", tiny ? 423 : compact ? 654 : 962);
     const bool full2 = p2_on && (list_n > 0 || !slot_row.empty()) && wide.v.empty();
     o.I("m2.p2on", full2 ? 1 : 0);
     o.I("m2.p2dy", ((want == 2 || want == 3) && !p1_on ? -304 : short_tiles ? -50 : 0) + p2y - cut);

@@ -755,7 +755,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         if (tk) {
             look_icon = icon(tk, 190);
             name = name_of(tk, 0);
-            fact = p + c == 0 ? "No tickets in your pockets or storage"
+            kind = p + c == 0 ? "None in your pockets or storage"
                               : std::to_string(p + c) + (p + c == 1 ? " ticket, " : " tickets, ") + std::to_string(p) +
                                     " in your pockets";
         } else {
@@ -836,7 +836,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.I("s2.hmn", 10 - cut / 20);
     o_s2.I("s2.hfy", -cut);
     o_s2.I("s2.htx", tiny ? -140 : 0);
-    o_s2.I("s2.hsc", tiny ? 462 : compact ? 692 : 1000);
+    o_s2.I("s2.hsc", tiny ? 423 : compact ? 654 : 962);
     o_s2.T("s2.look.kind", kind);
     o_s2.I("s2.look.kic", kicon.empty() ? 0 : 1);
     o_s2.T("s2.look.kicon", kicon);
