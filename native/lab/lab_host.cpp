@@ -5,12 +5,14 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <map>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -42,6 +44,35 @@ FILE* Open(const std::string& path) {
             return f;
     }
     return nullptr;
+}
+
+// WHY: the manifest names some map/ pictures itself (src, src_format "...th=%d" on bind thv, which the manifest's derived thv sets to 0-3), so no published value carries them; lab.py sets ACNH_REPO to the checkout the host is built from
+std::vector<std::string> ManifestMapKeys() {
+    std::vector<std::string> keys;
+    const char* repo = std::getenv("ACNH_REPO");
+    if (!repo)
+        return keys;
+    std::ifstream f(std::string{repo} + "/packages/AnimalCrossingNH/dualscreen/manifest.json", std::ios::binary);
+    std::stringstream ss;
+    ss << f.rdbuf();
+    const std::string text = ss.str();
+    static constexpr std::string_view Lead = "\"module:acnh/map/";
+    for (size_t at = text.find(Lead); at != std::string::npos; at = text.find(Lead, at + 1)) {
+        const size_t end = text.find('"', at + 1);
+        if (end == std::string::npos)
+            break;
+        const std::string key = text.substr(at + 1, end - at - 1);
+        const size_t d = key.find("%d");
+        if (d == std::string::npos) {
+            keys.push_back(key);
+            continue;
+        }
+        for (int th = 0; th <= 3; ++th)
+            keys.push_back(key.substr(0, d) + std::to_string(th) + key.substr(d + 2));
+    }
+    std::sort(keys.begin(), keys.end());
+    keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
+    return keys;
 }
 
 size_t ReadRomfs(void*, const char* path, uint64_t offset, void* output, size_t size) {
@@ -227,6 +258,7 @@ int main(int argc, char** argv) {
         std::printf("LAB tables %zu items\n", catalog.Items().size());
         return 0;
     }
+    const std::vector<std::string> manifest_keys = ManifestMapKeys();
     int bad = 0;
     for (int a = 3; a < argc; ++a) {
         const auto ts = std::chrono::steady_clock::now();
@@ -272,25 +304,28 @@ int main(int argc, char** argv) {
         {
             std::string index;
             int n = 0;
-            for (const auto& [k, v] : g_host.out) {
-                const auto* s = std::get_if<std::string>(&v);
-                if (!s || !s->starts_with("module:acnh/map/") || index.find(*s + '\t') != std::string::npos)
+            std::vector<std::string> keys = manifest_keys;
+            for (const auto& [k, v] : g_host.out)
+                if (const auto* t = std::get_if<std::string>(&v); t && t->starts_with("module:acnh/map/"))
+                    keys.push_back(*t);
+            for (const std::string& key : keys) {
+                if (index.find(key + '\t') != std::string::npos)
                     continue;
                 const std::string fn =
-                    "pic-" + std::to_string(std::hash<std::string>{}(*s) & 0xffffffffffull) + ".bin";
+                    "pic-" + std::to_string(std::hash<std::string>{}(key) & 0xffffffffffull) + ".bin";
                 if (std::filesystem::exists(out_dir + "/" + fn)) {
-                    index += *s + '\t' + fn + '\n';
+                    index += key + '\t' + fn + '\n';
                     continue;
                 }
                 acnh::Image img;
-                if (!acnh::MapLoadImage(romfs, std::string_view{*s}.substr(12), img) || img.w <= 0 || img.h <= 0)
+                if (!acnh::MapLoadImage(romfs, std::string_view{key}.substr(12), img) || img.w <= 0 || img.h <= 0)
                     continue;
                 ++n;
                 std::ofstream b(out_dir + "/" + fn, std::ios::binary);
                 const int32_t wh[2] = {img.w, img.h};
                 b.write(reinterpret_cast<const char*>(wh), sizeof wh);
                 b.write(reinterpret_cast<const char*>(img.rgba.data()), static_cast<std::streamsize>(img.rgba.size()));
-                index += *s + '\t' + fn + '\n';
+                index += key + '\t' + fn + '\n';
             }
             std::ofstream(out_dir + "/" + scn.id + ".pics.txt", std::ios::binary) << index;
         }
