@@ -607,14 +607,10 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         if (pick) {
             name = name_of(pick->id, pick->free);
             const bool need = s.donated_ok && pick->tag == "real";
-            if (s.donated_ok) {
-                kind = need ? "Not in the museum yet" : "In the museum";
-                kicon = need ? std::string{} : std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit";
-            }
-            segs.push_back({0, "His price", true});
-            segs.push_back({1, "", false});
+            kind = std::string{"Real"} + (s.donated_ok ? std::string{kDot} + (need ? "not in the museum yet" : "in the museum") : "");
+            kicon = std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit";
+            segs.push_back({0, "Redd's price", true});
             segs.push_back({0, Num(pick->each), false});
-            segs.push_back({0, "real", false});
         } else if (fake > 0) {
             name = "No real art today";
             wallet_segs();
@@ -665,7 +661,6 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                     kind = "You never owned it";
                     kicon = std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit";
                     segs.push_back({0, "Mabel's price", true});
-                    segs.push_back({1, "", false});
                     segs.push_back({0, Num(g.each), false});
                     break;
                 }
