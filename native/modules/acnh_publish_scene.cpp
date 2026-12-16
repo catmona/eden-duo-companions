@@ -242,7 +242,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
         for (const CardLine& c : day)
             key += "/" + c.text;
         for (size_t k = 0; k < 10; ++k)
-            key += "/" + std::to_string(xs.friendship[k]) + "," + std::to_string(xs.talked[k]) + "," + std::to_string(xs.moving[k]) + "," + std::to_string(xs.gave[k]);
+            key += "/" + std::to_string(xs.talked[k]) + "," + std::to_string(xs.moving[k]) + "," + std::to_string(xs.gave[k]);
         key += "/g" + std::to_string(gift_id) + "." + std::to_string(gift_free);
         key += at_home ? "/h" : "/t";
         if (s.pockets_ok)
@@ -403,7 +403,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     }
                 }
                 const auto at = [&](const std::array<int, 10>& a) { return tk_res && slot < 10 ? a[size_t(slot)] : -1; };
-                const int moving = at(xs.moving), friendship = at(xs.friendship), talked = at(xs.talked);
+                const int moving = at(xs.moving), talked = at(xs.talked);
                 const auto* v = cat ? cat->FindVillager(who) : nullptr;
                 if (rl.empty() && v && who.size() > 2)
                     pers = v->personality, rl = who.substr(0, who.size() - 2);
@@ -482,19 +482,10 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 }
                 if (moving == 1)
                     text_row(5, L("Packed up to move away", "Packt für den Umzug"));
-                const std::string fr = friendship >= 0 ? L("Friendship ", "Freundschaft ") + std::to_string(friendship) : "",
-                                  tt = talked < 0 || !at_home ? "" : talked ? L("Talked today", "Heute gesprochen")
-                                                                : L("Not talked to today", "Heute nicht gesprochen");
-                if (!fr.empty() && !tt.empty()) {
-                    R r;
-                    r.icon = 6;
-                    r.type = 3;
-                    r.a = fr;
-                    r.cap = tt;
-                    rows.push_back(std::move(r));
-                } else if (!fr.empty() || !tt.empty()) {
-                    text_row(6, fr.empty() ? tt : fr);
-                }
+                const std::string tt = talked < 0 || !at_home ? "" : talked ? L("Talked today", "Heute gesprochen")
+                                                                 : L("Not talked to today", "Heute nicht gesprochen");
+                if (!tt.empty())
+                    text_row(6, tt);
                 std::string hb = v && v->hobby >= 1 && v->hobby <= 6 ? L("Hobby: ", "Hobby: ") + L(HobbyEn[v->hobby - 1], HobbyDe[v->hobby - 1]) : "";
                 if (v) {
                     std::string st;
@@ -503,7 +494,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                             st += (st.empty() ? "" : ", ") + L(StyleEn[x - 1], StyleDe[x - 1]);
                     if (!st.empty())
                         st = L("Style: ", "Stil: ") + st;
-                    if (fr.empty() && moving != 1) {
+                    if (tt.empty() && moving != 1) {
                         text_row(11 + v->hobby, hb);
                         text_row(9, st);
                     } else if (!hb.empty() && !st.empty()) {
