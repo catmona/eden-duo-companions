@@ -497,7 +497,7 @@ void Publisher::PublishVillagerFocus(const EdenDsmodHostApi& host, const live::L
         host.publish_i64(host.userdata, (p + "ry1").c_str(), -std::lround(z - kZoomH / 4.f));
         host.publish_i64(host.userdata, (q + "x").c_str(), std::lround(ringx * 10.f));
         host.publish_i64(host.userdata, (q + "y").c_str(), std::lround(z * 10.f));
-        host.publish_i64(host.userdata, (q + "py").c_str(), std::lround(z * 10.f));
+        host.publish_i64(host.userdata, (q + "py").c_str(), std::lround((z - 36.f / 0.8f * 1.3f / 2.f - 22.f) * 10.f));
         for (int bnd = 0; bnd < kIconBands; ++bnd)
             host.publish_text(host.userdata, (q + "hk" + std::to_string(bnd)).c_str(),
                               RingKey(IconBandScale(bnd), it != villager_last.end() ? 0 : HouseHalf).c_str());
@@ -859,7 +859,8 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
             }
             // WHY: the map draws the tapped resident's face marker (128 px, anchored near its foot) over the house; cap 300 lifts the name plate above the face
             o_map.T(q + "pk", en.selkey + (en.fac_head.empty() ? "&part=2&cap=300" : "&part=2&cap=0"));
-            const double half = en.fac_head.empty() ? 36 * kZoomPpu / 0.8 * 1.3 / 2 : en.fh / 2;
+            // WHY: a tapped resident's face marker stands over the house; the plate sits 22 units above it, not on it
+            const double half = en.fac_head.empty() ? 36 * kZoomPpu / 0.8 * 1.3 / 2 + 22 * kZoomPpu : en.fh / 2;
             o_map.I(q + "py", std::lround((en.wz - half / kZoomPpu) * 10));
             o_map.I("map.hit." + std::to_string(e) + ".x", std::lround(en.wx * 10));
             o_map.I("map.hit." + std::to_string(e) + ".y", std::lround(en.wz * 10));
