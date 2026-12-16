@@ -815,6 +815,11 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         s1 = -1;
     }
     o_s2.I("s2.look.card", cat_page ? 0 : 1);
+    // WHY: the merchant stands framed in the looking-at card, as the villager card frames its poster (photo, pins, name plate)
+    const bool mf = (id == 5 || id == 12) && !cat_page && !look_icon.empty();
+    o_s2.I("s2.mf", mf ? 1 : 0);
+    o_s2.T("s2.mf.photo", mf ? std::string{Key} + "ui/npcphoto?who=" + (id == 5 ? "fox" : "hgh") + "&s=190" : std::string{});
+    o_s2.T("s2.mf.name", mf ? (id == 5 ? "Redd" : "Mabel") : "");
     o_s2.I("s2.sec2", s2 >= 0 || grid_on || !u.empty() ? 1 : 0);
     o_s2.I("s2.y1", lift_px);
     o_s2.I("s2.big", big ? 1 : 0);
@@ -924,13 +929,25 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     const int rows_n = (ng + 2) / 3;
     bool two_any = false;
     for (int r = 0; r < rows_n; ++r) two_any = two_any || (!big && row_two[static_cast<size_t>(r)] != 0);
-    const int bgn = std::min(27, 6 * std::max(rows_n, 1) + (big ? 2 : 3)), sgn = rows_n == 1 ? 6 : 11;
+    // WHY: Redd's boat and the Able Sisters' racks stand as a shelf of tiles (5 or 3 to a row, 248 px tall), the card closing under one or two rows
+    const bool shelf = (id == 5 || id == 12) && grid_on;
+    const int shelf_cols = ng <= 6 ? 3 : 5, shelf_rows = (ng + shelf_cols - 1) / shelf_cols;
+    const int bgn = shelf ? (shelf_rows <= 1 ? 14 : 27) : std::min(27, 6 * std::max(rows_n, 1) + (big ? 2 : 3)),
+              sgn = rows_n == 1 ? 6 : 11;
+    o_s2.I("s2.shelf3", shelf && shelf_cols == 3 ? 1 : 0);
+    o_s2.I("s2.shelf5", shelf && shelf_cols == 5 ? 1 : 0);
+    o_s2.I("s2.noshelf", shelf ? 0 : 1);
     o_s2.I("s2.bgn", bgn);
     o_s2.I("s2.bgt", big ? lift_px + 320 : 0);
     o_s2.I("s2.bgy", (bgn - 27) * 20 + (big ? lift_px + 320 : 0));
     o_s2.I("s2.sgn", sgn);
     o_s2.I("s2.sgt", big ? 0 : lift_px);
     o_s2.I("s2.sgy", (sgn - 11) * 20 + (big ? 0 : lift_px));
+    // WHY: the cart marks the pieces never owned only when they are the fewer, so a new player's racks are not one mark repeated
+    int n_new = 0;
+    for (int i = 0; i < ng; ++i)
+        n_new += xs.collect_ok && !xs.Collected(grid[static_cast<size_t>(i)].id) ? 1 : 0;
+    const bool few_new = xs.collect_ok && n_new * 2 <= ng;
     for (int i = 0; i < kGridN; ++i) {
         const std::string p = "s2.g." + std::to_string(i) + ".";
         if (i >= ng) {
@@ -945,6 +962,10 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             o_s2.I(p + "y", 0);
             o_s2.I(p + "yn", 0);
             o_s2.I(p + "yp", 0);
+            o_s2.T(p + "pt", "");
+            o_s2.I(p + "ptx", 0);
+            o_s2.I(p + "new", 0);
+            o_s2.T(p + "kicon", "");
             continue;
         }
         const Slot& g = grid[static_cast<size_t>(i)];
@@ -953,7 +974,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         o_s2.T(p + "icon", ItemArt(*cat, g.id, 96));
         // WHY: a name measured as two lines (l2) gets its break where the lines are most even, so the device never draws it as one
         std::string shown = nm;
-        if (DrawnW(widths, nm, 26) > NameFits(GridNameW)) {
+        if (DrawnW(widths, nm, 26) > (shelf ? (shelf_cols == 5 ? 186 : 330) : NameFits(GridNameW))) {
             size_t best = std::string::npos;
             int worst = 1 << 30;
             for (size_t sp = nm.find(' '); sp != std::string::npos; sp = nm.find(' ', sp + 1)) {
@@ -981,6 +1002,12 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         o_s2.I(p + "yp", y + (rtwo || leif ? 10 : 0));
         o_s2.T(p + "count", cnt ? ct : "");
         o_s2.T(p + "txt", tx);
+        const std::string pt = tx + (id == 5 && !g.tag.empty() ? " " + g.tag : std::string{});
+        o_s2.T(p + "pt", pt);
+        o_s2.I(p + "ptx", -(31 + DrawnW(widths, pt, 34)) / 2);
+        const bool fresh = id == 12 && few_new && !xs.Collected(g.id);
+        o_s2.I(p + "new", fresh ? 1 : 0);
+        o_s2.T(p + "kicon", fresh ? std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit" : std::string{});
     }
     const bool m_on = !grid_on && u.empty() && !msg.empty();
     o_s2.I("s2.m.on", m_on ? 1 : 0);
