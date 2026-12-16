@@ -48,7 +48,7 @@ int ForcedPlace() {
 
 struct Row {
     std::string pic, name, sub, v, vpic;
-    int bar = 0, frac = 0, dim = 0, face = 0;
+    int bar = 0, frac = 0, dim = 0, face = 0, bell = 0;
 };
 
 std::string Menu(const char* name, int px = 44) {
@@ -156,7 +156,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         };
         static constexpr Stall kStall[] = {{6, "Tortimer", "home storage"},     {2, "Kicks", "shoes and bags"},
                                            {3, "Saharah", "rugs and wallpaper"}, {4, "Cyrus", "remakes, with Reese"},
-                                           {7, "Redd", "art, 4,980 Bells"}, {5, "Leif", "plants and shrubs"}};
+                                           {7, "Redd", "4,980"}, {5, "Leif", "plants and shrubs"}};
         struct Sorted {
             Row r;
             int order;
@@ -173,7 +173,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
                 const auto st = shops::At(shops::HoursOf(k.shop, shops::kOrdinance), s.h, s.mi);
                 if (st.open)
                     r.v = HourWord(st.hour), r.sub = k.shop == 7 ? std::string{k.sub} : "till " + HourWord(st.hour),
-                    order = st.left;
+                    r.bell = k.shop == 7 ? 1 : 0, order = st.left;
                 else
                     r.sub = "opens at " + HourWord(st.hour), r.v = "closed", r.dim = 1, order = 50000;
             } else {
@@ -338,6 +338,9 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             o_place.I(p + "frac", r.frac);
             o_place.I(p + "dim", r.dim);
             o_place.I(p + "face", r.face);
+            o_place.I(p + "bell", r.bell);
+            o_place.I(p + "bx", r.bell ? -DrawnW(widths, r.sub, 26) : 0);
+            o_place.I(p + "bx20", r.bell ? -DrawnW(widths, r.sub, 20) : 0);
         }
     };
     rows("a", ta, a, RowsA);

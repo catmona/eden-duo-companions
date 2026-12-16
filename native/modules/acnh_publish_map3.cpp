@@ -455,9 +455,13 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         static const char* const En[] = {"bugs", "fish", "sea creatures"};
         static const char* const De[] = {"Insekten", "Fische", "Meerestiere"};
         const int64_t top = rows.empty() ? 0 : rows.front().price;
-        o.T(p + "head", ok ? std::to_string(rows.size()) + " " + (de ? De : En)[k] +
-                                 (top > 0 ? (de ? ", bis " : ", up to ") + Num(top) + (de ? " Sternis" : " Bells") : "")
-                           : "");
+        const std::string head = ok ? std::to_string(rows.size()) + " " + (de ? De : En)[k] +
+                                          (top > 0 ? (de ? ", bis" : ", up to") : "")
+                                    : "";
+        o.T(p + "head", head);
+        o.T(p + "top", ok && top > 0 ? Num(top) : "");
+        o.I(p + "tp", ok && top > 0 ? 1 : 0);
+        o.I(p + "hw", DrawnW(widths, head, 26));
         constexpr size_t Pics = 8;
         std::string tail;
         for (size_t i = 0; i < finds.size(); ++i)
