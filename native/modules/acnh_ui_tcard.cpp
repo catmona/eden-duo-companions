@@ -426,9 +426,9 @@ bool Board(Art& art, const ArtKey& key, int kind, const Pal& p, Image& out) {
 }
 
 bool Poster(Art& art, const ArtKey& key, const Pal& p, Image& out, std::string& note) {
-    const int w = std::clamp(key.Int("w", 488), 100, 488), h = std::clamp(key.Int("h", 610), 100, 610);
+    const int w = std::clamp(key.Int("w", 488), 100, 488), h = std::clamp(key.Int("h", 610), 100, 700);
     constexpr int B = 12;
-    out = Image(488, 616);
+    out = Image(488, std::max(616, h + 6));
     Plate(art, out, 0, 6, w, h + 6, 8, Th(Shade));
     Plate(art, out, 0, 0, w, h, 8, Th(Cream));
     const PosterSource src = FindPoster(art, key.Str("who"));
@@ -437,12 +437,12 @@ bool Poster(Art& art, const ArtKey& key, const Pal& p, Image& out, std::string& 
         draw::Composite(out, CoverPicture(src, w - 2 * B, h - 2 * B), B, B);
         return true;
     }
-    draw::FillRect(out, B, B, w - B, h - B, p.pat);
+    draw::FillRect(out, B, B, w - B, h - B, p.light);
     const std::string who = key.Str("who");
     Image face;
     if (!who.empty() && art.Load("icon/npc/" + who, face) && !face.Empty()) {
-        const Image f = draw::Fit(face, (w - 2 * B) * 0.8, (h - 2 * B) * 0.8);
-        draw::Composite(out, f, (w - f.w) / 2, (h - f.h) / 2 - 20);
+        const Image f = draw::Fit(face, (w - 2 * B) * 0.9, (h - 2 * B) * 0.9);
+        draw::Composite(out, f, (w - f.w) / 2, (h - f.h) / 2);
     }
     return true;
 }

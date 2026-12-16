@@ -64,7 +64,8 @@ constexpr CardRole CardRoles[] = {
     {"alp", 2, "Remakes", "Umgestalten", 20, "Customizes furniture", "Gestaltet Möbel um", 0, "", ""},
     {"alw", 2, "Remakes", "Umgestalten", 20, "Customizes furniture", "Gestaltet Möbel um", 0, "", ""},
 };
-constexpr uint32_t CardRib[] = {0, 0xFFFBE8, 0x5C4928, 0x5C4928, 0xFFFBE8};
+constexpr size_t TalkRowsMax = 5;
+constexpr uint32_t CardRib[] ={0, 0xFFFBE8, 0x5C4928, 0x5C4928, 0xFFFBE8};
 // WHY: 4.5:1 contrast or more on the cream card
 constexpr uint32_t CardAccText[] = {0, 0x285C42, 0x826028, 0x826028, 0x2F568C};
 constexpr uint32_t CardInk = 0x3D3022, CardNear = 0xA8401F, CardOff = 0x7A6C52;
@@ -283,6 +284,8 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 bool pair = false;
             };
             std::vector<R> rows;
+            int hs_at = -1;
+            std::string hs_style;
             auto text_row = [&](int icon, const std::string& t, bool pair = false) {
                 if (t.empty())
                     return;
@@ -495,6 +498,8 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     if (!st.empty())
                         st = L("Style: ", "Stil: ") + st;
                     if (!hb.empty() && !st.empty()) {
+                        hs_at = static_cast<int>(rows.size());
+                        hs_style = st;
                         R r;
                         r.icon = 11 + v->hobby;
                         r.type = 3;
@@ -545,16 +550,21 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                         rows.back() = R{18, 1, std::to_string(gifts.size()) + L(" gift ideas in your pockets", " Geschenkideen in den Taschen")};
                 }
             }
-            if (rows.size() > 4)
-                rows.resize(4);
-            if (rows.size() < 4 && !owl && own >= 0 && (item[0] >= 0 || item[1] >= 0)) {
+            if (rows.size() > TalkRowsMax - 1)
+                rows.resize(TalkRowsMax - 1);
+            if (!owl && own >= 0 && (item[0] >= 0 || item[1] >= 0)) {
                 R r;
                 r.icon = 10;
                 r.type = 4;
                 rows.push_back(std::move(r));
             }
+            if (hs_at >= 0 && hs_at < static_cast<int>(rows.size()) && rows.size() < 4) {
+                const int icon = rows[size_t(hs_at)].icon;
+                rows[size_t(hs_at)] = R{icon, 1, rows[size_t(hs_at)].a};
+                rows.insert(rows.begin() + hs_at + 1, R{9, 1, hs_style});
+            }
 
-            const int n = static_cast<int>(rows.size());
+            const int n = static_cast<int>(std::min<size_t>(rows.size(), 4));
             const bool big = n >= 4 || owl;
             const int pw = big ? 488 : n == 3 ? 400 : 320, ph = big ? 610 : n == 3 ? 500 : 400;
             constexpr int ColW = 470, RowsTop = 90, MinGap = 40, Gap = 44, MaxRow = 200, MaxArt = 748;
@@ -763,13 +773,14 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     t.T("tk.kick", tk_mode == 1 ? kick : std::string{});
     t.T("tk.face", tk_mode == 1 ? std::string{pub::Key} + "icon/npc/" + who + "?s=58" : std::string{});
     t.T("tk.kg.icon", tk_mode == 1 ? pre + "tglyph?k=1&d=68&i=" + std::to_string(resident || tk_house ? 12 : 4) : std::string{});
-    t.T("tk.poster", tk_mode == 1 ? pre + "tposter?k=1&w=482&h=536&who=" + who : std::string{});
+    // WHY: the page's poster slot (h/patch_v5talkfit.py) is sized to this picture, 482 x 658 and its 6 px shade
+    t.T("tk.poster", tk_mode == 1 ? pre + "tposter?k=1&w=482&h=658&who=" + who : std::string{});
     const int plate = std::clamp((widths.Measure(name) * 7 + 9) / 10 + 120, 320, 490);
     t.T("tk.rib", tk_mode == 1 ? pre + "tribbon?k=1&w=" + std::to_string(plate) : std::string{});
-    const int n = tk_mode == 1 ? static_cast<int>(std::min<size_t>(rows.size(), 4)) : 0;
-    for (int l = 1; l <= 4; ++l)
+    const int n = tk_mode == 1 ? static_cast<int>(std::min(rows.size(), TalkRowsMax)) : 0;
+    for (int l = 1; l <= static_cast<int>(TalkRowsMax); ++l)
         t.I("tk.l" + std::to_string(l), n == l ? 1 : 0);
-    for (int k = 0; k < 4; ++k) {
+    for (int k = 0; k < static_cast<int>(TalkRowsMax); ++k) {
         const std::string p = "tk.r" + std::to_string(k) + ".";
         const TalkRow r = k < n ? rows[k] : TalkRow{};
         t.T(p + "i", k < n ? pre + "tglyph?k=1&d=68&i=" + std::to_string(r.icon) : std::string{});
@@ -889,10 +900,10 @@ void Publisher::CardAnim(Out& o, bool wanted) {
     const bool card = held("tk.card");
     o.I("tk.card.name", card && half(PcName));
     o.I("tk.card.kick", card && half(PcKick));
-    for (int l = 1; l <= 4; ++l) {
+    for (int l = 1; l <= static_cast<int>(TalkRowsMax); ++l) {
         const bool on = held("tk.l" + std::to_string(l));
         for (int k = 0; k < l; ++k)
-            o.I("tk.l" + std::to_string(l) + ".f" + std::to_string(k), on && half(PcFact0 + k));
+            o.I("tk.l" + std::to_string(l) + ".f" + std::to_string(k), on && half(PcFact0 + std::min(k, 3)));
     }
     for (const CardLabel& l : tc_labels) {
         const auto [a, dy] = now_at[l.piece];
