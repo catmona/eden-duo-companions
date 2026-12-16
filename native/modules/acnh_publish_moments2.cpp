@@ -462,7 +462,11 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                             if (const int h = in_pockets(m); h > most_n)
                                 most = m, most_n = h;
             look(most ? icon(most, 190) : "", "", "", most ? "In your pockets: " + Num(most_n) : "", most ? name_of(most) : "");
-            band(most ? 1 : 0, "", "You have not learned a recipe that cooks it");
+            band(most ? 1 : 0, "", "Not learned yet: the recipes that cook it");
+            for (const auto& r : recipes)
+                if (most && r.data_type == kCooking && chips.size() < 3 &&
+                    std::any_of(r.materials.begin(), r.materials.end(), [&](const auto& mt) { return mt.first == most; }))
+                    chips.push_back({art(r.item, 40), name_of(r.item)});
             facts({});
             pill("p1", "", "");
             tiles({});
@@ -595,18 +599,14 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             for (const Can& x : cans)
                 low = x.cost > 0 && (low == 0 || x.cost < low) ? x.cost : low;
             look(kit ? icon(kit, 190) : "", "", "", "In your pockets", kits > 0 ? Plural(kits, "kit", "kits") : std::string{"No kits"});
-            band(kits > 0 && low > 0 && kits >= low ? 2 : 1, "",
-                 kits == 0 ? std::string{"Each change takes a kit"}
-                 : low > 0 ? "Enough for " + Plural(kits / low, "change", "changes") + " at " + Plural(low, "kit", "kits") + " each"
-                           : "You carry " + Plural(kits, "kit", "kits"));
+            band(kits > 0 && low > 0 ? 2 : 0, "", low > 0 ? "Enough for " + Plural(kits / low, "change", "changes") : std::string{});
             facts({});
             pill("p1", "", "");
             tiles({});
             for (const Can& x : cans)
                 if (const std::string nm = name_of(x.id, x.free); w26(nm) <= 220)
                     rs.push_back({art(x.id, 52), nm, "", "",
-                                  (x.colours > 0 ? Plural(x.colours, "colour", "colours") : std::string{}) +
-                                      (x.cost > 0 ? (x.colours > 0 ? " \xC2\xB7 " : "") + Plural(x.cost, "kit", "kits") : std::string{})});
+                                  x.colours > 0 ? Plural(x.colours, "colour", "colours") : std::string{}});
             pill("p2", rs.empty() ? "" : "What you can customize", "");
             list(3, rs, "");
             break;
