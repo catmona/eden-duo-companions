@@ -255,9 +255,16 @@ int main(int argc, char** argv) {
         for (const auto& [name, arg] : scn.actions)
             kept = kept || name.starts_with("note_");
         for (int ms = 0; ms < scn.settle_ms; ms += 100) {
-            if (ms == scn.later_ms)
+            if (ms == scn.later_ms) {
                 for (const auto& [k, x] : scn.later_props)
                     g_host.props[k] = x;
+                if (scn.later_has_xs) {
+                    acnh::lab::Scenario now = scn;
+                    now.xs = scn.later_xs;
+                    now.actions.clear();
+                    acnh::LiveLabSet(live, now);
+                }
+            }
             acnh::lab::AdvanceMs(100);
             acnh::LiveSample(live, api);
             acnh::LiveTick(live, api);
