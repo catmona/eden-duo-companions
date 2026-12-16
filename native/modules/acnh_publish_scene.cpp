@@ -412,7 +412,22 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     std::string sp = Msg("String/STR_Race", rl + (male ? "_M" : "_F"));
                     if (sp.empty())
                         sp = Msg("String/STR_Race", rl + (male ? "_F" : "_M"));
-                    if (!sp.empty() && de) {
+                    // WHY: the species name's grammar tag {50:0:g,i,d} (String/STR_Race, EUde): g 1 masculine, 2 feminine, 3 neuter; an adjective before it takes -er / -e / -es
+                    int g = 0;
+                    if (const auto ms = de && cat ? cat->Message(static_cast<Lang>(lang), "String/STR_Race") : nullptr) {
+                        const std::u16string* raw = ms->Raw(rl + (male ? "_M" : "_F"));
+                        if (!raw)
+                            raw = ms->Raw(rl + (male ? "_F" : "_M"));
+                        for (size_t i = 0; raw && i + 4 < raw->size(); ++i)
+                            if ((*raw)[i] == 0x0E && (*raw)[i + 1] == 50 && (*raw)[i + 2] == 0 && (*raw)[i + 3] >= 2) {
+                                g = (*raw)[i + 4] & 0xFF;
+                                break;
+                            }
+                    }
+                    if (!sp.empty() && de && g >= 1 && g <= 3) {
+                        static const char* const End[] = {"er", "e", "es"};
+                        kick = std::string{PersDe[pers]} + End[g - 1] + " " + sp;
+                    } else if (!sp.empty() && de) {
                         kick = std::string{PersDe[pers]} + " · " + sp;
                     } else if (!sp.empty()) {
                         for (char& c : sp)
@@ -806,8 +821,8 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     t.T("tk.lk", card ? f.likes : std::string{});
 
     // WHY: the page's places (h/patch_v5talkr2.py): sections start at ColTop and end at the mat's foot; the kicker block is KickTop .. ColTop
-    constexpr int KickTop = 184, ColTop = 310, Foot = 998, Roomy = 64, Group = 36;
-    constexpr int SecH[TalkSections] = {80, 185, 80, 236}, NarrowKeep = 452;
+    constexpr int KickTop = 184, ColTop = 310, Foot = 998, Roomy = 80, Group = 36;
+    constexpr int SecH[TalkSections] = {64, 172, 80, 220}, NarrowKeep = 454;
     const bool on[TalkSections] = {card && f.notice > 0, card && f.tier >= 0, card && !f.bday.empty(),
                                    card && f.keep != 0 && f.own >= 0};
     int total = 0, n = 0;
@@ -832,7 +847,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     for (int k = 0; k < TalkSections; ++k) {
         tk_sec_piece[k] = on[k] ? piece++ : -1;
         tk_sec_y[k] = on[k] ? y - ColTop : 0;
-        tk_sec_rule[k] = on[k] && !first && !wide && gap >= 40 ? y - gap / 2 - 2 - ColTop : -1;
+        tk_sec_rule[k] = on[k] && !first && !wide && gap >= 36 ? y - gap / 2 - 2 - ColTop : -1;
         const std::string p = "tk.s" + std::to_string(k);
         t.I(p + ".on", on[k] && !wide ? 1 : 0);
         t.I(p + ".won", on[k] && wide ? 1 : 0);
@@ -862,7 +877,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
         if (!on[3] || !(f.keep >> k & 1))
             continue;
         const std::string p = "tk.kp." + std::to_string(slot++);
-        t.T(p, pre + "tkeep?k=1&w=272&h=" + (wide ? "180" : "200") + "&t=" + std::to_string(k) + "&s=" + (f.own >> k & 1 ? "2" : "1") + "&who=" + who);
+        t.T(p, pre + "tkeep?k=1&w=272&h=" + (wide ? "180" : "184") + "&t=" + std::to_string(k) + "&s=" + (f.own >> k & 1 ? "2" : "1") + "&who=" + who);
         const bool have = (f.own >> k & 1) != 0;
         t.T(p + ".l", k == 0 ? std::string{have ? (de ? "Foto" : "Photo") : (de ? "Noch kein Foto" : "No photo yet")}
                              : std::string{have ? "Poster" : (de ? "Noch kein Poster" : "No poster yet")});

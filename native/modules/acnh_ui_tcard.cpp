@@ -577,7 +577,8 @@ bool GlyphDisc(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     out = Image(d, d);
     Disc(art, out, 0, 0, d, off ? Th(p.light) : Th(p.acc));
     if (const int i = key.Int("i", 0); i > 0)
-        Glyph(art, out, i, d / 2.0, d / 2.0, d * 40 / 64.0, off ? Th(draw::Mix(p.acc, p.light, 0.45f)) : Cream);
+        Glyph(art, out, i, d / 2.0, d / 2.0, d * 40 / 64.0,
+              !off ? Cream : theme::Mode() == 0 ? Th(draw::Mix(p.acc, p.light, 0.45f)) : C(150, 186, 170));
     return true;
 }
 
@@ -625,16 +626,17 @@ bool Keepsake(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     out = Image(w, h);
     Image f = draw::Fit(draw::CropAlpha(pic), w - 40, h - 8);
     if (!have) {
-        const Rgba bg = Th(Cream);
+        const bool day = theme::Mode() == 0;
+        const Rgba bg = day ? Th(Cream) : C(196, 200, 226);
         for (size_t i = 0; i + 3 < f.rgba.size(); i += 4) {
             const int l = (f.rgba[i] * 30 + f.rgba[i + 1] * 59 + f.rgba[i + 2] * 11) / 100;
             f.rgba[i] = static_cast<uint8_t>((l * 45 + bg.r * 55) / 100);
             f.rgba[i + 1] = static_cast<uint8_t>((l * 45 + bg.g * 55) / 100);
             f.rgba[i + 2] = static_cast<uint8_t>((l * 45 + bg.b * 55) / 100);
-            f.rgba[i + 3] = static_cast<uint8_t>(f.rgba[i + 3] * 70 / 100);
+            f.rgba[i + 3] = static_cast<uint8_t>(f.rgba[i + 3] * (day ? 70 : 60) / 100);
         }
     }
-    const int x0 = (w - f.w) / 2, y0 = (h - f.h) / 2;
+    const int x0 = (w - f.w) / 2, y0 = h - f.h;
     draw::Composite(out, f, x0, y0);
     if (have) {
         const int d = 52, cx = std::min(w - d / 2, x0 + f.w - d / 4), cy = std::max(d / 2, y0 + d / 4);
