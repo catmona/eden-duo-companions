@@ -924,17 +924,69 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
 }
 
 namespace {
-constexpr int TileNameW = 146, ToolNameE = 32, ToolColEnd = 1056, ToolCardEMax = 112;
-std::string ToolSplit(TextWidth& w, const std::string& t, int px, int room) {
-    if (t.empty() || DrawnW(w, t, px) <= room)
-        return t;
-    size_t best = std::string::npos;
-    for (size_t k = t.find(' '); k != std::string::npos; k = t.find(' ', k + 1)) {
-        if (DrawnW(w, t.substr(0, k), px) > room)
-            break;
-        best = k;
+constexpr int TileRoom = 132, TileRoomSmall = 142, ToolNameE = 32, ToolColEnd = 1056, ToolCardEMax = 112;
+std::vector<std::string> TileLines(TextWidth& w, const std::string& t, int px) {
+    const int room = px >= 26 ? TileRoom : TileRoomSmall;
+    std::vector<std::string> out;
+    size_t a = 0;
+    while (a <= t.size()) {
+        const size_t e = std::min(t.find('\n', a), t.size());
+        std::vector<std::pair<std::string, bool>> words;
+        for (size_t k = a; k < e;) {
+            const size_t sp = std::min(t.find(' ', k), e);
+            std::string word = t.substr(k, sp - k);
+            bool space = true;
+            for (size_t h = word.find('-'); DrawnW(w, word, px) > room && h != std::string::npos && h + 1 < word.size();
+                 h = word.find('-')) {
+                words.emplace_back(word.substr(0, h + 1), space);
+                word = word.substr(h + 1), space = false;
+            }
+            words.emplace_back(word, space);
+            k = sp + 1;
+        }
+        std::string line;
+        for (const auto& [word, space] : words) {
+            const std::string tryl = line.empty() ? word : line + (space ? " " : "") + word;
+            if (!line.empty() && DrawnW(w, tryl, px) > room)
+                out.push_back(line), line = word;
+            else
+                line = tryl;
+        }
+        if (!line.empty())
+            out.push_back(line);
+        a = e + 1;
     }
-    return best == std::string::npos ? t : t.substr(0, best) + "\n" + t.substr(best + 1);
+    return out;
+}
+std::string TileJoin(const std::vector<std::string>& v, size_t n) {
+    std::string s;
+    for (size_t i = 0; i < std::min(n, v.size()); ++i)
+        s += (i ? "\n" : "") + v[i];
+    return s;
+}
+struct TileText {
+    int ne = 0, small = 0;
+};
+TileText TileFit(TextWidth& w, std::string& name, std::string& sub) {
+    auto nl = TileLines(w, name, 26);
+    TileText out;
+    if (nl.size() > 2)
+        nl = TileLines(w, name, 20), out.small = 1;
+    name = TileJoin(nl, nl.size());
+    out.ne = static_cast<int>(nl.empty() ? 0 : nl.size() - 1) * (out.small ? 22 : 28);
+    const size_t room = nl.size() >= 3 ? 0 : 3 - nl.size();
+    std::vector<std::string> keep;
+    size_t a = 0;
+    while (a <= sub.size()) {
+        const size_t e = std::min(sub.find('\n', a), sub.size());
+        const auto seg = TileLines(w, sub.substr(a, e - a), 20);
+        if (keep.size() + seg.size() > room)
+            break;
+        keep.insert(keep.end(), seg.begin(), seg.end());
+        a = e + 1;
+    }
+    sub = TileJoin(keep, keep.size());
+    return out;
 }
 }
 
@@ -1006,19 +1058,14 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
                 o.T(p + f, "");
             o.I(p + "bx", 0);
             o.I(p + "ne", 0);
+            o.I(p + "ns", 0);
             continue;
         }
         const Row& r = rows[i];
         const CritterInfo info = FindCritterInfo(*cat, r.k, r.item);
         o.T(p + "icon", std::string{Key} + "ui/crit/pic/" + std::to_string(r.k) + "/" + std::to_string(r.uid) +
                             "?w=96&h=58");
-        {
-            std::string nm = name(r.item);
-            if (DrawnW(widths, nm, 26) > TileNameW)
-                nm = ToolSplit(widths, nm, 26, TileNameW);
-            o.T(p + "name", nm);
-            o.I(p + "ne", nm.find('\n') != std::string::npos ? 28 : 0);
-        }
+        std::string tile_name = name(r.item);
         std::string place = info.place[de ? 1 : 0];
         if (r.k == 2)
             place = de ? "Tauchen" : "Diving";
@@ -1047,8 +1094,12 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
                 sub = c;
                 break;
             }
-        o.T(p + "sub", size.empty() ? sub
-                       : DrawnW(widths, join(sub, size), 20) > 140 ? sub + "\n" + size : join(sub, size));
+        std::string tile_sub = size.empty() ? sub : sub + "\n" + size;
+        const TileText tt = TileFit(widths, tile_name, tile_sub);
+        o.I(p + "ne", tt.ne);
+        o.I(p + "ns", tt.small);
+        o.T(p + "name", tile_name);
+        o.T(p + "sub", tile_sub);
         o.T(p + "price", r.price ? Num(r.price) : "");
         o.I(p + "bx", r.price ? -DrawnW(widths, Num(r.price), 26) : 0);
         o.T(p + "size", size);
@@ -1091,13 +1142,14 @@ namespace {
 struct ToolRow {
     std::string icon, name, sub, price, size;
     bool bell = false;
-    int e = 0;
+    int e = 0, ne = 0, ns = 0;
 };
 void ToolFit(TextWidth& w, ToolRow& r, int sw) {
-    if (DrawnW(w, r.name, 26) > TileNameW)
-        r.name = ToolSplit(w, r.name, 26, TileNameW);
-    if (r.sub.find('\n') == std::string::npos)
-        r.sub = ToolSplit(w, r.sub, 20, sw);
+    (void)sw;
+    if (r.bell) {
+        const TileText tt = TileFit(w, r.name, r.sub);
+        r.ne = tt.ne, r.ns = tt.small;
+    }
     r.e = 0;
 }
 template <class O>
@@ -1108,7 +1160,8 @@ void ToolPut(O& o, TextWidth& w, const std::string& P, int c, int slots, const s
         const ToolRow r = i < static_cast<int>(rows.size()) ? rows[static_cast<size_t>(i)] : ToolRow{};
         o.T(q + "icon", r.icon);
         o.T(q + "name", r.name);
-        o.I(q + "ne", r.name.find('\n') != std::string::npos ? 28 : 0);
+        o.I(q + "ne", r.ne);
+        o.I(q + "ns", r.ns);
         o.T(q + "sub", r.sub);
         o.T(q + "price", r.price);
         o.I(q + "bell", r.bell && !r.price.empty() ? 1 : 0);
@@ -1217,10 +1270,8 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
             nm = std::to_string(total - i) + (de ? " weitere" : " more");
             icon = std::string{Key} + "ui/crit/pic/" + std::to_string(kind) + "/" + std::to_string(rows[i].uid) +
                    "?w=64&h=64";
-            if (rows[i].price) {
-                nm += de ? ", billiger" : ", cheaper";
-                sub = (de ? "bis " : "up to ") + Num(rows[i].price);
-            }
+            if (rows[i].price)
+                nm += (de ? ", bis " : ", up to ") + Num(rows[i].price);
         } else {
             const Row& r = rows[i];
             const CritterInfo info = FindCritterInfo(*cat, kind, r.item);

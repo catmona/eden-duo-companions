@@ -268,11 +268,8 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         const Row& r = now[i];
         const CritterInfo info = FindCritterInfo(*cat, r.k, r.item);
         bool on = false;
-        std::string sub = KindWord(r.k, de);
-        const std::string place = r.k == 2 ? (de ? "Tauchen" : "diving") : info.place[de ? 1 : 0];
-        if (!place.empty())
-            sub += ", " + (de ? place : Lower(place));
-        sub += ", " + WhenText(r.hrs, s.h, de, &on);
+        std::string sub = r.k == 2 ? (de ? "Tauchen" : "Diving") : info.place[de ? 1 : 0];
+        sub += (sub.empty() ? "" : ", ") + WhenText(r.hrs, s.h, de, &on);
         o.T(p + "icon", pic(r, 96, 58));
         o.T(p + "name", name(r.item));
         o.T(p + "sub", sub);

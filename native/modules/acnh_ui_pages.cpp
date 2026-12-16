@@ -752,6 +752,27 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         }
         return true;
     }
+    if (g == "pattern") {
+        const int w = std::clamp(key.Int("w", 376), 16, 1200), h = std::clamp(key.Int("h", 120), 16, 600);
+        const Image t = art.Tex("LProfileBtn", "ProfilePattern00^s");
+        if (t.Empty() || t.w <= 0 || t.h <= 0)
+            return false;
+        const bool day = theme::Mode() == 0;
+        const Rgba ink = theme::Fill(key.Col("c", C("c4ac78")));
+        const bool ft = key.Flag("ft"), fb = key.Flag("fb");
+        out = Image(w, h);
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                const double side = std::min({1.0, (x + 1) / 120.0, (w - x) / 120.0});
+                const double top = ft ? std::min(1.0, (y + 1) / 48.0) : 1.0, bot = fb ? std::min(1.0, (h - y) / 48.0) : 1.0;
+                const double a = t.At(x % t.w, y % t.h)[3] / 255.0 * side * side * top * bot * (day ? 0.22 : 0.34);
+                if (a <= 0)
+                    continue;
+                uint8_t* q = out.At(x, y);
+                q[0] = ink.r, q[1] = ink.g, q[2] = ink.b, q[3] = static_cast<uint8_t>(a * 255 + 0.5);
+            }
+        return true;
+    }
     if (g == "paper")
         return ui::BuildPaper(art, key, n, out);
     if (g == "capsule") {
