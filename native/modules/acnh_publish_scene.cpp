@@ -843,7 +843,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
         if (on[k])
             tk_sec_y[k] = at - ColTop;
         const int half = gap / 2;
-        tk_sec_rule[k] = on[k] && (k == 3 || (!first && !(k == 1 && on[0]))) ? at - half - 2 - ColTop : -1;
+        tk_sec_rule[k] = on[k] && (k == 3 || !first) ? at - half - 2 - ColTop : -1;
         const std::string p = "tk.s" + std::to_string(k);
         t.I(p + ".on", on[k] ? 1 : 0);
         t.I(p + ".rl", tk_sec_rule[k] >= 0 ? 1 : 0);
@@ -1027,9 +1027,13 @@ void Publisher::CardAnim(Out& o, bool wanted) {
         if (n == "tk.deco")
             d = v;
     if (d != tk_deco_was)
-        tk_deco_was = d, tk_deco_t0 = now;
+        tk_deco_prev = settled ? tk_deco_was : std::string{}, tk_deco_was = d, tk_deco_t0 = now;
     const float deco_in = settled ? std::min(1.0f, static_cast<float>(now - tk_deco_t0) / motion::RevealMs) : 1.0f;
     o.I("tk.deco.a", static_cast<int64_t>(std::min(now_at[size_t(PcFact0 + 3)].first, EaseOut(deco_in)) * (CardAlphaSteps - 1) + 0.5f));
+    const bool going = settled && !tk_deco_prev.empty() && deco_in < 1.0f;
+    o.T("tk.deco.prev", going ? tk_deco_prev : std::string{});
+    o.I("tk.deco.prev.on", going ? 1 : 0);
+    o.I("tk.deco.prev.a", going ? static_cast<int64_t>((1.0f - EaseOut(deco_in)) * (CardAlphaSteps - 1) + 0.5f) : 0);
     for (const CardLabel& l : tc_labels) {
         const auto [a, dy] = now_at[l.piece];
         const int step = static_cast<int>(a * 15 + 0.5f);

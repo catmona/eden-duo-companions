@@ -649,6 +649,7 @@ private:
     std::array<TalkMove, TalkSections> tk_move{};
     std::string tk_deco_was;                       ///< the decoration last published (its fade restarts on a change)
     uint64_t tk_deco_t0 = 0;
+    std::string tk_deco_prev;                      ///< the decoration a state change replaced: it fades out over RevealMs
     void TalkPage(const live::LiveSnapshot& s, Out& t, const std::string& who, const std::string& name,
                   const std::string& kick, bool resident);
     /// The card's animation clock (BuildCard / CardAnim): the renderer has no overshoot and no

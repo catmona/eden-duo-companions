@@ -596,10 +596,13 @@ bool Deco(Art& art, const ArtKey& key, const Pal& p, Image& out) {
             return false;
         const int rows = rh / t.h, top = y0 + (rh - rows * t.h) / 2;
         const auto in = [&](int x, int y) { return t.At(x % t.w, (y % t.h + t.h) % t.h)[3] >= 128; };
-        for (int y = 0; y < rows * t.h; ++y)
+        const int bh = rows * t.h;
+        for (int y = 0; y < bh; ++y)
             for (int x = 0; x < w; ++x)
-                if (in(x, y) && (!in(x, y - 1) || !in(x, y + 1)))
-                    Blend(out, x, top + y, ink, day ? 0.55 : 0.6);
+                if (in(x, y) && (!in(x, y - 1) || !in(x, y + 1))) {
+                    const double fade = std::min({1.0, (y + 1) / 40.0, (bh - y) / 40.0, (x + 1) / 80.0, (w - x) / 80.0});
+                    Blend(out, x, top + y, ink, fade * (day ? 0.55 : 0.32));
+                }
         return true;
     }
     if (rh < 40)
