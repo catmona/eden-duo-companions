@@ -139,7 +139,6 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     };
     const auto w26 = [&](const std::string& t) { return DrawnW(widths, t, 26); };
     const auto w34 = [&](const std::string& t) { return DrawnW(widths, t, 34); };
-    const auto w44 = [&](const std::string& t) { return DrawnW(widths, t, 44); };
     const auto by_label = [&](std::string_view lab) -> uint16_t {
         static std::unordered_map<std::string, uint16_t> ids;
         if (ids.empty())
@@ -168,7 +167,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     std::string kicon40;
 
     const auto title = [&](const std::string& t, const std::string& sub) {
-        const int pw = std::clamp(w44(t) + 64, 160, 880);
+        const int pw = std::clamp(w34(t) + 64, 160, 880);
         o.T("m2.title", t);
         o.T("m2.plate", ui + "nameplate?w=" + std::to_string(pw) + "&h=88&c=" + kGreen + "&cw=900");
         o.I("m2.subx", pw);
