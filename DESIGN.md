@@ -16,7 +16,9 @@ render: python ~/personal/eden-duo-build/acnh-v3/lab/lab.py --all --out .senti/r
 - A villager at home shows a small bare face at the house's corner, never a house behind or on the face; outdoor badges that would cover each other stand side by side, not fanned. source: owner 2026-12-02
 - One mark means one thing: no icon reused for two meanings. source: owner 2026-12-03
 - No empty bands: a card fits what it holds in every state; when a row goes away the card closes up or the space goes to something worth showing, never a gap. source: owner 2026-12-15 (talk card: "empty space ... the friendship thing being missing just adds a lot of empty space")
-- No friendship hearts or friendship numbers anywhere. source: owner 2026-11-30, repeated 2026-12-15
+- No friendship hearts or friendship numbers anywhere; friendship shows as the game's levels, by what each level means to the player. source: owner 2026-11-30, repeated 2026-12-15 ("the friendship thing doesn't really have to go away ... find the breakpoints")
+- One format per kind of information: a pinned row with an icon, a header and a subheader is not reused for dates, daily states and collection states. source: owner 2026-12-15 ("the same format being used in different contexts too often ... it just looks ridiculous")
+- No fact every player already knows (what a special character does); when that is all there is, the screen changes instead. source: owner 2026-12-15 ("Do we really need a card saying Isabel rates your island ... If there's nothing to show, don't fill that space")
 
 ## Open (needs the owner's detail before it can be judged)
 - <the line the owner named>: <what it should look like>. source: "i still dont like that line. make it look better" (2026-12-07, 9-replay #11; needs the owner's detail)

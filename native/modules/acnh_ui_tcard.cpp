@@ -573,10 +573,62 @@ bool ArtArea(Art& art, const ArtKey& key, int kind, const Pal& p, Image& out) {
 
 bool GlyphDisc(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     const int d = std::clamp(key.Int("d", 68), 24, 200);
+    const bool off = key.Flag("o");
     out = Image(d, d);
-    Disc(art, out, 0, 0, d, Th(p.acc));
+    Disc(art, out, 0, 0, d, off ? Th(p.light) : Th(p.acc));
     if (const int i = key.Int("i", 0); i > 0)
-        Glyph(art, out, i, d / 2.0, d / 2.0, d * 40 / 64.0, Cream);
+        Glyph(art, out, i, d / 2.0, d / 2.0, d * 40 / 64.0, off ? Th(draw::Mix(p.acc, p.light, 0.45f)) : Cream);
+    return true;
+}
+
+bool Zodiac(Art& art, const ArtKey& key, const Pal& p, Image& out) {
+    static const char* const Sign[] = {"Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
+                                       "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"};
+    const int d = std::clamp(key.Int("d", 80), 24, 200), z = key.Int("z", -1);
+    if (z < 0 || z > 11)
+        return false;
+    const Image t = art.Tex("LProfileBtn", std::string{"BirthdayIcon"} + Sign[z] + "^s");
+    if (t.Empty())
+        return false;
+    out = Image(d, d);
+    const theme::Scope raw{0};
+    const Image f = draw::Fit(draw::CropAlpha(draw::MaskTint(t, Th(p.acc))), d, d);
+    draw::Composite(out, f, (d - f.w) / 2, (d - f.h) / 2);
+    return true;
+}
+
+bool Notice(Art& art, const ArtKey& key, Image& out) {
+    const int w = std::clamp(key.Int("w", 568), 100, 1200), h = std::clamp(key.Int("h", 80), 40, 200);
+    out = Image(w, h);
+    Plate(art, out, 0, 0, w, h, 22, Th(NearLight));
+    return true;
+}
+
+// WHY: the catalog's way: an item you have shows in colour, one you lack as a pale silhouette
+bool Keepsake(Art& art, const ArtKey& key, const Pal& p, Image& out) {
+    const int w = std::clamp(key.Int("w", 272), 120, 400), h = std::clamp(key.Int("h", 200), 120, 300);
+    const bool poster = key.Int("t", 0) == 1, have = key.Int("s", 1) == 2;
+    out = Image(w, h);
+    const int fh = h - 12, fw = poster ? fh * 4 / 5 : fh, x0 = (w - fw) / 2, y0 = poster ? 10 : 4;
+    const int b = poster ? 6 : 14;
+    Plate(art, out, x0, y0 + 6, x0 + fw, y0 + fh - (poster ? 10 : 4) + 6, poster ? 4 : 8, Th(Shade));
+    Plate(art, out, x0, y0, x0 + fw, y0 + fh - (poster ? 10 : 4), poster ? 4 : 8, Th(Cream));
+    const int ix0 = x0 + b, iy0 = y0 + b, ix1 = x0 + fw - b, iy1 = y0 + fh - (poster ? 10 : 4) - b;
+    RRect(out, ix0, iy0, ix1, iy1, 3, have ? Th(p.light) : Th(Cream));
+    Image face;
+    if (const std::string who = key.Str("who"); !who.empty() && art.Load("icon/npc/" + who, face) && !face.Empty()) {
+        Image f = draw::Fit(draw::CropAlpha(face), (ix1 - ix0) * 0.86, (iy1 - iy0) * 0.86);
+        if (!have)
+            f = draw::MaskTint(f, Th(p.acc), 40);
+        draw::Composite(out, f, (ix0 + ix1 - f.w) / 2, (iy0 + iy1 - f.h) / 2);
+    }
+    if (poster)
+        Pin(art, out, w / 2.0 - 12, 0, 24 / 36.0, p.acc, true);
+    if (have) {
+        const int d = 52, cx = x0 + fw - d / 2 + 8, cy = y0 + d / 2 - 4;
+        Disc(art, out, cx - d / 2, cy - d / 2, d, Th(p.acc));
+        Glyph(art, out, 11, cx, cy, d * 0.56, Cream);
+    }
     return true;
 }
 }
@@ -607,6 +659,12 @@ bool BuildTalkCard(Art& art, const ArtKey& key, const std::string& piece, Image&
         ok = ArtArea(art, key, kind, p, out);
     else if (piece == "tglyph")
         ok = GlyphDisc(art, key, p, out);
+    else if (piece == "tzod")
+        ok = Zodiac(art, key, p, out);
+    else if (piece == "tnote")
+        ok = Notice(art, key, out);
+    else if (piece == "tkeep")
+        ok = Keepsake(art, key, p, out);
     else
         return false;
 #if EDEN_ACNH_DIAGNOSTICS

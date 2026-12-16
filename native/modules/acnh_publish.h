@@ -611,7 +611,6 @@ private:
     std::string house_who; ///< inside a villager's house (stage NpcHouse<N>): the owner's label (NpcHouseList), "" elsewhere
     std::string house_closed; ///< the owner whose house card was closed with its Island button (cleared when the house is left)
     bool tk_house = false;  ///< the talk page is up for the house, not for a talk
-    bool tk_staff = false;  ///< the talk page is for someone who works here (Isabelle), not a visitor
     bool tk_live = false;   ///< the talk page is up for a talk or a villager's card (not the house): a moment (acnh_page_priority.h)
     uint32_t claims = 0;    ///< the pages that want the screen (page_priority::Bit), set once a tick by UpdateClaims
     statelog::Watch sl_watch; ///< the published values the ui.pg chain reads (Emit feeds it)
@@ -622,13 +621,29 @@ private:
     std::string tc_key;    ///< (who, day, language) tc_out was built for
     int tc_on = 0;         ///< tc.on: the card art is up (the clock's phase is not idle)
     int tk_mode = 0;       ///< the talk page for the card built: 1 a villager, 2 someone not named, 0 none (TalkPage)
-    struct TalkRow {       ///< one fact row of the talk page
-        int icon = 0;
-        std::string one, a, b;
-        bool warm = false;
+    /// What the talk page's villager card shows, each kind of fact in its own form (TalkPage): the likes line under
+    /// the kicker, a notice band (moving away, a gift just handed over), the friendship path, the birthday line and the
+    /// photo and poster slots. A section with nothing read is left out and the card closes up.
+    struct TalkFacts {
+        std::string likes;          ///< "Hobby: play · Style: simple"
+        int notice = 0;             ///< 0 none, 1 packed up to move away, 2 a gift handed over in this talk
+        std::string notice_text, notice_icon;
+        int tier = -1;              ///< friendship: -1 not read, 0 level 1, 1 levels 2-3, 2 level 4, 3 levels 5-6
+        std::string bday, bday_in;  ///< "Jul. 8", "in 213 days" ("" no birthday)
+        bool bday_warm = false;
+        int zodiac = -1;            ///< 0 Aries .. 11 Pisces
+        int keep = 0;               ///< bit 0: they have a photo item, bit 1: a poster item
+        int own = -1;               ///< bit 0: photo collected, bit 1: poster collected; -1 not read
+        int talked = -1;            ///< at home: this player talked to them today (1), not yet (0), -1 not read
     };
+    TalkFacts tk_facts;
+    static constexpr int TalkSections = 4; ///< notice, friendship, birthday, keepsakes
+    std::array<int, TalkSections> tk_sec_y{};      ///< each section's offset from its manifest place
+    std::array<int, TalkSections> tk_sec_piece{};  ///< the drop-in piece it rides (CardPieces f0 .. f3), -1 off
+    std::array<int, TalkSections> tk_sec_rule{};   ///< the dashed rule above it: its offset, or -1 for none
+    int tk_variant = -1;                           ///< the card's height (TalkFeet index), -1 no card
     void TalkPage(const live::LiveSnapshot& s, Out& t, const std::string& who, const std::string& name,
-                  const std::string& kick, bool resident, const std::vector<TalkRow>& rows);
+                  const std::string& kick, bool resident);
     /// The card's animation clock (BuildCard / CardAnim): the renderer has no overshoot and no
     /// per-widget delay, so each piece's progress is computed here and published every tick as
     /// tc.a.<piece> (tint index), tc.s.<piece> (scale x1000), tc.x / tc.y.<piece> (canvas px).
