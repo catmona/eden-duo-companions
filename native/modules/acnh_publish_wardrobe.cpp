@@ -180,6 +180,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     o_ward.I("ward.sell.on", price >= 0 ? 1 : 0);
     o_ward.T("txt.ward.l.sell", "Sells for");
     o_ward.T("txt.ward.sell", price >= 0 ? Num(price) : "");
+    o_ward.I("ward.sellbag.x", price >= 0 ? 1190 - W(Num(price), 5) - 6 - 38 : 2000);
     o_ward.I("ward.price.x", W(facts, 4) + 8 + 30 + 6);
 
     const int n = std::min<int>(static_cast<int>(of.colours.size()), MaxCols);
