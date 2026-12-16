@@ -34,6 +34,8 @@ render: python ~/personal/eden-duo-build/acnh-v3/lab/lab.py --all --out .senti/r
 - Every visiting merchant gets the "looking at" card (Leif, Jolly Redd, C.J., Flick and the like). source: owner 2026-12-16
 - A shop screen shows what is sold, not what the shopkeepers wear; a shopkeeper gets no talk screen of their own, the shop screen stays. source: owner 2026-12-16 (Able Sisters, Mabel, Timmy and Tommy)
 - The notebook is drawn on the game's real paper. source: owner 2026-12-16 ("i liked the old notebook page with the real paper")
+- Every screen is designed to the level of the most designed pages (talk card, Home, Cranny, Leif's looking-at card): content split into containers with borders, the game's icons, even spacing; never text listed in rows. source: owner 2026-12-16 ("these ones just have text listed in a row, and it doesn't look they're spaced very well ... the other pages have a lot of borders and nice icons and containers split up")
+- A character's picture (villager, Blathers, shopkeeper) is framed and built into the design like the villager card's poster, never a bare picture placed on a card. source: owner 2026-12-16 ("I don't want it to look just like a PNG we put there, but I want it to look like designed and built in")
 
 ## Open (needs the owner's detail before it can be judged)
 - <the line the owner named>: <what it should look like>. source: "i still dont like that line. make it look better" (2026-12-07, 9-replay #11; needs the owner's detail)
