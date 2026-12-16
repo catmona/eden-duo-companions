@@ -856,6 +856,12 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     o.I("m2.p2on", full2 ? 1 : 0);
     o.I("m2.p2dy", (want == 2 || want == 3) && !p1_on ? -304 : short_tiles ? -50 : 0);
     o.I("m2.p2dy2", ((want == 2 || want == 3) && !p1_on ? -304 : short_tiles ? -50 : 0) + list_extra);
+    {
+        const bool mine = want == 2 || want == 3;
+        const bool list_on = p2_on && list_n > 0;
+        o.I("m2.deco.t", mine && !list_on && !p1_on ? 1 : 0);
+        o.I("m2.deco.s", mine && list_on && !p1_on ? 1 : 0);
+    }
     o.I("m2.t3l", tiles_n == 3 && !short_tiles ? 1 : 0);
     o.I("m2.t3s", tiles_n == 3 && short_tiles ? 1 : 0);
     o.I("m2.p1l", p1_on && !short_tiles ? 1 : 0);
