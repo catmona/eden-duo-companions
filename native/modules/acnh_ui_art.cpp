@@ -656,7 +656,7 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
             const Rgba lo = key.Col("ink0", Rgba{0x96, 0x5c, 0x16, 255}), hi = key.Col("ink", Rgba{0xff, 0xfb, 0xe9, 255});
             for (size_t q = 0; q + 3 < raw.rgba.size(); q += 4) {
                 const int lum = (raw.rgba[q] * 3 + raw.rgba[q + 1] * 6 + raw.rgba[q + 2]) / 10;
-                const float t = std::clamp((lum - 70) / 90.0f, 0.0f, 1.0f);
+                const float t = std::clamp((lum - 110) / 60.0f, 0.0f, 1.0f);
                 raw.rgba[q] = static_cast<uint8_t>(lo.r + (hi.r - lo.r) * t);
                 raw.rgba[q + 1] = static_cast<uint8_t>(lo.g + (hi.g - lo.g) * t);
                 raw.rgba[q + 2] = static_cast<uint8_t>(lo.b + (hi.b - lo.b) * t);
