@@ -89,7 +89,13 @@ void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapsho
     const auto home = scene == "MainField" ? PlayerHomeSpot(x, z) : at;
     host.publish_f64(host.userdata, "player.hx", home[0]);
     host.publish_f64(host.userdata, "player.hz", home[1]);
-    swim_pin.Update(x, z, scene == "MainField" && s.player_ok ? WaterOf(s.player.name) : kWaterDry, live::NowMs());
+    const int dy = HomeMapDy(ev_live_n);
+    const EdgeFrame frame = CardFrame(dy);
+    swim_pin.Update(x, z, scene == "MainField" && s.player_ok ? WaterOf(s.player.name) : kWaterDry, live::NowMs(), frame);
+    host.publish_f64(host.userdata, "map.edge.vx0", frame.x0);
+    host.publish_f64(host.userdata, "map.edge.vx1", frame.x1);
+    host.publish_f64(host.userdata, "map.edge.vy0", -frame.card_z1);
+    host.publish_f64(host.userdata, "map.edge.vy1", -frame.z0);
     if (host.publish_i64) {
         host.publish_i64(host.userdata, "player.edge", swim_pin.edge ? 1 : 0);
         host.publish_i64(host.userdata, "player.edge.a", swim_pin.angle);

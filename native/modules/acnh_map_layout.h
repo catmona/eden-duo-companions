@@ -34,30 +34,47 @@ inline float GlideStep(uint64_t was, uint64_t now) {
 inline constexpr double kEdgeIn = 12.0, kEdgeOut = 8.0;
 /// A new water state shows once it has held this long; dry to wet shows at once.
 inline constexpr uint64_t kWaterHold = 400;
-/// The edge form (owner 12-17: a glow on the map's edge and an arrow, no label): which edge or corner, the glow
-/// picture's centre and the arrow's centre in world units, in px at zoom 1 from the drawn map's edge.
+/// The edge form (owner 12-17: a glow on the map's edge and an arrow, no label): which edge or corner, the glow's
+/// centre (on the frame's edge line, so the map card clips it to a half) and the arrow's centre, in world units.
 inline constexpr int kEdgeLeft = 1, kEdgeRight = 2, kEdgeTop = 3, kEdgeBottom = 4, kCornerTL = 5, kCornerTR = 6,
                      kCornerBL = 7, kCornerBR = 8;
-inline constexpr double kGlowHalfPx = 60.0, kArrowInsetPx = 26.0;
-// WHY: the Main page's map widget is 747 x 802 px (patch_swimmark asserts it) and fits the island area by width, so the whole-island view shows sea above and below the area: its edges are the frame the edge form sits on
+inline constexpr double kArrowInsetPx = 26.0;
+/// Past the frame by more than kFar1 / kFar2 units, the arrow shrinks and the glow fades a step; kFarBand either side.
+inline constexpr double kFar1 = 80.0, kFar2 = 200.0, kFarBand = 6.0;
+inline constexpr float kEdgeArrowScale[3] = {1.0f, 0.86f, 0.74f}, kEdgeGlowAlpha[3] = {1.0f, 0.8f, 0.62f};
+// WHY: the Main page's map widget is 747 x 802 px at y 138 + v5.h14.mapdy and fits the island area by width; its card's sea runs from y 22 to the bar under the map at y 952 + mapdy (patch_swimmark asserts the sizes and the mapdy expression)
 inline constexpr double kHomePpu = 747.0 / kZoomW;
 inline constexpr double kFrameX0 = kZoomX0, kFrameX1 = kZoomX0 + kZoomW;
 inline constexpr double kFrameZ0 = kZoomZ0 - (802.0 / kHomePpu - kZoomH) / 2, kFrameZ1 = kZoomZ0 + kZoomH + (802.0 / kHomePpu - kZoomH) / 2;
-/// Past the map by more than kFar1 / kFar2 units, the arrow shrinks and the glow fades a step; kFarBand either side.
-inline constexpr double kFar1 = 80.0, kFar2 = 200.0, kFarBand = 6.0;
-inline constexpr float kEdgeArrowScale[3] = {1.0f, 0.8f, 0.64f}, kEdgeGlowAlpha[3] = {1.0f, 0.72f, 0.5f};
+inline constexpr double kCardTopPx = 22.0, kCardBottomPx = 1056.0, kBarTopPx = 952.0, kMapMidPx = 138.0 + 401.0;
+// WHY: the island-name ribbon covers the card's top from x 215 to 575 px down to y 146 px; an arrow there sits under it
+inline constexpr double kRibbonX0Px = 215.0, kRibbonX1Px = 575.0, kRibbonBottomPx = 146.0;
 inline double EdgeUnits(double px) {
     return px / kHomePpu;
 }
-/// The player's pin in the whole-island view: the true spot, or the nearest one inside the frame where the whole pin shows.
+/// v5.h14.mapdy: how far the map widget moves down for the live events above it.
+inline int HomeMapDy(int live_events) {
+    return live_events > 2 ? -11 : live_events > 0 ? 0 : 47;
+}
+/// The card's sea in world units at the Main page's whole-island scale: the frame the edge form sits on.
+struct EdgeFrame {
+    double x0 = kFrameX0, x1 = kFrameX1, z0 = 0, z1 = 0, card_z1 = 0;
+};
+inline double HomeZ(double page_y, int dy) {
+    return (kZoomZ0 + kZoomH / 2) + (page_y - kMapMidPx - dy) / kHomePpu;
+}
+inline EdgeFrame CardFrame(int dy) {
+    return {kFrameX0, kFrameX1, HomeZ(kCardTopPx, dy), HomeZ(kBarTopPx + dy, dy), HomeZ(kCardBottomPx, dy)};
+}
+/// The player's pin in the whole-island view: the true spot, or the nearest one inside the map widget where the whole pin shows.
 inline std::array<double, 2> PlayerHomeSpot(double x, double z) {
     if (x <= -9000.0 || z <= -9000.0)
         return {x, z};
     return {std::clamp(x, kFrameX0 + kPinPlayer.half / kHomePpu, kFrameX1 - kPinPlayer.half / kHomePpu),
             std::clamp(z, kFrameZ0 + kPinPlayer.up / kHomePpu, kFrameZ1 - kPinPlayer.down / kHomePpu)};
 }
-/// The player's pin off the whole-island view and in the water: edge (the true spot is past the frame, with hysteresis),
-/// angle (screen degrees from the map to the true spot, 0 right, 90 up, in 5 degree steps), dir (the arrow's
+/// The player's pin off the map card and in the water: edge (the true spot is past the frame, with hysteresis),
+/// angle (screen degrees from the frame to the true spot, 0 right, 90 up, in 5 degree steps), dir (the arrow's
 /// 22.5 degree step), far (distance step), the glow and arrow targets (tg*, ta*) and the glow's glided centre
 /// (g*; the arrow keeps its offset from it), and water (held).
 struct SwimPin {
@@ -67,9 +84,9 @@ struct SwimPin {
     int water = kWaterDry;
     int seen = kWaterDry;
     uint64_t seen_at = 0, moved_at = 0;
-    void Update(double x, double z, int now_water, uint64_t now) {
+    void Update(double x, double z, int now_water, uint64_t now, const EdgeFrame& f = CardFrame(0)) {
         if (x > -9000.0 && z > -9000.0) {
-            const double x0 = kFrameX0, x1 = kFrameX1, z0 = kFrameZ0, z1 = kFrameZ1;
+            const double x0 = f.x0, x1 = f.x1, z0 = f.z0, z1 = f.z1;
             const double nx = std::clamp(x, x0, x1), nz = std::clamp(z, z0, z1);
             const double past = std::hypot(x - nx, z - nz);
             const double inside = std::min({x - x0, x1 - x, z - z0, z1 - z});
@@ -91,16 +108,19 @@ struct SwimPin {
                 far = past > up2 ? 2 : past > up1 ? 1 : 0;
             }
             if (edge) {
-                const double g = EdgeUnits(kGlowHalfPx), a = EdgeUnits(kArrowInsetPx);
-                const double ax = std::clamp(nx, x0 + g, x1 - g), az = std::clamp(nz, z0 + g, z1 - g);
+                const double a = EdgeUnits(kArrowInsetPx);
                 const bool lo_x = side == kEdgeLeft || side == kCornerTL || side == kCornerBL;
                 const bool hi_x = side == kEdgeRight || side == kCornerTR || side == kCornerBR;
                 const bool lo_z = side == kEdgeTop || side == kCornerTL || side == kCornerTR;
                 const bool hi_z = side == kEdgeBottom || side == kCornerBL || side == kCornerBR;
-                tgx = lo_x ? x0 + g : hi_x ? x1 - g : ax;
-                tgz = lo_z ? z0 + g : hi_z ? z1 - g : az;
+                const double ax = std::clamp(nx, x0 + a, x1 - a), az = std::clamp(nz, z0 + a, z1 - a);
+                tgx = lo_x ? x0 : hi_x ? x1 : nx;
+                tgz = lo_z ? z0 : hi_z ? z1 : nz;
                 tax = lo_x ? x0 + a : hi_x ? x1 - a : ax;
                 taz = lo_z ? z0 + a : hi_z ? z1 - a : az;
+                const double rib0 = x0 + EdgeUnits(kRibbonX0Px - 22.0), rib1 = x0 + EdgeUnits(kRibbonX1Px - 22.0);
+                if (side == kEdgeTop && tax > rib0 && tax < rib1)
+                    taz = z0 + EdgeUnits(kRibbonBottomPx - kCardTopPx) + a;
                 if (!was || !moved_at)
                     gx = tgx, gz = tgz;
                 else {

@@ -223,6 +223,7 @@ private:
                    uint32_t drop_mask);
     void BuildEvents(const live::LiveSnapshot& s);
     Out o_events;
+    int ev_live_n = 0; ///< ev.live.n as last published: v5.h14.mapdy moves the map by it
     int ev_live_n_held = 0;        ///< last nonzero ev.live.n: the Today chips hide on it (kept through their fade)
     std::vector<int> ev_live_list; ///< live events in priority order, as the chips show them
     std::vector<std::string> ev_live_who; ///< ... and whose card each chip opens

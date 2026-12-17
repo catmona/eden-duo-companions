@@ -388,6 +388,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     o_events.Clear();
     o_events.key = key;
     Out& o = o_events;
+    ev_live_n = static_cast<int>(live.size());
     o.I("ev.live.n", static_cast<int64_t>(live.size()));
     {
         const size_t n = std::min<size_t>(live.size(), 3);
