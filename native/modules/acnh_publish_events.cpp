@@ -667,7 +667,7 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
         return false;
     if (who == ev.bday) {
         kick = L("Birthday today", "Hat heute Geburtstag");
-        add(5, L("Party at home: drop by", "Feier zu Hause: schau vorbei"));
+        add(5, L("Party at home", "Feier zu Hause"));
         return true;
     }
     if (ev.tourney && who == (ev.tourney == 1 ? "bey" : "chy")) {
@@ -738,7 +738,7 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
                                               "Von 17 Uhr bis Mitternacht", "Kochen auf dem Platz",
                                               "Labyrinth-Ausflug vom Flughafen"};
         kick = L(name_en[ev.season], name_de[ev.season]);
-        static const int what_icon[] = {0, 21, 3, 3, 4, 22};
+        static const int what_icon[] = {0, 11, 3, 3, 4, 22};
         const bool diys = ev.season == 1 && ev.season_in == 0 && ev3_live && ev3_total > 0;
         if (ev.season_in > 0) {
             const int w = WeekdayOf(ev.gd + ev.season_in);

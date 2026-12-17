@@ -643,7 +643,10 @@ bool Art::Build(const ArtKey& key, Image& out) {
     }
     if (!BuildKey(key, out))
         return false;
-    theme::Grain(out);
+    const bool card = key.parts.size() > 1 && key.parts[0] == "ui" &&
+                      (key.parts[1] == "tboard" || key.parts[1] == "tfact" || key.parts[1] == "tribbon");
+    if (!card)
+        theme::Grain(out);
     if (key.Flag("stripe"))
         ui::ButtonStripe(*this, out);
     return true;

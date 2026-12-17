@@ -294,6 +294,20 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             };
             std::vector<R> rows;
             const bool panel_tap = has_day && talk.phase == TalkSession::Phase::Tap;
+            int badge = 0;
+            if (panel_tap) {
+                const std::string b3 = who.substr(0, 3);
+                badge = who == ev.bday                                       ? 1
+                        : ev.season && who == ev.host                        ? (ev.season == 1 ? 21 : 29)
+                        : b3 == "gul" || b3 == "kpp"                         ? 24
+                        : b3 == "hgh" || b3 == "skk" || b3 == "hgc"          ? 17
+                        : b3 == "slo"                                        ? 12
+                        : b3 == "cml" || b3 == "boc"                         ? 23
+                        : b3 == "gst"                                        ? 27
+                        : b3 == "dod" || b3 == "doc"                         ? 22
+                        : b3 == "bey" || b3 == "chy" || b3 == "ows" || b3 == "tkk" ? 29
+                                                                             : 0;
+            }
             auto text_row = [&](int icon, const std::string& t, bool pair = false) {
                 if (t.empty())
                     return;
@@ -684,20 +698,23 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             std::array<int, 4> rh{};
             int sum = 0;
             for (int k = 0; k < n; ++k)
-                sum += rh[k] = owl ? (k == 0 ? 420 : 150) : rows[k].type == 2 || rows[k].type == 8 ? 140 : rows[k].type == 3 ? 164 : rows[k].type == 6 || rows[k].type == 9 ? 124 : 104;
+                sum += rh[k] = owl ? (k == 0 ? 420 : 150)
+                               : panel_tap ? (rows[k].type == 2 || rows[k].type == 8 ? 124 : rows[k].type == 9 ? 116 : 96)
+                               : rows[k].type == 2 || rows[k].type == 8 ? 140 : rows[k].type == 3 ? 164 : rows[k].type == 6 || rows[k].type == 9 ? 124 : 104;
             constexpr int Inset = 38;
             const int aw = 488 + 44;
-            const int ah = std::clamp(RowsTop + sum + n * Gap, ph + 112, MaxArt - 2 * (Inset - 26));
+            const int foot = panel_tap ? 92 : 112;
+            const int ah = std::clamp(RowsTop + sum + n * Gap, ph + foot, MaxArt - 2 * (Inset - 26));
             const int gap = n > 0 ? std::clamp((ah - RowsTop - sum) / n, MinGap, Gap) : 0;
             int spare = ah - RowsTop - sum - n * gap;
-            for (int k = 0; k < n && !owl; ++k) {
+            for (int k = 0; k < n && !owl && !panel_tap; ++k) {
                 const int part = spare / (n - k);
                 spare -= part;
                 rh[k] = std::min(rh[k] + part, MaxRow);
             }
             const int bw = Inset + aw + 20 + ColW + 40, bh = ah + 2 * Inset;
             const int ax = CardX - bw / 2 + Inset, ay = CardY - (bh + 8) / 2 + Inset;
-            const int px = ax + (aw - pw) / 2, py = ay + 30 + (ah - ph - 112) / 2, colx = ax + aw + 20;
+            const int px = ax + (aw - pw) / 2, py = ay + 30 + (ah - ph - foot) / 2, colx = ax + aw + 20;
             const int plate = std::clamp((widths.Measure(name) * 7 + 9) / 10 + 108, 220, std::max(220, std::min(508, aw * 96 / 100)));
 
             Out& t = tc_out;
@@ -706,8 +723,9 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             const std::string pre = std::string{pub::Key} + "ui/";
             const std::string k_ = "?k=" + std::to_string(kind);
             const auto num = [](const char* p, int v) { return std::string{p} + std::to_string(v); };
-            t.T("tc.board", pre + "tboard" + k_ + num("&w=", bw) + num("&h=", bh) + num("&aw=", aw) + (who == "owl" ? "&m=1" : ""));
-            t.T("tc.poster", pre + "tposter" + k_ + num("&w=", pw) + num("&h=", ph) + "&who=" + who);
+            t.T("tc.board", pre + "tboard" + k_ + num("&w=", bw) + num("&h=", bh) + num("&aw=", aw) + (who == "owl" ? "&m=1" : "") +
+                                (badge > 0 ? num("&b=", badge) : std::string{}));
+            t.T("tc.poster", pre + "tposter" + k_ + num("&w=", pw) + num("&h=", ph) + "&who=" + who + (panel_tap ? "&ph=1" : ""));
             t.T("tc.pin", pre + "tpin" + k_);
             t.T("tc.ribbon", pre + "tribbon" + k_ + num("&w=", plate));
             tc_base = {};
@@ -738,7 +756,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             std::array<Small, 5> wn, wv;
             std::array<Small, 8> luck;
             std::string panel;
-            int y = ay + RowsTop + gap;
+            int y = ay + RowsTop + gap + (panel_tap ? std::max(0, spare) / 2 : 0);
             for (int k = 0; k < 4; ++k) {
                 const R r = k < n ? rows[k] : R{};
                 const int piece = PcFact0 + k, h = rh[k], x = colx + 100;
@@ -810,16 +828,16 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     label(f + ".a", "", CardInk, piece, x, y);
                 } else if (r.type == 8) {
                     src += num("&mo=", r.got) + num("&dd=", r.all) + (de ? "&de=1" : "");
-                    label(f + ".a", r.a, CardInk, piece, x + 16, r.b.empty() ? y + h / 2 - 15 : y + h / 2 - 41, 6);
+                    label(f + ".a", r.a, CardInk, piece, x, r.b.empty() ? y + h / 2 - 15 : y + h / 2 - 41, 6);
                 } else if (r.type == 9) {
                     src += num("&g=", r.got) + num("&n=", r.all);
                     label(f + ".a", r.a, CardInk, piece, x, y + h / 2 - 39, 6);
                 } else {
-                    label(f + ".a", r.a, CardInk, piece, x, r.type == 2 ? y + h / 2 - 41 : y + h / 2 - 15,
+                    label(f + ".a", r.a, CardInk, piece, x, r.type == 2 ? y + h / 2 - 41 : y + h / 2 - (panel_tap ? 17 : 15),
                           6);
                 }
                 label(f + ".b", r.type == 9 ? std::string{} : r.b, r.pair ? CardAccText[kind] : CardInk, piece,
-                      r.type == 8 ? x + 16 : x, r.type == 2 || r.type == 8 ? y + h / 2 + 7 : y + h / 2 + 9, 6);
+                      x, r.type == 2 || r.type == 8 ? y + h / 2 + 7 : y + h / 2 + 9, 6);
                 t.T(f, src);
                 y += h + gap;
             }
