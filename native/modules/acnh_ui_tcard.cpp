@@ -541,9 +541,9 @@ bool Fact(Art& art, const ArtKey& key, const Pal& p, Image& out) {
         return true;
     }
     const int item = type == 9 ? key.Int("it", 0) : 0;
-    Disc(art, out, 18, dy, 64, type == 6 || item > 0 ? theme::IconPlate(p.light) : Th(p.acc));
-    if (item > 0)
-        Icon(art, "icon/item/" + std::to_string(item), 50, dy + 32, 46, out);
+    Disc(art, out, 18, dy, 64, type == 6 ? theme::IconPlate(p.light) : Th(p.acc));
+    if (Image img; item > 0 && art.Load("icon/item/" + std::to_string(item), img) && !img.Empty())
+        draw::PasteC(out, draw::Fit(draw::CropAlpha(img, 8), 40, 40), 50, dy + 32);
     if (type == 9) {
         const int all = std::clamp(key.Int("n", 1), 1, 99), got = std::clamp(key.Int("g", 0), 0, all);
         const int y = Top + h / 2 + 14, x0 = 100, x1 = W - 28;

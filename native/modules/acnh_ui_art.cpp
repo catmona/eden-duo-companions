@@ -281,6 +281,40 @@ Image Art::ModelIcon(std::string_view archive) {
     return {};
 }
 
+namespace {
+
+constexpr double FaceRadius = 60.0 / 128;
+
+Image RoundFace(const Image& img) {
+    int x0 = img.w, y0 = img.h, x1 = -1, y1 = -1;
+    for (int y = 0; y < img.h; ++y)
+        for (int x = 0; x < img.w; ++x)
+            if (img.At(x, y)[3] >= 128) {
+                x0 = std::min(x0, x);
+                y0 = std::min(y0, y);
+                x1 = std::max(x1, x);
+                y1 = std::max(y1, y);
+            }
+    if (x1 < 0)
+        return img;
+    const double cx = (x0 + x1 + 1) / 2.0, cy = (y0 + y1 + 1) / 2.0;
+    double r2 = 0;
+    for (int y = y0; y <= y1; ++y)
+        for (int x = x0; x <= x1; ++x)
+            if (img.At(x, y)[3] >= 128)
+                r2 = std::max(r2, (x + 0.5 - cx) * (x + 0.5 - cx) + (y + 0.5 - cy) * (y + 0.5 - cy));
+    const double k = std::min(1.0, FaceRadius * std::min(img.w, img.h) / std::sqrt(r2));
+    if (k >= 1.0)
+        return draw::InkCentre(img);
+    const Image small = draw::ResizeArea(img, static_cast<int>(std::lround(img.w * k)),
+                                         static_cast<int>(std::lround(img.h * k)));
+    Image out{img.w, img.h};
+    draw::Composite(out, small, (img.w - small.w) / 2, (img.h - small.h) / 2);
+    return draw::InkCentre(out);
+}
+
+}
+
 Image Art::NpcFace(std::string_view label) {
     if (label.empty())
         return {};
@@ -292,7 +326,7 @@ Image Art::NpcFace(std::string_view label) {
     }
     for (const auto& n : names)
         if (Image img = ModelIcon("Layout_NpcIcon_" + n); !img.Empty())
-            return img;
+            return RoundFace(img);
     return {};
 }
 
