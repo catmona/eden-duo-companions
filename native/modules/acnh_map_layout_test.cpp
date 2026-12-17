@@ -82,9 +82,9 @@ int main() {
         for (const auto& q : Line(540, 430, 540, 560))
             around.push_back(q);
         bad += PinWalk(around, worst, off);
-        std::printf(
-            "pin: %d jumps over the bound, worst %.1f world units over, %d samples off its spot\n",
-            bad, worst, off);
+        std::printf("pin (decision: the pin is PinOnMap of the true spot): %d jumps over the "
+                    "bound, worst %.1f world units over, %d samples off its spot\n",
+                    bad, worst, off);
         CHECK(bad == 0);
         CHECK(off == 0);
     }
@@ -238,6 +238,40 @@ int main() {
         SideBySide(r, b, Gap, now);
         std::printf("back: gnu moved %.1f\n", std::abs(b[0].x - was));
         CHECK(std::abs(b[0].x - was) <= kMarkerGlide * 2 * Dt / 1000.f + 1.f);
+    }
+    {
+        MapRow r = Row();
+        r.icons.clear();
+        std::vector<Badge> b;
+        std::vector<float> raw;
+        for (int i = 0; i < 30; ++i) {
+            b.clear();
+            for (int k = 0; k < 10; ++k)
+                b.push_back(
+                    {std::string("st") + static_cast<char>('a' + k), 560.f + k * 20.f, 700.f, 1});
+            SideBySide(r, b, Gap, 1000 + i * Dt);
+        }
+        int far = 0;
+        for (size_t k = 0; k < b.size(); ++k)
+            far += std::abs(b[k].x - (560.f + k * 20.f)) >= 2 * Gap &&
+                   std::abs(b[k].z - 700.f) < Gap / 2;
+        std::printf("street: %d of 10 badges over two badges from their resident on its row\n",
+                    far);
+        CHECK(far == 0);
+    }
+    {
+        MapRow r = Row();
+        r.icons.clear();
+        for (int row = -2; row <= 2; ++row)
+            for (int k = 0; k < 18; ++k)
+                r.fixed.emplace_back(120.f + k * 70.f, 700.f + row * Gap);
+        std::vector<Badge> b;
+        for (int i = 0; i < 30; ++i) {
+            b = {{"ivy", 610.f, 700.f, 1}};
+            SideBySide(r, b, Gap, 1000 + i * Dt);
+        }
+        std::printf("boxed in: ivy at %.1f %.1f\n", b[0].x, b[0].z);
+        CHECK(std::abs(b[0].x - 610.f) < 0.5f && std::abs(b[0].z - 700.f) < 0.5f);
     }
     std::printf(fails ? "acnh_map_layout_test FAIL %d\n" : "acnh_map_layout_test PASS\n", fails);
     return fails ? 1 : 0;
