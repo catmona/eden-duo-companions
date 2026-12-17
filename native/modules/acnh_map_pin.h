@@ -40,8 +40,7 @@ inline std::array<double, 2> PinOnMap(double x, double z, const MapPinSize& pin)
 /// when the pin's body (tip up `pin.up` px, `pin.half` px each side) overlaps an icon, the tip steps the shortest
 /// way off it: up onto the icon's top edge (the pin stands on the roof) or sideways past its side, whichever moves
 /// it less and lands clear of every icon (else the roof). Zoomed in, the icons grow faster than the pin, so a pin
-/// clear at zoom 1 stays clear. With `prefer` (the spot it stood on last sample) a way off that stays near it wins
-/// until another is clearly shorter, so a pin walking past an icon does not flip sides at its middle.
+/// clear at zoom 1 stays clear.
 inline std::array<double, 2> PinOffIcons(double x, double z, const std::vector<std::array<float, 4>>& boxes,
                                          const MapPinSize& pin, const std::array<double, 2>* prefer = nullptr) {
     const double hp = pin.half / kZoomPpu, up = pin.up / kZoomPpu;
