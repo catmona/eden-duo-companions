@@ -226,6 +226,7 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
     int held_orn = 0;
     for (const uint16_t m : Ornaments)
         held_orn += (have_p.contains(m) ? have_p[m] : 0) + (have_s.contains(m) ? have_s[m] : 0);
+    ev3_learned = learned, ev3_total = static_cast<int>(set.size()), ev3_craft = craft;
     o.I("ev3.alert", craft > 0 ? 2 : 1);
     o.T("txt.ev3.alert", craft > 0 ? std::to_string(craft) + " of these can" +
                                          " be crafted now"

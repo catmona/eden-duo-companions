@@ -55,6 +55,9 @@ public:
     std::shared_ptr<Layout> Lyt(std::string_view layout);
     /// First texture of Model/<archive> (icon archives); empty when missing.
     Image ModelIcon(std::string_view archive);
+    /// Layout_NpcIcon_<label>, else for a variant label without its own face (gstB, otgB, cmlB)
+    /// the base label's or its A form's; empty when none exists.
+    Image NpcFace(std::string_view label);
     Romfs& Rom() {
         return romfs;
     }

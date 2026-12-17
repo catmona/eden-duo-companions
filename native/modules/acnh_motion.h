@@ -80,7 +80,6 @@ inline constexpr GroupTiming Groups[] = {
     {"v5_gt", SectionMs, Easing::InOut},
     {"v5_gw", SectionMs, Easing::InOut},
     {"v5_pages", LayerMs, Easing::InOut},       ///< the Pages chooser over Home: Fade_In
-    {"v5_vis", LayerMs, Easing::InOut},       ///< the visitors layer
     {"v5_mompk", LayerMs, Easing::InOut},   ///< the Pockets moment layer
     {"bootcard", PageOpenMs, Easing::InOut}, ///< the waiting page's card: Fade_In
     {"crit_lv*", ListOutMs, Easing::In},     ///< the caught critter's row leaves (crit_lv<r>)

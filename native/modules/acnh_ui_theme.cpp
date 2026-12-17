@@ -335,7 +335,7 @@ Kind KindOf(const ArtKey& key) {
         return Kind::Picture;
     const std::string_view g = p[1], n = p.size() > 2 ? std::string_view{p[2]} : std::string_view{};
     if (g == "panel" || (g == "nav" && OneOf(n, {"sheet", "panel"})) || (g == "diy" && n == "panel") ||
-        (g == "sheet" && n == "board") || g == "tboard")
+        (g == "sheet" && n == "board"))
         return Kind::Surface;
     if (gameicons::IsPicture(g, n))
         return Kind::Picture;

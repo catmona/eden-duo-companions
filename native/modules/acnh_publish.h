@@ -130,6 +130,10 @@ public:
         ready_shown = g.ready, prewarm_done = g.warm, cover_all = g.cover_all;
         ui_nav = (g.nav > 0 ? g.nav : 0) + 1;
     }
+    void LabNewScenario() {
+        villager_last.clear();
+        villager_seen.clear();
+    }
     bool LabNoteReady() const { return note.Ready(); } ///< the lab holds note_write until the kept notebook is in
 
 private:
@@ -191,6 +195,7 @@ private:
     std::vector<std::pair<float, float>> home_spread_src, home_spread;
     float home_spread_gap = 0, home_spread_max = 0;
     std::vector<live::LiveSnapshot::Villager> villager_last; ///< the last live spots read outdoors
+    hold::Seen villager_seen;
     std::vector<std::string> villager_were; ///< mres_label when villager_last was last checked
     uint64_t villager_save = 0; ///< the save (main.dat) and the game day villager_last is from
     int64_t villager_day = 0;
@@ -237,10 +242,12 @@ private:
         int icon = 0;
         std::string text;
         bool pair = false;
+        int form = 0;
+        std::string sub;
+        int got = 0, all = 0;
     };
     /// What today's visitors do, by label; empty: no such visitor
     static std::string VisitWhat(const std::string& who, bool de);
-    static std::string VisitWhere(const std::string& who, bool de);
     std::vector<std::string> vis_today; ///< every visitor on the island today, the bar's order
     /// What the day adds to `who`'s talk card; false: nothing
     bool EventCard(const live::LiveSnapshot& s, const std::string& who, std::string& kick, std::vector<CardLine>& lines);
@@ -458,8 +465,6 @@ private:
     void BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, const char* p);
     Out o_mm; ///< map-museum: mm.* the wing, pockets to donate, out now, fossil sets, not caught yet
     void BuildMuseumPage(const live::LiveSnapshot& s);
-    Out o_vt; ///< map-visitors: vt.* every visitor today, what they do and where
-    void BuildVisitorsToday(const live::LiveSnapshot& s);
     Out o_mz; ///< map-mystery: mz.* on a mystery tour island, what is worth catching there
     void BuildMystery(const live::LiveSnapshot& s);
     bool mz_was = false;
@@ -481,6 +486,7 @@ private:
     int nd_mvisit = 0, nd_rows = 0;
     uint64_t nd_t0 = 0;
     bool ev3_live = false; ///< the event page could show (WhatToRead reads its recipes and storage)
+    int ev3_learned = 0, ev3_total = 0, ev3_craft = 0;
     Out o_abd;
     bool abd_in = false, abd_dismissed = false;
     bool phone_was_open = false;   ///< the last sample had the phone up (WhatToRead then reads the home grid)

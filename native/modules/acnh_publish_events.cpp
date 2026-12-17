@@ -3,6 +3,7 @@
 
 #include "acnh_bar_time.h"
 #include "acnh_fortune.h"
+#include "acnh_event_card.h"
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -74,6 +75,31 @@ std::string DateTxt(int64_t day, int64_t gd, int h, bool de) {
     return de ? std::string{WdLongDe[w]} + ", " + std::to_string(c.d) + ". " + m
               : std::string{WdLongEn[w]} + ", " + m + " " + std::to_string(c.d);
 }
+std::string ForYou(const std::string& v, bool de) {
+    struct F {
+        const char *lab, *en, *dt;
+    };
+    static const F Fs[] = {
+        {"hgh", "Buy clothes she has today", "Kauf ihre Kleidung von heute"},
+        {"skk", "Buy shoes, bags and hats", "Kauf Schuhe, Taschen und Hüte"},
+        {"slo", "Buy shrub starts to plant", "Kauf Setzlinge zum Pflanzen"},
+        {"cml", "Buy a mystery rug or wall", "Kauf Wunderteppich oder Tapete"},
+        {"cmlB", "Buy a mystery rug or wall", "Kauf Wunderteppich oder Tapete"},
+        {"hgc", "Dress to her theme for a gift", "Zieh ihr Thema an, für ein Geschenk"},
+        {"bey", "Sell him fish for 1.5 times the price", "Fische bringen 1,5-mal so viel"},
+        {"chy", "Sell him bugs for 1.5 times the price", "Insekten bringen 1,5-mal so viel"},
+        {"boc", "Buy turnips to sell this week", "Kauf Rüben für diese Woche"},
+        {"gul", "Dig up his 5 lost parts", "Grab seine 5 Teile aus"},
+        {"gulB", "Dig up his 5 lost parts", "Grab seine 5 Teile aus"},
+        {"gstA", "Catch his 5 pieces for a gift", "Fang seine 5 Teile, für ein Geschenk"},
+        {"gstB", "Catch his 5 pieces for a gift", "Fang seine 5 Teile, für ein Geschenk"},
+    };
+    for (const auto& f : Fs)
+        if (v == f.lab)
+            return de ? f.dt : f.en;
+    return {};
+}
+
 struct Vis {
     const char *lab, *what_en, *what_de, *where_en, *where_de;
 };
@@ -95,9 +121,9 @@ constexpr Vis Visits[] = {
     {"chy", "Buys bugs for more", "Kauft Insekten teurer", "Walking around the island",
      "Läuft über die Insel"},
     {"boc", "Selling turnips", "Verkauft Rüben", "Walking around the island, until noon",
-     "Läuft über die Insel, bis 12 Uhr"},
+     "Auf der Insel, bis 12 Uhr"},
     {"gul", "Washed ashore", "Am Strand angespült",
-     "Wake him, then dig up his phone parts", "Weck ihn, dann grab seine Handyteile aus"},
+     "Wake him, then dig up his phone parts", "Weck ihn, grab seine Teile aus"},
     {"gulB", "Washed ashore", "Am Strand angespült",
      "Wake him, then dig up his parts", "Weck ihn, dann grab seine Teile aus"},
     {"gstA", "Lost his spirit pieces", "Sucht Geisterteile",
@@ -398,11 +424,6 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
                 mr = static_cast<int64_t>(n * 10 + i + 1);
         o.I("v5.musrow", mr);
     }
-    {
-        const size_t n = std::min<size_t>(live.size(), 3);
-        for (size_t i = 0; i < 3; ++i)
-            o.I("v5.visrow." + std::to_string(i), i < n && live[i] == 2 ? static_cast<int64_t>(n * 10 + i + 1) : 0);
-    }
     if (!live.empty())
         ev_live_n_held = static_cast<int>(live.size());
     o.I("ev.live.n_held", ev_live_n_held);
@@ -624,13 +645,6 @@ void Publisher::UpdateMuseum(const live::LiveSnapshot& s) {
     }
 }
 
-std::string Publisher::VisitWhere(const std::string& who, bool de) {
-    for (const auto& e : Visits)
-        if (who == e.lab)
-            return de ? e.where_de : e.where_en;
-    return {};
-}
-
 std::string Publisher::VisitWhat(const std::string& who, bool de) {
     for (const auto& e : Visits)
         if (who == e.lab)
@@ -643,11 +657,19 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
     const bool de = lang == static_cast<int>(Lang::EUde);
     const auto L = [de](const char* en, const char* dt) { return std::string{de ? dt : en}; };
     const auto add = [&lines](int icon, std::string t, bool pair = false) { lines.push_back({icon, std::move(t), pair}); };
+    const auto date = [&lines](int64_t day, std::string t, std::string sub) {
+        const Ymd c = CivilFromDays(day);
+        lines.push_back({0, std::move(t), false, 1, std::move(sub), c.m, c.d});
+    };
+    const auto progress = [&lines](int icon, std::string t, int got, int all) {
+        lines.push_back({icon, std::move(t), false, 2, {}, got, all});
+    };
     Catalog* cat = services.catalog;
     if (who.empty())
         return false;
     if (who == ev.bday) {
-        kick = L("Has a birthday today", "Hat heute Geburtstag");
+        kick = L("Birthday today", "Hat heute Geburtstag");
+        add(5, L("Party at home", "Feier zu Hause"));
         return true;
     }
     if (ev.tourney && who == (ev.tourney == 1 ? "bey" : "chy")) {
@@ -718,12 +740,24 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
                                               "Von 17 Uhr bis Mitternacht", "Kochen auf dem Platz",
                                               "Labyrinth-Ausflug vom Flughafen"};
         kick = L(name_en[ev.season], name_de[ev.season]);
-        if (ev.season_in > 0)
-            add(7, ev.season_in == 1 ? L("Tomorrow", "Morgen")
-                                     : (de ? "In " + std::to_string(ev.season_in) + " Tagen"
-                                           : "In " + std::to_string(ev.season_in) + " days"));
-        add(29, DateTxt(ev.gd + ev.season_in, ev.gd, s.h, de));
-        add(4, L(what_en[ev.season], what_de[ev.season]));
+        static const int what_icon[] = {0, 11, 3, 3, 4, 22};
+        const bool diys = ev.season == 1 && ev.season_in == 0 && ev3_live && ev3_total > 0;
+        if (ev.season_in > 0) {
+            const int w = WeekdayOf(ev.gd + ev.season_in);
+            date(ev.gd + ev.season_in,
+                 ev.season_in == 1 ? L("Tomorrow", "Morgen")
+                                   : (de ? "In " + std::to_string(ev.season_in) + " Tagen"
+                                         : "In " + std::to_string(ev.season_in) + " days"),
+                 de ? WdLongDe[w] : WdLongEn[w]);
+        }
+        if (ev.season_in == 0 && s.h < 5)
+            add(3, DateTxt(ev.gd, ev.gd, s.h, de));
+        add(what_icon[ev.season], L(what_en[ev.season], what_de[ev.season]));
+        if (diys) {
+            progress(20, L("Festive DIYs", "Festliche DIYs"), ev3_learned, ev3_total);
+            if (ev3_craft > 0)
+                add(11, std::to_string(ev3_craft) + L(" can be crafted now", " davon jetzt herstellbar"));
+        }
         return true;
     }
     // WHY: Pascal: TalkSNpc seo, the save's SeoExchangeItemToday (Player flag 1074) or scallops (FtrDiveFishHotate), mermaid DIYs = recipes whose label holds "Mermaid"; Lottie and Wendell are VIP hotel guests (stages IdrHotelVipRoom0-7, String "VIP room" 2004); Lottie elsewhere is Paradise Planning ("FHA") with the five OtgTipsComplete*Build Player flags
@@ -781,13 +815,40 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
             add(2, L("Facilities built: ", "Einrichtungen gebaut: ") + std::to_string(n) + L(" of 5", " von 5"));
         return true;
     }
-    if (who == ev.vis) {
+    if (evcard::VisitorRows(who == ev.vis, std::find(vis_today.begin(), vis_today.end(), who) != vis_today.end(),
+                            talk.phase == TalkSession::Phase::Tap)) {
         const Vis* v = nullptr;
         for (const auto& e : Visits)
             if (who == e.lab)
                 v = &e;
         kick = v ? L(v->what_en, v->what_de) : L("Visiting today", "Heute zu Besuch");
+        std::string mine = ForYou(who, de);
+        if (who == "boc" && s.kabu_sun > 0) {
+            kick = Num(s.kabu_sun) + L(" Bells a turnip", " Sternis pro Rübe");
+            if (s.wallet >= 0) {
+                const int64_t buy = s.wallet / (int64_t(s.kabu_sun) * 10) * 10;
+                mine = L("Your Bells buy ", "Dein Geld reicht für ") + Num(buy) + L(" turnips", " Rüben");
+            }
+        }
         add(4, v ? L(v->where_en, v->where_de) : L("Look on the beach and in the plaza", "Schau am Strand und auf dem Platz"));
+        if (who.rfind("gul", 0) == 0) {
+            const int need_r = xs.place[live::ExtraSnapshot::JohnnyNeed];
+            const int need = need_r > 0 && need_r <= 9 ? need_r : 5, got = PlayerFlag(s, "JohnnyPartsCount");
+            if (got >= need)
+                mine = L("You have every part: give them to him", "Du hast alle Teile: gib sie ihm");
+            else if (got >= 0) {
+                static int part = -1;
+                if (part < 0 && cat)
+                    for (const auto& it : cat->Items())
+                        if (it.label == "JohnnyQuest1") {
+                            part = it.id;
+                            break;
+                        }
+                progress(part > 0 ? -part : 18, L("Parts found", "Teile gefunden"), got, need);
+                mine.clear();
+            }
+        }
+        add(who.rfind("gul", 0) == 0 ? 11 : 21, mine);
         add(3, who == "boc" ? L("Gone at noon", "Um 12 Uhr weg") : L("Gone by 5 AM tomorrow", "Morgen um 5 Uhr weg"), true);
         return true;
     }

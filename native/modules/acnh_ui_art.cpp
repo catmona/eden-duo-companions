@@ -281,6 +281,21 @@ Image Art::ModelIcon(std::string_view archive) {
     return {};
 }
 
+Image Art::NpcFace(std::string_view label) {
+    if (label.empty())
+        return {};
+    // WHY: the game keeps one face per character: variant labels gstB, otgB and cmlB have no Layout_NpcIcon_ of their own (gametex/game-models.txt has gstA, otg, cml), while gulB, tkkB, ttlB, kp*B and pooB are other looks with their own
+    std::vector<std::string> names{std::string{label}};
+    if (label.size() == 4 && label[3] >= 'A' && label[3] <= 'Z') {
+        names.emplace_back(label.substr(0, 3));
+        names.push_back(std::string{label.substr(0, 3)} + "A");
+    }
+    for (const auto& n : names)
+        if (Image img = ModelIcon("Layout_NpcIcon_" + n); !img.Empty())
+            return img;
+    return {};
+}
+
 bool Art::Passport(Image& out) {
     std::vector<uint8_t> jpeg;
     uint64_t rev = 0;
@@ -628,7 +643,10 @@ bool Art::Build(const ArtKey& key, Image& out) {
     }
     if (!BuildKey(key, out))
         return false;
-    theme::Grain(out);
+    const bool card = key.parts.size() > 1 && key.parts[0] == "ui" &&
+                      (key.parts[1] == "tboard" || key.parts[1] == "tfact" || key.parts[1] == "tribbon");
+    if (!card)
+        theme::Grain(out);
     if (key.Flag("stripe"))
         ui::ButtonStripe(*this, out);
     return true;
@@ -707,7 +725,7 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
             return !out.Empty();
         }
         if (kind == "npc") {
-            out = ModelIcon("Layout_NpcIcon_" + std::string{p[2]});
+            out = NpcFace(p[2]);
             return !out.Empty();
         }
         if (kind == "player") {
@@ -717,7 +735,7 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
         if (kind == "menu") {
             out = ModelIcon("Layout_MenuIcon_" + std::string{p[2]});
             if (out.Empty())
-                out = ModelIcon("Layout_NpcIcon_" + std::string{p[2]});
+                out = NpcFace(p[2]);
             return !out.Empty();
         }
         if (kind == "app") {
@@ -819,7 +837,7 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
     if (family == "ui" && p.size() == 3 && p[1] == "map" && p[2] == "marker") {
         Image face;
         if (const std::string npc = key.Str("npc"); !npc.empty()) {
-            face = ModelIcon("Layout_NpcIcon_" + npc);
+            face = NpcFace(npc);
         } else if (const std::string pl = key.Str("player"); !pl.empty()) {
             std::array<uint8_t, LookParts> look{};
             if (ParseLook(pl, look))

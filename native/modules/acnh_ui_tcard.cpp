@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "acnh_event_card.h"
 #include "acnh_catalog.h"
 #include "acnh_draw.h"
 #include "acnh_romfs.h"
@@ -313,7 +314,7 @@ struct PosterSource {
 };
 
 // WHY: special characters' poster art is Layout_NpcPoster_<npc>, villagers' Layout_NpcBromide_<npc>: a 256 x 256 texture whose centred 4:5 part the poster shows; else the poster's 128 px item icon, its picture at (20, 9)-(108, 119); the item table's poster icons share one leaf
-PosterSource FindPoster(Art& art, std::string_view who) {
+PosterSource FindPoster(Art& art, std::string_view who, bool photo = false) {
     PosterSource s;
     if (who.empty())
         return s;
@@ -321,7 +322,8 @@ PosterSource FindPoster(Art& art, std::string_view who) {
     if (up[0] >= 'a' && up[0] <= 'z')
         up[0] = static_cast<char>(up[0] - 'a' + 'A');
     const std::string npcs[] = {"NpcNml" + up, "NpcSp" + up};
-    for (const char* fam : {"Layout_NpcPoster_", "Layout_NpcBromide_"})
+    const char* const order[2][2] = {{"Layout_NpcPoster_", "Layout_NpcBromide_"}, {"Layout_NpcBromide_", "Layout_NpcPoster_"}};
+    for (const char* fam : order[photo ? 1 : 0])
         for (const std::string& npc : npcs)
             if (s.img = art.ModelIcon(fam + npc); !s.img.Empty()) {
                 s.x1 = s.img.w, s.y1 = s.img.h;
@@ -395,33 +397,36 @@ bool Board(Art& art, const ArtKey& key, int kind, const Pal& p, Image& out) {
     const int aw = std::clamp(key.Int("aw", 532), 100, w - 200);
     out = Image(1100, 808);
     const int x0 = (1100 - w) / 2, y0 = (808 - h - 8) / 2, x1 = x0 + w, y1 = y0 + h;
-    RRect(out, x0, y0 + 8, x1, y1 + 8, 34, Mul(p.acc, 0.78));
-    RRect(out, x0, y0, x1, y1, 34, p.acc);
-    RRect(out, x0 + 6, y0 + 6, x1 - 6, y1 - 6, 28, Cream);
+    RRect(out, x0, y0 + 8, x1, y1 + 8, 34, Th(Mul(p.acc, 0.78)));
+    RRect(out, x0, y0, x1, y1, 34, Th(p.acc));
+    RRect(out, x0 + 6, y0 + 6, x1 - 6, y1 - 6, 28, Th(Cream));
     const gameicons::Source src = gameicons::From(art);
-    const Rgba seam = draw::Mix(p.acc, Cream, 0.5f);
+    const Rgba seam = Th(draw::Mix(p.acc, Cream, 0.5f));
     if (!gameicons::Stitch(src, out, x0 + 16, y0 + 16, x1 - 16, y1 - 16, 18, 4, 18, 12, seam))
         DashedRound(out, x0 + 16, y0 + 16, x1 - 16, y1 - 16, 18, 4, 18, 12, seam);
-    const int ax = x0 + 26, ay = y0 + 26;
+    constexpr int Inset = 38;
+    const int ax = x0 + Inset, ay = y0 + Inset;
     const Image tile = Pattern(art, kind);
-    RoundFill(out, ax, ay, ax + aw, y1 - 26, 22, [&](int x, int y) {
-        return tile.Empty() ? PatternAt(p, kind, x - ax, y - ay)
-                            : draw::Mix(p.pat, p.pat2, tile.At((x - ax) % tile.w, (y - ay) % tile.h)[3] / 255.0f);
+    const bool plain = key.Flag("plain") && kind != 4;
+    RoundFill(out, ax, ay, ax + aw, y1 - Inset, 22, [&](int x, int y) {
+        if (plain)
+            return Th(p.pat);
+        return Th(tile.Empty() ? PatternAt(p, kind, x - ax, y - ay)
+                               : draw::Mix(p.pat, p.pat2, tile.At((x - ax) % tile.w, (y - ay) % tile.h)[3] / 255.0f));
     });
     const int cx = ax + aw + 20;
-    RRect(out, cx + 4, ay + 6, cx + 64, ay + 66, 30, p.acc);
-    RRect(out, cx + 9, ay + 11, cx + 59, ay + 61, 25, Cream);
-    const Image mus = key.Int("m", 0) ? draw::MaskTint(art.Tex("LBookItemName", "IconMuseum^s"), p.acc) : Image{};
+    RRect(out, cx + 4, ay + 6, cx + 64, ay + 66, 30, Th(p.acc));
+    const Image mus = key.Int("m", 0) ? draw::MaskTint(art.Tex("LBookItemName", "IconMuseum^s"), Cream) : Image{};
     if (mus.Empty()) {
-        Glyph(art, out, p.badge, cx + 34, ay + 36, 37, p.acc);
+        Glyph(art, out, key.Int("b", p.badge), cx + 34, ay + 36, 37, Cream);
     } else {
         const Image f = draw::Fit(mus, 40, 40);
         draw::Composite(out, f, cx + 34 - f.w / 2, ay + 36 - f.h / 2);
     }
-    if (const Image line = gameicons::Dashes(src, x1 - 40 - cx, 4, 30, p.dash); !line.Empty())
+    if (const Image line = gameicons::Dashes(src, x1 - 40 - cx, 4, 30, Th(p.dash)); !line.Empty())
         draw::Paste(out, line, cx, ay + 86);
     else for (int x = cx; x < x1 - 40; x += 30)
-        RRect(out, x, ay + 86, std::min(x + 18, x1 - 40), ay + 90, 2, p.dash);
+        RRect(out, x, ay + 86, std::min(x + 18, x1 - 40), ay + 90, 2, Th(p.dash));
     return true;
 }
 
@@ -431,7 +436,7 @@ bool Poster(Art& art, const ArtKey& key, const Pal& p, Image& out, std::string& 
     out = Image(std::max(488, w + 6), std::max(616, h + 6));
     Plate(art, out, 0, 6, w, h + 6, 8, Th(Shade));
     Plate(art, out, 0, 0, w, h, 8, Th(Cream));
-    const PosterSource src = FindPoster(art, key.Str("who"));
+    const PosterSource src = FindPoster(art, key.Str("who"), key.Flag("ph"));
     note = " src " + std::to_string(src.x1 - src.x0) + "x" + std::to_string(src.y1 - src.y0);
     if (!src.img.Empty()) {
         draw::Composite(out, CoverPicture(src, w - 2 * B, h - 2 * B), B, B);
@@ -451,7 +456,7 @@ bool NamePlate(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     constexpr int W = 532, H = 84;
     const int w = std::clamp(key.Int("w", 300), 160, 508), x0 = (W - w) / 2, x1 = x0 + w;
     out = Image(W, 106);
-    const Rgba rib = Th(p.rib);
+    const Rgba rib = p.rib.r == Special.rib.r && p.rib.b == Special.rib.b ? (theme::Mode() ? C(200, 140, 24) : p.rib) : Th(p.rib);
     const Image mask = ui::NamePlateMask(art, w, H);
     if (mask.Empty()) {
         RRect(out, x0, 0, x1, H, H / 2, rib);
@@ -461,6 +466,7 @@ bool NamePlate(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     for (int d = 2; d <= 10; d += 2)
         draw::Composite(out, draw::MaskTint(mask, {40, 30, 16, 14}), x0, d);
     draw::Composite(out, draw::MaskTint(mask, rib), x0, 0);
+    ui::ButtonStripe(art, out);
     return true;
 }
 
@@ -476,7 +482,8 @@ void Paper(Art& art, Image& out, int top, int h) {
     Plate(art, out, 0, top + 6, out.w, top + h + 6, 20, Th(Shade));
     Plate(art, out, 0, top, out.w, top + h, 20, Th(Edge));
     Plate(art, out, 3, top + 3, out.w - 3, top + h - 3, 17, Th(Cream));
-    ui::PaperGrain(art, out);
+    if (theme::Mode() == 0)
+        ui::PaperGrain(art, out);
 }
 
 bool Museum(Art& art, const ArtKey& key, const Pal& p, Image& out) {
@@ -517,10 +524,49 @@ bool Fact(Art& art, const ArtKey& key, const Pal& p, Image& out) {
         Pin(art, out, W / 2.0 - 12, 0, 24 / 36.0, p.acc, true);
         return true;
     }
-    Disc(art, out, 18, dy, 64, type == 6 ? theme::IconPlate(p.light) : Th(p.acc));
+    if (type == 8) {
+        static const char* const MonEn[] = {"Jan.", "Feb.", "Mar.", "Apr.", "May", "June", "July", "Aug.", "Sep.", "Oct.", "Nov.", "Dec."};
+        static const char* const MonDe[] = {"Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."};
+        const int mo = std::clamp(key.Int("mo", 1), 1, 12), dd = std::clamp(key.Int("dd", 1), 1, 31);
+        const int ty = Top + (h - 92) / 2;
+        Plate(art, out, 14, ty, 86, ty + 92, 18, Th(p.acc));
+        const gameicons::Source src = gameicons::From(art);
+        const Image m = src.text("ui", (key.Int("de", 0) ? MonDe : MonEn)[mo - 1], 22, Cream);
+        const Image d = src.text("ui", std::to_string(dd), 40, Cream);
+        if (!m.Empty())
+            draw::Composite(out, m, 50 - m.w / 2, ty + 14);
+        if (!d.Empty())
+            draw::Composite(out, d, 50 - d.w / 2, ty + 78 - d.h);
+        Pin(art, out, W / 2.0 - 12, 0, 24 / 36.0, p.acc, true);
+        return true;
+    }
+    const int item = type == 9 ? key.Int("it", 0) : 0;
+    Disc(art, out, 18, dy, 64, type == 6 || item > 0 ? theme::IconPlate(p.light) : Th(p.acc));
+    if (item > 0)
+        Icon(art, "icon/item/" + std::to_string(item), 50, dy + 32, 46, out);
+    if (type == 9) {
+        const int all = std::clamp(key.Int("n", 1), 1, 99), got = std::clamp(key.Int("g", 0), 0, all);
+        const int y = Top + h / 2 + 14, x0 = 100, x1 = W - 28;
+        const Rgba empty = theme::Mode() ? C(140, 136, 196) : EdgeDark;
+        if (evcard::DotsFit(all)) {
+            constexpr int D = 30, G = 12;
+            for (int i = 0; i < all; ++i)
+                Disc(art, out, x0 + i * (D + G), y, D, i < got ? Th(p.acc) : empty);
+        } else {
+            const Image n = gameicons::From(art).text("ui", std::to_string(got) + " / " + std::to_string(all), 26,
+                                                      theme::Ink(C(58, 43, 24)));
+            const int bx1 = n.Empty() ? x1 : x1 - n.w - 16;
+            Pill(art, out, x0, y + 4, bx1, y + 26, theme::Mode() ? empty : Th(p.light));
+            if (got > 0)
+                Pill(art, out, x0, y + 4, x0 + std::max(22, (bx1 - x0) * got / all), y + 26, Th(p.acc));
+            if (!n.Empty())
+                draw::Composite(out, n, x1 - n.w, y + 15 - n.h / 2);
+        }
+    }
     if (type == 6)
         Icon(art, "icon/menu/" + std::string{key.Str("m")}, 50, dy + 32, 46, out);
-    Glyph(art, out, key.Int("i", 0), 50, dy + 32, 40, Cream);
+    if (item <= 0)
+        Glyph(art, out, key.Int("i", 0), 50, dy + 32, 40, Cream);
     if (type == 3) {
         const int cw = std::clamp(key.Int("cw", 200), 64, W - 96 - 16);
         const int y = Top + 75 + (h - 164) / 2;
@@ -533,14 +579,14 @@ bool Fact(Art& art, const ArtKey& key, const Pal& p, Image& out) {
             const int cw = std::clamp(key.Int(std::string{"w"} + n, 120), 64, 300);
             if (state == 0)
                 continue;
+            Image chip(cw, 64);
+            Pill(art, chip, 0, 0, cw, 64, state == 2 ? Th(p.light) : Th(draw::Mix(p.light, Cream, 0.6f)));
+            ui::ButtonStripe(art, chip);
             if (state == 2) {
-                Pill(art, out, x, y, x + cw, y + 64, Th(p.light));
-                Disc(art, out, x + cw - 42, y + 17, 30, Th(p.acc));
-                Glyph(art, out, 11, x + cw - 27, y + 32, 19, Cream);
-            } else {
-                Pill(art, out, x, y, x + cw, y + 64, Th(EdgeDark));
-                Pill(art, out, x + 3, y + 3, x + cw - 3, y + 61, Th(Cream));
+                Disc(art, chip, cw - 42, 17, 30, Th(p.acc));
+                Glyph(art, chip, 11, cw - 27, 32, 19, Cream);
             }
+            draw::Composite(out, chip, x, y);
             x += cw + 12;
         }
     }
@@ -645,7 +691,9 @@ bool BuildTalkCard(Art& art, const ArtKey& key, const std::string& piece, Image&
 #if EDEN_ACNH_DIAGNOSTICS
     const auto t0 = std::chrono::steady_clock::now();
 #endif
-    const Pal p = PalOf(kind);
+    Pal p = PalOf(kind);
+    if ((theme::Mode() != 0 || key.Int("th", 0) != 0) && kind != 1 && kind != 4)
+        p.pat = Visitor.pat, p.pat2 = Visitor.pat2;
     std::string note;
     bool ok = true;
     if (piece == "tboard")
