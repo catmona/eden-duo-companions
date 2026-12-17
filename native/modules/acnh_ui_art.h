@@ -58,6 +58,7 @@ public:
     /// Layout_NpcIcon_<label>, else for a variant label without its own face (gstB, otgB, cmlB)
     /// the base label's or its A form's; empty when none exists.
     Image NpcFace(std::string_view label);
+    Image RingFace(std::string_view label);
     Romfs& Rom() {
         return romfs;
     }

@@ -542,8 +542,11 @@ bool Fact(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     }
     const int item = type == 9 ? key.Int("it", 0) : 0;
     Disc(art, out, 18, dy, 64, type == 6 ? theme::IconPlate(p.light) : Th(p.acc));
-    if (Image img; item > 0 && art.Load("icon/item/" + std::to_string(item), img) && !img.Empty())
-        draw::PasteC(out, draw::Fit(draw::CropAlpha(img, 8), 40, 40), 50, dy + 32);
+    bool item_drawn = false;
+    if (Image img; item > 0 && art.Load("icon/item/" + std::to_string(item), img) && !img.Empty()) {
+        draw::PasteC(out, draw::SizeTo(draw::CropAlpha(img, 8), 40, 0, 0), 50, dy + 32);
+        item_drawn = true;
+    }
     if (type == 9) {
         const int all = std::clamp(key.Int("n", 1), 1, 99), got = std::clamp(key.Int("g", 0), 0, all);
         const int y = Top + h / 2 + 14, x0 = 100, x1 = W - 28;
@@ -565,7 +568,7 @@ bool Fact(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     }
     if (type == 6)
         Icon(art, "icon/menu/" + std::string{key.Str("m")}, 50, dy + 32, 46, out);
-    if (item <= 0)
+    if (!item_drawn)
         Glyph(art, out, key.Int("i", 0), 50, dy + 32, 40, Cream);
     if (type == 3) {
         const int cw = std::clamp(key.Int("cw", 200), 64, W - 96 - 16);

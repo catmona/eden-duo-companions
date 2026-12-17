@@ -159,7 +159,7 @@ Image ItemBadge(Art& art, std::string_view kind, double d) {
         return out;
     }
     if (kind.rfind("npc:", 0) == 0) {
-        const Image face = art.NpcFace(kind.substr(4));
+        const Image face = art.RingFace(kind.substr(4));
         if (face.Empty())
             return {};
         Image out = seen(d, C("c4ac78"));

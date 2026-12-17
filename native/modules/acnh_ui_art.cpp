@@ -326,8 +326,13 @@ Image Art::NpcFace(std::string_view label) {
     }
     for (const auto& n : names)
         if (Image img = ModelIcon("Layout_NpcIcon_" + n); !img.Empty())
-            return RoundFace(img);
+            return img;
     return {};
+}
+
+Image Art::RingFace(std::string_view label) {
+    const Image f = NpcFace(label);
+    return f.Empty() ? f : RoundFace(f);
 }
 
 bool Art::Passport(Image& out) {
@@ -759,7 +764,7 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
             return !out.Empty();
         }
         if (kind == "npc") {
-            out = NpcFace(p[2]);
+            out = RingFace(p[2]);
             return !out.Empty();
         }
         if (kind == "player") {
