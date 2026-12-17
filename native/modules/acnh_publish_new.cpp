@@ -27,6 +27,9 @@ using namespace pub;
 namespace {
 
 constexpr int ListSlots = 36;
+// WHY: the gyroid tile's layout is the pipeline's patch_v5new1.py slots(); a change there must change these
+constexpr int GyroTileW = 268, GyroInset = 18, GyroPic = 56, GyroGap = 10;
+constexpr int GyroTextW = GyroTileW - GyroInset - GyroPic - GyroGap - 12;
 constexpr int KkPerPage = 18;
 
 struct Program {
@@ -259,8 +262,12 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
         }
         std::sort(flat.begin(), flat.end());
         for (const auto& [nm, got, id] : flat)
-            if (used < ListSlots)
+            if (used < ListSlots) {
+                const int tw = std::min(DrawnW(widths, nm, 26), GyroTextW);
+                o.I("nx.l." + std::to_string(used) + ".gx",
+                    std::max(0, (GyroTileW - GyroPic - GyroGap - tw) / 2 - GyroInset));
                 slot(used++, nm, got ? 1 : 0, {}, icon(id));
+            }
         title("Gyroids", "");
         o.T("nx.count",
             own_ok ? Num(have) + " of " + Num(total) + " found" : Num(total) + " gyroids");
