@@ -413,7 +413,7 @@ Image CropAlpha(const Image& img, int threshold) {
     return Crop(img, x0, y0, x1 + 1, y1 + 1);
 }
 
-Image InkCentre(const Image& img, bool grow) {
+Image InkCentre(const Image& img) {
     int top = 0;
     for (int y = 0; y < img.h; ++y)
         for (int x = 0; x < img.w; ++x)
@@ -432,22 +432,22 @@ Image InkCentre(const Image& img, bool grow) {
             }
     if (x1 < 0)
         return img;
-    const int dx2 = x0 + x1 + 1 - img.w, dy2 = y0 + y1 + 1 - img.h;
-    if (dx2 == 0 && dy2 == 0)
+    int ax0 = img.w, ay0 = img.h, ax1 = -1, ay1 = -1;
+    for (int y = 0; y < img.h; ++y)
+        for (int x = 0; x < img.w; ++x)
+            if (img.At(x, y)[3] > 0) {
+                ax0 = std::min(ax0, x);
+                ay0 = std::min(ay0, y);
+                ax1 = std::max(ax1, x);
+                ay1 = std::max(ay1, y);
+            }
+    const int sx = std::clamp(-(x0 + x1 + 1 - img.w) / 2, -ax0, img.w - 1 - ax1);
+    const int sy = std::clamp(-(y0 + y1 + 1 - img.h) / 2, -ay0, img.h - 1 - ay1);
+    if (sx == 0 && sy == 0)
         return img;
-    const int ow = grow ? img.w + std::abs(dx2) : img.w, oh = grow ? img.h + std::abs(dy2) : img.h;
-    const int ox = grow ? (dx2 < 0 ? -dx2 : 0) : -dx2 / 2, oy = grow ? (dy2 < 0 ? -dy2 : 0) : -dy2 / 2;
-    Image out{ow, oh};
-    for (int y = 0; y < img.h; ++y) {
-        const int ty = y + oy;
-        if (ty < 0 || ty >= oh)
-            continue;
-        for (int x = 0; x < img.w; ++x) {
-            const int tx = x + ox;
-            if (tx >= 0 && tx < ow)
-                std::memcpy(out.At(tx, ty), img.At(x, y), 4);
-        }
-    }
+    Image out{img.w, img.h};
+    for (int y = ay0; y <= ay1; ++y)
+        std::memcpy(out.At(ax0 + sx, y + sy), img.At(ax0, y), size_t(ax1 + 1 - ax0) * 4);
     return out;
 }
 
