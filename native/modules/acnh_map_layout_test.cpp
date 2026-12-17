@@ -40,19 +40,19 @@ double Moved(const std::array<double, 2>& a, const std::array<double, 2>& b) {
     return std::hypot(a[0] - b[0], a[1] - b[1]);
 }
 
-int PinWalk(std::vector<std::array<double, 2>> path, double& worst) {
+int PinWalk(std::vector<std::array<double, 2>> path, double& worst, int& off) {
     PinFollow f;
     uint64_t now = 1000;
     std::array<double, 2> last{}, raw_last{};
     int bad = 0;
     for (size_t i = 0; i < path.size(); ++i, now += Dt) {
         const auto at = f.Step(path[i][0], path[i][1], Icons, now);
+        const auto spot = PinOnMap(path[i][0], path[i][1], kPinPlayer);
+        off += std::abs(at[0] - spot[0]) * kZoomPpu > 2 || std::abs(at[1] - spot[1]) * kZoomPpu > 2;
         if (i) {
             const double allowed = 1.5 * Moved(path[i], raw_last) + Slack;
-            const bool onto_clear = Moved(at, PinOnMap(f.to[0], f.to[1], kPinPlayer)) < 1e-6;
-            if (!onto_clear)
-                worst = std::max(worst, Moved(at, last) - allowed);
-            bad += Moved(at, last) > allowed && !onto_clear;
+            worst = std::max(worst, Moved(at, last) - allowed);
+            bad += Moved(at, last) > allowed;
         }
         last = at, raw_last = path[i];
     }
@@ -71,9 +71,11 @@ std::vector<std::array<double, 2>> Line(double x0, double z0, double x1, double 
 int main() {
     {
         double worst = 0;
-        int bad = PinWalk(Line(450, 520, 950, 520), worst);
-        bad += PinWalk(Line(610, 380, 610, 700), worst);
-        bad += PinWalk(Line(520, 600, 880, 440), worst);
+        int off = 0;
+        int bad = PinWalk(Line(450, 520, 950, 520), worst, off);
+        bad += PinWalk(Line(610, 380, 610, 700), worst, off);
+        bad += PinWalk(Line(520, 600, 880, 440), worst, off);
+        bad += PinWalk(Line(700, 470, 500, 470), worst, off);
         auto around = Line(540, 560, 660, 560);
         for (const auto& q : Line(660, 560, 660, 430))
             around.push_back(q);
@@ -81,9 +83,12 @@ int main() {
             around.push_back(q);
         for (const auto& q : Line(540, 430, 540, 560))
             around.push_back(q);
-        bad += PinWalk(around, worst);
-        std::printf("pin: %d jumps over the bound, worst %.1f world units over\n", bad, worst);
+        bad += PinWalk(around, worst, off);
+        std::printf(
+            "pin: %d jumps over the bound, worst %.1f world units over, %d samples off its spot\n",
+            bad, worst, off);
         CHECK(bad == 0);
+        CHECK(off == 0);
     }
     {
         PinFollow f;
@@ -92,13 +97,14 @@ int main() {
         CHECK(std::abs(at[0] - want[0]) * kZoomPpu <= 2 &&
               std::abs(at[1] - want[1]) * kZoomPpu <= 2);
         PinFollow g;
-        std::array<double, 2> first{}, last{};
-        for (int i = 0; i < 90; ++i) {
-            last = g.Step(612, 530, Icons, 1000 + i * Dt);
-            if (i == 45)
-                first = last;
-        }
-        CHECK(first == last);
+        const auto first = g.Step(612, 530, Icons, 1000);
+        int moved = 0;
+        for (int i = 1; i < 90; ++i)
+            moved += g.Step(612, 530, Icons, 1000 + i * Dt) != first;
+        CHECK(moved == 0);
+        const auto spot0 = PinOnMap(612, 530, kPinPlayer);
+        CHECK(std::abs(first[0] - spot0[0]) * kZoomPpu <= 2 &&
+              std::abs(first[1] - spot0[1]) * kZoomPpu <= 2);
         PinFollow h;
         std::array<double, 2> far{};
         for (int i = 0; i < 60; ++i)
@@ -237,23 +243,6 @@ int main() {
         SideBySide(r, b, Gap, now);
         std::printf("back: gnu moved %.1f\n", std::abs(b[0].x - was));
         CHECK(std::abs(b[0].x - was) <= kMarkerGlide * 2 * Dt / 1000.f + 1.f);
-    }
-    {
-        const double hp = kPinPlayer.half / kZoomPpu, up = kPinPlayer.up / kZoomPpu;
-        int on = 0;
-        for (const auto& path : {Line(450, 520, 950, 520), Line(610, 380, 610, 700),
-                                 Line(520, 600, 880, 440), Line(700, 470, 500, 470)}) {
-            PinFollow f;
-            uint64_t now = 1000;
-            for (const auto& q : path) {
-                const auto at = f.Step(q[0], q[1], Icons, now += Dt);
-                for (const auto& bx : Icons)
-                    on += std::abs(at[0] - bx[0]) < bx[2] + hp - 0.01 &&
-                          at[1] > bx[1] - bx[3] + 0.01 && at[1] - up < bx[1] + bx[3] - 0.01;
-            }
-        }
-        std::printf("pin on an icon: %d samples\n", on);
-        CHECK(on == 0);
     }
     std::printf(fails ? "acnh_map_layout_test FAIL %d\n" : "acnh_map_layout_test PASS\n", fails);
     return fails ? 1 : 0;
