@@ -832,7 +832,14 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
             if (got >= need)
                 mine = L("You have every part: give them to him", "Du hast alle Teile: gib sie ihm");
             else if (got >= 0) {
-                progress(11, L("Parts found", "Teile gefunden"), got, need);
+                static int part = -1;
+                if (part < 0 && cat)
+                    for (const auto& it : cat->Items())
+                        if (it.label == "JohnnyQuest1") {
+                            part = it.id;
+                            break;
+                        }
+                progress(part > 0 ? -part : 18, L("Parts found", "Teile gefunden"), got, need);
                 mine.clear();
             }
         }

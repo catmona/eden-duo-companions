@@ -693,7 +693,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
 
             const int n = static_cast<int>(rows.size());
             const bool big = n >= 4 || owl;
-            const int pw = big || n == 3 ? 488 : 400, ph = big || n == 3 ? 610 : 500;
+            int pw = big || n == 3 ? 488 : 400, ph = big || n == 3 ? 610 : 500;
             constexpr int ColW = 470, RowsTop = 90, MinGap = 40, Gap = 44, MaxRow = 200, MaxArt = 748;
             std::array<int, 4> rh{};
             int sum = 0;
@@ -704,9 +704,16 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             constexpr int Inset = 38;
             const int aw = 488 + 44;
             const int foot = panel_tap ? 92 : 112;
-            const int ah = std::clamp(RowsTop + sum + n * Gap, ph + foot, MaxArt - 2 * (Inset - 26));
-            const int gap = n > 0 ? std::clamp((ah - RowsTop - sum) / n, MinGap, Gap) : 0;
-            int spare = ah - RowsTop - sum - n * gap;
+            constexpr int TapTop = 114, TapGap = 28, TapFoot = 24;
+            const int need = TapTop + sum + std::max(n - 1, 0) * TapGap + TapFoot;
+            if (panel_tap) {
+                ph = std::clamp(need - foot, 300, 610);
+                pw = ph * 4 / 5;
+            }
+            const int ah = panel_tap ? std::clamp(std::max(need, ph + foot), 0, MaxArt - 2 * (Inset - 26))
+                                     : std::clamp(RowsTop + sum + n * Gap, ph + foot, MaxArt - 2 * (Inset - 26));
+            const int gap = panel_tap ? TapGap : n > 0 ? std::clamp((ah - RowsTop - sum) / n, MinGap, Gap) : 0;
+            int spare = panel_tap ? ah - need : ah - RowsTop - sum - n * gap;
             for (int k = 0; k < n && !owl && !panel_tap; ++k) {
                 const int part = spare / (n - k);
                 spare -= part;
@@ -724,6 +731,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             const std::string k_ = "?k=" + std::to_string(kind);
             const auto num = [](const char* p, int v) { return std::string{p} + std::to_string(v); };
             t.T("tc.board", pre + "tboard" + k_ + num("&w=", bw) + num("&h=", bh) + num("&aw=", aw) + (who == "owl" ? "&m=1" : "") +
+                                (panel_tap ? "&plain=1" : "") +
                                 (badge > 0 ? num("&b=", badge) : std::string{}));
             t.T("tc.poster", pre + "tposter" + k_ + num("&w=", pw) + num("&h=", ph) + "&who=" + who + (panel_tap ? "&ph=1" : ""));
             t.T("tc.pin", pre + "tpin" + k_);
@@ -756,7 +764,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             std::array<Small, 5> wn, wv;
             std::array<Small, 8> luck;
             std::string panel;
-            int y = ay + RowsTop + gap + (panel_tap ? std::max(0, spare) / 2 : 0);
+            int y = panel_tap ? ay + TapTop + std::max(0, spare) / 2 : ay + RowsTop + gap;
             for (int k = 0; k < 4; ++k) {
                 const R r = k < n ? rows[k] : R{};
                 const int piece = PcFact0 + k, h = rh[k], x = colx + 100;
@@ -830,7 +838,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     src += num("&mo=", r.got) + num("&dd=", r.all) + (de ? "&de=1" : "");
                     label(f + ".a", r.a, CardInk, piece, x, r.b.empty() ? y + h / 2 - 15 : y + h / 2 - 41, 6);
                 } else if (r.type == 9) {
-                    src += num("&g=", r.got) + num("&n=", r.all);
+                    src += num("&g=", r.got) + num("&n=", r.all) + (r.icon < 0 ? num("&it=", -r.icon) : std::string{});
                     label(f + ".a", r.a, CardInk, piece, x, y + h / 2 - 39, 6);
                 } else {
                     label(f + ".a", r.a, CardInk, piece, x, r.type == 2 ? y + h / 2 - 41 : y + h / 2 - (panel_tap ? 17 : 15),

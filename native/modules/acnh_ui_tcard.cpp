@@ -406,12 +406,15 @@ bool Board(Art& art, const ArtKey& key, int kind, const Pal& p, Image& out) {
     constexpr int Inset = 38;
     const int ax = x0 + Inset, ay = y0 + Inset;
     const Image tile = Pattern(art, kind);
+    const bool plain = key.Flag("plain") && kind != 4;
     RoundFill(out, ax, ay, ax + aw, y1 - Inset, 22, [&](int x, int y) {
+        if (plain)
+            return Th(p.pat);
         return Th(tile.Empty() ? PatternAt(p, kind, x - ax, y - ay)
                                : draw::Mix(p.pat, p.pat2, tile.At((x - ax) % tile.w, (y - ay) % tile.h)[3] / 255.0f));
     });
     const int cx = ax + aw + 20;
-    RRect(out, cx + 4, ay + 6, cx + 64, ay + 66, 30, theme::Mode() ? draw::Mix(p.acc, Cream, 0.15f) : p.acc);
+    RRect(out, cx + 4, ay + 6, cx + 64, ay + 66, 30, Th(p.acc));
     const Image mus = key.Int("m", 0) ? draw::MaskTint(art.Tex("LBookItemName", "IconMuseum^s"), Cream) : Image{};
     if (mus.Empty()) {
         Glyph(art, out, key.Int("b", p.badge), cx + 34, ay + 36, 37, Cream);
@@ -536,7 +539,10 @@ bool Fact(Art& art, const ArtKey& key, const Pal& p, Image& out) {
         Pin(art, out, W / 2.0 - 12, 0, 24 / 36.0, p.acc, true);
         return true;
     }
-    Disc(art, out, 18, dy, 64, type == 6 ? theme::IconPlate(p.light) : Th(p.acc));
+    const int item = type == 9 ? key.Int("it", 0) : 0;
+    Disc(art, out, 18, dy, 64, type == 6 || item > 0 ? theme::IconPlate(p.light) : Th(p.acc));
+    if (item > 0)
+        Icon(art, "icon/item/" + std::to_string(item), 50, dy + 32, 46, out);
     if (type == 9) {
         const int all = std::clamp(key.Int("n", 1), 1, 99), got = std::clamp(key.Int("g", 0), 0, all);
         const int y = Top + h / 2 + 14, x0 = 100, x1 = W - 28;
@@ -558,7 +564,8 @@ bool Fact(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     }
     if (type == 6)
         Icon(art, "icon/menu/" + std::string{key.Str("m")}, 50, dy + 32, 46, out);
-    Glyph(art, out, key.Int("i", 0), 50, dy + 32, 40, Cream);
+    if (item <= 0)
+        Glyph(art, out, key.Int("i", 0), 50, dy + 32, 40, Cream);
     if (type == 3) {
         const int cw = std::clamp(key.Int("cw", 200), 64, W - 96 - 16);
         const int y = Top + 75 + (h - 164) / 2;
