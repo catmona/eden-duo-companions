@@ -147,6 +147,54 @@ void PhoneCursorTorn() {
         step(false, 0);
     CHECK(sel.back() == -1);
 }
+
+void SourceLost() {
+    Last<uint16_t> tool;
+    uint64_t t = 1000;
+    CHECK(Held(tool, true, true, uint16_t{0x0d7f}, t, ToolGapMs));
+    t += Dt;
+    CHECK(!Held(tool, false, false, uint16_t{0}, t, ToolGapMs));
+    t += Dt;
+    CHECK(!Held(tool, true, false, uint16_t{0}, t, ToolGapMs));
+    CHECK(Held(tool, true, true, uint16_t{0x0d82}, t, ToolGapMs));
+    t += Dt;
+    CHECK(Held(tool, true, false, uint16_t{0}, t, ToolGapMs) && tool.value == 0x0d82);
+}
+
+void LabRowGhost() {
+    std::vector<V> last;
+    Seen seen;
+    uint64_t t = 1000;
+    for (int i = 0; i < 30; ++i, t += Dt)
+        KeepLive(last, seen, {Vil("cat01", 400, 300)}, true, t);
+    last.clear();
+    Trim(last, seen);
+    t += Dt;
+    KeepLive(last, seen, {Vil("dog02", 600, 500)}, false, t);
+    t += Dt;
+    KeepLive(last, seen, {Vil("dog02", 600, 500)}, true, t);
+    CHECK(Find(last, "cat01") == nullptr);
+    CHECK(seen.size() == 1);
+}
+
+void ReadOrder() {
+    std::vector<V> last;
+    Seen seen;
+    uint64_t t = 1000;
+    KeepLive(last, seen, {Vil("cat01", 1, 1), Vil("dog02", 2, 2), Vil("eel03", 3, 3)}, true, t);
+    t += Dt;
+    KeepLive(last, seen, {Vil("eel03", 3, 3), Vil("dog02", 2, 2)}, true, t);
+    std::string order;
+    for (const V& v : last)
+        order += std::string{v.label} + " ";
+    CHECK(order == "eel03 dog02 cat01 ");
+    t += Dt;
+    KeepLive(last, seen, {Vil("eel03", 3, 3), Vil("dog02", 2, 2), Vil("cat01", 1, 1)}, true, t);
+    order.clear();
+    for (const V& v : last)
+        order += std::string{v.label} + " ";
+    CHECK(order == "eel03 dog02 cat01 ");
+}
 } // namespace
 
 int main() {
@@ -155,6 +203,9 @@ int main() {
     ClockGap();
     ToolTornOnSwap();
     PhoneCursorTorn();
+    SourceLost();
+    LabRowGhost();
+    ReadOrder();
     if (!fails)
         std::printf("acnh_live_hold_test ok\n");
     return fails ? 1 : 0;

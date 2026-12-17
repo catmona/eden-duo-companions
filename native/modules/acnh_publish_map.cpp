@@ -175,21 +175,24 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
     }
     const bool island = s.save_ok && s.stage_name != "Title";
     DropMovedOut(villager_last, villager_were, mres_label);
-    if (island && s.main_dat && s.y >= 2000) {
+    hold::Trim(villager_last, villager_seen);
+    if (island && s.main_dat && s.clock_ok && s.y >= 2000) {
         const int64_t day = DaysFromCivil(s.y, s.mo, s.d) - (s.h <= 4 ? 1 : 0);
         if (villager_save != s.main_dat || villager_day != day) {
             villager_save = s.main_dat;
             villager_day = day;
             villager_last.clear();
+            villager_seen.clear();
             sp_first.clear();
             sp_roam.clear();
         }
     }
     // WHY: villagers are also read on a mystery tour for its own map; their tour-field spots must not move home's badges
     const bool tour = s.stage_name.starts_with("MysteryTour");
-    if (!island)
+    if (!island) {
         villager_last.clear();
-    else if (!tour && (s.villagers_ok || !s.villagers.empty())) {
+        villager_seen.clear();
+    } else if (!tour && (s.villagers_ok || !s.villagers.empty())) {
         // WHY: right after a scene starts an actor stands at (0, 0)
         auto placed = s.villagers;
         std::erase_if(placed, [](const auto& v) { return v.x == 0.f && v.z == 0.f; });

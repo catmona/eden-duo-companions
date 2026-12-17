@@ -999,8 +999,10 @@ void Reader::ReadScene(const Guest& g, LiveSnapshot& out) {
 
 void Reader::ReadPhone(const Guest& g, LiveSnapshot& out) {
     out.phone_ui = {};
-    if (dead_domains & DApps)
+    if (dead_domains & DApps) {
+        phone_hold.Reset();
         return;
+    }
     // WHY: the app table (static initializer 0x2e59b80) is read once the initializer has run (18 distinct ids 0..17)
     if (app_defs.empty() && roots.app_table && roots.app_order && roots.app_frames) {
         int32_t order[18];
@@ -1134,6 +1136,10 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     out.residents.fill({});
     out.structures.clear();
     if (!resolved || g.host.main_base != main_base || g.host.main_size != main_size) {
+        clock_hold.Reset();
+        tool_hold.Reset();
+        phone_hold.Reset();
+        tool_personal = 0;
         if (!Resolve(g, out.diag)) {
             out.code_ok = out.save_ok = out.personal_ok = out.clock_ok = out.lang_ok = false;
             out.pos_ok = out.scene_ok = out.phone_ok = out.player_ok = out.camera_ok = false;
@@ -1171,9 +1177,10 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     }
     out.case_table = case_table;
     {
-        const bool read = !(dead_domains & DClock) && ReadClock(g, out);
-        out.clock_ok = clock_hold.Step(read, {out.y, out.mo, out.d, out.h, out.mi, out.s, out.wday},
-                                       NowMs(), hold::ClockGapMs);
+        const bool live = !(dead_domains & DClock);
+        const bool read = live && ReadClock(g, out);
+        out.clock_ok = hold::Held(clock_hold, live, read, {out.y, out.mo, out.d, out.h, out.mi, out.s, out.wday},
+                                  NowMs(), hold::ClockGapMs);
         if (out.clock_ok && !read) {
             const ClockRead& c = clock_hold.value;
             out.y = c.y, out.mo = c.mo, out.d = c.d, out.h = c.h, out.mi = c.mi, out.s = c.s, out.wday = c.wday;
@@ -1323,12 +1330,13 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     out.personal_ok = out.save_ok && PersonalData(g, out.player_no, per, out.personal_slot);
     out.personal_at = out.personal_ok ? per : 0;
     const auto held_tool = [&](bool read, uint16_t id) {
-        out.tool_ok = tool_hold.Step(read, id, NowMs(), hold::ToolGapMs);
+        out.tool_ok = hold::Held(tool_hold, out.personal_ok && per == tool_personal, read, id, NowMs(),
+                                 hold::ToolGapMs);
         out.tool_id = out.tool_ok ? tool_hold.value : uint16_t{0xFFFE};
     };
-    if (out.personal_ok && per != tool_personal) {
-        tool_personal = per;
+    if (!out.personal_ok || per != tool_personal) {
         tool_hold.Reset();
+        tool_personal = out.personal_ok ? per : 0;
     }
     if (!out.personal_ok) {
         held_tool(false, 0);
@@ -1654,6 +1662,7 @@ void LiveLabSet(Live* live, const lab::Scenario& scenario) {
     live->lab_step = 0;
     live->lab_scn = scenario;
     live->lab_retry.clear();
+    live->publisher.LabNewScenario();
     LabActions(*live);
 }
 #endif

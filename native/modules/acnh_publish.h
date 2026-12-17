@@ -130,6 +130,10 @@ public:
         ready_shown = g.ready, prewarm_done = g.warm, cover_all = g.cover_all;
         ui_nav = (g.nav > 0 ? g.nav : 0) + 1;
     }
+    void LabNewScenario() {
+        villager_last.clear();
+        villager_seen.clear();
+    }
     bool LabNoteReady() const { return note.Ready(); } ///< the lab holds note_write until the kept notebook is in
 
 private:
@@ -191,7 +195,7 @@ private:
     std::vector<std::pair<float, float>> home_spread_src, home_spread;
     float home_spread_gap = 0, home_spread_max = 0;
     std::vector<live::LiveSnapshot::Villager> villager_last; ///< the last live spots read outdoors
-    hold::Seen villager_seen; ///< when each of villager_last was last read live
+    hold::Seen villager_seen;
     std::vector<std::string> villager_were; ///< mres_label when villager_last was last checked
     uint64_t villager_save = 0; ///< the save (main.dat) and the game day villager_last is from
     int64_t villager_day = 0;

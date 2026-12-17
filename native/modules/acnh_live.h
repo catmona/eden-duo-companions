@@ -330,10 +330,10 @@ private:
     struct ClockRead {
         int y = 0, mo = 0, d = 0, h = 0, mi = 0, s = 0, wday = 0;
     };
-    hold::Last<ClockRead> clock_hold;  ///< the last clock read (ReadClock)
-    hold::Last<uint16_t> tool_hold;    ///< the last held-tool read
-    hold::Last<LiveSnapshot::PhoneUi> phone_hold; ///< the last whole phone home-grid read
-    uint64_t tool_personal = 0;        ///< the personal data tool_hold is from
+    hold::Last<ClockRead> clock_hold;
+    hold::Last<uint16_t> tool_hold;
+    hold::Last<LiveSnapshot::PhoneUi> phone_hold;
+    uint64_t tool_personal = 0;
     bool live_ok = false;      ///< this sample's position record read (ReadPosition)
     float live_xz[2] = {};     ///< the player's live x, z from the position record
     void ReadIsland(const Guest& g, uint64_t main_dat, LiveSnapshot& out);
