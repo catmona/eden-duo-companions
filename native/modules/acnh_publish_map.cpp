@@ -146,20 +146,6 @@ std::string RingKey(double f, double house) {
 constexpr double HouseHalf = 21 * kZoomPpu / 0.8 + 3, PlayerHouseHalf = 26 * kZoomPpu / 0.8 + 3;
 
 template <class V>
-void KeepLive(std::vector<V>& last, const std::vector<V>& now, bool whole) {
-    if (whole)
-        last.clear();
-    for (const V& n : now) {
-        const auto it = std::find_if(last.begin(), last.end(), [&](const V& v) {
-            return std::string_view{v.label} == std::string_view{n.label};
-        });
-        if (it != last.end())
-            *it = n;
-        else
-            last.push_back(n);
-    }
-}
-template <class V>
 void DropMovedOut(std::vector<V>& last, std::vector<std::string>& were, const std::vector<std::string>& are) {
     if (were == are || std::all_of(are.begin(), are.end(), [](const std::string& l) { return l.empty(); }))
         return;
@@ -207,7 +193,8 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
         // WHY: right after a scene starts an actor stands at (0, 0)
         auto placed = s.villagers;
         std::erase_if(placed, [](const auto& v) { return v.x == 0.f && v.z == 0.f; });
-        KeepLive(villager_last, placed, s.villagers_ok && placed.size() == s.villagers.size());
+        hold::KeepLive(villager_last, villager_seen, placed, s.villagers_ok && placed.size() == s.villagers.size(),
+                       live::NowMs());
     }
     Catalog* cat = services.catalog;
     struct Badge {

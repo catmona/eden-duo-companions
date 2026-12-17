@@ -1056,26 +1056,37 @@ void Reader::ReadPhone(const Guest& g, LiveSnapshot& out) {
     // WHY: home seq = [[root]+0x90] with the pinned vtable, present while the home grid is built
     uint64_t root = 0, seq = 0, vt = 0, arr = 0;
     if (!roots.phone_root || !g.Get(roots.phone_root, root) || !IsHeapPtr(root) ||
-        !g.Get(root + 0x90, seq) || !IsHeapPtr(seq) || !g.Get(seq, vt) || vt != roots.phone_seq_vt)
+        !g.Get(root + 0x90, seq) || !IsHeapPtr(seq) || !g.Get(seq, vt) || vt != roots.phone_seq_vt) {
+        phone_hold.Reset();
         return;
+    }
+    const auto torn = [&] {
+        if (phone_hold.Step(false, {}, NowMs(), hold::PhoneGapMs))
+            out.phone_ui = phone_hold.value;
+    };
     int32_t v[4] = {};
     if (!g.Get(seq + 0x228, v[0]) || !g.Get(seq + 0x308, v[1]) || !g.Get(seq + 0x30c, v[2]) ||
         !g.Get(seq + 0x2b4, v[3]) || v[0] < 0 || v[0] > 18 || !g.Get(seq + 0x230, arr) ||
         !IsHeapPtr(arr))
-        return;
+        return torn();
     auto& p = out.phone_ui;
     for (int i = 0; i < v[0]; ++i) {
         uint64_t e = 0;
         int32_t id = -1;
-        if (!g.Get(arr + i * 8, e) || !IsHeapPtr(e) || !g.Get(e, id) || id < 0 || id > 17)
-            return;
+        if (!g.Get(arr + i * 8, e) || !IsHeapPtr(e) || !g.Get(e, id) || id < 0 || id > 17) {
+            p = {};
+            return torn();
+        }
         p.ids.push_back(id);
     }
     int32_t again = -1;
-    if (!g.Get(seq + 0x308, again) || again != v[1])
-        return;
+    if (!g.Get(seq + 0x308, again) || again != v[1]) {
+        p = {};
+        return torn();
+    }
     p.count = v[0], p.cursor = v[1], p.page = v[2], p.pages = v[3];
     p.ok = true;
+    phone_hold.Step(true, p, NowMs(), hold::PhoneGapMs);
 }
 
 void Reader::ReadIsland(const Guest& g, uint64_t main_dat, LiveSnapshot& out) {
@@ -1159,7 +1170,15 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
             case_table = std::make_shared<const std::vector<uint16_t>>(std::move(pairs));
     }
     out.case_table = case_table;
-    out.clock_ok = !(dead_domains & DClock) && ReadClock(g, out);
+    {
+        const bool read = !(dead_domains & DClock) && ReadClock(g, out);
+        out.clock_ok = clock_hold.Step(read, {out.y, out.mo, out.d, out.h, out.mi, out.s, out.wday},
+                                       NowMs(), hold::ClockGapMs);
+        if (out.clock_ok && !read) {
+            const ClockRead& c = clock_hold.value;
+            out.y = c.y, out.mo = c.mo, out.d = c.d, out.h = c.h, out.mi = c.mi, out.s = c.s, out.wday = c.wday;
+        }
+    }
     out.lang_ok = !(dead_domains & DLang) && ReadLanguage(g, out);
     out.player_no = (dead_domains & DSave) && (dead_domains & DPos) ? -1 : LocalPlayerNo(g);
     out.scene_id = -1;
@@ -1303,7 +1322,16 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     uint64_t per = 0;
     out.personal_ok = out.save_ok && PersonalData(g, out.player_no, per, out.personal_slot);
     out.personal_at = out.personal_ok ? per : 0;
+    const auto held_tool = [&](bool read, uint16_t id) {
+        out.tool_ok = tool_hold.Step(read, id, NowMs(), hold::ToolGapMs);
+        out.tool_id = out.tool_ok ? tool_hold.value : uint16_t{0xFFFE};
+    };
+    if (out.personal_ok && per != tool_personal) {
+        tool_personal = per;
+        tool_hold.Reset();
+    }
     if (!out.personal_ok) {
+        held_tool(false, 0);
         if (out.save_ok)
             AddDiag(out.diag, "personal");
         out.chest.clear();
@@ -1317,9 +1345,9 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
             out.player_name = Utf16(id + 0x20, 10);
     }
     {
-        uint8_t a[8], b2[8];
-        out.tool_ok = g.Read(per + P::ToolItem, a, 8) && g.Read(per + P::ToolItem, b2, 8) && std::memcmp(a, b2, 8) == 0;
-        out.tool_id = out.tool_ok ? static_cast<uint16_t>(a[0] | a[1] << 8) : uint16_t{0xFFFE};
+        uint8_t a[8] = {}, b2[8] = {};
+        const bool read = g.Read(per + P::ToolItem, a, 8) && g.Read(per + P::ToolItem, b2, 8) && std::memcmp(a, b2, 8) == 0;
+        held_tool(read, static_cast<uint16_t>(a[0] | a[1] << 8));
     }
     if (need.pockets || need.money || need.recipes) {
         constexpr uint32_t span = P::ExpandBaggage + 1 - P::ItemBag;
