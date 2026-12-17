@@ -41,20 +41,23 @@ int main() {
     CHECK(l.side == kEdgeLeft && near(l.tgx, left) && near(l.tgz, cz) && near(l.tax, left + a) &&
           near(l.taz, cz));
     CHECK(r.side == kEdgeRight && near(r.tgx, right) && near(r.tax, right - a) && near(r.taz, cz));
-    CHECK(t.side == kEdgeTop && near(t.tgz, top + EdgeUnits(kRibbonBottomPx - kCardTopPx)) &&
-          near(t.tgx, cx) && near(t.taz, t.tgz + a));
+    CHECK(t.side == kEdgeTop && t.ribbon &&
+          near(t.tgz, top + EdgeUnits(kRibbonPlateBottomPx - kCardTopPx)) && near(t.tgx, cx) &&
+          near(t.taz, t.tgz + EdgeUnits(kRibbonArrowPx)));
+    const SwimPin tail = Settle(left + EdgeUnits(230 - kCardTopPx), top - 60);
+    CHECK(tail.ribbon && near(tail.tgz, top + EdgeUnits(kRibbonTailBottomPx - kCardTopPx)));
     const SwimPin t2 = Settle(left + EdgeUnits(100), top - 60);
-    CHECK(t2.side == kEdgeTop && near(t2.tgz, top) && near(t2.taz, top + a) &&
+    CHECK(t2.side == kEdgeTop && !t2.ribbon && near(t2.tgz, top) && near(t2.taz, top + a) &&
           near(t2.tgx, left + EdgeUnits(100)));
     CHECK(b.side == kEdgeBottom && near(b.tgz, bottom) && near(b.taz, bottom - a));
-    CHECK(c.side == kCornerTL && near(c.tgx, left) && near(c.tgz, top) && near(c.tax, left + ca) &&
-          near(c.taz, top + ca));
-    CHECK(c2.side == kCornerBR && near(c2.tgx, right) && near(c2.tgz, bottom));
+    CHECK(c.side == kCornerTL && near(c.tgx, left + ca) && near(c.tgz, top + ca) &&
+          near(c.tax, c.tgx) && near(c.taz, c.tgz));
+    CHECK(c2.side == kCornerBR && near(c2.tgx, right - ca) && near(c2.tgz, bottom - ca));
     CHECK(l.dir == 8 && r.dir == 0 && t.dir == 4 && b.dir == 12 && c.dir == 6 && c2.dir == 13);
     SwimPin rb = Settle(left + EdgeUnits(100), top - 60);
     for (uint64_t t4 = 3100; t4 <= 3200; t4 += 100)
         rb.Update(cx, top - 60, kWaterSwim, t4);
-    CHECK(rb.gz > top && rb.gz < rb.tgz && near(rb.ArrowZ() - rb.gz, a));
+    CHECK(rb.gz > top && rb.gz < rb.tgz && near(rb.ArrowZ() - rb.gz, EdgeUnits(kRibbonArrowPx)));
     const SwimPin end = Settle(left - 60, top + 20);
     CHECK(end.side == kEdgeLeft && near(end.tgz, top + 20) && near(end.taz, top + a));
     CHECK(near(fr.z0, kZoomZ0 + kZoomH / 2 + (kCardTopPx - kMapMidPx) / kHomePpu) &&

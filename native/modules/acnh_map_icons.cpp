@@ -665,10 +665,10 @@ bool EdgeImage(Romfs& rf, std::string_view key, Image& out) {
         const int e = q.Int("e", 0);
         const auto sea = LoadLayout(rf, "LLoadIsland");
         const auto along = sea ? sea->Texture("GraSin128+c") : nullptr;
-        if (!along || along->Empty() || e < kEdgeLeft || e > kCornerBR)
+        if (!along || along->Empty() || e < kEdgeLeft || e > kEdgeRibbon)
             return false;
-        // WHY: the map card's sea has rounded corners of about 28 px (ui/panel/map); the corner glow stops at the curve
-        static constexpr float kCardRound = 28.f;
+        // WHY: the map card's sea has rounded corners of 45 px (ui/panel/map, measured on the lab render); the top corners' glow stops at the curve (the bottom corners lie on the bar, which covers them)
+        static constexpr float kCardRound = 45.f;
         const int n = 130;
         const auto lum = [&](float u) {
             const int x = std::clamp(static_cast<int>(u * (along->w - 1) + 0.5f), 0, along->w - 1);
@@ -689,19 +689,18 @@ bool EdgeImage(Romfs& rf, std::string_view key, Image& out) {
                     v = edge(y - c, x - c);
                 else if (e == kEdgeTop || e == kEdgeBottom)
                     v = edge(x - c, y - c);
+                else if (e == kEdgeRibbon)
+                    v = edge(x - c, y < c ? (y - c) * 9.f : y - c);
                 else {
-                    const float ix = e == kCornerTL || e == kCornerBL ? x - c : c - x;
-                    const float iy = e == kCornerTL || e == kCornerTR ? y - c : c - y;
-                    float in = std::min(ix, iy);
-                    if (ix < kCardRound && iy < kCardRound)
-                        in = kCardRound - std::hypot(kCardRound - ix, kCardRound - iy);
-                    const float arm = std::hypot(ix, iy);
-                    const float reach = 62.f * sc;
-                    const float hold = 30.f * sc;
-                    v = ix < 0.f || iy < 0.f || in < 0.f || in >= deep || arm >= reach
-                            ? 0.f
-                            : (arm < hold ? 1.f : lum(0.5f + 0.5f * (arm - hold) / (reach - hold))) *
-                                  lum(0.5f + 0.5f * in / deep);
+                    const float in0 = static_cast<float>(kCornerArrowInsetPx);
+                    const float ix = (e == kCornerTL || e == kCornerBL ? x - c : c - x) + in0;
+                    const float iy = (e == kCornerTL || e == kCornerTR ? y - c : c - y) + in0;
+                    const float r = std::hypot(x - c, y - c), reach = 62.f * sc;
+                    const bool top = e == kCornerTL || e == kCornerTR;
+                    v = (top && (ix < 0.f || iy < 0.f)) || r >= reach ? 0.f : lum(0.5f + 0.5f * r / reach);
+                    if (top && ix < kCardRound && iy < kCardRound &&
+                        std::hypot(kCardRound - ix, kCardRound - iy) > kCardRound)
+                        v = 0.f;
                 }
                 uint8_t* p = &out.rgba[(size_t(y) * n + x) * 4];
                 p[0] = kGlow.r, p[1] = kGlow.g, p[2] = kGlow.b;

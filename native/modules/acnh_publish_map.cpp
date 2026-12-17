@@ -90,7 +90,7 @@ void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapsho
     host.publish_f64(host.userdata, "player.hx", home[0]);
     host.publish_f64(host.userdata, "player.hz", home[1]);
     const int dy = HomeMapDy(ev_live_n);
-    const EdgeFrame frame = CardFrame(dy);
+    const EdgeFrame frame = CardFrame(dy, rib_w_px);
     swim_pin.Update(x, z, scene == "MainField" && s.player_ok ? WaterOf(s.player.name) : kWaterDry, live::NowMs(), frame);
     host.publish_f64(host.userdata, "map.edge.vx0", frame.x0);
     host.publish_f64(host.userdata, "map.edge.vx1", frame.x1);
@@ -108,7 +108,7 @@ void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapsho
         host.publish_f64(host.userdata, "player.edge.az", swim_pin.ArrowZ());
         if (host.publish_text) {
             const std::string d = "&d=" + std::to_string(swim_pin.far);
-            const std::string glow = std::string{Key} + "map/edge/glow?e=" + std::to_string(swim_pin.side) + d;
+            const std::string glow = std::string{Key} + "map/edge/glow?e=" + std::to_string(swim_pin.ribbon ? kEdgeRibbon : swim_pin.side) + d;
             const std::string arrow = std::string{Key} + "map/edge/arrow?a=" + std::to_string(swim_pin.dir) + d;
             host.publish_text(host.userdata, "map.edge.glow.key", glow.c_str());
             host.publish_text(host.userdata, "map.edge.arrow.key", arrow.c_str());
@@ -499,7 +499,11 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
         o_map.I("island.name.w", rib_name_w);
         PublishRibbon(island, static_cast<int>(rib_name_w),
                       [&](const char* n, const std::string& v) { o_map.T(n, v); },
-                      [&](const char* n, int64_t v) { o_map.I(n, v); });
+                      [&](const char* n, int64_t v) {
+                          if (std::string_view{n} == "rib.w")
+                              rib_w_px = static_cast<int>(v);
+                          o_map.I(n, v);
+                      });
         o_map.I("island.rev", island_rev_sent);
         {
             const bool de = lang == static_cast<int>(Lang::EUde);
