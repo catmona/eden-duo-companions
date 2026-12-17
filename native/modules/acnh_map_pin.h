@@ -36,47 +36,6 @@ inline std::array<double, 2> PinOnMap(double x, double z, const MapPinSize& pin)
     return {in(x, kZoomX0 + pin.half / kZoomPpu, kZoomX0 + kZoomW - pin.half / kZoomPpu),
             in(z, kZoomZ0 + pin.up / kZoomPpu, kZoomZ0 + kZoomH - pin.down / kZoomPpu)};
 }
-/// One rule for every building icon (box: centre x, z, half w, half h, world): the pin stands ABOVE its tip, so
-/// when the pin's body (tip up `pin.up` px, `pin.half` px each side) overlaps an icon, the tip steps the shortest
-/// way off it: up onto the icon's top edge (the pin stands on the roof) or sideways past its side, whichever moves
-/// it less and lands clear of every icon (else the roof). Zoomed in, the icons grow faster than the pin, so a pin
-/// clear at zoom 1 stays clear.
-inline std::array<double, 2> PinOffIcons(double x, double z, const std::vector<std::array<float, 4>>& boxes,
-                                         const MapPinSize& pin) {
-    const double hp = pin.half / kZoomPpu, up = pin.up / kZoomPpu;
-    const auto hits = [&](double px, double pz, const std::array<float, 4>& b) {
-        return std::abs(px - b[0]) < b[2] + hp && pz > b[1] - b[3] && pz - up < b[1] + b[3];
-    };
-    const auto clear = [&](double px, double pz) {
-        for (const auto& b : boxes)
-            if (hits(px, pz, b))
-                return false;
-        return true;
-    };
-    for (int pass = 0; pass < 3; ++pass) {
-        const std::array<float, 4>* on = nullptr;
-        for (const auto& b : boxes)
-            if (hits(x, z, b)) {
-                on = &b;
-                break;
-            }
-        if (!on)
-            break;
-        const auto& b = *on;
-        const std::array<std::array<double, 2>, 3> to{{{x, b[1] - b[3] - 1e-3},
-                                                       {b[0] - b[2] - hp - 1e-3, z},
-                                                       {b[0] + b[2] + hp + 1e-3, z}}};
-        int best = 0;
-        double best_d = 1e30;
-        for (int k = 0; k < 3; ++k) {
-            const double d = std::abs(to[k][0] - x) + std::abs(to[k][1] - z);
-            if (d < best_d && clear(to[k][0], to[k][1]))
-                best = k, best_d = d;
-        }
-        x = to[best][0], z = to[best][1];
-    }
-    return {x, z};
-}
 /// One night treatment for the whole island picture, base and zoom tiles alike (key ?n=1, published while clock.night):
 /// every drawn pixel takes the night shade kNightIsland (the C2 night sea 3a5a9a is the day sea 7fd8c1 at about this
 /// blue-heavy dim), so the land, the beaches, the rivers and the coast water sit in the night together and keep

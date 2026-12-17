@@ -35,6 +35,7 @@
 #include "acnh_collection.h"
 #include "acnh_live.h"
 #include "acnh_live_extra.h"
+#include "acnh_map_layout.h"
 #include "acnh_note_page.h"
 #include "acnh_page_priority.h"
 #include "acnh_notebook.h"
@@ -201,20 +202,7 @@ private:
     std::set<std::string, std::less<>> sp_roam;
     std::map<std::string, std::pair<float, float>, std::less<>> villager_shown; ///< where each badge stands
 public:
-    /// the badges' order from left to right and how far each stands beside its spot (SideBySide)
-    struct NpcRow {
-        std::vector<std::string> order;
-        std::map<std::string, float, std::less<>> shift;
-        uint64_t ms = 0;
-        /// where the badges must not stand: the small faces at home and the player's pin, as tail
-        /// tips in world units; set by the caller before SideBySide
-        std::vector<std::pair<float, float>> fixed;
-        float fixed_gap = 0;
-        /// the structure icons' centres; a pin's head
-        /// (icon_up above its tip) stays icon_gap from each, all in world units
-        std::vector<std::array<float, 4>> icons; ///< boxes (centre x, z, half w, half h)
-        float icon_gap = 0, icon_up = 0;
-    };
+    using NpcRow = MapRow;
     float pin_x = NAN, pin_z = NAN; ///< the player's pin as last published (PublishPin), NaN: none
 
 private:
