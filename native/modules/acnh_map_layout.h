@@ -37,23 +37,22 @@ struct MapRow {
     struct Aside {
         float ox = 0, oz = 0;
         float tx = NAN;
-        float row = 0;
+        long row = 0;
         uint64_t seen = 0;
     };
     std::vector<std::string> order;
     std::map<std::string, Aside, std::less<>> aside;
-    uint64_t ms = 0;
     std::vector<std::pair<float, float>> fixed;
     float fixed_gap = 0;
     std::vector<std::array<float, 4>> icons;
     float icon_gap = 0, icon_up = 0;
 };
 struct Spot {
-    float x = 0, dist = 1e9f;
+    float x = 0;
     bool ok = false;
 };
 inline Spot PickSpot(const std::vector<std::pair<float, float>>& no, float lo, float hi, float at,
-                     float was, float limit) {
+                     float was, float home, float limit) {
     const auto free = [&](float x) {
         return x >= lo && x <= hi &&
                std::none_of(no.begin(), no.end(), [&](const std::pair<float, float>& n) {
@@ -66,10 +65,11 @@ inline Spot PickSpot(const std::vector<std::pair<float, float>>& no, float lo, f
     Spot s;
     float least = 1e30f;
     const auto take = [&](float c) {
-        if (free(c) && std::abs(c - at) < limit && cost(c) < least)
-            s.x = c, s.dist = std::abs(c - at), least = cost(c), s.ok = true;
+        if (free(c) && std::abs(c - home) < limit && cost(c) < least)
+            s.x = c, least = cost(c), s.ok = true;
     };
     take(at);
+    take(home);
     for (const auto& [a, b2] : no)
         for (const float c : {a, b2})
             take(c);
@@ -100,7 +100,7 @@ inline void SideBySide(MapRow& r, std::vector<B>& b, float gap, uint64_t now) {
         const bool known =
             a != r.aside.end() && now >= a->second.seen && now - a->second.seen <= kMarkerFresh;
         was_x.push_back(known ? a->second.tx : NAN);
-        was_row.push_back(known ? a->second.row : 0.f);
+        was_row.push_back(known ? static_cast<float>(a->second.row) * gap : 0.f);
         x->z += was_row.back();
     }
     const auto cost = [&](size_t i, float c) {
@@ -147,13 +147,13 @@ inline void SideBySide(MapRow& r, std::vector<B>& b, float gap, uint64_t now) {
         const float z0 = raw_z[i];
         const float zlo = kZoomZ0 + kPinBadge.up / kZoomPpu,
                     zhi = kZoomZ0 + kZoomH - kPinBadge.down / kZoomPpu;
-        bool placed = false, tried0 = false;
-        for (const float step : {0.f, was_row[i], -gap, gap, -2.f * gap, 2.f * gap, 0.f}) {
-            const float z = z0 + step;
+        bool placed = false;
+        const std::array<float, 7> steps{0.f, was_row[i], -gap, gap, -2.f * gap, 2.f * gap, 0.f};
+        for (size_t t = 0; t < steps.size() && !placed; ++t) {
+            const float step = steps[t], z = z0 + step;
             if (step != 0.f && (z < zlo || z > zhi))
                 continue;
-            const float limit = step != 0.f || (was_row[i] != 0.f && !tried0) ? 2.f * gap : 1e30f;
-            tried0 = tried0 || step == 0.f;
+            const float limit = t + 1 < steps.size() ? 2.f * gap : 1e30f;
             std::vector<std::pair<float, float>> no;
             const auto keep_off = [&](float cx, float dz, float g) {
                 if (std::abs(dz) < g) {
@@ -169,19 +169,16 @@ inline void SideBySide(MapRow& r, std::vector<B>& b, float gap, uint64_t now) {
             for (const auto& ic : r.icons)
                 if (std::abs(z - r.icon_up - ic[1]) < ic[3] + r.icon_gap)
                     no.emplace_back(ic[0] - ic[2] - r.icon_gap, ic[0] + ic[2] + r.icon_gap);
-            const Spot sp = PickSpot(no, lo, hi, at[i], was_x[i], limit);
-            const float best = sp.x;
+            const Spot sp = PickSpot(no, lo, hi, at[i], was_x[i], p[i]->x, limit);
             if (sp.ok) {
-                at[i] = best;
+                at[i] = sp.x;
                 p[i]->z = z;
                 placed = true;
-                break;
             }
         }
         if (!placed)
-            p[i]->z = z0;
+            at[i] = p[i]->x, p[i]->z = z0;
     }
-    r.ms = now;
     r.order.clear();
     std::map<std::string, MapRow::Aside, std::less<>> aside;
     for (const auto& [l, a] : r.aside)
@@ -193,7 +190,7 @@ inline void SideBySide(MapRow& r, std::vector<B>& b, float gap, uint64_t now) {
         MapRow::Aside a = known ? was->second : MapRow::Aside{at[i] - p[i]->x, p[i]->z - raw_z[i]};
         Glide(a.ox, a.oz, at[i] - p[i]->x, p[i]->z - raw_z[i],
               known ? GlideStep(a.seen, now) : 1e9f);
-        a.tx = at[i], a.row = p[i]->z - raw_z[i], a.seen = now;
+        a.tx = at[i], a.row = std::lround((p[i]->z - raw_z[i]) / gap), a.seen = now;
         r.order.push_back(p[i]->label);
         aside[p[i]->label] = a;
         const auto on = PinOnMap(p[i]->x + a.ox, raw_z[i] + a.oz, kPinBadge);

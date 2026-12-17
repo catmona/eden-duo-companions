@@ -202,7 +202,7 @@ int main() {
         CHECK(flips <= 10);
     }
     {
-        const auto sp = PickSpot({{500.f, 890.f}}, 200.f, 1240.f, 600.f, 1200.f, 2.f * Gap);
+        const auto sp = PickSpot({{500.f, 890.f}}, 200.f, 1240.f, 600.f, 1200.f, 600.f, 2.f * Gap);
         std::printf("pick: x %.1f ok %d\n", sp.x, sp.ok);
         CHECK(sp.ok && sp.x == 500.f);
     }
