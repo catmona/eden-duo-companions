@@ -402,18 +402,18 @@ bool Board(Art& art, const ArtKey& key, int kind, const Pal& p, Image& out) {
     const Rgba seam = draw::Mix(p.acc, Cream, 0.5f);
     if (!gameicons::Stitch(src, out, x0 + 16, y0 + 16, x1 - 16, y1 - 16, 18, 4, 18, 12, seam))
         DashedRound(out, x0 + 16, y0 + 16, x1 - 16, y1 - 16, 18, 4, 18, 12, seam);
-    const int ax = x0 + 26, ay = y0 + 26;
+    constexpr int Inset = 38;
+    const int ax = x0 + Inset, ay = y0 + Inset;
     const Image tile = Pattern(art, kind);
-    RoundFill(out, ax, ay, ax + aw, y1 - 26, 22, [&](int x, int y) {
+    RoundFill(out, ax, ay, ax + aw, y1 - Inset, 22, [&](int x, int y) {
         return tile.Empty() ? PatternAt(p, kind, x - ax, y - ay)
                             : draw::Mix(p.pat, p.pat2, tile.At((x - ax) % tile.w, (y - ay) % tile.h)[3] / 255.0f);
     });
     const int cx = ax + aw + 20;
     RRect(out, cx + 4, ay + 6, cx + 64, ay + 66, 30, p.acc);
-    RRect(out, cx + 9, ay + 11, cx + 59, ay + 61, 25, Cream);
-    const Image mus = key.Int("m", 0) ? draw::MaskTint(art.Tex("LBookItemName", "IconMuseum^s"), p.acc) : Image{};
+    const Image mus = key.Int("m", 0) ? draw::MaskTint(art.Tex("LBookItemName", "IconMuseum^s"), Cream) : Image{};
     if (mus.Empty()) {
-        Glyph(art, out, p.badge, cx + 34, ay + 36, 37, p.acc);
+        Glyph(art, out, p.badge, cx + 34, ay + 36, 37, Cream);
     } else {
         const Image f = draw::Fit(mus, 40, 40);
         draw::Composite(out, f, cx + 34 - f.w / 2, ay + 36 - f.h / 2);
@@ -461,6 +461,7 @@ bool NamePlate(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     for (int d = 2; d <= 10; d += 2)
         draw::Composite(out, draw::MaskTint(mask, {40, 30, 16, 14}), x0, d);
     draw::Composite(out, draw::MaskTint(mask, rib), x0, 0);
+    ui::ButtonStripe(art, out);
     return true;
 }
 
@@ -476,7 +477,8 @@ void Paper(Art& art, Image& out, int top, int h) {
     Plate(art, out, 0, top + 6, out.w, top + h + 6, 20, Th(Shade));
     Plate(art, out, 0, top, out.w, top + h, 20, Th(Edge));
     Plate(art, out, 3, top + 3, out.w - 3, top + h - 3, 17, Th(Cream));
-    ui::PaperGrain(art, out);
+    if (theme::Mode() == 0)
+        ui::PaperGrain(art, out);
 }
 
 bool Museum(Art& art, const ArtKey& key, const Pal& p, Image& out) {
@@ -517,7 +519,41 @@ bool Fact(Art& art, const ArtKey& key, const Pal& p, Image& out) {
         Pin(art, out, W / 2.0 - 12, 0, 24 / 36.0, p.acc, true);
         return true;
     }
+    if (type == 8) {
+        static const char* const MonEn[] = {"Jan.", "Feb.", "Mar.", "Apr.", "May", "June", "July", "Aug.", "Sep.", "Oct.", "Nov.", "Dec."};
+        static const char* const MonDe[] = {"Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."};
+        const int mo = std::clamp(key.Int("mo", 1), 1, 12), dd = std::clamp(key.Int("dd", 1), 1, 31);
+        const int ty = Top + (h - 92) / 2;
+        Plate(art, out, 14, ty, 100, ty + 92, 18, Th(p.acc));
+        const gameicons::Source src = gameicons::From(art);
+        const Image m = src.text("ui", (key.Int("de", 0) ? MonDe : MonEn)[mo - 1], 22, Cream);
+        const Image d = src.text("ui", std::to_string(dd), 40, Cream);
+        if (!m.Empty())
+            draw::Composite(out, m, 57 - m.w / 2, ty + 14);
+        if (!d.Empty())
+            draw::Composite(out, d, 57 - d.w / 2, ty + 78 - d.h);
+        Pin(art, out, W / 2.0 - 12, 0, 24 / 36.0, p.acc, true);
+        return true;
+    }
     Disc(art, out, 18, dy, 64, type == 6 ? theme::IconPlate(p.light) : Th(p.acc));
+    if (type == 9) {
+        const int all = std::clamp(key.Int("n", 1), 1, 99), got = std::clamp(key.Int("g", 0), 0, all);
+        const int y = Top + h / 2 + 14, x0 = 100, x1 = W - 28;
+        if (all <= 10) {
+            constexpr int D = 30, G = 12;
+            for (int i = 0; i < all; ++i)
+                Disc(art, out, x0 + i * (D + G), y, D, i < got ? Th(p.acc) : Th(EdgeDark));
+        } else {
+            const Image n = gameicons::From(art).text("ui", std::to_string(got) + " / " + std::to_string(all), 26,
+                                                      theme::Ink(C(58, 43, 24)));
+            const int bx1 = n.Empty() ? x1 : x1 - n.w - 16;
+            Pill(art, out, x0, y + 4, bx1, y + 26, Th(p.light));
+            if (got > 0)
+                Pill(art, out, x0, y + 4, x0 + std::max(22, (bx1 - x0) * got / all), y + 26, Th(p.acc));
+            if (!n.Empty())
+                draw::Composite(out, n, x1 - n.w, y + 15 - n.h / 2);
+        }
+    }
     if (type == 6)
         Icon(art, "icon/menu/" + std::string{key.Str("m")}, 50, dy + 32, 46, out);
     Glyph(art, out, key.Int("i", 0), 50, dy + 32, 40, Cream);
@@ -533,14 +569,14 @@ bool Fact(Art& art, const ArtKey& key, const Pal& p, Image& out) {
             const int cw = std::clamp(key.Int(std::string{"w"} + n, 120), 64, 300);
             if (state == 0)
                 continue;
+            Image chip(cw, 64);
+            Pill(art, chip, 0, 0, cw, 64, state == 2 ? Th(p.light) : Th(draw::Mix(p.light, Cream, 0.6f)));
+            ui::ButtonStripe(art, chip);
             if (state == 2) {
-                Pill(art, out, x, y, x + cw, y + 64, Th(p.light));
-                Disc(art, out, x + cw - 42, y + 17, 30, Th(p.acc));
-                Glyph(art, out, 11, x + cw - 27, y + 32, 19, Cream);
-            } else {
-                Pill(art, out, x, y, x + cw, y + 64, Th(EdgeDark));
-                Pill(art, out, x + 3, y + 3, x + cw - 3, y + 61, Th(Cream));
+                Disc(art, chip, cw - 42, 17, 30, Th(p.acc));
+                Glyph(art, chip, 11, cw - 27, 32, 19, Cream);
             }
+            draw::Composite(out, chip, x, y);
             x += cw + 12;
         }
     }
@@ -645,7 +681,9 @@ bool BuildTalkCard(Art& art, const ArtKey& key, const std::string& piece, Image&
 #if EDEN_ACNH_DIAGNOSTICS
     const auto t0 = std::chrono::steady_clock::now();
 #endif
-    const Pal p = PalOf(kind);
+    Pal p = PalOf(kind);
+    if ((theme::Mode() != 0 || key.Int("th", 0) != 0) && kind != 1 && kind != 4)
+        p.pat = Visitor.pat, p.pat2 = Visitor.pat2;
     std::string note;
     bool ok = true;
     if (piece == "tboard")

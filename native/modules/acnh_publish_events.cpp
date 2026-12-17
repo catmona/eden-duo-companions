@@ -655,11 +655,19 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
     const bool de = lang == static_cast<int>(Lang::EUde);
     const auto L = [de](const char* en, const char* dt) { return std::string{de ? dt : en}; };
     const auto add = [&lines](int icon, std::string t, bool pair = false) { lines.push_back({icon, std::move(t), pair}); };
+    const auto date = [&lines](int64_t day, std::string t, std::string sub) {
+        const Ymd c = CivilFromDays(day);
+        lines.push_back({0, std::move(t), false, 1, std::move(sub), c.m, c.d});
+    };
+    const auto progress = [&lines](int icon, std::string t, int got, int all) {
+        lines.push_back({icon, std::move(t), false, 2, {}, got, all});
+    };
     Catalog* cat = services.catalog;
     if (who.empty())
         return false;
     if (who == ev.bday) {
-        kick = L("Has a birthday today", "Hat heute Geburtstag");
+        kick = L("Birthday today", "Hat heute Geburtstag");
+        add(5, L("Party at home: drop by", "Feier zu Hause: schau vorbei"));
         return true;
     }
     if (ev.tourney && who == (ev.tourney == 1 ? "bey" : "chy")) {
@@ -730,17 +738,19 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
                                               "Von 17 Uhr bis Mitternacht", "Kochen auf dem Platz",
                                               "Labyrinth-Ausflug vom Flughafen"};
         kick = L(name_en[ev.season], name_de[ev.season]);
-        if (ev.season_in > 0)
-            add(7, ev.season_in == 1 ? L("Tomorrow", "Morgen")
-                                     : (de ? "In " + std::to_string(ev.season_in) + " Tagen"
-                                           : "In " + std::to_string(ev.season_in) + " days"));
+        static const int what_icon[] = {0, 21, 3, 3, 4, 22};
         const bool diys = ev.season == 1 && ev.season_in == 0 && ev3_live && ev3_total > 0;
-        if (!diys)
-            add(29, DateTxt(ev.gd + ev.season_in, ev.gd, s.h, de));
-        add(4, L(what_en[ev.season], what_de[ev.season]));
+        if (ev.season_in > 0) {
+            const int w = WeekdayOf(ev.gd + ev.season_in);
+            date(ev.gd + ev.season_in,
+                 ev.season_in == 1 ? L("Tomorrow", "Morgen")
+                                   : (de ? "In " + std::to_string(ev.season_in) + " Tagen"
+                                         : "In " + std::to_string(ev.season_in) + " days"),
+                 de ? WdLongDe[w] : WdLongEn[w]);
+        }
+        add(what_icon[ev.season], L(what_en[ev.season], what_de[ev.season]));
         if (diys) {
-            add(20, L("Festive DIYs learned ", "Festliche DIYs gelernt: ") + std::to_string(ev3_learned) +
-                        L(" of ", " von ") + std::to_string(ev3_total));
+            progress(20, L("Festive DIYs", "Festliche DIYs"), ev3_learned, ev3_total);
             if (ev3_craft > 0)
                 add(11, std::to_string(ev3_craft) + L(" can be crafted now", " davon jetzt herstellbar"));
         }
@@ -819,10 +829,12 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
         if (who.rfind("gul", 0) == 0) {
             const int need_r = xs.place[live::ExtraSnapshot::JohnnyNeed];
             const int need = need_r > 0 && need_r <= 9 ? need_r : 5, got = PlayerFlag(s, "JohnnyPartsCount");
-            if (got >= 0)
-                mine = got >= need ? L("You have every part: give them to him", "Du hast alle Teile: gib sie ihm")
-                                   : L("Parts found: ", "Teile gefunden: ") + std::to_string(got) + L(" of ", " von ") +
-                                         std::to_string(need);
+            if (got >= need)
+                mine = L("You have every part: give them to him", "Du hast alle Teile: gib sie ihm");
+            else if (got >= 0) {
+                progress(11, L("Parts found", "Teile gefunden"), got, need);
+                mine.clear();
+            }
         }
         add(who.rfind("gul", 0) == 0 ? 11 : 21, mine);
         add(3, who == "boc" ? L("Gone at noon", "Um 12 Uhr weg") : L("Gone by 5 AM tomorrow", "Morgen um 5 Uhr weg"), true);

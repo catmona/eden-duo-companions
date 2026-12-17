@@ -239,6 +239,9 @@ private:
         int icon = 0;
         std::string text;
         bool pair = false;
+        int form = 0;          ///< 0 a fact, 1 a date (got = month, all = day), 2 progress (got of all)
+        std::string sub;       ///< a date's second line
+        int got = 0, all = 0;
     };
     /// What today's visitors do, by label; empty: no such visitor
     static std::string VisitWhat(const std::string& who, bool de);

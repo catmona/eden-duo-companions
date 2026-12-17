@@ -99,7 +99,9 @@ constexpr CardPiece CardPieces[] = {
     {"f3", 340, 220, 100, 1.0f, 2.6f, -30, 235, 110},
 };
 static_assert(std::size(CardPieces) == PcCount && PcCount == Publisher::CardPieceCount);
-constexpr int CardX = 620, CardY = 482;
+constexpr int CardX = 620, CardY = 540;
+const char* const StyleEn[] = {"Simple", "Gorgeous", "Cool", "Cute", "Active", "Elegant"};
+const char* const StyleDe[] = {"Schlicht", "Prä" "chtig", "Cool", "Niedlich", "Aktiv", "Elegant"};
 constexpr int CardAlphaSteps = 64, CardOutMs = motion::CardOutMs, CardLeadMs = motion::CardLeadMs;
 constexpr float CardOutScale = 0.92f;
 constexpr int CardInMs = [] {
@@ -288,8 +290,10 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 std::string a, b, cap;
                 bool warm = false;
                 bool pair = false;
+                int got = 0, all = 0;
             };
             std::vector<R> rows;
+            const bool panel_tap = has_day && talk.phase == TalkSession::Phase::Tap;
             auto text_row = [&](int icon, const std::string& t, bool pair = false) {
                 if (t.empty())
                     return;
@@ -333,6 +337,21 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 }
                 rows.push_back(std::move(r));
             };
+            auto day_rows = [&]() {
+                for (const CardLine& c : day) {
+                    if (c.form == 1) {
+                        R r;
+                        r.type = 8, r.a = c.text, r.b = c.sub, r.got = c.got, r.all = c.all;
+                        rows.push_back(std::move(r));
+                    } else if (c.form == 2) {
+                        R r;
+                        r.icon = c.icon, r.type = 9, r.a = c.text, r.got = c.got, r.all = c.all;
+                        rows.push_back(std::move(r));
+                    } else {
+                        text_row(c.icon, c.text, c.pair);
+                    }
+                }
+            };
             if (owl) {
                 kind = 3;
                 name = Msg("String/Npc/STR_SNpcName", who);
@@ -358,6 +377,23 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 R r;
                 r.type = 6;
                 rows.assign(4, r);
+            } else if (panel_tap && who == ev.bday && services.catalog) {
+                kind = 4;
+                name = services.catalog->VillagerName(static_cast<Lang>(std::max(lang, 0)), who);
+                kick = day_kick;
+                day_rows();
+                if (const auto* v = services.catalog->FindVillager(who)) {
+                    std::string st;
+                    for (const int x : {int{v->style1}, v->style2 == v->style1 ? 0 : int{v->style2}})
+                        if (x >= 1 && x <= 6)
+                            st += (st.empty() ? "" : ", ") + L(StyleEn[x - 1], StyleDe[x - 1]);
+                    if (!st.empty())
+                    {
+                        for (char& ch : st)
+                            ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+                        text_row(17, L("Likes clothes: ", "Mag Kleidung: ") + st);
+                    }
+                }
             } else if (name = Msg("String/Npc/STR_SNpcName", who); !name.empty()) {
                 const CardRole* role = nullptr;
                 for (const auto& e : CardRoles)
@@ -371,8 +407,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 kick = has_day ? day_kick : role ? L(role->kick_en, role->kick_de) : VisitWhat(who, de);
                 if (kick.empty())
                     kick = L("Guest", "Gast");
-                for (const CardLine& c : day)
-                    text_row(c.icon, c.text, c.pair);
+                day_rows();
                 if (!has_day && role) {
                     text_row(role->i0, L(role->a0_en, role->a0_de));
                     text_row(role->i1, L(role->a1_en, role->a1_de));
@@ -468,10 +503,6 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                                                       "Music",  "Education", "Fashion"};
                 static const char* const HobbyDe[] = {"Natur", "Fitness", "Spielen",
                                                       "Musik", "Bildung", "Mode"};
-                static const char* const StyleEn[] = {"Simple", "Gorgeous", "Cool",
-                                                      "Cute",   "Active",   "Elegant"};
-                static const char* const StyleDe[] = {"Schlicht", "Prä" "chtig", "Cool",
-                                                      "Niedlich", "Aktiv",             "Elegant"};
                 if (gift_id != 0xFFFE && cat) {
                     const Lang gl = static_cast<Lang>(std::max(lang, 0));
                     const std::string nm = cat->PocketItemName(gl, gift_id, gift_free);
@@ -639,7 +670,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             }
             if (rows.size() > 4)
                 rows.resize(4);
-            if (rows.size() < 4 && !owl && own >= 0 && (item[0] >= 0 || item[1] >= 0)) {
+            if (rows.size() < 4 && !owl && !panel_tap && own >= 0 && (item[0] >= 0 || item[1] >= 0)) {
                 R r;
                 r.icon = 10;
                 r.type = 4;
@@ -648,14 +679,15 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
 
             const int n = static_cast<int>(rows.size());
             const bool big = n >= 4 || owl;
-            const int pw = big ? 488 : n == 3 ? 400 : 320, ph = big ? 610 : n == 3 ? 500 : 400;
+            const int pw = big || n == 3 ? 488 : 400, ph = big || n == 3 ? 610 : 500;
             constexpr int ColW = 470, RowsTop = 90, MinGap = 40, Gap = 44, MaxRow = 200, MaxArt = 748;
             std::array<int, 4> rh{};
             int sum = 0;
             for (int k = 0; k < n; ++k)
-                sum += rh[k] = owl ? (k == 0 ? 420 : 150) : rows[k].type == 2 ? 140 : rows[k].type == 3 ? 164 : rows[k].type == 6 ? 124 : 104;
-            const int aw = pw + 44;
-            const int ah = std::clamp(RowsTop + sum + n * Gap, ph + 112, MaxArt);
+                sum += rh[k] = owl ? (k == 0 ? 420 : 150) : rows[k].type == 2 || rows[k].type == 8 ? 140 : rows[k].type == 3 ? 164 : rows[k].type == 6 || rows[k].type == 9 ? 124 : 104;
+            constexpr int Inset = 38;
+            const int aw = 488 + 44;
+            const int ah = std::clamp(RowsTop + sum + n * Gap, ph + 112, MaxArt - 2 * (Inset - 26));
             const int gap = n > 0 ? std::clamp((ah - RowsTop - sum) / n, MinGap, Gap) : 0;
             int spare = ah - RowsTop - sum - n * gap;
             for (int k = 0; k < n && !owl; ++k) {
@@ -663,9 +695,9 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 spare -= part;
                 rh[k] = std::min(rh[k] + part, MaxRow);
             }
-            const int bw = 26 + aw + 20 + ColW + 40, bh = ah + 52;
-            const int ax = CardX - bw / 2 + 26, ay = CardY - (bh + 8) / 2 + 26;
-            const int px = ax + 22, py = ay + 30 + (ah - ph - 112) / 2, colx = ax + aw + 20;
+            const int bw = Inset + aw + 20 + ColW + 40, bh = ah + 2 * Inset;
+            const int ax = CardX - bw / 2 + Inset, ay = CardY - (bh + 8) / 2 + Inset;
+            const int px = ax + (aw - pw) / 2, py = ay + 30 + (ah - ph - 112) / 2, colx = ax + aw + 20;
             const int plate = std::clamp((widths.Measure(name) * 7 + 9) / 10 + 108, 220, std::max(220, std::min(508, aw * 96 / 100)));
 
             Out& t = tc_out;
@@ -776,11 +808,18 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                                  CardAccText[kind], piece, colx + 452, y + 22 + 80 * w};
                     }
                     label(f + ".a", "", CardInk, piece, x, y);
+                } else if (r.type == 8) {
+                    src += num("&mo=", r.got) + num("&dd=", r.all) + (de ? "&de=1" : "");
+                    label(f + ".a", r.a, CardInk, piece, x + 16, r.b.empty() ? y + h / 2 - 15 : y + h / 2 - 39, 6);
+                } else if (r.type == 9) {
+                    src += num("&g=", r.got) + num("&n=", r.all);
+                    label(f + ".a", r.a, CardInk, piece, x, y + h / 2 - 39, 6);
                 } else {
                     label(f + ".a", r.a, CardInk, piece, x, r.type == 2 ? y + h / 2 - 39 : y + h / 2 - 15,
                           6);
                 }
-                label(f + ".b", r.b, r.pair ? CardAccText[kind] : CardInk, piece, x, y + h / 2 + 9, 6);
+                label(f + ".b", r.type == 9 ? std::string{} : r.b, r.pair ? CardAccText[kind] : CardInk, piece,
+                      r.type == 8 ? x + 16 : x, y + h / 2 + 9, 6);
                 t.T(f, src);
                 y += h + gap;
             }
