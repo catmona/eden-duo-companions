@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <numbers>
 #include <vector>
@@ -410,6 +411,44 @@ Image CropAlpha(const Image& img, int threshold) {
     if (x1 < 0)
         return img;
     return Crop(img, x0, y0, x1 + 1, y1 + 1);
+}
+
+Image InkCentre(const Image& img) {
+    int top = 0;
+    for (int y = 0; y < img.h; ++y)
+        for (int x = 0; x < img.w; ++x)
+            top = std::max(top, int(img.At(x, y)[3]));
+    if (top < 40)
+        return img;
+    const int cut = (top + 1) / 2;
+    int x0 = img.w, y0 = img.h, x1 = -1, y1 = -1;
+    for (int y = 0; y < img.h; ++y)
+        for (int x = 0; x < img.w; ++x)
+            if (img.At(x, y)[3] >= cut) {
+                x0 = std::min(x0, x);
+                y0 = std::min(y0, y);
+                x1 = std::max(x1, x);
+                y1 = std::max(y1, y);
+            }
+    if (x1 < 0)
+        return img;
+    int ax0 = img.w, ay0 = img.h, ax1 = -1, ay1 = -1;
+    for (int y = 0; y < img.h; ++y)
+        for (int x = 0; x < img.w; ++x)
+            if (img.At(x, y)[3] > 0) {
+                ax0 = std::min(ax0, x);
+                ay0 = std::min(ay0, y);
+                ax1 = std::max(ax1, x);
+                ay1 = std::max(ay1, y);
+            }
+    const int sx = std::clamp(-(x0 + x1 + 1 - img.w) / 2, -ax0, img.w - 1 - ax1);
+    const int sy = std::clamp(-(y0 + y1 + 1 - img.h) / 2, -ay0, img.h - 1 - ay1);
+    if (sx == 0 && sy == 0)
+        return img;
+    Image out{img.w, img.h};
+    for (int y = ay0; y <= ay1; ++y)
+        std::memcpy(out.At(ax0 + sx, y + sy), img.At(ax0, y), size_t(ax1 + 1 - ax0) * 4);
+    return out;
 }
 
 Image FlipH(const Image& img) {
