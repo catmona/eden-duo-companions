@@ -43,6 +43,7 @@ Image SizeTo(const Image& img, double s, double w, double h);
 Image Fit(const Image& img, double w, double h);              ///< keep aspect, fit inside w x h
 Image Crop(const Image& img, int x0, int y0, int x1, int y1); ///< outside = transparent
 Image CropAlpha(const Image& img, int threshold = 8);         ///< bbox of alpha > threshold
+Image InkCentre(const Image& img);
 Image FlipH(const Image& img);
 Image FlipV(const Image& img);
 Image Rotate90(const Image& img); ///< counter-clockwise (Pillow ROTATE_90)
