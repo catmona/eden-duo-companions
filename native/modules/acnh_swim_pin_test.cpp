@@ -20,9 +20,9 @@ static SwimPin Settle(double x, double z, int water = kWaterSwim) {
 }
 
 int main() {
-    const double cx = (CardFrame(0).x0 + CardFrame(0).x1) / 2,
-                 cz = (CardFrame(0).z0 + CardFrame(0).z1) / 2;
-    const EdgeFrame fr = CardFrame(0);
+    const double cx = (CardFrame(1).x0 + CardFrame(1).x1) / 2,
+                 cz = (CardFrame(1).z0 + CardFrame(1).z1) / 2;
+    const EdgeFrame fr = CardFrame(1);
     const double left = fr.x0, right = fr.x1, top = fr.z0, bottom = fr.z1;
 
     CHECK(!Settle(cx, cz).edge);
@@ -62,10 +62,10 @@ int main() {
     const SwimPin end = Settle(left - 60, top + 20);
     CHECK(end.side == kEdgeLeft && near(end.tgz, top + a) && near(end.taz, top + a));
     CHECK(near(fr.z0, kZoomZ0 + kZoomH / 2 + (kCardTopPx - kMapMidPx) / kHomePpu) &&
-          near(CardFrame(47).z1, fr.z1) && CardFrame(47).z0 < fr.z0);
+          CardFrame(0).z0 < fr.z0);
     SwimPin dy;
     for (uint64_t t3 = 1000; t3 <= 2000; t3 += 100)
-        dy.Update(cx, top - 30, kWaterSwim, t3, CardFrame(47));
+        dy.Update(left + EdgeUnits(100), top - 30, kWaterSwim, t3, CardFrame(0));
     CHECK(!dy.edge);
     CHECK(near(l.gx, l.tgx) && near(l.gz, l.tgz));
 
@@ -88,12 +88,27 @@ int main() {
         gl.Update(left - 60, cz - 200, kWaterSwim, t2);
     CHECK(near(gl.gz, cz - 200));
 
-    const auto hs = PlayerHomeSpot(left - 60, kFrameZ0 - 60),
-               on = PlayerHomeSpot(cx, kFrameZ0 + 10);
+    const auto hs = PlayerHomeSpot(left - 60, top - 60, CardFrame(1)),
+               on = PlayerHomeSpot(left + EdgeUnits(100), top + 10, CardFrame(1));
     CHECK(near(hs[0], left + kPinPlayer.half / kHomePpu) &&
-          near(hs[1], kFrameZ0 + kPinPlayer.up / kHomePpu));
-    CHECK(near(on[0], cx) && near(on[1], kFrameZ0 + kPinPlayer.up / kHomePpu) &&
-          kFrameZ0 < kZoomZ0 - 100);
+          near(hs[1], top + kPinPlayer.up / kHomePpu));
+    CHECK(near(on[0], left + EdgeUnits(100)) && near(on[1], top + kPinPlayer.up / kHomePpu));
+
+    const double open_x = left + EdgeUnits(100), up = kPinPlayer.up / kHomePpu;
+    const auto band = PlayerHomeSpot(open_x, top + 2 * up, CardFrame(1));
+    CHECK(near(band[1], top + 2 * up));
+    const auto under = PlayerHomeSpot(cx, plate - 30, CardFrame(1));
+    CHECK(near(under[1], plate + up));
+    SwimPin past_rib;
+    for (uint64_t t5 = 1000; t5 <= 2000; t5 += 100)
+        past_rib.Update(cx, plate - 20, kWaterSwim, t5, CardFrame(1));
+    CHECK(past_rib.edge && past_rib.ribbon);
+    CHECK(near(CardFrame(1).z1, HomeZ(952, 0)) && near(CardFrame(2).z1, HomeZ(880, 0)) &&
+          near(CardFrame(3).z1, HomeZ(808, -11)) && near(CardFrame(0).z1, HomeZ(1056, 47)));
+    SwimPin two;
+    for (uint64_t t6 = 1000; t6 <= 2000; t6 += 100)
+        two.Update(cx, HomeZ(880, 0) + 20, kWaterSwim, t6, CardFrame(2));
+    CHECK(two.edge && two.side == kEdgeBottom && near(two.taz, HomeZ(880, 0) - a));
 
     SwimPin in = Settle(left + 1, cz), out = Settle(left - 40, cz);
     CHECK(!in.edge && out.edge);

@@ -72,25 +72,31 @@ int64_t BornKey(const live::LiveSnapshot::Resident& r) {
 
 // WHY: inside a building the position is in room coordinates, so the pin goes on the building's icon, where the game's Map app puts it
 void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
+    const auto no_edge = [&] {
+        swim_pin = SwimPin{};
+        if (host.publish_i64) {
+            host.publish_i64(host.userdata, "player.edge", 0);
+            host.publish_i64(host.userdata, "player.water", kWaterDry);
+        }
+    };
     if (!s.pos_ok || !host.publish_f64)
-        return;
+        return no_edge();
     const std::string_view scene = s.stage_name;
     double x = s.px, z = s.pz;
     if (scene != "MainField") {
         const auto a = pin_anchor.find(live::SceneStructure(scene));
         if (a == pin_anchor.end())
-            return;
+            return no_edge();
         x = a->second.first, z = a->second.second;
     }
+    const EdgeFrame frame = CardFrame(ev_live_n, rib_w_px);
     const auto at = PlayerPinSpot(x, z);
     pin_x = static_cast<float>(at[0]), pin_z = static_cast<float>(at[1]);
     host.publish_f64(host.userdata, "player.x", at[0]);
     host.publish_f64(host.userdata, "player.z", at[1]);
-    const auto home = scene == "MainField" ? PlayerHomeSpot(x, z) : at;
+    const auto home = scene == "MainField" ? PlayerHomeSpot(x, z, frame) : at;
     host.publish_f64(host.userdata, "player.hx", home[0]);
     host.publish_f64(host.userdata, "player.hz", home[1]);
-    const int dy = HomeMapDy(ev_live_n);
-    const EdgeFrame frame = CardFrame(dy, rib_w_px);
     swim_pin.Update(x, z, scene == "MainField" && s.player_ok ? WaterOf(s.player.name) : kWaterDry, live::NowMs(), frame);
     host.publish_f64(host.userdata, "map.edge.vx0", frame.x0);
     host.publish_f64(host.userdata, "map.edge.vx1", frame.x1);

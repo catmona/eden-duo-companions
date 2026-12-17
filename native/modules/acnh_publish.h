@@ -203,7 +203,7 @@ private:
     std::map<std::string, std::pair<float, float>, std::less<>> villager_shown; ///< where each badge stands
 public:
     using NpcRow = MapRow;
-    SwimPin swim_pin; ///< the pin's edge form and water state (PublishPin)
+    SwimPin swim_pin;
     float pin_x = NAN, pin_z = NAN; ///< the player's pin as last published (PublishPin), NaN: none
 
 private:
@@ -223,8 +223,8 @@ private:
                    uint32_t drop_mask);
     void BuildEvents(const live::LiveSnapshot& s);
     Out o_events;
-    int rib_w_px = 360; ///< rib.w as last published: the island-name ribbon's width over the map card
-    int ev_live_n = 0; ///< ev.live.n as last published: v5.h14.mapdy moves the map by it
+    int rib_w_px = 360;
+    int ev_live_n = 0;
     int ev_live_n_held = 0;        ///< last nonzero ev.live.n: the Today chips hide on it (kept through their fade)
     std::vector<int> ev_live_list; ///< live events in priority order, as the chips show them
     std::vector<std::string> ev_live_who; ///< ... and whose card each chip opens

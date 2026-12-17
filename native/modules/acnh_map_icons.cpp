@@ -659,7 +659,7 @@ bool EdgeImage(Romfs& rf, std::string_view key, Image& out) {
     ArtKey q;
     if (!ArtKey::Parse(key, q))
         return false;
-    static constexpr Rgba kOrange{0xf0, 0x6a, 0x2a, 0xff}, kGlow{0xff, 0x6e, 0x1e, 0xff}, kCream{0xff, 0xf1, 0xc3, 0xff};
+    static constexpr Rgba kOrange{0xf0, 0x6a, 0x2a, 0xff}, kGlow{0xff, 0x88, 0x47, 0xff}, kCream{0xff, 0xf1, 0xc3, 0xff};
     const int d = std::clamp(q.Int("d", 0), 0, 2);
     if (q.path == "glow") {
         const int e = q.Int("e", 0);
@@ -675,7 +675,7 @@ bool EdgeImage(Romfs& rf, std::string_view key, Image& out) {
             return along->rgba[(size_t(along->h / 2) * along->w + x) * 4] / 255.f;
         };
         out = Image{n, n};
-        const float sc = kEdgeGlowScale[d], k = 0.95f, c = (n - 1) / 2.f;
+        const float sc = kEdgeGlowScale[d], k = 0.55f, c = (n - 1) / 2.f;
         const float ins = static_cast<float>(kArrowInsetPx), cins = static_cast<float>(kCornerArrowInsetPx);
         const auto feather = [](float in) {
             const float t = std::clamp(in / 10.f, 0.f, 1.f);
@@ -736,8 +736,9 @@ bool EdgeImage(Romfs& rf, std::string_view key, Image& out) {
         const auto sea = lay ? lay->Texture("LoadIslandSeaS^d") : nullptr;
         if (!sea || sea->Empty())
             return false;
-        out = Image{64, 16};
-        draw::PasteC(out, draw::MaskTint(draw::Resize(*sea, 60, 14), kCream, 200), 32, 8);
+        // WHY: the runtime draws every dynamic marker into a square box of its size (mod_ui_map_widget.cpp blit_clipped sz x sz), so the ripple is a square with the wave across its middle
+        out = Image{64, 64};
+        draw::PasteC(out, draw::MaskTint(draw::Resize(*sea, 60, 14), kCream, 200), 32, 32);
         return true;
     }
     return false;
