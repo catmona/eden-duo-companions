@@ -703,17 +703,16 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                                : rows[k].type == 2 || rows[k].type == 8 ? 140 : rows[k].type == 3 ? 164 : rows[k].type == 6 || rows[k].type == 9 ? 124 : 104;
             constexpr int Inset = 38;
             const int aw = 488 + 44;
-            const int foot = panel_tap ? 92 : 112;
+            const int foot = 112;
             constexpr int TapTop = 114, TapGap = 28, TapFoot = 24;
             const int need = TapTop + sum + std::max(n - 1, 0) * TapGap + TapFoot;
-            if (panel_tap) {
-                ph = std::clamp(need - foot, 300, 610);
-                pw = ph * 4 / 5;
-            }
-            const int ah = panel_tap ? std::clamp(std::max(need, ph + foot), 0, MaxArt - 2 * (Inset - 26))
+            if (panel_tap)
+                pw = 488, ph = 610;
+            const int ah = panel_tap ? std::max(need, ph + foot)
                                      : std::clamp(RowsTop + sum + n * Gap, ph + foot, MaxArt - 2 * (Inset - 26));
-            const int gap = panel_tap ? TapGap : n > 0 ? std::clamp((ah - RowsTop - sum) / n, MinGap, Gap) : 0;
-            int spare = panel_tap ? ah - need : ah - RowsTop - sum - n * gap;
+            const int gap = panel_tap ? std::max(TapGap, (ah - TapTop - TapFoot - sum) / (n + 1))
+                                      : n > 0 ? std::clamp((ah - RowsTop - sum) / n, MinGap, Gap) : 0;
+            int spare = panel_tap ? 0 : ah - RowsTop - sum - n * gap;
             for (int k = 0; k < n && !owl && !panel_tap; ++k) {
                 const int part = spare / (n - k);
                 spare -= part;
@@ -764,7 +763,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             std::array<Small, 5> wn, wv;
             std::array<Small, 8> luck;
             std::string panel;
-            int y = panel_tap ? ay + TapTop + std::max(0, spare) / 2 : ay + RowsTop + gap;
+            int y = panel_tap ? ay + TapTop + gap : ay + RowsTop + gap;
             for (int k = 0; k < 4; ++k) {
                 const R r = k < n ? rows[k] : R{};
                 const int piece = PcFact0 + k, h = rh[k], x = colx + 100;
