@@ -648,7 +648,7 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
         if (key.Num("trim", 0) > 0) {
             Image t = draw::CropAlpha(raw, 8);
             if (!t.Empty())
-                raw = draw::InkCentre(t, true);
+                raw = std::move(t);
         }
         if (key.params.contains("sil"))
             raw = draw::ShadowOf(raw, key.Col("sil", Rgba{0xfe, 0xfb, 0xea, 255}));
