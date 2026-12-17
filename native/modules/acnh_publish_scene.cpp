@@ -810,16 +810,16 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     label(f + ".a", "", CardInk, piece, x, y);
                 } else if (r.type == 8) {
                     src += num("&mo=", r.got) + num("&dd=", r.all) + (de ? "&de=1" : "");
-                    label(f + ".a", r.a, CardInk, piece, x + 16, r.b.empty() ? y + h / 2 - 15 : y + h / 2 - 39, 6);
+                    label(f + ".a", r.a, CardInk, piece, x + 16, r.b.empty() ? y + h / 2 - 15 : y + h / 2 - 41, 6);
                 } else if (r.type == 9) {
                     src += num("&g=", r.got) + num("&n=", r.all);
                     label(f + ".a", r.a, CardInk, piece, x, y + h / 2 - 39, 6);
                 } else {
-                    label(f + ".a", r.a, CardInk, piece, x, r.type == 2 ? y + h / 2 - 39 : y + h / 2 - 15,
+                    label(f + ".a", r.a, CardInk, piece, x, r.type == 2 ? y + h / 2 - 41 : y + h / 2 - 15,
                           6);
                 }
                 label(f + ".b", r.type == 9 ? std::string{} : r.b, r.pair ? CardAccText[kind] : CardInk, piece,
-                      r.type == 8 ? x + 16 : x, y + h / 2 + 9, 6);
+                      r.type == 8 ? x + 16 : x, r.type == 2 || r.type == 8 ? y + h / 2 + 7 : y + h / 2 + 9, 6);
                 t.T(f, src);
                 y += h + gap;
             }
