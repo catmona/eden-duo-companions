@@ -667,7 +667,7 @@ bool EdgeImage(Romfs& rf, std::string_view key, Image& out) {
         const auto along = sea ? sea->Texture("GraSin128+c") : nullptr;
         if (!along || along->Empty() || e < kEdgeLeft || e > kEdgeRibbon)
             return false;
-        // WHY: the map card's sea has rounded corners of 45 px (ui/panel/map, measured on the lab render); the top corners' glow stops at the curve (the bottom corners lie on the bar, which covers them)
+        // WHY: the map card's sea has rounded corners of 45 px (ui/panel/map, measured on the lab render); the top corners' glow fades out at the curve, every other glow at its straight edge, over 10 px
         static constexpr float kCardRound = 45.f;
         const int n = 130;
         const auto lum = [&](float u) {
@@ -675,32 +675,30 @@ bool EdgeImage(Romfs& rf, std::string_view key, Image& out) {
             return along->rgba[(size_t(along->h / 2) * along->w + x) * 4] / 255.f;
         };
         out = Image{n, n};
-        const float sc = kEdgeGlowScale[d], k = 0.95f, len = 110.f * sc, deep = 36.f * sc;
-        const float c = (n - 1) / 2.f;
-        const auto edge = [&](float along, float in) {
-            if (std::fabs(along) >= len / 2 || std::fabs(in) >= deep)
-                return 0.f;
-            return lum(0.5f + along / len) * lum(0.5f + 0.5f * std::fabs(in) / deep);
+        const float sc = kEdgeGlowScale[d], k = 0.95f, c = (n - 1) / 2.f;
+        const float ins = static_cast<float>(kArrowInsetPx), cins = static_cast<float>(kCornerArrowInsetPx);
+        const auto feather = [](float in) {
+            const float t = std::clamp(in / 10.f, 0.f, 1.f);
+            return t * t * (3.f - 2.f * t);
         };
         for (int y = 0; y < n; ++y)
             for (int x = 0; x < n; ++x) {
+                const float dx = x - c, dy = y - c;
                 float v;
-                if (e == kEdgeLeft || e == kEdgeRight)
-                    v = edge(y - c, x - c);
-                else if (e == kEdgeTop || e == kEdgeBottom)
-                    v = edge(x - c, y - c);
-                else if (e == kEdgeRibbon)
-                    v = edge(x - c, y < c ? (y - c) * 9.f : y - c);
-                else {
-                    const float in0 = static_cast<float>(kCornerArrowInsetPx);
-                    const float ix = (e == kCornerTL || e == kCornerBL ? x - c : c - x) + in0;
-                    const float iy = (e == kCornerTL || e == kCornerTR ? y - c : c - y) + in0;
-                    const float r = std::hypot(x - c, y - c), reach = 62.f * sc;
-                    const bool top = e == kCornerTL || e == kCornerTR;
-                    v = (top && (ix < 0.f || iy < 0.f)) || r >= reach ? 0.f : lum(0.5f + 0.5f * r / reach);
-                    if (top && ix < kCardRound && iy < kCardRound &&
-                        std::hypot(kCardRound - ix, kCardRound - iy) > kCardRound)
-                        v = 0.f;
+                if (e <= kEdgeBottom || e == kEdgeRibbon) {
+                    const bool upright = e == kEdgeLeft || e == kEdgeRight;
+                    const float run = upright ? dy : dx;
+                    const float outw = e == kEdgeLeft ? -dx : e == kEdgeRight ? dx : e == kEdgeBottom ? dy : -dy;
+                    const float q = std::hypot(run / (55.f * sc), outw / (40.f * sc));
+                    v = q >= 1.f ? 0.f : lum(0.5f + 0.5f * q) * feather(ins - outw);
+                } else {
+                    const float ix = cins - (e == kCornerTL || e == kCornerBL ? -dx : dx);
+                    const float iy = cins - (e == kCornerTL || e == kCornerTR ? -dy : dy);
+                    float in = std::min(ix, iy);
+                    if ((e == kCornerTL || e == kCornerTR) && ix < kCardRound && iy < kCardRound)
+                        in = kCardRound - std::hypot(kCardRound - ix, kCardRound - iy);
+                    const float r = std::hypot(dx, dy) / (62.f * sc);
+                    v = r >= 1.f ? 0.f : lum(0.5f + 0.5f * r) * feather(in);
                 }
                 uint8_t* p = &out.rgba[(size_t(y) * n + x) * 4];
                 p[0] = kGlow.r, p[1] = kGlow.g, p[2] = kGlow.b;

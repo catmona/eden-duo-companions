@@ -34,8 +34,8 @@ inline float GlideStep(uint64_t was, uint64_t now) {
 inline constexpr double kEdgeIn = 12.0, kEdgeOut = 8.0;
 /// A new water state shows once it has held this long; dry to wet shows at once.
 inline constexpr uint64_t kWaterHold = 400;
-/// The edge form (owner 12-17: a glow on the map's edge and an arrow, no label): which edge or corner, the glow's
-/// centre (on the frame's edge line, so the map card clips it to a half) and the arrow's centre, in world units.
+/// The edge form (owner 12-17: a glow on the map's edge and an arrow, no label): which edge or corner, and the arrow's
+/// centre a fixed inset from that edge, in world units; the glow is one wash centred on the arrow.
 inline constexpr int kEdgeLeft = 1, kEdgeRight = 2, kEdgeTop = 3, kEdgeBottom = 4, kCornerTL = 5, kCornerTR = 6,
                      kCornerBL = 7, kCornerBR = 8;
 inline constexpr double kArrowInsetPx = 26.0, kCornerArrowInsetPx = 34.0;
@@ -48,7 +48,7 @@ inline constexpr double kFrameX0 = kZoomX0, kFrameX1 = kZoomX0 + kZoomW;
 inline constexpr double kFrameZ0 = kZoomZ0 - (802.0 / kHomePpu - kZoomH) / 2, kFrameZ1 = kZoomZ0 + kZoomH + (802.0 / kHomePpu - kZoomH) / 2;
 inline constexpr double kCardTopPx = 22.0, kCardBottomPx = 1056.0, kBarTopPx = 952.0, kMapMidPx = 138.0 + 401.0;
 // WHY: the island-name ribbon (rib.w px wide, centred at x 396 on the card) covers the card's top: its plate ends at y 114 px and its 80 px tails at y 145; there its bottom is the edge the glow sits on
-inline constexpr double kRibbonMidPx = 396.0, kRibbonTailPx = 80.0, kRibbonPlateBottomPx = 114.0, kRibbonTailBottomPx = 145.0, kRibbonArrowPx = 14.0;
+inline constexpr double kRibbonMidPx = 396.0, kRibbonTailPx = 80.0, kRibbonPlateBottomPx = 114.0, kRibbonTailBottomPx = 145.0;
 inline constexpr int kEdgeRibbon = 9;
 inline double EdgeUnits(double px) {
     return px / kHomePpu;
@@ -116,19 +116,15 @@ struct SwimPin {
                 const bool lo_z = side == kEdgeTop || side == kCornerTL || side == kCornerTR;
                 const bool hi_z = side == kEdgeBottom || side == kCornerBL || side == kCornerBR;
                 const double ax = std::clamp(nx, x0 + a, x1 - a), az = std::clamp(nz, z0 + a, z1 - a);
-                tgx = lo_x ? x0 : hi_x ? x1 : nx;
-                tgz = lo_z ? z0 : hi_z ? z1 : nz;
                 tax = lo_x ? x0 + a : hi_x ? x1 - a : ax;
                 taz = lo_z ? z0 + a : hi_z ? z1 - a : az;
-                if (corner)
-                    tgx = tax, tgz = taz;
                 const double off = std::fabs(kCardTopPx + (nx - x0) * kHomePpu - kRibbonMidPx);
                 ribbon = side == kEdgeTop && off < f.rib_w / 2;
                 if (ribbon) {
                     const double line = off < f.rib_w / 2 - kRibbonTailPx ? kRibbonPlateBottomPx : kRibbonTailBottomPx;
-                    tgz = z0 + EdgeUnits(line - kCardTopPx);
-                    taz = tgz + EdgeUnits(kRibbonArrowPx);
+                    taz = z0 + EdgeUnits(line - kCardTopPx) + a;
                 }
+                tgx = tax, tgz = taz;
                 if (!was || !moved_at)
                     gx = tgx, gz = tgz;
                 else {
