@@ -86,11 +86,27 @@ void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapsho
     pin_x = static_cast<float>(at[0]), pin_z = static_cast<float>(at[1]);
     host.publish_f64(host.userdata, "player.x", at[0]);
     host.publish_f64(host.userdata, "player.z", at[1]);
+    const auto home = scene == "MainField" ? PlayerHomeSpot(x, z) : at;
+    host.publish_f64(host.userdata, "player.hx", home[0]);
+    host.publish_f64(host.userdata, "player.hz", home[1]);
     swim_pin.Update(x, z, scene == "MainField" && s.player_ok ? WaterOf(s.player.name) : kWaterDry, live::NowMs());
     if (host.publish_i64) {
         host.publish_i64(host.userdata, "player.edge", swim_pin.edge ? 1 : 0);
         host.publish_i64(host.userdata, "player.edge.a", swim_pin.angle);
         host.publish_i64(host.userdata, "player.water", swim_pin.water);
+    }
+    if (swim_pin.edge) {
+        host.publish_f64(host.userdata, "player.edge.gx", swim_pin.gx);
+        host.publish_f64(host.userdata, "player.edge.gz", swim_pin.gz);
+        host.publish_f64(host.userdata, "player.edge.ax", swim_pin.ArrowX());
+        host.publish_f64(host.userdata, "player.edge.az", swim_pin.ArrowZ());
+        if (host.publish_text) {
+            const std::string d = "&d=" + std::to_string(swim_pin.far);
+            const std::string glow = std::string{Key} + "map/edge/glow?e=" + std::to_string(swim_pin.side) + d;
+            const std::string arrow = std::string{Key} + "map/edge/arrow?a=" + std::to_string(swim_pin.dir) + d;
+            host.publish_text(host.userdata, "map.edge.glow.key", glow.c_str());
+            host.publish_text(host.userdata, "map.edge.arrow.key", arrow.c_str());
+        }
     }
 }
 
@@ -492,6 +508,7 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
             o_map.T("map.base.key", isl + "z=1");
             o_map.T("map.pin.key", std::string{Key} + "map/icon/player?w=44&h=59&s=64");
             o_map.T("map.pin.zkey", std::string{Key} + "map/icon/player?w=62&h=83&s=90");
+            o_map.T("map.edge.ripple.key", std::string{Key} + "map/edge/ripple");
             for (int t = 0; t < kZoomTilesX * kZoomTilesY; ++t) {
                 const std::string p = "map.t." + std::to_string(t) + ".";
                 o_map.T(p + "k2", isl + "z=2&t=" + std::to_string(t));

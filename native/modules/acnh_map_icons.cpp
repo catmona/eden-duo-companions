@@ -20,6 +20,7 @@
 #include "acnh_font.h"
 #include "acnh_lyt.h"
 #include "acnh_map.h"
+#include "acnh_map_layout.h"
 #include "acnh_ui_art.h"
 
 namespace acnh {
@@ -653,6 +654,89 @@ Image RotateCcw(const Image& src, float deg) {
     return out;
 }
 
+// WHY: owner 12-17: the player off the map is a warm glow on the map's edge with an arrow at the true direction, no label; the glow is the game's sine gradient GraSin128+c (whole along the edge, its falling half inward from the card's side edges; whole inward from the widget's top and bottom, which lie inside the card's sea), the arrow the list arrow ListArrowS^s mirrored into a chevron
+bool EdgeImage(Romfs& rf, std::string_view key, Image& out) {
+    ArtKey q;
+    if (!ArtKey::Parse(key, q))
+        return false;
+    static constexpr Rgba kOrange{0xf0, 0x6a, 0x2a, 0xff}, kGlow{0xff, 0x8c, 0x3c, 0xff}, kCream{0xff, 0xf1, 0xc3, 0xff};
+    const int d = std::clamp(q.Int("d", 0), 0, 2);
+    if (q.path == "glow") {
+        const int e = q.Int("e", 0);
+        const auto sea = LoadLayout(rf, "LLoadIsland");
+        const auto along = sea ? sea->Texture("GraSin128+c") : nullptr;
+        if (!along || along->Empty() || e < kEdgeLeft || e > kCornerBR)
+            return false;
+        const int n = static_cast<int>(2 * kGlowHalfPx), depth = 32;
+        const auto lum = [](const Image& t, int x, int y) {
+            x = std::clamp(x, 0, t.w - 1), y = std::clamp(y, 0, t.h - 1);
+            return t.rgba[(size_t(y) * t.w + x) * 4] / 255.f;
+        };
+        const auto band = [&](int a, int in, bool corner, bool soft) {
+            const int deep = soft ? depth * 3 / 2 : depth;
+            if (in >= deep)
+                return 0.f;
+            const float u = corner ? 0.5f + 0.5f * a / n : static_cast<float>(a) / n;
+            const float v = soft ? static_cast<float>(in) / deep : 0.5f + 0.5f * in / deep;
+            return lum(*along, static_cast<int>(u * (along->w - 1)), along->h / 2) *
+                   lum(*along, static_cast<int>(v * (along->w - 1)), along->h / 2);
+        };
+        out = Image{n, n};
+        const float k = 0.9f * kEdgeGlowAlpha[d];
+        for (int y = 0; y < n; ++y)
+            for (int x = 0; x < n; ++x) {
+                const int fx = e == kEdgeRight || e == kCornerTR || e == kCornerBR ? n - 1 - x : x;
+                const int fy = e == kEdgeBottom || e == kCornerBL || e == kCornerBR ? n - 1 - y : y;
+                float v;
+                if (e == kEdgeLeft || e == kEdgeRight)
+                    v = band(y, fx, false, false);
+                else if (e == kEdgeTop || e == kEdgeBottom)
+                    v = band(x, fy, false, true);
+                else
+                    v = std::max(band(fx, fy, true, true), band(fy, fx, true, false));
+                uint8_t* p = &out.rgba[(size_t(y) * n + x) * 4];
+                p[0] = kGlow.r, p[1] = kGlow.g, p[2] = kGlow.b;
+                p[3] = static_cast<uint8_t>(std::lround(255.f * k * v));
+            }
+        return true;
+    }
+    if (q.path == "arrow") {
+        const auto lay = LoadLayout(rf, "LDateArrowBtn");
+        const auto piece = lay ? lay->Texture("ListArrowS^s") : nullptr;
+        if (!piece || piece->Empty())
+            return false;
+        Image chev{piece->w, piece->h * 2};
+        draw::Composite(chev, draw::FlipV(*piece), 0, 0);
+        draw::Composite(chev, *piece, 0, piece->h);
+        const float sc = kEdgeArrowScale[d];
+        chev = draw::Resize(chev, std::max(4, static_cast<int>(std::lround(22 * sc))),
+                            std::max(6, static_cast<int>(std::lround(35 * sc))));
+        Image art{chev.w + 10, chev.h + 10};
+        const auto spread = [&](const Image& im, int r) {
+            for (int oy = -r; oy <= r; ++oy)
+                for (int ox = -r; ox <= r; ++ox)
+                    if (ox * ox + oy * oy <= r * r + 1)
+                        draw::Composite(art, im, 5 + ox, 5 + oy);
+        };
+        spread(draw::MaskTint(chev, kCream), 4);
+        spread(draw::MaskTint(chev, kOrange), 1);
+        const Image turned = RotateCcw(art, static_cast<float>(std::clamp(q.Int("a", 0), 0, 15)) * 22.5f);
+        out = Image{48, 48};
+        draw::PasteC(out, turned, 24, 24);
+        return true;
+    }
+    if (q.path == "ripple") {
+        const auto lay = LoadLayout(rf, "LLoadIsland");
+        const auto sea = lay ? lay->Texture("LoadIslandSeaS^d") : nullptr;
+        if (!sea || sea->Empty())
+            return false;
+        out = Image{64, 16};
+        draw::PasteC(out, draw::MaskTint(draw::Resize(*sea, 60, 14), kCream, 200), 32, 8);
+        return true;
+    }
+    return false;
+}
+
 bool BridgeImage(Romfs& rf, int pattern, int angle, bool plan, Image& out) {
     const auto layout = LoadLayout(rf, "LMapIconBridge");
     if (!layout)
@@ -914,6 +998,8 @@ bool MapLoadImage(Romfs& rf, std::string_view key, Image& out) {
         key.remove_prefix(7);
     if (key.starts_with("acnh/"))
         key.remove_prefix(5);
+    if (key.starts_with("map/edge/"))
+        return EdgeImage(rf, key.substr(9), out);
     if (key.starts_with("map/icon/")) {
         key.remove_prefix(9);
         static IconMemo memo;
