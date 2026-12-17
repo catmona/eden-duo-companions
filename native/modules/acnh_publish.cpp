@@ -854,6 +854,7 @@ void Publisher::BuildClock(const live::LiveSnapshot& s) {
     }
     const bool wk_after = cjk || folder == "USen" || folder == "USes";
     o_clock.T("clock.time.txt", time);
+    o_clock.I("clock.time.w", widths.Measure(time));
     o_clock.T("clock.txt",
               (wk_after ? date_short + " " + wk : wk + " " + date_short) + "  " + time);
     o_clock.T("clock.date.txt", date);

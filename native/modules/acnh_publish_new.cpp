@@ -28,7 +28,7 @@ namespace {
 
 constexpr int ListSlots = 36;
 // WHY: the gyroid tile's layout is the pipeline's patch_v5new1.py slots(); a change there must change these
-constexpr int GyroTileW = 268, GyroInset = 18, GyroPic = 56, GyroGap = 10;
+constexpr int GyroTileW = 268, GyroInset = 18, GyroPic = 56, GyroGap = 10, GyroCols = 4;
 constexpr int GyroTextW = GyroTileW - GyroInset - GyroPic - GyroGap - 12;
 constexpr int KkPerPage = 18;
 
@@ -261,11 +261,13 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
             total += static_cast<int>(rows.size());
         }
         std::sort(flat.begin(), flat.end());
+        int widest[GyroCols] = {};
+        for (size_t k = 0; k < flat.size() && k < static_cast<size_t>(ListSlots); ++k)
+            widest[k % GyroCols] = std::max(widest[k % GyroCols], std::min(DrawnW(widths, std::get<0>(flat[k]), 26), GyroTextW));
         for (const auto& [nm, got, id] : flat)
             if (used < ListSlots) {
-                const int tw = std::min(DrawnW(widths, nm, 26), GyroTextW);
                 o.I("nx.l." + std::to_string(used) + ".gx",
-                    std::max(0, (GyroTileW - GyroPic - GyroGap - tw) / 2 - GyroInset));
+                    std::max(0, (GyroTileW - GyroPic - GyroGap - widest[used % GyroCols]) / 2 - GyroInset));
                 slot(used++, nm, got ? 1 : 0, {}, icon(id));
             }
         title("Gyroids", "");

@@ -1026,6 +1026,21 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         }
         return true;
     }
+    if (g == "v5" && n == "chev") {
+        const Rgba light = key.Col("c", C("965c16"));
+        const auto shade = [](Rgba c, double f) {
+            return Rgba{static_cast<uint8_t>(c.r * f), static_cast<uint8_t>(c.g * f),
+                        static_cast<uint8_t>(c.b * f), c.a};
+        };
+        const Image ch = ui::Chevron(art, C("fffbe9"), 26, true);
+        const Image sh = ui::Chevron(art, draw::WithAlpha(shade(theme::Fill(light), 0.45), 150), 26, true);
+        out = Image{34, 34};
+        const double cx = 17, cy = 16;
+        draw::PasteC(out, sh, cx, cy + 2);
+        for (int k = -2; k <= 2; ++k)
+            draw::PasteC(out, ch, cx + k, cy);
+        return true;
+    }
     if (g == "seam") {
         const bool band = n == "band";
         const int w = std::clamp(key.Int("w", 600), 48, 1240);
