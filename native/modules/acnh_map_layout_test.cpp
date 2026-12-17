@@ -5,7 +5,13 @@
 
 using namespace acnh;
 static int fails = 0;
-#define CHECK(...) do { if (!(__VA_ARGS__)) { std::printf("FAIL line %d: %s\n", __LINE__, #__VA_ARGS__); ++fails; } } while (0)
+#define CHECK(...)                                                                                 \
+    do {                                                                                           \
+        if (!(__VA_ARGS__)) {                                                                      \
+            std::printf("FAIL line %d: %s\n", __LINE__, #__VA_ARGS__);                             \
+            ++fails;                                                                               \
+        }                                                                                          \
+    } while (0)
 
 namespace {
 struct Badge {
@@ -17,8 +23,8 @@ constexpr double Ppw = kZoomPpu;
 constexpr uint64_t Dt = 33;
 constexpr double Walk = 2.0;
 constexpr double Slack = 8.0;
-const std::vector<std::array<float, 4>> Icons{{600.f, 500.f, 26.25f, 22.5f}, {800.f, 500.f, 40.f, 40.f},
-                                              {680.f, 640.f, 26.25f, 22.5f}};
+const std::vector<std::array<float, 4>> Icons{
+    {600.f, 500.f, 26.25f, 22.5f}, {800.f, 500.f, 40.f, 40.f}, {680.f, 640.f, 26.25f, 22.5f}};
 
 MapRow Row() {
     MapRow r;
@@ -58,7 +64,7 @@ std::vector<std::array<double, 2>> Line(double x0, double z0, double x1, double 
         p.push_back({x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n});
     return p;
 }
-}
+} // namespace
 
 int main() {
     {
@@ -81,7 +87,8 @@ int main() {
         PinFollow f;
         const auto at = f.Step(300, 900, Icons, 1000);
         const auto want = PinOnMap(300, 900, kPinPlayer);
-        CHECK(std::abs(at[0] - want[0]) * kZoomPpu <= 2 && std::abs(at[1] - want[1]) * kZoomPpu <= 2);
+        CHECK(std::abs(at[0] - want[0]) * kZoomPpu <= 2 &&
+              std::abs(at[1] - want[1]) * kZoomPpu <= 2);
         PinFollow g;
         std::array<double, 2> first{}, last{};
         for (int i = 0; i < 90; ++i) {
@@ -95,7 +102,8 @@ int main() {
         for (int i = 0; i < 60; ++i)
             far = h.Step(300 + i * Walk, 900, Icons, 1000 + i * Dt);
         const auto spot = PinOnMap(300 + 59 * Walk, 900, kPinPlayer);
-        CHECK(std::abs(far[0] - spot[0]) * kZoomPpu <= 2 && std::abs(far[1] - spot[1]) * kZoomPpu <= 2);
+        CHECK(std::abs(far[0] - spot[0]) * kZoomPpu <= 2 &&
+              std::abs(far[1] - spot[1]) * kZoomPpu <= 2);
     }
     {
         MapRow r = Row();
@@ -109,7 +117,8 @@ int main() {
             std::vector<Badge> b{{"ant", static_cast<float>(420 + k * Walk), 560.f, 1},
                                  {"bea", static_cast<float>(940 - k * Walk), 566.f, 1},
                                  {"cub", 700.f, 572.f, 1},
-                                 {"dee", static_cast<float>(660 + k * 0.5 * Walk), static_cast<float>(700 - k * 0.5 * Walk), 1}};
+                                 {"dee", static_cast<float>(660 + k * 0.5 * Walk),
+                                  static_cast<float>(700 - k * 0.5 * Walk), 1}};
             std::map<std::string, std::array<double, 2>> raw;
             for (const Badge& x : b)
                 raw[x.label] = {x.x, x.z};
@@ -121,7 +130,8 @@ int main() {
                     worst = std::max(worst, Moved(at, last[x.label]) - allowed);
                     bad += Moved(at, last[x.label]) > allowed;
                 }
-                rows[x.label].push_back(static_cast<int>(std::lround((x.z - raw[x.label][1]) / Gap)));
+                rows[x.label].push_back(
+                    static_cast<int>(std::lround((x.z - raw[x.label][1]) / Gap)));
                 last[x.label] = at;
             }
             raw_last = raw;
@@ -136,7 +146,9 @@ int main() {
         for (const auto& [l, v] : rows)
             for (size_t i = 1; i < v.size(); ++i)
                 flips += v[i] != v[i - 1];
-        std::printf("badges: %d jumps over the bound, worst %.1f world units over, %d row changes\n", bad, worst, flips);
+        std::printf(
+            "badges: %d jumps over the bound, worst %.1f world units over, %d row changes\n", bad,
+            worst, flips);
         CHECK(bad == 0);
         CHECK(flips <= 2);
     }
@@ -149,7 +161,42 @@ int main() {
         }
         const auto want = PinOnMap(300, 950, kPinBadge);
         SideBySide(r, b, Gap, 1000);
-        CHECK(std::abs(b[0].x - want[0]) * kZoomPpu <= 2 && std::abs(b[0].z - want[1]) * kZoomPpu <= 2);
+        CHECK(std::abs(b[0].x - want[0]) * kZoomPpu <= 2 &&
+              std::abs(b[0].z - want[1]) * kZoomPpu <= 2);
+    }
+    {
+        MapRow r = Row();
+        r.icons.clear();
+        std::map<std::string, std::array<double, 2>> last, raw_last;
+        std::map<std::string, std::vector<int>> rows;
+        int bad = 0;
+        for (int i = 0; i <= 120; ++i) {
+            std::vector<Badge> b;
+            for (int k = 0; k < 10; ++k)
+                b.push_back({std::string(1, static_cast<char>('a' + k)),
+                             static_cast<float>(260 + k * 95 + (k % 2 ? 1 : -1) * i * 0.5 * Walk),
+                             static_cast<float>(800 + (k % 3) * 6), 1});
+            std::map<std::string, std::array<double, 2>> raw;
+            for (const Badge& x : b)
+                raw[x.label] = {x.x, x.z};
+            SideBySide(r, b, Gap, 1000 + i * Dt);
+            for (const Badge& x : b) {
+                if (i)
+                    bad += Moved({x.x, x.z}, last[x.label]) >
+                           1.5 * Moved(raw[x.label], raw_last[x.label]) + Slack;
+                rows[x.label].push_back(
+                    static_cast<int>(std::lround((x.z - raw[x.label][1]) / Gap)));
+                last[x.label] = {x.x, x.z};
+            }
+            raw_last = raw;
+        }
+        int flips = 0;
+        for (const auto& [l, v] : rows)
+            for (size_t i = 1; i < v.size(); ++i)
+                flips += v[i] != v[i - 1];
+        std::printf("crowd: %d jumps over the bound, %d row changes\n", bad, flips);
+        CHECK(bad == 0);
+        CHECK(flips <= 10);
     }
     std::printf(fails ? "acnh_map_layout_test FAIL %d\n" : "acnh_map_layout_test PASS\n", fails);
     return fails ? 1 : 0;

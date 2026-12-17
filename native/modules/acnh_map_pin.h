@@ -40,9 +40,10 @@ inline std::array<double, 2> PinOnMap(double x, double z, const MapPinSize& pin)
 /// when the pin's body (tip up `pin.up` px, `pin.half` px each side) overlaps an icon, the tip steps the shortest
 /// way off it: up onto the icon's top edge (the pin stands on the roof) or sideways past its side, whichever moves
 /// it less and lands clear of every icon (else the roof). Zoomed in, the icons grow faster than the pin, so a pin
-/// clear at zoom 1 stays clear.
+/// clear at zoom 1 stays clear. With `prefer` (the spot it stood on last sample) a way off that stays near it wins
+/// until another is clearly shorter, so a pin walking past an icon does not flip sides at its middle.
 inline std::array<double, 2> PinOffIcons(double x, double z, const std::vector<std::array<float, 4>>& boxes,
-                                         const MapPinSize& pin) {
+                                         const MapPinSize& pin, const std::array<double, 2>* prefer = nullptr) {
     const double hp = pin.half / kZoomPpu, up = pin.up / kZoomPpu;
     const auto hits = [&](double px, double pz, const std::array<float, 4>& b) {
         return std::abs(px - b[0]) < b[2] + hp && pz > b[1] - b[3] && pz - up < b[1] + b[3];
@@ -69,7 +70,11 @@ inline std::array<double, 2> PinOffIcons(double x, double z, const std::vector<s
         int best = 0;
         double best_d = 1e30;
         for (int k = 0; k < 3; ++k) {
-            const double d = std::abs(to[k][0] - x) + std::abs(to[k][1] - z);
+            const double d =
+                std::abs(to[k][0] - x) + std::abs(to[k][1] - z) +
+                (prefer
+                     ? 0.5 * (std::abs(to[k][0] - (*prefer)[0]) + std::abs(to[k][1] - (*prefer)[1]))
+                     : 0.0);
             if (d < best_d && clear(to[k][0], to[k][1]))
                 best = k, best_d = d;
         }
