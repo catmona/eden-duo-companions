@@ -906,9 +906,10 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         std::vector<std::string> whos{lab};
         // WHY: the game names Wisp's and Lottie's photos by the base label (NpcSpGst, NpcSpOtg) while the live labels are gstA/gstB and otgB; gulB and gul both have a face of their own, so they are two looks and Gullivarrr never takes Gulliver's photo
         if (lab.size() == 4 && lab[3] >= 'A' && lab[3] <= 'Z' &&
-            (art.ModelIcon("Layout_NpcIcon_" + lab).Empty() || art.ModelIcon("Layout_NpcIcon_" + lab.substr(0, 3)).Empty()))
+            (!art.Rom().Model("Layout_NpcIcon_" + lab) || !art.Rom().Model("Layout_NpcIcon_" + lab.substr(0, 3))))
             whos.push_back(lab.substr(0, 3));
-        if (!key.Flag("face")) {
+        const bool face = key.Flag("face");
+        if (!face) {
             for (const auto& w : whos)
                 if (out = art.ModelIcon("Layout_NpcBromide_NpcSp" + up(w)); !out.Empty())
                     break;
@@ -920,7 +921,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
                 return true;
             }
         }
-        const int d = std::clamp(key.Int("s", 256), 64, 400);
+        const int d = face ? std::clamp(key.Int("s", 256), 64, 400) : std::clamp(key.Int("s", 256), 8, 1024);
         Image f;
         for (const auto& w : whos)
             if (f = draw::CropAlpha(art.Tex("LLoadTips", "NpcSp" + up(w) + "^w")); !f.Empty())
