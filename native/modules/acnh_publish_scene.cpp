@@ -189,7 +189,9 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
     tk_house = at_home;
     const std::string who = !pv.who.empty() ? pv.who : at_home ? house_who : up ? talk.who : cc.phase != 0 ? std::string{} : s.talk_near;
     card_who = who;
-    m2_who = up && !at_home ? who : std::string{};
+    const bool listed = talk.phase == TalkSession::Phase::Tap &&
+                        std::find(vis_today.begin(), vis_today.end(), who) != vis_today.end();
+    m2_who = up && !at_home && !listed ? who : std::string{};
     if (!who.empty()) {
         const int64_t gd = s.clock_ok ? pub::GameDay(s) : 0;
         int item[2] = {-1, -1};

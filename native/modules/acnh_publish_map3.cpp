@@ -95,31 +95,6 @@ std::string WhenText(uint32_t hrs, int h, bool de, bool* now) {
     return {};
 }
 
-std::string ForYou(const std::string& v, bool de) {
-    struct F {
-        const char *lab, *en, *dt;
-    };
-    static const F Fs[] = {
-        {"hgh", "Buy clothes she has today", "Kauf ihre Kleidung von heute"},
-        {"skk", "Buy shoes, bags and hats", "Kauf Schuhe, Taschen und Hüte"},
-        {"slo", "Buy shrub starts to plant", "Kauf Strauchsetzlinge zum Pflanzen"},
-        {"cml", "Buy a mystery rug or wall", "Kauf einen Wunderteppich oder eine Tapete"},
-        {"cmlB", "Buy a mystery rug or wall", "Kauf einen Wunderteppich oder eine Tapete"},
-        {"hgc", "Dress to her theme for a gift", "Zieh dich nach ihrem Thema an, für ein Geschenk"},
-        {"bey", "Sell him fish for 1.5 times the price", "Verkauf ihm Fische zum 1,5-fachen Preis"},
-        {"chy", "Sell him bugs for 1.5 times the price", "Verkauf ihm Insekten zum 1,5-fachen Preis"},
-        {"boc", "Buy turnips to sell this week", "Kauf Rüben für diese Woche"},
-        {"gul", "Dig up his 5 lost parts", "Grab seine 5 verlorenen Teile aus"},
-        {"gulB", "Dig up his 5 lost parts", "Grab seine 5 verlorenen Teile aus"},
-        {"gstA", "Catch his 5 pieces for a gift", "Fang seine 5 Teile, für ein Geschenk"},
-        {"gstB", "Catch his 5 pieces for a gift", "Fang seine 5 Teile, für ein Geschenk"},
-    };
-    for (const auto& f : Fs)
-        if (v == f.lab)
-            return de ? f.dt : f.en;
-    return {};
-}
-
 const char* KindWord(int k, bool de) {
     static const char* const En[] = {"Bug", "Fish", "Sea creature", "Fossil", "Art"};
     static const char* const De[] = {"Insekt", "Fisch", "Meerestier", "Fossil", "Kunst"};
@@ -381,44 +356,6 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         o.T(p + "sub", std::string{KindWord(r.k, de)} + ", " + when);
     }
     o.I("mm.rare.n", clk && xs.collect_ok ? static_cast<int64_t>(rr) : -1);
-}
-
-void Publisher::BuildVisitorsToday(const live::LiveSnapshot& s) {
-    const bool de = lang == static_cast<int>(Lang::EUde);
-    uint64_t key = Mix(0x7157, static_cast<uint64_t>(lang + 2));
-    for (const auto& v : vis_today)
-        key = MixBytes(key, v.data(), v.size());
-    key = Mix(key, (uint64_t(s.kabu_sun) << 32) ^ uint64_t(s.wallet + 1));
-    key = Mix(key, s.clock_ok ? uint64_t(s.h) + 1 : 0);
-    if (o_vt.key == key)
-        return;
-    o_vt.Clear();
-    o_vt.key = key;
-    Out& o = o_vt;
-    const size_t n = std::min<size_t>(vis_today.size(), 4);
-    o.I("vt.n", static_cast<int64_t>(n));
-    for (size_t i = 0; i < 4; ++i) {
-        const std::string p = "vt." + std::to_string(i) + ".";
-        if (i >= n) {
-            for (const char* f : {"icon", "name", "what", "where", "for"})
-                o.T(p + f, "");
-            continue;
-        }
-        const std::string& v = vis_today[i];
-        o.T(p + "icon", std::string{Key} + "icon/npc/" + v + "?s=96");
-        o.T(p + "name", Msg("String/Npc/STR_SNpcName", v, v));
-        std::string what = VisitWhat(v, de), where = VisitWhere(v, de), mine = ForYou(v, de);
-        if (v == "boc" && s.kabu_sun > 0) {
-            what = std::to_string(s.kabu_sun) + (de ? " Sternis pro Rübe" : " Bells a turnip");
-            if (s.wallet >= 0) {
-                const int64_t buy = s.wallet / (int64_t(s.kabu_sun) * 10) * 10;
-                mine = de ? "Dein Geld reicht für " + Num(buy) + " Rüben" : "Your Bells buy " + Num(buy) + " turnips";
-            }
-        }
-        o.T(p + "what", what);
-        o.T(p + "where", where);
-        o.T(p + "for", mine);
-    }
 }
 
 // WHY: a mystery island's layout, name, rocks, fruit, dig spots and bottles have no reader

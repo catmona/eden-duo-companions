@@ -237,7 +237,6 @@ private:
     };
     /// What today's visitors do, by label; empty: no such visitor
     static std::string VisitWhat(const std::string& who, bool de);
-    static std::string VisitWhere(const std::string& who, bool de);
     std::vector<std::string> vis_today; ///< every visitor on the island today, the bar's order
     /// What the day adds to `who`'s talk card; false: nothing
     bool EventCard(const live::LiveSnapshot& s, const std::string& who, std::string& kick, std::vector<CardLine>& lines);
@@ -455,8 +454,6 @@ private:
     void BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, const char* p);
     Out o_mm; ///< map-museum: mm.* the wing, pockets to donate, out now, fossil sets, not caught yet
     void BuildMuseumPage(const live::LiveSnapshot& s);
-    Out o_vt; ///< map-visitors: vt.* every visitor today, what they do and where
-    void BuildVisitorsToday(const live::LiveSnapshot& s);
     Out o_mz; ///< map-mystery: mz.* on a mystery tour island, what is worth catching there
     void BuildMystery(const live::LiveSnapshot& s);
     bool mz_was = false;
@@ -478,6 +475,7 @@ private:
     int nd_mvisit = 0, nd_rows = 0;
     uint64_t nd_t0 = 0;
     bool ev3_live = false; ///< the event page could show (WhatToRead reads its recipes and storage)
+    int ev3_learned = 0, ev3_total = 0, ev3_craft = 0; ///< the day's festive DIYs: learned, in the set, craftable now
     Out o_abd;
     bool abd_in = false, abd_dismissed = false;
     bool phone_was_open = false;   ///< the last sample had the phone up (WhatToRead then reads the home grid)

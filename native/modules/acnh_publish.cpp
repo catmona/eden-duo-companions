@@ -1380,8 +1380,6 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     }
     BuildMuseumPage(s);
     Emit(host, o_mm);
-    BuildVisitorsToday(s);
-    Emit(host, o_vt);
     BuildMystery(s);
     Emit(host, o_mz);
     BuildTour(s);
