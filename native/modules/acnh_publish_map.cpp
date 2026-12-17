@@ -358,11 +358,12 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
         if (!l.empty() && cat && cat->FindVillager(l))
             who.push_back(l);
     const std::string chip = std::string{Key} + "ui/map/marker?s=40&c=68&dy=4";
-    const std::string_view r0 = who.empty() ? "gstB" : who[0], r1 = who.size() > 1 ? who[1] : r0;
+    const std::string wl = NpcLabel("Wisp"), wisp = wl.empty() ? std::string{"gstA"} : wl;
+    const std::string_view r0 = who.empty() ? std::string_view{wisp} : who[0], r1 = who.size() > 1 ? who[1] : r0;
     host.publish_text(host.userdata, "map.fchip.0", (chip + "&npc=" + std::string{r0}).c_str());
     host.publish_text(host.userdata, "map.fchip.1",
                       (chip + "&in=0&npc=" + std::string{r1}).c_str());
-    host.publish_text(host.userdata, "map.fchip.2", (chip + "&rim=f7cf46&fill=fff3c4&npc=gstA").c_str());
+    host.publish_text(host.userdata, "map.fchip.2", (chip + "&rim=f7cf46&fill=fff3c4&npc=" + wisp).c_str());
 }
 
 void Publisher::PublishVillagerFocus(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {

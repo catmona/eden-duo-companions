@@ -895,30 +895,45 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         return true;
     }
     if (g == "npcphoto") {
-        std::string who{key.Str("who")};
-        if (who.empty())
+        const std::string lab{key.Str("who")};
+        if (lab.empty())
             return false;
-        if (who[0] >= 'a' && who[0] <= 'z')
-            who[0] = static_cast<char>(who[0] - 'a' + 'A');
-        if (key.Flag("face")) {
-            const int d = std::clamp(key.Int("s", 256), 64, 400);
-            Image f = draw::CropAlpha(art.Tex("LLoadTips", "NpcSp" + who + "^w"));
-            // WHY: the loading tips hold only Otg, Rco and Sza faces; others take Layout_NpcIcon_<who>
-            if (f.Empty())
-                f = draw::CropAlpha(art.ModelIcon("Layout_NpcIcon_" + std::string{key.Str("who")}));
-            if (f.Empty())
-                return false;
-            out = Disc(art, d, key.Col("c", C("f6efd8")));
-            const theme::Scope raw{0};
-            draw::PasteC(out, draw::Fit(f, d * 0.8, d * 0.8), d / 2.0, d / 2.0 + d * 0.02);
-            return true;
+        const auto up = [](std::string w) {
+            if (w[0] >= 'a' && w[0] <= 'z')
+                w[0] = static_cast<char>(w[0] - 'a' + 'A');
+            return w;
+        };
+        std::vector<std::string> whos{lab};
+        // WHY: the game names Wisp's and Lottie's photos by the base label (NpcSpGst, NpcSpOtg) while the live labels are gstA/gstB and otgB; gulB and gul both have a face of their own, so they are two looks and Gullivarrr never takes Gulliver's photo
+        if (lab.size() == 4 && lab[3] >= 'A' && lab[3] <= 'Z' &&
+            (art.ModelIcon("Layout_NpcIcon_" + lab).Empty() || art.ModelIcon("Layout_NpcIcon_" + lab.substr(0, 3)).Empty()))
+            whos.push_back(lab.substr(0, 3));
+        if (!key.Flag("face")) {
+            for (const auto& w : whos)
+                if (out = art.ModelIcon("Layout_NpcBromide_NpcSp" + up(w)); !out.Empty())
+                    break;
+            if (out.Empty()) // WHY: a villager's photo is Layout_NpcBromide_NpcNml<who> (the places page's mystery-island visitor)
+                out = art.ModelIcon("Layout_NpcBromide_NpcNml" + up(lab));
+            if (!out.Empty()) {
+                if (const double s = key.Num("s", 0); s > 0)
+                    out = draw::Fit(out, s, s);
+                return true;
+            }
         }
-        out = art.ModelIcon("Layout_NpcBromide_NpcSp" + who);
-        if (out.Empty()) // WHY: a villager's photo is Layout_NpcBromide_NpcNml<who> (the places page's mystery-island visitor)
-            out = art.ModelIcon("Layout_NpcBromide_NpcNml" + who);
-        if (const double s = key.Num("s", 0); s > 0 && !out.Empty())
-            out = draw::Fit(out, s, s);
-        return !out.Empty();
+        const int d = std::clamp(key.Int("s", 256), 64, 400);
+        Image f;
+        for (const auto& w : whos)
+            if (f = draw::CropAlpha(art.Tex("LLoadTips", "NpcSp" + up(w) + "^w")); !f.Empty())
+                break;
+        // WHY: the loading tips hold only Otg, Rco and Sza faces; others, and a character the game has no photo of (Gullivarrr, Wisp), take the face on a disc
+        if (f.Empty())
+            f = draw::CropAlpha(art.NpcFace(lab));
+        if (f.Empty())
+            return false;
+        out = Disc(art, d, key.Col("c", C("f6efd8")));
+        const theme::Scope raw{0};
+        draw::PasteC(out, draw::Fit(f, d * 0.8, d * 0.8), d / 2.0, d / 2.0 + d * 0.02);
+        return true;
     }
     if (g == "nameplate") {
         const int w = std::clamp(key.Int("w", 300), 8, 1240), h = std::clamp(key.Int("h", 76), 8, 400);
