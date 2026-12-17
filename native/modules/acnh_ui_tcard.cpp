@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "acnh_event_card.h"
 #include "acnh_catalog.h"
 #include "acnh_draw.h"
 #include "acnh_romfs.h"
@@ -425,7 +426,7 @@ bool Board(Art& art, const ArtKey& key, int kind, const Pal& p, Image& out) {
     if (const Image line = gameicons::Dashes(src, x1 - 40 - cx, 4, 30, Th(p.dash)); !line.Empty())
         draw::Paste(out, line, cx, ay + 86);
     else for (int x = cx; x < x1 - 40; x += 30)
-        RRect(out, x, ay + 86, std::min(x + 18, x1 - 40), ay + 90, 2, p.dash);
+        RRect(out, x, ay + 86, std::min(x + 18, x1 - 40), ay + 90, 2, Th(p.dash));
     return true;
 }
 
@@ -547,7 +548,7 @@ bool Fact(Art& art, const ArtKey& key, const Pal& p, Image& out) {
         const int all = std::clamp(key.Int("n", 1), 1, 99), got = std::clamp(key.Int("g", 0), 0, all);
         const int y = Top + h / 2 + 14, x0 = 100, x1 = W - 28;
         const Rgba empty = theme::Mode() ? C(140, 136, 196) : EdgeDark;
-        if (all <= 10) {
+        if (evcard::DotsFit(all)) {
             constexpr int D = 30, G = 12;
             for (int i = 0; i < all; ++i)
                 Disc(art, out, x0 + i * (D + G), y, D, i < got ? Th(p.acc) : empty);

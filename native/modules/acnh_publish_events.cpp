@@ -3,6 +3,7 @@
 
 #include "acnh_bar_time.h"
 #include "acnh_fortune.h"
+#include "acnh_event_card.h"
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -748,6 +749,8 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
                                          : "In " + std::to_string(ev.season_in) + " days"),
                  de ? WdLongDe[w] : WdLongEn[w]);
         }
+        if (ev.season_in == 0 && s.h < 5)
+            add(3, DateTxt(ev.gd, ev.gd, s.h, de));
         add(what_icon[ev.season], L(what_en[ev.season], what_de[ev.season]));
         if (diys) {
             progress(20, L("Festive DIYs", "Festliche DIYs"), ev3_learned, ev3_total);
@@ -811,7 +814,8 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
             add(2, L("Facilities built: ", "Einrichtungen gebaut: ") + std::to_string(n) + L(" of 5", " von 5"));
         return true;
     }
-    if (who == ev.vis || std::find(vis_today.begin(), vis_today.end(), who) != vis_today.end()) {
+    if (evcard::VisitorRows(who == ev.vis, std::find(vis_today.begin(), vis_today.end(), who) != vis_today.end(),
+                            talk.phase == TalkSession::Phase::Tap)) {
         const Vis* v = nullptr;
         for (const auto& e : Visits)
             if (who == e.lab)

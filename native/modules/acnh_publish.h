@@ -239,8 +239,8 @@ private:
         int icon = 0;
         std::string text;
         bool pair = false;
-        int form = 0;          ///< 0 a fact, 1 a date (got = month, all = day), 2 progress (got of all)
-        std::string sub;       ///< a date's second line
+        int form = 0;
+        std::string sub;
         int got = 0, all = 0;
     };
     /// What today's visitors do, by label; empty: no such visitor
@@ -483,7 +483,7 @@ private:
     int nd_mvisit = 0, nd_rows = 0;
     uint64_t nd_t0 = 0;
     bool ev3_live = false; ///< the event page could show (WhatToRead reads its recipes and storage)
-    int ev3_learned = 0, ev3_total = 0, ev3_craft = 0; ///< the day's festive DIYs: learned, in the set, craftable now
+    int ev3_learned = 0, ev3_total = 0, ev3_craft = 0;
     Out o_abd;
     bool abd_in = false, abd_dismissed = false;
     bool phone_was_open = false;   ///< the last sample had the phone up (WhatToRead then reads the home grid)

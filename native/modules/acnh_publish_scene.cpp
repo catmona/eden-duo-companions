@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "acnh_event_card.h"
 #include "acnh_fortune.h"
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
@@ -191,9 +192,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
     tk_house = at_home;
     const std::string who = !pv.who.empty() ? pv.who : at_home ? house_who : up ? talk.who : cc.phase != 0 ? std::string{} : s.talk_near;
     card_who = who;
-    const bool listed = talk.phase == TalkSession::Phase::Tap &&
-                        std::find(vis_today.begin(), vis_today.end(), who) != vis_today.end();
-    m2_who = up && !at_home && !listed ? who : std::string{};
+    m2_who = up && !at_home && evcard::KeepsMoment(talk.phase == TalkSession::Phase::Tap) ? who : std::string{};
     if (!who.empty()) {
         const int64_t gd = s.clock_ok ? pub::GameDay(s) : 0;
         int item[2] = {-1, -1};
@@ -246,8 +245,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
         const bool has_day = EventCard(s, who, day_kick, day);
         const bool owl = who == "owl" && !wings[4].items.empty(), kat = !ev.kat.empty() && who == ev.kat;
         std::string key = who + "/" + std::to_string(gd) + "/" + std::to_string(lang) + "/" + std::to_string(own) + "/" + day_kick;
-        for (const CardLine& c : day)
-            key += "/" + c.text;
+        key += evcard::LinesKey(day) + evcard::PanelKey(has_day && talk.phase == TalkSession::Phase::Tap);
         for (size_t k = 0; k < 10; ++k)
             key += "/" + std::to_string(xs.talked[k]) + "," + std::to_string(xs.moving[k]) + "," + std::to_string(xs.gave[k]) + "," +
                    std::to_string(xs.friendship[k]);
@@ -698,9 +696,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             std::array<int, 4> rh{};
             int sum = 0;
             for (int k = 0; k < n; ++k)
-                sum += rh[k] = owl ? (k == 0 ? 420 : 150)
-                               : panel_tap ? (rows[k].type == 2 || rows[k].type == 8 ? 124 : rows[k].type == 9 ? 116 : 96)
-                               : rows[k].type == 2 || rows[k].type == 8 ? 140 : rows[k].type == 3 ? 164 : rows[k].type == 6 || rows[k].type == 9 ? 124 : 104;
+                sum += rh[k] = owl ? (k == 0 ? 420 : 150) : evcard::RowHeight(rows[k].type, panel_tap);
             constexpr int Inset = 38;
             const int aw = 488 + 44;
             const int foot = 112;
@@ -810,9 +806,10 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                                 return L(w.en, w.de);
                         return std::string{};
                     };
-                    wn[k] = {word(".n"), CardInk, piece, x, y + h / 2 - 46};
-                    luck[2 * k] = {word(".g"), CardAccText[1], piece, x, y + h / 2 - 7};
-                    luck[2 * k + 1] = {word(".b"), CardNear, piece, x, y + h / 2 + 27};
+                    const int lift = 5;
+                    wn[k] = {word(".n"), CardInk, piece, x, y + h / 2 - 46 - lift};
+                    luck[2 * k] = {word(".g"), CardAccText[1], piece, x, y + h / 2 - 7 - lift};
+                    luck[2 * k + 1] = {word(".b"), CardNear, piece, x, y + h / 2 + 27 - lift};
                     label(f + ".a", "", CardInk, piece, x, y);
                 } else if (r.type == 7) {
                     src.clear();
