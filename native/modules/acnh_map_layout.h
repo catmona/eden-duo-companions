@@ -38,17 +38,17 @@ inline constexpr uint64_t kWaterHold = 400;
 /// centre (on the frame's edge line, so the map card clips it to a half) and the arrow's centre, in world units.
 inline constexpr int kEdgeLeft = 1, kEdgeRight = 2, kEdgeTop = 3, kEdgeBottom = 4, kCornerTL = 5, kCornerTR = 6,
                      kCornerBL = 7, kCornerBR = 8;
-inline constexpr double kArrowInsetPx = 26.0;
-/// Past the frame by more than kFar1 / kFar2 units, the arrow shrinks and the glow fades a step; kFarBand either side.
+inline constexpr double kArrowInsetPx = 26.0, kCornerArrowInsetPx = 34.0;
+/// Past the frame by more than kFar1 / kFar2 units, the arrow and the glow shrink a step; kFarBand either side.
 inline constexpr double kFar1 = 80.0, kFar2 = 200.0, kFarBand = 6.0;
-inline constexpr float kEdgeArrowScale[3] = {1.0f, 0.86f, 0.74f}, kEdgeGlowAlpha[3] = {1.0f, 0.8f, 0.62f};
+inline constexpr float kEdgeArrowScale[3] = {1.0f, 0.92f, 0.86f}, kEdgeGlowScale[3] = {1.0f, 0.82f, 0.66f};
 // WHY: the Main page's map widget is 747 x 802 px at y 138 + v5.h14.mapdy and fits the island area by width; its card's sea runs from y 22 to the bar under the map at y 952 + mapdy (patch_swimmark asserts the sizes and the mapdy expression)
 inline constexpr double kHomePpu = 747.0 / kZoomW;
 inline constexpr double kFrameX0 = kZoomX0, kFrameX1 = kZoomX0 + kZoomW;
 inline constexpr double kFrameZ0 = kZoomZ0 - (802.0 / kHomePpu - kZoomH) / 2, kFrameZ1 = kZoomZ0 + kZoomH + (802.0 / kHomePpu - kZoomH) / 2;
 inline constexpr double kCardTopPx = 22.0, kCardBottomPx = 1056.0, kBarTopPx = 952.0, kMapMidPx = 138.0 + 401.0;
-// WHY: the island-name ribbon covers the card's top from x 215 to 575 px down to y 146 px; an arrow there sits under it
-inline constexpr double kRibbonX0Px = 215.0, kRibbonX1Px = 575.0, kRibbonBottomPx = 146.0;
+// WHY: the island-name ribbon covers the card's top from x 215 to 575 px; its plate ends at y 114 px (its tails reach 145 at the ends): there its bottom is the edge the glow sits on
+inline constexpr double kRibbonX0Px = 215.0, kRibbonX1Px = 575.0, kRibbonBottomPx = 114.0;
 inline double EdgeUnits(double px) {
     return px / kHomePpu;
 }
@@ -108,7 +108,8 @@ struct SwimPin {
                 far = past > up2 ? 2 : past > up1 ? 1 : 0;
             }
             if (edge) {
-                const double a = EdgeUnits(kArrowInsetPx);
+                const bool corner = side >= kCornerTL;
+                const double a = EdgeUnits(corner ? kCornerArrowInsetPx : kArrowInsetPx);
                 const bool lo_x = side == kEdgeLeft || side == kCornerTL || side == kCornerBL;
                 const bool hi_x = side == kEdgeRight || side == kCornerTR || side == kCornerBR;
                 const bool lo_z = side == kEdgeTop || side == kCornerTL || side == kCornerTR;
@@ -119,8 +120,10 @@ struct SwimPin {
                 tax = lo_x ? x0 + a : hi_x ? x1 - a : ax;
                 taz = lo_z ? z0 + a : hi_z ? z1 - a : az;
                 const double rib0 = x0 + EdgeUnits(kRibbonX0Px - 22.0), rib1 = x0 + EdgeUnits(kRibbonX1Px - 22.0);
-                if (side == kEdgeTop && tax > rib0 && tax < rib1)
-                    taz = z0 + EdgeUnits(kRibbonBottomPx - kCardTopPx) + a;
+                if (side == kEdgeTop && nx > rib0 && nx < rib1) {
+                    tgz = z0 + EdgeUnits(kRibbonBottomPx - kCardTopPx);
+                    taz = tgz + a;
+                }
                 if (!was || !moved_at)
                     gx = tgx, gz = tgz;
                 else {
