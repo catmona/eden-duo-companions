@@ -104,7 +104,7 @@ bool BuildFlowerArt(Art& art, const ArtKey& key, const std::string& piece, int i
             return false;
         if (key.Num("crop", 0) > 0)
             out = draw::CropAlpha(out);
-        out = draw::SizeTo(out, 0, key.Num("w", 84), key.Num("h", 84));
+        out = draw::SizeTo(draw::InkCentre(out, false), 0, key.Num("w", 84), key.Num("h", 84));
         flowers::Tone(out.rgba.data(), out.w, out.h, piece == "fade", theme::Mode() > 0);
         return true;
     }

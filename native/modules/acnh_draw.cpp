@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <numbers>
 #include <vector>
@@ -410,6 +411,44 @@ Image CropAlpha(const Image& img, int threshold) {
     if (x1 < 0)
         return img;
     return Crop(img, x0, y0, x1 + 1, y1 + 1);
+}
+
+Image InkCentre(const Image& img, bool grow) {
+    int top = 0;
+    for (int y = 0; y < img.h; ++y)
+        for (int x = 0; x < img.w; ++x)
+            top = std::max(top, int(img.At(x, y)[3]));
+    if (top < 40)
+        return img;
+    const int cut = (top + 1) / 2;
+    int x0 = img.w, y0 = img.h, x1 = -1, y1 = -1;
+    for (int y = 0; y < img.h; ++y)
+        for (int x = 0; x < img.w; ++x)
+            if (img.At(x, y)[3] >= cut) {
+                x0 = std::min(x0, x);
+                y0 = std::min(y0, y);
+                x1 = std::max(x1, x);
+                y1 = std::max(y1, y);
+            }
+    if (x1 < 0)
+        return img;
+    const int dx2 = x0 + x1 + 1 - img.w, dy2 = y0 + y1 + 1 - img.h;
+    if (dx2 == 0 && dy2 == 0)
+        return img;
+    const int ow = grow ? img.w + std::abs(dx2) : img.w, oh = grow ? img.h + std::abs(dy2) : img.h;
+    const int ox = grow ? (dx2 < 0 ? -dx2 : 0) : -dx2 / 2, oy = grow ? (dy2 < 0 ? -dy2 : 0) : -dy2 / 2;
+    Image out{ow, oh};
+    for (int y = 0; y < img.h; ++y) {
+        const int ty = y + oy;
+        if (ty < 0 || ty >= oh)
+            continue;
+        for (int x = 0; x < img.w; ++x) {
+            const int tx = x + ox;
+            if (tx >= 0 && tx < ow)
+                std::memcpy(out.At(tx, ty), img.At(x, y), 4);
+        }
+    }
+    return out;
 }
 
 Image FlipH(const Image& img) {
