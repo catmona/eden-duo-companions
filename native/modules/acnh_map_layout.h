@@ -70,6 +70,27 @@ struct MapRow {
     std::vector<std::array<float, 4>> icons; ///< boxes (centre x, z, half w, half h)
     float icon_gap = 0, icon_up = 0;
 };
+struct Spot {
+    float x = 0, dist = 1e9f;
+    bool ok = false;
+};
+inline Spot PickSpot(const std::vector<std::pair<float, float>>& no, float lo, float hi, float at, float was,
+                     float limit) {
+    const auto free = [&](float x) {
+        return x >= lo && x <= hi && std::none_of(no.begin(), no.end(), [&](const std::pair<float, float>& n) {
+                   return x > n.first + 0.01f && x < n.second - 0.01f;
+               });
+    };
+    const auto cost = [&](float c) { return std::abs(c - at) + (std::isnan(was) ? 0.f : 0.5f * std::abs(c - was)); };
+    Spot s{at, free(at) ? 0.f : 1e9f};
+    float least = free(at) ? cost(at) : 1e9f;
+    for (const auto& [a, b2] : no)
+        for (const float c : {a, b2})
+            if (free(c) && cost(c) < least)
+                s.x = c, s.dist = std::abs(c - at), least = cost(c);
+    s.ok = s.dist < 1e9f && s.dist < limit;
+    return s;
+}
 template <class B>
 inline void SideBySide(MapRow& r, std::vector<B>& b, float gap, uint64_t now) {
     std::vector<B*> p;
@@ -158,19 +179,9 @@ inline void SideBySide(MapRow& r, std::vector<B>& b, float gap, uint64_t now) {
             for (const auto& ic : r.icons)
                 if (std::abs(z - r.icon_up - ic[1]) < ic[3] + r.icon_gap)
                     no.emplace_back(ic[0] - ic[2] - r.icon_gap, ic[0] + ic[2] + r.icon_gap);
-            const auto free = [&](float x) {
-                return x >= lo && x <= hi &&
-                       std::none_of(no.begin(), no.end(), [&](const std::pair<float, float>& n) {
-                           return x > n.first + 0.01f && x < n.second - 0.01f;
-                       });
-            };
-            float best = at[i], dist = free(at[i]) ? 0.f : 1e9f,
-                  least = free(at[i]) ? cost(i, at[i]) : 1e9f;
-            for (const auto& [a, b2] : no)
-                for (const float c : {a, b2})
-                    if (free(c) && cost(i, c) < least)
-                        best = c, dist = std::abs(c - at[i]), least = cost(i, c);
-            if (dist < 1e9f && (step == 0.f || dist < 2.f * gap)) {
+            const Spot sp = PickSpot(no, lo, hi, at[i], was_x[i], step == 0.f ? 1e30f : 2.f * gap);
+            const float best = sp.x;
+            if (sp.ok) {
                 at[i] = best;
                 p[i]->z = z;
                 placed = true;

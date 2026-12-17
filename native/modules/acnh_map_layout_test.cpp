@@ -198,6 +198,59 @@ int main() {
         CHECK(bad == 0);
         CHECK(flips <= 10);
     }
+    {
+        const auto sp = PickSpot({{500.f, 890.f}}, 200.f, 1240.f, 600.f, 1200.f, 2.f * Gap);
+        std::printf("pick: x %.1f ok %d\n", sp.x, sp.ok);
+        CHECK(sp.ok && sp.x == 500.f);
+    }
+    {
+        MapRow r = Row();
+        r.icons.clear();
+        for (int k = 0; k < 12; ++k)
+            r.fixed.emplace_back(120.f + k * 80.f, 800.f);
+        r.order = {"fox"};
+        r.aside["fox"] = {0.f, -Gap, 500.f, -Gap};
+        r.ms = 1000;
+        std::vector<Badge> b{{"fox", 500.f, 800.f, 1}};
+        SideBySide(r, b, Gap, 1000 + Dt);
+        std::printf("row: fox at %.1f %.1f\n", b[0].x, b[0].z);
+        CHECK(std::abs(b[0].x - 500.f) < 0.5f && std::abs(b[0].z - (800.f - Gap)) < 0.5f);
+    }
+    {
+        MapRow r = Row();
+        r.icons.clear();
+        uint64_t now = 1000;
+        std::vector<Badge> b;
+        for (int i = 0; i <= 10; ++i, now += Dt) {
+            b = {{"gnu", 300.f, 950.f, 1}};
+            SideBySide(r, b, Gap, now);
+        }
+        const float was = b[0].x;
+        b = {{"hen", 300.f, 950.f, 1}};
+        SideBySide(r, b, Gap, now);
+        now += Dt;
+        b = {{"gnu", 300.f, 950.f, 1}, {"hen", 300.f, 950.f, 1}};
+        SideBySide(r, b, Gap, now);
+        std::printf("back: gnu moved %.1f\n", std::abs(b[0].x - was));
+        CHECK(std::abs(b[0].x - was) <= kMarkerGlide * 2 * Dt / 1000.f + 1.f);
+    }
+    {
+        const double hp = kPinPlayer.half / kZoomPpu, up = kPinPlayer.up / kZoomPpu;
+        int on = 0;
+        for (const auto& path : {Line(450, 520, 950, 520), Line(610, 380, 610, 700), Line(520, 600, 880, 440),
+                                 Line(700, 470, 500, 470)}) {
+            PinFollow f;
+            uint64_t now = 1000;
+            for (const auto& q : path) {
+                const auto at = f.Step(q[0], q[1], Icons, now += Dt);
+                for (const auto& bx : Icons)
+                    on += std::abs(at[0] - bx[0]) < bx[2] + hp - 0.01 && at[1] > bx[1] - bx[3] + 0.01 &&
+                          at[1] - up < bx[1] + bx[3] - 0.01;
+            }
+        }
+        std::printf("pin on an icon: %d samples\n", on);
+        CHECK(on == 0);
+    }
     std::printf(fails ? "acnh_map_layout_test FAIL %d\n" : "acnh_map_layout_test PASS\n", fails);
     return fails ? 1 : 0;
 }
