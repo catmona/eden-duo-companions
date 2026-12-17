@@ -6,6 +6,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <string_view>
 #include <vector>
 
 #include "acnh_types.h"
@@ -36,6 +37,48 @@ inline std::array<double, 2> PinOnMap(double x, double z, const MapPinSize& pin)
     return {in(x, kZoomX0 + pin.half / kZoomPpu, kZoomX0 + kZoomW - pin.half / kZoomPpu),
             in(z, kZoomZ0 + pin.up / kZoomPpu, kZoomZ0 + kZoomH - pin.down / kZoomPpu)};
 }
+// WHY: the game's player state table (Thor probe "table T1 n=329", 12-07) names the surface states cEnterInWater, cJumpInWater, cSwim*, cDemoSwimSpeak and the dive states cDive*, cDemoDiveSpeak
+inline constexpr int kWaterDry = 0, kWaterSwim = 1, kWaterDive = 2;
+inline int WaterOf(std::string_view sm) {
+    if (sm.starts_with("cDive") || sm == "cDemoDiveSpeak")
+        return kWaterDive;
+    if (sm.starts_with("cSwim") || sm == "cEnterInWater" || sm == "cJumpInWater" || sm == "cDemoSwimSpeak")
+        return kWaterSwim;
+    return kWaterDry;
+}
+/// World units past the drawn map before the pin takes its edge form, and back inside it before it leaves it.
+inline constexpr double kEdgeIn = 12.0, kEdgeOut = 8.0;
+/// A new water state shows once it has held this long; dry to wet shows at once.
+inline constexpr uint64_t kWaterHold = 400;
+/// The player's pin off the drawn map and in the water: edge (the true spot is past the map, with hysteresis),
+/// angle (screen degrees from the map to the true spot, 0 right, 90 up, in 5 degree steps) and water (held).
+struct SwimPin {
+    bool edge = false;
+    int angle = 0;
+    int water = kWaterDry;
+    int seen = kWaterDry;
+    uint64_t seen_at = 0;
+    void Update(double x, double z, int now_water, uint64_t now) {
+        if (x > -9000.0 && z > -9000.0) {
+            const double x0 = kZoomX0, x1 = kZoomX0 + kZoomW, z0 = kZoomZ0, z1 = kZoomZ0 + kZoomH;
+            const double nx = std::clamp(x, x0, x1), nz = std::clamp(z, z0, z1);
+            const double past = std::hypot(x - nx, z - nz);
+            const double inside = std::min({x - x0, x1 - x, z - z0, z1 - z});
+            if (!edge && past > kEdgeIn)
+                edge = true;
+            else if (edge && past == 0.0 && inside > kEdgeOut)
+                edge = false;
+            if (past > 0.0) {
+                const double deg = std::atan2(-(z - nz), x - nx) * 180.0 / 3.14159265358979323846;
+                angle = (static_cast<int>(std::lround(deg / 5.0)) * 5 + 360) % 360;
+            }
+        }
+        if (now_water != seen)
+            seen = now_water, seen_at = now;
+        if (seen != water && (water == kWaterDry || now - seen_at >= kWaterHold))
+            water = seen;
+    }
+};
 /// One night treatment for the whole island picture, base and zoom tiles alike (key ?n=1, published while clock.night):
 /// every drawn pixel takes the night shade kNightIsland (the C2 night sea 3a5a9a is the day sea 7fd8c1 at about this
 /// blue-heavy dim), so the land, the beaches, the rivers and the coast water sit in the night together and keep

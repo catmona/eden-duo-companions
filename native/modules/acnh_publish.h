@@ -203,6 +203,7 @@ private:
     std::map<std::string, std::pair<float, float>, std::less<>> villager_shown; ///< where each badge stands
 public:
     using NpcRow = MapRow;
+    SwimPin swim_pin; ///< the pin's edge form and water state (PublishPin)
     float pin_x = NAN, pin_z = NAN; ///< the player's pin as last published (PublishPin), NaN: none
 
 private:

@@ -86,6 +86,12 @@ void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapsho
     pin_x = static_cast<float>(at[0]), pin_z = static_cast<float>(at[1]);
     host.publish_f64(host.userdata, "player.x", at[0]);
     host.publish_f64(host.userdata, "player.z", at[1]);
+    swim_pin.Update(x, z, scene == "MainField" && s.player_ok ? WaterOf(s.player.name) : kWaterDry, live::NowMs());
+    if (host.publish_i64) {
+        host.publish_i64(host.userdata, "player.edge", swim_pin.edge ? 1 : 0);
+        host.publish_i64(host.userdata, "player.edge.a", swim_pin.angle);
+        host.publish_i64(host.userdata, "player.water", swim_pin.water);
+    }
 }
 
 // WHY: no save field holds where a villager is, so one without a live spot sits on their house
