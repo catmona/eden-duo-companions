@@ -41,12 +41,10 @@ double Moved(const std::array<double, 2>& a, const std::array<double, 2>& b) {
 }
 
 int PinWalk(std::vector<std::array<double, 2>> path, double& worst, int& off) {
-    PinFollow f;
-    uint64_t now = 1000;
     std::array<double, 2> last{}, raw_last{};
     int bad = 0;
-    for (size_t i = 0; i < path.size(); ++i, now += Dt) {
-        const auto at = f.Step(path[i][0], path[i][1], Icons, now);
+    for (size_t i = 0; i < path.size(); ++i) {
+        const auto at = PlayerPinSpot(path[i][0], path[i][1]);
         const auto spot = PinOnMap(path[i][0], path[i][1], kPinPlayer);
         off += std::abs(at[0] - spot[0]) * kZoomPpu > 2 || std::abs(at[1] - spot[1]) * kZoomPpu > 2;
         if (i) {
@@ -91,24 +89,21 @@ int main() {
         CHECK(off == 0);
     }
     {
-        PinFollow f;
-        const auto at = f.Step(300, 900, Icons, 1000);
+        const auto at = PlayerPinSpot(300, 900);
         const auto want = PinOnMap(300, 900, kPinPlayer);
         CHECK(std::abs(at[0] - want[0]) * kZoomPpu <= 2 &&
               std::abs(at[1] - want[1]) * kZoomPpu <= 2);
-        PinFollow g;
-        const auto first = g.Step(612, 530, Icons, 1000);
+        const auto first = PlayerPinSpot(612, 530);
         int moved = 0;
         for (int i = 1; i < 90; ++i)
-            moved += g.Step(612, 530, Icons, 1000 + i * Dt) != first;
+            moved += PlayerPinSpot(612, 530) != first;
         CHECK(moved == 0);
         const auto spot0 = PinOnMap(612, 530, kPinPlayer);
         CHECK(std::abs(first[0] - spot0[0]) * kZoomPpu <= 2 &&
               std::abs(first[1] - spot0[1]) * kZoomPpu <= 2);
-        PinFollow h;
         std::array<double, 2> far{};
         for (int i = 0; i < 60; ++i)
-            far = h.Step(300 + i * Walk, 900, Icons, 1000 + i * Dt);
+            far = PlayerPinSpot(300 + i * Walk, 900);
         const auto spot = PinOnMap(300 + 59 * Walk, 900, kPinPlayer);
         CHECK(std::abs(far[0] - spot[0]) * kZoomPpu <= 2 &&
               std::abs(far[1] - spot[1]) * kZoomPpu <= 2);

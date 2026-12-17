@@ -82,8 +82,7 @@ void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapsho
             return;
         x = a->second.first, z = a->second.second;
     }
-    static const std::vector<std::array<float, 4>> none;
-    const auto at = pin_follow.Step(x, z, scene == "MainField" ? icon_box : none, live::NowMs());
+    const auto at = PlayerPinSpot(x, z);
     pin_x = static_cast<float>(at[0]), pin_z = static_cast<float>(at[1]);
     host.publish_f64(host.userdata, "player.x", at[0]);
     host.publish_f64(host.userdata, "player.z", at[1]);

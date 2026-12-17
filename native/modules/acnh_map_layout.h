@@ -30,24 +30,9 @@ inline float GlideStep(uint64_t was, uint64_t now) {
                ? kMarkerGlide * static_cast<float>(now - was) / 1000.f
                : 1e9f;
 }
-struct PinFollow {
-    uint64_t ms = 0;
-    float ox = 0, oz = 0;
-    std::array<double, 2> to{NAN, NAN};
-    std::array<double, 2> Step(double x, double z, const std::vector<std::array<float, 4>>& boxes,
-                               uint64_t now) {
-        const bool fresh = !ms || now < ms || now - ms > kMarkerFresh;
-        const auto off =
-            PinOffIcons(x, z, boxes, kPinPlayer, fresh || std::isnan(to[0]) ? nullptr : &to);
-        to = off;
-        const float tx = static_cast<float>(off[0] - x), tz = static_cast<float>(off[1] - z);
-        Glide(ox, oz, tx, tz, GlideStep(ms, now));
-        if (PinOffIcons(x + ox, z + oz, boxes, kPinPlayer) != std::array<double, 2>{x + ox, z + oz})
-            ox = tx, oz = tz;
-        ms = now;
-        return PinOnMap(x + ox, z + oz, kPinPlayer);
-    }
-};
+inline std::array<double, 2> PlayerPinSpot(double x, double z) {
+    return PinOnMap(x, z, kPinPlayer);
+}
 struct MapRow {
     struct Aside {
         float ox = 0, oz = 0;

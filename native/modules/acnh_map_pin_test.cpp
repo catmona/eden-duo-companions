@@ -7,24 +7,6 @@ static int fails = 0;
 #define CHECK(...) do { if (!(__VA_ARGS__)) { std::printf("FAIL line %d: %s\n", __LINE__, #__VA_ARGS__); ++fails; } } while (0)
 
 int main() {
-    const double hp = kPinPlayer.half / kZoomPpu, up = kPinPlayer.up / kZoomPpu;
-    const std::vector<std::array<float, 4>> house{{600.f, 500.f, 20.f, 15.f}};
-    auto at = PinOffIcons(605, 516, house, kPinPlayer);
-    CHECK(at[1] <= 485.0 && at[0] == 605);
-    at = PinOffIcons(600, 500, house, kPinPlayer);
-    CHECK(at[1] <= 485.0 && at[1] > 484.0);
-    at = PinOffIcons(600, 516 + up, house, kPinPlayer);
-    CHECK(at[0] == 600 && at[1] == 516 + up);
-    at = PinOffIcons(600 + 20 + hp + 1, 500, house, kPinPlayer);
-    CHECK(at[0] == 600 + 20 + hp + 1 && at[1] == 500);
-    at = PinOffIcons(600 + 20 + hp - 2, 515 + up - 5, house, kPinPlayer);
-    CHECK(at[1] == 515 + up - 5 && at[0] > 600 + 20 + hp);
-    const std::vector<std::array<float, 4>> two{{600.f, 500.f, 20.f, 15.f}, {600.f, 440.f, 20.f, 15.f}};
-    at = PinOffIcons(600, 516, two, kPinPlayer);
-    for (const auto& b : two)
-        CHECK(!(std::abs(at[0] - b[0]) < b[2] + hp && at[1] > b[1] - b[3] && at[1] - up < b[1] + b[3]));
-    at = PinOffIcons(1, 2, {}, kPinPlayer);
-    CHECK(at[0] == 1 && at[1] == 2);
     Image im{3, 1};
     im.rgba = {0x7f, 0xd8, 0xc1, 255, 9, 9, 9, 0, 100, 160, 60, 255};
     Image dk = im;

@@ -207,7 +207,6 @@ public:
 
 private:
     NpcRow npc_row;
-    PinFollow pin_follow;
     void BuildBag(const live::LiveSnapshot& s);
     void BagRows(const live::LiveSnapshot& s, Catalog& cat);
     void PocketsV5(const live::LiveSnapshot& s, Catalog& cat); ///< Pockets page: pk.v.* (the item looked at)
