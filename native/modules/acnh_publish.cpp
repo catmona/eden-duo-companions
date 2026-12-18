@@ -693,12 +693,11 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
     const bool de = lang == static_cast<int>(Lang::EUde);
     {
         const std::string wt = de ? "Warte auf das Spiel" : "Waiting for the game";
+        // WHY: the plate is drawn as two halves of one 560 px card (h/patch_sweepsys.py), the runtime has no width bind
         const int pw = DrawnW(widths, wt, 34) + 130;
         o_static.T("txt.boot.wait", wt);
-        o_static.I("boot.wait.dx", -pw / 2);
-        static constexpr const char* Look[] = {"fefbea", "3a4c58", "393569", "24221c"};
-        for (int k = 0; k < 4; ++k)
-            o_static.T("boot.wait.p" + std::to_string(k), std::string{Key} + "ui/card?w=" + std::to_string(pw) + "&h=104&r=26&c=" + Look[k] + "&th=0");
+        o_static.I("boot.wait.dx", -std::min(pw, 560) / 2);
+        o_static.I("boot.wait.rx", std::min(pw, 560) / 2);
     }
     o_static.I("flow.de", de ? 1 : 0);
     o_static.I("flow.en", de ? 0 : 1);
