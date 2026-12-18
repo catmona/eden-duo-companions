@@ -165,27 +165,22 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             rows.push_back({std::move(r), order});
         }
         std::stable_sort(rows.begin(), rows.end(), [](const Sorted& x, const Sorted& y) { return x.order < y.order; });
-        int open = 0;
         for (auto& r : rows)
-            open += r.r.dim ? 0 : 1, a.push_back(std::move(r.r));
-        if (s.clock_ok)
-            place_bar_lab = open ? std::to_string(open) + (open == 1 ? " stall open at Harv's" : " stalls open at Harv's")
-                                 : "Harv's stalls are closed";
-        else
-            place_bar_lab = "Harv's island";
-        place_bar_ic = std::string{Key} + "ui/icon/island?s=48"; // WHY: Harv's face is not in the game's face table
+            a.push_back(std::move(r.r));
         // WHY: Katrina's and Harriet's hours are in no game table this module reads; Katrina's move-in is a Land.EventFlag
         tb = "Also on the plaza";
         {
             const std::string kat = NpcLabel("Katrina"), har = NpcLabel("Harriet");
             const int in = xs.place[live::ExtraSnapshot::Katrina];
-            Row k{kat.empty() ? std::string{} : Face(kat, 44), Msg("String/Npc/STR_SNpcName", kat, "Katrina"),
-                  in == 0 ? "not here yet" : "here today"};
-            k.face = 1, k.dim = in == 0 ? 1 : 0;
-            Row h{har.empty() ? std::string{} : Face(har, 44), Msg("String/Npc/STR_SNpcName", har, "Harriet"),
-                  "here today"};
+            Row h{har.empty() ? std::string{} : Face(har), Msg("String/Npc/STR_SNpcName", har, "Harriet"), "here today"};
             h.face = 1;
-            b = {std::move(k), std::move(h)};
+            if (in != 0) {
+                Row k{kat.empty() ? std::string{} : Face(kat), Msg("String/Npc/STR_SNpcName", kat, "Katrina"), "here today"};
+                k.face = 1;
+                b = {std::move(k), std::move(h)};
+            } else {
+                b = {std::move(h)};
+            }
         }
         break;
     }
