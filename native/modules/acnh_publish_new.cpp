@@ -133,9 +133,9 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
     for (int k = 1; k <= 4; ++k)
         o.I("nx.s" + std::to_string(k), scr == k ? 1 : 0);
     const std::string ui = std::string{Key} + "ui/";
-    const auto w44 = [&](const std::string& t) { return DrawnW(widths, t, 44); };
+    const auto w34 = [&](const std::string& t) { return DrawnW(widths, t, 34); };
     const auto title = [&](const std::string& t, const std::string& sub) {
-        const int pw = std::clamp(w44(t) + 64, 160, 880);
+        const int pw = std::clamp(w34(t) + 124, 160, 880);
         o.T("nx.title", t);
         o.T("nx.plate", ui + "nameplate?w=" + std::to_string(pw) + "&h=88&c=2f7a5e&cw=900");
         o.I("nx.subx", 24 + pw + 24);

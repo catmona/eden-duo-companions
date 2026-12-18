@@ -38,14 +38,14 @@ bool Pic(Art& art, int kind, int uid, int w, int h, int icon, Image& out) {
     return true;
 }
 
-void Hours(uint32_t mask, int w, int h, Image& out) {
+void Hours(uint32_t mask, int w, int h, Image& out, bool wrap_ok) {
     const double cap = 12, step = (w - 2 * cap) / 24;
     out = Image(w, h);
     draw::FillRoundRect(out, 0, 0, w, h, h / 2.0, {176, 154, 100, 255});
     draw::FillRoundRect(out, 2, 2, w - 2, h - 2, h / 2.0 - 2, {240, 230, 196, 255});
     for (int t = 1; t < 8; ++t)
         draw::FillRect(out, cap + t * 3 * step - 1, 8, cap + t * 3 * step + 1, h - 8, Line);
-    const bool wrap = (mask & 1) && ((mask >> 23) & 1) && (mask & 0xFFFFFF) != 0xFFFFFF;
+    const bool wrap = wrap_ok && (mask & 1) && ((mask >> 23) & 1) && (mask & 0xFFFFFF) != 0xFFFFFF;
     Image fill(w, h), inner(w, h);
     draw::FillRoundRect(inner, 4, 4, w - 4, h - 4, (h - 8) / 2.0, {255, 255, 255, 255});
     for (int a = 0; a < 24;) {
@@ -169,7 +169,7 @@ bool BuildCritterArt(Art& art, const ArtKey& key, const std::string& piece, Imag
         return true;
     }
     if (piece == "hours") {
-        Hours(static_cast<uint32_t>(std::strtoul(key.Str("m", "0").c_str(), nullptr, 16)), w, h, out);
+        Hours(static_cast<uint32_t>(std::strtoul(key.Str("m", "0").c_str(), nullptr, 16)), w, h, out, key.Flag("wrap"));
         return true;
     }
     if (piece == "rule") {
