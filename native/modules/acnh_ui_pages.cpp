@@ -851,7 +851,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         const Image m = draw::CropAlpha(art.Tex("LPocketBtn", "Maru128_00^s"), 128);
         if (m.Empty())
             return false;
-        const Rgba ring = theme::Fill(key.Col("r", C("c4ac78")));
+        const Rgba ring = key.Flag("nr") && theme::Look() == 3 ? C("8c86c4") : theme::Fill(key.Col("r", C("c4ac78")));
         const Rgba face = theme::Fill(key.Col("c", C("fdf8e6")));
         const theme::Scope raw{0};
         out = draw::MaskTint(draw::Resize(m, d, d), ring);

@@ -614,7 +614,7 @@ bool ArtArea(Art& art, const ArtKey& key, int kind, const Pal& p, Image& out) {
     const int w = std::clamp(key.Int("w", 530), 60, 1200), h = std::clamp(key.Int("h", 667), 60, 1000);
     out = Image(w, h);
     const Image tile = Pattern(art, kind);
-    const bool dim = key.Flag("nd") && theme::Mode();
+    const bool dim = key.Flag("nd") && theme::Look() == 3;
     RoundFill(out, 0, 0, w, h, 20, [&](int x, int y) {
         const Rgba c = tile.Empty() ? PatternAt(p, kind, x, y)
                                     : draw::Mix(p.pat, p.pat2, tile.At(x % tile.w, y % tile.h)[3] / 255.0f);
