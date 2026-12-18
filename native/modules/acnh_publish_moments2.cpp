@@ -488,7 +488,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                     for (const auto& [m, n] : r.materials)
                         if (m == most) {
                             rs.push_back({art(r.item, 52), name_of(r.item), "", "",
-                                          "needs " + Num(n) + " \xC2\xB7  has " + Num(most_n)});
+                                          "needs " + Num(n)});
                             break;
                         }
             pill("p2", rs.empty() ? "" : "Recipes to find", "");
@@ -624,7 +624,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             look(kit ? icon(kit, 190) : "", "", "", "In your pockets", kits > 0 ? Plural(kits, "kit", "kits") : std::string{"No kits"});
             band(low > 0 ? 2 : 0, "", low <= 0 ? std::string{} : "Each change takes " + (low == high ? Plural(low, "kit", "kits") : Num(low) + " to " + Num(high) + " kits"));
             const int64_t ksell = kit ? sell_of(kit) : 0;
-            facts({{"Nook's buys a kit for", bell34, ksell > 0 ? Num(ksell) : ""}});
+            facts({{"Nook's Cranny buys a kit for", bell34, ksell > 0 ? Num(ksell) : ""}});
             pill("p1", "", "");
             tiles({});
             for (const Can& x : cans)
@@ -643,7 +643,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
              : kits == 0         ? Plural(c.cost, "kit", "kits") + " a change: you have none"
                                  : Plural(c.cost, "kit", "kits") + " a change: " + Num(c.cost - kits) + " more needed");
         const int64_t sell = sell_of(c.id);
-        facts({{c.colours > 0 ? Plural(c.colours, "colour", "colours") + "  \xC2\xB7  Nook's buys" : std::string{"Nook's buys"}, bell34,
+        facts({{c.colours > 0 ? Plural(c.colours, "colour", "colours") + "  \xC2\xB7  Nook's Cranny buys" : std::string{"Nook's Cranny buys"}, bell34,
                 sell > 0 ? Num(sell) : ""}});
         pill("p1", "", "");
         tiles({});
@@ -669,9 +669,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             free += s.pockets[i].Empty() ? 1 : 0;
         if (s.pockets_ok)
             facts({{"Free spaces", ui + "icon/pocket?s=34", Num(free)},
-                   {"Nook's buys", bell34, tsell > 0 ? Num(tsell) : ""}});
+                   {"Nook's Cranny buys", bell34, tsell > 0 ? Num(tsell) : ""}});
         else
-            facts({{"Nook's buys", bell34, tsell > 0 ? Num(tsell) : ""}});
+            facts({{"Nook's Cranny buys", bell34, tsell > 0 ? Num(tsell) : ""}});
         pill("p1", "", "");
         tiles({});
         pill("p2", "", "");
