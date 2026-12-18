@@ -767,7 +767,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             const theme::Scope raw{0};
             out = Card(art, w, h, fill, r);
         } else if (key.Flag("flat") || key.Int("ne", 0)) {
-            const Rgba fill = theme::Fill(key.Col("c", C("fffbe8")));
+            const Rgba fill = key.Flag("ns") && theme::Mode() ? theme::Strip() : theme::Fill(key.Col("c", C("fffbe8")));
             const theme::Scope raw{0};
             out = draw::MaskTint(draw::Nine(art.Tex("LMenuDeviceBtn", "DeviceBtnBase^s"), 52, w, h, std::max(r, 2.0)), fill);
         } else

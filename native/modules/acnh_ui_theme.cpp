@@ -272,10 +272,10 @@ bool C2Accent(Rgba c, Rgba& out) {
         return false;
     }
     static constexpr std::pair<uint32_t, uint32_t> kAccent[] = {
-        {0x94d6c2, 0x3a5a9a}, {0x7fdcc4, 0x3a5a9a}, {0xfbe3d2, 0x6a3a78}, {0x7a6444, 0xc8c4f0},
-        {0xdcefd9, 0x2f6656}, {0xfbe9b8, 0x4a4a8e}, {0x63502c, 0x63502c}, {0x98bfa5, 0x98bfa5},
+        {0x94d6c2, 0x3a5a9a}, {0x7fdcc4, 0x3a5a9a}, {0xfbe3d2, kNightStrip}, {0x7a6444, 0xc8c4f0},
+        {0xdcefd9, kNightStrip}, {0xfbe9b8, kNightStrip}, {0x63502c, 0x63502c}, {0x98bfa5, 0x98bfa5},
         {0x2f7a5e, 0x2f7a5e}, {0xffec4c, 0xffec4c}, {0x7a8f98, 0x7c78b4},
-        {0xdcebd2, 0x2f6656}, {0xfbe3c6, 0x6a3a78},
+        {0xdcebd2, kNightStrip}, {0xfbe3c6, kNightStrip}, {0xc4ac78, 0x8c86c4},
         {0x7fd8c1, 0x3a5a9a}};
     for (const auto& [day, night] : kAccent)
         if (Num(c) == day) {
@@ -437,6 +437,10 @@ void Grain(Image& img) {
             p[2] = static_cast<uint8_t>(std::lround(p[2] + (0xc7 - p[2]) * k));
         }
     }
+}
+
+Rgba Strip() {
+    return t_c2 ? H(kNightStrip) : Fill(H(0xf6ebcb));
 }
 
 int Active() {

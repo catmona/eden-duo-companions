@@ -614,9 +614,14 @@ bool ArtArea(Art& art, const ArtKey& key, int kind, const Pal& p, Image& out) {
     const int w = std::clamp(key.Int("w", 530), 60, 1200), h = std::clamp(key.Int("h", 667), 60, 1000);
     out = Image(w, h);
     const Image tile = Pattern(art, kind);
+    const bool dim = key.Flag("nd") && theme::Mode();
     RoundFill(out, 0, 0, w, h, 20, [&](int x, int y) {
-        return Th(tile.Empty() ? PatternAt(p, kind, x, y)
-                               : draw::Mix(p.pat, p.pat2, tile.At(x % tile.w, y % tile.h)[3] / 255.0f));
+        const Rgba c = tile.Empty() ? PatternAt(p, kind, x, y)
+                                    : draw::Mix(p.pat, p.pat2, tile.At(x % tile.w, y % tile.h)[3] / 255.0f);
+        if (!dim)
+            return Th(c);
+        const auto f = [](uint8_t v) { return static_cast<uint8_t>(v * 0.52 + 0.5); };
+        return Rgba{f(c.r), f(c.g), f(c.b), c.a};
     });
     return true;
 }
