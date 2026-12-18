@@ -571,8 +571,8 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
             const std::string up = vision(Good[k], "Luck up: ");
             o.T(p + "g", up);
             o.T(p + "b", vision(Bad[k], "Luck down: "));
-            // WHY: the luck-down lines follow the luck-up lines (one to three, 37 px apart)
-            o.I(p + "dy", (std::min(lines_of(up), 3) - 3) * 37);
+            // WHY: the luck-down lines follow the luck-up lines (one to three, 32 px apart)
+            o.I(p + "dy", (std::min(lines_of(up), 3) - 3) * 32);
         }
     }
     if (scr == 0 || scr == 4)
