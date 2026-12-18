@@ -808,7 +808,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     const bool tiny = compact && segs.empty() && kind.empty();
     // WHY: the merchant stands framed in the looking-at card, as the villager card frames its poster (photo, pins, name plate)
     const bool mf = id >= 2 && id != 11 && !cat_page && !look_icon.empty() && look_icon.find("npcphoto") == std::string::npos;
-    static const char* const kWho[] = {"", "", "bpt", "bey", "chy", "fox", "slo", "skk", "cml", "hgc", "hgh", "", "hgh"};
+    static const char* const kWho[] = {"", "", "boc", "bey", "chy", "fox", "slo", "skk", "cml", "hgc", "hgh", "", "hgh"};
     // WHY: with a merchant the card is 20 short of full height (230 inside), so the item and the poster read as its main pictures
     const int cut = mf ? 20 : tiny ? 140 : compact ? 80 : 0;
     const int lift_px = (!cat_page ? (sec1 ? 0 : -320) : (sec1 ? -320 : -622)) - cut;
@@ -819,7 +819,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     }
     if (mf && band >= 0 && !band_txt.empty()) {
         kind = band_txt;
-        kicon = !band_icon.empty() ? band_icon : band_face;
+        kicon = !band_icon.empty() ? band_icon : std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit";
         band = -1;
         band_txt.clear();
     }
