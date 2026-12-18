@@ -359,7 +359,8 @@ bool NightIconKey(const ArtKey& key) {
     if (p[0] == "icon")
         return true;
     return p[0] == "ui" && KindOf(key) == Kind::Picture &&
-           !OneOf(p[1], {"map", "tex", "title", "ribbon", "swatch", "sparkle", "cursor", "tpin", "close"});
+           !OneOf(p[1], {"map", "tex", "title", "ribbon", "swatch", "sparkle", "cursor", "tpin", "close"}) &&
+           !(p[1] == "ward" && p.size() > 2 && p[2] == "ring");
 }
 
 Rgba Page(int mode, double x, double y) {

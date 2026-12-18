@@ -480,6 +480,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                                 most = m, most_n = h;
             look(most ? icon(most, 190) : "", "", "", most ? "In your pockets: " + Num(most_n) : "", most ? name_of(most) : "");
             band(0, "", "");
+            band_gap = true;
+            hty = 56;
             const int64_t msell = most ? sell_of(most) : 0;
             facts({{"Nook's Cranny buys one", bell34, msell > 0 ? Num(msell) : ""}});
             pill("p1", "", "");
@@ -851,7 +853,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         break;
     }
     o.T("m2.kicon40", kicon40);
-    o.I("m2.fy", compact ? -96 : band_gap ? -94 : 0);
+    o.I("m2.fy", compact ? -96 : band_gap ? -94 + hty : 0);
     o.I("m2.hty", hty);
     o.I("m2.bdy", bdy);
     const int cut = tiny ? 140 : compact ? 80 : 0;
