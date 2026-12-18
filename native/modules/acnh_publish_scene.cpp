@@ -634,8 +634,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 }
                 if (tf.notice == 0 && at_home && talked == 0) {
                     tf.notice = 3;
-                    tf.notice_text = talked ? L("You talked today", "Heute schon gesprochen")
-                                            : L("Not talked to yet today", "Heute noch nicht gesprochen");
+                    tf.notice_text = L("Not talked to yet today", "Heute noch nicht gesprochen");
                     tf.notice_icon = std::string{pub::Key} + "icon/npc/" + who + "?s=48";
                 }
                 tf.keep = (item[0] >= 0 ? 1 : 0) | (item[1] >= 0 ? 2 : 0);
@@ -946,8 +945,8 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     }
     t.T("tk.nt.t", on[0] ? f.notice_text : std::string{});
     t.T("tk.nt.i", on[0] ? f.notice_icon : std::string{});
-    static const char* const TierEn[] = {"Getting to know you", "Friends", "Good friends", "Best friends"};
-    static const char* const TierDe[] = {"Ihr lernt euch kennen", "Befreundet", "Gut befreundet", "Beste Freunde"};
+    static const char* const TierEn[] = {"New friends", "Friends", "Good friends", "Best friends"};
+    static const char* const TierDe[] = {"Neue Freunde", "Befreundet", "Gut befreundet", "Beste Freunde"};
     static const char* const StepEn[] = {"Gifts", "Catchphrase", "Greeting"};
     static const char* const StepDe[] = {"Geschenke", "Spruch", "Gru\xC3\x9F"};
     static constexpr int StepMark[] = {21, 6, 8};
@@ -966,10 +965,9 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
         if (!on[3] || !(keep >> k & 1))
             continue;
         const std::string p = "tk.kp." + std::to_string(slot++);
-        const bool known = f.own >= 0, have = known && (f.own >> k & 1) != 0;
+        const bool have = f.own >= 0;
         t.T(p, pre + "tkeep?k=1&w=272&h=" + std::to_string(TalkKeepH[tk_keep_sz]) + "&t=" + std::to_string(k) + "&s=" + (have ? "2" : "1") + "&who=" + who);
-        t.T(p + ".l", k == 0 ? std::string{have || !known ? (de ? "Foto" : "Photo") : (de ? "Noch kein Foto" : "No photo yet")}
-                             : std::string{have || !known ? "Poster" : (de ? "Noch kein Poster" : "No poster yet")});
+        t.T(p + ".l", k == 0 ? std::string{de ? "Foto" : "Photo"} : std::string{"Poster"});
     }
     for (int slot = on[3] ? std::popcount(static_cast<unsigned>(keep & 3)) : 0; slot < 2; ++slot) {
         t.T("tk.kp." + std::to_string(slot), std::string{});

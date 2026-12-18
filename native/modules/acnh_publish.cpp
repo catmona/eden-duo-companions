@@ -691,6 +691,15 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
             o_static.I(std::string{"txt."} + t.key + ".w", widths.Measure(v));
     }
     const bool de = lang == static_cast<int>(Lang::EUde);
+    {
+        const std::string wt = de ? "Warte auf das Spiel" : "Waiting for the game";
+        const int pw = DrawnW(widths, wt, 34) + 130;
+        o_static.T("txt.boot.wait", wt);
+        o_static.I("boot.wait.dx", -pw / 2);
+        static constexpr const char* Look[] = {"fefbea", "3a4c58", "393569", "24221c"};
+        for (int k = 0; k < 4; ++k)
+            o_static.T("boot.wait.p" + std::to_string(k), std::string{Key} + "ui/card?w=" + std::to_string(pw) + "&h=104&r=26&c=" + Look[k] + "&th=0");
+    }
     o_static.I("flow.de", de ? 1 : 0);
     o_static.I("flow.en", de ? 0 : 1);
     o_static.I("flow.dy1", de ? 32 : 0);
