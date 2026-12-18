@@ -524,15 +524,24 @@ bool Fact(Art& art, const ArtKey& key, const Pal& p, Image& out) {
         Pin(art, out, W / 2.0 - 12, 0, 24 / 36.0, p.acc, true);
         return true;
     }
-    if (type == 8) {
+    if (type == 8 || type == 10) {
         static const char* const MonEn[] = {"Jan.", "Feb.", "Mar.", "Apr.", "May", "June", "July", "Aug.", "Sep.", "Oct.", "Nov.", "Dec."};
         static const char* const MonDe[] = {"Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."};
         const int mo = std::clamp(key.Int("mo", 1), 1, 12), dd = std::clamp(key.Int("dd", 1), 1, 31);
+        const evcard::ClockFace face = evcard::ClockTag(std::clamp(key.Int("hr", 0), 0, 23), key.Int("de", 0) != 0);
         const int ty = Top + (h - 92) / 2;
         Plate(art, out, 14, ty, 86, ty + 92, 18, Th(p.acc));
         const gameicons::Source src = gameicons::From(art);
-        const Image m = src.text("ui", (key.Int("de", 0) ? MonDe : MonEn)[mo - 1], 22, Cream);
-        const Image d = src.text("ui", std::to_string(dd), 40, Cream);
+        const Image m = src.text("ui", type == 10 ? face.unit : std::string{(key.Int("de", 0) ? MonDe : MonEn)[mo - 1]}, 22, Cream);
+        const Image d = src.text("ui", type == 10 ? face.num : std::to_string(dd), 40, Cream);
+        if (type == 10) {
+            if (!d.Empty())
+                draw::Composite(out, d, 50 - d.w / 2, ty + 14);
+            if (!m.Empty())
+                draw::Composite(out, m, 50 - m.w / 2, ty + 78 - m.h);
+            Pin(art, out, W / 2.0 - 12, 0, 24 / 36.0, p.acc, true);
+            return true;
+        }
         if (!m.Empty())
             draw::Composite(out, m, 50 - m.w / 2, ty + 14);
         if (!d.Empty())
@@ -614,9 +623,14 @@ bool ArtArea(Art& art, const ArtKey& key, int kind, const Pal& p, Image& out) {
     const int w = std::clamp(key.Int("w", 530), 60, 1200), h = std::clamp(key.Int("h", 667), 60, 1000);
     out = Image(w, h);
     const Image tile = Pattern(art, kind);
+    const bool dim = key.Flag("nd") && theme::Look() == 3;
     RoundFill(out, 0, 0, w, h, 20, [&](int x, int y) {
-        return Th(tile.Empty() ? PatternAt(p, kind, x, y)
-                               : draw::Mix(p.pat, p.pat2, tile.At(x % tile.w, y % tile.h)[3] / 255.0f));
+        const Rgba c = tile.Empty() ? PatternAt(p, kind, x, y)
+                                    : draw::Mix(p.pat, p.pat2, tile.At(x % tile.w, y % tile.h)[3] / 255.0f);
+        if (!dim)
+            return Th(c);
+        const auto f = [](uint8_t v) { return static_cast<uint8_t>(v * 0.52 + 0.5); };
+        return Rgba{f(c.r), f(c.g), f(c.b), c.a};
     });
     return true;
 }

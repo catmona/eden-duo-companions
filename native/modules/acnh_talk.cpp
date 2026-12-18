@@ -48,13 +48,17 @@ void TalkSession::Tap(std::string_view label, uint64_t now) {
     if (phase != Phase::Talk)
         phase = Phase::None, Begin(label, Phase::Tap, now);
     dismissed = false;
-    tap_ms = now;
 }
 
 void TalkSession::Dismiss() {
     if (phase == Phase::Talk)
         dismissed = true;
     else
+        phase = Phase::None;
+}
+
+void TalkSession::Keep(bool listed) {
+    if (phase == Phase::Tap && !listed)
         phase = Phase::None;
 }
 
@@ -72,9 +76,11 @@ void TalkSession::Step(const TalkSample& s) {
             over_ms = s.now ? s.now : 1;
         if (over_ms && s.now - over_ms >= OverMs)
             phase = Phase::None, over_ms = 0;
-    } else if (phase == Phase::Tap && (s.away || s.now - tap_ms >= TapMs)) {
+    } else if (phase == Phase::Tap && (s.away || (!scene.empty() && !s.scene.empty() && s.scene != scene))) {
         phase = Phase::None;
     }
+    if (!s.scene.empty())
+        scene = s.scene;
     if (!talking)
         return;
 
