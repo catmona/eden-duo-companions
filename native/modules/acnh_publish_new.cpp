@@ -353,6 +353,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
             slot(used++, Clock(sh.h, sh.mi), 1, sh.w, ShowPic(sh.w));
         }
         o.I("nx.tv.rows", (used + 2) / 3);
+        o.T("nx.tv.later", now >= 18 * 60 ? "Tonight" : "Later today");
         const auto short_clock = [](int h, int mi) {
             h %= 12;
             char b[8];
