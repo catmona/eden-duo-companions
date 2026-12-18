@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "acnh_event_card.h"
 #include "acnh_talk.h"
 
 #include <cstdio>
@@ -118,6 +119,32 @@ void WorldTalkDismissKeepsSession() {
     CHECK(!t.Shown());
     CHECK(t.phase == TalkSession::Phase::Talk);
 }
+void CelesteTapClosesAt4() {
+    TalkSession t;
+    const uint64_t at = (3 * 60 + 55) * 60000ull;
+    t.Step(Idle(at));
+    t.Tap("ows", at);
+    for (uint64_t ms = at; ms <= at + 10 * 60000ull; ms += 1000) {
+        t.Step(Idle(ms));
+        const int min = static_cast<int>(ms / 60000);
+        t.Keep(acnh::evcard::CelesteListed(min / 60));
+        if (min < 4 * 60)
+            CHECK(t.Shown());
+    }
+    CHECK(!t.Shown());
+}
+
+void KeepLeavesWorldTalk() {
+    TalkSession t;
+    TalkSample s = Idle(1000);
+    s.player = "Talk";
+    s.free = false;
+    s.talker = "cat01";
+    t.Step(s);
+    t.Keep(false);
+    CHECK(t.Shown());
+    CHECK(t.phase == TalkSession::Phase::Talk);
+}
 } // namespace
 
 int main() {
@@ -128,6 +155,8 @@ int main() {
     WorldTalkReplacesTap();
     WorldTalkEndsAsBefore();
     WorldTalkDismissKeepsSession();
+    CelesteTapClosesAt4();
+    KeepLeavesWorldTalk();
     std::printf(fails ? "acnh_talk_test: %d FAIL\n" : "acnh_talk_test: PASS\n", fails);
     return fails ? 1 : 0;
 }

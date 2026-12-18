@@ -532,8 +532,16 @@ bool Fact(Art& art, const ArtKey& key, const Pal& p, Image& out) {
         const int ty = Top + (h - 92) / 2;
         Plate(art, out, 14, ty, 86, ty + 92, 18, Th(p.acc));
         const gameicons::Source src = gameicons::From(art);
-        const Image m = src.text("ui", type == 10 ? face.top : std::string{(key.Int("de", 0) ? MonDe : MonEn)[mo - 1]}, 22, Cream);
-        const Image d = src.text("ui", type == 10 ? face.big : std::to_string(dd), 40, Cream);
+        const Image m = src.text("ui", type == 10 ? face.unit : std::string{(key.Int("de", 0) ? MonDe : MonEn)[mo - 1]}, 22, Cream);
+        const Image d = src.text("ui", type == 10 ? face.num : std::to_string(dd), 40, Cream);
+        if (type == 10) {
+            if (!d.Empty())
+                draw::Composite(out, d, 50 - d.w / 2, ty + 14);
+            if (!m.Empty())
+                draw::Composite(out, m, 50 - m.w / 2, ty + 78 - m.h);
+            Pin(art, out, W / 2.0 - 12, 0, 24 / 36.0, p.acc, true);
+            return true;
+        }
         if (!m.Empty())
             draw::Composite(out, m, 50 - m.w / 2, ty + 14);
         if (!d.Empty())

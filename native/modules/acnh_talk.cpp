@@ -57,6 +57,11 @@ void TalkSession::Dismiss() {
         phase = Phase::None;
 }
 
+void TalkSession::Keep(bool listed) {
+    if (phase == Phase::Tap && !listed)
+        phase = Phase::None;
+}
+
 void TalkSession::Step(const TalkSample& s) {
     const bool talking = !s.away && s.player.find("Talk") != std::string_view::npos;
     if (!talking)

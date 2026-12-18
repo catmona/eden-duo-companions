@@ -130,6 +130,7 @@ void Publisher::BuildScene(const live::LiveSnapshot& s, bool ready, Out& o) {
                .scene = s.stage_name,
                .now = now});
     BuildEvents(s);
+    talk.Keep(std::find(ev_live_who.begin(), ev_live_who.end(), talk.who) != ev_live_who.end());
     bool up = talk.Shown() && talk.who != "fox" && talk.who != "sza";
 #if EDEN_ACNH_DIAGNOSTICS
     PollCardPreview(now);
@@ -834,7 +835,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 } else if (r.type == 8 || r.type == 10) {
                     src += r.type == 8 ? num("&mo=", r.got) + num("&dd=", r.all) : num("&hr=", r.got);
                     src += de ? "&de=1" : "";
-                    label(f + ".a", r.a, CardInk, piece, x, r.b.empty() ? y + h / 2 - (panel_tap ? 17 : 15) : y + h / 2 - 41, 6);
+                    label(f + ".a", r.a, CardInk, piece, x, r.b.empty() ? y + h / 2 - (panel_tap && r.type == 10 ? 17 : 15) : y + h / 2 - 41, 6);
                 } else if (r.type == 9) {
                     src += num("&g=", r.got) + num("&n=", r.all) + (r.icon < 0 ? num("&it=", -r.icon) : std::string{});
                     label(f + ".a", r.a, CardInk, piece, x, y + h / 2 - 39, 6);

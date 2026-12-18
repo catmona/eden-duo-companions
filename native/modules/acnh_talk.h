@@ -35,6 +35,8 @@ public:
     void Tap(std::string_view label, uint64_t now);
     /// A tab or backdrop tap.
     void Dismiss();
+    /// After the event list is built: a chip's card ends when its event is no longer listed.
+    void Keep(bool listed);
 
     bool Shown() const { return phase != Phase::None && !dismissed; }
     /// An NPC behind a counter, on a stage or at a desk: it may stay in its waiting state for the whole

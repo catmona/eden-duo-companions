@@ -32,14 +32,23 @@ inline int RowHeight(int type, bool panel) {
 }
 
 struct ClockFace {
-    std::string top, big;
+    std::string num, unit;
 };
 
 inline ClockFace ClockTag(int hour, bool de) {
     const int h = ((hour % 24) + 24) % 24;
     if (de)
-        return {"Uhr", std::to_string(h)};
-    return {h < 12 ? "AM" : "PM", std::to_string(h % 12 == 0 ? 12 : h % 12)};
+        return {std::to_string(h), "Uhr"};
+    return {std::to_string(h % 12 == 0 ? 12 : h % 12), h < 12 ? "AM" : "PM"};
+}
+
+// WHY: Celeste is out 8 PM-4 AM and listed as coming from 5 AM
+inline bool CelesteSoon(int h) {
+    return h >= 5 && h < 20;
+}
+
+inline bool CelesteListed(int h) {
+    return h >= 20 || h < 4 || CelesteSoon(h);
 }
 
 inline bool VisitorRows(bool day_visitor, bool listed, bool tap) {
