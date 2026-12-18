@@ -544,7 +544,8 @@ bool Fact(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     Disc(art, out, 18, dy, 64, type == 6 ? theme::IconPlate(p.light) : Th(p.acc));
     bool item_drawn = false;
     if (Image img; item > 0 && art.Load("icon/item/" + std::to_string(item), img) && !img.Empty()) {
-        draw::PasteC(out, draw::SizeTo(draw::CropAlpha(img, 8), 40, 0, 0), 50, dy + 32);
+        Disc(art, out, 24, dy + 6, 52, Th(Cream));
+        draw::PasteC(out, draw::SizeTo(draw::CropAlpha(img, 8), 38, 0, 0), 50, dy + 32);
         item_drawn = true;
     }
     if (type == 9) {
