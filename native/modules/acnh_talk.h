@@ -17,6 +17,7 @@ struct TalkSample {
     bool away = false;        ///< loading, title, online or the NookPhone: never part of a talk
     std::string_view talker;  ///< the nearest NPC in a talk state of its own ("" none)
     std::string_view near;    ///< the nearest visible NPC in reach ("" none)
+    std::string_view scene;   ///< the stage name ("" not read)
     uint64_t now = 0;         ///< steady ms
 };
 
@@ -25,12 +26,12 @@ public:
     static constexpr uint64_t OverMs = 100;  ///< control this long = over (6 samples; nobody talks again sooner)
     static constexpr uint64_t HostMs = 120;  ///< a host without a talk state of its own is certain after this
     static constexpr uint64_t OtherMs = 500; ///< another talker this long, while the talk goes on = a new talk
-    static constexpr uint64_t TapMs = 8000;  ///< a chip's card
 
     enum class Phase : uint8_t { None, Talk, Tap };
 
     void Step(const TalkSample& s);
-    /// A Today chip: the card of `label` (an NPC, or an event without one).
+    /// A Today chip: the card of `label` (an NPC, or an event without one). It stays until Dismiss, a scene
+    /// change, loading or a talk in the world.
     void Tap(std::string_view label, uint64_t now);
     /// A tab or backdrop tap.
     void Dismiss();
@@ -53,9 +54,8 @@ private:
 
     uint64_t talk_ms = 0;   ///< the player's talk states began (0 = not in one)
     uint64_t over_ms = 0;   ///< control / away began
-    uint64_t tap_ms = 0;
     uint64_t near_ms = 0, other_ms = 0;
-    std::string near_who, other;
+    std::string near_who, other, scene;
 };
 
 /// One NPC in reach of the talking player, as the actor-list walk sees it.

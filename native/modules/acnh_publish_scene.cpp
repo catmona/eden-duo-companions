@@ -127,6 +127,7 @@ void Publisher::BuildScene(const live::LiveSnapshot& s, bool ready, Out& o) {
                .away = !ready || s.loading || (s.phone_open && !PhoneDriveBusy()) || s.stage_name == "Title" || xs.online,
                .talker = s.talk_label,
                .near = s.talk_near,
+               .scene = s.stage_name,
                .now = now});
     BuildEvents(s);
     bool up = talk.Shown() && talk.who != "fox" && talk.who != "sza";
