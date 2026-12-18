@@ -679,7 +679,7 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
         if (ev.tour_state == 2) {
             add(7, L("The tourney is over", "Das Turnier ist vorbei"));
             add(21, L("Trade your points for prizes", "Tausch Punkte gegen Preise"));
-            clock(20, L("Until 8 PM, in the plaza", "Bis 20 Uhr auf dem Platz"));
+            clock(20, L("In the plaza", "Auf dem Platz"), L("until 8 PM", "bis 20 Uhr"));
         } else {
             clock(18, L("Ends today", "Endet heute"));
             if (ev.tourney == 1)
