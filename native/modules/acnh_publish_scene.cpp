@@ -352,9 +352,9 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             };
             auto day_rows = [&]() {
                 for (const CardLine& c : day) {
-                    if (c.form == 1) {
+                    if (c.form == 1 || c.form == 3) {
                         R r;
-                        r.type = 8, r.a = c.text, r.b = c.sub, r.got = c.got, r.all = c.all;
+                        r.type = c.form == 3 ? 10 : 8, r.a = c.text, r.b = c.sub, r.got = c.got, r.all = c.all;
                         rows.push_back(std::move(r));
                     } else if (c.form == 2) {
                         R r;
@@ -831,9 +831,10 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                                  CardAccText[kind], piece, colx + 452, y + 22 + 80 * w};
                     }
                     label(f + ".a", "", CardInk, piece, x, y);
-                } else if (r.type == 8) {
-                    src += num("&mo=", r.got) + num("&dd=", r.all) + (de ? "&de=1" : "");
-                    label(f + ".a", r.a, CardInk, piece, x, r.b.empty() ? y + h / 2 - 15 : y + h / 2 - 41, 6);
+                } else if (r.type == 8 || r.type == 10) {
+                    src += r.type == 8 ? num("&mo=", r.got) + num("&dd=", r.all) : num("&hr=", r.got);
+                    src += de ? "&de=1" : "";
+                    label(f + ".a", r.a, CardInk, piece, x, r.b.empty() ? y + h / 2 - (panel_tap ? 17 : 15) : y + h / 2 - 41, 6);
                 } else if (r.type == 9) {
                     src += num("&g=", r.got) + num("&n=", r.all) + (r.icon < 0 ? num("&it=", -r.icon) : std::string{});
                     label(f + ".a", r.a, CardInk, piece, x, y + h / 2 - 39, 6);
@@ -842,7 +843,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                           6);
                 }
                 label(f + ".b", r.type == 9 ? std::string{} : r.b, r.pair ? CardAccText[kind] : CardInk, piece,
-                      x, r.type == 2 || r.type == 8 ? y + h / 2 + 7 : y + h / 2 + 9, 6);
+                      x, r.type == 2 || r.type == 8 || r.type == 10 ? y + h / 2 + 7 : y + h / 2 + 9, 6);
                 t.T(f, src);
                 y += h + gap;
             }

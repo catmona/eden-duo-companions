@@ -26,9 +26,20 @@ inline bool KeepsMoment(bool tap) {
 }
 
 inline int RowHeight(int type, bool panel) {
-    if (panel && (type == 1 || type == 2 || type == 4 || type == 8 || type == 9))
-        return type == 2 || type == 8 ? 124 : type == 9 ? 116 : 96;
-    return type == 2 || type == 8 ? 140 : type == 3 ? 164 : type == 6 || type == 9 ? 124 : 104;
+    if (panel && (type == 1 || type == 2 || type == 4 || type == 8 || type == 9 || type == 10))
+        return type == 2 || type == 8 || type == 10 ? 124 : type == 9 ? 116 : 96;
+    return type == 2 || type == 8 || type == 10 ? 140 : type == 3 ? 164 : type == 6 || type == 9 ? 124 : 104;
+}
+
+struct ClockFace {
+    std::string top, big;
+};
+
+inline ClockFace ClockTag(int hour, bool de) {
+    const int h = ((hour % 24) + 24) % 24;
+    if (de)
+        return {"Uhr", std::to_string(h)};
+    return {h < 12 ? "AM" : "PM", std::to_string(h % 12 == 0 ? 12 : h % 12)};
 }
 
 inline bool VisitorRows(bool day_visitor, bool listed, bool tap) {

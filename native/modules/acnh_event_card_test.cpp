@@ -54,6 +54,16 @@ void WorldTalkKeepsRole() {
     CHECK(VisitorRows(true, false, false));
 }
 
+void ClockTagMatchesDateTag() {
+    CHECK(RowHeight(10, true) == RowHeight(8, true));
+    CHECK(RowHeight(10, false) == RowHeight(8, false));
+    CHECK(ClockTag(5, false).top == "AM" && ClockTag(5, false).big == "5");
+    CHECK(ClockTag(12, false).top == "PM" && ClockTag(12, false).big == "12");
+    CHECK(ClockTag(0, false).top == "AM" && ClockTag(0, false).big == "12");
+    CHECK(ClockTag(18, false).top == "PM" && ClockTag(18, false).big == "6");
+    CHECK(ClockTag(18, true).top == "Uhr" && ClockTag(18, true).big == "18");
+}
+
 void DotsStayOnPlate() {
     CHECK(DotsFit(8));
     CHECK(!DotsFit(9));
@@ -66,6 +76,7 @@ int main() {
     TapNeverOpensMoment();
     FortuneRowsKeepHeight();
     WorldTalkKeepsRole();
+    ClockTagMatchesDateTag();
     DotsStayOnPlate();
     std::printf("acnh_event_card_test %s (%d failed)\n", fails ? "FAIL" : "PASS", fails);
     return fails ? 1 : 0;
