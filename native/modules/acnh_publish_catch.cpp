@@ -149,8 +149,11 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
                 : p.find("Sea") != std::string::npos || p.find("Pier") != std::string::npos ? 2
                                                                                              : 0;
     }
+    bool all_year = s.hemi >= 0;
+    for (int mo = 1; mo <= 12 && all_year; ++mo)
+        all_year = CritterHours(*cat, k, c.item, mo, s.hemi) != 0;
     o_catch.T("catch.pic", std::string{Key} + "ui/crit/wpic/" + std::to_string(k) + "/" + std::to_string(c.uid) +
-                               "?w=332&h=332&full=1&water=" + std::to_string(water));
+                               (all_year ? "?w=332&h=420" : "?w=332&h=332") + "&full=1&water=" + std::to_string(water));
     const bool given = catch_k < 0 && s.donated_ok &&
                        std::find(s.donated.begin(), s.donated.end(), c.item) != s.donated.end();
     put("catch.band.on", !given);

@@ -211,7 +211,7 @@ bool BuildCritterArt(Art& art, const ArtKey& key, const std::string& piece, Imag
                 if (y < wave)
                     std::copy(top.At(x, y), top.At(x, y) + 4, out.At(x, y));
                 else if (y < wave + 2 && out.At(x, y)[3]) {
-                    const Rgba d = dim(0.72);
+                    const Rgba d = theme::Draw(dim(0.72));
                     out.At(x, y)[0] = d.r, out.At(x, y)[1] = d.g, out.At(x, y)[2] = d.b;
                 }
             }
