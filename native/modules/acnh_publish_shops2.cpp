@@ -991,9 +991,9 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                 if (std::max(a, b) < worst)
                     worst = std::max(a, b), best = sp;
             }
-            // WHY: a word too wide for a shelf tile's line (Magic-academy) breaks after its hyphen, as the game's names do; a name that splits at a space never does
+            // WHY: a word too wide for a shelf tile's line (Magic-academy) breaks after its hyphen, as the game's names do; a name that splits at a space within the label's wrap width (tile - 8) never does
             size_t hy = std::string::npos;
-            const bool space_fits = best != std::string::npos && worst <= (shelf_cols == 5 ? 186 : 330);
+            const bool space_fits = best != std::string::npos && worst <= (shelf_cols == 5 ? 210 : 364);
             for (size_t h = nm.find('-'); shelf && !space_fits && h != std::string::npos; h = nm.find('-', h + 1)) {
                 const int a = DrawnW(widths, nm.substr(0, h + 1), 26), b = DrawnW(widths, nm.substr(h + 1), 26);
                 if (std::max(a, b) < worst)

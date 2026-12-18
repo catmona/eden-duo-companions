@@ -416,7 +416,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                     have += StackCount(*cat, s.pockets[i]);
         }
         const int64_t designs = (tickets_price + 199) / 200;
-        std::vector<Fact> fs{{have < 0 && tickets_price > 0 ? "earned by " + Num(designs) + (designs == 1 ? " room design" : " room designs") : "Price",
+        std::vector<Fact> fs{{have < 0 && tickets_price > 0 ? Num(designs) + (designs == 1 ? " room design" : " room designs") : "Price",
                               ticket34, tickets_price > 0 ? Num(tickets_price) : ""}};
         if (have >= 0)
             fs.push_back({"Your tickets", ticket34, Num(have)});
