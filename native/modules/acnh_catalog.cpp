@@ -290,8 +290,12 @@ std::vector<std::string> Catalog::ItemIcons(uint16_t id, bool big) {
     // WHY: a caught critter's furniture picture is its tank or cage, so its pocket icon (Layout_MenuIcon_Fish40, _Ins29, _Uni ...) comes first at small sizes
     const bool critter = it->res_name.starts_with("FtrFish") || it->res_name.starts_with("FtrInsect") ||
                          it->res_name.starts_with("FtrDiveFish");
-    const bool own = big || (!critter && (it->res_name.starts_with("Ftr") ||
-                                          it->menu_icon == "Layout_MenuIcon_Leaf"));
+    // WHY: a piece of clothing's pocket icon is its kind's shared shirt, trousers or cap; its own picture is Layout_ClosetIcon_<ResName>
+    bool clothing = false;
+    for (const char* k : {"Tops", "Bottoms", "Cap", "Accessory", "Shoes", "Socks", "Bag"})
+        clothing = clothing || it->res_name.starts_with(k);
+    const bool own = big || clothing || (!critter && (it->res_name.starts_with("Ftr") ||
+                                                      it->menu_icon == "Layout_MenuIcon_Leaf"));
     if (own && !it->res_name.empty())
         for (const char* fam :
              {"Layout_FtrIcon_", "Layout_ClosetIcon_", "Layout_DIYRecipeIcon_",

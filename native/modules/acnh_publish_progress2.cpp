@@ -415,28 +415,22 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 if (!s.pockets[i].Empty() && s.pockets[i].id == tid)
                     have += StackCount(*cat, s.pockets[i]);
         }
-        std::vector<Fact> fs{{"Price", ticket34, tickets_price > 0 ? Num(tickets_price) : ""}};
+        const int64_t designs = (tickets_price + 199) / 200;
+        std::vector<Fact> fs{{have < 0 && tickets_price > 0 ? "earned by " + Num(designs) + (designs == 1 ? " room design" : " room designs") : "Price",
+                              ticket34, tickets_price > 0 ? Num(tickets_price) : ""}};
         if (have >= 0)
             fs.push_back({"Your tickets", ticket34, Num(have)});
         if (have >= 0 && tickets_price > 0)
             fs.push_back(have >= tickets_price ? Fact{"After buying", ticket34, Num(have - tickets_price)}
                                                : Fact{"Tickets short", ticket34, Num(tickets_price - have)});
-        // WHY: the tickets held are no item in ItemParam (no HotelTicket label in the 11,445 items)
-        if (have < 0 && tickets_price > 0) {
-            const int64_t r = (tickets_price + 199) / 200;
-            fs.push_back({"Earned by", ui + "icon/hotel?s=34", Num(r) + (r == 1 ? " design" : " designs")});
-        }
         static const char* const kOther[] = {"FtrHotelMug", "FtrHotelClockW", "FtrHotelTowelrackWall"};
         // WHY: a souvenir costs ItemParam.Price / 100 tickets
-        int64_t all4 = tickets_price, cheaper = 0;
+        int64_t cheaper = 0;
         for (const char* lab : kOther)
             if (const uint16_t id = by_label(lab))
                 if (const auto* ci = cat->FindItem(id); ci && ci->price > 0) {
-                    all4 += ci->price / 100;
                     cheaper += ci->price / 100 < tickets_price ? 1 : 0;
                 }
-        if (fs.size() < 3 && tickets_price > 0 && all4 > tickets_price)
-            fs.push_back({"All four", ticket34, Num(all4)});
         facts(fs);
         int listed = 0, known = 0;
         for (int k = 0; k < 3; ++k)
@@ -468,8 +462,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             rows('C', 1, {{ui + "icon/ticket?s=64", "Hotel Tickets", Num(have)}});
         } else {
             // WHY: owner 12-16 ("getting rid of that at the hotel desk thing is bad"): with no rooms or tickets read the desk card still tells what a room earns
-            section('C', 1, "At the hotel desk", "");
-            rows('C', 1, {{ui + "icon/hotel?s=64", "Each room you design earns", "200 Hotel Tickets"}});
+            section('C', 0, "At the hotel desk", "each room you design earns 200 Hotel Tickets");
+            rows('C', 0, {});
         }
         break;
     }

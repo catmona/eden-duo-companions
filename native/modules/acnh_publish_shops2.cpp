@@ -991,9 +991,10 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                 if (std::max(a, b) < worst)
                     worst = std::max(a, b), best = sp;
             }
-            // WHY: a word too wide for a shelf tile's line (Magic-academy) breaks after its hyphen, as the game's names do
+            // WHY: a word too wide for a shelf tile's line (Magic-academy) breaks after its hyphen, as the game's names do; a name that splits at a space never does
             size_t hy = std::string::npos;
-            for (size_t h = nm.find('-'); shelf && h != std::string::npos; h = nm.find('-', h + 1)) {
+            const bool space_fits = best != std::string::npos && worst <= (shelf_cols == 5 ? 186 : 330);
+            for (size_t h = nm.find('-'); shelf && !space_fits && h != std::string::npos; h = nm.find('-', h + 1)) {
                 const int a = DrawnW(widths, nm.substr(0, h + 1), 26), b = DrawnW(widths, nm.substr(h + 1), 26);
                 if (std::max(a, b) < worst)
                     worst = std::max(a, b), hy = h;
@@ -1020,13 +1021,15 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         o_s2.I(p + "yp", y + (rtwo || leif ? 10 : 0));
         o_s2.T(p + "count", cnt ? ct : "");
         o_s2.T(p + "txt", tx);
-        const std::string pt = tx + (id == 5 && !g.tag.empty() ? " " + g.tag : std::string{});
+        const std::string pt = tx;
         o_s2.T(p + "pt", pt);
         o_s2.I(p + "ptx", -(31 + DrawnW(widths, pt, shelf ? 26 : 34)) / 2);
         o_s2.I(p + "ny", shelf && shelf_cols == 5 && shown.find('\n') == std::string::npos ? 15 : 0);
-        const bool fresh = id == 12 && few_new && !xs.Collected(g.id);
-        o_s2.I(p + "new", fresh ? 1 : 0);
-        o_s2.T(p + "kicon", fresh ? std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit" : std::string{});
+        const bool fresh = id == 12 && few_new && !xs.Collected(g.id), real = id == 5 && g.tag.starts_with("real");
+        o_s2.I(p + "new", fresh || real ? 1 : 0);
+        o_s2.T(p + "kicon", real    ? std::string{Key} + "ui/check?d=44"
+                            : fresh ? std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit"
+                                    : std::string{});
     }
     const bool m_on = !grid_on && u.empty() && !msg.empty();
     o_s2.I("s2.m.on", m_on ? 1 : 0);
