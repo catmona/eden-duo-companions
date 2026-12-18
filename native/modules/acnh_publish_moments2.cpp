@@ -186,11 +186,11 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         o.T("m2.name", name);
     };
     const auto band = [&](int type, const std::string& bicon, const std::string& txt) {
-        static const char* const cols[] = {"", "fbe9b8", "dcefd9", "fbe3d2"};
+        static const char* const cols[] = {"", "fbe9b8", "dcefd9", "f8ecd6"};
         const bool on = type > 0 && type < 4 && !txt.empty();
         // WHY: final critic 12-16: Storage's flat band takes the Pockets DIY band's colour (its night tone too)
         o.T("m2.band", on ? ui + "card?w=872&h=64&r=22&c=" + (band_flat && type == 2 ? std::string{"dcefe0"} : std::string{cols[type]}) +
-                                (band_flat ? "&ne=1" : "")
+                                "&ne=1"
                           : std::string{});
         o.T("m2.bicon", on ? bicon : std::string{});
         o.T("m2.btxt", on ? txt : std::string{});
