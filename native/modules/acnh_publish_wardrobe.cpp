@@ -273,11 +273,11 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         o_ward.T("txt." + p + "st", st);
     }
     o_ward.T("txt.ward.others", ns ? (nb ? "The others like" : "What they like") : "");
-    o_ward.I("ward.oy", nb ? 0 : -200);
+    o_ward.I("ward.oy", nb ? (ns <= 3 ? 30 : 10) : (ns <= 3 ? -172 : -200));
     // WHY: critic round 4: up to three others take a wide cell with both styles on one 26 px line; more share 20 px
     // WHY: critic round 5: both rows share one column width across the card, from the heading's x
     const int cols = std::max({nb, ns <= 3 ? ns : 0, 3});
-    const int cell = ns ? (ns <= 3 ? 1112 / cols : 1112 / ns) : 0;
+    const int cell = ns ? (ns <= 3 ? 1112 / 3 : 1112 / ns) : 0;
     o_ward.I("ward.obig", ns > 0 && ns <= 3 ? 1 : 0);
     o_ward.I("ward.osm", ns > 3 ? 1 : 0);
     for (int k = 0; k < MaxRest; ++k) {
