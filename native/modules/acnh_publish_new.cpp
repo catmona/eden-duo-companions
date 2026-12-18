@@ -87,7 +87,8 @@ std::string ShowPic(const std::string& w) {
         {"Kids' show", "icon/menu/Candy"},   {"Cartoons", "icon/menu/Lollipop"},
         {"Movie", "icon/menu/Hanabi"},       {"Drama", "icon/menu/Rose1"},
         {"Documentary", "icon/menu/Fossil"}, {"Sports", "icon/menu/Tire"},
-        {"Music", "icon/menu/Ocarina"},      {"Secret show", "icon/menu/LostQuestMemo"}};
+        {"Music", "icon/menu/Ocarina"},      {"Secret show", "icon/menu/LostQuestMemo"},
+        {"Color bars", "icon/menu/FeatherRainbow"}, {"Static", "icon/menu/Transceiver"}};
     if (w == "Weather report")
         return std::string{Key} + "ui/today/wx/2?s=56&sky=1";
     for (const auto& [n, k] : Pic)
