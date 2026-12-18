@@ -45,6 +45,9 @@ void Hours(uint32_t mask, int w, int h, Image& out) {
     draw::FillRoundRect(out, 2, 2, w - 2, h - 2, h / 2.0 - 2, {240, 230, 196, 255});
     for (int t = 1; t < 8; ++t)
         draw::FillRect(out, cap + t * 3 * step - 1, 8, cap + t * 3 * step + 1, h - 8, Line);
+    const bool wrap = (mask & 1) && ((mask >> 23) & 1) && (mask & 0xFFFFFF) != 0xFFFFFF;
+    Image fill(w, h), inner(w, h);
+    draw::FillRoundRect(inner, 4, 4, w - 4, h - 4, (h - 8) / 2.0, {255, 255, 255, 255});
     for (int a = 0; a < 24;) {
         if (!((mask >> a) & 1)) {
             ++a;
@@ -53,10 +56,18 @@ void Hours(uint32_t mask, int w, int h, Image& out) {
         int b = a;
         while (b < 24 && ((mask >> b) & 1))
             ++b;
-        const double x0 = a == 0 ? 4 : cap + a * step, x1 = b == 24 ? w - 4 : cap + b * step;
-        draw::FillRoundRect(out, x0, 4, x1, h - 4, (h - 8) / 2.0, {111, 174, 72, 255});
+        const double x0 = a == 0 ? (wrap ? -h : 4) : cap + a * step, x1 = b == 24 ? (wrap ? w + h : w - 4) : cap + b * step;
+        draw::FillRoundRect(fill, x0, 4, x1, h - 4, (h - 8) / 2.0, {111, 174, 72, 255});
         a = b;
     }
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const uint8_t* s = fill.At(x, y);
+            const int k = s[3] * inner.At(x, y)[3] / 255;
+            uint8_t* o = out.At(x, y);
+            for (int c = 0; c < 3; ++c)
+                o[c] = static_cast<uint8_t>((s[c] * k + o[c] * (255 - k)) / 255);
+        }
 }
 
 void Shade(Image& img, Rgba c) {
