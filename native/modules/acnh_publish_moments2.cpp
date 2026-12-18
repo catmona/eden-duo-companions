@@ -167,6 +167,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     const std::string mile34 = ui + "icon/miles?s=34", mile44 = ui + "icon/miles?s=44";
     bool band_face = false;
     bool band_flat = false;
+    bool band_kk = false;
     std::string kicon40;
 
     const auto title = [&](const std::string& t, const std::string& sub) {
@@ -189,8 +190,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         static const char* const cols[] = {"", "fbe9b8", "dcefd9", "fbe3d2"};
         const bool on = type > 0 && type < 4 && !txt.empty();
         // WHY: final critic 12-16: Storage's flat band takes the Pockets DIY band's colour (its night tone too)
-        o.T("m2.band", on ? ui + "card?w=872&h=64&r=22&c=" + (band_flat && type == 2 ? std::string{"dcefe0"} : std::string{cols[type]}) +
-                                (band_flat ? "&ne=1" : "")
+        o.T("m2.band", on ? ui + "card?w=872&h=64&r=22&c=" +
+                                (band_kk ? std::string{"f8ecd6"} : band_flat && type == 2 ? std::string{"dcefe0"} : std::string{cols[type]}) +
+                                (band_flat || band_kk ? "&ne=1" : "")
                           : std::string{});
         o.T("m2.bicon", on ? bicon : std::string{});
         o.T("m2.btxt", on ? txt : std::string{});
@@ -754,6 +756,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
              rec ? name_of(rec->id) : own_ok && songs > 0 ? "You have every K.K. song" : "K.K.'s songs are not read");
         const bool sat = s.clock_ok && s.wday == 6;
         band_face = true;
+        band_kk = true;
         band(3, std::string{Key} + "icon/npc/tkkA?s=40",
              sat ? "Ask for it at his show tonight" : "Ask for it at his show");
         // WHY: Nook's Cranny does not sell K.K. songs; K.K. gives the one he plays, and Nook Shopping orders only songs you have

@@ -25,6 +25,7 @@ using namespace pub;
 
 namespace {
 constexpr int kk_start_h = 18;
+constexpr int celeste_h = 20;
 
 int WeekdayOf(int64_t day) { // WHY: 1970-01-01 was a Thursday
     return static_cast<int>(((day % 7) + 11) % 7);
@@ -185,12 +186,10 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     // WHY: the tourney runs 5 AM-8 PM: the round ends at 6 PM and the host stays in the plaza till 8 PM
     int tourney = s.clock_ok && s.hemi >= 0 && s.h >= 5 && s.h < 20 ? TourneyOn(gd, s.hemi) : 0;
     int tour_state = tourney ? (s.h >= 18 ? 2 : 1) : 0;
-    // WHY: Celeste is out 8 PM-4 AM
-    constexpr int celeste_h = 20;
     const bool ows = xs.visitors_ok &&
                      std::find(xs.visitors.begin(), xs.visitors.end(), "ows") != xs.visitors.end();
-    const bool celeste_soon = ows && s.clock_ok && s.h >= 5 && s.h < celeste_h;
-    bool celeste = ows && s.clock_ok && (s.h >= celeste_h || s.h < 4 || celeste_soon);
+    const bool celeste_soon = ows && s.clock_ok && evcard::CelesteSoon(s.h);
+    bool celeste = ows && s.clock_ok && evcard::CelesteListed(s.h);
     const int kk = xs.online ? 0 : KkDay(s, xs);
     int kk_state = 0;
     if (s.clock_ok && kk > 0 && s.h >= 5)
@@ -664,6 +663,9 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
     const auto progress = [&lines](int icon, std::string t, int got, int all) {
         lines.push_back({icon, std::move(t), false, 2, {}, got, all});
     };
+    const auto clock = [&lines](int hour, std::string t, std::string sub = {}) {
+        lines.push_back({3, std::move(t), false, 3, std::move(sub), hour, 0});
+    };
     Catalog* cat = services.catalog;
     if (who.empty())
         return false;
@@ -677,9 +679,9 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
         if (ev.tour_state == 2) {
             add(7, L("The tourney is over", "Das Turnier ist vorbei"));
             add(21, L("Trade your points for prizes", "Tausch Punkte gegen Preise"));
-            add(4, L("In the plaza until 8 PM", "Bis 20 Uhr auf dem Platz"));
+            clock(20, L("In the plaza", "Auf dem Platz"), L("until 8 PM", "bis 20 Uhr"));
         } else {
-            add(3, L("Today until 6 PM", "Heute bis 18 Uhr"));
+            clock(18, L("Ends today", "Endet heute"));
             if (ev.tourney == 1)
                 add(28, L("1 a fish, +2 for 3 or more", "1 je Fisch, +2 ab 3 Fischen"));
             add(11, L("Trophies 100 · 200 · 300", "Pokale 100 · 200 · 300"));
@@ -688,10 +690,15 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
     }
     if (who == "ows") {
         kick = L("Tonight", "Heute Nacht");
-        add(3, L("Visiting until 4 AM", "Zu Besuch bis 4 Uhr"));
         add(4, L("Walking around the island", "Läuft über die Insel"));
+        if (evcard::CelesteSoon(s.h))
+            clock(celeste_h, L("Arrives tonight", "Kommt heute Abend"));
+        else if (s.h < 5)
+            clock(4, L("Leaves at 4", "Geht um 4 Uhr"));
+        else
+            clock(4, L("Leaves after midnight", "Geht nach Mitternacht"));
         if (ev.wish >= 0)
-            add(27, L("Wishes tonight ", "Wünsche heute ") + std::to_string(ev.wish) + " / 20", true);
+            progress(27, L("Wishes tonight", "Wünsche heute"), ev.wish, 20);
         return true;
     }
     if (who.rfind("tkk", 0) == 0 && ev.kk_state >= 2) {
@@ -702,12 +709,12 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
                 : ev.kk_state == 4 && ev.kk_on != ev.gd ? (de ? std::string{"Spielt am "} + WdLongDe[day]
                                                               : std::string{"Plays on "} + WdLongEn[day])
                                                         : L("Plays tonight", "Spielt heute Abend"));
-        add(3, L("6 PM to midnight", "18 Uhr bis Mitternacht"));
         const int64_t left = std::max<int64_t>(
             (ev.kk_on - ev.gd) * 1440 + ((on ? 24 : kk_start_h) - s.h - (s.h < 5 ? 24 : 0)) * 60 - s.mi, 1);
-        add(3, (on ? L("Ends in ", "Endet in ") : L("Starts in ", "Beginnt in ")) +
-                   std::to_string(left >= 2880 ? left / 1440 : left >= 60 ? left / 60 : left) +
-                   (left >= 2880 ? L(" days", " Tagen") : left >= 60 ? L(" h", " Std.") : " min"));
+        clock(on ? 0 : kk_start_h, on ? L("Ends at midnight", "Endet um Mitternacht") : L("Starts", "Beginnt"),
+              std::string{"in "} +
+                  std::to_string(left >= 2880 ? left / 1440 : left >= 60 ? left / 60 : left) +
+                  (left >= 2880 ? L(" days", " Tagen") : left >= 60 ? L(" h", " Std.") : " min"));
         add(4, L("In the plaza", "Auf dem Platz"));
         return true;
     }
@@ -792,7 +799,7 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
                     got += r.uid < 2048 && (s.recipe_collect[r.uid >> 3] >> (r.uid & 7)) & 1;
                 }
             if (all)
-                add(20, L("Mermaid DIYs learned ", "Nixen-DIYs gelernt: ") + std::to_string(got) + L(" of ", " von ") + std::to_string(all));
+                progress(20, L("Mermaid DIYs", "Nixen-DIYs"), got, all);
         }
         return true;
     }
@@ -812,7 +819,7 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
             n = n < 0 || v < 0 ? -1 : n + (v > 0);
         }
         if (n >= 0)
-            add(2, L("Facilities built: ", "Einrichtungen gebaut: ") + std::to_string(n) + L(" of 5", " von 5"));
+            progress(2, L("Facilities built", "Einrichtungen gebaut"), n, 5);
         return true;
     }
     if (evcard::VisitorRows(who == ev.vis, std::find(vis_today.begin(), vis_today.end(), who) != vis_today.end(),
@@ -849,7 +856,10 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
             }
         }
         add(who.rfind("gul", 0) == 0 ? 11 : 21, mine);
-        add(3, who == "boc" ? L("Gone at noon", "Um 12 Uhr weg") : L("Gone by 5 AM tomorrow", "Morgen um 5 Uhr weg"), true);
+        if (who == "boc")
+            clock(12, L("Leaves today", "Geht heute"));
+        else
+            clock(5, L("Leaves tomorrow", "Geht morgen"));
         return true;
     }
     return false;
