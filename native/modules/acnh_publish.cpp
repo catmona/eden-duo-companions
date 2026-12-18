@@ -682,6 +682,10 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
             for (size_t i = v.find(' '); i != std::string::npos && i + 1 < v.size(); i = v.find(' ', i + 1))
                 if (v[i + 1] >= 'A' && v[i + 1] <= 'Z')
                     v[i + 1] = static_cast<char>(v[i + 1] - 'A' + 'a');
+        // WHY: U+E0E0 is the game font's A-button disc; DESIGN.md rule 42 draws a wooden button's icon in its cream ink straight on the wood
+        if (std::string_view{t.key} == "title.press")
+            for (size_t i = v.find("\xEE\x83\xA0"); i != std::string::npos; i = v.find("\xEE\x83\xA0", i))
+                v.replace(i, 3, "A");
         o_static.T(std::string{"txt."} + t.key, v);
         if (t.width)
             o_static.I(std::string{"txt."} + t.key + ".w", widths.Measure(v));

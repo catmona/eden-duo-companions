@@ -438,8 +438,21 @@ bool Poster(Art& art, const ArtKey& key, const Pal& p, Image& out, std::string& 
     Plate(art, out, 0, 0, w, h, 8, Th(Cream));
     const PosterSource src = FindPoster(art, key.Str("who"), key.Flag("ph"));
     note = " src " + std::to_string(src.x1 - src.x0) + "x" + std::to_string(src.y1 - src.y0);
+    const auto stamp = [&] {
+        if (!key.Flag("td"))
+            return;
+        const Image tx = gameicons::From(art).text("ui", key.Int("de", 0) ? "Heute gesprochen" : "Talked today", 26, Cream);
+        if (tx.Empty())
+            return;
+        const int sw = tx.w + 40 + 34, sh = 48, x0 = B + 14, y0 = B + 14;
+        Plate(art, out, x0, y0 + 4, x0 + sw, y0 + sh + 4, sh / 2, Th(Shade));
+        Plate(art, out, x0, y0, x0 + sw, y0 + sh, sh / 2, Th(p.acc));
+        Glyph(art, out, 11, x0 + 20 + 13, y0 + sh / 2.0, 26, Cream);
+        draw::Composite(out, tx, x0 + 20 + 34, y0 + (sh - tx.h) / 2);
+    };
     if (!src.img.Empty()) {
         draw::Composite(out, CoverPicture(src, w - 2 * B, h - 2 * B), B, B);
+        stamp();
         return true;
     }
     draw::FillRect(out, B, B, w - B, h - B, p.light);
@@ -449,6 +462,7 @@ bool Poster(Art& art, const ArtKey& key, const Pal& p, Image& out, std::string& 
         const Image f = draw::Fit(face, (w - 2 * B) * 0.9, (h - 2 * B) * 0.9);
         draw::Composite(out, f, (w - f.w) / 2, (h - f.h) / 2);
     }
+    stamp();
     return true;
 }
 
@@ -665,7 +679,8 @@ bool Keepsake(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     if (pic.Empty())
         return false;
     out = Image(w, h);
-    Image f = draw::Fit(draw::CropAlpha(pic), w - 16, h - 4);
+    const int fh = std::min(h - 4, (w - 16) * 10 / 9);
+    Image f = draw::Fit(draw::CropAlpha(pic), w - 4, fh);
     if (!have) {
         const bool day = theme::Mode() == 0;
         const Rgba bg = day ? Th(Cream) : C(196, 200, 226);

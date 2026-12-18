@@ -479,7 +479,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             look(most ? icon(most, 190) : "", "", "", most ? "In your pockets: " + Num(most_n) : "", most ? name_of(most) : "");
             band(0, "", "");
             const int64_t msell = most ? sell_of(most) : 0;
-            facts({{"Nook's buys one", bell34, msell > 0 ? Num(msell) : ""}});
+            facts({{"Nook's Cranny buys one", bell34, msell > 0 ? Num(msell) : ""}});
             pill("p1", "", "");
             tiles({});
             std::vector<Row> rs;
@@ -502,7 +502,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             mats += (mats.empty() ? "" : ", ") + Num(n) + " " + lower(name_of(m));
         look(art(top.item, 190), "", "", n_top > 0 ? "Most you can cook now" : "Closest to cooking", name_of(top.item));
         const int64_t sell = sell_of(top.item);
-        const std::string sells = sell > 0 ? "Nook's buys one for " + Num(sell) : std::string{};
+        const std::string sells = sell > 0 ? "Nook's Cranny buys one for " + Num(sell) : std::string{};
         if (n_top > 0)
             band(2, "", "Enough for " + Num(n_top) + (sells.empty() || kMomentsVersion == 2 ? "" : "  \xC2\xB7  " + sells));
         else {
@@ -514,7 +514,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         }
         facts({});
         if (kMomentsVersion == 2)
-            facts({{"Nook's buys one", bell34, sell > 0 ? Num(sell) : ""}});
+            facts({{"Nook's Cranny buys one", bell34, sell > 0 ? Num(sell) : ""}});
         if (kMomentsVersion == 2) {
             std::vector<Tile> ts;
             for (const auto& [m, n] : top.materials)

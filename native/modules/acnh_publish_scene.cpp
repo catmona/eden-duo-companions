@@ -632,7 +632,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                         tf.notice_icon = std::string{pub::Key} + "icon/item/" + std::to_string(gift_id) + "?s=48&trim=1";
                     }
                 }
-                if (tf.notice == 0 && at_home && talked >= 0) {
+                if (tf.notice == 0 && at_home && talked == 0) {
                     tf.notice = 3;
                     tf.notice_text = talked ? L("You talked today", "Heute schon gesprochen")
                                             : L("Not talked to yet today", "Heute noch nicht gesprochen");
@@ -859,7 +859,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             TalkPage(s, t, who, name, kick, tk_res);
         }
     }
-    tk_live = up && !at_home && !who.empty() && tk_mode == 1;
+    tk_live = up && !at_home && !who.empty() && tk_mode > 0;
     const bool house_up = at_home && !who.empty() && !page_priority::Yields(page_priority::Pg::TalkHouse, claims);
     o.I("tk.on", tk_live || house_up ? tk_mode : 0);
     lang = game_lang;
@@ -886,13 +886,14 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     t.T("tk.name", card ? name : std::string{});
     t.T("tk.kick", card ? kick : std::string{});
     t.T("tk.face", card ? std::string{pub::Key} + "icon/npc/" + who + "?s=58" : std::string{});
-    t.T("tk.kg.icon", card ? pre + "tglyph?k=1&d=68&i=" + std::to_string(resident || tk_house ? 12 : 4) : std::string{});
+    t.T("tk.kg.icon", card ? pre + "tglyph?k=1&d=68&i=" + std::to_string(resident || tk_house ? 8 : 4) : std::string{});
 
     // WHY: the page's places (h/patch_v5talkr2.py): the column runs ColTop .. Foot (the mat's foot); the photo and poster sit on its foot
     // WHY: Lift = the kicker's likes line (h/patch_v5talkr2.py, y 262): with the likes in their own section the kicker rule and column rise by it
     constexpr int ColTop = 310, Foot = 990, Gap = 32, LabelH = 36, Lift = 36;
     constexpr int SecH[TalkSections] = {80, 180, 80, 220, 80};
-    bool on[TalkSections] = {card && f.notice > 0, card && f.tier >= 0, card && !f.bday.empty(), card && f.keep != 0, false};
+    const int keep = f.own >= 0 ? f.keep & f.own : f.keep;
+    bool on[TalkSections] = {card && f.notice > 0, card && f.tier >= 0, card && !f.bday.empty(), card && keep != 0, false};
     // WHY: no pattern in spare room (owner 12-16): the photo and poster take the largest size step that fits, and the likes get their own section when the slots can still be large
     const auto fit = [&](bool likes) {
         int top = likes ? SecH[4] : 0, ntop = likes ? 1 : 0;
@@ -906,7 +907,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
                 sz = i;
         return sz;
     };
-    on[4] = on[3] && !f.hobby_t.empty() && fit(true) >= 2;
+    on[4] = card && !f.hobby_t.empty() && (!on[3] || fit(true) >= 2);
     tk_keep_sz = std::max(0, fit(on[4]));
     t.T("tk.lk", card && !on[4] ? f.likes : std::string{});
     t.I("tk.kr.dy", on[4] ? -Lift : 0);
@@ -916,7 +917,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     t.T("tk.hb.s", on[4] ? f.style_t : std::string{});
     tk_variant = card ? 0 : -1;
     t.I("tk.cv0", card ? 1 : 0);
-    t.T("tk.poster", card ? pre + "tposter?k=1&w=482&h=658&who=" + who : std::string{});
+    t.T("tk.poster", card ? pre + "tposter?k=1&w=482&h=658&who=" + who + (tk_house && f.talked == 1 ? de ? "&td=1&de=1" : "&td=1" : "") : std::string{});
     const int plate = std::clamp((widths.Measure(name) * 7 + 9) / 10 + 120, 320, 490);
     t.T("tk.rib", card ? pre + "tribbon?k=1&w=" + std::to_string(plate) : std::string{});
     int top = 0, ntop = 0;
@@ -962,7 +963,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     t.T("tk.r0.a", bd && !f.bday_warm ? f.bday_in : std::string{});
     t.T("tk.r0.bw", bd && f.bday_warm ? f.bday_in : std::string{});
     for (int k = 0, slot = 0; k < 2; ++k) {
-        if (!on[3] || !(f.keep >> k & 1))
+        if (!on[3] || !(keep >> k & 1))
             continue;
         const std::string p = "tk.kp." + std::to_string(slot++);
         const bool known = f.own >= 0, have = known && (f.own >> k & 1) != 0;
@@ -970,7 +971,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
         t.T(p + ".l", k == 0 ? std::string{have || !known ? (de ? "Foto" : "Photo") : (de ? "Noch kein Foto" : "No photo yet")}
                              : std::string{have || !known ? "Poster" : (de ? "Noch kein Poster" : "No poster yet")});
     }
-    for (int slot = on[3] ? std::popcount(static_cast<unsigned>(f.keep & 3)) : 0; slot < 2; ++slot) {
+    for (int slot = on[3] ? std::popcount(static_cast<unsigned>(keep & 3)) : 0; slot < 2; ++slot) {
         t.T("tk.kp." + std::to_string(slot), std::string{});
         t.T("tk.kp." + std::to_string(slot) + ".l", std::string{});
     }
