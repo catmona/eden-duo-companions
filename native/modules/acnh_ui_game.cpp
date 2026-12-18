@@ -360,15 +360,28 @@ bool Critter(Pen& p, const std::string& n) {
         for (size_t i = 0; i + 3 < end.rgba.size(); i += 4)
             end.rgba[i + 3] = end.rgba[i], end.rgba[i] = end.rgba[i + 1] = end.rgba[i + 2] = 255;
         end = Pen::Coloured(draw::CropAlpha(end), C(111, 174, 72));
+        const bool wrap = key.Flag("wrap") && (bits & 1) && (bits >> 23 & 1) && (bits & 0xFFFFFF) != 0xFFFFFF;
+        Image fill(w + 2 * h, h);
         for (int a = 0; a < 24; ++a) {
             if (!(bits >> a & 1) || (a && bits >> (a - 1) & 1))
                 continue;
             int b = a;
             while (b < 24 && bits >> b & 1)
                 ++b;
-            const double x0 = a == 0 ? 4 : cap + a * step, x1 = b == 24 ? w - 4 : cap + b * step;
-            draw::Paste(p.out, draw::Pill(end, x1 - x0, h - 8), std::lround(x0), 4);
+            const double x0 = a == 0 ? (wrap ? -h : 4) : cap + a * step, x1 = b == 24 ? (wrap ? w + h : w - 4) : cap + b * step;
+            draw::Paste(fill, draw::Pill(end, x1 - x0, h - 8), std::lround(x0) + h, 4);
         }
+        const Image inner = Round(p, w - 8, h - 8, (h - 8) / 2.0, C(0, 0, 0));
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                const uint8_t* s = fill.At(x + h, y);
+                if (!s[3] || x < 4 || y < 4 || x >= w - 4 || y >= h - 4)
+                    continue;
+                const int k = s[3] * inner.At(x - 4, y - 4)[3] / 255;
+                uint8_t* o = p.out.At(x, y);
+                for (int c = 0; c < 3; ++c)
+                    o[c] = static_cast<uint8_t>((s[c] * k + o[c] * (255 - k)) / 255);
+            }
         return true;
     }
     if (n == "card") {

@@ -498,8 +498,6 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             const int free = std::max(cap - stored, 0);
             const bool low = free * 10 <= cap;
             std::vector<Fact> fs;
-            if (!low)
-                fs.push_back({"Spaces free", box34, Num(free)});
             if (!kinds.empty() && kinds[0].second >= 2)
                 fs.push_back({"Most stored", item_icon(kinds[0].first, 34), Num(kinds[0].second)});
             hero_big(ui + "icon/box?s=364", "Home storage",
@@ -650,7 +648,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         const int up0 = std::max({xs.rating[live::ExtraSnapshot::RUpLife],
                                   xs.rating[live::ExtraSnapshot::RUpNature],
                                   xs.rating[live::ExtraSnapshot::RUpDev]});
-        title("Island rating", up0 > 0 ? "Better since this morning" : "Isabelle's last report");
+        title("Island rating", up0 > 0 ? "Better since this morning" : "");
         o.I("rp.R.n", stars);
         for (int k = 0; k < 5; ++k) {
             o.I("rp.R.s" + std::to_string(k) + ".on", k < stars ? 1 : 0);
@@ -744,9 +742,9 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             }
             all += n;
             o.T("rp.T.g" + std::to_string(w) + ".t", kLab[w]);
-            o.T("rp.T.g" + std::to_string(w) + ".n", read ? Num(n) + " of 3" : "");
+            o.T("rp.T.g" + std::to_string(w) + ".n", "");
         }
-        o.T("rp.T.n", read ? Num(all) + " of 12 stamps" : "");
+        o.T("rp.T.n", "");
         pill("rp.T.", read ? "Your stamp card: " + Num(all) + " of 12" : "Your stamp card");
         put("T", StampH);
         break;

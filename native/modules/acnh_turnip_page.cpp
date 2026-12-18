@@ -361,7 +361,7 @@ void Page::V5(const Values& v) {
     T("turn.v5.h", de ? "Diese Woche" : "This week");
     T("turn.v5.daisy", in.buy > 0 ? (de ? "Daisy Maes Preis: " : "Daisy Mae's price: ") + Grouped(in.buy, de) : "");
     T("turn.f.sh", held > 0 ? (de ? "Deine Rü" "ben" : "Your turnips")
-                   : in.stored == 0 ? (de ? "Keine Rüben dabei oder gelagert" : "No turnips with you or stored")
+                   : in.stored == 0 ? std::string{}
                                     : (de ? "Keine Rüben dabei" : "No turnips with you"));
 }
 

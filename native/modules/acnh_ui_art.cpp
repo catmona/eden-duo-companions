@@ -881,6 +881,8 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
             std::array<uint8_t, LookParts> look{};
             if (ParseLook(pl, look))
                 PlayerFace(*this, look, face);
+            if (face.Empty())
+                face = draw::CropAlpha(Tex("LMapIconPlayer", "FullMapIconPly^t"));
         }
         return BuildMapMarker(face, key, out);
     }
