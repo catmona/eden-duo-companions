@@ -273,13 +273,12 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         o_ward.T("txt." + p + "st", st);
     }
     o_ward.T("txt.ward.others", ns ? (nb ? "The others like" : "What they like") : "");
-    o_ward.I("ward.oy", nb ? (ns <= 3 ? 30 : 10) : (ns <= 3 ? -172 : -200));
-    // WHY: critic round 4: up to three others take a wide cell with both styles on one 26 px line; more share 20 px
-    // WHY: critic round 5: both rows share one column width across the card, from the heading's x
-    const int cols = std::max({nb, ns <= 3 ? ns : 0, 3});
-    const int cell = ns ? (ns <= 3 ? 1112 / 3 : 1112 / ns) : 0;
-    o_ward.I("ward.obig", ns > 0 && ns <= 3 ? 1 : 0);
-    o_ward.I("ward.osm", ns > 3 ? 1 : 0);
+    o_ward.I("ward.oy", nb ? (ns <= 3 && nb <= 3 ? 30 : 10) : (ns <= 3 ? -172 : -200));
+    // WHY: critic 12-17: the others share the wearers' columns (370 px cells beside up to three, else 1112 / the larger count)
+    const bool wide = ns > 0 && ns <= 3 && nb <= 3;
+    const int cell = !ns ? 0 : wide ? 1112 / 3 : 1112 / std::max({nb, ns, 3});
+    o_ward.I("ward.obig", wide ? 1 : 0);
+    o_ward.I("ward.osm", ns > 0 && !wide ? 1 : 0);
     for (int k = 0; k < MaxRest; ++k) {
         const std::string p = "ward.o" + std::to_string(k) + ".";
         const bool on = k < ns;
