@@ -207,12 +207,9 @@ private:
     std::set<std::string, std::less<>> sp_roam;
     std::map<std::string, std::pair<float, float>, std::less<>> villager_shown; ///< where each badge stands
 public:
-    using NpcRow = MapRow;
     SwimPin swim_pin;
-    float pin_x = NAN, pin_z = NAN; ///< the player's pin as last published (PublishPin), NaN: none
 
 private:
-    NpcRow npc_row;
     void BuildBag(const live::LiveSnapshot& s);
     void BagRows(const live::LiveSnapshot& s, Catalog& cat);
     void PocketsV5(const live::LiveSnapshot& s, Catalog& cat); ///< Pockets page: pk.v.* (the item looked at)
@@ -716,7 +713,6 @@ private:
     std::unordered_map<int, std::pair<float, float>> pin_anchor;
     std::vector<std::pair<float, float>> icon_spots; ///< every drawn structure icon's centre, world units
     std::pair<float, float> plaza_spot{NAN, NAN}; ///< the plaza (Resident Services or its tent), world units
-    std::vector<std::array<float, 4>> icon_box; ///< every drawn structure icon: centre x, z, half w, half h (world)
     std::unordered_map<std::string, int> flag_uid; ///< "<table>/<key>" -> UniqueID
     live::ExtraReader extra; ///< data lane: Critterpedia mirror, NM+ x5, special visitors
     live::ExtraSnapshot xs;

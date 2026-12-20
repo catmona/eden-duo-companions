@@ -148,170 +148,24 @@ struct SwimPin {
 inline std::array<double, 2> PlayerPinSpot(double x, double z) {
     return PinOnMap(x, z, kPinPlayer);
 }
-struct MapRow {
-    struct Aside {
-        float ox = 0, oz = 0;
-        float tx = NAN;
-        long row = 0;
-        uint64_t seen = 0;
-    };
-    std::vector<std::string> order;
-    std::map<std::string, Aside, std::less<>> aside;
-    std::vector<std::pair<float, float>> fixed;
-    float fixed_gap = 0;
-    std::vector<std::array<float, 4>> icons;
-    float icon_gap = 0, icon_up = 0;
-};
-struct Spot {
-    float x = 0;
-    bool ok = false;
-};
-inline Spot PickSpot(const std::vector<std::pair<float, float>>& no, float lo, float hi, float at,
-                     float was, float home, float limit) {
-    const auto free = [&](float x) {
-        return x >= lo && x <= hi &&
-               std::none_of(no.begin(), no.end(), [&](const std::pair<float, float>& n) {
-                   return x > n.first + 0.01f && x < n.second - 0.01f;
-               });
-    };
-    const auto cost = [&](float c) {
-        return std::abs(c - at) + (std::isnan(was) ? 0.f : 0.5f * std::abs(c - was));
-    };
-    Spot s;
-    float least = 1e30f;
-    const auto take = [&](float c) {
-        if (free(c) && std::abs(c - home) < limit && cost(c) < least)
-            s.x = c, least = cost(c), s.ok = true;
-    };
-    take(at);
-    take(home);
-    for (const auto& [a, b2] : no)
-        for (const float c : {a, b2})
-            take(c);
-    return s;
-}
+// WHY: DESIGN.md rule (owner 12-20): a badge stands on its resident and may overlap others; only two on almost one spot part sideways, each by at most `most`, the lower label to the left so the pair keeps its order as they pass
 template <class B>
-inline void SideBySide(MapRow& r, std::vector<B>& b, float gap, uint64_t now) {
-    std::vector<B*> p;
-    for (const std::string& l : r.order)
-        for (B& x : b)
-            if (x.label == l && x.cat != 2)
-                p.push_back(&x);
-    for (B& x : b)
-        if (x.cat != 2 && std::find(p.begin(), p.end(), &x) == p.end())
-            p.push_back(&x);
-    const auto passed = [&](const B& l, const B& n) {
-        return l.x - n.x > (std::abs(l.z - n.z) < gap ? 0.6f * gap : 0.f);
-    };
-    for (size_t k = 0; k < p.size(); ++k)
-        for (size_t i = 0; i + 1 < p.size(); ++i)
-            if (passed(*p[i], *p[i + 1]))
-                std::swap(p[i], p[i + 1]);
-    std::vector<float> at, was_x, was_row, raw_z;
-    for (B* x : p) {
-        at.push_back(x->x);
-        raw_z.push_back(x->z);
-        const auto a = r.aside.find(x->label);
-        const bool known =
-            a != r.aside.end() && now >= a->second.seen && now - a->second.seen <= kMarkerFresh;
-        was_x.push_back(known ? a->second.tx : NAN);
-        was_row.push_back(known ? static_cast<float>(a->second.row) * gap : 0.f);
-        x->z += was_row.back();
-    }
-    const auto cost = [&](size_t i, float c) {
-        return std::abs(c - at[i]) + (std::isnan(was_x[i]) ? 0.f : 0.5f * std::abs(c - was_x[i]));
-    };
-    for (int pass = 0; pass < 60; ++pass) {
-        for (size_t i = 0; i < p.size(); ++i)
-            for (size_t j = i + 1; j < p.size(); ++j) {
-                const float dz = p[i]->z - p[j]->z;
-                if (std::abs(dz) >= gap)
-                    continue;
-                const float lack = std::sqrt(gap * gap - dz * dz) - (at[j] - at[i]);
-                if (lack > 0)
-                    at[i] -= lack / 2, at[j] += lack / 2;
-            }
-        for (size_t i = 0; i < p.size(); ++i)
-            for (const auto& [fx, fz] : r.fixed) {
-                const float dz = p[i]->z - fz, g = r.fixed_gap;
-                if (std::isnan(fx) || std::abs(dz) >= g)
-                    continue;
-                const float need = std::sqrt(g * g - dz * dz), d = at[i] - fx;
-                if (std::abs(d) < need)
-                    at[i] = fx + (d >= 0 ? need : -need);
-            }
-        for (size_t i = 0; i < p.size(); ++i) {
-            std::vector<std::pair<float, float>> no;
-            for (const auto& ic : r.icons)
-                if (std::abs(p[i]->z - r.icon_up - ic[1]) < ic[3] + r.icon_gap)
-                    no.emplace_back(ic[0] - ic[2] - r.icon_gap, ic[0] + ic[2] + r.icon_gap);
-            std::sort(no.begin(), no.end());
-            for (size_t j = 0; j < no.size(); ++j) {
-                float lo = no[j].first, hi = no[j].second;
-                while (j + 1 < no.size() && no[j + 1].first <= hi)
-                    hi = std::max(hi, no[++j].second);
-                if (at[i] > lo && at[i] < hi)
-                    at[i] = cost(i, lo) <= cost(i, hi) ? lo : hi;
-            }
-            at[i] = std::clamp(at[i], std::min(p[i]->x, 200.f), std::max(p[i]->x, 1240.f));
-        }
-    }
-    for (size_t i = 0; i < p.size(); ++i) {
-        const float lo = std::min(p[i]->x, 200.f), hi = std::max(p[i]->x, 1240.f);
-        // WHY: a crowd wider than the island (ten residents on one street) cannot stand in one row
-        const float z0 = raw_z[i];
-        const float zlo = kZoomZ0 + kPinBadge.up / kZoomPpu,
-                    zhi = kZoomZ0 + kZoomH - kPinBadge.down / kZoomPpu;
-        bool placed = false;
-        const std::array<float, 7> steps{0.f, was_row[i], -gap, gap, -2.f * gap, 2.f * gap, 0.f};
-        for (size_t t = 0; t < steps.size() && !placed; ++t) {
-            const float step = steps[t], z = z0 + step;
-            if (step != 0.f && (z < zlo || z > zhi))
+inline void NudgeApart(std::vector<B>& b, float most) {
+    std::vector<float> dx(b.size(), 0.f);
+    for (size_t i = 0; i < b.size(); ++i)
+        for (size_t j = 0; j < b.size(); ++j) {
+            if (i == j || b[i].cat == 2 || b[j].cat == 2)
                 continue;
-            const float limit = t + 1 < steps.size() ? 2.f * gap : 1e30f;
-            std::vector<std::pair<float, float>> no;
-            const auto keep_off = [&](float cx, float dz, float g) {
-                if (std::abs(dz) < g) {
-                    const float w = std::sqrt(g * g - dz * dz);
-                    no.emplace_back(cx - w, cx + w);
-                }
-            };
-            for (size_t j = 0; j < i; ++j)
-                keep_off(at[j], z - p[j]->z, gap);
-            for (const auto& [fx, fz] : r.fixed)
-                if (!std::isnan(fx))
-                    keep_off(fx, z - fz, r.fixed_gap);
-            for (const auto& ic : r.icons)
-                if (std::abs(z - r.icon_up - ic[1]) < ic[3] + r.icon_gap)
-                    no.emplace_back(ic[0] - ic[2] - r.icon_gap, ic[0] + ic[2] + r.icon_gap);
-            const Spot sp = PickSpot(no, lo, hi, at[i], was_x[i], p[i]->x, limit);
-            if (sp.ok) {
-                at[i] = sp.x;
-                p[i]->z = z;
-                placed = true;
-            }
+            const float d = std::hypot(b[i].x - b[j].x, b[i].z - b[j].z);
+            if (d < 2.f * most)
+                dx[i] += (b[i].label < b[j].label ? -1.f : 1.f) * most * (1.f - d / (2.f * most));
         }
-        if (!placed)
-            at[i] = p[i]->x, p[i]->z = z0;
+    for (size_t i = 0; i < b.size(); ++i) {
+        if (b[i].cat == 2)
+            continue;
+        const auto on = PinOnMap(b[i].x + std::clamp(dx[i], -most, most), b[i].z, kPinBadge);
+        b[i].x = static_cast<float>(on[0]), b[i].z = static_cast<float>(on[1]);
     }
-    r.order.clear();
-    std::map<std::string, MapRow::Aside, std::less<>> aside;
-    for (const auto& [l, a] : r.aside)
-        if (now >= a.seen && now - a.seen <= kMarkerFresh)
-            aside.emplace(l, a);
-    for (size_t i = 0; i < p.size(); ++i) {
-        const auto was = aside.find(p[i]->label);
-        const bool known = was != aside.end();
-        MapRow::Aside a = known ? was->second : MapRow::Aside{at[i] - p[i]->x, p[i]->z - raw_z[i]};
-        Glide(a.ox, a.oz, at[i] - p[i]->x, p[i]->z - raw_z[i],
-              known ? GlideStep(a.seen, now) : 1e9f);
-        a.tx = at[i], a.row = std::lround((p[i]->z - raw_z[i]) / gap), a.seen = now;
-        r.order.push_back(p[i]->label);
-        aside[p[i]->label] = a;
-        const auto on = PinOnMap(p[i]->x + a.ox, raw_z[i] + a.oz, kPinBadge);
-        p[i]->x = static_cast<float>(on[0]), p[i]->z = static_cast<float>(on[1]);
-    }
-    r.aside = std::move(aside);
 }
 
 } // namespace acnh
