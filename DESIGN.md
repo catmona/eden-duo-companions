@@ -13,7 +13,8 @@ render: python ~/personal/eden-duo-build/acnh-v3/lab/lab.py --all --out .senti/r
 - No filler: when there is not enough to show, the panel shrinks instead of padding. source: owner 2026-11-30; narrowed 2026-12-16 for the villager card: it keeps one shape ("B"); its spare space is not filled with pattern (see the 12-16 10 AM rule below)
 - One text size per line (never a small label beside a big value on one line), from four sizes in all. source: owner 2026-12-06, 2026-12-07
 - Not over-styled: no ribbons on tickets, tilted tickets or extra plates; the island-name ribbon is the one ribbon. source: owner 2026-12-07
-- A villager at home shows a small bare face at the house's corner, never a house behind or on the face; outdoor badges that would cover each other stand side by side, not fanned. source: owner 2026-12-02
+- A villager at home shows a small bare face at the house's corner, never a house behind or on the face; outdoor badges are never fanned. source: owner 2026-12-02
+- An outdoor badge's point stays on its villager: badges may overlap each other, the player pin and icons; only two on almost one spot part sideways, by at most half a badge each. source: owner 2026-12-20 ("I go there and they're not there ... when I get close to someone, they move, their icon moves across the screen"), replacing the 12-02 "stand side by side" part
 - One mark means one thing: no icon reused for two meanings. source: owner 2026-12-03
 - No empty bands: a card fits what it holds in every state; when a row goes away the card closes up or the space goes to something worth showing, never a gap. source: owner 2026-12-15 (talk card: "empty space ... the friendship thing being missing just adds a lot of empty space")
 - No fact every player already knows (what a character's job is, "rates your island"); when a screen has too little left to show, its form changes, it is not filled. source: owner 2026-12-15

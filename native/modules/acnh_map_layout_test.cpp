@@ -20,21 +20,12 @@ struct Badge {
     int cat;
 };
 constexpr double Ppw = kZoomPpu;
-constexpr uint64_t Dt = 33;
 constexpr double Walk = 2.0;
 constexpr double Slack = 8.0;
-const std::vector<std::array<float, 4>> Icons{
-    {600.f, 500.f, 26.25f, 22.5f}, {800.f, 500.f, 40.f, 40.f}, {680.f, 640.f, 26.25f, 22.5f}};
 
-MapRow Row() {
-    MapRow r;
-    r.fixed_gap = static_cast<float>(56 / Ppw);
-    r.icons = Icons;
-    r.icon_gap = static_cast<float>(29 / Ppw);
-    r.icon_up = static_cast<float>(34 / Ppw);
-    return r;
-}
 constexpr float Gap = static_cast<float>(84 / Ppw);
+constexpr float Most = static_cast<float>(kPinBadge.half / Ppw);
+constexpr double Nudge = Most + 0.01;
 
 double Moved(const std::array<double, 2>& a, const std::array<double, 2>& b) {
     return std::hypot(a[0] - b[0], a[1] - b[1]);
@@ -109,7 +100,6 @@ int main() {
               std::abs(far[1] - spot[1]) * kZoomPpu <= 2);
     }
     {
-        MapRow r = Row();
         std::map<std::string, std::array<double, 2>> last, raw_last, still;
         std::map<std::string, std::vector<int>> rows;
         int bad = 0;
@@ -125,7 +115,7 @@ int main() {
             std::map<std::string, std::array<double, 2>> raw;
             for (const Badge& x : b)
                 raw[x.label] = {x.x, x.z};
-            SideBySide(r, b, Gap, 1000 + i * Dt);
+            NudgeApart(b, Most);
             for (const Badge& x : b) {
                 const std::array<double, 2> at{x.x, x.z};
                 if (i) {
@@ -156,20 +146,17 @@ int main() {
         CHECK(flips <= 2);
     }
     {
-        MapRow r = Row();
         std::vector<Badge> b{{"eel", 300.f, 950.f, 1}};
         for (Badge& x : b) {
             const auto at = PinOnMap(x.x, x.z, kPinBadge);
             x.x = static_cast<float>(at[0]), x.z = static_cast<float>(at[1]);
         }
         const auto want = PinOnMap(300, 950, kPinBadge);
-        SideBySide(r, b, Gap, 1000);
+        NudgeApart(b, Most);
         CHECK(std::abs(b[0].x - want[0]) * kZoomPpu <= 2 &&
               std::abs(b[0].z - want[1]) * kZoomPpu <= 2);
     }
     {
-        MapRow r = Row();
-        r.icons.clear();
         std::map<std::string, std::array<double, 2>> last, raw_last;
         std::map<std::string, std::vector<int>> rows;
         int bad = 0;
@@ -182,7 +169,7 @@ int main() {
             std::map<std::string, std::array<double, 2>> raw;
             for (const Badge& x : b)
                 raw[x.label] = {x.x, x.z};
-            SideBySide(r, b, Gap, 1000 + i * Dt);
+            NudgeApart(b, Most);
             for (const Badge& x : b) {
                 if (i)
                     bad += Moved({x.x, x.z}, last[x.label]) >
@@ -202,46 +189,6 @@ int main() {
         CHECK(flips <= 10);
     }
     {
-        const auto sp = PickSpot({{500.f, 890.f}}, 200.f, 1240.f, 600.f, 1200.f, 600.f, 2.f * Gap);
-        std::printf("pick: x %.1f ok %d\n", sp.x, sp.ok);
-        CHECK(sp.ok && sp.x == 500.f);
-    }
-    {
-        MapRow r = Row();
-        r.icons.clear();
-        for (int k = 0; k < 16; ++k)
-            r.fixed.emplace_back(120.f + k * 80.f, 800.f);
-        std::vector<Badge> b;
-        for (int i = 0; i < 40; ++i) {
-            if (i == 10)
-                r.fixed.resize(12);
-            b = {{"fox", 500.f, 800.f, 1}};
-            SideBySide(r, b, Gap, 1000 + i * Dt);
-        }
-        std::printf("row: fox at %.1f %.1f\n", b[0].x, b[0].z);
-        CHECK(std::abs(b[0].z - (800.f - Gap)) < 0.5f);
-    }
-    {
-        MapRow r = Row();
-        r.icons.clear();
-        uint64_t now = 1000;
-        std::vector<Badge> b;
-        for (int i = 0; i <= 10; ++i, now += Dt) {
-            b = {{"gnu", 300.f, 950.f, 1}};
-            SideBySide(r, b, Gap, now);
-        }
-        const float was = b[0].x;
-        b = {{"hen", 300.f, 950.f, 1}};
-        SideBySide(r, b, Gap, now);
-        now += Dt;
-        b = {{"gnu", 300.f, 950.f, 1}, {"hen", 300.f, 950.f, 1}};
-        SideBySide(r, b, Gap, now);
-        std::printf("back: gnu moved %.1f\n", std::abs(b[0].x - was));
-        CHECK(std::abs(b[0].x - was) <= kMarkerGlide * 2 * Dt / 1000.f + 1.f);
-    }
-    {
-        MapRow r = Row();
-        r.icons.clear();
         std::vector<Badge> b;
         std::vector<float> raw;
         for (int i = 0; i < 30; ++i) {
@@ -249,7 +196,7 @@ int main() {
             for (int k = 0; k < 10; ++k)
                 b.push_back(
                     {std::string("st") + static_cast<char>('a' + k), 560.f + k * 20.f, 700.f, 1});
-            SideBySide(r, b, Gap, 1000 + i * Dt);
+            NudgeApart(b, Most);
         }
         int far = 0;
         for (size_t k = 0; k < b.size(); ++k)
@@ -260,18 +207,42 @@ int main() {
         CHECK(far == 0);
     }
     {
-        MapRow r = Row();
-        r.icons.clear();
-        for (int row = -2; row <= 2; ++row)
-            for (int k = 0; k < 18; ++k)
-                r.fixed.emplace_back(120.f + k * 70.f, 700.f + row * Gap);
-        std::vector<Badge> b;
-        for (int i = 0; i < 30; ++i) {
-            b = {{"ivy", 610.f, 700.f, 1}};
-            SideBySide(r, b, Gap, 1000 + i * Dt);
+        const std::array<double, 2> kid = PinOnMap(610, 600, kPinBadge);
+        double worst = 0;
+        const size_t steps = Line(430, 600, 790, 600).size();
+        for (size_t i = 0; i < steps; ++i) {
+            std::vector<Badge> b{{"kid", static_cast<float>(kid[0]), static_cast<float>(kid[1]), 1}};
+            NudgeApart(b, Most);
+            worst = std::max(worst, Moved({b[0].x, b[0].z}, kid));
         }
-        std::printf("boxed in: ivy at %.1f %.1f\n", b[0].x, b[0].z);
-        CHECK(std::abs(b[0].x - 610.f) < 0.5f && std::abs(b[0].z - 700.f) < 0.5f);
+        std::printf("approach: the badge stood up to %.1f world units off its villager (bound %.1f)\n",
+                    worst, Nudge);
+        CHECK(worst <= Nudge);
+    }
+    {
+        double worst = 0;
+        int jumps = 0;
+        std::map<std::string, std::array<double, 2>> last, raw_last;
+        const auto path = Line(560, 660, 800, 668);
+        for (size_t i = 0; i < path.size(); ++i) {
+            std::vector<Badge> b{{"lop", 680.f, 664.f, 1},
+                                 {"moe", static_cast<float>(path[i][0]), static_cast<float>(path[i][1]), 1}};
+            std::map<std::string, std::array<double, 2>> raw;
+            for (const Badge& x : b)
+                raw[x.label] = {x.x, x.z};
+            NudgeApart(b, Most);
+            for (const Badge& x : b) {
+                worst = std::max(worst, Moved({x.x, x.z}, raw[x.label]));
+                if (i)
+                    jumps += Moved({x.x, x.z}, last[x.label]) > 1.5 * Moved(raw[x.label], raw_last[x.label]) + Slack;
+                last[x.label] = {x.x, x.z};
+            }
+            raw_last = raw;
+        }
+        std::printf("pass by: a badge stood up to %.1f world units off its villager (bound %.1f), %d jumps\n",
+                    worst, Nudge, jumps);
+        CHECK(worst <= Nudge);
+        CHECK(jumps == 0);
     }
     std::printf(fails ? "acnh_map_layout_test FAIL %d\n" : "acnh_map_layout_test PASS\n", fails);
     return fails ? 1 : 0;

@@ -91,7 +91,6 @@ void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapsho
     }
     const EdgeFrame frame = CardFrame(ev_live_n, rib_w_px);
     const auto at = PlayerPinSpot(x, z);
-    pin_x = static_cast<float>(at[0]), pin_z = static_cast<float>(at[1]);
     host.publish_f64(host.userdata, "player.x", at[0]);
     host.publish_f64(host.userdata, "player.z", at[1]);
     const auto home = scene == "MainField" ? PlayerHomeSpot(x, z, frame) : at;
@@ -312,24 +311,7 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
     });
     if (b.size() > static_cast<size_t>(VillagerSlots))
         b.resize(VillagerSlots);
-    {
-        const bool big = ppw >= 1.5 * kZoomPpu;
-        const float in = static_cast<float>((big ? 28 : 20) / ppw);
-        npc_row.fixed.clear();
-        for (const Badge& x : b)
-            if (x.cat == 2)
-                npc_row.fixed.emplace_back(x.x + in, x.z);
-        if (!std::isnan(pin_x))
-            npc_row.fixed.emplace_back(pin_x, pin_z);
-        npc_row.fixed_gap = static_cast<float>((big ? 70 : 56) / ppw);
-        const float grow = static_cast<float>((big ? 1.4 : 1.0) * kZoomPpu / ppw);
-        npc_row.icons.clear();
-        for (const auto& ib : icon_box)
-            npc_row.icons.push_back({ib[0], ib[1], ib[2] * grow, ib[3] * grow});
-        npc_row.icon_gap = static_cast<float>((big ? 39 : 29) / ppw);
-        npc_row.icon_up = static_cast<float>((big ? 48 : 34) / ppw);
-    }
-    SideBySide(npc_row, b, static_cast<float>((ppw >= 1.5 * kZoomPpu ? 118 : 84) / ppw), live::NowMs());
+    NudgeApart(b, static_cast<float>((ppw >= 1.5 * kZoomPpu ? 1.4 : 1.0) * kPinBadge.half / ppw));
     std::string sig;
     for (size_t i = 0; i < b.size(); ++i)
         sig += " " + b[i].label + "/" + std::to_string(b[i].cat);
@@ -539,7 +521,6 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
         const auto all_icons = MapIcons(in, kMapView, services.romfs);
         pin_anchor.clear();
         icon_spots.clear();
-        icon_box.clear();
         plaza_spot = {NAN, NAN};
         for (const auto& ic : all_icons)
             if ((ic.kind == MapIconKind::Office || (ic.kind == MapIconKind::InfoTent && std::isnan(plaza_spot.first))))
@@ -549,9 +530,6 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
             if (!ic.key.empty() && ic.kind <= MapIconKind::PlayerHouse && ic.kind != MapIconKind::Hotel) {
                 icon_spots.emplace_back(ic.x / kMapView.px_per_unit + kMapView.x0,
                                         ic.y / kMapView.px_per_unit + kMapView.z0);
-                icon_box.push_back({icon_spots.back().first, icon_spots.back().second,
-                                    static_cast<float>(ic.w / 2 / kMapView.px_per_unit),
-                                    static_cast<float>(ic.h / 2 / kMapView.px_per_unit)});
             }
         for (const auto& ic : all_icons)
             if (ic.structure_id != 0 && !pin_anchor.contains(ic.structure_id))
