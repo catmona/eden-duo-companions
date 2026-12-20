@@ -981,7 +981,8 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         std::string x = art.Cat().Text(art.Language(), "LayoutMsg/MenuPointTopQuest", "0002");
         if (x.empty())
             x = "\xC3\x97";
-        draw::PasteC(out, TextImg(art, x + "2", static_cast<int>(44 * k), C("ffe6cc")), out.w / 2 - 2,
+        const double t = std::clamp(key.Num("t", 44 * k), 8.0, 200.0);
+        draw::PasteC(out, TextImg(art, x + "2", static_cast<int>(t), C("ffe6cc")), out.w / 2 - 2,
                      out.h / 2 - 1);
         return true;
     }
