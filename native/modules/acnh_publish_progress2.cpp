@@ -255,8 +255,6 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         std::vector<Row> rs;
         if (wanted)
             rs.push_back({std::string{Key} + "map/icon/museum?s=60", "Give it to Blathers", "Donate it at the museum"});
-        if (counter > 0)
-            rs.push_back({ui + "icon/bellr?s=64", "Or sell it at the counter today", "8 AM to 10 PM"});
         {
             int64_t all = 0, all_counter = 0;
             int things = 0;
@@ -274,9 +272,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 ++things;
             }
             if (things > 1 && all > box) {
-                rs.push_back({ui + "icon/box?s=64",
-                              "With the " + std::to_string(things - 1) + " other things you carry: box " + Num(all) + " Bells",
-                              "counter " + Num(all_counter)});
+                rs.push_back({ui + "icon/bellr?s=64", "With the " + std::to_string(things - 1) + " other things you carry",
+                              "Box " + Num(all) + " · Counter " + Num(all_counter)});
             }
         }
         section('A', static_cast<int>(std::min<size_t>(rs.size(), 3)), "Other ways to part with it", "");

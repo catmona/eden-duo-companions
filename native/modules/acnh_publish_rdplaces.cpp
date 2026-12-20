@@ -61,7 +61,7 @@ const char* const kRow[] = {"",         "office", "house",   "abd",    "stop",
 constexpr int Y1 = 128, GAP = 24;
 constexpr int HeroTall = 296, HeroShort = 208, HeroCompact = 164, PathH = 312, PathShort = 248,
               SlotsH = 214, MeterH = 164, GridHead = 92, GridRow = 120, GridGap = 16, MoneyH = 150,
-              StarsH = 330, StarsShort = 260, StampH = 640, FeatureH = 480, HeroBig = 460;
+              StarsShort = 260, StampH = 640, FeatureH = 480, HeroBig = 460;
 
 // WHY: the game shows no points; community tiers (Nookipedia "Island evaluation"): development /
 // scenery minimum for 1-5 stars
@@ -654,7 +654,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             o.I("rp.R.s" + std::to_string(k) + ".on", k < stars ? 1 : 0);
             o.I("rp.R.s" + std::to_string(k) + ".off", k < stars ? 0 : 1);
         }
-        o.T("rp.R.big", Num(stars) + (stars == 1 ? " star" : " stars"));
+        o.T("rp.R.big", "");
         std::string held;
         if (life >= 0 && nat >= 0 && stars < 5) {
             const int td = TierOf(kDev, life), ts = TierOf(kSce, nat);
@@ -669,9 +669,9 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         o.T("rp.R.btxt", held);
         {
             o.T("rp.R.pic", ui + "npcphoto?who=sza&s=192");
-            o.I("rp.R.hk", held.empty() ? 0 : 1);
+            o.I("rp.R.hk", 0);
             o.I("rp.R.b", held.empty() ? 0 : 1);
-            put("R", held.empty() ? StarsShort : StarsH);
+            put("R", StarsShort);
         }
         const auto cat_meter = [&](const char* id, const char* word, const int* t, int v,
                                    const std::string& icon) {
@@ -776,7 +776,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             feature(ui + "npcphoto?who=" + (gul.empty() ? std::string{"gul"} : gul) + "&s=404", "",
                     left.empty() ? "Until 5 AM" : left, ui + "icon/timer?s=56",
                     have >= need ? "You have every part: give them to him" : "", -1, {}, v,
-                    Num(have) + " of " + Num(need) + " communicator parts found");
+                    "Communicator parts");
             break;
         }
         hero(ui + "npcphoto?who=" + (gul.empty() ? std::string{"gul"} : gul) + "&s=220",

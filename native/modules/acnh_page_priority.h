@@ -26,7 +26,7 @@
 //    5    ShopTalk     Daisy, C.J., Flick, Redd, Label ... (s2.on)      own house, tailor
 //    6    TalkMoment   Airport, Resident Services, K.K., Gulliver (m2)  own house, tailor
 //    7    Cpedia       phone Critterpedia app (cpedia.on)               own house, tailor, talk-at-home
-//    8    Wardrobe     wardrobe furniture / clothes cursor (ward.on)    own house, tailor
+//    8    Wardrobe     wardrobe furniture, Pages tile (ward.on)         own house, tailor
 //    9    TalkLive     a talk or a villager's card (tk.on, up)          own house, tailor
 //    -- moments above, standing pages below --
 //   10    Tailor       Able Sisters (tailor.on)                         every above
