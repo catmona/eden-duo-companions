@@ -511,6 +511,7 @@ private:
     void BuildShops2(const live::LiveSnapshot& s);
     Out o_nx; ///< the new-family screens (acnh_publish_new.cpp): nx.* overlay over Home, nx.wx.* weather, mp.* players
     int nx_scr = 0, nx_page = 0;
+    int clock_night = 0; ///< the night/day the clock last showed: the theme keeps it while the clock can't be read
     bool nx_v2 = false; ///< the alternative layout's data: every K.K. song, Katrina's residents lowest level first
     void BuildNew(const live::LiveSnapshot& s);
     bool NewAction(std::string_view n, int64_t v);

@@ -428,6 +428,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     key = Mix(key, s.order_ok);
     key = Mix(key, s.case_table != nullptr);
     key = Mix(key, static_cast<uint64_t>(s.h));
+    key = Mix(key, s.clock_ok);
     key = Mix(key, static_cast<uint64_t>(CritCaughtPhase() + 1));
     if (o_crit.key == key)
         return;

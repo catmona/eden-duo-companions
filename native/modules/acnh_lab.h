@@ -36,6 +36,8 @@ struct Scenario {
     std::map<std::string, std::string> later_props; ///< props that change partway through the run (a read that fails)
     bool later_has_xs = false;  ///< "later":{"extra":{..}}: the save's extras change at later_ms too (a friendship read arriving)
     live::ExtraSnapshot later_xs;
+    bool later_has_snap = false; ///< "later":{"snap":{..}}: the snapshot changes at later_ms too (a clock read that fails)
+    live::LiveSnapshot later_snap;
     /// "force":{bind:value}: module outputs the scenario pins after every publish (a whole number -> i64, else text),
     /// for runtime-owned states no snapshot field reaches (ui.phone.*, acnh.build_ok, ui.nav).
     std::map<std::string, std::string> force;

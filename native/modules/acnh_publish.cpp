@@ -786,11 +786,14 @@ void Publisher::BuildClock(const live::LiveSnapshot& s) {
     o_clock.Clear();
     o_clock.key = key;
     o_clock.I("hemi", s.hemi);
-    if (!s.clock_ok)
+    if (!s.clock_ok) {
+        o_clock.I("clock.night", clock_night);
         return;
+    }
     o_clock.I("clock.min", s.mi);
     // WHY: the game's night hours are 19:00 to 4:59
-    o_clock.I("clock.night", s.h >= 19 || s.h <= 4 ? 1 : 0);
+    clock_night = s.h >= 19 || s.h <= 4 ? 1 : 0;
+    o_clock.I("clock.night", clock_night);
     // WHY: the game's day turns at 5 AM
     const Ymd g = CivilFromDays(GameDay(s));
     const int wd = s.h <= 4 ? (s.wday + 6) % 7 : s.wday;

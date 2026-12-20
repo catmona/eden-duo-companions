@@ -626,6 +626,14 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
                 if (const Field<live::ExtraSnapshot>* f = Find(xf::ExtraFields, k))
                     f->set(out.later_xs, x);
         }
+    if (const J* l = doc.Get("later"))
+        if (const J* v = l->Get("snap")) {
+            out.later_has_snap = true;
+            out.later_snap = out.snap;
+            for (const auto& [k, x] : v->o)
+                if (const Field<LiveSnapshot>* f = Find(SnapFields, k))
+                    f->set(out.later_snap, x);
+        }
     return true;
 }
 

@@ -293,9 +293,12 @@ int main(int argc, char** argv) {
             if (ms == scn.later_ms) {
                 for (const auto& [k, x] : scn.later_props)
                     g_host.props[k] = x;
-                if (scn.later_has_xs) {
+                if (scn.later_has_xs || scn.later_has_snap) {
                     acnh::lab::Scenario now = scn;
-                    now.xs = scn.later_xs;
+                    if (scn.later_has_xs)
+                        now.xs = scn.later_xs;
+                    if (scn.later_has_snap)
+                        now.snap = scn.later_snap;
                     now.actions.clear();
                     acnh::LiveLabSet(live, now);
                 }
