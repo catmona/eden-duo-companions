@@ -61,7 +61,13 @@ const char* const kRow[] = {"",         "office", "house",   "abd",    "stop",
 constexpr int Y1 = 128, GAP = 24;
 constexpr int HeroTall = 296, HeroShort = 208, HeroCompact = 164, PathH = 312, PathShort = 248,
               SlotsH = 214, MeterH = 164, GridHead = 92, GridRow = 120, GridGap = 16, MoneyH = 150,
-              StarsShort = 260, StampH = 640, FeatureH = 480, HeroBig = 460;
+              StarsShort = 260, StampH = 640, FeatureH = 480, FeatureS = 360, HeroBig = 460;
+// WHY: patch_left3shops.py draws these: the tall hero's card grows by one 20 px band (the card's tiled middle keeps its
+// night grain phase) to hold its facts as plates; a grid of things for sale stands as medallions 102 apart on a card of
+// 190 / 286 / 382; the big hero's facts are plates 112 tall (3 px of it shadow room), 16 apart, all one width (kPlateW)
+constexpr int HeroTallPlates = 316, FactPlateH = 112, FactGap = 16, BigColW = 718;
+constexpr int kMedalCard[] = {190, 286, 382};
+constexpr int kPlateW[] = {228, 260, 300, 351, 718};
 
 // WHY: the game shows no points; community tiers (Nookipedia "Island evaluation"): development /
 // scenery minimum for 1-5 stars
@@ -164,8 +170,14 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
     // WHY: the big hero's and the feature card's finer binds are set here once for every screen, so a screen
     // without that form never leaves the last screen's values up (hero_big / feature set them with SetI)
     for (const char* n : {"rp.H.g", "rp.H.gbar", "rp.H.gbt", "rp.H.gb1", "rp.H.gb2", "rp.H.gb3", "rp.H.gpm",
-                          "rp.H.gbx", "rp.H.f0.gon", "rp.H.f1.gon", "rp.H.f2.gon"})
+                          "rp.H.gbx", "rp.H.f0.gon", "rp.H.f1.gon", "rp.H.f2.gon", "rp.F.sm", "rp.F.cx"})
         o.I(n, 0);
+    for (int k = 0; k < 3; ++k) {
+        const std::string p = "rp.H.f" + std::to_string(k) + ".";
+        o.I(p + "px", -2000);
+        o.I(p + "pvx", 0);
+    }
+    o.I("rp.H.pc", 0);
     o.T("rp.Hn.bicon", "");
     o.T("rp.Hn.btxt", "");
     o.I("rp.F.ion", 0);
@@ -225,7 +237,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
     const auto hero = [&](const std::string& pic, const std::string& kind, const std::string& big,
                           int band, const std::string& bicon, const std::string& btxt,
                           std::vector<Fact> fs) {
-        const bool tall = !fs.empty();
+        const bool tall = std::any_of(fs.begin(), fs.end(), [](const Fact& f) { return !f.l.empty() && !f.v.empty(); });
         const bool b0 = band > 0 && !btxt.empty();
         const int hk = tall ? 1 : b0 ? 0 : 2;
         o.T("rp.H.pic", pic);
@@ -257,7 +269,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             o.I(p + "vx", f.i.empty() ? 0 : 44);
             o.I(p + "on", f.l.empty() || f.v.empty() ? 0 : 1);
         }
-        put("H", hk == 1 ? HeroTall : hk == 0 ? HeroShort : HeroCompact);
+        put("H", hk == 1 ? HeroTallPlates : hk == 0 ? HeroShort : HeroCompact);
     };
 
     // the big hero (owner 12-16, Tom Nook: "make the top thing bigger so that the picture with him looks better"):
@@ -285,36 +297,57 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         o.SetT("rp.Hn.bicon", b ? bicon : std::string{});
         o.SetT("rp.Hn.btxt", b ? btxt : std::string{});
         o.SetI("rp.H.gbx", bicon.empty() ? -56 : 0);
+        // WHY: the facts stand on plates of one width, the smallest of patch_left3shops.PLATE_W that holds every label and
+        // value 18 px inside the plate's ink (3 px in from its key's edge; digits drawn up to 6 % wider than measured);
+        // facts that do not fit beside the frame are left out from the last
+        int need = 0;
+        for (size_t k = 0; k < 3 && k < fs.size(); ++k)
+            if (!fs[k].l.empty() && !fs[k].v.empty())
+                need = std::max(need, std::max(DrawnW(widths, fs[k].l, 26),
+                                               (fs[k].i.empty() ? 0 : 44) + DrawnW(widths, fs[k].v, 34) * 106 / 100) +
+                                          2 * (18 + 3));
+        int pc = 0;
+        while (pc + 1 < static_cast<int>(std::size(kPlateW)) && kPlateW[pc] < need)
+            ++pc;
+        o.SetI("rp.H.pc", pc);
         bool any = false;
+        int px = 0;
         for (size_t k = 0; k < 3; ++k) {
             const std::string p = "rp.H.f" + std::to_string(k) + ".";
             const Fact f = k < fs.size() ? fs[k] : Fact{};
-            o.SetT(p + "l", f.l);
-            o.SetT(p + "i", f.i);
-            o.SetT(p + "v", f.v);
-            o.SetI(p + "vx", f.i.empty() ? 0 : 44);
-            const bool on = !f.l.empty() && !f.v.empty();
+            const int vx = f.i.empty() ? 0 : 44;
+            const bool on = !f.l.empty() && !f.v.empty() && px + kPlateW[pc] <= BigColW;
+            o.SetT(p + "l", on ? f.l : std::string{});
+            o.SetT(p + "i", on ? f.i : std::string{});
+            o.SetT(p + "v", on ? f.v : std::string{});
+            o.SetI(p + "vx", vx);
             o.SetI(p + "gon", on ? 1 : 0);
+            o.SetI(p + "px", on ? px : -2000);
+            o.SetI(p + "pvx", px + vx);
+            if (on)
+                px += kPlateW[pc] + FactGap;
             any = any || on;
         }
-        // WHY: the column's parts in px (patch_v5rdplaces.hero_big): kicker and big line 88, a bar 20 + 18, a band
-        // 28 + 64, the facts 36 + 84; the column is centred on the 460 card
-        const int hk = 88, hb = bar >= 0 ? 38 : 0, hn = b ? 92 : 0, hf = any ? 120 : 0;
+        // WHY: the column's parts in px (patch_v5rdplaces.hero_big, patch_left3shops.big_plates): kicker and big line 88,
+        // a bar 20 + 18, a band 28 + 64, the fact plates 24 + 102; the column is centred on the 460 card
+        const int hk = 88, hb = bar >= 0 ? 38 : 0, hn = b ? 92 : 0, hf = any ? 24 + FactPlateH : 0;
         const int top = (HeroBig - (hk + hb + hn + hf)) / 2;
         big_off[0] = top;
         big_off[1] = top + hk + 20;
         big_off[2] = top + hk + hb + 28;
-        big_off[3] = top + hk + hb + hn + 36;
+        big_off[3] = top + hk + hb + hn + 24;
         put("H", HeroBig);
     };
 
     const auto slots = [&](const char* id, const std::string& t,
-                           const std::vector<std::pair<std::string, bool>>& v) {
+                           const std::vector<std::pair<std::string, bool>>& v, const std::string& note = {}) {
         const std::string p = std::string{"rp."} + id + ".";
         pill(p, t);
+        o.T(p + "n", note);
         const int n = std::min(static_cast<int>(v.size()), 10);
         const int pitch = 112;
-        const int x0 = 24 + (1192 - n * pitch) / 2 + 6;
+        // WHY: the row starts under its pill (the pill's ink at x 48; a tile's ink is 3 px inside its rect)
+        const int x0 = 24 + 24 - 3;
         for (int k = 0; k < 10; ++k) {
             const std::string q = p + "s" + std::to_string(k) + ".";
             const bool live = k < n;
@@ -337,7 +370,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         o.I(p + "pm", std::clamp(permille, 0, 1000));
         o.I(p + "mk", mark > 0 && mark < 1000 ? 1 : 0);
         o.I(p + "mx",
-            24 + 18 + 64 + 24 + (1192 - 2 * 18 - 64 - 24) * std::clamp(mark, 0, 1000) / 1000);
+            332 + (1216 - 24 - 332) * std::clamp(mark, 0, 1000) / 1000);
         put(id, MeterH);
     };
 
@@ -350,22 +383,30 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         pill("rp.G.", t);
         o.T("rp.G.n", note);
         const int n = std::min(static_cast<int>(cs.size()), 9);
+        // WHY: things for sale stand as medallions, as on every shop's shelf (Nook Shopping, the Cranny, Leif); other
+        // counts (what fills the storage) keep their tiles
+        const bool md = std::any_of(cs.begin(), cs.end(), [](const Cell& c) { return !c.vi.empty(); });
         for (int k = 0; k < 9; ++k) {
             const std::string p = "rp.G.c" + std::to_string(k) + ".";
             const Cell c = k < n ? cs[static_cast<size_t>(k)] : Cell{};
             o.I(p + "on", k < n ? 1 : 0);
+            o.I(p + "ton", k < n && !md ? 1 : 0);
+            o.I(p + "mon", k < n && md ? 1 : 0);
             o.I(p + "lit", k < n && !c.dim ? 1 : 0);
-            o.I(p + "dim", k < n && c.dim ? 1 : 0);
+            o.I(p + "dim", k < n && c.dim && !md ? 1 : 0);
+            o.I(p + "mdim", k < n && c.dim && md ? 1 : 0);
             o.T(p + "i", c.i);
             o.T(p + "n", c.n);
             o.T(p + "v", c.v);
             o.T(p + "icon", c.vi);
-            o.I(p + "vx", c.vi.empty() ? 0 : 40);
+            o.I(p + "vx", c.vi.empty() ? 0 : 44);
         }
         const int rows = std::max(1, (n + 2) / 3);
-        const int h = GridHead + rows * GridRow + (rows - 1) * GridGap + 18;
-        for (int r = 1; r <= 3; ++r)
-            o.I("rp.G.r" + std::to_string(r), r == rows ? 1 : 0);
+        const int h = md ? kMedalCard[rows - 1] : GridHead + rows * GridRow + (rows - 1) * GridGap + 18;
+        for (int r = 1; r <= 3; ++r) {
+            o.I("rp.G.r" + std::to_string(r), r == rows && !md ? 1 : 0);
+            o.I("rp.G.m" + std::to_string(r), r == rows && md ? 1 : 0);
+        }
         put("G", h);
     };
 
@@ -389,13 +430,11 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             const std::string& icon, const std::string& sub, int bar,
             const std::vector<std::pair<std::string, bool>>& checks,
             const std::vector<std::pair<std::string, bool>>& sl, const std::string& cap) {
-            o.T("rp.F.pic", pic);
             o.T("rp.F.kind", kind);
             o.T("rp.F.big", big);
             o.T("rp.F.icon", icon);
             o.SetI("rp.F.ion", icon.empty() ? 0 : 1);
             o.SetI("rp.F.bon", bar >= 0 ? 1 : 0);
-            o.I("rp.F.bx", icon.empty() ? 0 : 72);
             o.T("rp.F.sub", sub);
             o.I("rp.F.pm", std::clamp(bar, 0, 1000));
             std::vector<std::pair<std::string, bool>> cs = checks;
@@ -427,13 +466,24 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                 if (h > 0)
                     tot += h, ++n;
             tot += 32 * std::max(n - 1, 0);
-            int y = (FeatureH - tot) / 2;
+            // WHY: a short column stands beside a smaller poster on a shorter card (patch_left3shops.feature_short), so
+            // the card fits what it holds; the column moves left with the poster's edge
+            const bool sm = tot <= FeatureS - 2 * 36;
+            const int fh = sm ? FeatureS : FeatureH, cx = sm ? -128 : 0;
+            std::string fpic = pic;
+            if (const size_t at = fpic.find("&s=404"); at != std::string::npos)
+                fpic.replace(at, 6, sm ? "&s=276" : "&s=396");
+            o.T("rp.F.pic", fpic);
+            o.SetI("rp.F.sm", sm ? 1 : 0);
+            o.SetI("rp.F.cx", cx);
+            o.I("rp.F.bx", (icon.empty() ? 0 : 72) + cx);
+            int y = (fh - tot) / 2;
             for (int q = 0; q < 7; ++q)
                 if (hs[q] > 0) {
                     f_off[q] = y;
                     y += hs[q] + 32;
                 }
-            put("F", FeatureH);
+            put("F", fh);
         };
 
     std::string bar_txt;
@@ -448,20 +498,20 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         std::vector<std::pair<std::string, bool>> v;
         for (int k = 1; k <= house::Top; ++k)
             v.push_back({ui + "icon/house?s=80&c=9a7a4a", k <= lv});
-        std::string t =
-            lv >= 1 ? "Rooms: " + Num(lv) + " of " + Num(house::Top) : std::string{"Rooms"};
+        std::string note = lv >= 1 ? Num(lv) + " of " + Num(house::Top) : std::string{};
         if (price && lv >= 1 && !top)
-            t += std::string{", next "} + Num(house::Loan(lv)) + " Bells";
-        slots("S1", t, v);
+            note += std::string{", next "} + Num(house::Loan(lv)) + " Bells";
+        slots("S1", "Rooms", v, note);
     };
 
     switch (scr) {
     case Office: {
         title("Resident Services", "");
         const std::string pic = ui + "npcphoto?who=rco&s=364";
+        // WHY: the loan's own facts first; the wallet is the one left out when the plates do not fit beside the frame
         std::vector<Fact> fs{{"In the bank", bell34, s.bank >= 0 ? Num(s.bank) : ""},
-                             {"In your wallet", bell34, s.wallet >= 0 ? Num(s.wallet) : ""},
-                             {"Loans paid", bell34, paid >= 0 ? Num(paid) : ""}};
+                             {"Loans paid", bell34, paid >= 0 ? Num(paid) : ""},
+                             {"In your wallet", bell34, s.wallet >= 0 ? Num(s.wallet) : ""}};
         if (loan > 0)
             hero_big(pic, "Home loan", Num(loan) + " Bells left", -1, s.bank >= loan ? 2 : 3, bell34,
                      s.bank >= loan
@@ -500,11 +550,10 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             std::vector<Fact> fs;
             if (!kinds.empty() && kinds[0].second >= 2)
                 fs.push_back({"Most stored", item_icon(kinds[0].first, 34), Num(kinds[0].second)});
-            hero_big(ui + "icon/box?s=364", "Home storage",
-                     Num(stored) + " of " + Num(cap) + " used",
-                     static_cast<int>(int64_t{stored} * 1000 / std::max(cap, 1)),
-                     low ? 3 : 0, box34,
-                     free == 0 ? "Storage is full" : "Only " + Num(free) + " spaces left", fs);
+            // WHY: the storage box is an icon, not a character's photo: it takes the hero that fits its lines, so no dead
+            // band stands beside a 404 frame (the used count says what the bar said)
+            hero(ui + "icon/box?s=190", "Home storage", Num(stored) + " of " + Num(cap) + " used", low ? 3 : 0, box34,
+                 free == 0 ? "Storage is full" : "Only " + Num(free) + " spaces left", fs);
         }
         // WHY: the storage's own sorting, the game's storage categories by ItemParam.ItemUICategory (the names the
         // DIY app pairs with its LRecipeCategory icons, acnh_publish_pages.cpp DiyCatUi); the rest is "Other"
