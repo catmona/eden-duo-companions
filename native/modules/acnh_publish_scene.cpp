@@ -929,7 +929,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     const int KeepTop = Foot - (on[3] ? TalkKeepH[tk_keep_sz] + LabelH : 0);
     // WHY: the kicker's rule is the first section's rule above, so the first section starts half a gap under it as
     // every later section does under its own rule
-    const int gap = std::clamp(2 * (KeepTop - col - top) / (2 * ntop + 1), Gap, on[3] ? 1 << 20 : 2 * Gap);
+    const int gap = std::max(Gap, 2 * (KeepTop - col - top) / (2 * ntop + 1));
     int y = col + gap / 2;
     bool first = true;
     for (const int k : {0, 4, 1, 2, 3}) {
