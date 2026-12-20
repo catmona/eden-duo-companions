@@ -537,8 +537,7 @@ Say Tell(const Entry& e, int64_t day, const Names& n, int s) {
         const SeasonInfo& i = Seasons[e.id];
         const std::string sign = SignPic(i.item);
         if (!sign.empty())
-            return {Pic(sign, s), n.de ? std::string{"Sternsplitter ("} + i.de + ")" : std::string{i.en} + " star fragments",
-                    window(), 0};
+            return {Pic(sign, s), L("Star fragments", "Sternsplitter"), window(), 0};
         return {Pic("icon/item/" + std::to_string(i.item), s), L(i.en, i.de), window(), 0};
     }
     case Kind::Reminder: {
