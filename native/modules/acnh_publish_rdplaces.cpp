@@ -297,14 +297,14 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         o.SetT("rp.Hn.bicon", b ? bicon : std::string{});
         o.SetT("rp.Hn.btxt", b ? btxt : std::string{});
         o.SetI("rp.H.gbx", bicon.empty() ? -56 : 0);
-        // WHY: the facts stand on plates of one width, the smallest of patch_left3shops.PLATE_W that holds every label and
+        // WHY: the facts stand on plates of one width, the smallest of patch_left3shops.PLATE_W that holds every icon, label and
         // value 18 px inside the plate's ink (3 px in from its key's edge; digits drawn up to 6 % wider than measured);
         // facts that do not fit beside the frame are left out from the last
         int need = 0;
         for (size_t k = 0; k < 3 && k < fs.size(); ++k)
             if (!fs[k].l.empty() && !fs[k].v.empty())
-                need = std::max(need, std::max(DrawnW(widths, fs[k].l, 26),
-                                               (fs[k].i.empty() ? 0 : 44) + DrawnW(widths, fs[k].v, 34) * 106 / 100) +
+                need = std::max(need, (fs[k].i.empty() ? 0 : 44) +
+                                          std::max(DrawnW(widths, fs[k].l, 26), DrawnW(widths, fs[k].v, 34) * 106 / 100) +
                                           2 * (18 + 3));
         int pc = 0;
         while (pc + 1 < static_cast<int>(std::size(kPlateW)) && kPlateW[pc] < need)
