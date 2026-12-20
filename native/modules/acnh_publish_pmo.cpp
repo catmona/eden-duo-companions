@@ -29,10 +29,7 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         pmo_dismissed = false;
     const int slots = std::clamp(s.pocket_slots, 0, std::min<int>(40, static_cast<int>(s.pockets.size())));
     const int cur = s.bag_open && s.bag_cursor >= 0 && s.bag_cursor < slots ? s.bag_cursor : -1;
-    const uint16_t id = cur >= 0 ? s.pockets[static_cast<size_t>(cur)].id : 0xFFFE;
-    Catalog::Outfit of;
-    const bool cloth = cat && lang >= 0 && id != 0xFFFE && cat->OutfitOf(static_cast<Lang>(lang), id, of);
-    const bool on = s.bag_open && cat && lang >= 0 && slots > 0 && !cloth && !pmo_dismissed &&
+    const bool on = s.bag_open && cat && lang >= 0 && slots > 0 && !pmo_dismissed &&
                     !page_priority::Yields(page_priority::Pg::Pockets, claims);
     pmo_shown = on;
     // WHY: the host clears the snapshot every tick, so the built values stay in o_pmo and are sent every tick
