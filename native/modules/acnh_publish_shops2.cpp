@@ -975,6 +975,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             o_s2.I(p + "ny", 0);
             o_s2.I(p + "new", 0);
             o_s2.T(p + "kicon", "");
+            o_s2.I(p + "fake", 0);
             continue;
         }
         const Slot& g = grid[static_cast<size_t>(i)];
@@ -1027,6 +1028,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         o_s2.I(p + "ny", shelf && shelf_cols == 5 && shown.find('\n') == std::string::npos ? 15 : 0);
         const bool fresh = id == 12 && few_new && !xs.Collected(g.id), real = id == 5 && g.tag.starts_with("real");
         o_s2.I(p + "new", fresh || real ? 1 : 0);
+        o_s2.I(p + "fake", id == 5 && g.tag == "fake" ? 1 : 0);
         o_s2.T(p + "kicon", real    ? std::string{Key} + "ui/check?d=44"
                             : fresh ? std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit"
                                     : std::string{});
