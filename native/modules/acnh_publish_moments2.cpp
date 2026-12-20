@@ -235,7 +235,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     bool compact = false, tiny = false;
     int p2y = 0;
     bool band_gap = false;
-    int list_n = 0;
+    int list_n = 0, list_cols = 0;
     const auto pill = [&](const char* n, const std::string& t, const std::string& note) {
         const std::string p = std::string{"m2."} + n;
         o.T(p, t.empty() ? std::string{} : ui + "nameplate?w=" + std::to_string(std::clamp(w34(t) + 48, 120, 700)) +
@@ -270,6 +270,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     const auto list = [&](int cols, std::vector<Row> rs, const std::string& empty, int cur = -1) {
         const int n = std::min<int>(6, static_cast<int>(rs.size()));
         list_n = n;
+        list_cols = cols;
         o.I("m2.g2", cols == 2 ? 1 : 0);
         o.I("m2.g3", cols == 3 ? 1 : 0);
         o.T("m2.p2e", n == 0 ? empty : std::string{});
@@ -866,8 +867,15 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     o.I("m2.hsc", tiny ? 423 : compact ? 654 : 962);
     const bool full2 = p2_on && (list_n > 0 || !slot_row.empty()) && wide.v.empty();
     o.I("m2.p2on", full2 ? 1 : 0);
-    o.I("m2.p2dy", ((want == 2 || want == 3) && !p1_on ? -304 : short_tiles ? -50 : 0) + p2y - cut);
-    o.I("m2.p2dy2", ((want == 2 || want == 3) && !p1_on ? -304 : short_tiles ? -50 : 0) + list_extra + p2y - cut);
+    const int p2dy = ((want == 2 || want == 3) && !p1_on ? -304 : short_tiles ? -50 : 0) + p2y - cut;
+    o.I("m2.p2dy", p2dy);
+    o.I("m2.p2dy2", p2dy + list_extra);
+    // WHY: critic 12-17: cooking and remake tiles had 8 px above and below their two lines; lifted pages have room under the card, so their tiles grow 16 px and the card 31 px
+    const bool c3t = (want == 2 || want == 3) && !p1_on && list_cols == 3 && list_n > 0;
+    o.I("m2.c3t", c3t ? 1 : 0);
+    o.I("m2.c3y1", p2dy + (c3t ? 8 : 0));
+    o.I("m2.c3y2", p2dy + list_extra + (c3t ? 23 : 0));
+    o.I("m2.p2dyb", p2dy + (c3t ? 31 : 0));
     o.I("m2.t3l", tiles_n == 3 && !short_tiles ? 1 : 0);
     o.I("m2.t3s", tiles_n == 3 && short_tiles ? 1 : 0);
     o.I("m2.p1l", p1_on && !short_tiles ? 1 : 0);
