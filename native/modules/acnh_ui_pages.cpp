@@ -885,7 +885,8 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
     if (g == "close") {
         const int d = std::clamp(key.Int("d", 70), 24, 256);
         ArtKey big;
-        ArtKey::Parse("ui/pockets/close?d=" + std::to_string(d * 84 / 70), big);
+        ArtKey::Parse("ui/pockets/close?d=" + std::to_string(d * 84 / 70) +
+                          (key.params.contains("c") ? "&c=" + key.Str("c") : std::string{}), big);
         Image disc;
         if (!gameicons::Build(gameicons::From(art), big, "pockets", "close", disc))
             return false;

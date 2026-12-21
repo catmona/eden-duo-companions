@@ -744,9 +744,14 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
         const double c = d / 2, r = c - 6, y = c - 2;
         const Image t = p.src.tex("LPocketBtn", "Maru128_00^s");
         p.Put(t.Empty() ? t : draw::Tint(t, {0, 0, 0, 0}, {0, 0, 0, 64}), c, y + 4, 2 * r);
-        p.Disc(c, y, 2 * r, C(255, 241, 195));
-        p.Disc(c, y, 2 * r - 8, C(255, 251, 232));
-        p.Bold(Cross, c, y, r * 0.74, r * 0.06, C(90, 70, 48));
+        const bool tint = key.params.contains("c");
+        const Rgba face = key.Col("c", C(255, 251, 232));
+        const auto shade = [&](double k) {
+            return Rgba{static_cast<uint8_t>(face.r * k), static_cast<uint8_t>(face.g * k), static_cast<uint8_t>(face.b * k), 255};
+        };
+        p.Disc(c, y, 2 * r, tint ? shade(0.8) : C(255, 241, 195));
+        p.Disc(c, y, 2 * r - 8, face);
+        p.Bold(Cross, c, y, r * 0.74, r * 0.06, tint ? C(255, 251, 232) : C(90, 70, 48));
         return true;
     }
     return false;

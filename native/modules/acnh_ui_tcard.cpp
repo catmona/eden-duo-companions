@@ -393,10 +393,10 @@ std::string art_log;
 #endif
 
 bool Board(Art& art, const ArtKey& key, int kind, const Pal& p, Image& out) {
-    const int w = std::clamp(key.Int("w", 1088), 600, 1100), h = std::clamp(key.Int("h", 774), 300, 800);
+    const int w = std::clamp(key.Int("w", 1088), 600, 1100), h = std::clamp(key.Int("h", 774), 300, evcard::BoardImgH - 8);
     const int aw = std::clamp(key.Int("aw", 532), 100, w - 200);
-    out = Image(1100, 808);
-    const int x0 = (1100 - w) / 2, y0 = (808 - h - 8) / 2, x1 = x0 + w, y1 = y0 + h;
+    out = Image(1100, evcard::BoardImgH);
+    const int x0 = (1100 - w) / 2, y0 = (evcard::BoardImgH - h - 8) / 2, x1 = x0 + w, y1 = y0 + h;
     RRect(out, x0, y0 + 8, x1, y1 + 8, 34, Th(Mul(p.acc, 0.78)));
     RRect(out, x0, y0, x1, y1, 34, Th(p.acc));
     RRect(out, x0 + 6, y0 + 6, x1 - 6, y1 - 6, 28, Th(Cream));

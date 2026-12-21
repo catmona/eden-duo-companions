@@ -87,7 +87,7 @@ constexpr int TalkKeepH[TalkKeepSizes] = {184, 224, 264, 304, 340};
 enum { PcScrim, PcBoard, PcPoster, PcPinL, PcPinR, PcRibbon, PcName, PcKick, PcFact0, PcClose = PcFact0 + 4, PcCount };
 constexpr CardPiece CardPieces[] = {
     {"scrim", 0, 200, 200, 1.0f, 0.0f, 0, 0, 0},
-    {"board", 0, 280, 50, 0.88f, 3.0f, 0, 550, 404},
+    {"board", 0, 280, 50, 0.88f, 3.0f, 0, 550, evcard::BoardImgH / 2},
     {"poster", 60, 280, 90, 1.0f, 2.0f, -44, 244, 308},
     {"pinl", 250, 150, 70, 1.6f, 1.7f, 0, 18, 20},
     {"pinr", 290, 150, 70, 1.6f, 1.7f, 0, 18, 20},
@@ -98,7 +98,7 @@ constexpr CardPiece CardPieces[] = {
     {"f1", 200, 220, 100, 1.0f, 2.6f, -30, 235, 110},
     {"f2", 270, 220, 100, 1.0f, 2.6f, -30, 235, 110},
     {"f3", 340, 220, 100, 1.0f, 2.6f, -30, 235, 110},
-    {"close", 90, 140, 140, 1.0f, 0.0f, 0, 35, 35},
+    {"close", 90, 140, 140, 1.0f, 0.0f, 0, 33, 33},
 };
 static_assert(std::size(CardPieces) == PcCount && PcCount == Publisher::CardPieceCount);
 constexpr int CardX = 620, CardY = 540;
@@ -322,7 +322,8 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     for (size_t i = 0; i < t.size();) {
                         const size_t j = std::min(t.find(' ', i), t.size());
                         std::string tok = t.substr(i, j - i);
-                        if (!w.empty() && (tok == "AM" || tok == "PM" || tok == "Uhr"))
+                        if (!w.empty() && (tok == "AM" || tok == "PM" || tok == "Uhr" || tok == "\xC2\xB7" ||
+                                           w.back().ends_with("\xC2\xB7")))
                             w.back() += " " + tok;
                         else if (!tok.empty())
                             w.push_back(tok);
@@ -702,13 +703,13 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 sum += rh[k] = owl ? (k == 0 ? 420 : 150) : evcard::RowHeight(rows[k].type, panel_tap);
             const int Inset = panel_tap ? evcard::PanelInset : 38;
             const int aw = 488 + 44;
-            const int foot = panel_tap ? evcard::PanelPosterFoot : 112;
+            const int foot = 112;
             const int need = evcard::PanelTop + sum + std::max(n - 1, 0) * evcard::PanelGap + evcard::PanelFoot;
             if (panel_tap)
-                pw = 488, ph = std::max(need, evcard::PanelMinArt) - foot;
-            const int ah = panel_tap ? ph + foot
+                pw = 488, ph = 610;
+            const int ah = panel_tap ? std::min(std::max(need, ph + foot), evcard::BoardImgH - 8 - 2 * Inset)
                                      : std::clamp(RowsTop + sum + n * Gap, ph + foot, MaxArt - 2 * (Inset - 26));
-            const int gap = panel_tap ? evcard::PanelGap
+            const int gap = panel_tap ? (n > 1 ? std::min(evcard::PanelGap, (ah - evcard::PanelTop - evcard::PanelFoot - sum) / (n - 1)) : 0)
                                       : n > 0 ? std::clamp((ah - RowsTop - sum) / n, MinGap, Gap) : 0;
             int spare = panel_tap ? 0 : ah - RowsTop - sum - n * gap;
             for (int k = 0; k < n && !owl && !panel_tap; ++k) {
@@ -716,10 +717,10 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 spare -= part;
                 rh[k] = std::min(rh[k] + part, MaxRow);
             }
-            const int bw = std::min(Inset + aw + 20 + ColW + 40, 1100), bh = ah + 2 * Inset;
+            const int bw = Inset + aw + 20 + ColW + (panel_tap ? evcard::PanelRight : 40), bh = ah + 2 * Inset;
             const int ax = CardX - bw / 2 + Inset, ay = CardY - (bh + 8) / 2 + Inset;
             const int px = ax + (aw - pw) / 2, colx = ax + aw + 20;
-            const int py = panel_tap ? ay + (aw - pw) / 2 : ay + 30 + (ah - ph - foot) / 2;
+            const int py = ay + 30 + (ah - ph - foot) / 2;
             const int plate = std::clamp((widths.Measure(name) * 7 + 9) / 10 + 108, 220, std::max(220, std::min(508, aw * 96 / 100)));
 
             Out& t = tc_out;
@@ -735,7 +736,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             t.T("tc.pin", pre + "tpin" + k_);
             t.T("tc.ribbon", pre + "tribbon" + k_ + num("&w=", plate));
             tc_base = {};
-            tc_base[PcBoard] = {CardX - 550, CardY - 404};
+            tc_base[PcBoard] = {CardX - 550, CardY - evcard::BoardImgH / 2};
             tc_base[PcPoster] = {px, py};
             tc_base[PcPinL] = {px + 6, py - 10};
             tc_base[PcPinR] = {px + pw - 42, py - 10};
