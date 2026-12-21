@@ -57,11 +57,14 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
         return;
     const int64_t today = GameDay(s);
     cal_today = today;
-    if (const cal::Date g = cal::DateOf(today); cal_view.ym != g.y * 12 + g.m - 1) {
-        cal_view.ym = g.y * 12 + g.m - 1;
-        cal_view.sel = g.d;
+    const cal::Date tg = cal::DateOf(today);
+    const int today_ym = tg.y * 12 + tg.m - 1;
+    if ((cal_view.ym == 0 || today_ym != cal_today_ym) && cal_view.ym != today_ym) {
+        cal_view.ym = today_ym;
+        cal_view.sel = tg.d;
         ++cal_view.change;
     }
+    cal_today_ym = today_ym;
 
     uint64_t key = Mix(cal_view.change, static_cast<uint64_t>(today));
     for (const int v : {int(s.h), int(s.mi), int(s.d), int(lang), int(s.hemi), int(s.weather_today), int(s.birth_m), int(s.birth_d)})
@@ -187,17 +190,21 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     cal::Facts f;
     const cal::Month mo = cal::Compute(in);
     cal::BuildFacts(cal_view, mo, today, wx, n, f);
-    cal::Input after = in;
-    after.m = in.m % 12 + 1;
-    after.y = in.y + (in.m == 12);
+    cal::Input here = in;
+    here.y = tg.y;
+    here.m = tg.m;
+    const cal::Month now_mo = cal_view.ym == today_ym ? mo : cal::Compute(here);
+    cal::Input after = here;
+    after.m = here.m % 12 + 1;
+    after.y = here.y + (here.m == 12);
     after.reminders = {};
     const cal::Month later = cal::Compute(after);
-    if (const int64_t nd = cal::NextMarkDay(mo, later, today); nd > today) {
+    if (const int64_t nd = cal::NextMarkDay(now_mo, later, today); nd > today) {
         const cal::Date g = cal::DateOf(nd);
         const int64_t k = nd - today;
         const std::string when = n.de ? (k == 1 ? "morgen" : "in " + std::to_string(k) + " Tagen")
                                     : (k == 1 ? "tomorrow" : "in " + std::to_string(k) + " days");
-        std::string what = cal::NextMark(mo, later, today, n);
+        std::string what = cal::NextMark(now_mo, later, today, n);
         const size_t at = what.rfind(", ");
         what = at == std::string::npos ? (n.de ? "Als Nächstes: " : "Next: ") + n.date(g.m, g.d) : what.substr(0, at);
         f.T("cal.v.now", what + ", " + when);
