@@ -25,7 +25,6 @@
 #include "acnh_map.h"
 #include "acnh_msbt.h"
 #include "acnh_romfs.h"
-#include "acnh_slide.h"
 
 namespace acnh {
 using namespace pub;
@@ -365,45 +364,11 @@ bool Publisher::CanCraft(const Catalog::Recipe& r, std::unordered_map<uint16_t, 
 
 constexpr int CritCellW = 142, CritCellH = 84;
 
-void Publisher::CritTurn() {
-    if (crit_want < 0 || live::NowMs() - crit_veil_ms < static_cast<uint64_t>(motion::SectionMs))
-        return;
-    crit_kind = crit_want;
-    crit_want = -1;
-    crit_sel = 0;
-    crit_card = -1;
-    ++crit_list;
-    crit_turn_ms = live::NowMs();
-    crit_go = 0;
-    crit_act0 = pics_act;
-}
-
 void Publisher::PublishCritSlide(const EdenDsmodHostApi& host) {
     constexpr uint64_t SlideMs = motion::CritSlideMs;
-    const uint64_t now = live::NowMs();
     int64_t x = 0;
-    if (crit_turn_ms && !crit_go && slide::Go(now - crit_turn_ms, pics_busy, pics_act, crit_act0, now))
-        crit_go = now;
-    if (crit_slide_ms && !crit_slide_go)
-        crit_slide_go = crit_turn_ms                                                             ? crit_go
-                        : slide::Go(now - crit_slide_ms, pics_busy, pics_act, crit_act0, now) ? now
-                                                                                                : 0;
-    double veil = 0;
-    if (crit_want >= 0) {
-        veil = motion::EaseOut(static_cast<double>(now - crit_veil_ms) / motion::SectionMs);
-    } else if (crit_turn_ms && !crit_go) {
-        veil = 1;
-    } else if (crit_go) {
-        const double p = static_cast<double>(now - crit_go) / motion::SectionMs;
-        if (p >= 1)
-            crit_turn_ms = crit_go = 0;
-        else
-            veil = 1 - motion::EaseOut(p);
-    }
-    if (crit_slide_ms && !crit_slide_go) {
-        x = crit_slide_from;
-    } else if (crit_slide_ms) {
-        const uint64_t gone = live::NowMs() - crit_slide_go;
+    if (crit_slide_ms) {
+        const uint64_t gone = live::NowMs() - crit_slide_ms;
         if (gone < SlideMs) {
             const double left = 1.0 - static_cast<double>(gone) / SlideMs;
             x = std::lround(crit_slide_from * left * left * left);
@@ -429,8 +394,6 @@ void Publisher::PublishCritSlide(const EdenDsmodHostApi& host) {
     if (!host.publish_i64)
         return;
     host.publish_i64(host.userdata, "crit.slide", x);
-    host.publish_i64(host.userdata, "crit.veil", std::lround(veil * motion::VeilSteps));
-    host.publish_i64(host.userdata, "crit.tab", crit_want >= 0 ? crit_want : std::clamp(crit_kind, 0, 2));
     host.publish_i64(host.userdata, "crit.hand.x", x + std::lround(crit_hand_dx * left));
     host.publish_i64(host.userdata, "crit.hand.y", std::lround(crit_hand_dy * left));
     host.publish_i64(host.userdata, "crit.pop", std::lround(pop * 1000));
@@ -452,7 +415,6 @@ void Publisher::LoadBook() {
 }
 
 void Publisher::BuildCritters(const live::LiveSnapshot& s) {
-    CritTurn();
     Catalog* cat = services.catalog;
     const int k = std::clamp(crit_kind, 0, 2);
     uint64_t key = Mix(0xc417, static_cast<uint64_t>(lang + 1));
@@ -633,8 +595,6 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     if (k != crit_was_kind) {
         crit_slide_from = k > crit_was_kind ? motion::CritSlidePx : -motion::CritSlidePx;
         crit_slide_ms = moves ? live::NowMs() : 0;
-        crit_slide_go = 0;
-        crit_act0 = pics_act;
     } else if (crit_filter != crit_was_filter && moves) {
         crit_flt_par ^= 1;
     }

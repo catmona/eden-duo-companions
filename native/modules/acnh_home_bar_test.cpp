@@ -80,7 +80,7 @@ int main() {
     CHECK(!b.Closed() && f.n == 3 && f.on == 1 && f.dy == 47 && f.rows == 3 && f.sink == motion::BarSinkPx);
     CHECK(!b.Taps(back));
     f = b.Step(back + 16, 3, sig + 1);
-    CHECK(f.on == 1 && f.sink == motion::BarSinkPx && f.dy < 47 && f.dy > -78);
+    CHECK(f.on == 1 && f.sink == motion::BarSinkPx && f.dy >= 19 && f.dy <= 21);
     f = b.Step(rise + motion::BarFadeMs / 2, 3, sig + 1);
     CHECK(f.on == 1 && f.n == 3 && f.sink == motion::BarSinkPx / 2 && f.dy < -78);
     CHECK(!b.Taps(rise + motion::BarFadeMs / 2 - 1) && b.Taps(rise + motion::BarFadeMs / 2));

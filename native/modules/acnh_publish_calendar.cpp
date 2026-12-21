@@ -14,7 +14,6 @@
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
 #include "acnh_close_mark.h"
-#include "acnh_slide.h"
 #include "acnh_lang.h"
 
 namespace acnh {
@@ -45,24 +44,12 @@ void Publisher::CalStatus(Out& o) {
     o.I("cal.wait", cal_view.Loaded() ? 0 : 1);
     for (int i = 0; i < cal::Slots; ++i)
         o.I("cal.r." + std::to_string(i), cal_view.slot[static_cast<size_t>(i)]);
-    const int64_t now = static_cast<int64_t>(live::NowMs());
-    if (cal_view.month_ms && !cal_view.slide_ms && cal_swap_ms >= cal_view.month_ms &&
-        slide::Go(static_cast<uint64_t>(now - cal_swap_ms), pics_busy, pics_act, cal_act0, static_cast<uint64_t>(now)))
-        cal_view.slide_ms = now;
-    const bool held = cal_view.month_ms && !cal_view.slide_ms;
-    o.I("cal.in", held ? 0 : 1);
-    const cal::Motion m = cal::MotionOf(cal_view, now);
+    const cal::Motion m = cal::MotionOf(cal_view, static_cast<int64_t>(live::NowMs()));
     o.I("cal.slide", m.slide);
     o.I("cal.pop", m.pop);
     o.I("cal.plate", m.plate);
     o.I("cal.press", m.press);
     o.I("cal.pick", m.pick);
-    const bool landing = cal_view.open && cal_view.slide_ms && now - cal_view.slide_ms < motion::MapLandMs;
-    const cal::Legend k = cal_legend.Step(cal_view.k_gone, cal_view.k_n, now,
-                                          cal_view.open && held ? 0 : landing ? cal_view.slide_ms : -1);
-    o.I("cal.k.ey", k.ey);
-    o.I("cal.k.gd", k.gd);
-    o.I("cal.k.en", k.en);
 }
 
 void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
@@ -90,11 +77,6 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     key = MixBytes(key, xs.kk_temp.data(), xs.kk_temp.size() * 2);
     if (key == o_cal.key)
         return;
-    const int64_t now = static_cast<int64_t>(live::NowMs());
-    if (cal_view.month_ms && now - cal_view.month_ms < motion::SectionMs)
-        return;
-    if (cal_view.month_ms && cal_swap_ms < cal_view.month_ms)
-        cal_swap_ms = now, cal_act0 = pics_act;
     o_cal.Clear();
     o_cal.key = key;
 

@@ -1202,7 +1202,6 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             pics_in = !cover_capped || (!busy && live::NowMs() - act >= motion::CoverQuietMs) ||
                       ms - page_ms >= motion::PicsMaxMs || ms < page_ms;
         status.I("pg.pics", pics_in);
-        pics_busy = busy, pics_act = act;
         status.I("chk.stamp", acnh::pop::Stamp(chk_day, ms));
         status.I("chk.unstamp", acnh::pop::Unstamp(chk_day, ms));
     }
@@ -1442,7 +1441,6 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         cp.I("cpedia.on", ck > 0 ? 1 : 0);
         if (ck > 0) {
             crit_kind = ck - 1;
-            crit_want = -1;
             BuildCritters(s);
             Emit(host, o_crit);
         }
@@ -1763,8 +1761,6 @@ bool Publisher::Action(const char* action, int64_t a) {
                 bag_sel = -2;
             if (v == 3) {
                 crit_kind = 0;
-                crit_want = -1;
-                crit_turn_ms = crit_go = 0;
                 crit_quiet = true;
                 crit_filter = 0;
                 crit_sel = 0;
@@ -1836,20 +1832,10 @@ bool Publisher::Action(const char* action, int64_t a) {
         return true;
     }
     if (n == "crit_kind" || n == "crit_kind_step") {
-        const int at = crit_want >= 0 ? crit_want : crit_kind;
-        const int k = n == "crit_kind" ? std::clamp(v, 0, 2) : (at + 3 + (v < 0 ? -1 : 1)) % 3;
-        if (k == crit_kind && crit_want < 0) {
-            crit_sel = 0;
-            crit_card = -1;
-            ++crit_list;
-            return true;
-        }
-        const uint64_t now = live::NowMs();
-        if (crit_want < 0) {
-            const double fell = crit_go ? std::min(1.0, static_cast<double>(now - crit_go) / motion::SectionMs) : 0.0;
-            crit_veil_ms = now - static_cast<uint64_t>(std::lround((crit_turn_ms ? 1.0 - fell : 0.0) * motion::SectionMs));
-        }
-        crit_want = k;
+        crit_kind = n == "crit_kind" ? std::clamp(v, 0, 2) : (crit_kind + 3 + (v < 0 ? -1 : 1)) % 3;
+        crit_sel = 0;
+        crit_card = -1;
+        ++crit_list;
         return true;
     }
     if (n == "crit_filter") {
