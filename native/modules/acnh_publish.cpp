@@ -7,6 +7,7 @@
 #include "acnh_publish.h"
 #include "acnh_config.h"
 #include "acnh_publish_detail.h"
+#include "acnh_miles_pill.h"
 
 #include <algorithm>
 #include <cctype>
@@ -80,12 +81,47 @@ const TxtDef Txt[] = {
     {"chk.skk", "String/Npc/STR_SNpcName", "skk", "Kicks", true},
 };
 
-// WHY: the game has no known message label for these words (EN / DE; other languages take the English word)
+// WHY: the game has no known message label for these words in EN / DE; other languages take the game word at path/label when its width at 20 px is at most cap (the pipeline's patch_r1221fu11.py CAP), else the English word
 struct OwnWord {
     const char* key;
     const char* en;
     const char* de;
+    const char* path = nullptr;
+    const char* label = nullptr;
+    int cap = 0;
 };
+
+std::string HalfWidthAscii(const std::string& t) {
+    std::string out;
+    for (size_t i = 0; i < t.size(); ++i) {
+        const auto b = [&](size_t k) { return static_cast<unsigned char>(t[k]); };
+        if (b(i) == 0xEF && i + 2 < t.size()) {
+            const uint32_t cp = 0xF000u | ((b(i + 1) & 0x3Fu) << 6) | (b(i + 2) & 0x3Fu);
+            if (cp >= 0xFF01 && cp <= 0xFF5E) {
+                out += static_cast<char>(cp - 0xFEE0);
+                i += 2;
+                continue;
+            }
+        }
+        out += t[i];
+    }
+    return out;
+}
+// WHY: hand words for JA / FR sit in their own table: the pipeline (render.py load_txt, patch_v5chrome14 words_table) reads every {"key", "a", "b"} row as English and German
+struct JaFrWord {
+    const char* key;
+    struct {
+        const char* ja;
+        const char* fr;
+    } w;
+};
+const JaFrWord OwnJaFr[] = {
+    {"chk.entry", {"やること", "Tâches"}},
+    {"v5.pages", {"ページ", "Pages"}},
+    {"chk.balloon", {"ふうせん", "Ballon"}},
+    {"chk.bottle", {"ボトル", "Flacon"}},
+};
+
 const OwnWord Own[] = {
     {"bag.wallet", "Bells", "Sternis"},
     {"bag.savings", "Savings", "Erspartes"},
@@ -163,7 +199,7 @@ const OwnWord Own[] = {
     {"v5.around", "Around the island", "Auf der Insel"},
     {"v5.mrock", "Money rock", "Geldstein"},
     {"v5.tdrop", "Tree drops", "Von Bäumen"},
-    {"v5.gul", "Gulliver", "Gulliver"},
+    {"v5.gul", "Gulliver", "Gulliver", "String/Npc/STR_SNpcName", "gul", 83},
     {"v5.res", "Residents", "Bewohner"},
     {"v5.notes", "To-dos & notes", "Aufgaben & Notizen"},
     {"v5.cal", "Calendar", "Kalender"},
@@ -237,7 +273,7 @@ const OwnWord Own[] = {
     {"chk.bottle", "Bottle", "Flasche"},
     {"chk.rock", "Rocks", "Steine"},
     {"chk.money", "Money", "Geld"},
-    {"chk.diy", "DIY", "Rezept"},
+    {"chk.diy", "DIY", "Rezept", "String/STR_Common", "999", 101},
     {"chk.balloon", "Balloon", "Ballon"},
     {"chk.am", "AM", "Vorm."},
     {"chk.pm", "PM", "Nachm."},
@@ -704,8 +740,22 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
     o_static.I("flow.dy1", de ? 32 : 0);
     o_static.I("flow.dy2", de ? 16 : 0);
     o_static.I("flow.dy3", 0);
+    const bool en = lang == static_cast<int>(Lang::USen) || lang == static_cast<int>(Lang::EUen);
+    const bool ja = lang == static_cast<int>(Lang::JPja);
+    const bool fr = lang == static_cast<int>(Lang::USfr) || lang == static_cast<int>(Lang::EUfr);
+    const auto own = [&](const OwnWord& t) {
+        if (ja || fr)
+            for (const auto& h : OwnJaFr)
+                if (std::string_view{h.key} == t.key)
+                    return std::string{ja ? h.w.ja : h.w.fr};
+        if (de || en || !t.path)
+            return std::string{de ? t.de : t.en};
+        // WHY: the game writes Latin letters full-width in JA / KO / ZH (ＤＩＹ); a one-word label draws them as NFKC half-width
+        const std::string g = HalfWidthAscii(Msg(t.path, t.label, t.en));
+        return DrawnW(widths, g, 20) * acnh::miles_pill::DeviceWide <= t.cap ? g : std::string{t.en};
+    };
     for (const auto& t : Own) {
-        const std::string v = de ? t.de : t.en;
+        const std::string v = own(t);
         o_static.T(std::string{"txt."} + t.key, v);
         o_static.I(std::string{"txt."} + t.key + ".w", widths.Measure(v));
     }
@@ -721,7 +771,7 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
                        "&c=" + col);
     };
     for (const auto& t : Own) {
-        const std::string k = t.key, v = de ? t.de : t.en;
+        const std::string k = t.key, v = own(t);
         for (const auto& [n, room] : {std::pair{"turn", 400}, std::pair{"trees", 220}, std::pair{"dig", 232},
                                       std::pair{"rocks", 232}, std::pair{"talk", 450}, std::pair{"extra", 380},
                                       std::pair{"todo", 370}, std::pair{"drop", 256}})

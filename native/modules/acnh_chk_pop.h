@@ -14,8 +14,14 @@ inline constexpr uint64_t Wrap = 100000000;
 // WHY: the manifest's longest curve on a check stamp is n.o<i> = n.a<i> < 700 (patch_v5restore11.py)
 inline constexpr uint64_t PopMs = 700;
 
+// WHY: chk.ms wraps at 1e8, so a stamp is published as chk.ms minus its age
 inline int64_t Stamp(uint64_t at, uint64_t now, uint64_t dur, int64_t none) {
     return now - at < dur ? static_cast<int64_t>(now % Wrap) - static_cast<int64_t>(now - at) : none;
+}
+
+// WHY: a stamp is chk.ms minus its age, so a running pop republishes when chk.ms wraps
+inline uint64_t Key(bool live, uint64_t now) {
+    return live ? 1 + 2 * (now / Wrap) : 0;
 }
 
 struct Auto {
@@ -38,6 +44,20 @@ struct Auto {
         on = now_on;
         return Live(now) ? Stamp(at, now, PopMs, None) : None;
     }
+};
+
+struct Once {
+    uint64_t dur = 0;
+    bool on = false;
+    uint64_t at = 0;
+
+    void Start(bool go, uint64_t now) {
+        on = go;
+        at = now;
+    }
+    bool Live(uint64_t now) const { return on && now - at < dur; }
+    int64_t Ms(uint64_t now) const { return Live(now) ? Stamp(at, now, dur, None) : None; }
+    uint64_t Key(uint64_t now) const { return chk_pop::Key(Live(now), now); }
 };
 
 } // namespace acnh::chk_pop

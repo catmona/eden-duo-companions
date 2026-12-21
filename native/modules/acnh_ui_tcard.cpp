@@ -710,7 +710,7 @@ bool Keepsake(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     if (pic.Empty())
         return false;
     out = Image(w, h);
-    const int fh = std::min(h - 4, (w - 16) * 10 / 9);
+    const int fh = std::min(h - 4, (w - 4) * 6 / 5);
     Image f = draw::Fit(draw::CropAlpha(pic), w - 4, fh);
     if (!have) {
         const bool day = theme::Mode() == 0;
@@ -726,7 +726,7 @@ bool Keepsake(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     const int x0 = (w - f.w) / 2, y0 = h - f.h;
     draw::Composite(out, f, x0, y0);
     if (have) {
-        const int d = 52, cx = std::min(w - d / 2, x0 + f.w - d / 4), cy = std::max(d / 2, y0 + d / 4);
+        const int d = 52, cx = x0 + f.w - d / 2 - 6, cy = y0 + d / 2 + 6;
         Disc(art, out, cx - d / 2, cy - d / 2, d, Th(p.acc));
         Glyph(art, out, 11, cx, cy, d * 0.56, Cream);
     }

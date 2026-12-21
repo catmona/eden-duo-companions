@@ -18,6 +18,7 @@
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
+#include "acnh_crit_caught.h"
 #include "acnh_critters.h"
 #include "acnh_lang.h"
 #include "acnh_lang_grammar.h"
@@ -431,7 +432,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     key = Mix(key, s.case_table != nullptr);
     key = Mix(key, static_cast<uint64_t>(s.h));
     key = Mix(key, s.clock_ok);
-    key = Mix(key, static_cast<uint64_t>(CritCaughtPhase() + 1));
+    key = Mix(key, crit_caught::Key(crit_caught_ms, live::NowMs()));
     if (o_crit.key == key)
         return;
     o_crit.Clear();
@@ -680,6 +681,8 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     key = Mix(key, (uint64_t(s.y) << 24) | (uint64_t(s.mo) << 16) | (uint64_t(s.d) << 8) |
                        uint64_t(s.hemi + 1));
     key = Mix(key, s.case_table != nullptr);
+    const uint64_t base = key;
+    key = Mix(base, diy_pop.Key(live::NowMs()));
     if (o_diy.key == key)
         return;
     o_diy.Clear();
@@ -1075,17 +1078,12 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     }
     o_diy.I("diy.v5.mn", mats);
     o_diy.I("diy.v5.on", diy_shown >= 0);
-    // WHY: the game's pop is MenuRecipe_In, 267 ms
     if (diy_shown != diy_popped) {
-        diy_pop_ms = diy_shown >= 0 ? static_cast<int64_t>(live::NowMs()) : -1000000000;
+        diy_pop.Start(diy_shown >= 0, live::NowMs());
         diy_popped = diy_shown;
+        o_diy.key = Mix(base, diy_pop.Key(live::NowMs()));
     }
-    {
-        // WHY: chk.ms wraps at 1e8, so the pop is published as now minus its age
-        const int64_t now_full = static_cast<int64_t>(live::NowMs());
-        const int64_t age = diy_pop_ms < 0 ? 1000000000 : std::min<int64_t>(now_full - diy_pop_ms, 1000000000);
-        o_diy.I("diy.v5.ms", static_cast<int64_t>(now_full % 100000000ULL) - age);
-    }
+    o_diy.I("diy.v5.ms", diy_pop.Ms(live::NowMs()));
     o_diy.I("diy.v5.dense", mats > 4);
     o_diy.I("diy.v5.keyon", diy_shown >= 0 && mats <= 2);
 }

@@ -410,7 +410,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     key = MixStr(key, ev.bday);
     key = MixStr(MixStr(key, place_bar_lab), place_bar_ic);
     const int64_t now_full = static_cast<int64_t>(live::NowMs());
-    key = Mix(key, static_cast<uint64_t>(ev_new.ms != ev_new::None && now_full - ev_new.ms < motion::BreatheMs));
+    key = Mix(key, ev_new.Key(now_full));
     if (o_events.key == key)
         return;
     o_events.Clear();
@@ -431,8 +431,9 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         rd.residents = s.residents_ok;
         const bool real = ev_new::Complete(rd);
         const int64_t at = ev_new.Step(keys, real, now_full);
-        // WHY: chk.ms wraps at 1e8, so the stamp is published as chk.ms minus its age
-        o.I("ev.new.ms", at == ev_new::None ? at : static_cast<int64_t>(now_full % 100000000LL) - (now_full - at));
+        o.I("ev.new.ms", at == ev_new::None ? at
+                                            : chk_pop::Stamp(static_cast<uint64_t>(at), static_cast<uint64_t>(now_full),
+                                                             motion::BreatheMs, ev_new::None));
     }
     ev_live_n = static_cast<int>(live.size());
     o.I("ev.live.n", static_cast<int64_t>(live.size()));
@@ -556,10 +557,16 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             break;
         case 7: {
             const size_t n = mus_give.size();
-            lab = L("Museum", "Museum");
-            if (n)
-                lab += de ? ": " + std::to_string(n) + " zum Spenden"
-                          : ": " + std::to_string(n) + (n == 1 ? " thing" : " things") + " to donate";
+            const std::string k = std::to_string(n);
+            if (lang == static_cast<int>(Lang::JPja))
+                lab = n ? "博物館: 寄贈できるもの" + k + "点" : "博物館";
+            else if (lang == static_cast<int>(Lang::USfr) || lang == static_cast<int>(Lang::EUfr))
+                lab = n ? "Musée : " + k + (n == 1 ? " objet à donner" : " objets à donner") : "Musée";
+            else {
+                lab = L("Museum", "Museum");
+                if (n)
+                    lab += de ? ": " + k + " zum Spenden" : ": " + k + (n == 1 ? " thing" : " things") + " to donate";
+            }
             ic = face("owl", 48);
             break;
         }
