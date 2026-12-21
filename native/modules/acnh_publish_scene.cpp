@@ -964,7 +964,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     static const char* const TierDe[] = {"Neue Freunde", "Befreundet", "Gut befreundet", "Beste Freunde"};
     static const char* const StepEn[] = {"Gifts", "Catchphrase", "Greeting"};
     static const char* const StepDe[] = {"Geschenke", "Spruch", "Gru\xC3\x9F"};
-    static constexpr int StepMark[] = {21, 6, 8};
+    static constexpr int StepMark[] = {21, 6, 31};
     t.T("tk.fr.t", on[1] ? std::string{de ? TierDe[f.tier] : TierEn[f.tier]} : std::string{});
     for (int k = 0; k < 3; ++k) {
         const std::string p = "tk.fr." + std::to_string(k);

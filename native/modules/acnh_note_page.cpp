@@ -695,7 +695,7 @@ bool Page::Facts(Notebook& b, int64_t ms) {
         const int rest = total - top - shown;
         I("note.w.more", rest > 0 || top > 0);
         T("note.w.moret", rest > 0 ? std::to_string(rest) + (rest == 1 ? " more note" : " more notes") : top > 0 ? "Back to the first notes" : "");
-        T("note.w.head", ov_ ? "" : std::to_string(total) + (total == 1 ? " note" : " notes"));
+        T("note.w.head", ov_ || total == 0 ? "" : std::to_string(total) + (total == 1 ? " note" : " notes"));
         T("note.e.t", ov_ || at.line < 0 || open < 0 ? "" : b.LineText(open, at.line));
         I("note.e.cx", Width(b.BeforeCaret(), 5));
         I("note.e.c", caret && !ov_ && at.line >= 0);

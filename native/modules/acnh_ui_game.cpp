@@ -824,6 +824,7 @@ Image Mark(const Source& src, int id, double s, Rgba c) {
         {28, "LBookCatBtnS_00", "IconCatFish^s", 0},
         {29, "LCatalogShoppingOnlineCatBtn", "IconCat_LimitedTime^s", 0},
         {30, "HotelCatalog", "IconHotelTicket^s", 0},
+        {31, nullptr, nullptr, 0xE217},
     };
     const theme::Scope raw{0};
     for (const Def& d : defs) {
