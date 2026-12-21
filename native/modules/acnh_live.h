@@ -116,6 +116,7 @@ struct LiveSnapshot {
         uint8_t born_m = 0, born_d = 0;
     };
     std::array<Resident, M::VillagerCount> residents{};
+    bool residents_ok = false; ///< every resident slot was read this sample (an empty slot is empty, not unread)
     std::vector<uint8_t> structures; ///< StructureList (47 x 0x14) for house positions / icons
 
     float px = 0, py = 0, pz = 0;

@@ -4,8 +4,10 @@
 #include <cstdio>
 
 #include "acnh_ev_new.h"
+#include "acnh_motion.h"
 
 using acnh::ev_new::Complete;
+using acnh::ev_new::Key;
 using acnh::ev_new::NewLead;
 using acnh::ev_new::None;
 using acnh::ev_new::Reads;
@@ -21,7 +23,7 @@ static int fails = 0;
 
 static Reads All() {
     Reads r;
-    r.clock = r.plaza = r.extra = r.kk = true;
+    r.clock = r.plaza = r.extra = r.kk = r.residents = true;
     return r;
 }
 
@@ -114,6 +116,41 @@ static void StatusRowIsNeverAnEvent() {
     CHECK(n.Step({"7:"}, true, 300) == None);
 }
 
+static void BreatheEndsAndNeverComesBackOnTheSameRow() {
+    constexpr int64_t Day = 100000000;
+    NewLead n;
+    CHECK(n.Step({"7:"}, true, 100) == None);
+    CHECK(n.Step({"4:", "7:"}, true, 200) == 200);
+    CHECK(n.Step({"4:", "7:"}, true, 200 + acnh::motion::BreatheMs - 1) == 200);
+    CHECK(n.Step({"4:", "7:"}, true, 200 + acnh::motion::BreatheMs) == None);
+    CHECK(n.Step({"4:", "7:"}, true, 200 + Day) == None);
+    CHECK(n.Step({"4:", "7:"}, false, 200 + 2 * Day) == None);
+}
+
+static void ResidentUnreadIsNotARead() {
+    Reads r = All();
+    r.residents = false;
+    CHECK(!Complete(r));
+    NewLead n;
+    Reads lost = All();
+    lost.residents = false;
+    CHECK(n.Step({"9:", "7:"}, Complete(All()), 100) == None);
+    CHECK(n.Step({"7:"}, Complete(lost), 200) == None);
+    CHECK(n.Step({"9:", "7:"}, Complete(All()), 300) == None);
+}
+
+static void KatrinaOnlyByTalkIsStatus() {
+    CHECK(Key(10, "", true).empty());
+    CHECK(Key(10, "", false) == "10:");
+    CHECK(Key(2, "spn", false) == "2:spn");
+    CHECK(Key(8, "", false).empty() && Key(11, "", false).empty() && Key(12, "", false).empty());
+    NewLead n;
+    CHECK(n.Step({"7:"}, true, 100) == None);
+    CHECK(n.Step({Key(10, "", true), "7:"}, true, 200) == None);
+    CHECK(n.Step({"7:"}, true, 300) == None);
+    CHECK(n.Step({Key(10, "", true), "7:"}, true, 400) == None);
+}
+
 int main() {
     StatusRowIsNeverAnEvent();
     PlazaVisitorUnreadForAMomentIsNotForgotten();
@@ -124,6 +161,9 @@ int main() {
     LeftEventIsForgottenAndNewWhenBack();
     PartialReadNeitherAddsNorForgets();
     NoClockNoSeed();
+    BreatheEndsAndNeverComesBackOnTheSameRow();
+    ResidentUnreadIsNotARead();
+    KatrinaOnlyByTalkIsStatus();
     if (fails)
         return 1;
     std::printf("acnh_ev_new_test: ok\n");

@@ -338,7 +338,7 @@ constexpr Field<S> SnapFields[] = {
         LAB_B(code_ok), LAB_B(save_ok), LAB_B(personal_ok), LAB_B(clock_ok), LAB_B(lang_ok),
         LAB_B(pos_ok), LAB_B(phone_ok), LAB_B(player_ok), LAB_B(camera_ok), LAB_B(order_ok),
         LAB_B(tool_ok), LAB_B(donated_ok), LAB_B(pockets_ok), LAB_B(kabu_ok), LAB_B(visitor_ok),
-        LAB_B(stock_ok), LAB_B(cranny_ok), LAB_B(flags_ok), LAB_B(villagers_ok), LAB_B(scene_ok),
+        LAB_B(stock_ok), LAB_B(cranny_ok), LAB_B(flags_ok), LAB_B(villagers_ok), LAB_B(scene_ok), LAB_B(residents_ok),
         LAB_B(free), LAB_B(phone_open), LAB_B(bag_open), LAB_B(worn_open), LAB_B(loading),
         LAB_I(y), LAB_I(mo), LAB_I(d), LAB_I(h), LAB_I(mi), LAB_I(s), LAB_I(wday), LAB_I(player_no),
         LAB_I(personal_slot), LAB_I(hemi), LAB_I(scene_id), LAB_I(pocket_slots), LAB_I(bag_cursor),
@@ -353,6 +353,7 @@ constexpr Field<S> SnapFields[] = {
         {"player_name", [](LiveSnapshot& s, const J& v) { s.player_name = U16(v.s); }},
         {"residents",
          [](LiveSnapshot& s, const J& v) {
+             s.residents_ok = true;
              for (size_t k = 0; k < v.a.size() && k < s.residents.size(); ++k) {
                  const J& r = v.a[k];
                  auto& o = s.residents[k];
