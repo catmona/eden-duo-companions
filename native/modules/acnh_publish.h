@@ -227,6 +227,8 @@ private:
     std::vector<int> mres_plate_w;
     std::vector<std::array<double, 5>> plate_icons;
     std::vector<std::array<double, 3>> plate_badges;
+    std::vector<std::array<double, 5>> fac_plates;
+    std::array<long, 2> FacPlate(const std::array<double, 5>& f, const live::LiveSnapshot& s) const;
     std::map<std::string, int, std::less<>> plate_w_seen;
     /// the at-home badges pushed apart (pilot3 home.py spread), worked out once per house list and
     /// map scale: the list it was made from, the gap (world units) and the result

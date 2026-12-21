@@ -179,21 +179,22 @@ std::string RingKey(double f, double house) {
 double RingFrontPx(double f, double house) {
     return (house > 0 ? std::lround(9 * f) : 0) + std::lround(28 * f) / 2.0;
 }
-// WHY: the selected view shows the last icon band (i8s) and the big badges (zkey: marker c=128 s=70, its head 83 px over the point, 35 px wide each side; at home a 47 px face 35 px right and up); the player pin is kPinPlayer
-std::vector<std::array<double, 5>> PlateKeep(const SelView& v, const std::vector<std::array<double, 5>>& icons,
+// WHY: a tapped resident's view shows the last icon band (i8s) and the big badges (zkey: marker c=128 s=70, its head 83 px over the point, 35 px wide each side; at home a 47 px face 35 px right and up); the island view band 0 and the small ones (key: c=96 s=50, head 59 px up, 28 px wide; at home a 34 px face 25 px right and up); the player pin is kPinPlayer
+std::vector<std::array<double, 5>> PlateKeep(const SelView& v, bool big, const std::vector<std::array<double, 5>>& icons,
                                              const std::vector<std::array<double, 3>>& badges, const live::LiveSnapshot& s) {
     constexpr double Face = 10, Building = 3, House = 1;
     std::vector<std::array<double, 5>> k;
     for (const auto& i : icons) {
-        const double x = v.PxX(i[0]), y = v.PxY(i[1]);
-        k.push_back({x - i[2], y - i[3], x + i[2], y + i[3], i[4] ? House : Building});
+        const double x = v.PxX(i[0]), y = v.PxY(i[1]), f = big ? IconBandScale(kIconBands - 1) : 1.0;
+        k.push_back({x - i[2] * f, y - i[3] * f, x + i[2] * f, y + i[3] * f, i[4] ? House : Building});
     }
     for (const auto& b : badges) {
         const double x = v.PxX(b[0]), y = v.PxY(b[1]);
+        const double in = big ? 35 : 25, face = big ? 26 : 19, half = big ? 38 : 28, up = big ? 83 : 59;
         if (b[2] == 2)
-            k.push_back({x + 35 - 26, y - 35 - 26, x + 35 + 26, y - 35 + 26, Face});
+            k.push_back({x + in - face, y - in - face, x + in + face, y - in + face, Face});
         else
-            k.push_back({x - 38, y - 83, x + 38, y + 4, Face});
+            k.push_back({x - half, y - up, x + half, y + 4, Face});
     }
     if (s.pos_ok && s.stage_name == "MainField") {
         const auto at = PlayerPinSpot(s.px, s.pz);
@@ -403,9 +404,23 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
     host.publish_text(host.userdata, "map.fchip.2", (chip + "&rim=f7cf46&fill=fff3c4&npc=" + wisp).c_str());
 }
 
+std::array<long, 2> Publisher::FacPlate(const std::array<double, 5>& f, const live::LiveSnapshot& s) const {
+    const SelView v = HomeView(ev_live_n);
+    const double y = v.PxY(f[2]);
+    const auto at = PlateSpotPx(v.PxX(f[1]), y + f[3] / 2, y - f[3] / 2, f[4], ev_live_n,
+                                PlateKeep(v, false, plate_icons, plate_badges, s));
+    return {std::lround(v.X(at[0]) * 10), std::lround(v.Z(at[1]) * 10)};
+}
+
 void Publisher::PublishVillagerFocus(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
     if (!host.publish_i64 || !host.publish_text)
         return;
+    for (const auto& f : fac_plates) {
+        const auto at = FacPlate(f, s);
+        const std::string q = "map.sel." + std::to_string(static_cast<int>(f[0])) + ".";
+        host.publish_i64(host.userdata, (q + "px").c_str(), at[0]);
+        host.publish_i64(host.userdata, (q + "py").c_str(), at[1]);
+    }
     for (size_t e = 0; e < mres_label.size(); ++e) {
         if (mres_label[e].empty())
             continue;
@@ -438,7 +453,7 @@ void Publisher::PublishVillagerFocus(const EdenDsmodHostApi& host, const live::L
         const auto plate = PlateSpotPx(v.PxX(bx), out ? std::max(by, ry + RingFrontPx(f8, 0)) : ry + RingFrontPx(f8, HouseHalf),
                                        by - (out ? kSelBadgeUpPx : kHouseUpPx),
                                        e < mres_plate_w.size() ? mres_plate_w[e] : ResPlateW(nullptr, "ui", {}), ev_live_n,
-                                       PlateKeep(v, plate_icons, plate_badges, s));
+                                       PlateKeep(v, true, plate_icons, plate_badges, s));
         host.publish_i64(host.userdata, (q + "px").c_str(), std::lround(v.X(plate[0]) * 10));
         host.publish_i64(host.userdata, (q + "py").c_str(), std::lround(v.Z(plate[1]) * 10));
         for (int bnd = 0; bnd < kIconBands; ++bnd)
@@ -564,6 +579,7 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
         pin_anchor.clear();
         icon_spots.clear();
         plate_icons.clear();
+        fac_plates.clear();
         plaza_spot = {NAN, NAN};
         for (const auto& ic : all_icons)
             if ((ic.kind == MapIconKind::Office || (ic.kind == MapIconKind::InfoTent && std::isnan(plaza_spot.first))))
@@ -589,9 +605,8 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
                 const double iw = hotel ? ic.w * kHotelIconOfComposite[0] : ic.w;
                 const double ih = hotel ? ic.h * kHotelIconOfComposite[1] : ic.h;
                 const long zw = std::lround(iw * zk), zh = std::lround(ih * zk);
-                const double f8 = IconBandScale(kIconBands - 1);
                 plate_icons.push_back({ic.x / kMapView.px_per_unit + kMapView.x0, ic.y / kMapView.px_per_unit + kMapView.z0,
-                                       iw * zk * f8 / 2, ih * zk * f8 / 2,
+                                       iw * zk / 2, ih * zk / 2,
                                        ic.kind == MapIconKind::NpcHouse || ic.kind == MapIconKind::PlayerHouse ? 1.0 : 0.0});
                 const long zbox = BoxFor(std::max(zw, zh));
                 const int j = per_box[zbox]++;
@@ -818,7 +833,7 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
                 const SelView v = ResSelView(en.wx, en.wz, ev_live_n);
                 const double y = v.PxY(en.wz);
                 const auto at = PlateSpotPx(v.PxX(en.wx), y + RingFrontPx(IconBandScale(kIconBands - 1), en.label.empty() ? PlayerHouseHalf : HouseHalf),
-                                            y - kHouseUpPx, mres_plate_w[e], ev_live_n, PlateKeep(v, plate_icons, plate_badges, s));
+                                            y - kHouseUpPx, mres_plate_w[e], ev_live_n, PlateKeep(v, true, plate_icons, plate_badges, s));
                 o_map.I(q + "px", std::lround(v.X(at[0]) * 10));
                 o_map.I(q + "py", std::lround(v.Z(at[1]) * 10));
             } else {
@@ -877,7 +892,6 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
                 const long x10 = std::lround((ic.x / kMapView.px_per_unit + kMapView.x0) * 10.f);
                 const long y10 = std::lround((ic.y / kMapView.px_per_unit + kMapView.z0) * 10.f);
                 o_map.I(q + "x", x10);
-                o_map.I(q + "px", x10);
                 o_map.I(q + "y", y10);
                 const bool hotel = fk == MapIconKind::Hotel;
                 const double iw = (hotel ? ic.w * kHotelIconOfComposite[0] : ic.w) * zk;
@@ -889,10 +903,15 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
                                 "&h=" + std::to_string(std::lround(ih * f)) + tail + "&part=1");
                 }
                 o_map.T(q + "pk", head + "&w=" + std::to_string(std::lround(iw)) + "&h=" +
-                                      std::to_string(std::lround(ih)) + tail + "&part=2&cap=0");
-                o_map.I(q + "py", std::lround((ic.y / kMapView.px_per_unit + kMapView.z0 -
-                                               ih / (2 * kZoomPpu)) *
-                                              10));
+                                      std::to_string(std::lround(ih)) + tail + "&part=2&mid=1");
+                const std::string wk = std::string{face} + '\n' + name;
+                auto pw = plate_w_seen.find(wk);
+                if (pw == plate_w_seen.end())
+                    pw = plate_w_seen.emplace(wk, ResPlateW(services.romfs, face, name)).first;
+                fac_plates.push_back({static_cast<double>(fslot), x10 / 10.0, y10 / 10.0, ih, static_cast<double>(pw->second)});
+                const auto at = FacPlate(fac_plates.back(), s);
+                o_map.I(q + "px", at[0]);
+                o_map.I(q + "py", at[1]);
                 const std::string h = "map.hit." + std::to_string(fslot) + ".";
                 o_map.I(h + "x", x10);
                 o_map.I(h + "y", y10);

@@ -87,6 +87,16 @@ inline SelView ResSelView(double x, double z, int live_events) {
 // WHY: NamePlate (acnh_map_icons.cpp) draws the plate kPlateHPx tall with its shadow kPlateShadowPx under it; the brief's gap is 6 px and the card inset DESIGN.md's 18 px
 inline constexpr double kPlateHPx = 60.0, kPlateShadowPx = 4.0, kPlateGapPx = 6.0, kCardInsetPx = 18.0;
 inline constexpr double kPlateHoldPx = 24.0;
+// WHY: the plate marker's picture box (patch_r1221plate2 sets its manifest size to this): a plate wider than the box would be cut
+inline constexpr double kPlateBoxPx = 480.0;
+inline SelView HomeView(int live_events) {
+    SelView v;
+    v.cx = kZoomX0 + kZoomW / 2;
+    v.cz = kZoomZ0 + kZoomH / 2;
+    v.ppw = kHomePpu;
+    v.mid_y = kMapMidPx + HomeMapDy(live_events);
+    return v;
+}
 inline std::array<double, 2> PlateSpotPx(double x, double below, double above, double pw, int live_events,
                                          const std::vector<std::array<double, 5>>& keep = {}) {
     const double top_px = kMapTopPx + HomeMapDy(live_events);

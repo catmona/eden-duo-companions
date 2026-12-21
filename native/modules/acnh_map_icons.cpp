@@ -782,6 +782,7 @@ bool SlopeImage(Romfs& rf, int angle, bool plan, Image& out) {
 
 namespace {
 constexpr int kResSelBox = 320;
+constexpr int kPlateBox = static_cast<int>(kPlateBoxPx);
 
 std::string PercentDecode(std::string_view v) {
     std::string o;
@@ -803,7 +804,7 @@ std::string PercentDecode(std::string_view v) {
 }
 
 int NamePlateW(const Image& txt) {
-    return std::clamp(txt.Empty() ? 200 : txt.w + 60, 200, kResSelBox - 4);
+    return std::clamp(txt.Empty() ? 200 : txt.w + 60, 200, kPlateBox - 4);
 }
 
 void NamePlate(Romfs& rf, Image& out, const Image& txt, double top) {
@@ -853,8 +854,8 @@ bool FacilitySelImage(Romfs& rf, std::string_view key, Image& out) {
             def = &d;
     if (!def || w <= 0 || h <= 0 || w > kResSelBox || h > kResSelBox)
         return false;
-    out = Image{kResSelBox, kResSelBox};
-    const int c = kResSelBox / 2;
+    const int box = part == 2 ? kPlateBox : kResSelBox, c = box / 2;
+    out = Image{box, box};
     if (part != 2) {
         static constexpr Rgba kAttnBlack{233, 62, 6, 255}, kAttnWhite{255, 209, 19, 255};
         Image icon;
@@ -875,7 +876,7 @@ bool FacilitySelImage(Romfs& rf, std::string_view key, Image& out) {
         (def->kind == MapIconKind::Hotel && part == 0 ? h * 64.0 / kHotelH : h) * cap / 100.0;
     Image txt;
     NameText(rf, face.empty() ? "ui" : face, name, txt);
-    NamePlate(rf, out, txt, c - ih / 2 - 6 - 60);
+    NamePlate(rf, out, txt, q.Int("mid", 0) ? c - kPlateHPx / 2 : c - ih / 2 - 6 - 60);
     return true;
 }
 
@@ -889,8 +890,8 @@ bool ResidentSelImage(Romfs& rf, std::string_view key, Image& out) {
     const int part = q.Int("part", 0);
     const double sc = std::clamp(q.Int("sc", 100), 50, 300) / 100.0;
     const double cap = std::clamp(q.Int("cap", 100), 0, 300) / 100.0;
-    const int c = kResSelBox / 2;
-    out = Image{kResSelBox, kResSelBox};
+    const int box = part == 2 ? kPlateBox : kResSelBox, c = box / 2;
+    out = Image{box, box};
     constexpr double k = kZoomPpu / 0.8 * 1.3;
     if (part != 2) {
         if (const auto lay = LoadLayout(rf, "MenuDevice")) {
