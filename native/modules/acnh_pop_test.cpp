@@ -85,19 +85,14 @@ int main() {
         const int a = Get(r, t, "op.c", 0), b = Get(r, t + 1, "op.c", 1040);
         CHECK(a - b <= 3 && b - a <= 3);
     }
-    CHECK(acnh::motion::LandMs == 300 && acnh::motion::AppRockCurveMs == 434 && acnh::motion::SettleCurveMs == 100 && acnh::motion::EnterMs == 768);
+    CHECK(acnh::motion::LandMs == 300 && acnh::motion::SettleCurveMs == 100 && acnh::motion::EnterMs == 768);
     const auto land = [](double t, const char* k, int none) {
         for (const auto& [n, v] : Land(t))
             if (n == k)
                 return static_cast<int>(v);
         return none;
     };
-    CHECK(Land(-1).empty() && Land(acnh::motion::EnterMs).empty());
-    CHECK(land(0, "pg.rock", 1) == 0 && land(266, "pg.rock", 1) == 0);
-    CHECK(land(300, "pg.rock", 0) == 2700 && land(10 * acnh::motion::FrameMs, "pg.rock", 0) == -2300 && land(434, "pg.rock", 1) == 0 && land(767, "pg.rock", 1) == 0);
-    for (int t = 0; t < acnh::motion::AppRockCurveMs; ++t)
-        CHECK(land(t, "pg.rock", 9999) >= -2300 && land(t, "pg.rock", 9999) <= 2700);
-    std::printf("rock 300/333/400/434 ms: %d %d %d %d\n", land(300, "pg.rock", 0), land(10 * acnh::motion::FrameMs, "pg.rock", 0), land(400, "pg.rock", 0), land(434, "pg.rock", 1));
+    CHECK(Land(-1).empty() && Land(acnh::motion::EnterMs).empty() && land(300, "pg.rock", -1) == -1);
     CHECK(land(0, "pg.en.0", 0) == 950 && land(300, "pg.en.0", 0) == 950 && land(467, "pg.en.0", 0) == 1020 &&
           land(567, "pg.en.0", 0) == 1000);
     CHECK(land(367, "pg.en.1", 0) == 950 && land(534, "pg.en.1", 0) == 1020 && land(667, "pg.en.3", 0) == 1020);

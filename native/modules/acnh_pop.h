@@ -85,8 +85,6 @@ inline std::vector<std::pair<std::string, int64_t>> Land(double since_ms) {
     std::vector<std::pair<std::string, int64_t>> out;
     if (since_ms < 0 || since_ms >= motion::EnterMs)
         return out;
-    // WHY: bflan rotZ is counter-clockwise, the runtime's rotate_bind clockwise (mod_types_page.h)
-    out.emplace_back("pg.rock", -motion::Curve(motion::AppRockCurve, since_ms));
     out.emplace_back("pg.pop", motion::Enter(0, since_ms));
     for (int i = 0; i < motion::EnterMax; ++i)
         out.emplace_back("pg.en." + std::to_string(i), motion::Enter(i, since_ms));
