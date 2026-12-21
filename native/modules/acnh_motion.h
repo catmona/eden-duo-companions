@@ -149,6 +149,12 @@ inline constexpr Key CloseAlphaCurve[] = {{0, 1000}, {2, 1000}, {8, 0}};        
 inline constexpr Key MarkPopCurve[] = {{0, 500}, {3, 1300}, {6, 900}, {8, 1000}};     ///< LPocketBtn_FavoriteIn
 inline constexpr Key MarkPopAlphaCurve[] = {{0, 0}, {1, 1000}};
 inline constexpr Key BreatheCurve[] = {{0, 1000}, {10, 988}, {20, 963}, {30, 950}, {40, 963}, {50, 988}, {60, 1000}}; ///< MainScreenSmartPhone Loop, 60 f (cosine 0.95-1)
+/// a sliding tab's last px x1000 past its rest in the direction it travelled, then back (Telop_In lines overshoot and settle)
+inline constexpr Key SettleCurve[] = {{0, 0}, {1, 2000}, {3, 0}};
+inline constexpr int EnterStepFrames = 2; ///< a list's, card row's items pop in this many frames apart (the game has no row stagger)
+inline constexpr int EnterMax = 4;        ///< ... the first this many only
+inline constexpr int CritSlideMs = 120;   ///< the Critterpedia's cells slide in from the side on a kind tab, ease-out cubic
+inline constexpr int MonthSlideMs = 220;  ///< the calendar's month slides in from the side, ease-out quadratic
 
 template <std::size_t N>
 constexpr int CurveMs(const Key (&k)[N]) {
@@ -174,6 +180,21 @@ inline constexpr int RingCurveMs = CurveMs(RingAlphaCurve);
 inline constexpr int PopInCurveMs = CurveMs(PopInCurve);
 inline constexpr int CloseCurveMs = CurveMs(CloseCurve);
 inline constexpr int MarkPopCurveMs = CurveMs(MarkPopCurve);
+inline constexpr int SettleCurveMs = CurveMs(SettleCurve);
+/// the first frame after the runtime's grow (GrowMs): the new page is drawn live again
+inline constexpr int LandFrames = (GrowMs * 3 + 99) / 100;
+inline constexpr int LandMs = 300;
+static_assert(LandMs == (LandFrames * 100 + 2) / 3, "LandMs is the first frame after the grow");
+static_assert(PageOpenMs <= GrowMs, "a page that fades in has landed by the time a grown one has");
+/// item i of a page's list pops in (PopInCurve) at LandMs + i * EnterStepFrames frames
+inline int Enter(int i, double since_ms) {
+    return Curve(PopInCurve, since_ms - LandMs - i * EnterStepFrames * FrameMs);
+}
+inline constexpr int EnterMs = LandMs + static_cast<int>((EnterMax - 1) * EnterStepFrames * FrameMs) + PopInCurveMs + 1;
+/// a slide that has come to rest `since_ms` ago, travelling in direction dir (+1 / -1): px past the rest
+inline int Settle(int dir, double since_ms) {
+    return static_cast<int>(std::lround(dir * Curve(SettleCurve, since_ms) / 1000.0));
+}
 template <std::size_t N>
 constexpr bool AtMost(const Key (&k)[N], int top) {
     for (const Key& x : k)

@@ -75,4 +75,16 @@ inline bool PageChange(std::string_view n, int64_t a) {
            n == "shop_close" || n == "tailor_close" || n == "pg2_close" || n == "m2_close";
 }
 
+inline bool LandStamp(std::string_view n, int64_t a, int page, bool open) {
+    if (n == "pr_f") {
+        const Flag f = FlagArg(a);
+        return f.page && f.nav;
+    }
+    if (n == "ui_open") {
+        const int64_t v = a >= 21 && a <= 26 ? a - 20 : a;
+        return v >= 2 && v <= 4 && v != page;
+    }
+    return (n == "note_open" || n == "cal_open" || n == "coll_open") && !open;
+}
+
 }

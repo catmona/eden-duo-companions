@@ -85,6 +85,26 @@ int main() {
         const int a = Get(r, t, "op.c", 0), b = Get(r, t + 1, "op.c", 1040);
         CHECK(a - b <= 3 && b - a <= 3);
     }
+    CHECK(acnh::motion::LandMs == 300 && acnh::motion::SettleCurveMs == 100 && acnh::motion::EnterMs == 768);
+    const auto land = [](double t, const char* k, int none) {
+        for (const auto& [n, v] : Land(t))
+            if (n == k)
+                return static_cast<int>(v);
+        return none;
+    };
+    CHECK(Land(-1).empty() && Land(acnh::motion::EnterMs).empty() && land(300, "pg.rock", -1) == -1);
+    CHECK(land(0, "pg.en.0", 0) == 950 && land(300, "pg.en.0", 0) == 950 && land(467, "pg.en.0", 0) == 1020 &&
+          land(567, "pg.en.0", 0) == 1000);
+    CHECK(land(367, "pg.en.1", 0) == 950 && land(534, "pg.en.1", 0) == 1020 && land(667, "pg.en.3", 0) == 1020);
+    CHECK(land(767, "pg.en.3", 0) == 1000 && land(0, "pg.en.4", -1) == -1);
+    for (int t = 0; t < acnh::motion::EnterMs; ++t)
+        for (const char* k : {"pg.en.0", "pg.en.1", "pg.en.2", "pg.en.3"})
+            CHECK(land(t, k, 0) >= 950 && land(t, k, 0) <= 1020);
+    CHECK(land(300, "pg.pop", 0) == 950 && land(467, "pg.pop", 0) == 1020 && land(567, "pg.pop", 0) == 1000);
+    CHECK(acnh::motion::Settle(1, 0) == 0 && acnh::motion::Settle(1, 33.4) == 2 && acnh::motion::Settle(-1, 33.4) == -2 && acnh::motion::Settle(1, 67) == 1 &&
+          acnh::motion::Settle(1, 100) == 0 && acnh::motion::Settle(-1, 1000) == 0);
+    for (int t = -50; t < 200; ++t)
+        CHECK(acnh::motion::Settle(1, t) >= 0 && acnh::motion::Settle(1, t) <= 2);
     std::printf("%s (%d)\n", fails ? "FAIL" : "PASS", fails);
     return fails ? 1 : 0;
 }
