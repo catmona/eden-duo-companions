@@ -1528,7 +1528,6 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             return false;
         };
         pops.See("catch", on(o_catch, "catch.on"), now, quiet);
-        pops.See("sold", on(o_sold, "sold.on"), now, quiet);
         Out pop;
         for (auto& [k, v] : pops.Values(now))
             pop.I(std::move(k), v);
