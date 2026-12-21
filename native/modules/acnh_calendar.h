@@ -125,6 +125,9 @@ constexpr int Pitch5 = 157, Pitch6 = 130;
 // WHY: the manifest's day-sheet event line (cal.sh.ev, checked by patch_r1221fu19.py SHEET_EV_W) is one 26 px line this wide
 inline constexpr int SheetEvW = 822;
 void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, const Names& n, Facts& out);
+/// "Next: " / "Bald: ": the game's text has no short German label for an upcoming mark, and "Bald: " is the German
+/// lead that keeps every mark's "in <n> Tagen" on the month line at the month size.
+std::string NextLead(const Names& n);
 /// The first labelled mark after today in this month or the next, as "Next: Sterling's birthday, Dec. 11";
 /// empty when there is none.
 std::string NextMark(const Month& a, const Month& b, int64_t today, const Names& n);

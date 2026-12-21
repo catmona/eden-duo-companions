@@ -202,12 +202,9 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
                                     : (k == 1 ? "tomorrow" : "in " + std::to_string(k) + " days");
         std::string what = cal::NextMark(mo, later, today, n);
         const size_t at = what.rfind(", ");
-        const std::string lead = n.de ? "Als Nächstes: " : "Next: ";
-        what = at == std::string::npos ? lead + n.date(g.m, g.d) : what.substr(0, at);
-        std::string line = what + ", " + when;
-        if (DrawnW(widths, line, 34) > NameFits(NowLineW) && line.rfind(lead, 0) == 0)
-            line.erase(0, lead.size());
-        f.T("cal.v.now", line);
+        what = at == std::string::npos ? cal::NextLead(n) + n.date(g.m, g.d) : what.substr(0, at);
+        const std::string line = what + ", " + when;
+        f.T("cal.v.now", DrawnW(widths, line, 34) <= NameFits(NowLineW) ? line : what);
     } else {
         f.T("cal.v.now", "");
     }

@@ -288,10 +288,13 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                 if (title.empty())
                     title = Msg("System/NookMilage/NookMilagePlus_Title", lab);
                 const double room1 = std::min(244.0, 316.0 - widths.Measure(Num(reward)) * 0.4 - 38.0);
-                const double room20 = std::min(double(NmSmallNameW), 316.0 - widths.Measure(Num(reward)) * 0.3 - 38.0);
+                const double room20 = 316.0 - widths.Measure(Num(reward)) * 0.3 - 38.0;
                 // WHY: the device draws text up to 6% wider than measured
                 const auto w26 = [&](const std::string& t) { return widths.Measure(t) * 0.4 * 1.06; };
                 const auto w20 = [&](const std::string& t) { return widths.Measure(t) * 0.3 * 1.06; };
+                const auto fits20 = [&](const std::string& t) {
+                    return DrawnW(widths, t, 20) <= NameFits(NmSmallNameW) && w20(t) <= room20;
+                };
                 if (w26(title) > room1) {
                     const std::string full = title;
                     if (item != 0xFFFE && item != 0xFFFF) {
@@ -307,13 +310,13 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                             const std::string only = compose(NmShortItemMessage(*raw, true));
                             if (!bare.empty() && w26(bare) <= room1)
                                 title = bare;
-                            else if (w20(full) <= room20)
+                            else if (fits20(full))
                                 title = full;
-                            else if (!bare.empty() && w20(bare) <= room20)
+                            else if (!bare.empty() && fits20(bare))
                                 title = bare;
                             else if (!only.empty() && w26(only) <= room1)
                                 title = only;
-                            else if (!only.empty() && w20(only) <= room20)
+                            else if (!only.empty() && fits20(only))
                                 title = only;
                             else if (const std::string_view sn = NmShortTitle(Msbt::ToUtf8(name.singular)); !sn.empty())
                                 title = std::string(sn);
