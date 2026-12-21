@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "acnh_calendar.h"
+#include "acnh_motion.h"
 
 #include <algorithm>
 #include <array>
@@ -495,7 +496,7 @@ Motion MotionOf(const View& v, int64_t now) {
         return static_cast<int>(std::lround(1000 * (from + (1 - from) * k)));
     };
     m.plate = spring(v.sel_ms, 700, 0.6);
-    m.pop = spring(v.month_ms, 520, 0.6);
+    m.pop = v.month_ms ? motion::Curve(motion::MarkPopCurve, static_cast<double>(now - v.month_ms)) : 1000;
     m.pick = spring(v.pick_ms, 520, 0.8);
     const double p = v.press_ms ? static_cast<double>(now - v.press_ms) / 260 : 1;
     if (p >= 0 && p < 1)

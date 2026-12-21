@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Build: clang++ -std=c++20 -I native/modules native/tests/acnh_ev_new_test.cpp
+
+#include <cstdio>
+
+#include "acnh_ev_new.h"
+
+using acnh::ev_new::Complete;
+using acnh::ev_new::NewLead;
+using acnh::ev_new::None;
+using acnh::ev_new::Reads;
+
+static int fails = 0;
+#define CHECK(c)                                                                                   \
+    do {                                                                                           \
+        if (!(c)) {                                                                                \
+            std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c);                                \
+            ++fails;                                                                               \
+        }                                                                                          \
+    } while (0)
+
+static Reads All() {
+    Reads r;
+    r.clock = r.plaza = r.extra = r.kk = true;
+    return r;
+}
+
+static void PlazaVisitorUnreadForAMomentIsNotForgotten() {
+    NewLead n;
+    Reads with_gul = All(), plaza_unread = All();
+    plaza_unread.plaza = false;
+    CHECK(n.Step({"2:gul", "7:"}, Complete(with_gul), 100) == None);
+    CHECK(n.Step({"7:"}, Complete(plaza_unread), 200) == None);
+    CHECK(n.Step({"2:gul", "7:"}, Complete(with_gul), 300) == None);
+}
+
+static void KkUnreadIsNotAReadOfTheList() {
+    NewLead n;
+    Reads kk_read = All(), kk_unread = All();
+    kk_unread.kk = false;
+    CHECK(n.Step({"5:", "7:"}, Complete(kk_read), 100) == None);
+    CHECK(n.Step({"2:spn", "7:"}, Complete(kk_unread), 200) == None);
+    CHECK(n.Step({"5:", "7:"}, Complete(kk_read), 300) == None);
+}
+
+static void EveryOtherPartialReadIsNotComplete() {
+    Reads r = All();
+    CHECK(Complete(r));
+    r.online = true;
+    CHECK(!Complete(r));
+    r = All();
+    r.away = true;
+    CHECK(!Complete(r));
+    r = All();
+    r.place = true;
+    CHECK(!Complete(r));
+    r = All();
+    r.extra = false;
+    CHECK(!Complete(r));
+    r = All();
+    r.clock = false;
+    CHECK(!Complete(r));
+}
+
+static void NewEventOnTopBreathesAndListedRisingDoesNot() {
+    NewLead n;
+    CHECK(n.Step({"7:", "2:spn"}, true, 100) == None);
+    CHECK(n.Step({"7:", "2:spn"}, true, 200) == None);
+    CHECK(n.Step({"4:", "7:", "2:spn"}, true, 300) == 300);
+    CHECK(n.Step({"4:", "7:", "2:spn"}, true, 400) == 300);
+    CHECK(n.Step({"7:", "2:spn"}, true, 500) == None);
+    CHECK(n.Step({"2:spn"}, true, 600) == None);
+}
+
+static void StatusRowOnTopAtFirstReadSeedsTheEventsBelow() {
+    NewLead n;
+    CHECK(n.Step({"", "7:", "2:dmy"}, true, 100) == None);
+    CHECK(n.Step({"7:", "2:dmy"}, true, 200) == None);
+    CHECK(n.Step({"2:dmy"}, true, 300) == None);
+}
+
+static void LeftEventIsForgottenAndNewWhenBack() {
+    NewLead n;
+    CHECK(n.Step({""}, true, 100) == None);
+    CHECK(n.Step({"", "4:"}, true, 200) == None);
+    CHECK(n.Step({"4:"}, true, 300) == None);
+    CHECK(n.Step({}, false, 400) == None);
+    CHECK(n.Step({"4:"}, true, 500) == None);
+    CHECK(n.Step({}, true, 600) == None);
+    CHECK(n.Step({"4:"}, true, 700) == 700);
+}
+
+static void PartialReadNeitherAddsNorForgets() {
+    NewLead n;
+    CHECK(n.Step({"2:spn", "7:"}, true, 100) == None);
+    CHECK(n.Step({"7:"}, false, 200) == None);
+    CHECK(n.Step({"2:spn", "7:"}, true, 300) == None);
+    CHECK(n.Step({"7:"}, false, 400) == None);
+    CHECK(n.Step({"2:spn", "7:"}, true, 500) == None);
+    CHECK(n.Step({"4:", "2:spn", "7:"}, false, 600) == None);
+    CHECK(n.Step({"4:", "2:spn", "7:"}, true, 700) == 700);
+}
+
+static void NoClockNoSeed() {
+    NewLead n;
+    CHECK(n.Step({"5:"}, false, 100) == None);
+    CHECK(n.Step({"5:"}, true, 200) == None);
+}
+
+static void StatusRowIsNeverAnEvent() {
+    NewLead n;
+    CHECK(n.Step({"7:"}, true, 100) == None);
+    CHECK(n.Step({"", "7:"}, true, 200) == None);
+    CHECK(n.Step({"7:"}, true, 300) == None);
+}
+
+int main() {
+    StatusRowIsNeverAnEvent();
+    PlazaVisitorUnreadForAMomentIsNotForgotten();
+    KkUnreadIsNotAReadOfTheList();
+    EveryOtherPartialReadIsNotComplete();
+    NewEventOnTopBreathesAndListedRisingDoesNot();
+    StatusRowOnTopAtFirstReadSeedsTheEventsBelow();
+    LeftEventIsForgottenAndNewWhenBack();
+    PartialReadNeitherAddsNorForgets();
+    NoClockNoSeed();
+    if (fails)
+        return 1;
+    std::printf("acnh_ev_new_test: ok\n");
+    return 0;
+}

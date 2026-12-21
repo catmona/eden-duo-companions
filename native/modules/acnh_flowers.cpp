@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "acnh_flowers.h"
+#include "acnh_motion.h"
 
 #include <algorithm>
 #include <cmath>
@@ -223,7 +224,7 @@ void Page::Facts(int64_t ms) {
         T(c + "pic", Pic(species, s.order[i], !ok || have, 76, 76));
         T(c + "n", ok && have ? std::to_string(have) : "");
         T(c + "no", ok && !have ? "-" : "");
-        I(c + "pop", Milli(0.7 + 0.3 * (1 + 1.6 * (Spring(x) - 1))));
+        I(c + "pop", bump[i] ? motion::Curve(motion::MarkPopCurve, static_cast<double>(ms - bump[i])) : 1000);
         I(c + "hop", x >= 0.5 ? 0 : -std::lround(14 * std::sin(6.2831853 * x)));
     }
 
@@ -253,7 +254,7 @@ void Page::Facts(int64_t ms) {
         T(c + "pct", PercentText(Percent(r), comma));
         I(c + "done", done);
         I(c + "tick", Milli(!done       ? 0
-                            : ticked[i] ? Spring(static_cast<double>(ms - ticked[i]) / Pop)
+                            : ticked[i] ? motion::Curve(motion::MarkPopCurve, static_cast<double>(ms - ticked[i])) / 1000.0
                                         : Spring((in - 420) / Pop)));
     }
 
