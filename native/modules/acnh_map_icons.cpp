@@ -818,7 +818,11 @@ void NamePlate(Romfs& rf, Image& out, const Image& txt, double top) {
             draw::PasteC(out, draw::MaskTint(base, Rgba{0xff, 0xf1, 0xc3, 0xff}), c, py);
         }
     }
-    if (!txt.Empty())
+    if (txt.Empty())
+        return;
+    if (txt.w > pw - 60)
+        draw::PasteC(out, draw::Resize(txt, pw - 60, std::max(1, txt.h * (pw - 60) / txt.w)), c, top + 31);
+    else
         draw::PasteC(out, txt, c, top + 31);
 }
 
@@ -951,6 +955,12 @@ void ZoomDrawHotel(Romfs& rf, const IslandInput& in, const MapView& v, Image& im
             continue;
         draw::Composite(im, art, x0, y0);
     }
+}
+
+int ResPlateInk(Romfs& rf, std::string_view f, const std::string& name) {
+    Image txt;
+    NameText(rf, f == "ui_kr" || f == "ui_cn" || f == "ui_tw" ? f : "ui", name, txt);
+    return txt.w;
 }
 
 int ResPlateW(Romfs* rf, std::string_view f, const std::string& name) {

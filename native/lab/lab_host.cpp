@@ -22,6 +22,7 @@
 #include "acnh_font.h"
 #include "acnh_lab.h"
 #include "acnh_map.h"
+#include "acnh_map_layout.h"
 #include "acnh_publish.h"
 #include "acnh_romfs.h"
 #include "acnh_types.h"
@@ -258,6 +259,36 @@ int main(int argc, char** argv) {
         o << "]}";
         std::printf("LAB tables %zu items\n", catalog.Items().size());
         return 0;
+    }
+    if (std::string{argv[3]} == "--plates") {
+        catalog.Load();
+        static constexpr const char* Labels[] = {"1001_00", "1002_00", "1002_01", "1002_02", "1003_00", "1003_01", "1003_02",
+                                                 "1003_03", "1004_00", "1004_01", "1004_02", "1004_03", "1005_00", "1005_01",
+                                                 "1006_00", "1006_01", "1007_00", "1007_01"};
+        const int room = static_cast<int>(acnh::kPlateBoxPx) - 4 - 60;
+        int n = 0, shrunk = 0, bad = 0, widest = 0;
+        for (int li = 0; li < static_cast<int>(acnh::Lang::Count); ++li) {
+            const auto l = static_cast<acnh::Lang>(li);
+            const std::string_view folder = acnh::LangFolder(l);
+            const char* face = folder == "KRko" ? "ui_kr" : folder == "CNzh" ? "ui_cn" : folder == "TWzh" ? "ui_tw" : "ui";
+            for (const char* label : Labels) {
+                const std::string t = catalog.Text(l, "String/STR_Common", label);
+                if (t.empty())
+                    continue;
+                const int ink = acnh::ResPlateInk(romfs, face, t);
+                ++n, widest = std::max(widest, ink);
+                if (ink > room) {
+                    ++shrunk;
+                    const bool small = ink * 4 > room * 5;
+                    bad += small;
+                    std::printf("LAB PLATE %s %.*s %s \"%s\" ink %d > %d: drawn at %d %%\n", small ? "SMALL" : "SHRUNK",
+                                static_cast<int>(folder.size()), folder.data(), label, t.c_str(), ink, room, room * 100 / ink);
+                }
+            }
+        }
+        std::printf("LAB PLATES names=%d widest=%d room=%d shrunk=%d below_80pct=%d %s\n", n, widest, room, shrunk, bad,
+                    n && !bad ? "PASS" : "FAIL");
+        return n && !bad ? 0 : 1;
     }
     if (std::string{argv[3]} == "--names") {
         catalog.Load();

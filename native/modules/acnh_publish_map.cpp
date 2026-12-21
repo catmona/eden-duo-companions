@@ -828,7 +828,7 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
                             : en.fac_head + "&w=" + std::to_string(std::lround(en.fw * f)) +
                                   "&h=" + std::to_string(std::lround(en.fh * f)) + "&part=1");
             }
-            o_map.T(q + "pk", en.selkey + (en.fac_head.empty() ? "&part=2&mid=1" : "&part=2&cap=0"));
+            o_map.T(q + "pk", en.selkey + "&part=2&mid=1");
             if (en.fac_head.empty()) {
                 const SelView v = ResSelView(en.wx, en.wz, ev_live_n);
                 const double y = v.PxY(en.wz);
@@ -837,8 +837,12 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
                 o_map.I(q + "px", std::lround(v.X(at[0]) * 10));
                 o_map.I(q + "py", std::lround(v.Z(at[1]) * 10));
             } else {
-                o_map.I(q + "px", std::lround(en.wx * 10.f));
-                o_map.I(q + "py", std::lround((en.wz - en.fh / 2 / kZoomPpu) * 10));
+                const SelView v = ResSelView(en.wx, en.wz, ev_live_n);
+                const double y = v.PxY(en.wz), half = en.fh * IconBandScale(kIconBands - 1) / 2;
+                const auto at = PlateSpotPx(v.PxX(en.wx), y + half, y - half, mres_plate_w[e], ev_live_n,
+                                            PlateKeep(v, true, plate_icons, plate_badges, s), true);
+                o_map.I(q + "px", std::lround(v.X(at[0]) * 10));
+                o_map.I(q + "py", std::lround(v.Z(at[1]) * 10));
             }
             o_map.I("map.hit." + std::to_string(e) + ".x", std::lround(en.wx * 10));
             o_map.I("map.hit." + std::to_string(e) + ".y", std::lround(en.wz * 10));
