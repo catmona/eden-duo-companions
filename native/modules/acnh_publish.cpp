@@ -1517,6 +1517,22 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Out drive;
     DrivePhone(s, drive);
     Emit(host, drive);
+    {
+        const uint64_t now = live::NowMs();
+        const bool quiet = page != pops_page;
+        pops_page = page;
+        const auto on = [](const Out& o, std::string_view n) {
+            for (const auto& [k, v] : o.ints)
+                if (k == n)
+                    return v != 0;
+            return false;
+        };
+        pops.See("catch", on(o_catch, "catch.on"), now, quiet);
+        Out pop;
+        for (auto& [k, v] : pops.Values(now))
+            pop.I(std::move(k), v);
+        Emit(host, pop);
+    }
 }
 
 // WHY: kept flag slots, the same numbers as keptflags.py and the patches: 1 the day's island counts, 2-17 the calendar, 18-353 the notebook, 354 the ribbon, 355-362 the turnip book, 363 a save was ever read, 364 the best sale
@@ -1612,6 +1628,7 @@ bool Publisher::Action(const char* action, int64_t a) {
             return false;
         press_go = f.group + 1;
         press_v = f.value;
+        pops.Flip("f" + std::to_string(f.group), f.value != 0, live::NowMs());
         return true;
     }
     if (n == "v5_clock") {

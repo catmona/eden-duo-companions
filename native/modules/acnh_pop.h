@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// WHY: runtime group anims only fade or slide; the game's open and close scale (published here)
+#pragma once
+
+#include <cmath>
+#include <cstdint>
+#include <map>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "acnh_motion.h"
+
+namespace acnh::pop {
+
+inline int Open(double t) {
+    return motion::Curve(motion::PopInCurve, t);
+}
+
+inline int Close(double t) {
+    return motion::Curve(motion::CloseCurve, t);
+}
+
+class Panels {
+public:
+    void See(std::string_view kind, bool on, uint64_t now, bool quiet) {
+        auto it = m.find(kind);
+        if (it == m.end()) {
+            m.emplace(std::string{kind}, State{on, 0, 0});
+            return;
+        }
+        if (it->second.on != on)
+            Start(it->second, on, quiet ? 0 : now);
+    }
+    void Flip(std::string_view kind, bool on, uint64_t now) {
+        auto it = m.find(kind);
+        if (it == m.end())
+            m.emplace(std::string{kind}, State{on, now, 0});
+        else if (it->second.on != on)
+            Start(it->second, on, now);
+    }
+    std::vector<std::pair<std::string, int64_t>> Values(uint64_t now) const {
+        std::vector<std::pair<std::string, int64_t>> out;
+        for (const auto& [k, s] : m) {
+            const int v = Value(s, now);
+            if (v == 0)
+                continue;
+            out.emplace_back("op." + k, v);
+            out.emplace_back("op." + k + ".d", v - 1000);
+        }
+        return out;
+    }
+
+private:
+    struct State {
+        bool on;
+        uint64_t t;
+        int from;
+    };
+    static double Length(bool on) {
+        return on ? motion::PopInCurveMs : motion::CloseCurveMs;
+    }
+    static int Value(const State& s, uint64_t now) {
+        if (!s.t || now < s.t)
+            return 0;
+        const double age = static_cast<double>(now - s.t), len = Length(s.on);
+        if (age >= len)
+            return 0;
+        if (s.on && s.from)
+            return 1000 + static_cast<int>(
+                              std::lround((s.from - 1000) * (1.0 - motion::EaseOut(age / len))));
+        const int v = s.on ? Open(age) : Close(age);
+        return s.from ? v + static_cast<int>(std::lround((s.from - 1000) * (1.0 - age / len))) : v;
+    }
+    static void Start(State& s, bool on, uint64_t now) {
+        s.from = now ? Value(s, now) : 0;
+        s.on = on;
+        s.t = now;
+    }
+    std::map<std::string, State, std::less<>> m;
+};
+
+} // namespace acnh::pop

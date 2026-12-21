@@ -32,7 +32,6 @@ inline constexpr int FromWidgetMs = 170; ///< equip / favourite pieces out of th
 inline constexpr int PopMs = 280;        ///< the tab icon's pop after a page change
 inline constexpr int BootMs = 600;       ///< the boot cover, ease_in_out
 inline constexpr int PressMs = 350;      ///< "Press A", ease_out
-inline constexpr int CardOutMs = 160;    ///< the talk card leaves (its pieces come in over 560)
 inline constexpr int CardLeadMs = 133;   ///< the talk card's pieces start this long after the talk page's fade does
                                          ///< (half of PageOpenMs): they drop onto a page already half in
 inline constexpr int SectionMs = 133;    ///< a section swaps inside a page (Home's tool layers): MOTION-SPEC MenuBook_Change, 4 frames
