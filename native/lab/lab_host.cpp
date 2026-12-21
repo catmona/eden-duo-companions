@@ -375,6 +375,8 @@ int main(int argc, char** argv) {
             if (ms == scn.later_ms) {
                 for (const auto& [k, x] : scn.later_props)
                     g_host.props[k] = x;
+                for (const auto& [name, arg] : scn.later_actions)
+                    acnh::LiveAction(live, name.c_str(), arg);
                 if (scn.later_has_xs || scn.later_has_snap) {
                     acnh::lab::Scenario now = scn;
                     if (scn.later_has_xs)

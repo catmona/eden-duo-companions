@@ -34,6 +34,7 @@ struct Scenario {
     int step_ms = 100;    ///< "step_ms": the host's sample step (a finer one for in-between animation frames)
     int later_ms = -1;    ///< "later":{"ms":..,"props":{..}}: at this simulated time the host adds later_props (-1 none)
     std::map<std::string, std::string> later_props; ///< props that change partway through the run (a read that fails)
+    std::vector<std::pair<std::string, int64_t>> later_actions; ///< "later":{"actions":[..]}: module actions at later_ms, as taps (a tab change mid-run)
     bool later_has_xs = false;  ///< "later":{"extra":{..}}: the save's extras change at later_ms too (a friendship read arriving)
     live::ExtraSnapshot later_xs;
     bool later_has_snap = false; ///< "later":{"snap":{..}}: the snapshot changes at later_ms too (a clock read that fails)
