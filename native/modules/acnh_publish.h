@@ -485,9 +485,14 @@ private:
     size_t crit_was_n = 0;
     bool crit_quiet = true;
     uint64_t crit_slide_ms = 0, crit_slide_go = 0;
-    bool pics_quiet = true; ///< no picture loading and none landed for CoverQuietMs (the last tick's)
-    /// a slide's start: SlideWaitMs after its change at the latest, else once its pictures are in
-    static uint64_t SlideGo(uint64_t change, uint64_t now, bool quiet);
+    /// A kind tab (MenuBook_Change): the list's paper (crit.veil) fades in over SectionMs from crit_veil_ms, the
+    /// wanted kind (crit_want, lit at once as crit.tab) is built under it at crit_turn_ms, and once its pictures are
+    /// in (crit_go, acnh_slide.h) the paper fades out as the rows slide in.
+    int crit_want = -1;
+    uint64_t crit_veil_ms = 0, crit_turn_ms = 0, crit_go = 0, crit_act0 = 0;
+    void CritTurn();
+    bool pics_busy = false; ///< the last tick's picture loading and last picture activity
+    uint64_t pics_act = 0;
     void PublishCritSlide(const EdenDsmodHostApi& host);
 
     turnips::Page turn_page;
@@ -634,6 +639,8 @@ private:
 
     cal::View cal_view;
     cal::LegendEase cal_legend;
+    int64_t cal_swap_ms = 0; ///< the new month was built (SectionMs after its tap, its old one faded out)
+    uint64_t cal_act0 = 0;
     Out o_cal;
     int64_t cal_today = 0; ///< game day, 0 = no clock yet
     int cal_today_ym = 0;  ///< the game day's month (y * 12 + m - 1) at the last build: the shown month follows it only when it changes

@@ -497,46 +497,46 @@ Motion MotionOf(const View& v, int64_t now) {
         return static_cast<int>(std::lround(1000 * (from + (1 - from) * k)));
     };
     m.plate = spring(v.sel_ms, 700, 0.6);
-    m.pop = v.month_ms ? motion::Curve(motion::MarkPopCurve, static_cast<double>(now - v.month_ms)) : 1000;
+    m.pop = v.month_ms ? motion::Curve(motion::MarkPopCurve, static_cast<double>(v.slide_ms ? now - v.slide_ms : 0)) : 1000;
     m.pick = spring(v.pick_ms, 520, 0.8);
     const double p = v.press_ms ? static_cast<double>(now - v.press_ms) / 260 : 1;
     if (p >= 0 && p < 1)
         m.press = static_cast<int>(std::lround(1000 - 220 * std::sin(p * 3.14159265)));
     constexpr double SlideMs = motion::MonthSlideMs;
+    static_assert(motion::MonthSlidePx == 40, "h/patch_a1221marks.py reads the slide's px from the line below");
     const double x = v.month_ms ? (v.slide_ms ? static_cast<double>(now - v.slide_ms) / SlideMs : 0) : 1;
     if (x >= 0 && x < 1)
-        m.slide = static_cast<int>(std::lround(v.dir * 18 * (1 - x) * (1 - x) * (1 - x)));
+        m.slide = static_cast<int>(std::lround(v.dir * 40 * (1 - x) * (1 - x) * (1 - x)));
     else if (v.month_ms && x >= 1)
         m.slide = motion::Settle(-v.dir, static_cast<double>(now - v.slide_ms) - SlideMs);
     return m;
 }
 
 int LegendEase::At(int64_t now) const {
-    if (!ms_)
+    if (!ms_ || now - ms_ >= motion::MapLandMs)
         return to_;
-    const double x = static_cast<double>(now - ms_) / motion::MonthSlideMs;
-    if (x >= 1)
-        return to_;
-    return from_ + static_cast<int>(std::lround((to_ - from_) * motion::EaseInOut(x)));
+    const int ey = from_ + static_cast<int>(std::lround((to_ - from_) *
+                                                        motion::Curve(motion::MapLandCurve, static_cast<double>(now - ms_)) / 1000.0));
+    return std::min(ey, 0);
 }
 
-Legend LegendEase::Step(int gone, int n, int64_t now, bool animate) {
+Legend LegendEase::Step(int gone, int n, int64_t now, int64_t start) {
     const int target = -LegendPitchPx * gone;
-    if (!set_ || !animate) {
+    if (!set_ || start < 0) {
         from_ = to_ = target;
         ms_ = 0;
         set_ = true;
-    } else if (target != to_) {
+    } else if (start > 0 && target != to_) {
         from_ = At(now);
         to_ = target;
-        ms_ = now;
+        ms_ = start;
     }
     Legend l;
     l.ey = At(now);
-    if (l.ey == to_)
+    if (ms_ && now - ms_ >= motion::MapLandMs)
         ms_ = 0;
     l.gd = std::clamp((-l.ey + LegendPitchPx - 1) / LegendPitchPx, 0, 2);
-    l.en = l.gd <= gone ? n : std::min(n, 2 * (3 - l.gd));
+    l.en = l.gd <= gone || to_ <= from_ ? n : std::min(n, 2 * (3 - l.gd));
     return l;
 }
 

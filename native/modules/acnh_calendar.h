@@ -135,8 +135,8 @@ struct Motion {
 };
 Motion MotionOf(const View& v, int64_t now_ms);
 
-/// the legend card's bottom on a month change: eases to its new place (ey) with the month's slide; gd = the body
-/// variant that ends above it, en = the legend rows that fit above it
+/// the legend card's bottom on a month change: lands on its new place (ey, never below its tallest) with the month's
+/// slide, start < 0 snaps, 0 holds; gd = the body variant that ends above it, en = the legend rows that fit above it
 // WHY: the manifest's legend (patch_v5pagesA, patch_rdpages1) has rows of two marks 74 px apart, the name 15 px above the icon's centre line
 inline constexpr int LegendPitchPx = 74;
 struct Legend {
@@ -144,7 +144,7 @@ struct Legend {
 };
 class LegendEase {
 public:
-    Legend Step(int gone, int n, int64_t now, bool animate);
+    Legend Step(int gone, int n, int64_t now, int64_t start);
 
 private:
     int from_ = 0, to_ = 0;

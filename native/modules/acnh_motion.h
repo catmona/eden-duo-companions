@@ -95,6 +95,7 @@ inline constexpr GroupTiming Groups[] = {
     // rd-1216 bag (h/patch_rdbag1.py applies these rows: the groups come after patch_motion runs)
     {"rdbag_pkband", QuickMs, Easing::Out},    ///< the Pockets item card's band (DIY, museum, catalog) as the cursor moves
     {"evbar", BarFadeMs, Easing::InOut},
+    {"cal_in", SectionMs, Easing::Out}, ///< the calendar's month (h/patch_r1221fu20.py): MenuBook_Change, out then in, quick to show so its slide is seen
 };
 
 // WHY: h/patch_motion.py reads the page transition rows
@@ -159,11 +160,21 @@ inline constexpr Key BreatheCurve[] = {{0, 1000}, {10, 988}, {20, 963}, {30, 950
 inline constexpr Key SettleCurve[] = {{0, 0}, {1, 2000}, {3, 0}};
 inline constexpr int EnterStepFrames = 2; ///< a list's, card row's items pop in this many frames apart (the game has no row stagger)
 inline constexpr int EnterMax = 4;        ///< ... the first this many only
-// WHY: LStorageNoticeWin_In slides in over 8 frames ease-out (MOTION-SPEC.md); the travel stops 18 px short of the card edge DESIGN.md keeps clear (the calendar's last day column and a Critterpedia row's picture sit 18 / 21 px in)
-inline constexpr int CritSlideMs = 267;   ///< the Critterpedia's rows slide in from the side on a kind tab once their pictures are in, ease-out cubic
-inline constexpr int CritSlidePx = 18;
-inline constexpr int MonthSlideMs = 267;  ///< the calendar's month slides in from the side, ease-out cubic
-inline constexpr int SlideWaitMs = 300;   ///< a slide waits for its new pictures this long at most (CoverHoldMs)
+// WHY: the Critterpedia's own view change (MenuBook_Change, romfs Layout/MenuBook: N_Makimono alpha 255 -> 0, N_Matrix 0 -> 255 over 4 frames) is a fade with no travel (SectionMs); the travel is LStorageNoticeWin_In's 40 px over 8 frames ease-out (MOTION-SPEC.md)
+inline constexpr int MonthSlidePx = 40;   ///< the calendar's month slides in this far, clipped to its card while it fades in (cal_in)
+inline constexpr int MonthSlideMs = 267;  ///< ... ease-out cubic
+// WHY: the Critterpedia's x_bind slide is not clipped (eden-duo mod_ui.cpp clips only a moving anim group, and the rows' leave owns theirs): the tick band's tick sits 36 px inside the list card, the nearest of the moving pieces (h/patch_r1221fu20.py checks it)
+inline constexpr int CritSlidePx = 36;
+inline constexpr int CritSlideMs = 267;   ///< the Critterpedia's rows slide in from the side on a kind tab, ease-out cubic
+inline constexpr int VeilSteps = 8;       ///< the Critterpedia list's paper (crit.veil) fades in this many alpha steps
+inline constexpr int SlideWaitMs = 300;   ///< new content waits for its pictures this long at most (CoverHoldMs)
+inline constexpr int PicsAskMs = 67;      ///< content drawn this long ago that asked for no picture had them all
+inline constexpr int CardInsetPx = 17;    ///< the calendar's last day column sits this far inside its card
+inline constexpr double SlideLeft(int px, int ms, double t) {
+    return t >= ms ? 0.0 : px * (1 - t / ms) * (1 - t / ms) * (1 - t / ms);
+}
+static_assert(SlideLeft(MonthSlidePx, MonthSlideMs, SectionMs) < CardInsetPx,
+              "the month is back inside its card when its fade, and the clip with it, ends");
 inline constexpr Key TickOffCurve[] = {{0, 1000}, {4, 300}};                          ///< BtnOpt_Root_Check (0.3 -> 1) run back
 inline constexpr Key TickOffAlphaCurve[] = {{0, 1000}, {4, 0}};                       ///< ... fading over the same 4 frames
 
@@ -195,9 +206,8 @@ inline constexpr int SettleCurveMs = CurveMs(SettleCurve);
 // WHY: Home's island moves to its new rest on MenuDevice_In's screen scaleX (0.5 -> 1.1 at f4 -> 0.98 -> 1.02 -> 1, MOTION-SPEC.md), x1000 of the way: 20 % past its rest at f4, a small swing back, at rest by f8
 inline constexpr Key MapLandCurve[] = {{0, 0}, {1, 456}, {2, 840}, {3, 1100}, {4, 1200}, {5, 1080}, {6, 960}, {7, 1040}, {8, 1000}};
 inline constexpr int MapLandMs = CurveMs(MapLandCurve);
-inline constexpr int BarRiseLeadMs = static_cast<int>(FrameMs);
 inline constexpr int BarCloseLeadMs = static_cast<int>(FrameMs);
-static_assert(MapLandCurve[4].value == 1200 && MapLandMs == PageOpenMs && BarRiseLeadMs == 33 && BarCloseLeadMs == 33 &&
+static_assert(MapLandCurve[4].value == 1200 && MapLandMs == PageOpenMs && BarCloseLeadMs == 33 &&
               PressCurve[1].value < PressCurve[2].value);
 /// the first frame after the runtime's grow (GrowMs): the new page is drawn live again
 inline constexpr int LandFrames = (GrowMs * 3 + 99) / 100;

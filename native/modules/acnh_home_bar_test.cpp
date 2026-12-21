@@ -75,12 +75,12 @@ int main() {
     f = b.Step(tap + 5300, 3, sig);
     CHECK(b.Closed() && f.n == 0 && f.dy == 47 && !b.Taps(tap + 5300));
 
-    const uint64_t back = tap + 6000, rise = back + motion::BarRiseLeadMs;
+    const uint64_t back = tap + 6000, rise = back;
     f = b.Step(back, 3, sig + 1);
-    CHECK(!b.Closed() && f.n == 3 && f.on == 0 && f.dy == 47 && f.rows == 3 && f.sink == motion::BarSinkPx);
+    CHECK(!b.Closed() && f.n == 3 && f.on == 1 && f.dy == 47 && f.rows == 3 && f.sink == motion::BarSinkPx);
     CHECK(!b.Taps(back));
-    f = b.Step(rise - 1, 3, sig + 1);
-    CHECK(f.on == 0 && f.sink == motion::BarSinkPx && f.dy < 47 && f.dy > -78);
+    f = b.Step(back + 16, 3, sig + 1);
+    CHECK(f.on == 1 && f.sink == motion::BarSinkPx && f.dy < 47 && f.dy > -78);
     f = b.Step(rise + motion::BarFadeMs / 2, 3, sig + 1);
     CHECK(f.on == 1 && f.n == 3 && f.sink == motion::BarSinkPx / 2 && f.dy < -78);
     CHECK(!b.Taps(rise + motion::BarFadeMs / 2 - 1) && b.Taps(rise + motion::BarFadeMs / 2));
