@@ -5,6 +5,7 @@
 #include "acnh_publish_detail.h"
 
 #include <algorithm>
+#include <array>
 #include <string>
 #include <vector>
 
@@ -20,6 +21,8 @@ using namespace pub;
 namespace {
 constexpr int SlotW = 108, SlotH = 96, Gap = 8, GridY = 128 + 296 + 24, GridH = 452;
 constexpr int GridX = 24 + (1192 - (10 * SlotW + 9 * Gap)) / 2;
+constexpr std::array<const char*, 3> kFactKeys{"sell", "held", "stor"};
+const std::array<std::string, 3> kFactWords{"Sells for", "With you", "In storage"};
 }
 
 void Publisher::BuildPmo(const live::LiveSnapshot& s) {
@@ -173,12 +176,10 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         o_pmo.I("pmo.band.none", museum && s.donated_ok ? 0 : 1);
         o_pmo.T("txt.pmo.band", !museum ? "Not for the museum" : s.donated_ok ? "" : "The museum is not read yet");
         const int64_t e = each(it.id);
-        o_pmo.T("txt.pmo.sell", e > 0 ? Num(e) : "-");
-        o_pmo.I("pmo.sell.on", e > 0 ? 1 : 0);
         int held = 0, stor = 0;
         count_of(it.id, held, stor);
-        o_pmo.T("txt.pmo.held", Num(held));
-        o_pmo.T("txt.pmo.stor", s.chest.empty() ? "-" : Num(stor));
+        FactTags(o_pmo, widths, "pmo.v.", kFactKeys, kFactWords,
+                 std::array<std::string, 3>{e > 0 ? Num(e) : "", Num(held), s.chest.empty() ? "" : Num(stor)});
     } else {
         o_pmo.I("pmo.kicon.on", 0);
         o_pmo.I("pmo.kicon.off", 0);
@@ -187,7 +188,7 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         o_pmo.I("pmo.band.todo", 0);
         o_pmo.I("pmo.band.none", 0);
         o_pmo.T("txt.pmo.band", "");
-        o_pmo.I("pmo.sell.on", 0);
+        FactTags(o_pmo, widths, "pmo.v.", kFactKeys, kFactWords, std::array<std::string, 3>{});
     }
 
     static const std::pair<const char*, const char*> kWorn[] = {
