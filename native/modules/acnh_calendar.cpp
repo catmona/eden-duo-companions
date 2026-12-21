@@ -504,7 +504,7 @@ Motion MotionOf(const View& v, int64_t now) {
     constexpr double SlideMs = motion::MonthSlideMs;
     const double x = v.month_ms ? static_cast<double>(now - v.month_ms) / SlideMs : 1;
     if (x >= 0 && x < 1)
-        m.slide = static_cast<int>(std::lround(v.dir * 36 * (1 - x) * (1 - x)));
+        m.slide = static_cast<int>(std::lround(v.dir * 12 * (1 - x) * (1 - x)));
     else if (v.month_ms && x >= 1)
         m.slide = motion::Settle(-v.dir, static_cast<double>(now - v.month_ms) - SlideMs);
     return m;
@@ -540,9 +540,7 @@ Say Tell(const Entry& e, int64_t day, const Names& n, int s) {
     case Kind::Season: {
         const SeasonInfo& i = Seasons[e.id];
         const std::string sign = SignPic(i.item);
-        if (!sign.empty())
-            return {Pic(sign, s), L("Star fragments", "Sternsplitter"), window(), 0};
-        return {Pic("icon/item/" + std::to_string(i.item), s), L(i.en, i.de), window(), 0};
+        return {Pic(sign.empty() ? "icon/item/" + std::to_string(i.item) : sign, s), L(i.en, i.de), window(), 0};
     }
     case Kind::Reminder: {
         static constexpr const char* en[] = {"Once", "Every week", "Every month", "Every year"};
@@ -771,6 +769,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         const auto& tl = mo.day[static_cast<size_t>(tday - first + 1)];
         Say t;
         size_t k = 0;
+        bool calm = false;
         if (!tl.empty() && tl[0].kind != Kind::Season) {
             t = Tell(tl[0], tday, n, 96);
             k = 1;
@@ -798,6 +797,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             k = 1;
         } else {
             t = {"module:acnh/ui/cal/calm?s=96", L("A quiet day", "Ein ruhiger Tag"), L("Nothing planned", "Nichts geplant"), 0};
+            calm = true;
         }
         std::vector<Entry> more(tl.begin() + static_cast<ptrdiff_t>(std::min(k, tl.size())), tl.end());
         for (const Entry& e : mo.seasons)
@@ -805,6 +805,10 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
                 std::none_of(more.begin(), more.end(), [&](const Entry& x) { return x.kind == e.kind && x.id == e.id; }) &&
                 !(k == 1 && tl[0].kind == e.kind && tl[0].id == e.id))
                 more.push_back(e);
+        if (calm && !more.empty()) {
+            t = Tell(more[0], tday, n, 96);
+            more.erase(more.begin());
+        }
         const Date tg = DateOf(tday);
         o.T("cal.t.head", here ? L("Today", "Heute") : n.date(tg.m, tg.d));
         o.T("cal.t.pic", t.pic);
@@ -871,9 +875,25 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         after.push_back(mk.after);
     }
     const size_t kn = std::min<size_t>(krows.size(), 8);
-    o.I("cal.k.n", static_cast<int64_t>(kn));
-    for (size_t j = 0; j < 8; ++j) {
-        const std::string p = "cal.k." + std::to_string(j) + ".";
+    std::array<size_t, 8> mark_at;
+    mark_at.fill(kn);
+    size_t slots = kn;
+    if (kn <= 6) {
+        const size_t rows = std::min<size_t>(kn, 3);
+        slots = 0;
+        for (size_t j = 0; j < kn; ++j) {
+            const size_t at_j = j % rows * 2 + j / rows;
+            mark_at[at_j] = j;
+            slots = std::max(slots, at_j + 1);
+        }
+    } else {
+        for (size_t j = 0; j < kn; ++j)
+            mark_at[j] = j;
+    }
+    o.I("cal.k.n", static_cast<int64_t>(slots));
+    for (size_t slot = 0; slot < 8; ++slot) {
+        const size_t j = mark_at[slot];
+        const std::string p = "cal.k." + std::to_string(slot) + ".";
         o.T(p + "pic", j < kn ? krows[j][0] : "");
         // WHY: the 7- and 8-row legend has one line per row (55 px), so the when-line joins the name there
         const bool one = kn > 6 && j < kn && !krows[j][2].empty();

@@ -154,6 +154,7 @@ inline constexpr Key SettleCurve[] = {{0, 0}, {1, 2000}, {3, 0}};
 inline constexpr int EnterStepFrames = 2; ///< a list's, card row's items pop in this many frames apart (the game has no row stagger)
 inline constexpr int EnterMax = 4;        ///< ... the first this many only
 inline constexpr int CritSlideMs = 120;   ///< the Critterpedia's cells slide in from the side on a kind tab, ease-out cubic
+inline constexpr int CritSlidePx = 16;    ///< ... from this far, so a row's picture and price (21 px inside its row box) stay in the box
 inline constexpr int MonthSlideMs = 220;  ///< the calendar's month slides in from the side, ease-out quadratic
 inline constexpr Key TickOffCurve[] = {{0, 1000}, {4, 300}};                          ///< BtnOpt_Root_Check (0.3 -> 1) run back
 inline constexpr Key TickOffAlphaCurve[] = {{0, 1000}, {4, 0}};                       ///< ... fading over the same 4 frames
