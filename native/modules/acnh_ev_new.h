@@ -9,6 +9,8 @@
 #include <utility>
 #include <vector>
 
+#include "acnh_motion.h"
+
 namespace acnh::ev_new {
 
 inline constexpr int64_t None = -1000000000;
@@ -21,10 +23,17 @@ struct Reads {
     bool online = false;
     bool away = false;
     bool place = false;
+    bool residents = false;
 };
 
 inline bool Complete(const Reads& r) {
-    return r.clock && r.plaza && r.extra && r.kk && !r.online && !r.away && !r.place;
+    return r.clock && r.plaza && r.extra && r.kk && r.residents && !r.online && !r.away && !r.place;
+}
+
+inline std::string Key(int row, const std::string& who, bool by_talk) {
+    if (row == 8 || row == 11 || row == 12 || (row == 10 && by_talk))
+        return {};
+    return std::to_string(row) + ':' + who;
 }
 
 struct NewLead {
@@ -47,7 +56,7 @@ struct NewLead {
             listed = std::move(next);
             seeded = true;
         }
-        return !head.empty() && head == top ? ms : None;
+        return !head.empty() && head == top && now - ms < motion::BreatheMs ? ms : None;
     }
 };
 

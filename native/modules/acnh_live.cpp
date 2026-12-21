@@ -1139,6 +1139,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     out.kabu_ok = out.stock_ok = out.cranny_ok = out.flags_ok = false;
     out.weather_today = -1;
     out.residents.fill({});
+    out.residents_ok = false;
     out.structures.clear();
     if (!resolved || g.host.main_base != main_base || g.host.main_size != main_size) {
         clock_hold.Reset();
@@ -1258,11 +1259,14 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
             out.hemi = v == 0 || v == 1 ? v : -1;
         }
         if (need.residents || need.island) {
+            out.residents_ok = true;
             for (uint32_t i = 0; i < M::VillagerCount; ++i) {
                 uint8_t id[3] = {};
                 auto& r = out.residents[i];
                 r = {};
-                if (g.Read(main_dat + M::Villager + i * M::VillagerStride, id, 3)) {
+                if (!g.Read(main_dat + M::Villager + i * M::VillagerStride, id, 3)) {
+                    out.residents_ok = false;
+                } else {
                     r.species = id[0], r.variant = id[1], r.personality = id[2];
                     r.present = true;
                     uint8_t bd[4];

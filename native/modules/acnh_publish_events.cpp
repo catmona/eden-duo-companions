@@ -232,6 +232,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     vis_today = vis_all;
     const std::string kat = NpcLabel("Katrina");
     bool katrina = fortune::Here(kat, vis, talk.phase == TalkSession::Phase::Talk ? talk.who : std::string{});
+    const bool kat_by_talk = katrina && vis != kat;
     bool airport = !xs.online && live::SceneStructure(s.stage_name) == 22;
 
     int force = 0;
@@ -408,6 +409,8 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         key = MixStr(key, r.label);
     key = MixStr(key, ev.bday);
     key = MixStr(MixStr(key, place_bar_lab), place_bar_ic);
+    const int64_t now_full = static_cast<int64_t>(live::NowMs());
+    key = Mix(key, static_cast<uint64_t>(ev_new.ms != ev_new::None && now_full - ev_new.ms < motion::BreatheMs));
     if (o_events.key == key)
         return;
     o_events.Clear();
@@ -416,9 +419,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     {
         std::vector<std::string> keys;
         for (size_t i = 0; i < live.size(); ++i)
-            keys.push_back(live[i] == 8 || live[i] == 11 || live[i] == 12
-                               ? std::string{}
-                               : std::to_string(live[i]) + ':' + live_vis[i]);
+            keys.push_back(ev_new::Key(live[i], live_vis[i], kat_by_talk));
         ev_new::Reads rd;
         rd.clock = s.clock_ok;
         rd.plaza = s.visitor_ok;
@@ -427,9 +428,11 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         rd.online = xs.online;
         rd.away = away;
         rd.place = !place_bar_lab.empty();
+        rd.residents = s.residents_ok;
         const bool real = ev_new::Complete(rd);
-        const int64_t now = static_cast<int64_t>(live::NowMs() % 100000000ULL);
-        o.I("ev.new.ms", ev_new.Step(keys, real, now));
+        const int64_t at = ev_new.Step(keys, real, now_full);
+        // WHY: chk.ms wraps at 1e8, so the stamp is published as chk.ms minus its age
+        o.I("ev.new.ms", at == ev_new::None ? at : static_cast<int64_t>(now_full % 100000000LL) - (now_full - at));
     }
     ev_live_n = static_cast<int>(live.size());
     o.I("ev.live.n", static_cast<int64_t>(live.size()));
