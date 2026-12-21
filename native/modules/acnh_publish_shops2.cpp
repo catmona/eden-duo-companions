@@ -937,10 +937,25 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     const int rows_n = (ng + 2) / 3;
     bool two_any = false;
     for (int r = 0; r < rows_n; ++r) two_any = two_any || (!big && row_two[static_cast<size_t>(r)] != 0);
+    // WHY: Nook Shopping stands as Nook Stop's medallions (manifest rows 97 apart, Nook Stop's 99); a caption row takes 20 more
+    const bool tight = id == 1 && !nookstop_in && big;
+    std::vector<int> row_cap(kGridN / 3 + 1, 0), row_at(kGridN / 3 + 2, 0);
+    for (int i = 0; tight && i < ng; ++i) {
+        const Slot& g = grid[static_cast<size_t>(i)];
+        if ((g.count > 1 || !g.tag.empty()) && DrawnW(widths, name_of(g.id, g.free), 26) > 0)
+            row_cap[static_cast<size_t>(i / 3)] = 1;
+    }
+    for (int r = 0; r < rows_n; ++r)
+        row_at[static_cast<size_t>(r + 1)] = row_at[static_cast<size_t>(r)] + 99 + (row_cap[static_cast<size_t>(r)] ? 20 : 0) +
+                                             (row_two[static_cast<size_t>(r)] ? 10 : 0);
+    const int last = std::max(rows_n, 1) - 1;
+    const int last_bottom = row_cap[static_cast<size_t>(last)] ? 100 : row_two[static_cast<size_t>(last)] ? 78 : 68;
     // WHY: Redd's boat and the Able Sisters' racks stand as a shelf of tiles (5 or 3 to a row, 248 px tall), the card closing under one or two rows
     const bool shelf = (id == 5 || id == 12) && grid_on;
     const int shelf_cols = ng <= 6 ? 3 : 5, shelf_rows = (ng + shelf_cols - 1) / shelf_cols;
-    const int bgn = shelf ? (shelf_rows <= 1 ? 14 : 27) : std::min(27, 6 * std::max(rows_n, 1) + (big ? 2 : 3)),
+    const int bgn = shelf   ? (shelf_rows <= 1 ? 14 : 27)
+                    : tight ? std::min(27, (48 + row_at[static_cast<size_t>(last)] + last_bottom + 19) / 20)
+                            : std::min(27, 6 * std::max(rows_n, 1) + (big ? 2 : 3)),
               sgn = rows_n == 1 ? 6 : 11;
     o_s2.I("s2.shelf3", shelf && shelf_cols == 3 ? 1 : 0);
     o_s2.I("s2.shelf5", shelf && shelf_cols == 5 ? 1 : 0);
@@ -1009,18 +1024,19 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         const std::string tx = Num(g.each * g.count), ct = !g.tag.empty() ? g.tag : "x" + std::to_string(g.count);
         const int nmw = DrawnW(widths, nm, 26), cw = DrawnW(widths, ct, 26), tw = DrawnW(widths, tx, 34);
         const bool cnt = (g.count > 1 || !g.tag.empty()) && nmw > 0, two = nmw > NameFits(GridNameW),
-                   low = cnt && (row_low[static_cast<size_t>(i / 3)] || two || nmw + 10 + cw > NameFits(GridNameW));
+                   low = cnt && (tight || row_low[static_cast<size_t>(i / 3)] || two || nmw + 10 + cw > NameFits(GridNameW));
         o_s2.I(p + "cx", cnt && !low ? nmw + 10 : 0);
         o_s2.I(p + "cx2", low && tw > 0 ? tw + 10 : 0);
         o_s2.I(p + "l2", two ? 1 : 0);
         const bool rtwo = row_two[static_cast<size_t>(i / 3)] != 0;
-        const int y = lift_px + (big ? (i / 3) * 23 : two_any ? -8 : 0);
+        const int y = lift_px + (tight ? row_at[static_cast<size_t>(i / 3)] - (i / 3) * 97 : big ? (i / 3) * 23 : two_any ? -8 : 0);
         o_s2.I(p + "y", y);
         
         const bool leif = id == 6 && big && std::find(row_two.begin(), row_two.end(), 1) != row_two.end();
                 o_s2.I(p + "yn", leif ? y + (two ? -16 : 10) : y - (rtwo ? (two ? 16 : -16) : 0));
         o_s2.I(p + "yp", y + (rtwo || leif ? 10 : 0));
-        o_s2.T(p + "count", cnt ? ct : "");
+        const std::string bullet = "\xC2\xB7 ";
+        o_s2.T(p + "count", !cnt ? std::string{} : low && ct.starts_with(bullet) ? ct.substr(bullet.size()) : ct);
         o_s2.T(p + "txt", tx);
         const std::string pt = tx;
         o_s2.T(p + "pt", pt);

@@ -30,6 +30,19 @@ namespace {
 
 constexpr const char* StyleWord[] = {"", "Simple", "Gorgeous", "Cool", "Cute", "Active", "Elegant"};
 constexpr int CellW = 566, Slot = 132;
+// WHY: a sold item stands on a fact plate (the pipeline's patch_left5shops.py): its name takes 245 px beside the picture
+constexpr int SoldNameW = 245;
+
+/// `t` broken at the last space that lets its first line fit the plate's name line; *two = 1 when it takes two lines
+std::string PlateName(TextWidth& w, const std::string& t, int* two) {
+    *two = DrawnW(w, t, 26) > NameFits(SoldNameW) ? 1 : 0;
+    if (!*two)
+        return t;
+    for (size_t sp = t.rfind(' '); sp != std::string::npos && sp > 0; sp = t.rfind(' ', sp - 1))
+        if (DrawnW(w, t.substr(0, sp), 26) <= NameFits(SoldNameW))
+            return t.substr(0, sp) + "\n" + t.substr(sp + 1);
+    return t;
+}
 
 bool ForcedTailor() {
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
@@ -238,6 +251,7 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
             o_sold.I(p + "on", 0);
             o_sold.T(p + "icon", "");
             o_sold.T(p + "name", "");
+            o_sold.I(p + "l2", 0);
             o_sold.T(p + "k", "");
             o_sold.T(p + "v", "");
             o_sold.I(p + "vb", 0);
@@ -249,7 +263,9 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
                                                         : ItemTitle(s, r.id, fr == free_of.end() ? 0 : fr->second, false);
         o_sold.I(p + "on", 1);
         o_sold.T(p + "icon", ItemArt(*cat, r.id, 96));
-        o_sold.T(p + "name", nm);
+        int two = 0;
+        o_sold.T(p + "name", PlateName(widths, r.k >= 2 ? nm + " x" + std::to_string(r.k) : nm, &two));
+        o_sold.I(p + "l2", two);
         o_sold.T(p + "k", r.k >= 2 ? "x" + std::to_string(r.k) : "");
         const int nmw = DrawnW(widths, nm, 26);
         o_sold.I(p + "kx", nmw > 0 ? nmw + 12 : 0);
