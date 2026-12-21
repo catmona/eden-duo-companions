@@ -26,6 +26,7 @@
 #include "acnh_flowers.h"
 #include "acnh_tabs.h"
 #include "acnh_motion.h"
+#include "acnh_chk_pop.h"
 #include "acnh_ev_new.h"
 #include "acnh_kept.h"
 #include "acnh_seen.h"
@@ -410,12 +411,7 @@ private:
     uint64_t clock_press_ms = 0; ///< Home's Clock: its press dip runs, then the Calendar opens (0 = none)
     uint64_t land_ms = 0;        ///< a tile grow-open ran (0 = none): its title pop and list entrance (pop::Land)
     int64_t chk_day = 0;
-    struct ChkAuto {
-        bool on = false;
-        int64_t ms = 0;
-        uint64_t off_at = 0; ///< when it was last seen open (live::NowMs); a flip pops only after 3 s open
-    };
-    std::unordered_map<std::string, ChkAuto> chk_auto;
+    std::unordered_map<std::string, chk_pop::Auto> chk_auto;
     int64_t chk_auto_day = 0;
     int64_t ChkAutoMs(const std::string& key, bool on);
     /// every checklist row the game decides, by its name in chk.auto.<name>; 1 = done, 0 = open or

@@ -1,0 +1,78 @@
+// SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include <cstdio>
+
+#include "acnh_chk_pop.h"
+
+using acnh::chk_pop::Auto;
+using acnh::chk_pop::None;
+using acnh::chk_pop::Wrap;
+
+static int fails = 0;
+#define CHECK(c)                                                                                   \
+    do {                                                                                           \
+        if (!(c)) {                                                                                \
+            std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c);                                \
+            ++fails;                                                                               \
+        }                                                                                          \
+    } while (0)
+
+static int64_t Age(int64_t stamp, uint64_t now) {
+    return stamp == None ? 1000000000 : static_cast<int64_t>(now % Wrap) - stamp;
+}
+
+static bool Pops(int64_t stamp, uint64_t now) {
+    const int64_t a = Age(stamp, now);
+    return a >= 0 && a < acnh::chk_pop::PopMs;
+}
+
+static void DonePopsOnce() {
+    Auto c{false, false, 0, 1000};
+    const uint64_t t = 5000;
+    CHECK(Age(c.Step(true, t), t) == 0);
+    CHECK(Age(c.Step(true, t + 300), t + 300) == 300);
+}
+
+static void PopNeverReplaysAfterTheWrap() {
+    Auto c{false, false, 0, 1000};
+    const uint64_t t = 5000;
+    c.Step(true, t);
+    CHECK(!Pops(c.Step(true, t + 5000), t + 5000));
+    CHECK(!Pops(c.Step(true, t + Wrap), t + Wrap));
+    CHECK(!Pops(c.Step(true, t + Wrap + 100), t + Wrap + 100));
+    CHECK(!Pops(c.Step(true, t + 3 * Wrap + 1), t + 3 * Wrap + 1));
+}
+
+static void PopAcrossTheWrapKeepsItsAge() {
+    Auto c{false, false, 0, 0};
+    const uint64_t t = 7 * Wrap - 100;
+    CHECK(Age(c.Step(true, t), t) == 0);
+    CHECK(Age(c.Step(true, t + 300), t + 300) == 300);
+}
+
+static void StampEndsAfterItsCurve() {
+    using acnh::chk_pop::Stamp;
+    const uint64_t at = 3 * Wrap - 50;
+    CHECK(Stamp(at, at + 100, 4400, 0) == static_cast<int64_t>((at + 100) % Wrap) - 100);
+    CHECK(Age(Stamp(at, at + 100, 4400, 0), at + 100) == 100);
+    CHECK(Stamp(at, at + 4400, 4400, 0) == 0);
+}
+
+static void FlipTooSoonAfterOpenDoesNotPop() {
+    Auto c{true, false, 0, 0};
+    c.Step(false, 10000);
+    CHECK(c.Step(true, 11000) == None);
+}
+
+int main() {
+    DonePopsOnce();
+    PopNeverReplaysAfterTheWrap();
+    PopAcrossTheWrapKeepsItsAge();
+    FlipTooSoonAfterOpenDoesNotPop();
+    StampEndsAfterItsCurve();
+    if (fails)
+        return 1;
+    std::printf("acnh_chk_pop_test: ok\n");
+    return 0;
+}
