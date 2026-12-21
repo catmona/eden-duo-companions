@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "core/mods/dsmod_module_abi.h"
+#include "acnh_pop.h"
 #include "acnh_press.h"
 #include "acnh_calendar.h"
 #include "acnh_craft_gate.h"
@@ -396,6 +397,8 @@ private:
     std::string press_run;     ///< a page change waiting for the dip ("" = none)
     int64_t press_arg = 0;
     int press_go = 0, press_v = 0; ///< a pr_f flag tap: group + 1 and value, published once
+    acnh::pop::Panels pops; ///< panels that open with the game's pop and close with its close (op.<kind>)
+    int pops_page = -1;     ///< the page of the last tick: a gate that flips with the page takes no motion
     int64_t ui_back = 0; ///< the ui_nav of a return to Home that left a Pages page (ui.back): the chooser reopens under its shrink
     uint64_t clock_press_ms = 0; ///< Home's Clock: its press dip runs, then the Calendar opens (0 = none)
     int64_t chk_day = 0;

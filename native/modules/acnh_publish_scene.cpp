@@ -73,8 +73,8 @@ constexpr uint32_t CardInk = 0x3D3022, CardNear = 0xA8401F, CardOff = 0x7A6C52;
 /// The talk card's animation pieces (Publisher::CardAnim), one row each. In: the alpha eases out over
 /// `adur` ms and the motion runs over `dur` ms, both `delay` ms after the start; `scale0` grows (or
 /// presses) the piece from that scale and `dy0` drops it from that many px off, back-out (`back` = its
-/// overshoot constant, 1.70158 = 10 % of the way). Out: CardOutMs, scrim and all pieces as one: they fade
-/// while they shrink to CardOutScale about the card's centre, both speeding up from rest. `px`, `py`: a picture's pivot (the widget's, in its canvas).
+/// overshoot constant, 1.70158 = 10 % of the way). Out: the game's close (motion::CloseCurve, CmnDialog_Out), scrim
+/// and all pieces as one: they hold, then fade while they grow to 1.04 about the card's centre. `px`, `py`: a picture's pivot (the widget's, in its canvas).
 struct CardPiece {
     const char* name;
     int delay, dur, adur;
@@ -104,8 +104,7 @@ static_assert(std::size(CardPieces) == PcCount && PcCount == Publisher::CardPiec
 constexpr int CardX = 620, CardY = 540;
 const char* const StyleEn[] = {"Simple", "Gorgeous", "Cool", "Cute", "Active", "Elegant"};
 const char* const StyleDe[] = {"Schlicht", "Prä" "chtig", "Cool", "Niedlich", "Aktiv", "Elegant"};
-constexpr int CardAlphaSteps = 64, CardOutMs = motion::CardOutMs, CardLeadMs = motion::CardLeadMs;
-constexpr float CardOutScale = 0.92f;
+constexpr int CardAlphaSteps = 64, CardOutMs = motion::CloseCurveMs, CardLeadMs = motion::CardLeadMs;
 constexpr int CardInMs = [] {
     int ms = 0;
     for (const CardPiece& p : CardPieces)
@@ -1046,9 +1045,8 @@ void Publisher::CardAnim(Out& o, bool wanted) {
     const float t = static_cast<float>(now - cc.t0) - (cc.phase == 1 ? CardLeadMs : 0);
     float out_s = 1, out_a = 1;
     if (cc.phase == 3) {
-        const float q = std::min(t / CardOutMs, 1.0f);
-        out_s = 1 - (1 - CardOutScale) * q * q;
-        out_a = 1 - q * q;
+        out_s = static_cast<float>(acnh::pop::Close(t)) / 1000.0f;
+        out_a = static_cast<float>(motion::Curve(motion::CloseAlphaCurve, t)) / 1000.0f;
     }
     const auto toward = [out_s](int centre, int at) {
         return static_cast<int>(std::lround((at - centre) * (out_s - 1)));
