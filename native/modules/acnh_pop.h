@@ -81,10 +81,6 @@ private:
     std::map<std::string, State, std::less<>> m;
 };
 
-/// A page a tile grew into, `since_ms` after the tap's change ran (acnh::press::LandStamp): "pg.rock" (the app open's
-/// rock, x1000 clockwise degrees, on a picture with no text over it), "pg.pop" (the title plate's balloon pop from the
-/// landing) and "pg.en.<i>" (the first EnterMax items of its list pop in, EnterStepFrames apart); nothing once all have
-/// ended. The manifest keeps them to the pages a tile grows into (pg.land, ui.pg)
 inline std::vector<std::pair<std::string, int64_t>> Land(double since_ms) {
     std::vector<std::pair<std::string, int64_t>> out;
     if (since_ms < 0 || since_ms >= motion::EnterMs)

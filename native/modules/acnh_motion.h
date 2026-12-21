@@ -184,7 +184,8 @@ inline constexpr int AppRockCurveMs = CurveMs(AppRockCurve);
 inline constexpr int SettleCurveMs = CurveMs(SettleCurve);
 /// the first frame after the runtime's grow (GrowMs): the new page is drawn live again
 inline constexpr int LandFrames = (GrowMs * 3 + 99) / 100;
-inline constexpr int LandMs = (LandFrames * 100 + 2) / 3;
+inline constexpr int LandMs = 300;
+static_assert(LandMs == (LandFrames * 100 + 2) / 3, "LandMs is the first frame after the grow");
 static_assert(LandFrames == AppRockCurve[1].frame && PageOpenMs <= GrowMs, "the rock's first swing lands as the grow ends");
 /// item i of a page's list pops in (PopInCurve) at LandMs + i * EnterStepFrames frames
 inline int Enter(int i, double since_ms) {

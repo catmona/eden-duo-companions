@@ -75,8 +75,6 @@ inline bool PageChange(std::string_view n, int64_t a) {
            n == "shop_close" || n == "tailor_close" || n == "pg2_close" || n == "m2_close";
 }
 
-/// The page change a tap ran stamps the landing (pop::Land): page = the module's page before it, open = the thing it
-/// opens (note, calendar, collection) was open already
 inline bool LandStamp(std::string_view n, int64_t a, int page, bool open) {
     if (n == "pr_f") {
         const Flag f = FlagArg(a);
