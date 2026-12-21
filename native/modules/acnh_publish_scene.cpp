@@ -930,6 +930,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
         shown += v ? 1 : 0;
     const int gaps = 2 * shown - 1, spare = on[3] ? room() - TalkKeepHAt(tk_keep_sz) : 0;
     const int grow = gaps > 0 ? std::min(PadGrow, spare / gaps) : 0, pad = Pad + grow;
+    tk_pad = pad;
     t.T("tk.lk", card && !on[4] ? f.likes : std::string{});
     t.I("tk.kr.dy", on[4] ? -Lift : 0);
     const int col = ColTop - (on[4] ? Lift : 0);
@@ -1109,6 +1110,8 @@ void Publisher::CardAnim(Out& o, bool wanted) {
         const std::string p = "tk.s" + std::to_string(k);
         const int pc = tk_sec_piece[k];
         auto [a, dy] = pc >= 0 && card ? now_at[size_t(PcFact0 + pc)] : std::pair<float, int>{0.0f, 0};
+        // WHY: a section drops in with its rule; a drop deeper than the pad above its rule runs the rule through the row above (talkr2-in-500)
+        dy = static_cast<int>(std::lround(dy * std::min(1.0f, std::max(0, tk_pad - 4) / static_cast<float>(-CardPieces[PcFact0].dy0))));
         TalkMove& mv = tk_move[k];
         const float to = static_cast<float>(tk_sec_y[k]);
         if (!settled || mv.t0 == 0)

@@ -711,6 +711,7 @@ private:
     };
     std::array<TalkMove, TalkSections> tk_move{};
     std::array<int, TalkSections> tk_form{};       ///< 1 the long form, 0 the short form (h/patch_tta.py)
+    int tk_pad = 18;                               ///< the column's pad above and below each section rule this card (TalkPage)
     int tk_keep_sz = 0;                            ///< the photo and poster's size step (TalkKeepH), the largest the column has room for
     void TalkPage(const live::LiveSnapshot& s, Out& t, const std::string& who, const std::string& name,
                   const std::string& kick, bool resident);
