@@ -765,7 +765,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             std::array<Small, 5> wn, wv;
             std::array<Small, 8> luck;
             std::string panel;
-            int y = panel_tap ? ay + evcard::PanelTop : ay + RowsTop + gap;
+            int y = panel_tap ? ay + evcard::PanelTop + std::max(0, (ah - need) / 2) : ay + RowsTop + gap;
             for (int k = 0; k < 4; ++k) {
                 const R r = k < n ? rows[k] : R{};
                 const int piece = PcFact0 + k, h = rh[k], x = colx + 100;
