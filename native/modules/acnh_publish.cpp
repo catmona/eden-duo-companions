@@ -1016,7 +1016,10 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         const uint64_t t = live::NowMs() - press_ms;
         if (t < acnh::press::DownMs)
             status.I(press_key, acnh::press::Dip(t));
-        else if (press_run.empty())
+        if (t < static_cast<uint64_t>(motion::RingCurveMs)) {
+            status.I(press_key + ".r", acnh::press::RingScale(t));
+            status.I(press_key + ".a", acnh::press::RingAlpha(t));
+        } else if (press_run.empty())
             press_ms = 0;
     }
     status.I("pr.go", press_go);

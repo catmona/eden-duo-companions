@@ -37,6 +37,19 @@ inline int Dip(uint64_t t) {
     return motion::Curve(motion::PressCurve, static_cast<double>(t));
 }
 
+inline constexpr int RingSteps = 8; ///< the ring's alpha as an index 0..8 into the manifest's tint_colors
+
+/// The wooden button's ring, x1000, at t ms after the press: grows to 1.2 by frame 2
+inline int RingScale(uint64_t t) {
+    return motion::Curve(motion::RingScaleCurve, static_cast<double>(t));
+}
+
+/// ... and fades: RingSteps (opaque) at the press, 0 by frame 8
+inline int RingAlpha(uint64_t t) {
+    return static_cast<int>(
+        std::lround(motion::Curve(motion::RingAlphaCurve, static_cast<double>(t)) * RingSteps / 1000.0));
+}
+
 /// A flag tap routed through the module ("pr_f"): argument = group * 100000 + (nav + 2 * page) * 10000
 /// + value + 1000. The package's enforce rule "pr.f<group>" writes the flag on the publish that names it.
 struct Flag {

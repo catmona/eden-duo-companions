@@ -86,6 +86,16 @@ int main() {
     CHECK(Curve(MarkPopAlphaCurve, F(0)) == 0 && Curve(MarkPopAlphaCurve, F(1)) == 1000);
     CHECK(MarkPopCurveMs == 267);
 
+    // a tap's published values (acnh_publish.cpp: press_key, press_key + ".r", press_key + ".a")
+    CHECK(acnh::press::RingScale(0) == 1000 && acnh::press::RingScale(67) == 1200 &&
+          acnh::press::RingScale(200) == 1200);
+    CHECK(acnh::press::RingAlpha(0) == acnh::press::RingSteps && acnh::press::RingAlpha(67) == 8 &&
+          acnh::press::RingAlpha(167) == 4 && acnh::press::RingAlpha(267) == 0);
+    std::printf("tap ms     dip  ring alpha(of %d)\n", acnh::press::RingSteps);
+    for (uint64_t t : {0, 33, 67, 100, 133, 167, 200, 233, 267})
+        std::printf("%4d     %4d  %4d  %d\n", static_cast<int>(t), acnh::press::Dip(t),
+                    acnh::press::RingScale(t), acnh::press::RingAlpha(t));
+
     std::printf("ms        %4d %4d %4d %4d %4d %4d %4d %4d %4d %4d\n", 0, 33, 67, 100, 133, 167,
                 200, 233, 267, 300);
     Row("press", PressCurve);
