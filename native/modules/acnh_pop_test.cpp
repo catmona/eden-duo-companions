@@ -107,6 +107,19 @@ int main() {
         std::printf("sheet gate flips over an open and a close: %d (the close only: down, then up once gone)\n", flips);
         CHECK(flips == 2);
     }
+    {
+        const int64_t day = 20261221, t0 = 5 * 3600000;
+        CHECK(Stamp(day, t0) == day * StampDay + t0 && Stamp(0, t0) == 0 && Unstamp(0, t0) == 0);
+        const int64_t off = Unstamp(day, t0);
+        CHECK(off < 0);
+        CHECK((off - (StampDay - 1)) / StampDay != day);
+        CHECK(OffAge(off, day, t0) == 0 && OffAge(off, day, t0 + 50) == 50);
+        CHECK(OffAge(off, day, t0 + acnh::motion::TickOffCurveMs) == acnh::motion::TickOffCurveMs);
+        CHECK(OffAge(Stamp(day, t0), day, t0 + 50) == -1 && OffAge(0, day, t0) == -1);
+        CHECK(OffAge(off, day + 1, 10) > acnh::motion::TickOffCurveMs);
+        std::printf("untick stamp %lld, age at +50 ms %lld\n", static_cast<long long>(off),
+                    static_cast<long long>(OffAge(off, day, t0 + 50)));
+    }
     std::printf("%s (%d)\n", fails ? "FAIL" : "PASS", fails);
     return fails ? 1 : 0;
 }

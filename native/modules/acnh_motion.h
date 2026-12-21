@@ -147,6 +147,8 @@ inline constexpr Key CloseCurve[] = {{0, 1000}, {2, 1000}, {8, 1040}};          
 inline constexpr Key CloseAlphaCurve[] = {{0, 1000}, {2, 1000}, {8, 0}};              ///< ... fading
 inline constexpr Key MarkPopCurve[] = {{0, 500}, {3, 1300}, {6, 900}, {8, 1000}};     ///< LPocketBtn_FavoriteIn
 inline constexpr Key MarkPopAlphaCurve[] = {{0, 0}, {1, 1000}};
+inline constexpr Key TickOffCurve[] = {{0, 1000}, {4, 300}};                          ///< BtnOpt_Root_Check (0.3 -> 1) run back
+inline constexpr Key TickOffAlphaCurve[] = {{0, 1000}, {4, 0}};                       ///< ... fading over the same 4 frames
 
 template <std::size_t N>
 constexpr int CurveMs(const Key (&k)[N]) {
@@ -172,6 +174,8 @@ inline constexpr int RingCurveMs = CurveMs(RingAlphaCurve);
 inline constexpr int PopInCurveMs = CurveMs(PopInCurve);
 inline constexpr int CloseCurveMs = CurveMs(CloseCurve);
 inline constexpr int MarkPopCurveMs = CurveMs(MarkPopCurve);
+inline constexpr int TickOffCurveMs = CurveMs(TickOffCurve);
+static_assert(TickOffCurveMs == CurveMs(TickOffAlphaCurve) && TickOffCurveMs < PageOpenMs, "a tick goes off in 4 frames");
 template <std::size_t N>
 constexpr bool AtMost(const Key (&k)[N], int top) {
     for (const Key& x : k)
