@@ -753,8 +753,11 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             if (const Entry* e = FirstLabelled(mo.day[static_cast<size_t>(d)])) {
                 const Mark mk = MarkOf(*e, n);
                 ev_p = mk.pic.empty() ? "" : Pic(mk.pic, 44) + "&trim=1";
-                ev_t = L("Next: ", "Als Nächstes: ") + (e->kind == Kind::Birthday ? n.villager(e->who) : mk.legend) +
+                const std::string lead = L("Next: ", "Als Nächstes: ");
+                ev_t = lead + (e->kind == Kind::Birthday ? n.villager(e->who) : mk.legend) +
                        ", " + n.date(mo.m, d) + L(" · this day is free", " · dieser Tag ist frei");
+                if (n.width(ev_t) > SheetEvW * 94 / 100)
+                    ev_t.erase(0, lead.size());
             }
     o.I("cal.sh.ev.on", ev != nullptr || !ev_t.empty());
     o.T("cal.sh.ev", ev_t);

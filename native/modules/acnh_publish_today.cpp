@@ -288,6 +288,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                 if (title.empty())
                     title = Msg("System/NookMilage/NookMilagePlus_Title", lab);
                 const double room1 = std::min(244.0, 316.0 - widths.Measure(Num(reward)) * 0.4 - 38.0);
+                const double room20 = std::min(double(NmSmallNameW), 316.0 - widths.Measure(Num(reward)) * 0.3 - 38.0);
                 // WHY: the device draws text up to 6% wider than measured
                 const auto w26 = [&](const std::string& t) { return widths.Measure(t) * 0.4 * 1.06; };
                 const auto w20 = [&](const std::string& t) { return widths.Measure(t) * 0.3 * 1.06; };
@@ -306,13 +307,13 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                             const std::string only = compose(NmShortItemMessage(*raw, true));
                             if (!bare.empty() && w26(bare) <= room1)
                                 title = bare;
-                            else if (w20(full) <= room1 + 12.0)
+                            else if (w20(full) <= room20)
                                 title = full;
-                            else if (!bare.empty() && w20(bare) <= room1 + 12.0)
+                            else if (!bare.empty() && w20(bare) <= room20)
                                 title = bare;
                             else if (!only.empty() && w26(only) <= room1)
                                 title = only;
-                            else if (!only.empty() && w20(only) <= room1 + 12.0)
+                            else if (!only.empty() && w20(only) <= room20)
                                 title = only;
                             else if (const std::string_view sn = NmShortTitle(Msbt::ToUtf8(name.singular)); !sn.empty())
                                 title = std::string(sn);
