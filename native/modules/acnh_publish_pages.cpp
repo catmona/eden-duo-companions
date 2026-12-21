@@ -1199,6 +1199,7 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
             if (!c.Empty() && c.id == it.id)
                 stor += StackCount(cat, c);
         FactTags(o_bag, widths, "pk.v.", std::array<const char*, 3>{"sell", "held", "stor"},
+                 std::array<std::string, 3>{de ? "Verkaufspreis" : "Sells for", de ? "Dabei" : "With you", de ? "Im Lager" : "In storage"},
                  std::array<std::string, 3>{sell > 0 ? Num(sell) : "", Num(held), chest ? Num(stor) : ""});
     }
     // WHY: Nook's pays ItemParam price / 4, the island's own fruit / 20
@@ -1228,7 +1229,7 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     o_bag.T("pk.b.free", s.pocket_slots <= 0 ? "" : Num(total) + (de ? " Sternis" : " Bells"));
     o_bag.I("pk.b.full", full ? 1 : 0);
     // WHY: critic 12-16: "Room 40 spaces free" repeats the header's "0 of 40": with nothing to drop the column goes
-    o_bag.I("pk.b.sx", low > 0 ? 0 : -428);
+    o_bag.I("pk.b.sx", low > 0 ? 0 : -398);  // WHY: patch_r1220pages.py STOR_X - DROP_X: with nothing to drop the storage line moves to the card's left
     o_bag.I("pk.b.drop.on", low > 0 ? 1 : 0);
     o_bag.I("pk.b.drop.dx", low > 0 ? 0 : -82);
     o_bag.I("pk.b.drop.dy", (low > 0 ? 0 : 17) - grow + (on ? 0 : -318));
@@ -1239,8 +1240,8 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     o_bag.T("pk.b.room", "");
     // WHY: critic 12-20: with its label gone the plate no longer said why this stack is shown; its caption says it
     o_bag.T("pk.b.drop.v", low <= 0     ? ""
-                           : low_n > 1  ? (de ? "Zuerst weg: " : "Cheapest to drop: ") + Num(low) + (de ? " Sternis für alle " : " Bells for all ") + Num(low_n)
-                                        : (de ? "Zuerst weg: " : "Cheapest to drop: ") + Num(low) + (de ? " Sternis" : " Bells"));
+                           : low_n > 1  ? (de ? "Zuerst weg\n" : "Cheapest to drop\n") + Num(low) + (de ? " Sternis für alle " : " Bells for all ") + Num(low_n)
+                                        : (de ? "Zuerst weg\n" : "Cheapest to drop\n") + Num(low) + (de ? " Sternis" : " Bells"));
     o_bag.T("pk.b.drop.pic", low > 0 ? std::string{Key} + "icon/item/" + std::to_string(low_id) + "?s=72&trim=1" : "");
     o_bag.T("pk.b.diy", de ? "Bauanleitungen" : "DIY recipes");
     int slots = 0;
@@ -1251,7 +1252,7 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     const bool meter = chest && cap > 0;
     // WHY: the storage is read on every page, so an empty list is a failed read
     o_bag.T("pk.b.stor", !chest  ? "-"
-                         : meter ? Num(slots) + (de ? " von " : " of ") + Num(cap)
+                         : meter ? (de ? "Lager " : "Storage ") + Num(slots) + (de ? " von " : " of ") + Num(cap)
                                  : Num(slots) + (de ? (slots == 1 ? " Platz belegt" : " Plätze belegt")
                                                     : (slots == 1 ? " space used" : " spaces used")));
     o_bag.I("pk.b.stor.on", chest ? 1 : 0);

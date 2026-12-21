@@ -400,6 +400,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             o.I("m2.v.fy", tk.empty() ? -44 : 0);
             const int64_t sell = sell_of(it.id);
             FactTags(o, widths, "m2.v.", std::array<const char*, 3>{"sell", "held", "stor"},
+                     std::array<std::string, 3>{"Sells for", "With you", "In storage"},
                      std::array<std::string, 3>{sell > 0 ? Num(sell) : "", Num(h.pockets), chest_read ? Num(h.home) : ""});
         }
         pill("p1", "", "");
@@ -422,7 +423,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             const int k = on ? std::min(h->room, h->home) : 0;
             o.T(p + "t", on ? (k == h->home ? "take all " : "take ") + Num(k) : "");
         }
-        o.T("m2.st", chest_read ? Num(chest_n) + (chest_cap > 0 ? " of " + Num(chest_cap) : std::string{}) : "");
+        o.T("m2.st", chest_read ? std::string{fill.empty() ? "Spaces used at home " : "At home "} + Num(chest_n) + (chest_cap > 0 ? " of " + Num(chest_cap) : std::string{}) : "");
         o.I("m2.st.on", chest_read ? 1 : 0);
         o.I("m2.st.m", chest_read && chest_cap > 0 && !fill.empty() ? 1 : 0);
         o.I("m2.st.wide", chest_read && chest_cap > 0 && fill.empty() ? 1 : 0);
