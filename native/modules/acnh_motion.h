@@ -42,6 +42,7 @@ inline constexpr int UiFromMs = 700;     ///< "ui.from" (the page a return to Ho
 inline constexpr int ListOutMs = 400;    ///< a list row leaves (Post_ListOut 400: holds, then fades; ease_in)
 inline constexpr int CaughtBandMs = 4000; ///< the critter caught band stays this long in the caught row's place
 inline constexpr int InstantMs = 1;      ///< a gate that must flip with no motion (tab_today)
+inline constexpr int BreatheMs = 30000;  ///< a new top event row's icon on Home breathes this long (15 breaths), then rests
 
 enum class Easing { In, Out, InOut };
 
@@ -146,6 +147,7 @@ inline constexpr Key CloseCurve[] = {{0, 1000}, {2, 1000}, {8, 1040}};          
 inline constexpr Key CloseAlphaCurve[] = {{0, 1000}, {2, 1000}, {8, 0}};              ///< ... fading
 inline constexpr Key MarkPopCurve[] = {{0, 500}, {3, 1300}, {6, 900}, {8, 1000}};     ///< LPocketBtn_FavoriteIn
 inline constexpr Key MarkPopAlphaCurve[] = {{0, 0}, {1, 1000}};
+inline constexpr Key BreatheCurve[] = {{0, 1000}, {10, 988}, {20, 963}, {30, 950}, {40, 963}, {50, 988}, {60, 1000}}; ///< MainScreenSmartPhone Loop, 60 f (cosine 0.95-1)
 
 template <std::size_t N>
 constexpr int CurveMs(const Key (&k)[N]) {
@@ -171,7 +173,9 @@ inline constexpr int RingCurveMs = CurveMs(RingAlphaCurve);
 inline constexpr int PopInCurveMs = CurveMs(PopInCurve);
 inline constexpr int CloseCurveMs = CurveMs(CloseCurve);
 inline constexpr int MarkPopCurveMs = CurveMs(MarkPopCurve);
+inline constexpr int BreatheCurveMs = CurveMs(BreatheCurve);
 static_assert(PressCurveMs == 100 && std::size(PressCurve) == 4 && RingCurveMs == PageOpenMs && PopInCurveMs == PageOpenMs &&
-              CloseCurveMs == PageOpenMs && MarkPopCurveMs == PageOpenMs);
+              CloseCurveMs == PageOpenMs && MarkPopCurveMs == PageOpenMs && BreatheCurveMs == 2000 &&
+              BreatheMs % BreatheCurveMs == 0);
 
 }

@@ -413,6 +413,16 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     o_events.Clear();
     o_events.key = key;
     Out& o = o_events;
+    {
+        const bool lead = !live.empty() && live[0] != 11 && live[0] != 12;
+        const std::string top = lead ? std::to_string(live[0]) + ':' + live_vis[0] : std::string{};
+        if (lead && ev_tops.insert(top).second && ev_tops_seeded) {
+            ev_new_top = top;
+            ev_new_ms = static_cast<int64_t>(live::NowMs() % 100000000ULL);
+        }
+        o.I("ev.new.ms", lead && top == ev_new_top ? ev_new_ms : -1000000000);
+        ev_tops_seeded = ev_tops_seeded || s.clock_ok;
+    }
     ev_live_n = static_cast<int>(live.size());
     o.I("ev.live.n", static_cast<int64_t>(live.size()));
     {
