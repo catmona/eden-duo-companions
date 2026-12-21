@@ -416,10 +416,13 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     {
         std::vector<std::string> keys;
         for (size_t i = 0; i < live.size(); ++i)
-            keys.push_back(live[i] == 11 || live[i] == 12 ? std::string{}
-                                                          : std::to_string(live[i]) + ':' + live_vis[i]);
-        const bool real = s.clock_ok && place_kind != 1;
-        o.I("ev.new.ms", ev_new.Step(keys, real, static_cast<int64_t>(live::NowMs() % 100000000ULL)));
+            keys.push_back(live[i] == 8 || live[i] == 11 || live[i] == 12
+                               ? std::string{}
+                               : std::to_string(live[i]) + ':' + live_vis[i]);
+        const bool real =
+            s.clock_ok && xs.visitors_ok && !xs.online && !away && place_bar_lab.empty();
+        const int64_t now = static_cast<int64_t>(live::NowMs() % 100000000ULL);
+        o.I("ev.new.ms", ev_new.Step(keys, real, now));
     }
     ev_live_n = static_cast<int>(live.size());
     o.I("ev.live.n", static_cast<int64_t>(live.size()));

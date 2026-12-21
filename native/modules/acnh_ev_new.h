@@ -13,19 +13,13 @@ namespace acnh::ev_new {
 
 inline constexpr int64_t None = -1000000000;
 
-/// Which row of Home's event list is new (its icon breathes, ev.new.ms). An event is new when its
-/// key was not in the list at the read before: the first read seeds every key, a key that leaves
-/// the list is forgotten (a visitor back another day, K.K. next Saturday is new again), and only a
-/// new event that lands on the top row is stamped.
+// WHY: a partial read (real=false) must not forget events, or they breathe as new on return
 struct NewLead {
     std::set<std::string> listed;
     bool seeded = false;
     std::string top;
     int64_t ms = None;
 
-    /// keys: the list's rows in order, "" for a row that is status, not an event (weather, the
-    /// place bar); real: a true read of the list (the game's clock is up, not the waiting list);
-    /// now: the stamp to give. Returns ev.new.ms for the top row.
     int64_t Step(const std::vector<std::string>& keys, bool real, int64_t now) {
         const std::string head = keys.empty() ? std::string{} : keys[0];
         if (real) {
