@@ -80,14 +80,32 @@ const TxtDef Txt[] = {
     {"chk.skk", "String/Npc/STR_SNpcName", "skk", "Kicks", true},
 };
 
-// WHY: the game has no known message label for these words in EN / DE; other languages take the game word at path/label where one exists, else the English word
+// WHY: the game has no known message label for these words in EN / DE; other languages take the game word at path/label when its width at 20 px is at most cap (the pipeline's patch_r1221fu11.py CAP), else the English word
 struct OwnWord {
     const char* key;
     const char* en;
     const char* de;
     const char* path = nullptr;
     const char* label = nullptr;
+    int cap = 0;
 };
+
+std::string HalfWidthAscii(const std::string& t) {
+    std::string out;
+    for (size_t i = 0; i < t.size(); ++i) {
+        const auto b = [&](size_t k) { return static_cast<unsigned char>(t[k]); };
+        if (b(i) == 0xEF && i + 2 < t.size()) {
+            const uint32_t cp = 0xF000u | ((b(i + 1) & 0x3Fu) << 6) | (b(i + 2) & 0x3Fu);
+            if (cp >= 0xFF01 && cp <= 0xFF5E) {
+                out += static_cast<char>(cp - 0xFEE0);
+                i += 2;
+                continue;
+            }
+        }
+        out += t[i];
+    }
+    return out;
+}
 const OwnWord Own[] = {
     {"bag.wallet", "Bells", "Sternis"},
     {"bag.savings", "Savings", "Erspartes"},
@@ -165,7 +183,7 @@ const OwnWord Own[] = {
     {"v5.around", "Around the island", "Auf der Insel"},
     {"v5.mrock", "Money rock", "Geldstein"},
     {"v5.tdrop", "Tree drops", "Von Bäumen"},
-    {"v5.gul", "Gulliver", "Gulliver", "String/Npc/STR_SNpcName", "gul"},
+    {"v5.gul", "Gulliver", "Gulliver", "String/Npc/STR_SNpcName", "gul", 83},
     {"v5.res", "Residents", "Bewohner"},
     {"v5.notes", "To-dos & notes", "Aufgaben & Notizen"},
     {"v5.cal", "Calendar", "Kalender"},
@@ -239,7 +257,7 @@ const OwnWord Own[] = {
     {"chk.bottle", "Bottle", "Flasche"},
     {"chk.rock", "Rocks", "Steine"},
     {"chk.money", "Money", "Geld"},
-    {"chk.diy", "DIY", "Rezept", "String/STR_Common", "999"},
+    {"chk.diy", "DIY", "Rezept", "String/STR_Common", "999", 101},
     {"chk.balloon", "Balloon", "Ballon"},
     {"chk.am", "AM", "Vorm."},
     {"chk.pm", "PM", "Nachm."},
@@ -708,7 +726,11 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
     o_static.I("flow.dy3", 0);
     const bool en = lang == static_cast<int>(Lang::USen) || lang == static_cast<int>(Lang::EUen);
     const auto own = [&](const OwnWord& t) {
-        return de ? std::string{t.de} : !en && t.path ? Msg(t.path, t.label, t.en) : std::string{t.en};
+        if (de || en || !t.path)
+            return std::string{de ? t.de : t.en};
+        // WHY: the game writes Latin letters full-width in JA / KO / ZH (ＤＩＹ); a one-word label draws them as NFKC half-width
+        const std::string g = HalfWidthAscii(Msg(t.path, t.label, t.en));
+        return DrawnW(widths, g, 20) <= t.cap ? g : std::string{t.en};
     };
     for (const auto& t : Own) {
         const std::string v = own(t);
