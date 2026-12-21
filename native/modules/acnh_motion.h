@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 
 namespace acnh::motion {
 
@@ -125,5 +126,53 @@ inline double BackOut(double t, double s) {
     const double q = std::clamp(t, 0.0, 1.0) - 1.0;
     return 1.0 + (s + 1.0) * q * q * q + s * q * q;
 }
+
+// WHY: the runtime has only cubic easings, so the game's overshoot curves are key tables of its bflan frames
+// (MOTION-SPEC.md, 30 fps); the module publishes Curve() values and h/motion_curves.py reads the same rows into
+// derived expressions of an age in ms
+inline constexpr double FrameMs = 1000.0 / 30.0;
+
+struct Key {
+    int frame;
+    int value; ///< x1000
+};
+
+// WHY: h/motion_curves.py reads the lines "inline constexpr Key Name[] = {{f, v}, ...};"
+inline constexpr Key PressCurve[] = {{0, 1000}, {1, 900}, {2, 962}, {3, 1000}};       ///< LCmnDecideBtnPlus_Decide
+inline constexpr Key RingScaleCurve[] = {{0, 1000}, {2, 1200}, {8, 1200}};            ///< its ring fx grows 1.2 by f2
+inline constexpr Key RingAlphaCurve[] = {{0, 1000}, {2, 1000}, {8, 0}};               ///< ... and fades by f8
+inline constexpr Key PopInCurve[] = {{0, 950}, {5, 1020}, {8, 1000}};                 ///< LItemBalloon_In
+inline constexpr Key PopInAlphaCurve[] = {{0, 0}, {1, 1000}};                         ///< alpha snaps on at f1
+inline constexpr Key CloseCurve[] = {{0, 1000}, {2, 1000}, {8, 1040}};                ///< CmnDialog_Out: holds, grows
+inline constexpr Key CloseAlphaCurve[] = {{0, 1000}, {2, 1000}, {8, 0}};              ///< ... fading
+inline constexpr Key MarkPopCurve[] = {{0, 500}, {3, 1300}, {6, 900}, {8, 1000}};     ///< LPocketBtn_FavoriteIn
+inline constexpr Key MarkPopAlphaCurve[] = {{0, 0}, {1, 1000}};
+
+template <std::size_t N>
+constexpr int CurveMs(const Key (&k)[N]) {
+    return static_cast<int>(k[N - 1].frame * 100 + 2) / 3;
+}
+
+/// a key table's value x1000 at t ms (linear between frames; before 0 the first key, after the end the last)
+template <std::size_t N>
+inline int Curve(const Key (&k)[N], double t_ms) {
+    const double f = t_ms / FrameMs;
+    if (f <= k[0].frame)
+        return k[0].value;
+    for (std::size_t i = 1; i < N; ++i)
+        if (f < k[i].frame) {
+            const double u = (f - k[i - 1].frame) / (k[i].frame - k[i - 1].frame);
+            return static_cast<int>(std::lround(k[i - 1].value + (k[i].value - k[i - 1].value) * u));
+        }
+    return k[N - 1].value;
+}
+
+inline constexpr int PressCurveMs = CurveMs(PressCurve);     ///< 100: the dip is over
+inline constexpr int RingCurveMs = CurveMs(RingAlphaCurve);  ///< 267
+inline constexpr int PopInCurveMs = CurveMs(PopInCurve);     ///< 267
+inline constexpr int CloseCurveMs = CurveMs(CloseCurve);     ///< 267
+inline constexpr int MarkPopCurveMs = CurveMs(MarkPopCurve); ///< 267
+static_assert(PressCurveMs == 100 && RingCurveMs == PageOpenMs && PopInCurveMs == PageOpenMs &&
+              CloseCurveMs == PageOpenMs && MarkPopCurveMs == PageOpenMs);
 
 }

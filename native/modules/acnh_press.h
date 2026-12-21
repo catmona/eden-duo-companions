@@ -7,9 +7,11 @@
 #include <string>
 #include <string_view>
 
+#include "acnh_motion.h"
+
 namespace acnh::press {
 
-inline constexpr uint64_t DownMs = 133; ///< the dip's 4 frames; a deferred page change runs at this point
+inline constexpr uint64_t DownMs = acnh::motion::SectionMs; ///< the dip's 4 frames; a deferred page change runs at this point
 
 /// "p." + 4 base-36 digits of FNV-1a 32 over "<action>:<argument>" (the manifest's scale_bind name)
 inline std::string Key(std::string_view action, int64_t argument) {
@@ -32,12 +34,7 @@ inline std::string Key(std::string_view action, int64_t argument) {
 
 /// The dip, x1000, at t ms after the press (1000 from 100 ms on)
 inline int Dip(uint64_t t) {
-    static constexpr int dip[] = {1000, 900, 962, 1000};
-    const double f = static_cast<double>(t) / 33.333;
-    if (f >= 3)
-        return 1000;
-    const int i = static_cast<int>(f);
-    return static_cast<int>(std::lround(dip[i] + (dip[i + 1] - dip[i]) * (f - i)));
+    return motion::Curve(motion::PressCurve, static_cast<double>(t));
 }
 
 /// A flag tap routed through the module ("pr_f"): argument = group * 100000 + (nav + 2 * page) * 10000
