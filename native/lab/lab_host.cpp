@@ -21,8 +21,11 @@
 #include "acnh_flavor.h"
 #include "acnh_font.h"
 #include "acnh_lab.h"
+#include "acnh_lang_grammar.h"
 #include "acnh_map.h"
 #include "acnh_map_layout.h"
+#include "acnh_msbt.h"
+#include "acnh_nm_short.h"
 #include "acnh_publish.h"
 #include "acnh_romfs.h"
 #include "acnh_types.h"
@@ -289,6 +292,84 @@ int main(int argc, char** argv) {
         std::printf("LAB PLATES names=%d widest=%d room=%d shrunk=%d below_80pct=%d %s\n", n, widest, room, shrunk, bad,
                     n && !bad ? "PASS" : "FAIL");
         return n && !bad ? 0 : 1;
+    }
+    if (std::string{argv[3]} == "--nmtitles") {
+        catalog.Load();
+        acnh::TextWidth widths{&romfs, &fonts};
+        const acnh::Bcsv* nmp = catalog.Table("EventFlagsLifeSupportDailyParam");
+        std::ofstream o(out_dir, std::ios::binary);
+        const auto q = [](const std::string& t) {
+            std::string r = "\"";
+            for (const char c : t)
+                r += c == '"' || c == '\\' ? std::string{"\\"} + c : std::string(1, c);
+            return r + "\"";
+        };
+        int n = 0, two = 0;
+        std::map<std::string, int> measured;
+        const auto measure = [&](const std::string& t) {
+            if (!t.empty())
+                measured.emplace(t, widths.Measure(t));
+        };
+        if (argc > 4) {
+            std::ifstream in(argv[4], std::ios::binary);
+            for (std::string line; std::getline(in, line);) {
+                if (!line.empty() && line.back() == '\r')
+                    line.pop_back();
+                measure(line);
+            }
+        }
+        o << "{\"rows\": [";
+        for (int li = 0; nmp && li < static_cast<int>(acnh::Lang::Count); ++li) {
+            const auto l = static_cast<acnh::Lang>(li);
+            const std::string_view folder = acnh::LangFolder(l);
+            const auto titles = catalog.Message(l, "System/NookMilage/NookMilagePlus_Title");
+            const auto articles = catalog.Message(l, "String/STR_Article");
+            for (size_t r = 0; titles && r < nmp->Rows(); ++r) {
+                char lab[16];
+                std::snprintf(lab, sizeof lab, "%03u", static_cast<unsigned>(nmp->U(r, acnh::Bcsv::Key("MsID", "u16"))));
+                const uint32_t item = nmp->U(r, acnh::Bcsv::Key("ItemNameUniqueID", "u16"));
+                const uint32_t reward = nmp->U(r, acnh::Bcsv::Key("Reward", "u16"));
+                std::string rw = std::to_string(reward);
+                for (int k = static_cast<int>(rw.size()) - 3; k > 0; k -= 3)
+                    rw.insert(static_cast<size_t>(k), folder == "EUde" ? "." : ",");
+                std::string bare, only, key;
+                const std::u16string* raw = titles->Raw(lab);
+                if (raw && item != 0xFFFE && item != 0xFFFF) {
+                    const acnh::ItemNameRaw name = acnh::FindItemNameRaw(catalog, l, static_cast<uint16_t>(item));
+                    bare = acnh::ComposeItemMessage(l, acnh::NmShortItemMessage(*raw, false), name, 1, articles.get(), nullptr);
+                    only = acnh::ComposeItemMessage(l, acnh::NmShortItemMessage(*raw, true), name, 1, articles.get(), nullptr);
+                    key = acnh::Msbt::ToUtf8(name.singular);
+                }
+                const acnh::NmTitle t = acnh::NmFitTitle(catalog, widths, l, lab, item, rw, nullptr);
+                if (t.text.empty())
+                    continue;
+                const std::string full = item != 0xFFFE && item != 0xFFFF
+                                             ? acnh::ComposeItemMessage(catalog, l, "System/NookMilage/NookMilagePlus_Title", lab,
+                                                                        static_cast<uint16_t>(item), 1, nullptr)
+                                             : catalog.Text(l, "System/NookMilage/NookMilagePlus_Title", lab);
+                o << (n ? ",\n" : "") << "[" << q(std::string{folder}) << "," << nmp->U(r, acnh::Bcsv::Key("UniqueID", "u16"))
+                  << "," << q(lab) << "," << q(rw) << "," << item << "," << q(full) << "," << q(bare) << "," << q(only) << ","
+                  << q(key) << "," << q(t.text) << "," << (t.small ? 1 : 0) << "," << (t.fits ? 1 : 0) << "]";
+                for (const std::string& x : {full, bare, only, rw, t.text})
+                    measure(x);
+                ++n;
+                if (!t.fits) {
+                    ++two;
+                    std::printf("LAB NMTITLE TWO LINES %.*s uid %u \"%s\" (full \"%s\")\n", static_cast<int>(folder.size()),
+                                folder.data(), static_cast<unsigned>(nmp->U(r, acnh::Bcsv::Key("UniqueID", "u16"))), t.text.c_str(),
+                                full.c_str());
+                }
+            }
+        }
+        o << "],\n\"widths\": {";
+        bool first = true;
+        for (const auto& [t, w] : measured) {
+            o << (first ? "" : ",\n") << q(t) << ": " << w;
+            first = false;
+        }
+        o << "}}";
+        std::printf("LAB NMTITLES titles=%d two_lines=%d %s\n", n, two, n && !two ? "PASS" : "FAIL");
+        return n && !two ? 0 : 1;
     }
     if (std::string{argv[3]} == "--names") {
         catalog.Load();

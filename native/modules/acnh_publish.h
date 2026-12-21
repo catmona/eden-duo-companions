@@ -93,6 +93,15 @@ constexpr int NameFits(int wrap) { return wrap * 94 / 100; }
 inline constexpr int NmSmallNameW = 240;
 // WHY: the pipeline's patch_r1221fu16cal.py sets the month card's "Next" line (cal.v.now) to this wrap at one size
 inline constexpr int NowLineW = 695;
+/// A Nook Miles+ task title as the Home list draws it: the full title at 26 px, else the shorter forms (bare, at 20 px,
+/// name only, the hand-written short of acnh_nm_short.h); `small` = drawn at 20 px, `fits` = one line on the device.
+struct NmTitle {
+    std::string text;
+    bool small = false;
+    bool fits = false;
+};
+NmTitle NmFitTitle(Catalog& cat, TextWidth& widths, Lang l, const std::string& lab, uint32_t item, const std::string& reward,
+                   const std::vector<uint16_t>* case_table);
 /// The mystery tour's critter name column (pipeline patch_r1220map2.py NAME_W).
 inline constexpr int MzNameW = 138;
 /// `t` on one line, or two broken after a space or hyphen, every line inside NameFits(wrap) at `px`; with `hyphenate`

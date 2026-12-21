@@ -36,6 +36,57 @@ int64_t Publisher::ChkAutoMs(const std::string& key, bool on) {
     return fresh ? chk_pop::None : it->second.Step(on, now);
 }
 
+NmTitle NmFitTitle(Catalog& cat, TextWidth& widths, Lang l, const std::string& lab, uint32_t item, const std::string& reward,
+                   const std::vector<uint16_t>* case_table) {
+    // WHY: the title's {125} tag inserts ItemNameUniqueID's name through the game's article / case / capitalisation tags
+    std::string title;
+    if (item != 0xFFFE && item != 0xFFFF)
+        title = ComposeItemMessage(cat, l, "System/NookMilage/NookMilagePlus_Title", lab, static_cast<uint16_t>(item), 1,
+                                   case_table);
+    if (title.empty())
+        title = cat.Text(l, "System/NookMilage/NookMilagePlus_Title", lab);
+    const double room1 = std::min(244.0, 316.0 - widths.Measure(reward) * 0.4 - 38.0);
+    const double room20 = 316.0 - widths.Measure(reward) * 0.3 - 38.0;
+    // WHY: the device draws text up to 6% wider than measured
+    const auto w26 = [&](const std::string& t) { return widths.Measure(t) * 0.4 * 1.06; };
+    const auto w20 = [&](const std::string& t) { return widths.Measure(t) * 0.3 * 1.06; };
+    const auto fits20 = [&](const std::string& t) {
+        return DrawnW(widths, t, 20) <= NameFits(NmSmallNameW) && w20(t) <= room20;
+    };
+    if (w26(title) > room1) {
+        const std::string full = title;
+        if (item != 0xFFFE && item != 0xFFFF) {
+            const auto m = cat.Message(l, "System/NookMilage/NookMilagePlus_Title");
+            const std::u16string* raw = m ? m->Raw(lab) : nullptr;
+            if (raw) {
+                const auto articles = cat.Message(l, "String/STR_Article");
+                const ItemNameRaw name = FindItemNameRaw(cat, l, static_cast<uint16_t>(item));
+                const auto compose = [&](const std::u16string& msg) {
+                    return ComposeItemMessage(l, msg, name, 1, articles.get(), case_table);
+                };
+                const std::string bare = compose(NmShortItemMessage(*raw, false));
+                const std::string only = compose(NmShortItemMessage(*raw, true));
+                if (!bare.empty() && w26(bare) <= room1)
+                    title = bare;
+                else if (fits20(full))
+                    title = full;
+                else if (!bare.empty() && fits20(bare))
+                    title = bare;
+                else if (!only.empty() && w26(only) <= room1)
+                    title = only;
+                else if (!only.empty() && fits20(only))
+                    title = only;
+                else if (const std::string_view sn = NmShortTitle(Msbt::ToUtf8(name.singular)); !sn.empty())
+                    title = std::string(sn);
+            }
+        } else if (const std::string_view sh = NmShortTitle(title); !sh.empty()) {
+            title = std::string(sh);
+        }
+    }
+    const bool small = w26(title) > room1;
+    return {title, small, !small || fits20(title)};
+}
+
 namespace {
 /// Who the "Drop by" card can tick: the player flag(s) the game sets on the day of the talk (for
 /// Brewster the coffee, for Kapp'n the tour, for Katrina the fortune). The longer label first.
@@ -278,53 +329,9 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                 const bool bonus = s.nmp_bonus[id] && !five;
                 const std::string p = "nmp." + std::to_string(n) + ".";
                 std::snprintf(lab, sizeof lab, "%03u", ms);
-                // WHY: the title's {125} tag inserts ItemNameUniqueID's name through the game's article / case / capitalisation tags
                 const uint32_t item = nmp->U(r, Bcsv::Key("ItemNameUniqueID", "u16"));
-                std::string title;
-                if (item != 0xFFFE && item != 0xFFFF)
-                    title =
-                        ComposeItemMessage(*cat, l, "System/NookMilage/NookMilagePlus_Title", lab,
-                                           static_cast<uint16_t>(item), 1, s.case_table.get());
-                if (title.empty())
-                    title = Msg("System/NookMilage/NookMilagePlus_Title", lab);
-                const double room1 = std::min(244.0, 316.0 - widths.Measure(Num(reward)) * 0.4 - 38.0);
-                const double room20 = 316.0 - widths.Measure(Num(reward)) * 0.3 - 38.0;
-                // WHY: the device draws text up to 6% wider than measured
-                const auto w26 = [&](const std::string& t) { return widths.Measure(t) * 0.4 * 1.06; };
-                const auto w20 = [&](const std::string& t) { return widths.Measure(t) * 0.3 * 1.06; };
-                const auto fits20 = [&](const std::string& t) {
-                    return DrawnW(widths, t, 20) <= NameFits(NmSmallNameW) && w20(t) <= room20;
-                };
-                if (w26(title) > room1) {
-                    const std::string full = title;
-                    if (item != 0xFFFE && item != 0xFFFF) {
-                        const auto m = cat->Message(l, "System/NookMilage/NookMilagePlus_Title");
-                        const std::u16string* raw = m ? m->Raw(lab) : nullptr;
-                        if (raw) {
-                            const auto articles = cat->Message(l, "String/STR_Article");
-                            const ItemNameRaw name = FindItemNameRaw(*cat, l, static_cast<uint16_t>(item));
-                            const auto compose = [&](const std::u16string& msg) {
-                                return ComposeItemMessage(l, msg, name, 1, articles.get(), s.case_table.get());
-                            };
-                            const std::string bare = compose(NmShortItemMessage(*raw, false));
-                            const std::string only = compose(NmShortItemMessage(*raw, true));
-                            if (!bare.empty() && w26(bare) <= room1)
-                                title = bare;
-                            else if (fits20(full))
-                                title = full;
-                            else if (!bare.empty() && fits20(bare))
-                                title = bare;
-                            else if (!only.empty() && w26(only) <= room1)
-                                title = only;
-                            else if (!only.empty() && fits20(only))
-                                title = only;
-                            else if (const std::string_view sn = NmShortTitle(Msbt::ToUtf8(name.singular)); !sn.empty())
-                                title = std::string(sn);
-                        }
-                    } else if (const std::string_view sh = NmShortTitle(title); !sh.empty()) {
-                        title = std::string(sh);
-                    }
-                }
+                const NmTitle fit = NmFitTitle(*cat, widths, l, lab, item, Num(reward), s.case_table.get());
+                const std::string& title = fit.text;
                 o_today.T(p + "title", title);
                 std::string line;
                 int lines = 1;
@@ -345,7 +352,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                 const std::string o_today_cnt = goal >= 100 ? std::to_string(int64_t(prog) * 100 / goal) + " %"
                                                             : std::to_string(prog) + " / " + std::to_string(goal);
                 o_today.T(p + "cnt", o_today_cnt);
-                const bool one_small = w26(title) > room1;
+                const bool one_small = fit.small;
                 o_today.I(p + "bar", ((bonus || five) ? 2 : 0) + (prog >= goal ? 1 : 0) + (one_small ? 24 : 0));
                 o_today.I(p + "x2n", (bonus || five) ? 1 : 0);
                 o_today.I(p + "cnth", 0);
