@@ -387,6 +387,7 @@ private:
     /// at motion::CoverHoldMs at the latest
     static constexpr int64_t PageCoverMs = motion::CoverMaxMs;
     uint64_t cover_act = 0;     ///< services.image_activity_ms at the page change
+    bool cover_enter = false;   ///< that change was a page change (a page transition plays into it)
     uint64_t cover_all = 0;     ///< ... when the prewarm ended (every page's pictures loaded then)
     std::map<int, uint64_t> cover_warm; ///< page_seen id -> image_activity_ms when it was last quiet on screen
     tabs::Sim tab_sim;
@@ -630,6 +631,7 @@ private:
     cal::View cal_view;
     Out o_cal;
     int64_t cal_today = 0; ///< game day, 0 = no clock yet
+    int cal_today_ym = 0;  ///< the game day's month (y * 12 + m - 1) at the last build: the shown month follows it only when it changes
     void BuildCalendar(const live::LiveSnapshot& s);
     void CalStatus(Out& o);
     bool CalAction(std::string_view action, int64_t a);

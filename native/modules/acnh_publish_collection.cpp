@@ -52,6 +52,8 @@ bool Publisher::CollAction(std::string_view n, int64_t v) {
         coll_by_tab = false;
         art_page.Open(ms + 180);
         ++ui_nav;
+        if (home)
+            ui_back = ui_nav;
         return true;
     }
     if (n == "coll_close") {

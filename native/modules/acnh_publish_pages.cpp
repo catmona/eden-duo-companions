@@ -593,7 +593,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     o_crit.I("crit.sel.par", crit_par);
     const bool moves = !crit_quiet && crit_was_n && !crit_rows.empty();
     if (k != crit_was_kind) {
-        crit_slide_from = k > crit_was_kind ? 2 * CritCellW : -2 * CritCellW;
+        crit_slide_from = k > crit_was_kind ? motion::CritSlidePx : -motion::CritSlidePx;
         crit_slide_ms = moves ? live::NowMs() : 0;
     } else if (crit_filter != crit_was_filter && moves) {
         crit_flt_par ^= 1;
