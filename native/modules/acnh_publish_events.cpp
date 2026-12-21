@@ -419,8 +419,15 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             keys.push_back(live[i] == 8 || live[i] == 11 || live[i] == 12
                                ? std::string{}
                                : std::to_string(live[i]) + ':' + live_vis[i]);
-        const bool real =
-            s.clock_ok && xs.visitors_ok && !xs.online && !away && place_bar_lab.empty();
+        ev_new::Reads rd;
+        rd.clock = s.clock_ok;
+        rd.plaza = s.visitor_ok;
+        rd.extra = xs.visitors_ok;
+        rd.kk = xs.kk_ok;
+        rd.online = xs.online;
+        rd.away = away;
+        rd.place = !place_bar_lab.empty();
+        const bool real = ev_new::Complete(rd);
         const int64_t now = static_cast<int64_t>(live::NowMs() % 100000000ULL);
         o.I("ev.new.ms", ev_new.Step(keys, real, now));
     }

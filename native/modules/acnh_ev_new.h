@@ -13,7 +13,20 @@ namespace acnh::ev_new {
 
 inline constexpr int64_t None = -1000000000;
 
-// WHY: a partial read (real=false) must not forget events, or they breathe as new on return
+struct Reads {
+    bool clock = false;
+    bool plaza = false;
+    bool extra = false;
+    bool kk = false;
+    bool online = false;
+    bool away = false;
+    bool place = false;
+};
+
+inline bool Complete(const Reads& r) {
+    return r.clock && r.plaza && r.extra && r.kk && !r.online && !r.away && !r.place;
+}
+
 struct NewLead {
     std::set<std::string> listed;
     bool seeded = false;

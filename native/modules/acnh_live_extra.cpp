@@ -78,6 +78,9 @@ bool ExtraReader::Resolve(const Guest& g) {
         dead |= XSave | XVisit;
     if (!session)
         dead |= XVisit;
+    if ((dead & XVisit) && g.host.log)
+        g.host.log(g.host.userdata, EDEN_DSMOD_LOG_INFO,
+                   "ACNH extra: visitor pins unmatched: visitors unread, no event row ever breathes as new");
     resolved = true;
     return true;
 }
