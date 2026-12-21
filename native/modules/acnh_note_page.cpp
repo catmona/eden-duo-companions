@@ -650,6 +650,8 @@ bool Page::Facts(Notebook& b, int64_t ms) {
         for (const char* k : {"note.ln", "note.nl", "note.sg", "note.p0", "note.p1", "note.p2", "note.sh0.0", "note.sh0.1", "note.sh1.0", "note.sh1.1",
                               "note.sh2.0", "note.sh2.1", "note.f.g0", "note.f.g1", "note.f.g2", "note.f.g01", "note.f.ln", "note.f.nl"})
             I(k, 0);
+        for (int s = 0; s < Keys; ++s)
+            I("note.qk." + std::to_string(s), 0);
     }
     const bool acc = accent_slot_ >= 0;
     I("note.acc", acc);
