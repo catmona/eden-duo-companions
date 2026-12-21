@@ -397,8 +397,8 @@ private:
     std::string press_run;     ///< a page change waiting for the dip ("" = none)
     int64_t press_arg = 0;
     int press_go = 0, press_v = 0; ///< a pr_f flag tap: group + 1 and value, published once
-    acnh::pop::Panels pops; ///< panels that open with the game's pop and close with its close (op.<kind>)
-    int pops_page = -1;     ///< the page of the last tick: a gate that flips with the page takes no motion
+    acnh::pop::Panels pops;
+    int pops_page = -1;
     int64_t ui_back = 0; ///< the ui_nav of a return to Home that left a Pages page (ui.back): the chooser reopens under its shrink
     uint64_t clock_press_ms = 0; ///< Home's Clock: its press dip runs, then the Calendar opens (0 = none)
     int64_t chk_day = 0;
@@ -493,6 +493,8 @@ private:
     int catch_k = -1;
     uint16_t catch_item = 0;
     uint64_t catch_at = 0;
+    Out catch_kept;
+    uint64_t catch_off_ms = 0;
     void BuildCatch(const live::LiveSnapshot& s);
     Out o_fw; ///< map-fishing: fw.* Wanted now and the pockets not donated
     void BuildFishWanted(const live::LiveSnapshot& s);

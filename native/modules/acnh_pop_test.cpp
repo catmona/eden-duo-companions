@@ -55,7 +55,36 @@ int main() {
     q.Flip("f3", true, 750);
     CHECK(Get(q, 867, "op.f3", 0) == 1020);
     q.Flip("f3", false, 900);
-    CHECK(Get(q, 1100, "op.f3", 0) == 1027);
+    CHECK(Get(q, 1100, "op.f3", 0) >= 1027 && Get(q, 1100, "op.f3", 0) <= 1031);
+    Panels r;
+    r.See("c", false, 0, false);
+    r.See("c", true, 10000, false);
+    r.See("c", false, 10267, false);
+    const int mid = Get(r, 10467, "op.c", 0);
+    CHECK(mid == 1027);
+    r.See("c", true, 10467, false);
+    std::printf("reopen mid-close: %d before, %d at the reopen, %d at +167, %d at +266\n", mid,
+                Get(r, 10467, "op.c", 0), Get(r, 10634, "op.c", 0), Get(r, 10733, "op.c", 0));
+    CHECK(Get(r, 10467, "op.c", 0) == mid);
+    for (uint64_t t = 10467; t < 10467 + acnh::motion::PopInCurveMs; ++t) {
+        const int a = Get(r, t, "op.c", 0), b = Get(r, t + 1, "op.c", 1000);
+        CHECK(a - b <= 3 && b - a <= 3);
+        CHECK(a >= 950 && a <= 1040);
+    }
+    CHECK(r.Values(10467 + acnh::motion::PopInCurveMs).empty());
+    r.See("c", false, 20000, false);
+    r.See("c", true, 20100, false);
+    const int mo = Get(r, 20100, "op.c", 0);
+    CHECK(mo == 1007);
+    const int before_close = Get(r, 20199, "op.c", 0);
+    r.See("c", false, 20200, false);
+    const int at_close = Get(r, 20200, "op.c", 0);
+    std::printf("close mid-open: %d before, %d at the close\n", before_close, at_close);
+    CHECK(at_close - before_close <= 2 && before_close - at_close <= 2);
+    for (uint64_t t = 20200; t < 20200 + acnh::motion::CloseCurveMs; ++t) {
+        const int a = Get(r, t, "op.c", 0), b = Get(r, t + 1, "op.c", 1040);
+        CHECK(a - b <= 3 && b - a <= 3);
+    }
     std::printf("%s (%d)\n", fails ? "FAIL" : "PASS", fails);
     return fails ? 1 : 0;
 }

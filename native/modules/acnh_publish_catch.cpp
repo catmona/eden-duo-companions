@@ -119,6 +119,15 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
     o_catch.I("catch.on", on ? 1 : 0);
     const auto put = [&](const std::string& n, int v) { o_catch.I(n, on && v ? 1 : 0); };
     if (!on) {
+        if (catch_kept.ints.size() > 1 && !catch_off_ms)
+            catch_off_ms = now;
+        if (catch_off_ms && now - catch_off_ms < static_cast<uint64_t>(motion::CloseCurveMs)) {
+            o_catch = catch_kept;
+            o_catch.SetI("catch.on", 0);
+            return;
+        }
+        catch_kept.Clear();
+        catch_off_ms = 0;
         for (const char* n : {"catch.kind", "catch.lead", "catch.name", "catch.pic", "catch.nook", "catch.p2",
                               "catch.p2.lab", "catch.months", "catch.where", "catch.band.in.txt"})
             o_catch.T(n, "");
@@ -189,6 +198,8 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
     put("catch.tick.on", tick);
     const double q = StripW / 12;
     o_catch.I("catch.tick.x", tick ? static_cast<int64_t>(StripX + (s.mo - 1 + 0.5) * q - 4) : 0);
+    catch_kept = o_catch;
+    catch_off_ms = 0;
 }
 
 }
