@@ -569,7 +569,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                                       (nd == 1 ? "?s=131" : (nd == 2 ? "?s=106" : (nd <= 4 ? "?s=86" : "?s=72"))));
             o_today.T(p + ".name", Msg("String/Npc/STR_SNpcName", who, who));
             const int col = static_cast<int>(j) % cols, row = static_cast<int>(j) / cols;
-            o_today.I(p + ".x", std::lround(147 + (col - ((row ? nd - cols : cols) - 1) / 2.0) * step));
+            o_today.I(p + ".x", std::lround(158 + (col - ((row ? nd - cols : cols) - 1) / 2.0) * step));
             o_today.I(p + ".y", nd == 1 ? 226 : (nd == 2 ? 222 : 182 + row * 109));
             o_today.I(p + ".nm", nd >= 3);
             o_today.I(p + ".ny", nd >= 3 ? 182 + row * 109 + (nd <= 4 ? 99 : 94) : 0);
@@ -608,11 +608,11 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     }
     const bool two = nres > 5;
     const int cols = std::max(two ? (nres + 1) / 2 : nres, 1);
-    const double pitch = two ? std::min(160.0, 545.0 / cols) : 109;
+    const double pitch = two ? std::min(160.0, 523.0 / cols) : 100;
         for (int j = 0; j < nres; ++j) {
         const int row = j / cols, in_row = row == 0 ? std::min(nres, cols) : nres - cols;
         const std::string p = "chk.res." + std::to_string(j);
-        o_today.I(p + ".x", std::lround(575 + (j % cols - (in_row - 1) / 2.0) * pitch));
+        o_today.I(p + ".x", std::lround(586 + (j % cols - (in_row - 1) / 2.0) * pitch));
         o_today.I(p + ".y", two ? 182 + row * 98 : 234);
         o_today.I(p + ".ny", two ? 214 + row * 98 : 298);
     }

@@ -724,7 +724,7 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
         const std::string k = t.key, v = de ? t.de : t.en;
         for (const auto& [n, room] : {std::pair{"turn", 400}, std::pair{"trees", 220}, std::pair{"dig", 232},
                                       std::pair{"rocks", 232}, std::pair{"talk", 450}, std::pair{"extra", 380},
-                                      std::pair{"todo", 370}, std::pair{"drop", 234}})
+                                      std::pair{"todo", 370}, std::pair{"drop", 256}})
             if (k == std::string{"chk."} + n)
                 o_static.T(std::string{"chk.plate."} + n,
                            std::string{Key} + "ui/sec/plate?k=" + n + "&w=" +
