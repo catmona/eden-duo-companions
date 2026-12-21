@@ -1237,9 +1237,10 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     o_bag.T("pk.v.tap2", "");  // WHY: critic 12-16: the hint repeated what the page shows
     o_bag.T("pk.b.drop", low > 0 ? ItemTitle(s, low_id, 0, low_n > 1) : "");
     o_bag.T("pk.b.room", "");
+    // WHY: critic 12-20: with its label gone the plate no longer said why this stack is shown; its caption says it
     o_bag.T("pk.b.drop.v", low <= 0     ? ""
-                           : low_n > 1  ? Num(low) + (de ? " Sternis für alle " : " Bells for all ") + Num(low_n)
-                                        : Num(low) + (de ? " Sternis" : " Bells"));
+                           : low_n > 1  ? (de ? "Zuerst weg: " : "Cheapest to drop: ") + Num(low) + (de ? " Sternis für alle " : " Bells for all ") + Num(low_n)
+                                        : (de ? "Zuerst weg: " : "Cheapest to drop: ") + Num(low) + (de ? " Sternis" : " Bells"));
     o_bag.T("pk.b.drop.pic", low > 0 ? std::string{Key} + "icon/item/" + std::to_string(low_id) + "?s=72&trim=1" : "");
     o_bag.T("pk.b.diy", de ? "Bauanleitungen" : "DIY recipes");
     int slots = 0;

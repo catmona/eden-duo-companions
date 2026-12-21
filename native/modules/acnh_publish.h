@@ -85,25 +85,34 @@ inline constexpr int GridNameW = 285;
 constexpr int NameFits(int wrap) { return wrap * 94 / 100; }
 
 /// Fact tags (Pockets' and the storage sheet's Sells for, With you, In storage): one plate per fact with something to
-/// say (not empty, "0" or "-"), packed from the left TagStep apart; the icon (TagIcon) and the number (size 34) sit as
-/// one row centred on the plate. Publishes <pre><k> (the number), <pre><k>.on, .px (the plate's move from its own
-/// slot) and .ix (the row's left edge from the plate's centre, plus .px). Pipeline patch_r1220pages.py tags().
-constexpr int TagStep = 302, TagIcon = 40, TagGap = 10;
+/// say (not empty, "0" or "-"); the shown plates share the row (TagRow wide, TagGap2 apart: 3 x 268, 2 x 419, 1 x 872)
+/// and the icon (TagIcon) and the number (size 34) sit as one row centred on each. Publishes <pre><k> (the number),
+/// <pre><k>.on, .px (the plate's left from the row's left), .ix (the row's left from the row's left), <pre>n1..n3 (how
+/// many plates show). Pipeline patch_r1220pages.py tags().
+constexpr int TagRow = 872, TagGap2 = 34, TagIcon = 40, TagGap = 10;
+constexpr int TagW(int n) { return n <= 0 ? 0 : (TagRow - (n - 1) * TagGap2) / n; }
 template <class O, size_t N>
 void FactTags(O& o, TextWidth& w, const std::string& pre, const std::array<const char*, N>& keys,
               const std::array<std::string, N>& vals) {
+    const auto shown = [](const std::string& v) { return !v.empty() && v != "0" && v != "-"; };
+    int n = 0;
+    for (const auto& v : vals)
+        n += shown(v) ? 1 : 0;
+    const int pw = TagW(n);
     int slot = 0;
     for (size_t k = 0; k < N; ++k) {
         const std::string& v = vals[k];
-        const bool on = !v.empty() && v != "0" && v != "-";
-        const int px = (slot - static_cast<int>(k)) * TagStep;
+        const bool on = shown(v);
+        const int px = slot * (pw + TagGap2);
         const std::string p = pre + keys[k];
         o.T(p, on ? v : std::string{});
         o.I(p + ".on", on ? 1 : 0);
         o.I(p + ".px", px);
-        o.I(p + ".ix", px - (TagIcon + TagGap + DrawnW(w, v, 34)) / 2);
+        o.I(p + ".ix", px + pw / 2 - (TagIcon + TagGap + DrawnW(w, v, 34)) / 2);
         slot += on ? 1 : 0;
     }
+    for (int c = 1; c <= 3; ++c)
+        o.I(pre + "n" + std::to_string(c), n == c ? 1 : 0);
 }
 
 class Publisher {

@@ -422,8 +422,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             const int k = on ? std::min(h->room, h->home) : 0;
             o.T(p + "t", on ? (k == h->home ? "take all " : "take ") + Num(k) : "");
         }
-        o.T("m2.st.l", chest_read ? "Spaces used at home" : "");  // WHY: critic round 5: the page is Storage already
         o.T("m2.st", chest_read ? Num(chest_n) + (chest_cap > 0 ? " of " + Num(chest_cap) : std::string{}) : "");
+        o.I("m2.st.on", chest_read ? 1 : 0);
         o.I("m2.st.m", chest_read && chest_cap > 0 && !fill.empty() ? 1 : 0);
         o.I("m2.st.wide", chest_read && chest_cap > 0 && fill.empty() ? 1 : 0);
         o.I("m2.st.x", fill.empty() ? 60 - 842 : 0);
