@@ -610,7 +610,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             itxt = std::string{"Interest on "} + mon[s.mo % 12] + " 1: about " +
                    Num(s.bank / 2000) + " Bells";
         }
-        hero(ui + "pockets/savings?s=190", "Savings",
+        hero(ui + "pockets/savings?s=190&bare=1", "Savings",
              s.bank >= 0 ? Num(s.bank) + " Bells" : "Not read", 1, bell34, itxt,
              {{"In your wallet", bell34, s.wallet >= 0 ? Num(s.wallet) : ""},
               {"Home loan left", bell34, loan > 0 ? Num(loan) : ""},
@@ -651,7 +651,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                     break;
                 }
         hero(ui + "icon/milec?s=190", "Nook Miles",
-             s.miles >= 0 ? Num(s.miles) + " Miles" : "Not read", got == 0 ? 3 : 0,
+             s.miles >= 0 ? Num(s.miles) + " Miles" : "Not read", got == 0 ? 1 : 0,
              ui + "icon/milec?s=34", got == 0 ? "Today's login Miles are waiting" : "",
              {{"Bell vouchers", voucher_id ? item_icon(voucher_id, 34) : std::string{},
                nv > 0 ? Num(nv) : ""},
@@ -857,7 +857,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             std::vector<std::pair<std::string, bool>> v;
             for (int k = 0; k < 8; ++k)
                 v.push_back({ui + "icon/hotel?s=72", k < open});
-            slots("S1", "Guest rooms open: " + Num(open) + " of 8", v);
+            slots("S1", "Guest rooms", v, Num(open) + " of 8 open");
         }
         static const char* const kGift[] = {"FtrHotelSnowglobe", "FtrHotelMug", "FtrHotelClockW"};
         std::vector<Cell> cs;

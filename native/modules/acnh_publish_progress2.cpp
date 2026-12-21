@@ -115,7 +115,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         o.T("pg2.name", name);
     };
     const auto band = [&](int type, const std::string& bicon, const std::string& txt) {
-        static const char* const cols[] = {"", "f6efd8", "dcebd2", "fbe3d2"};
+        // WHY: DESIGN.md rule "panels ... close to the cream, nothing too colourful": one neutral strip, the warning keeps its tone
+        static const char* const cols[] = {"", "f6efd8", "f6efd8", "fbe3d2"};
         o.T("pg2.band", type > 0 && !txt.empty() ? ui + "card?w=872&h=64&r=18&c=" + cols[type] : std::string{});
         o.T("pg2.bicon", type > 0 && !txt.empty() ? bicon : std::string{});
         o.T("pg2.btxt", type > 0 ? txt : std::string{});
@@ -203,7 +204,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         if (at < 0) {
             look(ui + "icon/box?s=190", ui + "icon/pocket?s=34", "Nothing \xC2\xB7 in your pockets", "Nothing to drop off");
             band(0, "", "");
-            facts({{"Box pays", bell34, ""}, {"Paid", "", ""}, {"Counter pays", bell34, ""}});
+            facts({{"Box pays", bell34, ""}, {"Paid", ui + "icon/timer?s=34", ""}, {"Counter pays", bell34, ""}});
             section('A', 0, "Instead", "");
             rows('A', 2, {});
             break;
@@ -250,7 +251,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         else
             band(1, ui + "icon/pocket?s=36", "Nook's Cranny does not buy this one");
         facts({{"Box pays", bell34, counter > 0 ? Num(box) : ""},
-               {"Paid", "", "Tomorrow"},
+               {"Paid", ui + "icon/timer?s=34", "Tomorrow"},
                {"Counter pays", bell34, counter > 0 ? Num(counter) : ""}});
         std::vector<Row> rs;
         if (wanted)

@@ -643,9 +643,10 @@ bool Art::Build(const ArtKey& key, Image& out) {
     if (night == 3 && theme::NightIconKey(key)) {
         ArtKey day = key;
         day.params.erase("th");
+        day.params.erase("bare");
         if (!BuildKey(day, out))
             return false;
-        if (out.w <= 200 && out.h <= 200)
+        if (out.w <= 200 && out.h <= 200 && !key.Flag("bare"))
             NightIcon(out, key.parts.size() > 2 && key.parts[0] == "icon" && key.parts[1] == "npc");
         return true;
     }

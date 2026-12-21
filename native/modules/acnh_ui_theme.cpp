@@ -275,7 +275,7 @@ bool C2Accent(Rgba c, Rgba& out) {
         {0x94d6c2, 0x3a5a9a}, {0x7fdcc4, 0x3a5a9a}, {0xfbe3d2, kNightPink}, {0x7a6444, 0xc8c4f0},
         {0xdcefd9, kNightGreen}, {0xfbe9b8, kNightStrip}, {0x63502c, 0x63502c}, {0x98bfa5, 0x98bfa5},
         {0x2f7a5e, 0x2f7a5e}, {0xffec4c, 0xffec4c}, {0x7a8f98, 0x7c78b4},
-        {0xdcebd2, kNightGreen}, {0xfbe3c6, kNightPink},
+        {0xdcebd2, kNightGreen}, {0xfbe3c6, kNightPink}, {0xf6efd8, kNightStrip},
         {0x7fd8c1, 0x3a5a9a}};
     for (const auto& [day, night] : kAccent)
         if (Num(c) == day) {

@@ -81,6 +81,8 @@ inline int DrawnW(TextWidth& w, const std::string& text, int px) {
 /// The three-column item grids (shops2 s2.g.#, the Cranny's shop.b.#): the width a name may take on its line, the
 /// pipeline's patch_v5shop9.py NAME_W. A wider name takes two lines (".l2"), its price line moves down under them.
 inline constexpr int GridNameW = 285;
+// WHY: the pipeline's patch_r1220sold.py NAME_W wraps the Sold! receipt's names at this width
+inline constexpr int SoldNameW = 272;
 /// The runtime wraps at the drawn size, where glyph advances round up, so a name past 94 % of its line already takes two lines.
 constexpr int NameFits(int wrap) { return wrap * 94 / 100; }
 /// The mystery tour's critter name column (pipeline patch_r1220map2.py NAME_W).
