@@ -367,7 +367,7 @@ private:
 
     int page = 5; ///< 1 map .. 6 phone; opens on Home (5)
     int ui_from = 0;          ///< the page a return to Home left (3, 4, 2 Pockets, 14 / 15 art / flowers), for its shrink
-    uint64_t cal_close_ms = 0, note_close_ms = 0, coll_close_ms = 0; ///< when each page closed into its tile (acnh_close_mark.h)
+    uint64_t cal_close_ms = 0, note_close_ms = 0, coll_close_ms = 0;
     uint64_t ui_from_ms = 0;  ///< ... set at that ui_open; "ui.from" holds it UiFromMs only (acnh_publish.cpp)
     int page_at = 0, tab_at = 0; ///< shown last tick; page_ms: when that changed (the chk.ms clock)
     int64_t page_ms = 0;

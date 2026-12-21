@@ -1,7 +1,5 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A close flag (acnh_close_mark.h) reads "closing" for the shrink only, so a later return to Home does not shrink into that tile.
-// Build: clang++ -std=c++20 -I native/modules native/tests/acnh_close_mark_test.cpp
 
 #include <cstdio>
 

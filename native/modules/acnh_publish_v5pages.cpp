@@ -444,6 +444,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.T(p + "mline", mline(now[r], info));
         o_crit.T(p + "msh", mshadow(info));
         o_crit.I(p + "cpy", mshadow(info).empty() ? 0 : -CpediaPriceLift);
+        o_crit.I(p + "movx", Right - DrawnW(widths, mshadow(info), 26) - 12 - 60);
     }
     const int nlc = std::min(nl, LaterRowsC);
     o_crit.I("crit.l.n", nlc);
@@ -478,6 +479,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.T(p + "msh", word);
         o_crit.I(p + "sh.on", word.empty() ? 0 : 1);
         o_crit.I(p + "cpy", here_dy - (word.empty() ? 0 : CpediaPriceLift));
+        o_crit.I(p + "movx", Right - DrawnW(widths, word, 26) - 12 - 60);
         if (!word.empty()) {
             const int sh = info.shadow;
             o_crit.T(p + "oval", std::string{Key} + "ui/crit/oval?w=60&h=18&ew=" + std::to_string(Oval[sh][0]) +
