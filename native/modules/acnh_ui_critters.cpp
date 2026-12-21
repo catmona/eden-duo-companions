@@ -38,7 +38,7 @@ bool Pic(Art& art, int kind, int uid, int w, int h, int icon, Image& out) {
     return true;
 }
 
-void Hours(uint32_t mask, int w, int h, Image& out, bool wrap_ok) {
+void Hours(uint32_t mask, int w, int h, Image& out, bool wrap_ok, const Image& arrow) {
     const double cap = 12, step = (w - 2 * cap) / 24;
     out = Image(w, h);
     draw::FillRoundRect(out, 0, 0, w, h, h / 2.0, {176, 154, 100, 255});
@@ -56,7 +56,7 @@ void Hours(uint32_t mask, int w, int h, Image& out, bool wrap_ok) {
         int b = a;
         while (b < 24 && ((mask >> b) & 1))
             ++b;
-        const double x0 = a == 0 ? (wrap ? -h : 4) : cap + a * step, x1 = b == 24 ? (wrap ? w + h : w - 4) : cap + b * step;
+        const double x0 = a == 0 ? 4 : cap + a * step, x1 = b == 24 ? w - 4 : cap + b * step;
         draw::FillRoundRect(fill, x0, 4, x1, h - 4, (h - 8) / 2.0, {111, 174, 72, 255});
         a = b;
     }
@@ -68,6 +68,21 @@ void Hours(uint32_t mask, int w, int h, Image& out, bool wrap_ok) {
             for (int c = 0; c < 3; ++c)
                 o[c] = static_cast<uint8_t>((s[c] * k + o[c] * (255 - k)) / 255);
         }
+    const Image half = arrow.Empty() ? arrow : draw::CropAlpha(arrow);
+    if (!wrap || half.Empty())
+        return;
+    Image chev(half.w, half.h * 2); // WHY: the texture holds the upper half of a left-pointing arrow
+    draw::Composite(chev, half, 0, 0);
+    draw::Composite(chev, draw::FlipV(half), 0, half.h);
+    const double ch = (h - 8) * 0.7, r = (h - 8) / 2.0;
+    chev = draw::MaskTint(draw::Resize(chev, std::max(3, static_cast<int>(std::lround(ch * chev.w / chev.h))),
+                                       std::max(4, static_cast<int>(std::lround(ch)))),
+                          {240, 230, 196, 255});
+    const Image back = draw::FlipH(chev);
+    for (const double t : {-0.5, 0.5}) {
+        draw::PasteC(out, chev, 3 + r + t, h / 2.0);
+        draw::PasteC(out, back, w - 3 - r + t, h / 2.0);
+    }
 }
 
 void Shade(Image& img, Rgba c) {
@@ -169,7 +184,8 @@ bool BuildCritterArt(Art& art, const ArtKey& key, const std::string& piece, Imag
         return true;
     }
     if (piece == "hours") {
-        Hours(static_cast<uint32_t>(std::strtoul(key.Str("m", "0").c_str(), nullptr, 16)), w, h, out, key.Flag("wrap"));
+        Hours(static_cast<uint32_t>(std::strtoul(key.Str("m", "0").c_str(), nullptr, 16)), w, h, out, key.Flag("wrap"),
+              art.Tex("LDateArrowBtn", "ListArrowS^s"));
         return true;
     }
     if (piece == "rule") {
