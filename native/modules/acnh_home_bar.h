@@ -16,30 +16,36 @@ struct Frame {
     int on = 0;
     int dy = 0;
     int rows = 0;
+    int sink = 0;
 };
 
 class Bar {
 public:
     bool Close(uint64_t now) {
-        if (rows_ <= 0 || closed_)
+        if (!Taps(now))
             return false;
         closed_ = true;
         closed_sig_ = sig_;
         tap_ = now;
         open_ = 0;
-        Move(now + press::DownMs + motion::MapLeadMs, HomeMapDy(0), now);
+        Move(now + press::DownMs, HomeMapDy(0), now);
         return true;
+    }
+
+    bool Taps(uint64_t now) const {
+        if (rows_ <= 0 || closed_ || tap_)
+            return false;
+        return !open_ || now - open_ >= static_cast<uint64_t>(motion::BarRiseLeadMs + motion::BarFadeMs / 2);
     }
 
     Frame Step(uint64_t now, int rows, uint64_t sig) {
         rows_ = rows;
         sig_ = sig;
         if (rows <= 0) {
-            closed_ = false;
             tap_ = open_ = move_ = 0;
             dy_ = HomeMapDy(0);
             has_dy_ = true;
-            return {0, 0, dy_, 0};
+            return {0, 0, dy_, 0, 0};
         }
         if (closed_ && sig != closed_sig_) {
             closed_ = false;
@@ -54,24 +60,29 @@ public:
         }
         if (move_ && to_ != rest)
             to_ = rest;
-        if (!move_)
-            dy_ = rest;
-        else
-            dy_ = At(now);
-        Frame f{rows, 1, dy_, closed_ ? 0 : rows};
+        dy_ = move_ ? At(now) : rest;
+        Frame f{rows, 1, dy_, rows, 0};
         if (tap_) {
             const uint64_t t = now - tap_;
             f.on = t < press::DownMs ? 1 : 0;
-            f.n = t < press::DownMs + motion::BarFadeMs ? rows : 0;
-            if (t >= press::DownMs + motion::BarFadeMs)
+            if (t >= press::DownMs + motion::BarFadeMs) {
                 tap_ = 0;
+                f.n = f.rows = 0;
+            } else if (t >= press::DownMs) {
+                f.sink = Sink(static_cast<double>(t - press::DownMs));
+            }
         } else if (closed_) {
-            f.n = f.on = 0;
+            f.n = f.on = f.rows = 0;
         } else if (open_) {
-            if (now - open_ < static_cast<uint64_t>(motion::MapDropMs - motion::MapLeadMs))
+            const uint64_t t = now - open_;
+            if (t < static_cast<uint64_t>(motion::BarRiseLeadMs)) {
                 f.on = 0;
-            else
+                f.sink = motion::BarSinkPx;
+            } else if (t < static_cast<uint64_t>(motion::BarRiseLeadMs + motion::BarFadeMs)) {
+                f.sink = motion::BarSinkPx - Sink(static_cast<double>(t - motion::BarRiseLeadMs));
+            } else {
                 open_ = 0;
+            }
         }
         return f;
     }
@@ -81,6 +92,10 @@ public:
     }
 
 private:
+    static int Sink(double t) {
+        return static_cast<int>(std::lround(motion::BarSinkPx * motion::EaseInOut(t / motion::BarFadeMs)));
+    }
+
     void Move(uint64_t start, int to, uint64_t now) {
         from_ = move_ ? At(now) : dy_;
         to_ = to;
@@ -91,11 +106,8 @@ private:
         if (now < move_)
             return from_;
         const double t = static_cast<double>(now - move_);
-        if (t < motion::MapDropMs)
-            return from_ + static_cast<int>(
-                               std::lround((to_ - from_) * motion::EaseOut(t / motion::MapDropMs)));
-        if (t < motion::MapDropMs + motion::SettleCurveMs)
-            return to_ + motion::Settle(to_ > from_ ? 1 : -1, t - motion::MapDropMs);
+        if (t < motion::MapLandMs)
+            return from_ + static_cast<int>(std::lround((to_ - from_) * motion::Curve(motion::MapLandCurve, t) / 1000.0));
         move_ = 0;
         return to_;
     }

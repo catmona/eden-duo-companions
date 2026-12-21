@@ -1687,6 +1687,8 @@ bool Publisher::Action(const char* action, int64_t a) {
     }
     if (n == "diag_tap" || n == "diag_off")
         return DiagAction(n);
+    if (n == "ev_open_slot" && !home_bar.Taps(live::NowMs()))
+        return false;
     if (n == "ev_open" || n == "ev_open_slot") {
         const auto it = std::find(ev_live_list.begin(), ev_live_list.end(), v);
         const int64_t i = n == "ev_open" ? it - ev_live_list.begin() : v;

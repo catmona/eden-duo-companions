@@ -436,9 +436,15 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
                                                              motion::BreatheMs, ev_new::None));
     }
     ev_live_n = static_cast<int>(live.size());
-    ev_bar_sig = Mix(0xba5, static_cast<uint64_t>(gd));
-    for (size_t i = 0; i < live.size(); ++i)
-        ev_bar_sig = MixStr(ev_bar_sig, ev_new::Key(live[i], live_vis[i], kat_by_talk));
+    {
+        std::vector<std::string> ids;
+        for (size_t i = 0; i < live.size(); ++i)
+            ids.push_back(ev_new::Id(live[i], live_vis[i], kat_by_talk));
+        std::sort(ids.begin(), ids.end());
+        ev_bar_sig = Mix(0xba5, static_cast<uint64_t>(gd));
+        for (const auto& id : ids)
+            ev_bar_sig = MixStr(ev_bar_sig, id);
+    }
     o.I("ev.live.n", static_cast<int64_t>(live.size()));
     {
         const size_t n = std::min<size_t>(live.size(), 3);

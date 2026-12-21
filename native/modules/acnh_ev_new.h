@@ -37,6 +37,11 @@ inline std::string Key(int row, const std::string& who, bool by_talk) {
     return std::to_string(row) + ':' + who;
 }
 
+inline std::string Id(int row, const std::string& who, bool by_talk) {
+    const std::string k = Key(row, who, by_talk);
+    return k.empty() ? std::to_string(row) + '#' : k;
+}
+
 struct NewLead {
     std::set<std::string> listed;
     bool seeded = false;

@@ -52,7 +52,7 @@ inline double EdgeUnits(double px) {
 inline double BarTopPx(int live_events) {
     return live_events <= 0 ? kCardBottomPx : live_events == 1 ? 952.0 : live_events == 2 ? 880.0 : 808.0;
 }
-// WHY: the island's land (north rocks to south beach) sits this far below the middle of the zoom area at kHomePpu: 16 px on the lab island (Marlowe, lab 12-21), 13.5 px on the Thor's (run-1221m s3-bottom.jpg); the outer ring's beach is wider in the south
+// WHY: the island's land (north rocks to south beach) sits about 15 px below the middle of the zoom area at kHomePpu: the game's outer ring of beach is wider in the south
 inline constexpr double kLandMidPx = 15.0;
 inline int HomeRestDy(double bottom_px) {
     return static_cast<int>(std::lround((kRibbonTailBottomPx + bottom_px) / 2 - kLandMidPx - kMapMidPx));

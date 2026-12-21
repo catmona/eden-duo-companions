@@ -372,6 +372,9 @@ int main(int argc, char** argv) {
         for (const auto& [name, arg] : scn.actions)
             kept = kept || name.starts_with("note_");
         for (int ms = 0; ms < scn.settle_ms; ms += scn.step_ms) {
+            if (ms == scn.tap_ms)
+                for (const auto& [name, arg] : scn.tap_actions)
+                    acnh::LiveAction(live, name.c_str(), arg);
             if (ms == scn.later_ms) {
                 for (const auto& [k, x] : scn.later_props)
                     g_host.props[k] = x;

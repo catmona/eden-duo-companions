@@ -42,10 +42,10 @@ inline constexpr int ListOutMs = 400;    ///< a list row leaves (Post_ListOut 40
 inline constexpr int CaughtBandMs = 4000; ///< the critter caught band stays this long in the caught row's place
 inline constexpr int InstantMs = 1;      ///< a gate that must flip with no motion (tab_today)
 inline constexpr int BreatheMs = 30000;  ///< a new top event row's icon on Home breathes this long (15 breaths), then rests
-// WHY: CmnDialog_Out fades over f2..f8: Home's daily panel fades this long after its X dips, or back in
+// WHY: CmnDialog_Out fades over f2..f8: Home's daily panel fades this long once its X has dipped, and back in
 inline constexpr int BarFadeMs = 200;
-inline constexpr int MapDropMs = 333;
-inline constexpr int MapLeadMs = BarFadeMs / 2;
+// WHY: MainScreenSmartPhone_Out and LStorageNoticeWin_Out slide 20-30 px under their 200 ms fade, LChatLogNotice_In rises 10 px into its fade-in (ease_in_out): the daily panel sinks this far toward the card's bottom (its plates end 12 px above it) as it fades, and rises from there coming back
+inline constexpr int BarSinkPx = 12;
 
 enum class Easing { In, Out, InOut };
 
@@ -93,7 +93,6 @@ inline constexpr GroupTiming Groups[] = {
     {"pmo_band", PageOpenMs, Easing::InOut},  ///< Pockets' band
     // rd-1216 bag (h/patch_rdbag1.py applies these rows: the groups come after patch_motion runs)
     {"rdbag_pkband", QuickMs, Easing::Out},    ///< the Pockets item card's band (DIY, museum, catalog) as the cursor moves
-    // WHY: h/patch_r1221fu18.py applies this row (the group is made after patch_motion runs)
     {"evbar", BarFadeMs, Easing::InOut},
 };
 
@@ -189,6 +188,11 @@ inline constexpr int PopInCurveMs = CurveMs(PopInCurve);
 inline constexpr int CloseCurveMs = CurveMs(CloseCurve);
 inline constexpr int MarkPopCurveMs = CurveMs(MarkPopCurve);
 inline constexpr int SettleCurveMs = CurveMs(SettleCurve);
+// WHY: Home's island moves to its new rest on Telop_In's lower line (P_Line_01 transY, x1000 of the way, sampled per frame): past its rest by 7.6 % at f5, back by f8
+inline constexpr Key MapLandCurve[] = {{0, 0}, {1, 220}, {2, 512}, {3, 798}, {4, 1000}, {5, 1076}, {6, 1068}, {7, 1025}, {8, 1000}};
+inline constexpr int MapLandMs = CurveMs(MapLandCurve);
+inline constexpr int BarRiseLeadMs = static_cast<int>(4 * FrameMs);
+static_assert(MapLandCurve[4].frame == 4 && MapLandCurve[4].value == 1000 && MapLandMs == PageOpenMs && BarRiseLeadMs == 133);
 /// the first frame after the runtime's grow (GrowMs): the new page is drawn live again
 inline constexpr int LandFrames = (GrowMs * 3 + 99) / 100;
 inline constexpr int LandMs = 300;

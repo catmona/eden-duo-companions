@@ -78,6 +78,8 @@ void Publisher::PublishHomeBar(const EdenDsmodHostApi& host) {
         return;
     host.publish_i64(host.userdata, "ev.bar.n", f.n);
     host.publish_i64(host.userdata, "ev.bar.on", f.on);
+    host.publish_i64(host.userdata, "ev.bar.dy", f.sink);
+    host.publish_i64(host.userdata, "ev.bar.xy", f.sink + std::lround(BarTopPx(std::max(f.n, 1)) - BarTopPx(3)));
     host.publish_i64(host.userdata, "home.mapdy", f.dy);
 }
 

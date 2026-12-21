@@ -990,9 +990,12 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         return true;
     }
     if (g == "v5" && n == "btn") {
-        const int w = std::clamp(key.Int("w", 192), 64, 1240), h = std::clamp(key.Int("h", 88), 40, 400);
         constexpr int M = 12, Lip = 8;
+        const bool round = key.Int("round", 0) != 0;
+        const int h = std::clamp(key.Int("h", 88), 40, 400);
+        const int w = round ? h - Lip : std::clamp(key.Int("w", 192), 64, 1240);
         const int fh = h - Lip;
+        const double r = round ? fh / 2.0 : 24;
         const bool press = key.Int("press", 0) != 0;
         const int dy = press ? Lip - 2 : 0;
         const Rgba light = key.Col("c", C("965c16"));
@@ -1002,9 +1005,9 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         };
         out = Image{w + 2 * M, h + 2 * M};
         if (theme::Mode() != 2)
-            ui::SoftShadow(art, out, M, M + 4 - (press ? 6 : 0), w, h, 24, press ? 2 : 4, C("6b54265a"));
-        draw::Composite(out, Card(art, w, fh, shade(light, 0.72), 24), M, M + Lip);
-        Image face = Card(art, w, fh, light, 24);
+            ui::SoftShadow(art, out, M + (round ? 4 : 0), M + 4 - (press ? 6 : 0), w - (round ? 8 : 0), h, r, press ? 2 : 4, C("6b54265a"));
+        draw::Composite(out, Card(art, w, fh, shade(light, 0.72), r), M, M + Lip);
+        Image face = Card(art, w, fh, light, r);
         ui::ButtonStripe(art, face);
         if (!press) {
             Image sheen{w, fh};
@@ -1034,6 +1037,15 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         } else if (key.Int("app", 5) >= 0 && BuildAppButton(art, key.Int("app", 5), tile) && !tile.Empty()) {
             const int ts = std::clamp(key.Int("ts", 42), 24, 42);
             draw::Composite(out, draw::Resize(tile, ts, ts), M + 10, M + dy + (fh - ts) / 2);
+        }
+        if (key.Int("x", 0)) {
+            const double s = std::round(fh * 0.42);
+            const Image ink = draw::Fit(Glyph(art, 0xE14C, 80, C("fffbe9")), s, s);
+            const Image sh = draw::Fit(Glyph(art, 0xE14C, 80, draw::WithAlpha(shade(theme::Fill(light), 0.45), 150)), s, s);
+            const double cx = M + w / 2.0, cy = M + dy + fh / 2.0;
+            draw::PasteC(out, sh, cx, cy + 2);
+            for (int k = -1; k <= 1; ++k)
+                draw::PasteC(out, ink, cx + k, cy);
         }
         if (key.Int("chev", 1)) {
             const Rgba ink = C("fffbe9");

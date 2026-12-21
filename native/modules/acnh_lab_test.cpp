@@ -59,6 +59,10 @@ int main() {
         CHECK(Parse(R"({"later":{"ms":3000,"actions":[["crit_kind",2],["cal_month"]]}})", la, why));
         CHECK(la.later_ms == 3000 && la.later_actions.size() == 2 && la.later_actions[0].first == "crit_kind" &&
               la.later_actions[0].second == 2 && la.later_actions[1].first == "cal_month" && la.later_actions[1].second == 0);
+        Scenario tp;
+        CHECK(Parse(R"({"tap":{"ms":2000,"actions":[["ev_bar_close",0]]},"later":{"ms":3000}})", tp, why));
+        CHECK(tp.tap_ms == 2000 && tp.tap_actions.size() == 1 && tp.tap_actions[0].first == "ev_bar_close" &&
+              tp.later_ms == 3000 && tp.later_actions.empty());
         Scenario f;
         CHECK(Parse(R"({"force":{"ui.phone.pg":3,"acnh.build_ok":0,"ui.phone.app.txt":"Nook Miles+"}})", f, why));
         CHECK(f.force.size() == 3 && f.force["ui.phone.pg"] == "3" && f.force["acnh.build_ok"] == "0" &&
