@@ -339,7 +339,7 @@ constexpr Field<S> SnapFields[] = {
         LAB_B(pos_ok), LAB_B(phone_ok), LAB_B(player_ok), LAB_B(camera_ok), LAB_B(order_ok),
         LAB_B(tool_ok), LAB_B(donated_ok), LAB_B(pockets_ok), LAB_B(kabu_ok), LAB_B(visitor_ok),
         LAB_B(stock_ok), LAB_B(cranny_ok), LAB_B(flags_ok), LAB_B(villagers_ok), LAB_B(scene_ok),
-        LAB_B(free), LAB_B(phone_open), LAB_B(bag_open), LAB_B(loading),
+        LAB_B(free), LAB_B(phone_open), LAB_B(bag_open), LAB_B(worn_open), LAB_B(loading),
         LAB_I(y), LAB_I(mo), LAB_I(d), LAB_I(h), LAB_I(mi), LAB_I(s), LAB_I(wday), LAB_I(player_no),
         LAB_I(personal_slot), LAB_I(hemi), LAB_I(scene_id), LAB_I(pocket_slots), LAB_I(bag_cursor),
         LAB_I(tool_id), LAB_I(wallet), LAB_I(miles), LAB_I(bank), LAB_I(house_level), LAB_I(house_loan),
@@ -375,6 +375,7 @@ constexpr Field<S> SnapFields[] = {
              }
          }},
         {"pockets", [](LiveSnapshot& s, const J& v) { Items(v, s.pockets); }},
+        {"worn", [](LiveSnapshot& s, const J& v) { Items(v, s.worn); }},
         {"chest",
          [](LiveSnapshot& s, const J& v) {
              s.chest.clear();

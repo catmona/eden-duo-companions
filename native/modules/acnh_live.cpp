@@ -397,15 +397,20 @@ void Reader::ReadVisitor(const Guest& g, LiveSnapshot& out) const {
 // WHY: pocket menu = [UI root]+0x88 (PocketSlot 0x32874e8, vtable PocketVt); PocketCursor 0x3087b60 stores the focused slot 0..39 at menu+0x1c515, 0xff none; the object outlives the menu with its last slot, so it is read only while the camera is cItemMenu
 void Reader::ReadPocketCursor(const Guest& g, LiveSnapshot& out) const {
     out.bag_cursor = -1;
+    out.worn_open = false;
     if ((dead_domains & (DPocketUi | DApps)) || !out.bag_open || !roots.phone_root ||
         !roots.pocket_vt)
         return;
     uint64_t root = 0, menu = 0, vt = 0;
     uint8_t cur = 0xff;
-    if (g.Get(roots.phone_root, root) && IsHeapPtr(root) && g.Get(root + 0x88, menu) &&
-        IsHeapPtr(menu) && g.Get(menu, vt) && vt == roots.pocket_vt && g.Get(menu + 0x1c515, cur) &&
-        cur < 40)
+    if (!g.Get(roots.phone_root, root) || !IsHeapPtr(root) || !g.Get(root + 0x88, menu) ||
+        !IsHeapPtr(menu) || !g.Get(menu, vt) || vt != roots.pocket_vt)
+        return;
+    if (g.Get(menu + 0x1c515, cur) && cur < 40)
         out.bag_cursor = cur;
+    // WHY: worn-1220 logcat: the pocket menu's own state machine (menu+0x1a8, names cInit .. cInsectCheckWin) is cLookPlayerInfo exactly while the worn panel ("Remove what?") is open; its cursor was not found in the menu, so the panel gets no cursor
+    StateName sm;
+    out.worn_open = StateOf(g, menu + 0x1a8, sm) && sm.name == "cLookPlayerInfo";
 }
 
 bool Reader::ReadLanguage(const Guest& g, LiveSnapshot& out) const {
@@ -1387,6 +1392,16 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
                 out.pockets[i].fav = static_cast<int8_t>(a[P::PocketFav - P::ItemBag + i]);
                 out.pockets[20 + i] = item(i * 8);
                 out.pockets[20 + i].fav = static_cast<int8_t>(a[P::BagFav - P::ItemBag + i]);
+            }
+            for (size_t k = 0; k < out.worn.size(); ++k) {
+                uint8_t w[8] = {}, w2[8] = {};
+                out.worn[k] = Item{};
+                if (g.Read(per + P::WornSlots[k], w, 8) && g.Read(per + P::WornSlots[k], w2, 8) &&
+                    std::memcmp(w, w2, 8) == 0) {
+                    out.worn[k].id = static_cast<uint16_t>(w[0] | w[1] << 8);
+                    out.worn[k].sys = w[2], out.worn[k].add = w[3];
+                    std::memcpy(&out.worn[k].free, w + 4, 4);
+                }
             }
             const uint8_t expand = a[P::ExpandBaggage - P::ItemBag];
             out.pocket_slots = expand == 0 ? 20 : expand == 1 ? 30 : expand == 2 ? 40 : 0;
