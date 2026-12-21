@@ -86,7 +86,9 @@ inline SelView ResSelView(double x, double z, int live_events) {
 }
 // WHY: NamePlate (acnh_map_icons.cpp) draws the plate kPlateHPx tall with its shadow kPlateShadowPx under it; the brief's gap is 6 px and the card inset DESIGN.md's 18 px
 inline constexpr double kPlateHPx = 60.0, kPlateShadowPx = 4.0, kPlateGapPx = 6.0, kCardInsetPx = 18.0;
-inline std::array<double, 2> PlateSpotPx(double x, double below, double above, double pw, int live_events) {
+inline constexpr double kPlateHoldPx = 24.0;
+inline std::array<double, 2> PlateSpotPx(double x, double below, double above, double pw, int live_events,
+                                         const std::vector<std::array<double, 5>>& keep = {}) {
     const double top_px = kMapTopPx + HomeMapDy(live_events);
     const double l = kMapX0Px + kCardInsetPx, r = kMapX0Px + kMapWPx - kCardInsetPx;
     const double t = top_px + kCardInsetPx, b = std::min(top_px + kMapHPx, BarTopPx(live_events)) - kCardInsetPx;
@@ -95,7 +97,25 @@ inline std::array<double, 2> PlateSpotPx(double x, double below, double above, d
     if (top + h > b)
         top = above - kPlateGapPx - h;
     top = std::max(t, std::min(top, b - h));
-    return {std::max(l + pw / 2, std::min(x, r - pw / 2)), top + kPlateHPx / 2};
+    const double lo = l + pw / 2, hi = r - pw / 2, cx0 = std::max(lo, std::min(x, hi));
+    const double reach = std::max(std::abs(cx0 - x), pw / 2 - kPlateHoldPx);
+    const auto cost = [&](double cx) {
+        double c = 0;
+        for (const auto& k : keep) {
+            const double ox = std::min(cx + pw / 2 + kPlateGapPx, k[2]) - std::max(cx - pw / 2 - kPlateGapPx, k[0]);
+            const double oy = std::min(top + h + kPlateGapPx, k[3]) - std::max(top - kPlateGapPx, k[1]);
+            if (ox > 0 && oy > 0)
+                c += k[4] * ox * oy;
+        }
+        return c;
+    };
+    double best = cx0, least = cost(cx0);
+    for (double d = 2; least > 0 && d <= 2 * pw; d += 2)
+        for (const double cx : {cx0 - d, cx0 + d})
+            if (cx >= lo && cx <= hi && std::abs(cx - x) <= reach)
+                if (const double c = cost(cx); c < least)
+                    least = c, best = cx;
+    return {best, top + kPlateHPx / 2};
 }
 inline double RibbonOffPx(const EdgeFrame& f, double x) {
     return std::fabs(kCardTopPx + (x - f.x0) * kHomePpu - kRibbonMidPx);
