@@ -623,8 +623,12 @@ bool Page::Facts(Notebook& b, int64_t ms) {
             I("note.r1n", n1);
             I("note.r1x", Place(wide).x - KeyX);
         }
-        for (int s = 0; s < (group_ == 2 ? Keys : group_ == 1 ? 33 : 27); ++s)
-            T("note.q." + std::to_string(s), utf8(Letter(s)));
+        for (int s = 0; s < (group_ == 2 ? Keys : group_ == 1 ? 33 : 27); ++s) {
+            const char32_t c = Letter(s);
+            T("note.q." + std::to_string(s), utf8(c));
+            // WHY: the runtime's need_bind opens only on a nonzero number (eden-duo mod_ui_widget_state.cpp NeedBindHidden), never on a text
+            I("note.qk." + std::to_string(s), c != 0);
+        }
         const int used = open >= 0 ? b.BytesUsed(open) : 0;
         const bool full = b.Full();
         T("note.room", !full && used * 10 >= MaxBytes * 6 ? std::to_string(used) + " / " + std::to_string(MaxBytes) : "");
