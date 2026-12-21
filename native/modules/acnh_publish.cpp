@@ -80,11 +80,13 @@ const TxtDef Txt[] = {
     {"chk.skk", "String/Npc/STR_SNpcName", "skk", "Kicks", true},
 };
 
-// WHY: the game has no known message label for these words (EN / DE; other languages take the English word)
+// WHY: the game has no known message label for these words in EN / DE; other languages take the game word at path/label where one exists, else the English word
 struct OwnWord {
     const char* key;
     const char* en;
     const char* de;
+    const char* path = nullptr;
+    const char* label = nullptr;
 };
 const OwnWord Own[] = {
     {"bag.wallet", "Bells", "Sternis"},
@@ -163,7 +165,7 @@ const OwnWord Own[] = {
     {"v5.around", "Around the island", "Auf der Insel"},
     {"v5.mrock", "Money rock", "Geldstein"},
     {"v5.tdrop", "Tree drops", "Von Bäumen"},
-    {"v5.gul", "Gulliver", "Gulliver"},
+    {"v5.gul", "Gulliver", "Gulliver", "String/Npc/STR_SNpcName", "gul"},
     {"v5.res", "Residents", "Bewohner"},
     {"v5.notes", "To-dos & notes", "Aufgaben & Notizen"},
     {"v5.cal", "Calendar", "Kalender"},
@@ -237,7 +239,7 @@ const OwnWord Own[] = {
     {"chk.bottle", "Bottle", "Flasche"},
     {"chk.rock", "Rocks", "Steine"},
     {"chk.money", "Money", "Geld"},
-    {"chk.diy", "DIY", "Rezept"},
+    {"chk.diy", "DIY", "Rezept", "String/STR_Common", "999"},
     {"chk.balloon", "Balloon", "Ballon"},
     {"chk.am", "AM", "Vorm."},
     {"chk.pm", "PM", "Nachm."},
@@ -704,8 +706,12 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
     o_static.I("flow.dy1", de ? 32 : 0);
     o_static.I("flow.dy2", de ? 16 : 0);
     o_static.I("flow.dy3", 0);
+    const bool en = lang == static_cast<int>(Lang::USen) || lang == static_cast<int>(Lang::EUen);
+    const auto own = [&](const OwnWord& t) {
+        return de ? std::string{t.de} : !en && t.path ? Msg(t.path, t.label, t.en) : std::string{t.en};
+    };
     for (const auto& t : Own) {
-        const std::string v = de ? t.de : t.en;
+        const std::string v = own(t);
         o_static.T(std::string{"txt."} + t.key, v);
         o_static.I(std::string{"txt."} + t.key + ".w", widths.Measure(v));
     }
@@ -721,7 +727,7 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
                        "&c=" + col);
     };
     for (const auto& t : Own) {
-        const std::string k = t.key, v = de ? t.de : t.en;
+        const std::string k = t.key, v = own(t);
         for (const auto& [n, room] : {std::pair{"turn", 400}, std::pair{"trees", 220}, std::pair{"dig", 232},
                                       std::pair{"rocks", 232}, std::pair{"talk", 450}, std::pair{"extra", 380},
                                       std::pair{"todo", 370}, std::pair{"drop", 256}})
