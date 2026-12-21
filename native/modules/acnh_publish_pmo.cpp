@@ -210,12 +210,19 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         o_pmo.T("txt." + p + "kind", kind);
         o_pmo.T("txt." + p + "name", ItemTitle(s, w.id, w.free, false));
         const int64_t e = each(w.id);
-        o_pmo.T("txt." + p + "sell", e > 0 ? Num(e) : "-");
+        // WHY: owner 12-20 (Thor, release-1220c p4): every worn piece said "0" in pockets and storage; a fact with
+        // nothing to say is not shown, and the facts after it close up from the left (pipeline patch_r1220pages.py worn)
+        o_pmo.T("txt." + p + "sell", e > 0 ? Num(e) : "");
         o_pmo.I(p + "sell.on", e > 0 ? 1 : 0);
         int held = 0, stor = 0;
         count_of(w.id, held, stor);
-        o_pmo.T("txt." + p + "held", Num(held));
-        o_pmo.T("txt." + p + "stor", s.chest.empty() ? "-" : Num(stor));
+        const bool held_on = held > 0, stor_on = !s.chest.empty() && stor > 0;
+        o_pmo.T("txt." + p + "held", held_on ? Num(held) : "");
+        o_pmo.I(p + "held.on", held_on ? 1 : 0);
+        o_pmo.I(p + "held.x", e > 0 ? 0 : -150);
+        o_pmo.T("txt." + p + "stor", stor_on ? Num(stor) : "");
+        o_pmo.I(p + "stor.on", stor_on ? 1 : 0);
+        o_pmo.I(p + "stor.x", (e > 0 ? 0 : -150) + (held_on ? 0 : -112));
         ++wn;
     }
     for (int j = wn; j < static_cast<int>(s.worn.size()); ++j)

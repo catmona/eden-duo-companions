@@ -613,8 +613,9 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         const int row = j / cols, in_row = row == 0 ? std::min(nres, cols) : nres - cols;
         const std::string p = "chk.res." + std::to_string(j);
         o_today.I(p + ".x", std::lround(586 + (j % cols - (in_row - 1) / 2.0) * pitch));
-        o_today.I(p + ".y", two ? 182 + row * 98 : 234);
-        o_today.I(p + ".ny", two ? 214 + row * 98 : 298);
+        // WHY: critic 12-20 (D15): one row of faces left a band under the title; the row sits on the card's middle
+        o_today.I(p + ".y", two ? 182 + row * 98 : 220);
+        o_today.I(p + ".ny", two ? 214 + row * 98 : 284);
     }
     o_today.I("chk.res.n", nres);
     o_today.T("visitor.note", "");

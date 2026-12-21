@@ -234,8 +234,11 @@ bool BuildDayArt(const ArtKey& key, const std::string& piece, Image& out) {
     }
     if (piece == "plus") {
         out = Image(static_cast<int>(d), static_cast<int>(d));
-        const double q = d * 0.22, t = d * 0.06;
-        Shape(out, 1, White, [&](double x, double y) { return Circle(x, y, r, r, r); });
+        // WHY: DESIGN.md 12-16: an icon on a wooden button is the button's cream ink straight on the wood (bare=1)
+        const bool bare = key.Flag("bare");
+        const double q = d * (bare ? 0.4 : 0.22), t = d * (bare ? 0.085 : 0.06);
+        if (!bare)
+            Shape(out, 1, White, [&](double x, double y) { return Circle(x, y, r, r, r); });
         Shape(out, 1, key.Col("c", C(200, 122, 30)), [&](double x, double y) {
             return std::min(Seg(x, y, r - q, r, r + q, r, t), Seg(x, y, r, r - q, r, r + q, t));
         });
