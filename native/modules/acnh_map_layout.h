@@ -34,7 +34,9 @@ inline constexpr double kEdgeIn = 12.0, kEdgeOut = 8.0;
 inline constexpr uint64_t kWaterHold = 400;
 inline constexpr int kEdgeLeft = 1, kEdgeRight = 2, kEdgeTop = 3, kEdgeBottom = 4, kCornerTL = 5, kCornerTR = 6,
                      kCornerBL = 7, kCornerBR = 8;
-inline constexpr double kArrowInsetPx = 26.0, kCornerArrowInsetPx = 34.0;
+// WHY: a straight edge's arrow (35 px long at full size) sits 18 px clear of the edge, the event bar's top included; its
+// glow keeps its centre 26 px in so its brightest band still lies on the edge
+inline constexpr double kArrowInsetPx = 38.0, kGlowInsetPx = 26.0, kCornerArrowInsetPx = 34.0;
 inline constexpr double kFar1 = 80.0, kFar2 = 200.0, kFarBand = 6.0;
 inline constexpr float kEdgeArrowScale[3] = {1.0f, 0.92f, 0.86f}, kEdgeGlowScale[3] = {1.0f, 0.82f, 0.66f};
 // WHY: the Main page's map widget is 747 x 802 px at y 138 + v5.h14.mapdy and fits the island area by width; its card's sea runs from y 22 down to the event bar's card under the map (y 952 / 880 / 808 for 1 / 2 / 3+ live events, none with 0: the card's own bottom, y 1056), drawn over the map (patch_swimmark asserts these)

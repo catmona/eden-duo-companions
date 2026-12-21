@@ -676,7 +676,8 @@ bool EdgeImage(Romfs& rf, std::string_view key, Image& out) {
         };
         out = Image{n, n};
         const float sc = kEdgeGlowScale[d], k = 0.55f, c = (n - 1) / 2.f;
-        const float ins = static_cast<float>(kArrowInsetPx), cins = static_cast<float>(kCornerArrowInsetPx);
+        const float ins = static_cast<float>(kArrowInsetPx), cins = static_cast<float>(kCornerArrowInsetPx),
+                    glow_in = static_cast<float>(kGlowInsetPx);
         const auto feather = [](float in) {
             const float t = std::clamp(in / 10.f, 0.f, 1.f);
             return t * t * (3.f - 2.f * t);
@@ -689,7 +690,7 @@ bool EdgeImage(Romfs& rf, std::string_view key, Image& out) {
                     const bool upright = e == kEdgeLeft || e == kEdgeRight;
                     const float run = upright ? dy : dx;
                     const float outw = e == kEdgeLeft ? -dx : e == kEdgeRight ? dx : e == kEdgeBottom ? dy : -dy;
-                    const float q = std::hypot(run / (55.f * sc), outw / (40.f * sc));
+                    const float q = std::hypot(run / (55.f * sc), (outw - (ins - glow_in)) / (40.f * sc));
                     v = q >= 1.f ? 0.f : lum(0.5f + 0.5f * q) * feather(ins - outw);
                 } else {
                     const float ix = cins - (e == kCornerTL || e == kCornerBL ? -dx : dx);
