@@ -65,12 +65,25 @@ static void FlipTooSoonAfterOpenDoesNotPop() {
     CHECK(c.Step(true, 11000) == None);
 }
 
+static void PopAcrossTheWrapChangesItsKey() {
+    using acnh::chk_pop::Key;
+    Auto c{false, false, 0, 0};
+    const uint64_t t = 4 * Wrap - 200;
+    c.Step(true, t);
+    CHECK(c.Live(t + 100) && c.Live(t + 300));
+    CHECK(Key(c.Live(t + 100), t + 100) != Key(c.Live(t + 300), t + 300));
+    CHECK(Key(c.Live(t + 300), t + 300) != 0);
+    CHECK(Key(c.Live(t + 400), t + 400) == Key(c.Live(t + 300), t + 300));
+    CHECK(Key(c.Live(t + 800), t + 800) == 0);
+}
+
 int main() {
     DonePopsOnce();
     PopNeverReplaysAfterTheWrap();
     PopAcrossTheWrapKeepsItsAge();
     FlipTooSoonAfterOpenDoesNotPop();
     StampEndsAfterItsCurve();
+    PopAcrossTheWrapChangesItsKey();
     if (fails)
         return 1;
     std::printf("acnh_chk_pop_test: ok\n");

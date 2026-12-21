@@ -173,7 +173,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         bool popping = false;
         for (const auto& [k, c] : chk_auto)
             popping = popping || c.Live(now);
-        key = Mix(key, static_cast<uint64_t>(popping));
+        key = Mix(key, chk_pop::Key(popping, now));
     }
     if (o_today.key == key)
         return;

@@ -19,6 +19,11 @@ inline int64_t Stamp(uint64_t at, uint64_t now, uint64_t dur, int64_t none) {
     return now - at < dur ? static_cast<int64_t>(now % Wrap) - static_cast<int64_t>(now - at) : none;
 }
 
+// WHY: a stamp is chk.ms minus its age, so a running pop republishes when chk.ms wraps
+inline uint64_t Key(bool live, uint64_t now) {
+    return live ? 1 + 2 * (now / Wrap) : 0;
+}
+
 struct Auto {
     bool on = false;
     bool pop = false;
@@ -52,7 +57,7 @@ struct Once {
     }
     bool Live(uint64_t now) const { return on && now - at < dur; }
     int64_t Ms(uint64_t now) const { return Live(now) ? Stamp(at, now, dur, None) : None; }
-    uint64_t Key(uint64_t now) const { return Live(now) ? 1 + 2 * (now / Wrap) : 0; }
+    uint64_t Key(uint64_t now) const { return chk_pop::Key(Live(now), now); }
 };
 
 } // namespace acnh::chk_pop
