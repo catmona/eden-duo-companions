@@ -177,10 +177,13 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     o_ward.I("ward.bell.x", W(facts, 4) + 8);
     o_ward.I("ward.price.on", 0);
     o_ward.T("txt.ward.price", "");
-    o_ward.I("ward.sell.on", price >= 0 ? 1 : 0);
-    o_ward.T("txt.ward.l.sell", "Sells for");
-    o_ward.T("txt.ward.sell", price >= 0 ? Num(price) : "");
-    o_ward.I("ward.sellbag.x", price >= 0 ? 1190 - W(Num(price), 5) - 6 - 38 : 2000);
+    constexpr int TagX = 924, TagW = 268;
+    const int tag_ix = price > 0 ? TagX + (TagW - (40 + 10 + W(Num(price), 5))) / 2 : 2000;
+    o_ward.I("ward.sell.on", price > 0 ? 1 : 0);
+    o_ward.T("txt.ward.l.sell", "");
+    o_ward.T("txt.ward.sell", price > 0 ? Num(price) : "");
+    o_ward.I("ward.sellbag.x", tag_ix);
+    o_ward.I("ward.sellv.x", tag_ix + 50);
     o_ward.I("ward.price.x", W(facts, 4) + 8 + 30 + 6);
 
     const int n = std::min<int>(static_cast<int>(of.colours.size()), MaxCols);

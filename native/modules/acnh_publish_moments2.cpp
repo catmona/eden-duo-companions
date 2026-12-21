@@ -206,7 +206,15 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         std::string l, i, v;
         bool gap = false;
     };
-    const auto facts = [&](std::vector<Fact> fs) {
+    std::string price_v;
+    const auto facts = [&](std::vector<Fact> all) {
+        std::vector<Fact> fs;
+        price_v.clear();
+        for (Fact& f : all)
+            if (f.i == bell34)
+                price_v = f.v;
+            else
+                fs.push_back(std::move(f));
         int x = 0;
         for (size_t k = 0; k < 2; ++k) {
             const std::string p = "m2.f" + std::to_string(k) + ".";
@@ -648,8 +656,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
              : kits == 0         ? Plural(c.cost, "kit", "kits") + " a change: you have none"
                                  : Plural(c.cost, "kit", "kits") + " a change: " + Num(c.cost - kits) + " more needed");
         const int64_t sell = sell_of(c.id);
-        facts({{c.colours > 0 ? Plural(c.colours, "colour", "colours") + "  \xC2\xB7  Nook's Cranny buys" : std::string{"Nook's Cranny buys"}, bell34,
-                sell > 0 ? Num(sell) : ""}});
+        facts({{c.colours > 0 ? Plural(c.colours, "colour", "colours") : std::string{}, "", "", c.colours > 0},
+               {"", bell34, sell > 0 ? Num(sell) : ""}});
         pill("p1", "", "");
         tiles({});
         for (size_t k = 0; k < cans.size(); ++k)
@@ -855,6 +863,17 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     }
     o.T("m2.kicon40", kicon40);
     o.I("m2.fy", compact ? -96 : band_gap ? -94 + hty : 0);
+    {
+        constexpr int TagX = 924, TagW = 268, TagH = 82, FactY = 349, HeroFoot = 418, Inset = 18;
+        const int fy = compact ? -96 : band_gap ? -94 + hty : 0;
+        const int top = std::min(FactY + fy + 17 - TagH / 2, HeroFoot - Inset - TagH);
+        const int ix = TagX + (TagW - (40 + 10 + (price_v.empty() ? 0 : w34(price_v)))) / 2;
+        o.I("m2.pt.on", price_v.empty() ? 0 : 1);
+        o.T("m2.pt.v", price_v);
+        o.I("m2.pt.y", top);
+        o.I("m2.pt.ix", ix - TagX);
+        o.I("m2.pt.vx", ix + 50 - TagX);
+    }
     o.I("m2.hty", hty);
     o.I("m2.bdy", bdy);
     const int cut = tiny ? 140 : compact ? 80 : 0;

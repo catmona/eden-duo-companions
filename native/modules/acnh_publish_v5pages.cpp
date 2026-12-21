@@ -396,16 +396,17 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
             o_crit.T("crit.tm.head", name(i));
             o_crit.T("crit.tm.pic", pic(i, info, 150, 68));
             const std::string hrs = HoursText(tmr[0].second, de), place = short_place(info), one = " · ";
-            const int room = Right - (DrawnW(widths, de ? "Morgen" : "Tomorrow", 26) + 32) - 24 - 228;
+            const std::string day = de ? "Morgen" : "Tomorrow";
+            const int room = Right - 24 - 228;
             const auto fits = [&](const std::string& t) { return DrawnW(widths, t, 26) <= room; };
-            std::string line = place + sep + hrs + sep + months(i);
+            std::string line = day + sep + hrs + sep + place;
             if (!fits(line))
-                line = place + one + hrs + one + months(i);
-            if (!fits(line))
-                line = place + sep + hrs;
+                line = day + one + hrs + one + place;
             const size_t comma = place.find(',');
             if (!fits(line) && comma != std::string::npos)
-                line = place.substr(0, comma) + sep + hrs;
+                line = day + one + hrs + one + place.substr(0, comma);
+            if (!fits(line))
+                line = day + one + hrs;
             o_crit.T("crit.tm.names", line);
             o_crit.T("crit.v5.tn", nl <= 0           ? (de ? "Heute nichts mehr · dann morgen" : "None more tonight · then tomorrow")
                                    : nl <= LaterRows ? (de ? N(nl) + " noch heute · dann morgen" : N(nl) + " more tonight · then tomorrow")
