@@ -857,7 +857,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             std::vector<std::pair<std::string, bool>> v;
             for (int k = 0; k < 8; ++k)
                 v.push_back({ui + "icon/hotel?s=72", k < open});
-            slots("S1", "Guest rooms open: " + Num(open) + " of 8", v);
+            slots("S1", "Guest rooms", v, Num(open) + " of 8 open");
         }
         static const char* const kGift[] = {"FtrHotelSnowglobe", "FtrHotelMug", "FtrHotelClockW"};
         std::vector<Cell> cs;
