@@ -289,6 +289,7 @@ private:
     home_bar::Bar home_bar;
     int bar_rows = 0;
     int map_dy_now = 0;
+    int bar_sink_now = 0;
     void PublishHomeBar(const EdenDsmodHostApi& host);
     int ev_live_n_held = 0;        ///< last nonzero ev.live.n: the Today chips hide on it (kept through their fade)
     std::vector<int> ev_live_list; ///< live events in priority order, as the chips show them

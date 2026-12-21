@@ -7,7 +7,6 @@
 
 #include "acnh_map_layout.h"
 #include "acnh_motion.h"
-#include "acnh_press.h"
 
 namespace acnh::home_bar {
 
@@ -28,14 +27,14 @@ public:
         closed_sig_ = sig_;
         tap_ = now;
         open_ = 0;
-        Move(now + press::DownMs, HomeMapDy(0), now);
+        Move(now + motion::BarCloseLeadMs, HomeMapDy(0), now);
         return true;
     }
 
     bool Taps(uint64_t now) const {
         if (rows_ <= 0 || closed_ || tap_)
             return false;
-        return !open_ || now - open_ >= static_cast<uint64_t>(motion::BarRiseLeadMs + motion::BarFadeMs / 2);
+        return !open_ || now - open_ >= static_cast<uint64_t>(motion::BarFadeMs / 2);
     }
 
     Frame Step(uint64_t now, int rows, uint64_t sig) {
@@ -64,22 +63,20 @@ public:
         Frame f{rows, 1, dy_, rows, 0};
         if (tap_) {
             const uint64_t t = now - tap_;
-            f.on = t < press::DownMs ? 1 : 0;
-            if (t >= press::DownMs + motion::BarFadeMs) {
+            constexpr uint64_t lead = motion::BarCloseLeadMs;
+            f.on = t < lead ? 1 : 0;
+            if (t >= lead + motion::BarFadeMs) {
                 tap_ = 0;
                 f.n = f.rows = 0;
-            } else if (t >= press::DownMs) {
-                f.sink = Sink(static_cast<double>(t - press::DownMs));
+            } else if (t >= lead) {
+                f.sink = Sink(static_cast<double>(t - lead));
             }
         } else if (closed_) {
             f.n = f.on = f.rows = 0;
         } else if (open_) {
             const uint64_t t = now - open_;
-            if (t < static_cast<uint64_t>(motion::BarRiseLeadMs)) {
-                f.on = 0;
-                f.sink = motion::BarSinkPx;
-            } else if (t < static_cast<uint64_t>(motion::BarRiseLeadMs + motion::BarFadeMs)) {
-                f.sink = motion::BarSinkPx - Sink(static_cast<double>(t - motion::BarRiseLeadMs));
+            if (t < static_cast<uint64_t>(motion::BarFadeMs)) {
+                f.sink = motion::BarSinkPx - Sink(static_cast<double>(t));
             } else {
                 open_ = 0;
             }

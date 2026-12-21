@@ -36,15 +36,15 @@ int main() {
     f = b.Step(t0 + 200, 2, sig);
     CHECK(f.dy == -42 && b.Taps(t0 + 200));
 
-    const uint64_t tap = t0 + 1000, fade = tap + press::DownMs;
+    const uint64_t tap = t0 + 1000, fade = tap + motion::BarCloseLeadMs;
     CHECK(b.Close(tap));
     CHECK(!b.Close(tap + 10) && !b.Taps(tap + 10));
-    f = b.Step(tap + 50, 2, sig);
+    f = b.Step(tap + 20, 2, sig);
     CHECK(f.n == 2 && f.on == 1 && f.dy == -42 && f.rows == 2 && f.sink == 0);
     f = b.Step(fade + 10, 2, sig);
-    CHECK(f.n == 2 && f.on == 0 && f.rows == 2 && f.sink <= 1 && f.dy > -42 && f.dy < -30);
+    CHECK(f.n == 2 && f.on == 0 && f.rows == 2 && f.sink <= 1 && f.dy > -42 && f.dy <= -25);
     f = b.Step(fade + motion::BarFadeMs / 2, 2, sig);
-    CHECK(f.n == 2 && f.on == 0 && f.sink == motion::BarSinkPx / 2 && f.dy > 20 && f.dy < 47);
+    CHECK(f.n == 2 && f.on == 0 && f.sink == motion::BarSinkPx / 2 && f.dy > 47);
     f = b.Step(fade + 167, 2, sig);
     CHECK(f.dy == 54);
     f = b.Step(fade + motion::BarFadeMs + 1, 2, sig);
@@ -62,9 +62,9 @@ int main() {
         turns += d != 0 && dir != 0 && d != dir;
         dir = d ? d : dir;
         prev = g.dy;
-        CHECK(g.dy >= HomeMapDy(3) && g.dy <= HomeMapDy(0) + 10);
+        CHECK(g.dy >= HomeMapDy(3) && g.dy <= HomeMapDy(0) + 26);
     }
-    CHECK(top >= HomeMapDy(0) + 8 && prev == HomeMapDy(0) && turns == 1);
+    CHECK(top >= HomeMapDy(0) + 20 && prev == HomeMapDy(0) && turns == 3);
 
     f = b.Step(tap + 5000, 2, sig);
     CHECK(b.Closed() && f.n == 0 && f.dy == 47);
@@ -75,12 +75,12 @@ int main() {
     f = b.Step(tap + 5300, 3, sig);
     CHECK(b.Closed() && f.n == 0 && f.dy == 47 && !b.Taps(tap + 5300));
 
-    const uint64_t back = tap + 6000, rise = back + motion::BarRiseLeadMs;
+    const uint64_t back = tap + 6000, rise = back;
     f = b.Step(back, 3, sig + 1);
-    CHECK(!b.Closed() && f.n == 3 && f.on == 0 && f.dy == 47 && f.rows == 3 && f.sink == motion::BarSinkPx);
+    CHECK(!b.Closed() && f.n == 3 && f.on == 1 && f.dy == 47 && f.rows == 3 && f.sink == motion::BarSinkPx);
     CHECK(!b.Taps(back));
-    f = b.Step(rise - 1, 3, sig + 1);
-    CHECK(f.on == 0 && f.sink == motion::BarSinkPx && f.dy <= -70);
+    f = b.Step(back + 16, 3, sig + 1);
+    CHECK(f.on == 1 && f.sink == motion::BarSinkPx && f.dy >= 19 && f.dy <= 21);
     f = b.Step(rise + motion::BarFadeMs / 2, 3, sig + 1);
     CHECK(f.on == 1 && f.n == 3 && f.sink == motion::BarSinkPx / 2 && f.dy < -78);
     CHECK(!b.Taps(rise + motion::BarFadeMs / 2 - 1) && b.Taps(rise + motion::BarFadeMs / 2));

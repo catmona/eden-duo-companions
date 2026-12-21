@@ -190,11 +190,12 @@ inline constexpr int PopInCurveMs = CurveMs(PopInCurve);
 inline constexpr int CloseCurveMs = CurveMs(CloseCurve);
 inline constexpr int MarkPopCurveMs = CurveMs(MarkPopCurve);
 inline constexpr int SettleCurveMs = CurveMs(SettleCurve);
-// WHY: Home's island moves to its new rest on Telop_In's lower line (P_Line_01 transY, x1000 of the way, sampled per frame): past its rest by 7.6 % at f5, back by f8
-inline constexpr Key MapLandCurve[] = {{0, 0}, {1, 220}, {2, 512}, {3, 798}, {4, 1000}, {5, 1076}, {6, 1068}, {7, 1025}, {8, 1000}};
+// WHY: Home's island moves to its new rest on MenuDevice_In's screen scaleX (0.5 -> 1.1 at f4 -> 0.98 -> 1.02 -> 1, MOTION-SPEC.md), x1000 of the way: 20 % past its rest at f4, a small swing back, at rest by f8
+inline constexpr Key MapLandCurve[] = {{0, 0}, {1, 456}, {2, 840}, {3, 1100}, {4, 1200}, {5, 1080}, {6, 960}, {7, 1040}, {8, 1000}};
 inline constexpr int MapLandMs = CurveMs(MapLandCurve);
-inline constexpr int BarRiseLeadMs = static_cast<int>(4 * FrameMs);
-static_assert(MapLandCurve[4].frame == 4 && MapLandCurve[4].value == 1000 && MapLandMs == PageOpenMs && BarRiseLeadMs == 133);
+inline constexpr int BarCloseLeadMs = static_cast<int>(FrameMs);
+static_assert(MapLandCurve[4].value == 1200 && MapLandMs == PageOpenMs && BarCloseLeadMs == 33 &&
+              PressCurve[1].value < PressCurve[2].value);
 /// the first frame after the runtime's grow (GrowMs): the new page is drawn live again
 inline constexpr int LandFrames = (GrowMs * 3 + 99) / 100;
 inline constexpr int LandMs = 300;
