@@ -56,7 +56,7 @@ void Hours(uint32_t mask, int w, int h, Image& out, bool wrap_ok) {
         int b = a;
         while (b < 24 && ((mask >> b) & 1))
             ++b;
-        const double x0 = a == 0 ? (wrap ? -h : 4) : cap + a * step, x1 = b == 24 ? (wrap ? w + h : w - 4) : cap + b * step;
+        const double x0 = a == 0 ? 4 : cap + a * step, x1 = b == 24 ? w - 4 : cap + b * step;
         draw::FillRoundRect(fill, x0, 4, x1, h - 4, (h - 8) / 2.0, {111, 174, 72, 255});
         a = b;
     }
@@ -68,6 +68,12 @@ void Hours(uint32_t mask, int w, int h, Image& out, bool wrap_ok) {
             for (int c = 0; c < 3; ++c)
                 o[c] = static_cast<uint8_t>((s[c] * k + o[c] * (255 - k)) / 255);
         }
+    if (!wrap)
+        return;
+    const double d = (h - 8) / 4.0;
+    for (int i = 0; i < 3; ++i)
+        for (const double cx : {4 + d * (1.5 + 1.5 * i), w - 4 - d * (1.5 + 1.5 * i)})
+            draw::FillRoundRect(out, cx - d / 2, h / 2.0 - d / 2, cx + d / 2, h / 2.0 + d / 2, d / 2, {255, 251, 233, 255});
 }
 
 void Shade(Image& img, Rgba c) {

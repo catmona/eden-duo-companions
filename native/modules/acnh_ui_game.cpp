@@ -368,7 +368,7 @@ bool Critter(Pen& p, const std::string& n) {
             int b = a;
             while (b < 24 && bits >> b & 1)
                 ++b;
-            const double x0 = a == 0 ? (wrap ? -h : 4) : cap + a * step, x1 = b == 24 ? (wrap ? w + h : w - 4) : cap + b * step;
+            const double x0 = a == 0 ? 4 : cap + a * step, x1 = b == 24 ? w - 4 : cap + b * step;
             draw::Paste(fill, draw::Pill(end, x1 - x0, h - 8), std::lround(x0) + h, 4);
         }
         const Image inner = Round(p, w - 8, h - 8, (h - 8) / 2.0, C(0, 0, 0));
@@ -382,6 +382,17 @@ bool Critter(Pen& p, const std::string& n) {
                 for (int c = 0; c < 3; ++c)
                     o[c] = static_cast<uint8_t>((s[c] * k + o[c] * (255 - k)) / 255);
             }
+        if (wrap) {
+            const Image disc = draw::CropAlpha(p.src.tex("LPocketBtn", "Maru128_00^s"));
+            if (disc.Empty())
+                return false;
+            const double d = (h - 8) / 4.0;
+            const Image dot = draw::MaskTint(draw::Resize(disc, std::lround(d), std::lround(d)), Cream);
+            for (int i = 0; i < 3; ++i) {
+                draw::PasteC(p.out, dot, 4 + d * (1.5 + 1.5 * i), h / 2.0);
+                draw::PasteC(p.out, dot, w - 4 - d * (1.5 + 1.5 * i), h / 2.0);
+            }
+        }
         return true;
     }
     if (n == "card") {

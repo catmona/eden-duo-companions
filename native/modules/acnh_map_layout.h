@@ -39,9 +39,10 @@ inline constexpr double kArrowInsetPx = 38.0, kGlowInsetPx = 26.0, kCornerArrowI
 inline constexpr double kFar1 = 80.0, kFar2 = 200.0, kFarBand = 6.0;
 inline constexpr float kEdgeArrowScale[3] = {1.0f, 0.92f, 0.86f}, kEdgeGlowScale[3] = {1.0f, 0.82f, 0.66f};
 // WHY: the Main page's map widget is 747 x 802 px at y 138 + v5.h14.mapdy and fits the island area by width; its card's sea runs from y 22 down to the event bar's card under the map (y 952 / 880 / 808 for 1 / 2 / 3+ live events, none with 0: the card's own bottom, y 1056), drawn over the map (patch_swimmark asserts these)
-inline constexpr double kHomePpu = 747.0 / kZoomW;
+inline constexpr double kMapX0Px = 22.0, kMapWPx = 747.0, kMapHPx = 802.0, kMapTopPx = 138.0;
+inline constexpr double kHomePpu = kMapWPx / kZoomW;
 inline constexpr double kFrameX0 = kZoomX0, kFrameX1 = kZoomX0 + kZoomW;
-inline constexpr double kCardTopPx = 22.0, kCardBottomPx = 1056.0, kMapMidPx = 138.0 + 401.0;
+inline constexpr double kCardTopPx = 22.0, kCardBottomPx = 1056.0, kMapMidPx = kMapTopPx + kMapHPx / 2;
 // WHY: the island-name ribbon (rib.w px wide, centred at x 396 on the card) covers the card's top: its plate ends at y 114 px and its 80 px tails at y 145; there its bottom is the edge
 inline constexpr double kRibbonMidPx = 396.0, kRibbonTailPx = 80.0, kRibbonPlateBottomPx = 114.0, kRibbonTailBottomPx = 145.0;
 inline constexpr int kEdgeRibbon = 9;
@@ -63,6 +64,58 @@ struct EdgeFrame {
 inline EdgeFrame CardFrame(int live_events, double rib_w = 360.0) {
     const int dy = HomeMapDy(live_events);
     return {kFrameX0, kFrameX1, HomeZ(kCardTopPx, dy), HomeZ(BarTopPx(live_events), dy), HomeZ(kCardBottomPx, dy), rib_w};
+}
+struct SelView {
+    double cx = 0, cz = 0, ppw = 1, mid_y = kMapMidPx;
+    double PxX(double x) const { return kMapX0Px + kMapWPx / 2 + (x - cx) * ppw; }
+    double PxY(double z) const { return mid_y + (z - cz) * ppw; }
+    double X(double px) const { return cx + (px - kMapX0Px - kMapWPx / 2) / ppw; }
+    double Z(double py) const { return cz + (py - mid_y) / ppw; }
+};
+// WHY: a tapped resident moves the map to the rect mres.<e>.rx0..ry1 around (x, z); the runtime fits it into the widget and keeps the window on the island (eden-duo mod_map_view_rect.h FitWorldRect, mod_ui_map_widget.cpp clamp_view)
+inline SelView ResSelView(double x, double z, int live_events) {
+    const double x0 = static_cast<double>(std::lround(x - kZoomTile)), x1 = static_cast<double>(std::lround(x + kZoomTile));
+    const double y0 = -static_cast<double>(std::lround(z + kZoomH / 4.0)), y1 = -static_cast<double>(std::lround(z - kZoomH / 4.0));
+    SelView v;
+    v.ppw = std::min(kMapWPx / (x1 - x0), kMapHPx / (y1 - y0));
+    const double hw = kMapWPx / 2 / v.ppw, hh = kMapHPx / 2 / v.ppw;
+    v.cx = std::clamp((x0 + x1) / 2, kZoomX0 + hw, kZoomX0 + kZoomW - hw);
+    v.cz = -std::clamp((y0 + y1) / 2, -(kZoomZ0 + kZoomH) + hh, -kZoomZ0 - hh);
+    v.mid_y = kMapMidPx + HomeMapDy(live_events);
+    return v;
+}
+// WHY: NamePlate (acnh_map_icons.cpp) draws the plate kPlateHPx tall with its shadow kPlateShadowPx under it; the brief's gap is 6 px and the card inset DESIGN.md's 18 px
+inline constexpr double kPlateHPx = 60.0, kPlateShadowPx = 4.0, kPlateGapPx = 6.0, kCardInsetPx = 18.0;
+inline constexpr double kPlateHoldPx = 24.0;
+inline std::array<double, 2> PlateSpotPx(double x, double below, double above, double pw, int live_events,
+                                         const std::vector<std::array<double, 5>>& keep = {}) {
+    const double top_px = kMapTopPx + HomeMapDy(live_events);
+    const double l = kMapX0Px + kCardInsetPx, r = kMapX0Px + kMapWPx - kCardInsetPx;
+    const double t = top_px + kCardInsetPx, b = std::min(top_px + kMapHPx, BarTopPx(live_events)) - kCardInsetPx;
+    const double h = kPlateHPx + kPlateShadowPx;
+    double top = below + kPlateGapPx;
+    if (top + h > b)
+        top = above - kPlateGapPx - h;
+    top = std::max(t, std::min(top, b - h));
+    const double lo = l + pw / 2, hi = r - pw / 2, cx0 = std::max(lo, std::min(x, hi));
+    const double reach = std::max(std::abs(cx0 - x), pw / 2 - kPlateHoldPx);
+    const auto cost = [&](double cx) {
+        double c = 0;
+        for (const auto& k : keep) {
+            const double ox = std::min(cx + pw / 2 + kPlateGapPx, k[2]) - std::max(cx - pw / 2 - kPlateGapPx, k[0]);
+            const double oy = std::min(top + h + kPlateGapPx, k[3]) - std::max(top - kPlateGapPx, k[1]);
+            if (ox > 0 && oy > 0)
+                c += k[4] * ox * oy;
+        }
+        return c;
+    };
+    double best = cx0, least = cost(cx0);
+    for (double d = 2; least > 0 && d <= 2 * pw; d += 2)
+        for (const double cx : {cx0 - d, cx0 + d})
+            if (cx >= lo && cx <= hi && std::abs(cx - x) <= reach)
+                if (const double c = cost(cx); c < least)
+                    least = c, best = cx;
+    return {best, top + kPlateHPx / 2};
 }
 inline double RibbonOffPx(const EdgeFrame& f, double x) {
     return std::fabs(kCardTopPx + (x - f.x0) * kHomePpu - kRibbonMidPx);
