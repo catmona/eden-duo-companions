@@ -159,9 +159,11 @@ inline constexpr Key BreatheCurve[] = {{0, 1000}, {10, 988}, {20, 963}, {30, 950
 inline constexpr Key SettleCurve[] = {{0, 0}, {1, 2000}, {3, 0}};
 inline constexpr int EnterStepFrames = 2; ///< a list's, card row's items pop in this many frames apart (the game has no row stagger)
 inline constexpr int EnterMax = 4;        ///< ... the first this many only
-inline constexpr int CritSlideMs = 120;   ///< the Critterpedia's cells slide in from the side on a kind tab, ease-out cubic
-inline constexpr int CritSlidePx = 16;
-inline constexpr int MonthSlideMs = 220;  ///< the calendar's month slides in from the side, ease-out quadratic
+// WHY: LStorageNoticeWin_In slides in over 8 frames ease-out (MOTION-SPEC.md); the travel stops 18 px short of the card edge DESIGN.md keeps clear (the calendar's last day column and a Critterpedia row's picture sit 18 / 21 px in)
+inline constexpr int CritSlideMs = 267;   ///< the Critterpedia's rows slide in from the side on a kind tab once their pictures are in, ease-out cubic
+inline constexpr int CritSlidePx = 18;
+inline constexpr int MonthSlideMs = 267;  ///< the calendar's month slides in from the side, ease-out cubic
+inline constexpr int SlideWaitMs = 300;   ///< a slide waits for its new pictures this long at most (CoverHoldMs)
 inline constexpr Key TickOffCurve[] = {{0, 1000}, {4, 300}};                          ///< BtnOpt_Root_Check (0.3 -> 1) run back
 inline constexpr Key TickOffAlphaCurve[] = {{0, 1000}, {4, 0}};                       ///< ... fading over the same 4 frames
 
@@ -190,11 +192,13 @@ inline constexpr int PopInCurveMs = CurveMs(PopInCurve);
 inline constexpr int CloseCurveMs = CurveMs(CloseCurve);
 inline constexpr int MarkPopCurveMs = CurveMs(MarkPopCurve);
 inline constexpr int SettleCurveMs = CurveMs(SettleCurve);
-// WHY: Home's island moves to its new rest on Telop_In's lower line (P_Line_01 transY, x1000 of the way, sampled per frame): past its rest by 7.6 % at f5, back by f8
-inline constexpr Key MapLandCurve[] = {{0, 0}, {1, 220}, {2, 512}, {3, 798}, {4, 1000}, {5, 1076}, {6, 1068}, {7, 1025}, {8, 1000}};
+// WHY: Home's island moves to its new rest on MenuDevice_In's screen scaleX (0.5 -> 1.1 at f4 -> 0.98 -> 1.02 -> 1, MOTION-SPEC.md), x1000 of the way: 20 % past its rest at f4, a small swing back, at rest by f8
+inline constexpr Key MapLandCurve[] = {{0, 0}, {1, 456}, {2, 840}, {3, 1100}, {4, 1200}, {5, 1080}, {6, 960}, {7, 1040}, {8, 1000}};
 inline constexpr int MapLandMs = CurveMs(MapLandCurve);
-inline constexpr int BarRiseLeadMs = static_cast<int>(4 * FrameMs);
-static_assert(MapLandCurve[4].frame == 4 && MapLandCurve[4].value == 1000 && MapLandMs == PageOpenMs && BarRiseLeadMs == 133);
+inline constexpr int BarRiseLeadMs = static_cast<int>(FrameMs);
+inline constexpr int BarCloseLeadMs = static_cast<int>(FrameMs);
+static_assert(MapLandCurve[4].value == 1200 && MapLandMs == PageOpenMs && BarRiseLeadMs == 33 && BarCloseLeadMs == 33 &&
+              PressCurve[1].value < PressCurve[2].value);
 /// the first frame after the runtime's grow (GrowMs): the new page is drawn live again
 inline constexpr int LandFrames = (GrowMs * 3 + 99) / 100;
 inline constexpr int LandMs = 300;

@@ -107,7 +107,8 @@ struct View {
     int64_t date = 0;
     std::array<int64_t, Slots> slot{};
     uint32_t loaded = 0;
-    int64_t sel_ms = 0, month_ms = 0, press_ms = 0, pick_ms = 0;
+    int64_t sel_ms = 0, month_ms = 0, press_ms = 0, pick_ms = 0, slide_ms = 0;
+    int k_gone = 0, k_n = 0;
     int dir = 0;
     uint32_t change = 1;
     int plate_slot = -1;
@@ -133,5 +134,23 @@ struct Motion {
     int slide = 0, pop = 1000, plate = 1000, press = 1000, pick = 1000;
 };
 Motion MotionOf(const View& v, int64_t now_ms);
+
+/// the legend card's bottom on a month change: eases to its new place (ey) with the month's slide; gd = the body
+/// variant that ends above it, en = the legend rows that fit above it
+// WHY: the manifest's legend (patch_v5pagesA, patch_rdpages1) has rows of two marks 74 px apart, the name 15 px above the icon's centre line
+inline constexpr int LegendPitchPx = 74;
+struct Legend {
+    int ey = 0, gd = 0, en = 0;
+};
+class LegendEase {
+public:
+    Legend Step(int gone, int n, int64_t now, bool animate);
+
+private:
+    int from_ = 0, to_ = 0;
+    int64_t ms_ = 0;
+    bool set_ = false;
+    int At(int64_t now) const;
+};
 
 }

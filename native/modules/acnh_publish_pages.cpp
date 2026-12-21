@@ -364,11 +364,20 @@ bool Publisher::CanCraft(const Catalog::Recipe& r, std::unordered_map<uint16_t, 
 
 constexpr int CritCellW = 142, CritCellH = 84;
 
+uint64_t Publisher::SlideGo(uint64_t change, uint64_t now, bool quiet) {
+    const uint64_t since = now - change;
+    return since >= static_cast<uint64_t>(motion::SlideWaitMs) || (quiet && since >= static_cast<uint64_t>(motion::CoverQuietMs)) ? now : 0;
+}
+
 void Publisher::PublishCritSlide(const EdenDsmodHostApi& host) {
     constexpr uint64_t SlideMs = motion::CritSlideMs;
     int64_t x = 0;
-    if (crit_slide_ms) {
-        const uint64_t gone = live::NowMs() - crit_slide_ms;
+    if (crit_slide_ms && !crit_slide_go)
+        crit_slide_go = SlideGo(crit_slide_ms, live::NowMs(), pics_quiet);
+    if (crit_slide_ms && !crit_slide_go) {
+        x = crit_slide_from;
+    } else if (crit_slide_ms) {
+        const uint64_t gone = live::NowMs() - crit_slide_go;
         if (gone < SlideMs) {
             const double left = 1.0 - static_cast<double>(gone) / SlideMs;
             x = std::lround(crit_slide_from * left * left * left);
@@ -595,6 +604,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     if (k != crit_was_kind) {
         crit_slide_from = k > crit_was_kind ? motion::CritSlidePx : -motion::CritSlidePx;
         crit_slide_ms = moves ? live::NowMs() : 0;
+        crit_slide_go = 0;
     } else if (crit_filter != crit_was_filter && moves) {
         crit_flt_par ^= 1;
     }

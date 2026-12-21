@@ -44,12 +44,19 @@ void Publisher::CalStatus(Out& o) {
     o.I("cal.wait", cal_view.Loaded() ? 0 : 1);
     for (int i = 0; i < cal::Slots; ++i)
         o.I("cal.r." + std::to_string(i), cal_view.slot[static_cast<size_t>(i)]);
+    if (cal_view.month_ms && !cal_view.slide_ms)
+        cal_view.slide_ms = static_cast<int64_t>(SlideGo(static_cast<uint64_t>(cal_view.month_ms), live::NowMs(), pics_quiet));
     const cal::Motion m = cal::MotionOf(cal_view, static_cast<int64_t>(live::NowMs()));
     o.I("cal.slide", m.slide);
     o.I("cal.pop", m.pop);
     o.I("cal.plate", m.plate);
     o.I("cal.press", m.press);
     o.I("cal.pick", m.pick);
+    const cal::Legend k = cal_legend.Step(cal_view.k_gone, cal_view.k_n, static_cast<int64_t>(live::NowMs()),
+                                          cal_view.open && cal_view.month_ms != 0);
+    o.I("cal.k.ey", k.ey);
+    o.I("cal.k.gd", k.gd);
+    o.I("cal.k.en", k.en);
 }
 
 void Publisher::BuildCalendar(const live::LiveSnapshot& s) {

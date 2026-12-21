@@ -7,7 +7,6 @@
 
 #include "acnh_map_layout.h"
 #include "acnh_motion.h"
-#include "acnh_press.h"
 
 namespace acnh::home_bar {
 
@@ -28,7 +27,7 @@ public:
         closed_sig_ = sig_;
         tap_ = now;
         open_ = 0;
-        Move(now + press::DownMs, HomeMapDy(0), now);
+        Move(now + motion::BarCloseLeadMs, HomeMapDy(0), now);
         return true;
     }
 
@@ -64,12 +63,13 @@ public:
         Frame f{rows, 1, dy_, rows, 0};
         if (tap_) {
             const uint64_t t = now - tap_;
-            f.on = t < press::DownMs ? 1 : 0;
-            if (t >= press::DownMs + motion::BarFadeMs) {
+            constexpr uint64_t lead = motion::BarCloseLeadMs;
+            f.on = t < lead ? 1 : 0;
+            if (t >= lead + motion::BarFadeMs) {
                 tap_ = 0;
                 f.n = f.rows = 0;
-            } else if (t >= press::DownMs) {
-                f.sink = Sink(static_cast<double>(t - press::DownMs));
+            } else if (t >= lead) {
+                f.sink = Sink(static_cast<double>(t - lead));
             }
         } else if (closed_) {
             f.n = f.on = f.rows = 0;

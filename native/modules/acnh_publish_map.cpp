@@ -74,10 +74,12 @@ void Publisher::PublishHomeBar(const EdenDsmodHostApi& host) {
     const home_bar::Frame f = home_bar.Step(live::NowMs(), ev_live_n, ev_bar_sig);
     bar_rows = f.rows;
     map_dy_now = f.dy;
+    bar_sink_now = f.sink;
     if (!host.publish_i64)
         return;
     host.publish_i64(host.userdata, "ev.bar.n", f.n);
     host.publish_i64(host.userdata, "ev.bar.on", f.on);
+    host.publish_i64(host.userdata, "ev.bar.tap", home_bar.Taps(live::NowMs()) ? 1 : 0);
     host.publish_i64(host.userdata, "ev.bar.dy", f.sink);
     host.publish_i64(host.userdata, "ev.bar.xy", f.sink + std::lround(BarTopPx(std::max(f.n, 1)) - BarTopPx(3)));
     host.publish_i64(host.userdata, "home.mapdy", f.dy);
@@ -102,7 +104,7 @@ void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapsho
             return no_edge();
         x = a->second.first, z = a->second.second;
     }
-    const EdgeFrame frame = CardFrameAt(bar_rows, rib_w_px, map_dy_now);
+    const EdgeFrame frame = CardFrameAt(bar_rows, rib_w_px, map_dy_now, bar_sink_now);
     const auto at = PlayerPinSpot(x, z);
     host.publish_f64(host.userdata, "player.x", at[0]);
     host.publish_f64(host.userdata, "player.z", at[1]);

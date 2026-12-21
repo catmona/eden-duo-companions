@@ -420,6 +420,7 @@ bool View::Do(std::string_view n, int64_t a, int64_t today, int64_t now) {
         const int to = g.y * 12 + g.m - 1;
         if (to != ym && ym) {
             month_ms = now;
+            slide_ms = 0;
             dir = to > ym ? 1 : -1;
         }
         ym = to;
@@ -502,12 +503,41 @@ Motion MotionOf(const View& v, int64_t now) {
     if (p >= 0 && p < 1)
         m.press = static_cast<int>(std::lround(1000 - 220 * std::sin(p * 3.14159265)));
     constexpr double SlideMs = motion::MonthSlideMs;
-    const double x = v.month_ms ? static_cast<double>(now - v.month_ms) / SlideMs : 1;
+    const double x = v.month_ms ? (v.slide_ms ? static_cast<double>(now - v.slide_ms) / SlideMs : 0) : 1;
     if (x >= 0 && x < 1)
-        m.slide = static_cast<int>(std::lround(v.dir * 12 * (1 - x) * (1 - x)));
+        m.slide = static_cast<int>(std::lround(v.dir * 18 * (1 - x) * (1 - x) * (1 - x)));
     else if (v.month_ms && x >= 1)
-        m.slide = motion::Settle(-v.dir, static_cast<double>(now - v.month_ms) - SlideMs);
+        m.slide = motion::Settle(-v.dir, static_cast<double>(now - v.slide_ms) - SlideMs);
     return m;
+}
+
+int LegendEase::At(int64_t now) const {
+    if (!ms_)
+        return to_;
+    const double x = static_cast<double>(now - ms_) / motion::MonthSlideMs;
+    if (x >= 1)
+        return to_;
+    return from_ + static_cast<int>(std::lround((to_ - from_) * motion::EaseInOut(x)));
+}
+
+Legend LegendEase::Step(int gone, int n, int64_t now, bool animate) {
+    const int target = -LegendPitchPx * gone;
+    if (!set_ || !animate) {
+        from_ = to_ = target;
+        ms_ = 0;
+        set_ = true;
+    } else if (target != to_) {
+        from_ = At(now);
+        to_ = target;
+        ms_ = now;
+    }
+    Legend l;
+    l.ey = At(now);
+    if (l.ey == to_)
+        ms_ = 0;
+    l.gd = std::clamp((-l.ey + LegendPitchPx - 1) / LegendPitchPx, 0, 2);
+    l.en = l.gd <= gone ? n : std::min(n, 2 * (3 - l.gd));
+    return l;
 }
 
 namespace {
@@ -880,8 +910,11 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     const size_t kn = std::min<size_t>(krows.size(), 8);
     // WHY: the manifest's legend (patch_v5pagesA, patch_rdpages1) has rows of two marks 74 px apart, the name 15 px above the icon's centre line
     constexpr int64_t LegendRowPx = 74, LegendLinePx = 15;
+    static_assert(LegendRowPx == LegendPitchPx);
     const int64_t gone = kn > 6 ? 0 : 3 - static_cast<int64_t>(std::max<size_t>((kn + 1) / 2, 1));
     o.I("cal.k.n", static_cast<int64_t>(kn));
+    v.k_gone = static_cast<int>(gone);
+    v.k_n = static_cast<int>(kn);
     o.I("cal.k.gone", gone);
     o.I("cal.k.dy", -LegendRowPx * gone);
     for (size_t j = 0; j < 8; ++j) {

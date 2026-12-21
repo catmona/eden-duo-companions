@@ -66,8 +66,8 @@ inline double HomeZ(double page_y, int dy) {
 struct EdgeFrame {
     double x0 = kFrameX0, x1 = kFrameX1, z0 = 0, z1 = 0, card_z1 = 0, rib_w = 360.0;
 };
-inline EdgeFrame CardFrameAt(int live_events, double rib_w, int dy) {
-    return {kFrameX0, kFrameX1, HomeZ(kCardTopPx, dy), HomeZ(BarTopPx(live_events), dy), HomeZ(kCardBottomPx, dy), rib_w};
+inline EdgeFrame CardFrameAt(int live_events, double rib_w, int dy, int sink = 0) {
+    return {kFrameX0, kFrameX1, HomeZ(kCardTopPx, dy), HomeZ(BarTopPx(live_events) + (live_events > 0 ? sink : 0), dy), HomeZ(kCardBottomPx, dy), rib_w};
 }
 inline EdgeFrame CardFrame(int live_events, double rib_w = 360.0) {
     return CardFrameAt(live_events, rib_w, HomeMapDy(live_events));

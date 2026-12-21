@@ -276,6 +276,7 @@ private:
     home_bar::Bar home_bar;
     int bar_rows = 0;
     int map_dy_now = 0;
+    int bar_sink_now = 0;
     void PublishHomeBar(const EdenDsmodHostApi& host);
     int ev_live_n_held = 0;        ///< last nonzero ev.live.n: the Today chips hide on it (kept through their fade)
     std::vector<int> ev_live_list; ///< live events in priority order, as the chips show them
@@ -483,7 +484,10 @@ private:
     int crit_was_kind = -1, crit_was_filter = -1, crit_flt_par = 0, crit_slide_from = 0;
     size_t crit_was_n = 0;
     bool crit_quiet = true;
-    uint64_t crit_slide_ms = 0;
+    uint64_t crit_slide_ms = 0, crit_slide_go = 0;
+    bool pics_quiet = true; ///< no picture loading and none landed for CoverQuietMs (the last tick's)
+    /// a slide's start: SlideWaitMs after its change at the latest, else once its pictures are in
+    static uint64_t SlideGo(uint64_t change, uint64_t now, bool quiet);
     void PublishCritSlide(const EdenDsmodHostApi& host);
 
     turnips::Page turn_page;
@@ -629,6 +633,7 @@ private:
     void BuildCollection(const live::LiveSnapshot& s);
 
     cal::View cal_view;
+    cal::LegendEase cal_legend;
     Out o_cal;
     int64_t cal_today = 0; ///< game day, 0 = no clock yet
     int cal_today_ym = 0;  ///< the game day's month (y * 12 + m - 1) at the last build: the shown month follows it only when it changes

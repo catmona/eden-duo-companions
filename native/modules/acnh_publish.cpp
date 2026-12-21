@@ -1202,6 +1202,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             pics_in = !cover_capped || (!busy && live::NowMs() - act >= motion::CoverQuietMs) ||
                       ms - page_ms >= motion::PicsMaxMs || ms < page_ms;
         status.I("pg.pics", pics_in);
+        pics_quiet = !busy && (!act || live::NowMs() - act >= motion::CoverQuietMs);
         status.I("chk.stamp", acnh::pop::Stamp(chk_day, ms));
         status.I("chk.unstamp", acnh::pop::Unstamp(chk_day, ms));
     }
