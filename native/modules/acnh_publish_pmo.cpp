@@ -28,7 +28,8 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     if (!s.bag_open)
         pmo_dismissed = false;
     const int slots = std::clamp(s.pocket_slots, 0, std::min<int>(40, static_cast<int>(s.pockets.size())));
-    const int cur = s.bag_open && s.bag_cursor >= 0 && s.bag_cursor < slots ? s.bag_cursor : -1;
+    const bool worn = s.bag_open && s.worn_open;
+    const int cur = s.bag_open && !worn && s.bag_cursor >= 0 && s.bag_cursor < slots ? s.bag_cursor : -1;
     const bool on = s.bag_open && cat && lang >= 0 && slots > 0 && !pmo_dismissed &&
                     !page_priority::Yields(page_priority::Pg::Pockets, claims);
     pmo_shown = on;
@@ -46,6 +47,9 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     key = Mix(key, (uint64_t(s.donated.size()) << 32) | s.fruit);
     key = Mix(key, s.case_table != nullptr);
     key = Mix(key, s.donated_ok ? 1 : 0);
+    key = Mix(key, worn ? 1 : 0);
+    for (const auto& w : s.worn)
+        key = Mix(key, (uint64_t{w.id} << 32) | w.free);
     if (key == o_pmo.key)
         return;
     o_pmo.key = key;
@@ -66,6 +70,29 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
             return 0;
         return item == s.fruit ? ci->price / 20 : ci->price / 4;
     };
+    // WHY: the ItemKind label is matched by its CRC, whatever its prefix
+    const auto kind_label = [&](const auto* ci) {
+        std::string kl;
+        if (ci)
+            if (const Bcsv* ik = cat->Table("ItemKind"))
+                for (size_t r = 0; r < ik->Rows(); ++r) {
+                    const std::string lab = ik->Str(r, Bcsv::Key("Label", "string32"));
+                    if (Crc32(lab) == ci->kind) {
+                        kl = lab.starts_with("Kind_") ? lab.substr(5) : lab;
+                        break;
+                    }
+                }
+        return kl;
+    };
+    const auto count_of = [&](uint16_t id, int& held, int& stor) {
+        held = stor = 0;
+        for (int i = 0; i < slots; ++i)
+            if (!s.pockets[static_cast<size_t>(i)].Empty() && s.pockets[static_cast<size_t>(i)].id == id)
+                held += StackCount(*cat, s.pockets[static_cast<size_t>(i)]);
+        for (const auto& c : s.chest)
+            if (!c.Empty() && c.id == id)
+                stor += StackCount(*cat, c);
+    };
 
     int used = 0;
     for (int i = 0; i < 40; ++i) {
@@ -73,10 +100,11 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         const live::Item& it = s.pockets[static_cast<size_t>(i)];
         const int n = i < slots && !it.Empty() ? StackCount(*cat, it) : 0;
         used += n > 0;
-        o_pmo.I(p + "count", n);
-        o_pmo.I(p + "slot", i < slots ? 1 : 0);
-        o_pmo.T(p + "icon", n > 0 ? std::string{Key} + "icon/item/" + std::to_string(it.id) + "?s=96&trim=1" : "");
-        o_pmo.T("txt." + p + "n", n >= 2 ? "x" + std::to_string(n) : "");
+        const int shown = worn ? 0 : n;
+        o_pmo.I(p + "count", shown);
+        o_pmo.I(p + "slot", i < slots && !worn ? 1 : 0);
+        o_pmo.T(p + "icon", shown > 0 ? std::string{Key} + "icon/item/" + std::to_string(it.id) + "?s=96&trim=1" : "");
+        o_pmo.T("txt." + p + "n", shown >= 2 ? "x" + std::to_string(n) : "");
     }
     o_pmo.T("txt.pmo.sub", (used >= slots ? "Bag full  \xC2\xB7  " : "") + std::to_string(used) + " of " +
                                std::to_string(slots));
@@ -89,22 +117,12 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
 
     const bool look = cur >= 0 && !s.pockets[static_cast<size_t>(cur)].Empty();
     o_pmo.I("pmo.look.on", look ? 1 : 0);
-    o_pmo.I("pmo.look.off", look ? 0 : 1);
+    o_pmo.I("pmo.look.off", look || worn ? 0 : 1);
     if (look) {
         const live::Item& it = s.pockets[static_cast<size_t>(cur)];
         const int k = book(it.id);
         const auto* ci = cat->FindItem(it.id);
-        // WHY: the ItemKind label is matched by its CRC, whatever its prefix
-        std::string kl;
-        if (ci)
-            if (const Bcsv* ik = cat->Table("ItemKind"))
-                for (size_t r = 0; r < ik->Rows(); ++r) {
-                    const std::string lab = ik->Str(r, Bcsv::Key("Label", "string32"));
-                    if (Crc32(lab) == ci->kind) {
-                        kl = lab.starts_with("Kind_") ? lab.substr(5) : lab;
-                        break;
-                    }
-                }
+        const std::string kl = kind_label(ci);
         static const std::pair<const char*, const char*> kTool[] = {
             {"Net", "net"},       {"FishingRod", "fishing rod"}, {"Shovel", "shovel"},   {"Axe", "axe"},
             {"AxeStone", "axe"},  {"Slingshot", "slingshot"},    {"Ladder", "ladder"},   {"Watering", "watering can"},
@@ -158,12 +176,7 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         o_pmo.T("txt.pmo.sell", e > 0 ? Num(e) : "-");
         o_pmo.I("pmo.sell.on", e > 0 ? 1 : 0);
         int held = 0, stor = 0;
-        for (int i = 0; i < slots; ++i)
-            if (!s.pockets[static_cast<size_t>(i)].Empty() && s.pockets[static_cast<size_t>(i)].id == it.id)
-                held += StackCount(*cat, s.pockets[static_cast<size_t>(i)]);
-        for (const auto& c : s.chest)
-            if (!c.Empty() && c.id == it.id)
-                stor += StackCount(*cat, c);
+        count_of(it.id, held, stor);
         o_pmo.T("txt.pmo.held", Num(held));
         o_pmo.T("txt.pmo.stor", s.chest.empty() ? "-" : Num(stor));
     } else {
@@ -176,6 +189,39 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         o_pmo.T("txt.pmo.band", "");
         o_pmo.I("pmo.sell.on", 0);
     }
+
+    static const std::pair<const char*, const char*> kWorn[] = {
+        {"Tops", "top"},         {"OnePiece", "dress"},     {"Bottoms", "bottoms"}, {"Cap", "headwear"},
+        {"Helmet", "headwear"},  {"Accessory", "accessory"}, {"Socks", "socks"},    {"Shoes", "shoes"},
+        {"Bag", "bag"},          {"Umbrella", "umbrella"},   {"Marine", "wetsuit"}};
+    int wn = 0;
+    for (const live::Item& w : s.worn) {
+        const auto* ci = w.Empty() ? nullptr : cat->FindItem(w.id);
+        if (!worn || !ci)
+            continue;
+        const std::string p = "pmo.w" + std::to_string(wn) + ".";
+        std::string kind = "Clothing";
+        const std::string kl = kind_label(ci);
+        for (const auto& [lab, word] : kWorn)
+            if (kl == lab)
+                kind += std::string{"  \xC2\xB7  "} + word;
+        o_pmo.I(p + "on", 1);
+        o_pmo.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(w.id) + "?s=96&trim=1");
+        o_pmo.T("txt." + p + "kind", kind);
+        o_pmo.T("txt." + p + "name", ItemTitle(s, w.id, w.free, false));
+        const int64_t e = each(w.id);
+        o_pmo.T("txt." + p + "sell", e > 0 ? Num(e) : "-");
+        o_pmo.I(p + "sell.on", e > 0 ? 1 : 0);
+        int held = 0, stor = 0;
+        count_of(w.id, held, stor);
+        o_pmo.T("txt." + p + "held", Num(held));
+        o_pmo.T("txt." + p + "stor", s.chest.empty() ? "-" : Num(stor));
+        ++wn;
+    }
+    for (int j = wn; j < static_cast<int>(s.worn.size()); ++j)
+        o_pmo.I("pmo.w" + std::to_string(j) + ".on", 0);
+    o_pmo.I("pmo.worn.on", worn ? 1 : 0);
+    o_pmo.I("pmo.worn.none", worn && wn == 0 ? 1 : 0);
 
     struct Group {
         uint16_t id;
