@@ -97,8 +97,9 @@ inline SelView HomeView(int live_events) {
     v.mid_y = kMapMidPx + HomeMapDy(live_events);
     return v;
 }
+inline constexpr double kPlateDropPx = 90.0;
 inline std::array<double, 2> PlateSpotPx(double x, double below, double above, double pw, int live_events,
-                                         const std::vector<std::array<double, 5>>& keep = {}) {
+                                         const std::vector<std::array<double, 5>>& keep = {}, bool centred = false) {
     const double top_px = kMapTopPx + HomeMapDy(live_events);
     const double l = kMapX0Px + kCardInsetPx, r = kMapX0Px + kMapWPx - kCardInsetPx;
     const double t = top_px + kCardInsetPx, b = std::min(top_px + kMapHPx, BarTopPx(live_events)) - kCardInsetPx;
@@ -106,10 +107,11 @@ inline std::array<double, 2> PlateSpotPx(double x, double below, double above, d
     double top = below + kPlateGapPx;
     if (top + h > b)
         top = above - kPlateGapPx - h;
+    const bool under = top == below + kPlateGapPx;
     top = std::max(t, std::min(top, b - h));
     const double lo = l + pw / 2, hi = r - pw / 2, cx0 = std::max(lo, std::min(x, hi));
     const double reach = std::max(std::abs(cx0 - x), pw / 2 - kPlateHoldPx);
-    const auto cost = [&](double cx) {
+    const auto cost = [&](double cx, double top) {
         double c = 0;
         for (const auto& k : keep) {
             const double ox = std::min(cx + pw / 2 + kPlateGapPx, k[2]) - std::max(cx - pw / 2 - kPlateGapPx, k[0]);
@@ -119,11 +121,17 @@ inline std::array<double, 2> PlateSpotPx(double x, double below, double above, d
         }
         return c;
     };
-    double best = cx0, least = cost(cx0);
+    if (centred && under && cost(cx0, top) > 0)
+        for (double d = 0; d <= pw / 6; d += 2)
+            for (double down = 0; down <= kPlateDropPx && top + down + h <= b; down += 2)
+                for (const double cx : {cx0 - d, cx0 + d})
+                    if (cx >= lo && cx <= hi && std::abs(cx - x) <= pw / 6 && cost(cx, top + down) == 0)
+                        return {cx, top + down + kPlateHPx / 2};
+    double best = cx0, least = cost(cx0, top);
     for (double d = 2; least > 0 && d <= 2 * pw; d += 2)
         for (const double cx : {cx0 - d, cx0 + d})
             if (cx >= lo && cx <= hi && std::abs(cx - x) <= reach)
-                if (const double c = cost(cx); c < least)
+                if (const double c = cost(cx, top); c < least)
                     least = c, best = cx;
     return {best, top + kPlateHPx / 2};
 }

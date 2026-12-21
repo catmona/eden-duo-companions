@@ -408,7 +408,7 @@ std::array<long, 2> Publisher::FacPlate(const std::array<double, 5>& f, const li
     const SelView v = HomeView(ev_live_n);
     const double y = v.PxY(f[2]);
     const auto at = PlateSpotPx(v.PxX(f[1]), y + f[3] / 2, y - f[3] / 2, f[4], ev_live_n,
-                                PlateKeep(v, false, plate_icons, plate_badges, s));
+                                PlateKeep(v, false, plate_icons, plate_badges, s), true);
     return {std::lround(v.X(at[0]) * 10), std::lround(v.Z(at[1]) * 10)};
 }
 
