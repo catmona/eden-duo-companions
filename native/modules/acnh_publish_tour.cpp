@@ -42,7 +42,7 @@ void Publisher::BuildTour(const live::LiveSnapshot& s) {
     const int look = look_now == 1 ? 2 : look_now == 2 ? 3 : (s.h >= 19 || s.h <= 4 || look_now == 3) ? 1 : 0;
     const TourPreset p = FindTourPreset(services.catalog, id);
     // WHY: the map image is 752 x 928 at the mystery page's sea panel (24, 128): patch_rdmap1.mystery_final
-    constexpr int MapW = 752, MapH = 928, PanelX = 24, PanelY = 128;
+    constexpr int MapW = 752, MapH = 928, PanelX = 20, PanelY = 128;
     float me_x = 0, me_y = 0, vil_x = 0, vil_y = 0;
     const bool me = p.field >= 0 && s.pos_ok && TourMapPx(s.px, s.pz, MapW, MapH, me_x, me_y);
     std::string vil;

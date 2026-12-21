@@ -23,9 +23,10 @@ namespace acnh {
 using namespace pub;
 
 namespace {
-constexpr int MusTextW = 198, MzNameW = 128;
+constexpr int MusTextW = 198, MzNameW = 138, NameLine = 22;
 // WHY: the runtime wraps a name past NameFits on its own and the lab does not, so the break is made here and both
-// draw the same lines; the pipeline grows a two-line name upward by the line pitch this returns 1 for
+// draw the same lines; the pipeline moves what sits under or over a two-line name by the line pitch this returns 1 for;
+// a name with no break that fits breaks after its first word, never inside a word
 std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* two) {
     *two = 0;
     if (DrawnW(w, t, px) <= NameFits(wrap))
@@ -37,7 +38,8 @@ std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int*
         }
     }
     *two = 1;
-    return t;
+    const size_t sp = t.find(' ');
+    return sp == std::string::npos ? t : t.substr(0, sp) + "\n" + t.substr(sp + 1);
 }
 
 bool Prop(const char* name) {
@@ -415,8 +417,10 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.price > b.price; });
     }
     // WHY: the column beside the island's map holds seven rows of two critters; each kind gets one row (or none),
-    // then each further row goes to the kind with the most critters still hidden; a kind shows at most twelve
-    constexpr int PerRow = 2, AllRows = 7, MaxRows = 6, HeadH = 66, RowH = 88, BandGap = 30, EmptyH = 40;
+    // then each further row goes to the kind with the most critters still hidden; a kind shows at most twelve; a kind
+    // with critters left over gets its "and N more" line under its rows, and rows go while the column overflows
+    constexpr int PerRow = 2, AllRows = 7, MaxRows = 6, HeadH = 72, RowH = 80, BandGap = 22, EmptyH = 40, MoreH = 36,
+                  ColumnH = 900;
     int band_rows[3] = {};
     int left = AllRows;
     for (int k = 0; k < 3; ++k)
@@ -431,6 +435,19 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             break;
         ++band_rows[best], --left;
     }
+    auto has_more = [&](int k) { return static_cast<int>(kind_rows[k].size()) > band_rows[k] * PerRow; };
+    auto band_h = [&](int k) { return HeadH + (band_rows[k] ? band_rows[k] * RowH : EmptyH) + (has_more(k) ? MoreH : 0); };
+    for (;;) {
+        int total = 2 * BandGap, most = 1, cut = -1;
+        for (int k = 0; k < 3; ++k) {
+            total += band_h(k);
+            if (band_rows[k] > most)
+                most = band_rows[k], cut = k;
+        }
+        if (total <= ColumnH || cut < 0)
+            break;
+        --band_rows[cut];
+    }
     int band_y = 0;
     for (int k = 0; k < 3; ++k) {
         const std::vector<Row>& rows = kind_rows[k];
@@ -439,7 +456,8 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         o.I(p + "y", band_y);
         const int top_y = band_y;
         o.I(p + "rows", band_rows[k]);
-        band_y += HeadH + (band_rows[k] ? band_rows[k] * RowH : EmptyH) + BandGap;
+        o.I(p + "my", top_y + (band_rows[k] - 1) * RowH);
+        band_y += band_h(k) + BandGap;
         o.I(p + "n", ok ? static_cast<int64_t>(rows.size()) : -1);
         o.T(p + "none", ok && rows.empty() ? (de ? "Gerade nichts Neues" : "Nothing new out now") : "");
         static const char* const En[] = {"bugs", "fish", "sea creatures"};
@@ -482,10 +500,9 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             int two = 0;
             const std::string nm = i < pn ? BreakName(widths, ItemTitle(s, rows[i].item), 20, MzNameW, &two) : std::string{};
             o.T(q + "name", nm);
-            // WHY: a two-line name grows upward so the price rows stay level across the row, and its disc rises by half a
-            // line so the block stays centred on it (pipeline MZ_NAME_W)
-            o.I(q + "ny", top_y - (two ? 22 : 0));
-            o.I(q + "dy", top_y - (two ? 11 : 0));
+            o.I(q + "ny", top_y);
+            o.I(q + "dy", top_y);
+            o.I(q + "py", top_y + (two ? NameLine : 0));
             const std::string price = i < pn && rows[i].price > 0 ? Num(rows[i].price) : std::string{};
             o.T(q + "price", price);
             o.I(q + "bx", price.empty() ? 0 : -DrawnW(widths, price, 26));
