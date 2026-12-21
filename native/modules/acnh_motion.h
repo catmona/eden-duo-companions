@@ -153,6 +153,8 @@ inline constexpr Key AppRockCurve[] = {{8, 0}, {9, -2700}, {10, 2300}, {13, 0}};
 inline constexpr Key SettleCurve[] = {{0, 0}, {1, 2000}, {3, 0}};
 inline constexpr int EnterStepFrames = 2; ///< a list's, card row's items pop in this many frames apart (the game has no row stagger)
 inline constexpr int EnterMax = 4;        ///< ... the first this many only
+inline constexpr int CritSlideMs = 120;   ///< the Critterpedia's cells slide in from the side on a kind tab, ease-out cubic
+inline constexpr int MonthSlideMs = 220;  ///< the calendar's month slides in from the side, ease-out quadratic
 
 template <std::size_t N>
 constexpr int CurveMs(const Key (&k)[N]) {

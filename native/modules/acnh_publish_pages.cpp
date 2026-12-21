@@ -364,7 +364,7 @@ bool Publisher::CanCraft(const Catalog::Recipe& r, std::unordered_map<uint16_t, 
 constexpr int CritCellW = 142, CritCellH = 84;
 
 void Publisher::PublishCritSlide(const EdenDsmodHostApi& host) {
-    constexpr uint64_t SlideMs = 120;
+    constexpr uint64_t SlideMs = motion::CritSlideMs;
     int64_t x = 0;
     if (crit_slide_ms) {
         const uint64_t gone = live::NowMs() - crit_slide_ms;

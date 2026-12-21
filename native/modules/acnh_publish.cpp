@@ -933,7 +933,9 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     if (press_ms && !press_run.empty() && live::NowMs() - press_ms >= acnh::press::DownMs) {
         const std::string run = std::move(press_run);
         press_run.clear();
-        if (Action(run.c_str(), press_arg))
+        const bool open = run == "note_open" ? note_open : run == "cal_open" ? cal_view.open : run == "coll_open" && coll_open != 0;
+        const bool stamp = acnh::press::LandStamp(run, press_arg, page, open);
+        if (Action(run.c_str(), press_arg) && stamp)
             land_ms = live::NowMs();
     }
     {
@@ -1007,8 +1009,9 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             down = t < acnh::press::DownMs ? 1 : 0;
             if (t >= acnh::press::DownMs || t > 5000) {
                 clock_press_ms = 0;
-                CalAction("cal_open", 0);
-                land_ms = live::NowMs();
+                const bool stamp = acnh::press::LandStamp("cal_open", 0, page, cal_view.open);
+                if (CalAction("cal_open", 0) && stamp)
+                    land_ms = live::NowMs();
             }
         }
         status.I("v5.clock.press", sc);
@@ -1031,6 +1034,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         for (const auto& [k, v] : land)
             status.I(k, v);
     }
+    status.I("pg.land", land_ms ? 1 : 0);
     status.I("pr.go", press_go);
     if (press_go) {
         status.I("pr.v", press_v);

@@ -94,17 +94,18 @@ int main() {
     };
     CHECK(Land(-1).empty() && Land(acnh::motion::EnterMs).empty());
     CHECK(land(0, "pg.rock", 1) == 0 && land(266, "pg.rock", 1) == 0);
-    CHECK(land(300, "pg.rock", 0) == 2700 && land(10 * acnh::motion::FrameMs, "pg.rock", 0) == -2300 && land(434, "pg.rock", 1) == 1);
+    CHECK(land(300, "pg.rock", 0) == 2700 && land(10 * acnh::motion::FrameMs, "pg.rock", 0) == -2300 && land(434, "pg.rock", 1) == 0 && land(767, "pg.rock", 1) == 0);
     for (int t = 0; t < acnh::motion::AppRockCurveMs; ++t)
         CHECK(land(t, "pg.rock", 9999) >= -2300 && land(t, "pg.rock", 9999) <= 2700);
     std::printf("rock 300/333/400/434 ms: %d %d %d %d\n", land(300, "pg.rock", 0), land(10 * acnh::motion::FrameMs, "pg.rock", 0), land(400, "pg.rock", 0), land(434, "pg.rock", 1));
-    CHECK(land(0, "en.0", 0) == 950 && land(300, "en.0", 0) == 950 && land(467, "en.0", 0) == 1020 &&
-          land(567, "en.0", 0) == 1000);
-    CHECK(land(367, "en.1", 0) == 950 && land(534, "en.1", 0) == 1020 && land(667, "en.3", 0) == 1020);
-    CHECK(land(767, "en.3", 0) == 1000 && land(0, "en.4", -1) == -1);
+    CHECK(land(0, "pg.en.0", 0) == 950 && land(300, "pg.en.0", 0) == 950 && land(467, "pg.en.0", 0) == 1020 &&
+          land(567, "pg.en.0", 0) == 1000);
+    CHECK(land(367, "pg.en.1", 0) == 950 && land(534, "pg.en.1", 0) == 1020 && land(667, "pg.en.3", 0) == 1020);
+    CHECK(land(767, "pg.en.3", 0) == 1000 && land(0, "pg.en.4", -1) == -1);
     for (int t = 0; t < acnh::motion::EnterMs; ++t)
-        for (const char* k : {"en.0", "en.1", "en.2", "en.3"})
+        for (const char* k : {"pg.en.0", "pg.en.1", "pg.en.2", "pg.en.3"})
             CHECK(land(t, k, 0) >= 950 && land(t, k, 0) <= 1020);
+    CHECK(land(300, "pg.pop", 0) == 950 && land(467, "pg.pop", 0) == 1020 && land(567, "pg.pop", 0) == 1000);
     CHECK(acnh::motion::Settle(1, 0) == 0 && acnh::motion::Settle(1, 33.4) == 2 && acnh::motion::Settle(-1, 33.4) == -2 && acnh::motion::Settle(1, 67) == 1 &&
           acnh::motion::Settle(1, 100) == 0 && acnh::motion::Settle(-1, 1000) == 0);
     for (int t = -50; t < 200; ++t)
