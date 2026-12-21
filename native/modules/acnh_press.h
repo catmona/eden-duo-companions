@@ -4,12 +4,17 @@
 
 #include <cmath>
 #include <cstdint>
+#include <iterator>
 #include <string>
 #include <string_view>
 
+#include "acnh_motion.h"
+
 namespace acnh::press {
 
-inline constexpr uint64_t DownMs = 133; ///< the dip's 4 frames; a deferred page change runs at this point
+/// the dip's 4 frames (133 ms); a deferred page change runs at this point
+inline constexpr uint64_t DownMs =
+    static_cast<uint64_t>((std::size(acnh::motion::PressCurve)) * acnh::motion::FrameMs);
 
 /// "p." + 4 base-36 digits of FNV-1a 32 over "<action>:<argument>" (the manifest's scale_bind name)
 inline std::string Key(std::string_view action, int64_t argument) {
@@ -32,12 +37,21 @@ inline std::string Key(std::string_view action, int64_t argument) {
 
 /// The dip, x1000, at t ms after the press (1000 from 100 ms on)
 inline int Dip(uint64_t t) {
-    static constexpr int dip[] = {1000, 900, 962, 1000};
-    const double f = static_cast<double>(t) / 33.333;
-    if (f >= 3)
-        return 1000;
-    const int i = static_cast<int>(f);
-    return static_cast<int>(std::lround(dip[i] + (dip[i + 1] - dip[i]) * (f - i)));
+    return motion::Curve(motion::PressCurve, static_cast<double>(t));
+}
+
+/// the ring's alpha as an index 0..8 into the manifest's tint_colors
+inline constexpr int RingSteps = 8;
+
+/// The wooden button's ring, x1000, at t ms after the press: grows to 1.2 by frame 2
+inline int RingScale(uint64_t t) {
+    return motion::Curve(motion::RingScaleCurve, static_cast<double>(t));
+}
+
+/// ... and fades: RingSteps (opaque) at the press, 0 by frame 8
+inline int RingAlpha(uint64_t t) {
+    return static_cast<int>(
+        std::lround(motion::Curve(motion::RingAlphaCurve, static_cast<double>(t)) * RingSteps / 1000.0));
 }
 
 /// A flag tap routed through the module ("pr_f"): argument = group * 100000 + (nav + 2 * page) * 10000

@@ -998,18 +998,13 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     status.I("ui.nav", ui_nav);
     status.I("ui.back", ui_back);
     status.I("ui.from", live::NowMs() - ui_from_ms < motion::UiFromMs ? ui_from : 0);
-    { // WHY: the game's button dip LCmnDecideBtnPlus_Decide: scale 1, 0.9, 0.962, 1 at f0..3 of 33 ms
+    {
         int sc = 1000, down = 0;
         if (clock_press_ms) {
             const uint64_t t = live::NowMs() - clock_press_ms;
-            static constexpr int dip[] = {1000, 900, 962, 1000};
-            const double f = static_cast<double>(t) / 33.333;
-            if (f < 3) {
-                const int i = static_cast<int>(f);
-                sc = static_cast<int>(std::lround(dip[i] + (dip[i + 1] - dip[i]) * (f - i)));
-            }
-            down = t < 133 ? 1 : 0;
-            if (t >= 133 || t > 5000) {
+            sc = acnh::press::Dip(t);
+            down = t < acnh::press::DownMs ? 1 : 0;
+            if (t >= acnh::press::DownMs || t > 5000) {
                 clock_press_ms = 0;
                 CalAction("cal_open", 0);
             }
@@ -1021,7 +1016,10 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         const uint64_t t = live::NowMs() - press_ms;
         if (t < acnh::press::DownMs)
             status.I(press_key, acnh::press::Dip(t));
-        else if (press_run.empty())
+        if (t < static_cast<uint64_t>(motion::RingCurveMs)) {
+            status.I(press_key + ".r", acnh::press::RingScale(t));
+            status.I(press_key + ".a", acnh::press::RingAlpha(t));
+        } else if (press_run.empty())
             press_ms = 0;
     }
     status.I("pr.go", press_go);
