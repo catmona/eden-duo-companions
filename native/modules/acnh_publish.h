@@ -86,7 +86,7 @@ constexpr int NameFits(int wrap) { return wrap * 94 / 100; }
 
 class Publisher {
 public:
-    static constexpr int CardPieceCount = 12; ///< rows of CardPieces (acnh_publish_scene.cpp)
+    static constexpr int CardPieceCount = 13; ///< rows of CardPieces (acnh_publish_scene.cpp)
     explicit Publisher(const Services& services);
     ~Publisher();
 

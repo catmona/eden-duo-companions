@@ -84,7 +84,7 @@ struct CardPiece {
 // WHY: the photo and poster's picture heights; h/patch_v5talkr2.py KEEP_H draws one slot set per step
 constexpr int TalkKeepSizes = 5;
 constexpr int TalkKeepH[TalkKeepSizes] = {184, 224, 264, 304, 340};
-enum { PcScrim, PcBoard, PcPoster, PcPinL, PcPinR, PcRibbon, PcName, PcKick, PcFact0, PcCount = PcFact0 + 4 };
+enum { PcScrim, PcBoard, PcPoster, PcPinL, PcPinR, PcRibbon, PcName, PcKick, PcFact0, PcClose = PcFact0 + 4, PcCount };
 constexpr CardPiece CardPieces[] = {
     {"scrim", 0, 200, 200, 1.0f, 0.0f, 0, 0, 0},
     {"board", 0, 280, 50, 0.88f, 3.0f, 0, 550, 404},
@@ -98,6 +98,7 @@ constexpr CardPiece CardPieces[] = {
     {"f1", 200, 220, 100, 1.0f, 2.6f, -30, 235, 110},
     {"f2", 270, 220, 100, 1.0f, 2.6f, -30, 235, 110},
     {"f3", 340, 220, 100, 1.0f, 2.6f, -30, 235, 110},
+    {"close", 90, 140, 140, 1.0f, 0.0f, 0, 35, 35},
 };
 static_assert(std::size(CardPieces) == PcCount && PcCount == Publisher::CardPieceCount);
 constexpr int CardX = 620, CardY = 540;
@@ -315,7 +316,8 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 r.icon = icon;
                 r.type = 1;
                 r.a = t;
-                if (widths.Measure(t) * 6 > CardTextW * 10) {
+                if (panel_tap ? widths.Measure(t) * evcard::PanelTextScale > evcard::PanelTextW * 10
+                              : widths.Measure(t) * 6 > CardTextW * 10) {
                     std::vector<std::string> w;
                     for (size_t i = 0; i < t.size();) {
                         const size_t j = std::min(t.find(' ', i), t.size());
@@ -698,16 +700,15 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             int sum = 0;
             for (int k = 0; k < n; ++k)
                 sum += rh[k] = owl ? (k == 0 ? 420 : 150) : evcard::RowHeight(rows[k].type, panel_tap);
-            constexpr int Inset = 38;
+            const int Inset = panel_tap ? evcard::PanelInset : 38;
             const int aw = 488 + 44;
-            const int foot = 112;
-            constexpr int TapTop = 114, TapGap = 28, TapFoot = 24;
-            const int need = TapTop + sum + std::max(n - 1, 0) * TapGap + TapFoot;
+            const int foot = panel_tap ? evcard::PanelPosterFoot : 112;
+            const int need = evcard::PanelTop + sum + std::max(n - 1, 0) * evcard::PanelGap + evcard::PanelFoot;
             if (panel_tap)
-                pw = 488, ph = 610;
-            const int ah = panel_tap ? std::max(need, ph + foot)
+                pw = 488, ph = std::max(need, evcard::PanelMinArt) - foot;
+            const int ah = panel_tap ? ph + foot
                                      : std::clamp(RowsTop + sum + n * Gap, ph + foot, MaxArt - 2 * (Inset - 26));
-            const int gap = panel_tap ? std::max(TapGap, (ah - TapTop - TapFoot - sum) / (n + 1))
+            const int gap = panel_tap ? evcard::PanelGap
                                       : n > 0 ? std::clamp((ah - RowsTop - sum) / n, MinGap, Gap) : 0;
             int spare = panel_tap ? 0 : ah - RowsTop - sum - n * gap;
             for (int k = 0; k < n && !owl && !panel_tap; ++k) {
@@ -715,9 +716,10 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 spare -= part;
                 rh[k] = std::min(rh[k] + part, MaxRow);
             }
-            const int bw = Inset + aw + 20 + ColW + 40, bh = ah + 2 * Inset;
+            const int bw = std::min(Inset + aw + 20 + ColW + 40, 1100), bh = ah + 2 * Inset;
             const int ax = CardX - bw / 2 + Inset, ay = CardY - (bh + 8) / 2 + Inset;
-            const int px = ax + (aw - pw) / 2, py = ay + 30 + (ah - ph - foot) / 2, colx = ax + aw + 20;
+            const int px = ax + (aw - pw) / 2, colx = ax + aw + 20;
+            const int py = panel_tap ? ay + (aw - pw) / 2 : ay + 30 + (ah - ph - foot) / 2;
             const int plate = std::clamp((widths.Measure(name) * 7 + 9) / 10 + 108, 220, std::max(220, std::min(508, aw * 96 / 100)));
 
             Out& t = tc_out;
@@ -739,6 +741,8 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             tc_base[PcPinR] = {px + pw - 42, py - 10};
             const int ry = py + ph - 52, rx = px + pw / 2;
             tc_base[PcRibbon] = {rx - 266, ry};
+            tc_base[PcClose] = {colx + evcard::PanelCloseX, ay + evcard::PanelCloseY};
+            t.I("tc.close", panel_tap ? 1 : 0);
             // WHY: a label's capitals are 5 px high per scale step
             const auto label = [&](std::string bind, const std::string& text, uint32_t rgb, int piece,
                                    int x, int y, int scale = 0) {
@@ -746,7 +750,8 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     {std::move(bind), text, rgb, piece, x, y, widths.Measure(text) * scale / 20});
             };
             label("tc.name", name, CardRib[kind], PcName, rx, ry + 24);
-            label("tc.kick", kick, CardAccText[kind], PcKick, colx + 80, ay + 21, 6);
+            label("tc.kick", panel_tap ? std::string{} : kick, CardAccText[kind], PcKick, colx + 80, ay + 21, 6);
+            label("tc.kick2", panel_tap ? kick : std::string{}, CardAccText[kind], PcKick, colx + 80, ay + 21, 6);
             R cap_row;
             int cap_x = 0, cap_y = 0, cap_piece = PcFact0;
             std::array<std::string, 2> own_txt;
@@ -760,7 +765,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             std::array<Small, 5> wn, wv;
             std::array<Small, 8> luck;
             std::string panel;
-            int y = panel_tap ? ay + TapTop + gap : ay + RowsTop + gap;
+            int y = panel_tap ? ay + evcard::PanelTop : ay + RowsTop + gap;
             for (int k = 0; k < 4; ++k) {
                 const R r = k < n ? rows[k] : R{};
                 const int piece = PcFact0 + k, h = rh[k], x = colx + 100;

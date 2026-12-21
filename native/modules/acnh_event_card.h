@@ -21,6 +21,12 @@ inline std::string PanelKey(bool tap) {
     return tap ? "/panel" : "/talk";
 }
 
+inline constexpr int PanelInset = 40, PanelSeam = 20;
+inline constexpr int PanelTop = 121, PanelGap = 35, PanelFoot = 6;
+inline constexpr int PanelPosterFoot = 86, PanelMinArt = 300;
+inline constexpr int PanelCloseX = 405, PanelCloseY = 5;
+inline constexpr int PanelTextW = 330, PanelTextScale = 5;
+
 inline bool KeepsMoment(bool tap) {
     return !tap;
 }

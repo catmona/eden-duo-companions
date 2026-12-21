@@ -402,9 +402,11 @@ bool Board(Art& art, const ArtKey& key, int kind, const Pal& p, Image& out) {
     RRect(out, x0 + 6, y0 + 6, x1 - 6, y1 - 6, 28, Th(Cream));
     const gameicons::Source src = gameicons::From(art);
     const Rgba seam = Th(draw::Mix(p.acc, Cream, 0.5f));
-    if (!gameicons::Stitch(src, out, x0 + 16, y0 + 16, x1 - 16, y1 - 16, 18, 4, 18, 12, seam))
-        DashedRound(out, x0 + 16, y0 + 16, x1 - 16, y1 - 16, 18, 4, 18, 12, seam);
-    constexpr int Inset = 38;
+    const bool panel = key.Flag("plain");
+    const int sn = panel ? evcard::PanelSeam : 16;
+    if (!gameicons::Stitch(src, out, x0 + sn, y0 + sn, x1 - sn, y1 - sn, 18, 4, 18, 12, seam))
+        DashedRound(out, x0 + sn, y0 + sn, x1 - sn, y1 - sn, 18, 4, 18, 12, seam);
+    const int Inset = panel ? evcard::PanelInset : 38;
     const int ax = x0 + Inset, ay = y0 + Inset;
     const Image tile = Pattern(art, kind);
     const bool plain = key.Flag("plain") && kind != 4;

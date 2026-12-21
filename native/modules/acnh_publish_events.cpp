@@ -741,9 +741,9 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
     if (ev.season && who == ev.host && (ev.season_in == 0 || talk.phase == TalkSession::Phase::Tap)) {
         static const char* const name_en[] = {"", "Toy Day", "Countdown", "Halloween", "Turkey Day", "May Day"};
         static const char* const name_de[] = {"", "Heiligabend", "Silvester", "Halloween", "Erntedankfest", "Maifeiertag"};
-        static const char* const what_en[] = {"", "Help hand out the gifts", "Countdown at midnight",
+        static const char* const what_en[] = {"", "Hand out the gifts", "Countdown at midnight",
                                               "From 5 PM to midnight", "Cooking in the plaza", "Maze trip from the airport"};
-        static const char* const what_de[] = {"", "Hilf beim Geschenkeverteilen", "Countdown um Mitternacht",
+        static const char* const what_de[] = {"", "Geschenke verteilen", "Countdown um Mitternacht",
                                               "Von 17 Uhr bis Mitternacht", "Kochen auf dem Platz",
                                               "Labyrinth-Ausflug vom Flughafen"};
         kick = L(name_en[ev.season], name_de[ev.season]);
