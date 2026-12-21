@@ -246,14 +246,12 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         const int mt = widths.Measure(Msg("LayoutMsg/MenuPointTopBar", "0001", "Nook Miles+"));
         const int mb = s.miles >= 0 ? widths.Measure(Num(s.miles)) : 0;
         const auto tier = [](double plate) { return std::clamp(static_cast<int>(std::ceil((plate - 168) / 12)), 0, 19); };
-        const auto room = [&](int k, int ticket, double scale) {
-            return mb == 0 || 168 + 12 * k + 14 + ticket + 8 + mb * scale / 10 <= 388;
-        };
+        const auto room = [&](int k, int scale) { return 168 + 12 * k + 18 + mb * scale / 10 <= 384; };
         int k = tier(mt * 5 / 10.0 + 24), b = 0;
-        if (!room(k, 32, 5))
-            b = room(k, 26, 4) ? 1 : 2;
-        if (b == 2)
+        if (!room(k, 5)) {
+            b = 2;
             k = tier(mt * 4 / 10.0 + 24);
+        }
         o_today.I("nmp.hd.k", k);
         o_today.I("nmp.hd.b", b);
     }
