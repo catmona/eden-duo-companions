@@ -404,23 +404,28 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
     host.publish_text(host.userdata, "map.fchip.2", (chip + "&rim=f7cf46&fill=fff3c4&npc=" + wisp).c_str());
 }
 
-std::array<long, 2> Publisher::FacPlate(const std::array<double, 5>& f, const live::LiveSnapshot& s) const {
-    const SelView v = HomeView(ev_live_n);
-    const double y = v.PxY(f[2]);
-    const auto at = PlateSpotPx(v.PxX(f[1]), y + f[3] / 2, y - f[3] / 2, f[4], ev_live_n,
-                                PlateKeep(v, false, plate_icons, plate_badges, s), true);
+std::array<long, 2> Publisher::FacPlate(const std::array<double, 5>& f, const live::LiveSnapshot& s, bool res) const {
+    const SelView v = res ? ResSelView(f[1], f[2], ev_live_n) : HomeView(ev_live_n);
+    const double f8 = IconBandScale(kIconBands - 1), y = v.PxY(f[2]), half = f[3] * (res ? f8 : 1.0) / 2;
+    const bool house = f[3] < 0;
+    const auto at = PlateSpotPx(v.PxX(f[1]), house ? y + RingFrontPx(f8, -f[3]) : y + half, house ? y - kHouseUpPx : y - half,
+                                f[4], ev_live_n, PlateKeep(v, res, plate_icons, plate_badges, s), !house);
     return {std::lround(v.X(at[0]) * 10), std::lround(v.Z(at[1]) * 10)};
 }
 
 void Publisher::PublishVillagerFocus(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
     if (!host.publish_i64 || !host.publish_text)
         return;
-    for (const auto& f : fac_plates) {
-        const auto at = FacPlate(f, s);
-        const std::string q = "map.sel." + std::to_string(static_cast<int>(f[0])) + ".";
-        host.publish_i64(host.userdata, (q + "px").c_str(), at[0]);
-        host.publish_i64(host.userdata, (q + "py").c_str(), at[1]);
-    }
+    for (const bool res : {false, true})
+        for (const auto& f : res ? res_fac_plates : fac_plates) {
+            if (res && f[0] < mres_label.size() && !mres_label[static_cast<size_t>(f[0])].empty() &&
+                villager_shown.contains(mres_label[static_cast<size_t>(f[0])]))
+                continue;
+            const auto at = FacPlate(f, s, res);
+            const std::string q = "map.sel." + std::to_string(static_cast<int>(f[0])) + ".";
+            host.publish_i64(host.userdata, (q + "px").c_str(), at[0]);
+            host.publish_i64(host.userdata, (q + "py").c_str(), at[1]);
+        }
     for (size_t e = 0; e < mres_label.size(); ++e) {
         if (mres_label[e].empty())
             continue;
@@ -580,6 +585,7 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
         icon_spots.clear();
         plate_icons.clear();
         fac_plates.clear();
+        res_fac_plates.clear();
         plaza_spot = {NAN, NAN};
         for (const auto& ic : all_icons)
             if ((ic.kind == MapIconKind::Office || (ic.kind == MapIconKind::InfoTent && std::isnan(plaza_spot.first))))
@@ -829,21 +835,12 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
                                   "&h=" + std::to_string(std::lround(en.fh * f)) + "&part=1");
             }
             o_map.T(q + "pk", en.selkey + "&part=2&mid=1");
-            if (en.fac_head.empty()) {
-                const SelView v = ResSelView(en.wx, en.wz, ev_live_n);
-                const double y = v.PxY(en.wz);
-                const auto at = PlateSpotPx(v.PxX(en.wx), y + RingFrontPx(IconBandScale(kIconBands - 1), en.label.empty() ? PlayerHouseHalf : HouseHalf),
-                                            y - kHouseUpPx, mres_plate_w[e], ev_live_n, PlateKeep(v, true, plate_icons, plate_badges, s));
-                o_map.I(q + "px", std::lround(v.X(at[0]) * 10));
-                o_map.I(q + "py", std::lround(v.Z(at[1]) * 10));
-            } else {
-                const SelView v = ResSelView(en.wx, en.wz, ev_live_n);
-                const double y = v.PxY(en.wz), half = en.fh * IconBandScale(kIconBands - 1) / 2;
-                const auto at = PlateSpotPx(v.PxX(en.wx), y + half, y - half, mres_plate_w[e], ev_live_n,
-                                            PlateKeep(v, true, plate_icons, plate_badges, s), true);
-                o_map.I(q + "px", std::lround(v.X(at[0]) * 10));
-                o_map.I(q + "py", std::lround(v.Z(at[1]) * 10));
-            }
+            res_fac_plates.push_back({static_cast<double>(e), en.wx, en.wz,
+                                      en.fac_head.empty() ? -(en.label.empty() ? PlayerHouseHalf : HouseHalf) : en.fh,
+                                      static_cast<double>(mres_plate_w[e])});
+            const auto at = FacPlate(res_fac_plates.back(), s, true);
+            o_map.I(q + "px", at[0]);
+            o_map.I(q + "py", at[1]);
             o_map.I("map.hit." + std::to_string(e) + ".x", std::lround(en.wx * 10));
             o_map.I("map.hit." + std::to_string(e) + ".y", std::lround(en.wz * 10));
             o_map.T("map.hit." + std::to_string(e) + ".key", std::string{Key} + "map/none");
@@ -913,7 +910,7 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
                 if (pw == plate_w_seen.end())
                     pw = plate_w_seen.emplace(wk, ResPlateW(services.romfs, face, name)).first;
                 fac_plates.push_back({static_cast<double>(fslot), x10 / 10.0, y10 / 10.0, ih, static_cast<double>(pw->second)});
-                const auto at = FacPlate(fac_plates.back(), s);
+                const auto at = FacPlate(fac_plates.back(), s, false);
                 o_map.I(q + "px", at[0]);
                 o_map.I(q + "py", at[1]);
                 const std::string h = "map.hit." + std::to_string(fslot) + ".";

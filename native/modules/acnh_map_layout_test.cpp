@@ -267,6 +267,17 @@ int main() {
                     }
         }
     }
+    {
+        const std::vector<std::array<double, 5>> low{{300, 505, 340, 560, 3}}, deep{{300, 505, 340, 700, 3}};
+        const auto a = PlateSpotPx(395, 500, 400, 200, 1, low, true);
+        CHECK(a[0] == 395 && a[1] == 566 + kPlateHPx / 2);
+        const auto b = PlateSpotPx(395, 500, 400, 200, 1, low, false);
+        CHECK(b[0] == 446 && b[1] == 506 + kPlateHPx / 2);
+        const auto c = PlateSpotPx(395, 500, 400, 200, 1, deep, true);
+        CHECK(c[0] == 446 && c[1] == 506 + kPlateHPx / 2);
+        const auto d = PlateSpotPx(395, 500, 400, 200, 1, {}, true);
+        CHECK(d[0] == 395 && d[1] == 506 + kPlateHPx / 2);
+    }
     std::printf(fails ? "acnh_map_layout_test FAIL %d\n" : "acnh_map_layout_test PASS\n", fails);
     return fails ? 1 : 0;
 }
