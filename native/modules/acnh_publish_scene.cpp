@@ -904,12 +904,13 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     t.T("tk.kg.icon", card ? pre + "tglyph?k=1&d=68&i=" + std::to_string(resident || tk_house ? 8 : 4) : std::string{});
 
     // WHY: the column's places (h/patch_tta.py): ColTop .. Foot; each fact has a long and a short form, the column takes the longest
-    // forms that fit with Pad above and below each 4 px rule, and the photo and poster take what is left (A118); no gap grows
-    constexpr int ColTop = 310, Foot = 990, Pad = 18, Rule = 4, LabelH = 36, Lift = 36;
-    constexpr int LongH[TalkSections] = {48, 176, 150, 0, 96};
-    constexpr int ShortH[TalkSections] = {48, 48, 80, 0, 0};
+    // forms that fit with Pad above and below each 4 px rule, and the photo and poster take what is left (A118)
+    constexpr int ColTop = 310, Foot = 990, Pad = 18, Rule = 4, LabelH = 36, Lift = 36, PadGrow = 18;
+    constexpr int LongH[TalkSections] = {68, 176, 150, 0, 96};
+    constexpr int ShortH[TalkSections] = {68, 48, 80, 0, 0};
     const int keep = f.keep;
-    bool on[TalkSections] = {card && f.notice > 0, card && f.tier >= 0, card && !f.bday.empty(), card && keep != 0, card && !f.hobby_t.empty()};
+    // WHY: a slot says something only when the save's collection was read (have it, or "No photo yet"); unread, a faded "Photo" says nothing
+    bool on[TalkSections] = {card && f.notice > 0, card && f.tier >= 0, card && !f.bday.empty(), card && keep != 0 && f.own >= 0, card && !f.hobby_t.empty()};
     int form[TalkSections] = {1, 1, 1, 1, 1};
     const auto height = [&](int k) { return k == 3 ? LabelH : form[k] ? LongH[k] : ShortH[k]; };
     const auto room = [&] {
@@ -924,6 +925,12 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
             form[k] = 0;
     tk_keep_sz = on[3] ? std::clamp((room() - TalkKeepMin) / TalkKeepStep, 0, TalkKeepSizes - 1) : 0;
     on[4] = on[4] && form[4];
+    // WHY: no empty band at the card's foot (Rule 20): what the photo and poster's largest step leaves goes to the pads around the rules
+    int shown = 0;
+    for (const bool v : on)
+        shown += v ? 1 : 0;
+    const int gaps = 2 * shown - 1, spare = on[3] ? room() - TalkKeepHAt(tk_keep_sz) : 0;
+    const int grow = gaps > 0 ? std::min(PadGrow, spare / gaps) : 0, pad = Pad + grow;
     t.T("tk.lk", card && !on[4] ? f.likes : std::string{});
     t.I("tk.kr.dy", on[4] ? -Lift : 0);
     const int col = ColTop - (on[4] ? Lift : 0);
@@ -935,21 +942,21 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     t.T("tk.poster", card ? pre + "tposter?k=1&w=482&h=658&who=" + who + (tk_house && f.talked == 1 ? de ? "&td=1&de=1" : "&td=1" : "") : std::string{});
     const int plate = std::clamp((widths.Measure(name) * 7 + 9) / 10 + 120, 320, 490);
     t.T("tk.rib", card ? pre + "tribbon?k=1&w=" + std::to_string(plate) : std::string{});
-    int y = col + Pad;
+    int y = col + pad + (grow < PadGrow && gaps > 0 ? spare % gaps : 0);
     bool first = true;
     for (const int k : {0, 4, 1, 2, 3}) {
         tk_sec_piece[k] = on[k] ? (k == 4 ? 1 : k) : -1;
         tk_form[k] = on[k] ? form[k] : 0;
         if (on[k])
             tk_sec_y[k] = y - ColTop;
-        tk_sec_rule[k] = on[k] && !first ? y - Pad - Rule - ColTop : -1;
+        tk_sec_rule[k] = on[k] && !first ? y - pad - Rule - ColTop : -1;
         const std::string p = "tk.s" + std::to_string(k);
         t.I(p + ".on", on[k] ? 1 : 0);
         t.I(p + ".L", on[k] && form[k] ? 1 : 0);
         t.I(p + ".S", on[k] && !form[k] ? 1 : 0);
         t.I(p + ".rl", tk_sec_rule[k] >= 0 ? 1 : 0);
         if (on[k])
-            y += (k == 3 ? TalkKeepHAt(tk_keep_sz) + LabelH : height(k)) + 2 * Pad + Rule, first = false;
+            y += (k == 3 ? TalkKeepHAt(tk_keep_sz) + LabelH : height(k)) + 2 * pad + Rule, first = false;
     }
     t.T("tk.nt.t", on[0] ? f.notice_text : std::string{});
     t.T("tk.nt.i", on[0] ? f.notice_icon : std::string{});
@@ -977,10 +984,10 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
         if (!on[3] || !(keep >> k & 1))
             continue;
         const std::string p = "tk.kp." + std::to_string(slot++);
-        const bool have = f.own >= 0 && (f.own >> k & 1), missing = f.own >= 0 && !have;
+        const bool have = f.own >> k & 1;
         t.T(p, pre + "tkeep?k=1&w=272&h=" + std::to_string(TalkKeepHAt(tk_keep_sz)) + "&t=" + std::to_string(k) + "&s=" + (have ? "2" : "1") + "&who=" + who);
-        t.T(p + ".l", k == 0 ? std::string{missing ? de ? "Noch kein Foto" : "No photo yet" : de ? "Foto" : "Photo"}
-                             : std::string{missing ? de ? "Noch kein Poster" : "No poster yet" : "Poster"});
+        t.T(p + ".l", k == 0 ? std::string{!have ? de ? "Noch kein Foto" : "No photo yet" : de ? "Foto" : "Photo"}
+                             : std::string{!have ? de ? "Noch kein Poster" : "No poster yet" : "Poster"});
     }
     for (int slot = on[3] ? std::popcount(static_cast<unsigned>(keep & 3)) : 0; slot < 2; ++slot) {
         t.T("tk.kp." + std::to_string(slot), std::string{});
