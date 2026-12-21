@@ -115,7 +115,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         o.T("pg2.name", name);
     };
     const auto band = [&](int type, const std::string& bicon, const std::string& txt) {
-        static const char* const cols[] = {"", "f6efd8", "dcebd2", "fbe3d2"};
+        // WHY: DESIGN.md rule "panels ... close to the cream, nothing too colourful": one strip colour for every tone
+        static const char* const cols[] = {"", "f6efd8", "f6efd8", "f6efd8"};
         o.T("pg2.band", type > 0 && !txt.empty() ? ui + "card?w=872&h=64&r=18&c=" + cols[type] : std::string{});
         o.T("pg2.bicon", type > 0 && !txt.empty() ? bicon : std::string{});
         o.T("pg2.btxt", type > 0 ? txt : std::string{});
