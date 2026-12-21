@@ -42,9 +42,9 @@ int main() {
     f = b.Step(tap + 20, 2, sig);
     CHECK(f.n == 2 && f.on == 1 && f.dy == -42 && f.rows == 2 && f.sink == 0);
     f = b.Step(fade + 10, 2, sig);
-    CHECK(f.n == 2 && f.on == 0 && f.rows == 2 && f.sink <= 1 && f.dy > -42 && f.dy <= -25);
+    CHECK(f.n == 2 && f.on == 0 && f.rows == 2 && f.sink <= 1 && f.dy >= -31 && f.dy <= -29);
     f = b.Step(fade + motion::BarFadeMs / 2, 2, sig);
-    CHECK(f.n == 2 && f.on == 0 && f.sink == motion::BarSinkPx / 2 && f.dy > 47);
+    CHECK(f.n == 2 && f.on == 0 && f.sink == motion::BarSinkPx / 2 && f.dy >= 55 && f.dy <= 57);
     f = b.Step(fade + 167, 2, sig);
     CHECK(f.dy == 54);
     f = b.Step(fade + motion::BarFadeMs + 1, 2, sig);
