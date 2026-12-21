@@ -44,8 +44,11 @@ inline int64_t Unstamp(int64_t day, int64_t ms) {
 }
 
 /// the layer under a widget:<id> grow stays up until the grow is done
+inline bool Under(bool under, int64_t since_ms, int64_t ms, int span_ms) {
+    return under || ms < since_ms + span_ms;
+}
 inline bool UnderGrow(bool under, int64_t grow_ms, int64_t ms) {
-    return under || ms < grow_ms + motion::GrowMs;
+    return Under(under, grow_ms, ms, motion::GrowMs);
 }
 
 /// a fade-group panel: `shown` snaps on at the pop's f1 and holds through the close, `gate` drops only while it fades

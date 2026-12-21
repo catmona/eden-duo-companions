@@ -140,6 +140,8 @@ int main() {
         CHECK(UnderGrow(true, -10000, 0) && !UnderGrow(false, -10000, 0));
         CHECK(UnderGrow(false, 1000, 1000) && UnderGrow(false, 1000, 1000 + g - 1) && !UnderGrow(false, 1000, 1000 + g));
         CHECK(UnderGrow(true, 1000, 1000 + g));
+        const int s = acnh::motion::SectionMs;
+        CHECK(Under(false, 1000, 1000 + s - 1, s) && !Under(false, 1000, 1000 + s, s) && Under(true, 1000, 5000, s));
     }
     std::printf("%s (%d)\n", fails ? "FAIL" : "PASS", fails);
     return fails ? 1 : 0;
