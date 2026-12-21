@@ -206,7 +206,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     static const char* const ShDe[] = {"Winzig", "Klein", "Mittel", "Groß", "Sehr groß", "Riesig", "Lang", "Mit Flosse"};
     static const int Oval[][2] = {{14, 6}, {22, 8}, {30, 10}, {38, 12}, {48, 15}, {60, 18}, {60, 10}, {38, 12}};
     const std::string sep = "  \xc2\xb7  ";
-    constexpr int TextX = 262, Right = 1180, BarX = 564, BarW = 436, PriceLift = 13;
+    constexpr int TextX = 262, Right = 1180, BarX = 564, BarW = 436, PriceLift = 13, CpediaPriceLift = 19;
     // WHY: a caught row fades out as the game's Post_ListOut (400 ms)
     {
         int gone = -1;
@@ -437,11 +437,14 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         if (r >= nd || r == hole) {
             o_crit.T(p + "mline", "");
             o_crit.T(p + "msh", "");
+            o_crit.I(p + "cpy", 0);
             continue;
         }
         const CritterInfo info = FindCritterInfo(*cat, k, all[now[r].i].item);
         o_crit.T(p + "mline", mline(now[r], info));
         o_crit.T(p + "msh", mshadow(info));
+        o_crit.I(p + "cpy", mshadow(info).empty() ? 0 : -CpediaPriceLift);
+        o_crit.I(p + "movx", Right - DrawnW(widths, mshadow(info), 26) - 12 - 60);
     }
     const int nlc = std::min(nl, LaterRowsC);
     o_crit.I("crit.l.n", nlc);
@@ -460,6 +463,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         if (r >= nlc) {
             for (const char* q : {"on", "sh.on", "bar.on"})
                 o_crit.I(p + q, 0);
+            o_crit.I(p + "cpy", here_dy);
             continue;
         }
         const Row& row = later[r];
@@ -474,6 +478,8 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         const std::string word = mshadow(info);
         o_crit.T(p + "msh", word);
         o_crit.I(p + "sh.on", word.empty() ? 0 : 1);
+        o_crit.I(p + "cpy", here_dy - (word.empty() ? 0 : CpediaPriceLift));
+        o_crit.I(p + "movx", Right - DrawnW(widths, word, 26) - 12 - 60);
         if (!word.empty()) {
             const int sh = info.shadow;
             o_crit.T(p + "oval", std::string{Key} + "ui/crit/oval?w=60&h=18&ew=" + std::to_string(Oval[sh][0]) +

@@ -13,6 +13,7 @@
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
+#include "acnh_close_mark.h"
 #include "acnh_lang.h"
 
 namespace acnh {
@@ -32,7 +33,7 @@ bool Publisher::CalAction(std::string_view action, int64_t a) {
 }
 
 void Publisher::CalStatus(Out& o) {
-    const bool leaving = cal_view.closed && live::NowMs() - cal_close_ms < motion::UiFromMs;
+    const bool leaving = close_mark::Leaving(cal_view.closed, live::NowMs(), cal_close_ms);
     o.I("ui.cal", cal_view.open ? 1 : leaving ? 2 : 0);
     o.I("cal.loaded", cal_view.Loaded() ? 1 : 0);
     o.I("cal.wait", cal_view.Loaded() ? 0 : 1);

@@ -243,19 +243,30 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                                          : Num(2000 - s.miles) + (de ? " Meilen fehlen noch" : " miles to go"));
     }
     {
-        const int mt = widths.Measure(Msg("LayoutMsg/MenuPointTopBar", "0001", "Nook Miles+"));
         const int mb = s.miles >= 0 ? widths.Measure(Num(s.miles)) : 0;
-        const auto tier = [](double plate) { return std::clamp(static_cast<int>(std::ceil((plate - 168) / 12)), 0, 19); };
-        const auto room = [&](int k, int ticket, double scale) {
-            return mb == 0 || 168 + 12 * k + 14 + ticket + 8 + mb * scale / 10 <= 388;
+        const auto tier = [&](const std::string& t) {
+            return std::clamp(static_cast<int>(std::ceil((widths.Measure(t) * 5 / 10.0 + 24 - 168) / 12)), 0, 18);
         };
-        int k = tier(mt * 5 / 10.0 + 24), b = 0;
-        if (!room(k, 32, 5))
-            b = room(k, 26, 4) ? 1 : 2;
-        if (b == 2)
-            k = tier(mt * 4 / 10.0 + 24);
+        // WHY: the device draws text up to 6% wider than measured
+        const auto room = [&](int k) { return mb == 0 || 168 + 12 * k + 12 + mb * 5 / 10.0 * 1.06 <= 384; };
+        const std::array<std::string, 4> words = {Msg("LayoutMsg/MenuPointTopBar", "0001", "Nook Miles+"),
+                                                  Msg("LayoutMsg/MenuDevice", "0012", "Nook Miles"),
+                                                  Msg("String/STR_Common", "952", "Nook Miles"),
+                                                  Msg("LayoutMsg/Sonkatsu", "0001", "Miles")};
+        std::string hd;
+        int k = 0;
+        for (std::string t : words) {
+            while (t.rfind(" ", 0) == 0 || t.rfind("\xC2\xA0", 0) == 0)
+                t.erase(0, t[0] == ' ' ? 1 : 2);
+            if (t.empty())
+                continue;
+            hd = t;
+            k = tier(t);
+            if (room(k))
+                break;
+        }
+        o_today.T("nmp.hd.t", hd);
         o_today.I("nmp.hd.k", k);
-        o_today.I("nmp.hd.b", b);
     }
     const Bcsv* nmp = cat->Table("EventFlagsLifeSupportDailyParam");
     int n = 0, nmp_done = 0;

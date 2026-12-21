@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "acnh_catalog.h"
+#include "acnh_close_mark.h"
 #include "acnh_lang.h"
 
 namespace acnh {
@@ -32,7 +33,7 @@ constexpr Words OwnWords[] = {
 }
 
 void Publisher::CollStatus(Out& o) {
-    o.I("ui.coll", page != 2 ? 0 : coll_open ? (coll_by_tab ? coll::Closed : 0) + coll_tab : coll_closed ? coll::Closed : 0);
+    o.I("ui.coll", page != 2 ? 0 : coll_open ? (coll_by_tab ? coll::Closed : 0) + coll_tab : close_mark::Leaving(coll_closed, live::NowMs(), coll_close_ms) ? coll::Closed : 0);
     const size_t l = lang >= 0 && lang < static_cast<int>(Langs) ? static_cast<size_t>(lang) : 0;
     for (const Words& w : OwnWords)
         o.T(w.name, w.by[l]);
@@ -61,6 +62,7 @@ bool Publisher::CollAction(std::string_view n, int64_t v) {
         if (coll_open) {
             coll_open = 0;
             coll_closed = true;
+            coll_close_ms = live::NowMs();
             ++ui_nav;
         }
         return true;
