@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Build: clang++ -std=c++20 -I native/modules native/tests/acnh_chk_pop_test.cpp
 
 #include <cstdio>
 
