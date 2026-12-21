@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <iterator>
 
 namespace acnh::motion {
 
@@ -172,7 +173,7 @@ inline constexpr int RingCurveMs = CurveMs(RingAlphaCurve);  ///< 267
 inline constexpr int PopInCurveMs = CurveMs(PopInCurve);     ///< 267
 inline constexpr int CloseCurveMs = CurveMs(CloseCurve);     ///< 267
 inline constexpr int MarkPopCurveMs = CurveMs(MarkPopCurve); ///< 267
-static_assert(PressCurveMs == 100 && RingCurveMs == PageOpenMs && PopInCurveMs == PageOpenMs &&
+static_assert(PressCurveMs == 100 && std::size(PressCurve) == 4 && RingCurveMs == PageOpenMs && PopInCurveMs == PageOpenMs &&
               CloseCurveMs == PageOpenMs && MarkPopCurveMs == PageOpenMs);
 
 }

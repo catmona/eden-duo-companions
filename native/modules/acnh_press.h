@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <iterator>
 #include <string>
 #include <string_view>
 
@@ -11,7 +12,9 @@
 
 namespace acnh::press {
 
-inline constexpr uint64_t DownMs = acnh::motion::SectionMs; ///< the dip's 4 frames; a deferred page change runs at this point
+/// the dip's 4 frames (133 ms); a deferred page change runs at this point
+inline constexpr uint64_t DownMs =
+    static_cast<uint64_t>((std::size(acnh::motion::PressCurve)) * acnh::motion::FrameMs);
 
 /// "p." + 4 base-36 digits of FNV-1a 32 over "<action>:<argument>" (the manifest's scale_bind name)
 inline std::string Key(std::string_view action, int64_t argument) {
@@ -37,7 +40,8 @@ inline int Dip(uint64_t t) {
     return motion::Curve(motion::PressCurve, static_cast<double>(t));
 }
 
-inline constexpr int RingSteps = 8; ///< the ring's alpha as an index 0..8 into the manifest's tint_colors
+/// the ring's alpha as an index 0..8 into the manifest's tint_colors
+inline constexpr int RingSteps = 8;
 
 /// The wooden button's ring, x1000, at t ms after the press: grows to 1.2 by frame 2
 inline int RingScale(uint64_t t) {

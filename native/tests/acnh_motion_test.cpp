@@ -40,6 +40,7 @@ int main() {
     for (int t = 0; t <= 400; ++t)
         CHECK(Curve(PressCurve, t) >= 900 && Curve(PressCurve, t) <= 1000);
     CHECK(PressCurveMs == 100);
+    CHECK(acnh::press::DownMs == 133);
     CHECK(acnh::press::Dip(0) == 1000 && acnh::press::Dip(33) == Curve(PressCurve, 33) &&
           acnh::press::Dip(67) == Curve(PressCurve, 67) && acnh::press::Dip(100) == 1000);
 
