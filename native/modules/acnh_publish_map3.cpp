@@ -22,25 +22,49 @@
 namespace acnh {
 using namespace pub;
 
-namespace {
-constexpr int MusTextW = 198, MzNameW = 138, NameLine = 22;
-// WHY: the runtime wraps a name past NameFits on its own and the lab does not, so the break is made here and both
-// draw the same lines; the pipeline moves what sits under or over a two-line name by the line pitch this returns 1 for;
-// a name with no break that fits breaks after its first word, never inside a word
-std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* two) {
+// WHY: the runtime wraps a name past NameFits on its own and the lab does not, so the break is made here for both
+std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* two, int* small) {
     *two = 0;
-    if (DrawnW(w, t, px) <= NameFits(wrap))
-        return t;
-    for (size_t sp = t.rfind(' '); sp != std::string::npos && sp > 0; sp = t.rfind(' ', sp - 1)) {
-        if (DrawnW(w, t.substr(0, sp), px) <= NameFits(wrap)) {
-            *two = 1;
-            return t.substr(0, sp) + "\n" + t.substr(sp + 1);
+    if (small)
+        *small = 0;
+    const int fit = NameFits(wrap);
+    const auto fits = [&](int sc, bool hyph, std::string* out) {
+        const auto wide = [&](const std::string& x) { return w.Measure(x) * sc / 10; };
+        if (wide(t) <= fit)
+            return *out = t, 1;
+        for (size_t i = t.size(); i-- > 1;) {
+            const bool sp = t[i] == ' ', hy = t[i] == '-';
+            const bool in = hyph && !sp && !hy && i >= 3 && t.size() - i >= 3 && t[i - 1] != ' ' && t[i - 1] != '-' &&
+                            (static_cast<unsigned char>(t[i]) & 0xC0) != 0x80;
+            if (!sp && !hy && !in)
+                continue;
+            const std::string a = in ? t.substr(0, i) + "-" : t.substr(0, hy ? i + 1 : i), b = t.substr(in ? i : i + 1);
+            if (!b.empty() && wide(a) <= fit && wide(b) <= fit)
+                return *out = a + "\n" + b, 2;
         }
+        return 0;
+    };
+    std::string out;
+    if (const int n = fits(TypeScale(px), false, &out)) {
+        *two = n == 2;
+        return out;
+    }
+    if (small) {
+        *small = 1;
+        for (const bool hyph : {false, true})
+            if (const int n = fits(SmallNameScale, hyph, &out)) {
+                *two = n == 2;
+                return out;
+            }
+        return t;
     }
     *two = 1;
     const size_t sp = t.find(' ');
     return sp == std::string::npos ? t : t.substr(0, sp) + "\n" + t.substr(sp + 1);
 }
+
+namespace {
+constexpr int MusTextW = 198, NameLine = 22, SmallNameLine = 16;
 
 bool Prop(const char* name) {
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
@@ -273,7 +297,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
             place = place.substr(0, place.find(" ("));
         std::string sub = DrawnW(widths, join(), 20) > NameFits(MusTextW) ? when : join();
         int two = 0;
-        const std::string nm = BreakName(widths, name(r.item), 26, MusTextW, &two);
+        const std::string nm = BreakName(widths, name(r.item), 26, MusTextW, &two, nullptr);
         o.T(p + "icon", pic(r, 96, 58));
         o.T(p + "name", nm);
         o.I(p + "ny", two ? -28 : 0);
@@ -416,9 +440,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             }
         std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.price > b.price; });
     }
-    // WHY: the column beside the island's map holds seven rows of two critters; each kind gets one row (or none),
-    // then each further row goes to the kind with the most critters still hidden; a kind shows at most twelve; a kind
-    // with critters left over gets its "and N more" line under its rows, and rows go while the column overflows
+    // WHY: the column beside the map fits seven rows of two critters and the "and N more" lines; rows go while it overflows
     constexpr int PerRow = 2, AllRows = 7, MaxRows = 6, HeadH = 72, RowH = 80, BandGap = 22, EmptyH = 40, MoreH = 36,
                   ColumnH = 900;
     int band_rows[3] = {};
@@ -497,12 +519,14 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             o.T(q + "pic", i < pn ? std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" +
                                         std::to_string(rows[i].uid) + "?w=72&h=72"
                                   : std::string{});
-            int two = 0;
-            const std::string nm = i < pn ? BreakName(widths, ItemTitle(s, rows[i].item), 20, MzNameW, &two) : std::string{};
-            o.T(q + "name", nm);
+            int two = 0, small = 0;
+            const std::string nm =
+                i < pn ? BreakName(widths, ItemTitle(s, rows[i].item), 20, MzNameW, &two, &small) : std::string{};
+            o.T(q + "name", small ? std::string{} : nm);
+            o.T(q + "namef", small ? nm : std::string{});
             o.I(q + "ny", top_y);
             o.I(q + "dy", top_y);
-            o.I(q + "py", top_y + (two ? NameLine : 0));
+            o.I(q + "py", top_y + (two ? (small ? SmallNameLine : NameLine) : 0));
             const std::string price = i < pn && rows[i].price > 0 ? Num(rows[i].price) : std::string{};
             o.T(q + "price", price);
             o.I(q + "bx", price.empty() ? 0 : -DrawnW(widths, price, 26));

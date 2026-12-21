@@ -34,8 +34,7 @@ inline constexpr double kEdgeIn = 12.0, kEdgeOut = 8.0;
 inline constexpr uint64_t kWaterHold = 400;
 inline constexpr int kEdgeLeft = 1, kEdgeRight = 2, kEdgeTop = 3, kEdgeBottom = 4, kCornerTL = 5, kCornerTR = 6,
                      kCornerBL = 7, kCornerBR = 8;
-// WHY: a straight edge's arrow (35 px long at full size) sits 18 px clear of the edge, the event bar's top included; its
-// glow keeps its centre 26 px in so its brightest band still lies on the edge
+// WHY: a straight edge's 35 px arrow sits 18 px clear of the edge; its glow keeps its centre 26 px in, on the edge
 inline constexpr double kArrowInsetPx = 38.0, kGlowInsetPx = 26.0, kCornerArrowInsetPx = 34.0;
 inline constexpr double kFar1 = 80.0, kFar2 = 200.0, kFarBand = 6.0;
 inline constexpr float kEdgeArrowScale[3] = {1.0f, 0.92f, 0.86f}, kEdgeGlowScale[3] = {1.0f, 0.82f, 0.66f};

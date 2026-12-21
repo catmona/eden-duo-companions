@@ -22,6 +22,7 @@
 #include "acnh_font.h"
 #include "acnh_lab.h"
 #include "acnh_map.h"
+#include "acnh_publish.h"
 #include "acnh_romfs.h"
 #include "acnh_types.h"
 
@@ -257,6 +258,43 @@ int main(int argc, char** argv) {
         o << "]}";
         std::printf("LAB tables %zu items\n", catalog.Items().size());
         return 0;
+    }
+    if (std::string{argv[3]} == "--names") {
+        catalog.Load();
+        acnh::TextWidth widths{&romfs, &fonts};
+        const int fit = acnh::NameFits(acnh::MzNameW);
+        int over = 0;
+        for (const auto [l, tag] : {std::pair{acnh::Lang::EUde, "EUde"}, std::pair{acnh::Lang::EUfr, "EUfr"},
+                                    std::pair{acnh::Lang::USfr, "USfr"}, std::pair{acnh::Lang::USen, "USen"}}) {
+            int n = 0, two = 0, small = 0, widest = 0;
+            for (int k = 0; k < 3; ++k)
+                for (const auto& c : catalog.Critters(k)) {
+                    std::string t = catalog.PocketItemName(l, c.item, 0, false);
+                    if (t.empty())
+                        continue;
+                    if (t[0] >= 'a' && t[0] <= 'z')
+                        t[0] = static_cast<char>(t[0] - 'a' + 'A');
+                    int tw = 0, sm = 0;
+                    const std::string b = acnh::BreakName(widths, t, 20, acnh::MzNameW, &tw, &sm);
+                    ++n, two += tw, small += sm;
+                    for (size_t a = 0, e; a <= b.size(); a = e + 1) {
+                        e = b.find('\n', a);
+                        e = e == std::string::npos ? b.size() : e;
+                        const std::string line = b.substr(a, e - a);
+                        const int w = widths.Measure(line) * (sm ? acnh::SmallNameScale : acnh::TypeScale(20)) / 10;
+                        widest = std::max(widest, w);
+                        if (w > fit) {
+                            ++over;
+                            std::printf("LAB NAME OVER %s \"%s\" %d > %d\n", tag, line.c_str(), w, fit);
+                        }
+                    }
+                    if (sm)
+                        std::printf("LAB NAME SMALL %s \"%s\"\n", tag, t.c_str());
+                }
+            std::printf("LAB NAMES %s names=%d two_lines=%d shrunk=%d widest=%d fit=%d\n", tag, n, two, small, widest, fit);
+        }
+        std::printf("LAB NAMES %s over=%d\n", over ? "FAIL" : "PASS", over);
+        return over ? 1 : 0;
     }
     const std::vector<std::string> manifest_keys = ManifestMapKeys();
     int bad = 0;

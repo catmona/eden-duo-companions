@@ -83,6 +83,14 @@ inline int DrawnW(TextWidth& w, const std::string& text, int px) {
 inline constexpr int GridNameW = 285;
 /// The runtime wraps at the drawn size, where glyph advances round up, so a name past 94 % of its line already takes two lines.
 constexpr int NameFits(int wrap) { return wrap * 94 / 100; }
+/// The mystery tour's critter name column (pipeline patch_r1220map2.py NAME_W).
+inline constexpr int MzNameW = 138;
+/// The text_scale of a mystery tour name that does not fit at 20 px (mz.#.#.namef).
+inline constexpr int SmallNameScale = 2;
+/// `t` on one line, or two broken after a space or hyphen, every line inside NameFits(wrap) at `px` (*two = 1). With no
+/// such break and `small` given: the same at SmallNameScale (*small = 1), last a hyphen added inside a word; with no
+/// `small`: broken at the first space.
+std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* two, int* small);
 
 class Publisher {
 public:
