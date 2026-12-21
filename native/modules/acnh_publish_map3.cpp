@@ -526,52 +526,57 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             }
         std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.price > b.price; });
     }
-    // WHY: the column beside the map fits seven rows of two critters and the "and N more" lines; rows go while it overflows
-    constexpr int PerRow = 2, AllRows = 7, MaxRows = 6, HeadH = 72, RowH = 80, BandGap = 22, EmptyH = 40, MoreH = 36,
-                  ColumnH = 900;
-    int band_rows[3] = {};
-    int left = AllRows;
-    for (int k = 0; k < 3; ++k)
-        band_rows[k] = kind_rows[k].empty() ? 0 : 1, left -= band_rows[k];
-    while (left > 0) {
-        int best = -1, most = 0;
-        for (int k = 0; k < 3; ++k)
-            if (const int hidden = static_cast<int>(kind_rows[k].size()) - band_rows[k] * PerRow;
-                band_rows[k] > 0 && band_rows[k] < MaxRows && hidden > most)
-                best = k, most = hidden;
-        if (best < 0)
-            break;
-        ++band_rows[best], --left;
-    }
+    // WHY: the column beside the map is 892 px from the first pill to 18 px above the card's bottom; rows fill it
+    constexpr int PerRow = 2, MaxRows = 6, HeadH = 72, RowH = 80, RowGap = 18, BandGap = 35, EmptyH = 28, MoreGap = 18,
+                  MoreH = 20, ColumnH = 892;
     std::vector<std::string> names_k[3];
-    std::vector<int> extra_k[3], row_off[3];
+    std::vector<int> extra_k[3], row_h[3], row_at[3];
     for (int k = 0; k < 3; ++k) {
-        int off = 0;
         for (size_t i = 0; i < kind_rows[k].size() && i < 12; ++i) {
             int extra = 0;
             names_k[k].push_back(BreakName(widths, ItemTitle(s, kind_rows[k][i].item), 20, MzNameW, &extra, true));
             extra_k[k].push_back(extra);
         }
-        for (size_t r = 0; r <= 6; ++r) {
-            row_off[k].push_back(off);
-            int most = 0;
-            for (size_t i = r * PerRow; i < (r + 1) * PerRow && i < extra_k[k].size(); ++i)
-                most = std::max(most, extra_k[k][i]);
-            off += most > 1 ? (most - 1) * NameLine : 0;
+        int at = 0;
+        for (int r = 0; r < MaxRows; ++r) {
+            int h = 52;
+            for (size_t i = static_cast<size_t>(r * PerRow); i < static_cast<size_t>((r + 1) * PerRow) && i < extra_k[k].size(); ++i)
+                h = std::max(h, 40 + NameLine * extra_k[k][i]);
+            row_h[k].push_back(h);
+            row_at[k].push_back(at);
+            at += h + RowGap;
         }
     }
+    int band_rows[3] = {};
+    for (int k = 0; k < 3; ++k)
+        band_rows[k] = kind_rows[k].empty() ? 0 : 1;
     auto has_more = [&](int k) { return static_cast<int>(kind_rows[k].size()) > band_rows[k] * PerRow; };
+    auto last_top = [&](int k) { return row_at[k][band_rows[k] - 1]; };
     auto band_h = [&](int k) {
-        return HeadH + (band_rows[k] ? band_rows[k] * RowH + row_off[k][band_rows[k]] : EmptyH) + (has_more(k) ? MoreH : 0);
+        return HeadH + (band_rows[k] ? last_top(k) + row_h[k][band_rows[k] - 1] : EmptyH) + (has_more(k) ? MoreGap + MoreH : 0);
     };
+    auto total = [&] { return 2 * BandGap + band_h(0) + band_h(1) + band_h(2); };
     for (;;) {
-        int total = 2 * BandGap, most = 1, cut = -1;
+        int best = -1, most = 0;
         for (int k = 0; k < 3; ++k) {
-            total += band_h(k);
+            const int hidden = static_cast<int>(kind_rows[k].size()) - band_rows[k] * PerRow;
+            if (band_rows[k] == 0 || band_rows[k] >= MaxRows || hidden <= most)
+                continue;
+            ++band_rows[k];
+            if (total() <= ColumnH)
+                best = k, most = hidden;
+            --band_rows[k];
+        }
+        if (best < 0)
+            break;
+        ++band_rows[best];
+    }
+    for (;;) {
+        int most = 1, cut = -1;
+        for (int k = 0; k < 3; ++k)
             if (band_rows[k] > most)
                 most = band_rows[k], cut = k;
-        }
-        if (total <= ColumnH || cut < 0)
+        if (total() <= ColumnH || cut < 0)
             break;
         --band_rows[cut];
     }
@@ -583,7 +588,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         o.I(p + "y", band_y);
         const int top_y = band_y;
         o.I(p + "rows", band_rows[k]);
-        o.I(p + "my", top_y + (band_rows[k] - 1) * RowH + (band_rows[k] > 0 ? row_off[k][band_rows[k]] : 0));
+        o.I(p + "my", band_rows[k] > 0 ? top_y + last_top(k) + row_h[k][band_rows[k] - 1] + MoreGap - RowH : top_y);
         band_y += band_h(k) + BandGap;
         o.I(p + "n", ok ? static_cast<int64_t>(rows.size()) : -1);
         o.T(p + "none", ok && rows.empty() ? (de ? "Gerade nichts Neues" : "Nothing new out now") : "");
@@ -624,7 +629,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             o.T(q + "pic", i < pn ? std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" +
                                         std::to_string(rows[i].uid) + "?w=72&h=72"
                                   : std::string{});
-            const int at = top_y + row_off[k][i / PerRow];
+            const int at = top_y + (i / PerRow < MaxRows ? row_at[k][i / PerRow] : 0) - static_cast<int>(i / PerRow) * RowH;
             o.T(q + "name", i < pn ? names_k[k][i] : std::string{});
             o.I(q + "ny", at);
             o.I(q + "dy", at);
