@@ -4,6 +4,7 @@
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
+#include "acnh_close_mark.h"
 #include "acnh_lang.h"
 
 namespace acnh {
@@ -45,7 +46,7 @@ size_t LangIndex(int lang) {
 }
 
 void Publisher::NoteStatus(Out& o) {
-    o.I("ui.note", page != 5 ? 0 : note_open ? 16 : note_closed ? 17 : 0);
+    o.I("ui.note", page != 5 ? 0 : note_open ? 16 : close_mark::Leaving(note_closed, live::NowMs(), note_close_ms) ? 17 : 0);
     for (const Words& w : OwnWords)
         o.T(w.name, w.by[LangIndex(lang)]);
     for (const int k : {WName, WNew})
@@ -71,6 +72,7 @@ bool Publisher::NoteAction(std::string_view n, int64_t v) {
         return n == "note_close";
     if (n == "note_close") {
         note_open = false, note_closed = true;
+        note_close_ms = live::NowMs();
         ++ui_nav;
         note_page.Close(note);
         return true;
