@@ -28,6 +28,7 @@
 #include "acnh_motion.h"
 #include "acnh_chk_pop.h"
 #include "acnh_ev_new.h"
+#include "acnh_home_bar.h"
 #include "acnh_kept.h"
 #include "acnh_seen.h"
 #include "acnh_sold_best.h"
@@ -271,6 +272,11 @@ private:
     Out o_events;
     int rib_w_px = 360;
     int ev_live_n = 0;
+    uint64_t ev_bar_sig = 0;
+    home_bar::Bar home_bar;
+    int bar_rows = 0;
+    int map_dy_now = 0;
+    void PublishHomeBar(const EdenDsmodHostApi& host);
     int ev_live_n_held = 0;        ///< last nonzero ev.live.n: the Today chips hide on it (kept through their fade)
     std::vector<int> ev_live_list; ///< live events in priority order, as the chips show them
     std::vector<std::string> ev_live_who; ///< ... and whose card each chip opens

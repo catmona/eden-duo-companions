@@ -1309,6 +1309,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         status.I("hold.tool", tool);
         hold_tool = tool;
     }
+    PublishHomeBar(host);
     PublishPin(host, s);
     PublishVillagers(host, s);
     Emit(host, status);
@@ -1709,6 +1710,8 @@ bool Publisher::Action(const char* action, int64_t a) {
         clock_press_ms = live::NowMs();
         return true;
     }
+    if (n == "ev_bar_close")
+        return home_bar.Close(live::NowMs());
     if (n == "ev_close") {
         talk.Dismiss();
         if (!house_who.empty())

@@ -61,7 +61,7 @@ int main() {
     CHECK(rb.gz > top && rb.gz < rb.tgz && near(rb.ArrowZ(), rb.gz));
     const SwimPin end = Settle(left - 60, top + 20);
     CHECK(end.side == kEdgeLeft && near(end.tgz, top + a) && near(end.taz, top + a));
-    CHECK(near(fr.z0, kZoomZ0 + kZoomH / 2 + (kCardTopPx - kMapMidPx) / kHomePpu) &&
+    CHECK(near(fr.z0, kZoomZ0 + kZoomH / 2 + (kCardTopPx - kMapMidPx + 6) / kHomePpu) &&
           CardFrame(0).z0 < fr.z0);
     SwimPin dy;
     for (uint64_t t3 = 1000; t3 <= 2000; t3 += 100)
@@ -103,12 +103,12 @@ int main() {
     for (uint64_t t5 = 1000; t5 <= 2000; t5 += 100)
         past_rib.Update(cx, plate - 20, kWaterSwim, t5, CardFrame(1));
     CHECK(past_rib.edge && past_rib.ribbon);
-    CHECK(near(CardFrame(1).z1, HomeZ(952, 0)) && near(CardFrame(2).z1, HomeZ(880, 0)) &&
-          near(CardFrame(3).z1, HomeZ(808, -11)) && near(CardFrame(0).z1, HomeZ(1056, 47)));
+    CHECK(near(CardFrame(1).z1, HomeZ(952, -6)) && near(CardFrame(2).z1, HomeZ(880, -42)) &&
+          near(CardFrame(3).z1, HomeZ(808, -78)) && near(CardFrame(0).z1, HomeZ(1056, 47)));
     SwimPin two;
     for (uint64_t t6 = 1000; t6 <= 2000; t6 += 100)
-        two.Update(cx, HomeZ(880, 0) + 20, kWaterSwim, t6, CardFrame(2));
-    CHECK(two.edge && two.side == kEdgeBottom && near(two.taz, HomeZ(880, 0) - a));
+        two.Update(cx, HomeZ(880, -42) + 20, kWaterSwim, t6, CardFrame(2));
+    CHECK(two.edge && two.side == kEdgeBottom && near(two.taz, HomeZ(880, -42) - a));
 
     SwimPin in = Settle(left + 1, cz), out = Settle(left - 40, cz);
     CHECK(!in.edge && out.edge);

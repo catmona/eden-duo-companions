@@ -70,6 +70,17 @@ int64_t BornKey(const live::LiveSnapshot::Resident& r) {
 
 }
 
+void Publisher::PublishHomeBar(const EdenDsmodHostApi& host) {
+    const home_bar::Frame f = home_bar.Step(live::NowMs(), ev_live_n, ev_bar_sig);
+    bar_rows = f.rows;
+    map_dy_now = f.dy;
+    if (!host.publish_i64)
+        return;
+    host.publish_i64(host.userdata, "ev.bar.n", f.n);
+    host.publish_i64(host.userdata, "ev.bar.on", f.on);
+    host.publish_i64(host.userdata, "home.mapdy", f.dy);
+}
+
 // WHY: inside a building the position is in room coordinates, so the pin goes on the building's icon, where the game's Map app puts it
 void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
     const auto no_edge = [&] {
@@ -89,7 +100,7 @@ void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapsho
             return no_edge();
         x = a->second.first, z = a->second.second;
     }
-    const EdgeFrame frame = CardFrame(ev_live_n, rib_w_px);
+    const EdgeFrame frame = CardFrameAt(bar_rows, rib_w_px, map_dy_now);
     const auto at = PlayerPinSpot(x, z);
     host.publish_f64(host.userdata, "player.x", at[0]);
     host.publish_f64(host.userdata, "player.z", at[1]);
@@ -405,11 +416,11 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
 }
 
 std::array<long, 2> Publisher::FacPlate(const std::array<double, 5>& f, const live::LiveSnapshot& s, bool res) const {
-    const SelView v = res ? ResSelView(f[1], f[2], ev_live_n) : HomeView(ev_live_n);
+    const SelView v = res ? ResSelView(f[1], f[2], bar_rows) : HomeView(bar_rows);
     const double f8 = IconBandScale(kIconBands - 1), y = v.PxY(f[2]), half = f[3] * (res ? f8 : 1.0) / 2;
     const bool house = f[3] < 0;
     const auto at = PlateSpotPx(v.PxX(f[1]), house ? y + RingFrontPx(f8, -f[3]) : y + half, house ? y - kHouseUpPx : y - half,
-                                f[4], ev_live_n, PlateKeep(v, res, plate_icons, plate_badges, s), !house);
+                                f[4], bar_rows, PlateKeep(v, res, plate_icons, plate_badges, s), !house);
     return {std::lround(v.X(at[0]) * 10), std::lround(v.Z(at[1]) * 10)};
 }
 
@@ -450,14 +461,14 @@ void Publisher::PublishVillagerFocus(const EdenDsmodHostApi& host, const live::L
         host.publish_i64(host.userdata, (p + "ry1").c_str(), -std::lround(z - kZoomH / 4.f));
         host.publish_i64(host.userdata, (q + "x").c_str(), std::lround(ringx * 10.f));
         host.publish_i64(host.userdata, (q + "y").c_str(), std::lround(z * 10.f));
-        const SelView v = ResSelView(x, z, ev_live_n);
+        const SelView v = ResSelView(x, z, bar_rows);
         const bool out = it != villager_last.end();
         const double bx = shown != villager_shown.end() && out ? shown->second.first : ringx,
                      by = v.PxY(shown != villager_shown.end() && out ? shown->second.second : z);
         const double f8 = IconBandScale(kIconBands - 1), ry = v.PxY(z);
         const auto plate = PlateSpotPx(v.PxX(bx), out ? std::max(by, ry + RingFrontPx(f8, 0)) : ry + RingFrontPx(f8, HouseHalf),
                                        by - (out ? kSelBadgeUpPx : kHouseUpPx),
-                                       e < mres_plate_w.size() ? mres_plate_w[e] : ResPlateW(nullptr, "ui", {}), ev_live_n,
+                                       e < mres_plate_w.size() ? mres_plate_w[e] : ResPlateW(nullptr, "ui", {}), bar_rows,
                                        PlateKeep(v, true, plate_icons, plate_badges, s));
         host.publish_i64(host.userdata, (q + "px").c_str(), std::lround(v.X(plate[0]) * 10));
         host.publish_i64(host.userdata, (q + "py").c_str(), std::lround(v.Z(plate[1]) * 10));
@@ -530,7 +541,7 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
     const int map_look = look_now == 1 ? 2 : look_now == 2 ? 3 : (s.h >= 19 || s.h <= 4 || look_now == 3) ? 1 : 0;
     const bool map_night = map_look != 0;
     key = Mix(key, static_cast<uint64_t>(map_look));
-    key = Mix(key, static_cast<uint64_t>(ev_live_n + 1));
+    key = Mix(key, static_cast<uint64_t>(bar_rows + 1));
     if (o_map.key != key) {
         o_map.Clear();
         o_map.key = key;

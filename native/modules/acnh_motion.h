@@ -42,6 +42,10 @@ inline constexpr int ListOutMs = 400;    ///< a list row leaves (Post_ListOut 40
 inline constexpr int CaughtBandMs = 4000; ///< the critter caught band stays this long in the caught row's place
 inline constexpr int InstantMs = 1;      ///< a gate that must flip with no motion (tab_today)
 inline constexpr int BreatheMs = 30000;  ///< a new top event row's icon on Home breathes this long (15 breaths), then rests
+// WHY: CmnDialog_Out fades over f2..f8: Home's daily panel fades this long after its X dips, or back in
+inline constexpr int BarFadeMs = 200;
+inline constexpr int MapDropMs = 333;
+inline constexpr int MapLeadMs = BarFadeMs / 2;
 
 enum class Easing { In, Out, InOut };
 
@@ -89,6 +93,8 @@ inline constexpr GroupTiming Groups[] = {
     {"pmo_band", PageOpenMs, Easing::InOut},  ///< Pockets' band
     // rd-1216 bag (h/patch_rdbag1.py applies these rows: the groups come after patch_motion runs)
     {"rdbag_pkband", QuickMs, Easing::Out},    ///< the Pockets item card's band (DIY, museum, catalog) as the cursor moves
+    // WHY: h/patch_r1221fu18.py applies this row (the group is made after patch_motion runs)
+    {"evbar", BarFadeMs, Easing::InOut},
 };
 
 // WHY: h/patch_motion.py reads the page transition rows

@@ -38,7 +38,7 @@ inline constexpr int kEdgeLeft = 1, kEdgeRight = 2, kEdgeTop = 3, kEdgeBottom = 
 inline constexpr double kArrowInsetPx = 38.0, kGlowInsetPx = 26.0, kCornerArrowInsetPx = 34.0;
 inline constexpr double kFar1 = 80.0, kFar2 = 200.0, kFarBand = 6.0;
 inline constexpr float kEdgeArrowScale[3] = {1.0f, 0.92f, 0.86f}, kEdgeGlowScale[3] = {1.0f, 0.82f, 0.66f};
-// WHY: the Main page's map widget is 747 x 802 px at y 138 + v5.h14.mapdy and fits the island area by width; its card's sea runs from y 22 down to the event bar's card under the map (y 952 / 880 / 808 for 1 / 2 / 3+ live events, none with 0: the card's own bottom, y 1056), drawn over the map (patch_swimmark asserts these)
+// WHY: the Main page's map widget is 747 x 802 px at y 138 + home.mapdy and fits the island area by width; its card's sea runs from y 22 down to the event bar's card under the map (y 952 / 880 / 808 for 1 / 2 / 3+ live events, none with 0: the card's own bottom, y 1056), drawn over the map (patch_swimmark asserts these)
 inline constexpr double kMapX0Px = 22.0, kMapWPx = 747.0, kMapHPx = 802.0, kMapTopPx = 138.0;
 inline constexpr double kHomePpu = kMapWPx / kZoomW;
 inline constexpr double kFrameX0 = kZoomX0, kFrameX1 = kZoomX0 + kZoomW;
@@ -49,11 +49,16 @@ inline constexpr int kEdgeRibbon = 9;
 inline double EdgeUnits(double px) {
     return px / kHomePpu;
 }
-inline int HomeMapDy(int live_events) {
-    return live_events > 2 ? -11 : live_events > 0 ? 0 : 47;
-}
 inline double BarTopPx(int live_events) {
     return live_events <= 0 ? kCardBottomPx : live_events == 1 ? 952.0 : live_events == 2 ? 880.0 : 808.0;
+}
+// WHY: the island's land (north rocks to south beach) sits this far below the middle of the zoom area at kHomePpu: 16 px on the lab island (Marlowe, lab 12-21), 13.5 px on the Thor's (run-1221m s3-bottom.jpg); the outer ring's beach is wider in the south
+inline constexpr double kLandMidPx = 15.0;
+inline int HomeRestDy(double bottom_px) {
+    return static_cast<int>(std::lround((kRibbonTailBottomPx + bottom_px) / 2 - kLandMidPx - kMapMidPx));
+}
+inline int HomeMapDy(int live_events) {
+    return HomeRestDy(BarTopPx(live_events));
 }
 inline double HomeZ(double page_y, int dy) {
     return (kZoomZ0 + kZoomH / 2) + (page_y - kMapMidPx - dy) / kHomePpu;
@@ -61,9 +66,11 @@ inline double HomeZ(double page_y, int dy) {
 struct EdgeFrame {
     double x0 = kFrameX0, x1 = kFrameX1, z0 = 0, z1 = 0, card_z1 = 0, rib_w = 360.0;
 };
-inline EdgeFrame CardFrame(int live_events, double rib_w = 360.0) {
-    const int dy = HomeMapDy(live_events);
+inline EdgeFrame CardFrameAt(int live_events, double rib_w, int dy) {
     return {kFrameX0, kFrameX1, HomeZ(kCardTopPx, dy), HomeZ(BarTopPx(live_events), dy), HomeZ(kCardBottomPx, dy), rib_w};
+}
+inline EdgeFrame CardFrame(int live_events, double rib_w = 360.0) {
+    return CardFrameAt(live_events, rib_w, HomeMapDy(live_events));
 }
 struct SelView {
     double cx = 0, cz = 0, ppw = 1, mid_y = kMapMidPx;

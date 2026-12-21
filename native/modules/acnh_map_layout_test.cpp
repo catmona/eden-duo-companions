@@ -246,7 +246,7 @@ int main() {
     }
     {
         const SelView mid = ResSelView(700, 640, 1);
-        CHECK(std::abs(mid.PxX(700) - 395.5) < 0.5 && std::abs(mid.PxY(640) - 539) < 0.5 && std::abs(mid.ppw - 747.0 / 664) < 1e-6);
+        CHECK(std::abs(mid.PxX(700) - 395.5) < 0.5 && std::abs(mid.PxY(640) - 533) < 0.5 && std::abs(mid.ppw - 747.0 / 664) < 1e-6);
         const SelView left = ResSelView(329.9, 802, 1);
         CHECK(std::abs(left.PxX(329.9) - 325.6) < 0.5);
         for (const int ev : {0, 1, 2, 3}) {
