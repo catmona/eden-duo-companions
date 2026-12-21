@@ -83,6 +83,11 @@ inline int DrawnW(TextWidth& w, const std::string& text, int px) {
 inline constexpr int GridNameW = 285;
 /// The runtime wraps at the drawn size, where glyph advances round up, so a name past 94 % of its line already takes two lines.
 constexpr int NameFits(int wrap) { return wrap * 94 / 100; }
+/// The mystery tour's critter name column (pipeline patch_r1220map2.py NAME_W).
+inline constexpr int MzNameW = 138;
+/// `t` on one line, or two broken after a space or hyphen, every line inside NameFits(wrap) at `px`; with `hyphenate`
+/// next two lines with a word split by a hyphen (3 letters or more each side), then three lines; *extra = lines - 1.
+std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* extra, bool hyphenate);
 
 // WHY: critic 12-20 (D1): facts as plates sharing one row, icon and number centred; pipeline patch_r1220pages.py tags() places the widgets
 constexpr int TagRow = 872, TagGap2 = 34, TagIcon = 40, TagGap = 10;

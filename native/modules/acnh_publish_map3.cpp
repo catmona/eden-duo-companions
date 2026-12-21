@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -23,22 +24,133 @@ namespace acnh {
 using namespace pub;
 
 namespace {
-constexpr int MusTextW = 198, MzNameW = 128;
-// WHY: the runtime wraps a name past NameFits on its own and the lab does not, so the break is made here and both
-// draw the same lines; the pipeline grows a two-line name upward by the line pitch this returns 1 for
-std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* two) {
-    *two = 0;
-    if (DrawnW(w, t, px) <= NameFits(wrap))
-        return t;
-    for (size_t sp = t.rfind(' '); sp != std::string::npos && sp > 0; sp = t.rfind(' ', sp - 1)) {
-        if (DrawnW(w, t.substr(0, sp), px) <= NameFits(wrap)) {
-            *two = 1;
-            return t.substr(0, sp) + "\n" + t.substr(sp + 1);
+bool Vowel(uint32_t c) {
+    static constexpr std::u32string_view V = U"aeiouyAEIOUY\u00e4\u00f6\u00fc\u00c4\u00d6\u00dc\u00e9\u00e8\u00ea\u00eb\u00e0\u00e2\u00ee\u00ef\u00f4\u00fb\u00f9\u00e6\u0153";
+    return V.find(static_cast<char32_t>(c)) != std::u32string_view::npos;
+}
+bool Consonant(uint32_t c) {
+    return ((c | 0x20) >= 'a' && (c | 0x20) <= 'z' && !Vowel(c)) || c == 0xdf || c == 0xe7;
+}
+struct Cp {
+    size_t at;
+    uint32_t c;
+};
+std::vector<Cp> Points(const std::string& t) {
+    std::vector<Cp> out;
+    for (size_t i = 0; i < t.size();) {
+        const auto b = static_cast<unsigned char>(t[i]);
+        const int n = b < 0x80 ? 1 : b < 0xe0 ? 2 : b < 0xf0 ? 3 : 4;
+        uint32_t c = n == 1 ? b : b & (0x3f >> (n - 1));
+        for (int k = 1; k < n && i + k < t.size(); ++k)
+            c = (c << 6) | (static_cast<unsigned char>(t[i + k]) & 0x3f);
+        out.push_back({i, c});
+        i += n;
+    }
+    return out;
+}
+bool Onset(const std::vector<Cp>& c, size_t p, size_t e) {
+    static constexpr std::string_view Two[] = {"ch", "ph", "th", "qu", "st", "sp", "pl", "pr", "bl", "br", "kl", "kr",
+                                               "gl", "gr", "fl", "fr", "dr", "tr", "pf", "zw", "kn", "gn", "wr", "sch",
+                                               "spr", "str", "spl", "pfl", "pfr"};
+    const auto low = [&](size_t i) { return i < e && c[i].c < 0x80 ? static_cast<char>(c[i].c | 0x20) : '\0'; };
+    if (p + 1 < e && Consonant(c[p].c) && Vowel(c[p + 1].c))
+        return true;
+    for (const std::string_view o : Two) {
+        size_t i = 0;
+        while (i < o.size() && low(p + i) == o[i])
+            ++i;
+        if (i == o.size() && p + i < e && (Vowel(c[p + i].c) || (o == "sch" && Consonant(c[p + i].c) && p + i + 1 < e &&
+                                                                  Vowel(c[p + i + 1].c))))
+            return true;
+    }
+    return false;
+}
+
+bool Digraph(const std::vector<Cp>& c, size_t p) {
+    const auto low = [&](size_t i) { return c[i].c < 0x80 ? static_cast<char>(c[i].c | 0x20) : '\0'; };
+    const char x = low(p - 1), y = low(p);
+    return (y == 'h' && (x == 'c' || x == 'p' || x == 't' || x == 's')) || (x == 'c' && y == 'k') ||
+           (x == 'q' && y == 'u') || (x == 's' && y == 'c' && p + 1 < c.size() && low(p + 1) == 'h');
+}
+
+bool Lines(TextWidth& w, const std::string& t, int px, int fit, int left, int hyph, std::vector<std::string>* out) {
+    if (DrawnW(w, t, px) <= fit)
+        return out->push_back(t), true;
+    if (left <= 1)
+        return false;
+    for (size_t i = t.size(); i-- > 1;) {
+        if (t[i] != ' ' && t[i] != '-')
+            continue;
+        const std::string a = t.substr(0, t[i] == '-' ? i + 1 : i), b = t.substr(i + 1);
+        std::vector<std::string> rest;
+        if (!b.empty() && DrawnW(w, a, px) <= fit && Lines(w, b, px, fit, left - 1, hyph, &rest)) {
+            out->push_back(a), out->insert(out->end(), rest.begin(), rest.end());
+            return true;
         }
     }
-    *two = 1;
-    return t;
+    if (!hyph)
+        return false;
+    const std::vector<Cp> c = Points(t);
+    struct Cut {
+        int rank;
+        size_t at;
+    };
+    std::vector<Cut> cuts;
+    for (size_t s = 0; s < c.size();) {
+        size_t e = s;
+        while (e < c.size() && c[e].c != ' ' && c[e].c != '-')
+            ++e;
+        for (size_t p = s + 3; p + 3 <= e; ++p) {
+            if (Digraph(c, p))
+                continue;
+            const int mid = static_cast<int>(s + e) - 2 * static_cast<int>(p);
+            bool nice = Onset(c, p, e);
+            for (size_t q = p; nice && q-- > s && q + 3 >= p && Consonant(c[q].c);)
+                nice = !Onset(c, q, e);
+            if (nice || hyph > 1)
+                cuts.push_back({(nice ? 0 : 1000) + (mid < 0 ? -mid : mid), c[p].at});
+        }
+        s = e + 1;
+    }
+    std::stable_sort(cuts.begin(), cuts.end(), [](const Cut& x, const Cut& y) { return x.rank < y.rank; });
+    for (const Cut& k : cuts) {
+        const std::string a = t.substr(0, k.at) + "-";
+        std::vector<std::string> rest;
+        if (DrawnW(w, a, px) <= fit && Lines(w, t.substr(k.at), px, fit, left - 1, hyph, &rest)) {
+            out->push_back(a), out->insert(out->end(), rest.begin(), rest.end());
+            return true;
+        }
+    }
+    return false;
 }
+} // namespace
+
+// WHY: the runtime wraps a name past NameFits on its own and the lab does not, so the break is made here for both
+std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* extra, bool hyphenate) {
+    *extra = 0;
+    const int fit = NameFits(wrap);
+    std::vector<std::string> lines;
+    static constexpr int Try[][2] = {{2, 0}, {2, 1}, {3, 0}, {3, 1}, {2, 2}, {3, 2}};
+    bool done = false;
+    for (const auto& [n, h] : Try)
+        if (!done && (h == 0 || hyphenate) && (n == 2 || hyphenate)) {
+            lines.clear();
+            done = Lines(w, t, px, fit, n, h, &lines);
+        }
+    if (!done) {
+        *extra = 1;
+        const size_t sp = t.find(' ');
+        return sp == std::string::npos ? t : t.substr(0, sp) + "\n" + t.substr(sp + 1);
+    }
+    std::string out;
+    for (const std::string& l : lines)
+        out += (out.empty() ? "" : "\n") + l;
+    *extra = static_cast<int>(lines.size()) - 1;
+    return out;
+}
+
+namespace {
+constexpr int MusTextW = 198, NameLine = 22;
 
 bool Prop(const char* name) {
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
@@ -271,7 +383,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
             place = place.substr(0, place.find(" ("));
         std::string sub = DrawnW(widths, join(), 20) > NameFits(MusTextW) ? when : join();
         int two = 0;
-        const std::string nm = BreakName(widths, name(r.item), 26, MusTextW, &two);
+        const std::string nm = BreakName(widths, name(r.item), 26, MusTextW, &two, false);
         o.T(p + "icon", pic(r, 96, 58));
         o.T(p + "name", nm);
         o.I(p + "ny", two ? -28 : 0);
@@ -414,9 +526,9 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             }
         std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.price > b.price; });
     }
-    // WHY: the column beside the island's map holds seven rows of two critters; each kind gets one row (or none),
-    // then each further row goes to the kind with the most critters still hidden; a kind shows at most twelve
-    constexpr int PerRow = 2, AllRows = 7, MaxRows = 6, HeadH = 66, RowH = 88, BandGap = 30, EmptyH = 40;
+    // WHY: the column beside the map fits seven rows of two critters and the "and N more" lines; rows go while it overflows
+    constexpr int PerRow = 2, AllRows = 7, MaxRows = 6, HeadH = 72, RowH = 80, BandGap = 22, EmptyH = 40, MoreH = 36,
+                  ColumnH = 900;
     int band_rows[3] = {};
     int left = AllRows;
     for (int k = 0; k < 3; ++k)
@@ -431,6 +543,38 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             break;
         ++band_rows[best], --left;
     }
+    std::vector<std::string> names_k[3];
+    std::vector<int> extra_k[3], row_off[3];
+    for (int k = 0; k < 3; ++k) {
+        int off = 0;
+        for (size_t i = 0; i < kind_rows[k].size() && i < 12; ++i) {
+            int extra = 0;
+            names_k[k].push_back(BreakName(widths, ItemTitle(s, kind_rows[k][i].item), 20, MzNameW, &extra, true));
+            extra_k[k].push_back(extra);
+        }
+        for (size_t r = 0; r <= 6; ++r) {
+            row_off[k].push_back(off);
+            int most = 0;
+            for (size_t i = r * PerRow; i < (r + 1) * PerRow && i < extra_k[k].size(); ++i)
+                most = std::max(most, extra_k[k][i]);
+            off += most > 1 ? (most - 1) * NameLine : 0;
+        }
+    }
+    auto has_more = [&](int k) { return static_cast<int>(kind_rows[k].size()) > band_rows[k] * PerRow; };
+    auto band_h = [&](int k) {
+        return HeadH + (band_rows[k] ? band_rows[k] * RowH + row_off[k][band_rows[k]] : EmptyH) + (has_more(k) ? MoreH : 0);
+    };
+    for (;;) {
+        int total = 2 * BandGap, most = 1, cut = -1;
+        for (int k = 0; k < 3; ++k) {
+            total += band_h(k);
+            if (band_rows[k] > most)
+                most = band_rows[k], cut = k;
+        }
+        if (total <= ColumnH || cut < 0)
+            break;
+        --band_rows[cut];
+    }
     int band_y = 0;
     for (int k = 0; k < 3; ++k) {
         const std::vector<Row>& rows = kind_rows[k];
@@ -439,7 +583,8 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         o.I(p + "y", band_y);
         const int top_y = band_y;
         o.I(p + "rows", band_rows[k]);
-        band_y += HeadH + (band_rows[k] ? band_rows[k] * RowH : EmptyH) + BandGap;
+        o.I(p + "my", top_y + (band_rows[k] - 1) * RowH + (band_rows[k] > 0 ? row_off[k][band_rows[k]] : 0));
+        band_y += band_h(k) + BandGap;
         o.I(p + "n", ok ? static_cast<int64_t>(rows.size()) : -1);
         o.T(p + "none", ok && rows.empty() ? (de ? "Gerade nichts Neues" : "Nothing new out now") : "");
         static const char* const En[] = {"bugs", "fish", "sea creatures"};
@@ -479,13 +624,11 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             o.T(q + "pic", i < pn ? std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" +
                                         std::to_string(rows[i].uid) + "?w=72&h=72"
                                   : std::string{});
-            int two = 0;
-            const std::string nm = i < pn ? BreakName(widths, ItemTitle(s, rows[i].item), 20, MzNameW, &two) : std::string{};
-            o.T(q + "name", nm);
-            // WHY: a two-line name grows upward so the price rows stay level across the row, and its disc rises by half a
-            // line so the block stays centred on it (pipeline MZ_NAME_W)
-            o.I(q + "ny", top_y - (two ? 22 : 0));
-            o.I(q + "dy", top_y - (two ? 11 : 0));
+            const int at = top_y + row_off[k][i / PerRow];
+            o.T(q + "name", i < pn ? names_k[k][i] : std::string{});
+            o.I(q + "ny", at);
+            o.I(q + "dy", at);
+            o.I(q + "py", at + (i < pn ? extra_k[k][i] * NameLine : 0));
             const std::string price = i < pn && rows[i].price > 0 ? Num(rows[i].price) : std::string{};
             o.T(q + "price", price);
             o.I(q + "bx", price.empty() ? 0 : -DrawnW(widths, price, 26));
