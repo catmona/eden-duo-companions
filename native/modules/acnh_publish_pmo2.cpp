@@ -31,6 +31,28 @@ namespace {
 constexpr const char* StyleWord[] = {"", "Simple", "Gorgeous", "Cool", "Cute", "Active", "Elegant"};
 constexpr int CellW = 566, Slot = 132;
 
+struct SoldLines {
+    std::string text;
+    int two = 0, small = 0;
+};
+
+// WHY: the runtime wraps a name past its wrap width on its own and the lab does not, so the receipt breaks its names
+// here (at a space, else after a hyphen) and both draw the same lines; a word no break fits takes the 20 px size
+SoldLines SoldName(TextWidth& w, const std::string& t) {
+    const int room = NameFits(SoldNameW);
+    for (const int px : {26, 20}) {
+        if (DrawnW(w, t, px) <= room)
+            return {t, 0, px == 20};
+        for (const char at : {' ', '-'})
+            for (size_t i = t.rfind(at); i != std::string::npos && i > 0; i = t.rfind(at, i - 1)) {
+                const std::string a = t.substr(0, at == '-' ? i + 1 : i), b = t.substr(i + 1);
+                if (DrawnW(w, a, px) <= room && DrawnW(w, b, px) <= room)
+                    return {a + "\n" + b, 1, px == 20};
+            }
+    }
+    return {t, 1, 1};
+}
+
 bool ForcedTailor() {
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
     char b[PROP_VALUE_MAX] = {};
@@ -241,7 +263,7 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
             o_sold.T(p + "icon", "");
             o_sold.T(p + "name", "");
             o_sold.I(p + "l2", 0);
-            o_sold.T(p + "k", "");
+            o_sold.I(p + "sm", 0);
             o_sold.T(p + "v", "");
             o_sold.I(p + "vb", 0);
             continue;
@@ -253,18 +275,15 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
         const std::string named = r.k >= 2 ? nm + " x" + std::to_string(r.k) : nm;
         o_sold.I(p + "on", 1);
         o_sold.T(p + "icon", ItemArt(*cat, r.id, 96));
-        o_sold.T(p + "name", named);
-        o_sold.I(p + "l2", DrawnW(widths, named, 26) > NameFits(SoldNameW) ? 1 : 0);
-        o_sold.T(p + "k", r.k >= 2 ? "x" + std::to_string(r.k) : "");
-        const int nmw = DrawnW(widths, nm, 26);
-        o_sold.I(p + "kx", nmw > 0 ? nmw + 12 : 0);
+        const SoldLines lines = SoldName(widths, named);
+        o_sold.T(p + "name", lines.text);
+        o_sold.I(p + "l2", lines.two);
+        o_sold.I(p + "sm", lines.small);
         // WHY: a lone row is the whole sale, so its value is the total even when today's unit price is not read (turnips after 10 PM)
         const int64_t rv = r.v > 0 ? r.v : nr == 1 ? total : 0;
         const bool v_on = rv > 0;
         o_sold.T(p + "v", v_on ? Num(rv) : "");
         o_sold.I(p + "vb", v_on ? 1 : 0);
-        // WHY: the device draws digits up to 6% wider than measured, so the bell keeps clear
-        o_sold.I(p + "bx", -(static_cast<int64_t>(widths.Measure(Num(rv))) * 4 * 106 / 1000));
     }
     const int rest = nr - shown;
     const std::string more = rest ? "and " + std::to_string(rest) + " more" : "";

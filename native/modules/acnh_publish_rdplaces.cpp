@@ -651,7 +651,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                     break;
                 }
         hero(ui + "icon/milec?s=190", "Nook Miles",
-             s.miles >= 0 ? Num(s.miles) + " Miles" : "Not read", got == 0 ? 3 : 0,
+             s.miles >= 0 ? Num(s.miles) + " Miles" : "Not read", got == 0 ? 1 : 0,
              ui + "icon/milec?s=34", got == 0 ? "Today's login Miles are waiting" : "",
              {{"Bell vouchers", voucher_id ? item_icon(voucher_id, 34) : std::string{},
                nv > 0 ? Num(nv) : ""},

@@ -187,8 +187,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         o.T("m2.name", name);
     };
     const auto band = [&](int type, const std::string& bicon, const std::string& txt) {
-        // WHY: DESIGN.md rule "panels ... close to the cream, nothing too colourful": one strip colour for every tone
-        static const char* const cols[] = {"", "f6efd8", "f6efd8", "f6efd8"};
+        // WHY: DESIGN.md rule "panels ... close to the cream, nothing too colourful": one neutral strip, the warning keeps its tone
+        static const char* const cols[] = {"", "f6efd8", "f6efd8", "fbe3d2"};
         const bool on = type > 0 && type < 4 && !txt.empty();
         // WHY: final critic 12-16: Storage's flat band takes the Pockets DIY band's colour (its night tone too)
         o.T("m2.band", on ? ui + "card?w=872&h=64&r=22&c=" +
