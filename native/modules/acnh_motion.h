@@ -128,9 +128,7 @@ inline double BackOut(double t, double s) {
     return 1.0 + (s + 1.0) * q * q * q + s * q * q;
 }
 
-// WHY: the runtime has only cubic easings, so the game's overshoot curves are key tables of its bflan frames
-// (MOTION-SPEC.md, 30 fps); the module publishes Curve() values and h/motion_curves.py reads the same rows into
-// derived expressions of an age in ms
+// WHY: the runtime has only cubic easings: the game's overshoots are bflan key tables (MOTION-SPEC.md, 30 fps)
 inline constexpr double FrameMs = 1000.0 / 30.0;
 
 struct Key {
@@ -168,11 +166,11 @@ inline int Curve(const Key (&k)[N], double t_ms) {
     return k[N - 1].value;
 }
 
-inline constexpr int PressCurveMs = CurveMs(PressCurve);     ///< 100: the dip is over
-inline constexpr int RingCurveMs = CurveMs(RingAlphaCurve);  ///< 267
-inline constexpr int PopInCurveMs = CurveMs(PopInCurve);     ///< 267
-inline constexpr int CloseCurveMs = CurveMs(CloseCurve);     ///< 267
-inline constexpr int MarkPopCurveMs = CurveMs(MarkPopCurve); ///< 267
+inline constexpr int PressCurveMs = CurveMs(PressCurve);
+inline constexpr int RingCurveMs = CurveMs(RingAlphaCurve);
+inline constexpr int PopInCurveMs = CurveMs(PopInCurve);
+inline constexpr int CloseCurveMs = CurveMs(CloseCurve);
+inline constexpr int MarkPopCurveMs = CurveMs(MarkPopCurve);
 static_assert(PressCurveMs == 100 && std::size(PressCurve) == 4 && RingCurveMs == PageOpenMs && PopInCurveMs == PageOpenMs &&
               CloseCurveMs == PageOpenMs && MarkPopCurveMs == PageOpenMs);
 
