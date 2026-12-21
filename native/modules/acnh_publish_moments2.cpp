@@ -227,7 +227,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     };
     bool p2_on = false;
     bool p1_on = false;
-    bool short_tiles = false;
+    bool short_tiles = false, tag_tiles = false;
     size_t tiles_n = 0;
     int list_extra = 0;
     std::vector<std::pair<std::string, std::string>> chips;
@@ -252,7 +252,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     };
     const auto tiles = [&](std::vector<Tile> ts) {
         tiles_n = ts.size();
-        o.I("m2.t2", ts.size() == 2 ? 1 : 0);
+        o.I("m2.t2", ts.size() == 2 && !tag_tiles ? 1 : 0);
         o.I("m2.t3", ts.size() == 3 ? 1 : 0);
         for (size_t k = 0; k < 3; ++k) {
             const std::string p = "m2.t" + std::to_string(k) + ".";
@@ -261,6 +261,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             o.T(p + "i", t.i);
             o.T(p + "v", t.v);
             o.I(p + "vx", t.i.empty() ? -56 : 0);
+            o.I(p + "tx", -(44 + 12 + DrawnW(widths, t.v, 34)) / 2);
             o.T(p + "s", t.s);
         }
     };
@@ -398,12 +399,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             o.I("m2.tk.on", tk.empty() ? 0 : 1);
             o.I("m2.v.fy", tk.empty() ? -44 : 0);
             const int64_t sell = sell_of(it.id);
-            o.T("m2.v.l.sell", "Sells for");
-            o.T("m2.v.sell", sell > 0 ? Num(sell) : "-");
-            o.T("m2.v.l.held", "With you");
-            o.T("m2.v.held", Num(h.pockets));
-            o.T("m2.v.l.stor", "In storage");
-            o.T("m2.v.stor", chest_read ? Num(h.home) : "");
+            FactTags(o, widths, "m2.v.", std::array<const char*, 3>{"sell", "held", "stor"},
+                     std::array<std::string, 3>{sell > 0 ? Num(sell) : "", Num(h.pockets), chest_read ? Num(h.home) : ""});
         }
         pill("p1", "", "");
         tiles({});
@@ -789,12 +786,14 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const std::string note = rec && !rec->menu_icon.empty() && rec->menu_icon.rfind("Layout_MenuIcon_", 0) == 0
                                      ? std::string{Key} + "icon/menu/" + rec->menu_icon.substr(16) + "?s=44&trim=1"
                                      : std::string{};
-        const Tile show{"K.K.'s next show", "", when,
-                        days < 0 ? "" : days == 0 ? "tonight from 6 PM" : days == 1 ? "tomorrow" : "in " + Num(days) + " days"};
-        if (own_ok)
-            tiles({{"Songs you have", note, Num(have), songs > 0 ? Num(songs - have) + " still to get" : ""}, show});
-        else if (songs > 0)
-            tiles({{"K.K. songs", note, Num(songs), "ask for any at his show"}, show});
+        // WHY: critic 12-20 (D1): "Your music" read as label-over-value blocks; each fact is a plate with its icon and one line
+        const std::string kk44 = std::string{Key} + "icon/npc/tkkA?s=44";
+        const Tile show{"", kk44,
+                        days < 0 ? "" : days == 0 ? "Tonight from 6 PM" : when + (days == 1 ? ", tomorrow" : ", in " + Num(days) + " days"), ""};
+        const std::string mine = own_ok ? Num(have) + " of " + Num(songs) + " songs" : songs > 0 ? Num(songs) + " K.K. songs" : "";
+        short_tiles = tag_tiles = !mine.empty() && !show.v.empty();
+        if (tag_tiles)
+            tiles({{"", note, mine, ""}, show});
         else
             tiles({});
         pill("p2", "Songs you could ask for",
@@ -876,6 +875,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     o.I("m2.c3y1", p2dy + (c3t ? 8 : 0));
     o.I("m2.c3y2", p2dy + list_extra + (c3t ? 23 : 0));
     o.I("m2.p2dyb", p2dy + (c3t ? 31 : 0));
+    o.I("m2.tg", tiles_n == 2 && tag_tiles ? 1 : 0);
     o.I("m2.t3l", tiles_n == 3 && !short_tiles ? 1 : 0);
     o.I("m2.t3s", tiles_n == 3 && short_tiles ? 1 : 0);
     o.I("m2.p1l", p1_on && !short_tiles ? 1 : 0);

@@ -280,18 +280,17 @@ void Page::V5(const Values& v) {
                                       : "This week's pattern, from the prices so far")
                                 : (de ? "Muster dieser Woche" : "This week's pattern"));
 
+    // WHY: critic 12-20 (D1): the price card read as a label over a value; it is one line beside the turnip
     std::string head, value, tail;
     if (in.now < 0) {
         const bool gone = in.hour >= 12 || in.hour < 5;
-        head = gone ? (de ? "Daisy Mae: wieder nä" "chsten Sonntag" : "Daisy Mae: back next Sunday")
-                    : (de ? "Daisy Mae verkauft bis 12 Uhr" : "Daisy Mae sells till noon");
-        value = in.buy > 0 ? Grouped(in.buy, de) + (de ? " pro Stü" "ck" : " each") : "-";
+        value = gone || in.buy <= 0 ? (de ? "Daisy Mae kommt nä" "chsten Sonntag" : "Daisy Mae is back next Sunday")
+                                    : Grouped(in.buy, de) + (de ? " bei Daisy Mae bis 12 Uhr" : " from Daisy Mae till noon");
     } else {
         const int p = in.price[static_cast<size_t>(in.now)];
-        head = p <= 0 ? (de ? "Nooks Laden: noch kein Preis" : "Nook's Cranny: no price yet")
-                      : in.now % 2 == 0 ? (de ? "Nooks Laden zahlt bis 12 Uhr" : "Nook's Cranny pays till noon")
-                                        : (de ? "Nooks Laden zahlt bis 22 Uhr" : "Nook's Cranny pays till 10 PM");
-        value = p > 0 ? Grouped(p, de) + (de ? " pro Stü" "ck" : " each") : "-";
+        value = p <= 0 ? (de ? "Noch kein Preis heute" : "No price yet today")
+                       : Grouped(p, de) + (in.now % 2 == 0 ? (de ? " pro Stü" "ck bis 12 Uhr" : " each till noon")
+                                                            : (de ? " pro Stü" "ck bis 22 Uhr" : " each till 10 PM"));
     }
     I("turn.f.sun", in.now < 0 ? 1 : 0);
     T("turn.f.a", head);

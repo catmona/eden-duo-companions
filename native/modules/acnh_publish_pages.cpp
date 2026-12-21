@@ -1103,8 +1103,11 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     o_bag.I("pk.v.on", on ? 1 : 0);
     // WHY: A103: the game's own rows, ten slots each (20, 30 or 40); a short grid closes up and the page ends early
     // (critic 12-16 round 3: the card sized to what it holds, nothing stretched)
-    const int rows = std::clamp((s.pocket_slots + 9) / 10, 1, 4), grow = (4 - rows) * 96;
+    // WHY: critic 12-20: empty pockets showed 40 empty slots; the grid card closes to one row that says so
+    const int rows = used == 0 ? 1 : std::clamp((s.pocket_slots + 9) / 10, 1, 4), grow = (4 - rows) * 96;
     o_bag.I("pk.rows", rows);
+    o_bag.I("pk.none", used == 0 ? 1 : 0);
+    o_bag.I("pk.none.ix", -(56 + 12 + DrawnW(widths, de ? "Deine Taschen sind leer" : "Your pockets are empty", 34)) / 2);
     // WHY: critic round 4: with nothing in the pockets the item card leaves and the grid takes its place
     const int top = on ? 0 : -318;
     o_bag.I("pk.g.top", top);
@@ -1188,7 +1191,6 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
         o_bag.I("pk.v.band.qx", widths.Measure(band) * 4 / 10 + 28);
         const auto* ci = cat.FindItem(it.id);
         const int64_t sell = ci && ci->price > 0 ? (it.id == s.fruit ? ci->price / 20 : ci->price / 4) : 0;
-        o_bag.T("pk.v.sell", sell > 0 ? Num(sell) : "-");
         int held = 0, stor = 0;
         for (int i = 0; i < s.pocket_slots && i < 40; ++i)
             if (!s.pockets[i].Empty() && s.pockets[i].id == it.id)
@@ -1196,12 +1198,9 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
         for (const auto& c : s.chest)
             if (!c.Empty() && c.id == it.id)
                 stor += StackCount(cat, c);
-        o_bag.T("pk.v.held", Num(held));
-        o_bag.T("pk.v.stor", chest ? Num(stor) : "");
+        FactTags(o_bag, widths, "pk.v.", std::array<const char*, 3>{"sell", "held", "stor"},
+                 std::array<std::string, 3>{sell > 0 ? Num(sell) : "", Num(held), chest ? Num(stor) : ""});
     }
-    o_bag.T("pk.v.l.sell", de ? "Verkaufspreis" : "Sells for");
-    o_bag.T("pk.v.l.held", de ? "Dabei" : "With you");
-    o_bag.T("pk.v.l.stor", de ? "Im Lager" : "In storage");
     // WHY: Nook's pays ItemParam price / 4, the island's own fruit / 20
     const int free_ = std::max(0, s.pocket_slots - used);
     const bool full = s.pocket_slots > 0 && free_ == 0;
@@ -1229,8 +1228,7 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     o_bag.T("pk.b.free", s.pocket_slots <= 0 ? "" : Num(total) + (de ? " Sternis" : " Bells"));
     o_bag.I("pk.b.full", full ? 1 : 0);
     // WHY: critic 12-16: "Room 40 spaces free" repeats the header's "0 of 40": with nothing to drop the column goes
-    o_bag.T("pk.b.l.drop", low > 0 ? (de ? "Am billigsten" : "Cheapest to drop") : "");
-    o_bag.I("pk.b.sx", low > 0 ? 0 : -390);
+    o_bag.I("pk.b.sx", low > 0 ? 0 : -428);
     o_bag.I("pk.b.drop.on", low > 0 ? 1 : 0);
     o_bag.I("pk.b.drop.dx", low > 0 ? 0 : -82);
     o_bag.I("pk.b.drop.dy", (low > 0 ? 0 : 17) - grow + (on ? 0 : -318));
@@ -1243,7 +1241,6 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
                            : low_n > 1  ? Num(low) + (de ? " Sternis für alle " : " Bells for all ") + Num(low_n)
                                         : Num(low) + (de ? " Sternis" : " Bells"));
     o_bag.T("pk.b.drop.pic", low > 0 ? std::string{Key} + "icon/item/" + std::to_string(low_id) + "?s=72&trim=1" : "");
-    o_bag.T("pk.b.l.stor", de ? "Lager" : "Storage");
     o_bag.T("pk.b.diy", de ? "Bauanleitungen" : "DIY recipes");
     int slots = 0;
     for (const auto& c : s.chest)
@@ -1256,9 +1253,9 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
                          : meter ? Num(slots) + (de ? " von " : " of ") + Num(cap)
                                  : Num(slots) + (de ? (slots == 1 ? " Platz belegt" : " Plätze belegt")
                                                     : (slots == 1 ? " space used" : " spaces used")));
+    o_bag.I("pk.b.stor.on", chest ? 1 : 0);
     o_bag.I("pk.b.stor.m", meter ? 1 : 0);
     o_bag.I("pk.b.stor.b", meter ? static_cast<int>(std::min<int64_t>(1000, int64_t{slots} * 1000 / cap)) : 0);
-    o_bag.T("pk.b.stor.s", "");
 }
 
 }

@@ -84,6 +84,28 @@ inline constexpr int GridNameW = 285;
 /// The runtime wraps at the drawn size, where glyph advances round up, so a name past 94 % of its line already takes two lines.
 constexpr int NameFits(int wrap) { return wrap * 94 / 100; }
 
+/// Fact tags (Pockets' and the storage sheet's Sells for, With you, In storage): one plate per fact with something to
+/// say (not empty, "0" or "-"), packed from the left TagStep apart; the icon (TagIcon) and the number (size 34) sit as
+/// one row centred on the plate. Publishes <pre><k> (the number), <pre><k>.on, .px (the plate's move from its own
+/// slot) and .ix (the row's left edge from the plate's centre, plus .px). Pipeline patch_r1220pages.py tags().
+constexpr int TagStep = 302, TagIcon = 40, TagGap = 10;
+template <class O, size_t N>
+void FactTags(O& o, TextWidth& w, const std::string& pre, const std::array<const char*, N>& keys,
+              const std::array<std::string, N>& vals) {
+    int slot = 0;
+    for (size_t k = 0; k < N; ++k) {
+        const std::string& v = vals[k];
+        const bool on = !v.empty() && v != "0" && v != "-";
+        const int px = (slot - static_cast<int>(k)) * TagStep;
+        const std::string p = pre + keys[k];
+        o.T(p, on ? v : std::string{});
+        o.I(p + ".on", on ? 1 : 0);
+        o.I(p + ".px", px);
+        o.I(p + ".ix", px - (TagIcon + TagGap + DrawnW(w, v, 34)) / 2);
+        slot += on ? 1 : 0;
+    }
+}
+
 class Publisher {
 public:
     static constexpr int CardPieceCount = 12; ///< rows of CardPieces (acnh_publish_scene.cpp)
