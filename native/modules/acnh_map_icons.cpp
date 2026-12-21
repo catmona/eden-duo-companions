@@ -802,9 +802,13 @@ std::string PercentDecode(std::string_view v) {
     return o;
 }
 
+int NamePlateW(const Image& txt) {
+    return std::clamp(txt.Empty() ? 200 : txt.w + 60, 200, kResSelBox - 4);
+}
+
 void NamePlate(Romfs& rf, Image& out, const Image& txt, double top) {
     const int c = out.w / 2;
-    const int pw = std::clamp(txt.Empty() ? 200 : txt.w + 60, 200, out.w - 4), ph = 60;
+    const int pw = std::min(NamePlateW(txt), out.w - 4), ph = 60;
     if (const auto lay = LoadLayout(rf, "LMapIconName")) {
         if (const auto t = lay->Texture("MapNameBase^s")) {
             const Image base = draw::Resize(*t, pw, ph);
@@ -910,7 +914,7 @@ bool ResidentSelImage(Romfs& rf, std::string_view key, Image& out) {
         return true;
     Image txt;
     NameText(rf, face, name, txt);
-    NamePlate(rf, out, txt, c - 94 - std::round(36 * k * (cap - 1.0) / 2.0));
+    NamePlate(rf, out, txt, q.Int("mid", 0) ? c - 30.0 : c - 94 - std::round(36 * k * (cap - 1.0) / 2.0));
     return true;
 }
 
@@ -946,6 +950,14 @@ void ZoomDrawHotel(Romfs& rf, const IslandInput& in, const MapView& v, Image& im
             continue;
         draw::Composite(im, art, x0, y0);
     }
+}
+
+int ResPlateW(Romfs* rf, std::string_view f, const std::string& name) {
+    if (!rf)
+        return NamePlateW({});
+    Image txt;
+    NameText(*rf, f == "ui_kr" || f == "ui_cn" || f == "ui_tw" ? f : "ui", name, txt);
+    return NamePlateW(txt);
 }
 
 void MapSetFonts(Fonts* fonts) {

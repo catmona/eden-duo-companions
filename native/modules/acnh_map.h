@@ -278,6 +278,7 @@ bool MapLoadImage(Romfs& romfs, std::string_view key, Image& out);
 /// The module's Fonts for the selection names (null = a private instance, tests); also forgets
 /// the island submissions (module create / destroy: a new reader restarts its revisions).
 void MapSetFonts(Fonts* fonts);
+int ResPlateW(Romfs* romfs, std::string_view face, const std::string& name);
 
 /// A mystery tour island's land from Param/Field/MysteryTourIslandPreset/Preset<field>_Field.byml
 /// (48 x 48 land-making units), placed in the middle of a home-sized grid with no coast acres.

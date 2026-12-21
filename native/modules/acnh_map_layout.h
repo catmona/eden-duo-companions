@@ -64,6 +64,38 @@ inline EdgeFrame CardFrame(int live_events, double rib_w = 360.0) {
     const int dy = HomeMapDy(live_events);
     return {kFrameX0, kFrameX1, HomeZ(kCardTopPx, dy), HomeZ(BarTopPx(live_events), dy), HomeZ(kCardBottomPx, dy), rib_w};
 }
+inline constexpr double kMapX0Px = 22.0, kMapWPx = 747.0, kMapHPx = 802.0, kMapTopPx = 138.0;
+struct SelView {
+    double cx = 0, cz = 0, ppw = 1, mid_y = kMapMidPx;
+    double PxX(double x) const { return kMapX0Px + kMapWPx / 2 + (x - cx) * ppw; }
+    double PxY(double z) const { return mid_y + (z - cz) * ppw; }
+    double X(double px) const { return cx + (px - kMapX0Px - kMapWPx / 2) / ppw; }
+    double Z(double py) const { return cz + (py - mid_y) / ppw; }
+};
+// WHY: a tapped resident moves the map to the rect mres.<e>.rx0..ry1 around (x, z); the runtime fits it into the widget and keeps the window on the island (eden-duo mod_map_view_rect.h FitWorldRect, mod_ui_map_widget.cpp clamp_view)
+inline SelView ResSelView(double x, double z, int live_events) {
+    const double x0 = static_cast<double>(std::lround(x - kZoomTile)), x1 = static_cast<double>(std::lround(x + kZoomTile));
+    const double y0 = -static_cast<double>(std::lround(z + kZoomH / 4.0)), y1 = -static_cast<double>(std::lround(z - kZoomH / 4.0));
+    SelView v;
+    v.ppw = std::min(kMapWPx / (x1 - x0), kMapHPx / (y1 - y0));
+    const double hw = kMapWPx / 2 / v.ppw, hh = kMapHPx / 2 / v.ppw;
+    v.cx = std::clamp((x0 + x1) / 2, kZoomX0 + hw, kZoomX0 + kZoomW - hw);
+    v.cz = -std::clamp((y0 + y1) / 2, -(kZoomZ0 + kZoomH) + hh, -kZoomZ0 - hh);
+    v.mid_y = kMapMidPx + HomeMapDy(live_events);
+    return v;
+}
+inline constexpr double kPlateHPx = 60.0, kPlateShadowPx = 4.0, kPlateGapPx = 6.0, kCardInsetPx = 18.0;
+inline std::array<double, 2> PlateSpotPx(double x, double below, double above, double pw, int live_events) {
+    const double top_px = kMapTopPx + HomeMapDy(live_events);
+    const double l = kMapX0Px + kCardInsetPx, r = kMapX0Px + kMapWPx - kCardInsetPx;
+    const double t = top_px + kCardInsetPx, b = std::min(top_px + kMapHPx, BarTopPx(live_events)) - kCardInsetPx;
+    const double h = kPlateHPx + kPlateShadowPx;
+    double top = below + kPlateGapPx;
+    if (top + h > b)
+        top = above - kPlateGapPx - h;
+    top = std::max(t, std::min(top, b - h));
+    return {std::max(l + pw / 2, std::min(x, r - pw / 2)), top + kPlateHPx / 2};
+}
 inline double RibbonOffPx(const EdgeFrame& f, double x) {
     return std::fabs(kCardTopPx + (x - f.x0) * kHomePpu - kRibbonMidPx);
 }
