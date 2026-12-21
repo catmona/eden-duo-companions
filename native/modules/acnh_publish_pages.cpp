@@ -18,6 +18,7 @@
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
+#include "acnh_crit_caught.h"
 #include "acnh_critters.h"
 #include "acnh_lang.h"
 #include "acnh_lang_grammar.h"
@@ -431,7 +432,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     key = Mix(key, s.case_table != nullptr);
     key = Mix(key, static_cast<uint64_t>(s.h));
     key = Mix(key, s.clock_ok);
-    key = Mix(key, static_cast<uint64_t>(CritCaughtPhase() + 1));
+    key = Mix(key, crit_caught::Key(crit_caught_ms, live::NowMs()));
     if (o_crit.key == key)
         return;
     o_crit.Clear();

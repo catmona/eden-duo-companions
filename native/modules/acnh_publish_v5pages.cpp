@@ -11,6 +11,7 @@
 
 #include "acnh_calendar.h"
 #include "acnh_catalog.h"
+#include "acnh_crit_caught.h"
 #include "acnh_crit_day.h"
 #include "acnh_critters.h"
 #include "acnh_lang.h"
@@ -54,10 +55,7 @@ std::string HoursText(uint32_t m, bool de) {
 }
 
 int Publisher::CritCaughtPhase() const {
-    if (!crit_caught_ms)
-        return 0;
-    const uint64_t age = live::NowMs() - crit_caught_ms;
-    return age < motion::ListOutMs ? 1 : age < motion::ListOutMs + motion::CaughtBandMs ? 2 : 0;
+    return crit_caught::Phase(crit_caught_ms, live::NowMs());
 }
 
 void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int>& todo) {
