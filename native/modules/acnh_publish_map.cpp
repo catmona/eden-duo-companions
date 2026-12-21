@@ -406,10 +406,10 @@ void Publisher::PublishVillagerFocus(const EdenDsmodHostApi& host, const live::L
         const bool out = it != villager_last.end();
         const double bx = shown != villager_shown.end() && out ? shown->second.first : ringx,
                      by = v.PxY(shown != villager_shown.end() && out ? shown->second.second : z);
-        const auto at = PlateSpotPx(v.PxX(bx), out ? by : by + kRingFrontPx, by - (out ? kSelBadgeUpPx : kHouseUpPx),
+        const auto plate = PlateSpotPx(v.PxX(bx), out ? by : by + kRingFrontPx, by - (out ? kSelBadgeUpPx : kHouseUpPx),
                                     e < mres_plate_w.size() ? mres_plate_w[e] : ResPlateW(nullptr, "ui", {}), ev_live_n);
-        host.publish_i64(host.userdata, (q + "px").c_str(), std::lround(v.X(at[0]) * 10));
-        host.publish_i64(host.userdata, (q + "py").c_str(), std::lround(v.Z(at[1]) * 10));
+        host.publish_i64(host.userdata, (q + "px").c_str(), std::lround(v.X(plate[0]) * 10));
+        host.publish_i64(host.userdata, (q + "py").c_str(), std::lround(v.Z(plate[1]) * 10));
         for (int bnd = 0; bnd < kIconBands; ++bnd)
             host.publish_text(host.userdata, (q + "hk" + std::to_string(bnd)).c_str(),
                               RingKey(IconBandScale(bnd), it != villager_last.end() ? 0 : HouseHalf).c_str());

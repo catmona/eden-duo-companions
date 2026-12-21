@@ -244,6 +244,29 @@ int main() {
         CHECK(worst <= Nudge);
         CHECK(jumps == 0);
     }
+    {
+        const SelView mid = ResSelView(700, 640, 1);
+        CHECK(std::abs(mid.PxX(700) - 395.5) < 0.5 && std::abs(mid.PxY(640) - 539) < 0.5 && std::abs(mid.ppw - 747.0 / 664) < 1e-6);
+        const SelView left = ResSelView(329.9, 802, 1);
+        CHECK(std::abs(left.PxX(329.9) - 325.6) < 0.5);
+        for (const int ev : {0, 1, 2, 3}) {
+            const double top = kMapTopPx + HomeMapDy(ev), l = kMapX0Px + 18, r = kMapX0Px + kMapWPx - 18;
+            const double t = top + 18, b = std::min(top + kMapHPx, BarTopPx(ev)) - 18;
+            for (const double pw : {200.0, 316.0})
+                for (const double x : {30.0, 200.0, 395.0, 760.0})
+                    for (const double y : {top + 40, top + 400, b - 20, b + 10}) {
+                        const auto at = PlateSpotPx(x, y, y - 100, pw, ev);
+                        const double pt = at[1] - kPlateHPx / 2, pb = pt + kPlateHPx + kPlateShadowPx;
+                        CHECK(at[0] - pw / 2 >= l - 1e-9 && at[0] + pw / 2 <= r + 1e-9 && pt >= t - 1e-9 && pb <= b + 1e-9);
+                        if (y + kPlateGapPx >= t && y + kPlateGapPx + kPlateHPx + kPlateShadowPx <= b)
+                            CHECK(std::abs(pt - (y + kPlateGapPx)) < 1e-9);
+                        if (y + kPlateGapPx + kPlateHPx + kPlateShadowPx > b && y - 100 - kPlateGapPx - kPlateHPx - kPlateShadowPx >= t)
+                            CHECK(std::abs(pb - (y - 100 - kPlateGapPx)) < 1e-9);
+                        if (x - pw / 2 >= l && x + pw / 2 <= r)
+                            CHECK(at[0] == x);
+                    }
+        }
+    }
     std::printf(fails ? "acnh_map_layout_test FAIL %d\n" : "acnh_map_layout_test PASS\n", fails);
     return fails ? 1 : 0;
 }
