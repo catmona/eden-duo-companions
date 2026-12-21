@@ -113,12 +113,7 @@ int main() {
         const int64_t off = Unstamp(day, t0);
         CHECK(off < 0);
         CHECK((off - (StampDay - 1)) / StampDay != day);
-        CHECK(OffAge(off, day, t0) == 0 && OffAge(off, day, t0 + 50) == 50);
-        CHECK(OffAge(off, day, t0 + acnh::motion::TickOffCurveMs) == acnh::motion::TickOffCurveMs);
-        CHECK(OffAge(Stamp(day, t0), day, t0 + 50) == -1 && OffAge(0, day, t0) == -1);
-        CHECK(OffAge(off, day + 1, 10) > acnh::motion::TickOffCurveMs);
-        std::printf("untick stamp %lld, age at +50 ms %lld\n", static_cast<long long>(off),
-                    static_cast<long long>(OffAge(off, day, t0 + 50)));
+        CHECK(off == -(day * StampDay + t0));
     }
     {
         const int64_t g = acnh::motion::GrowMs;

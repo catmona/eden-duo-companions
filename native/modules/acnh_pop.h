@@ -35,29 +35,20 @@ inline constexpr int CloseHoldMs = HoldMs(motion::CloseAlphaCurve);
 static_assert(CloseHoldMs > 0 && CloseHoldMs < motion::CloseCurveMs, "the close holds, then fades");
 
 inline constexpr int64_t StampDay = 100000000;
-/// A to-do tick's flag value (td.N.ck): the tick writes day * StampDay + ms (chk.stamp, 0 with no day).
 inline int64_t Stamp(int64_t day, int64_t ms) {
     return day > 0 ? day * StampDay + ms : 0;
 }
-/// The untick writes the stamp negated (chk.unstamp): floor(ck / StampDay) is then no day, so the tick reads off, and
-/// the manifest's td.N.off reads the time since the untick.
+/// an untick's td.N.ck: the stamp negated, so floor(ck / StampDay) is no day
 inline int64_t Unstamp(int64_t day, int64_t ms) {
     return -Stamp(day, ms);
 }
-/// td.N.off as the manifest derives it: ms since the untick, -1 when the flag is not an untick.
-inline int64_t OffAge(int64_t ck, int64_t day, int64_t ms) {
-    return ck < 0 ? ms + ck + day * StampDay : -1;
-}
 
-/// A layer that grows over the one under it (a widget:<id> group: the notebook out of the to-dos page's Notes card)
-/// keeps the one under it up until the grow is done (its gate is `!under`); it closes at once, under the shrink.
+/// the layer under a widget:<id> grow stays up until the grow is done
 inline bool UnderGrow(bool under, int64_t grow_ms, int64_t ms) {
     return under || ms < grow_ms + motion::GrowMs;
 }
 
-/// A panel on a fade group that opens with the pop and closes with the game's close. `shown` (its need_bind) snaps on
-/// at the pop's frame 1 and stays through the close; `gate` (its group's bind) is down only from the end of the
-/// close's hold to the end of the close, so the group fades out but never fades in (the runtime fades both ways).
+/// a fade-group panel: `shown` snaps on at the pop's f1 and holds through the close, `gate` drops only while it fades
 struct SnapFade {
     bool shown;
     bool gate;

@@ -1673,21 +1673,20 @@ bool Publisher::Action(const char* action, int64_t a) {
             v -= 20;
         if (v < 1 || v > 6)
             return false;
-        const bool note_back = note_open && v == 5 && page == 5;
+
         tab_slide = !snap && coll_open == 0 && (page == 1 || page == 2 || page == 5) &&
                     (v == 1 || v == 2 || v == 5);
         ui_from = v != 5 || v == page ? 0 : (page == 3 || page == 4) ? page : page == 2 ? (coll_open ? coll_tab : 2) : 0;
         ui_from_ms = live::NowMs();
         ++ui_nav;
-        ui_back = ui_from || chooser || note_back ? ui_nav : 0;
+        ui_back = ui_from || chooser ? ui_nav : 0;
         cal_view.open = cal_view.closed = cal_view.sheet = false;
         coll_open = 0;
         coll_home = false;
         coll_closed = false;
         if (note_open)
             note_page.Close(note);
-        note_open = false;
-        note_closed = note_back;
+        note_open = note_closed = false;
         if (v != page) {
             if (v == 2)
                 bag_sel = -2;
