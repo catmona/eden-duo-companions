@@ -30,23 +30,10 @@
 namespace acnh {
 using namespace pub;
 
-constexpr int64_t NoPopMs = -1000000000;
-constexpr uint64_t ChkOpenMs = 3000;
 int64_t Publisher::ChkAutoMs(const std::string& key, bool on) {
     const uint64_t now = live::NowMs();
-    auto [it, fresh] = chk_auto.try_emplace(key, ChkAuto{on, NoPopMs, now});
-    ChkAuto& c = it->second;
-    if (fresh)
-        return c.ms;
-    if (on && !c.on)
-        c.ms = now - c.off_at >= ChkOpenMs ? static_cast<int64_t>(now % 100000000ULL) : NoPopMs;
-    else if (!on) {
-        if (c.on)
-            c.off_at = now;
-        c.ms = NoPopMs;
-    }
-    c.on = on;
-    return it->second.ms;
+    auto [it, fresh] = chk_auto.try_emplace(key, chk_pop::Auto{on, false, 0, now});
+    return fresh ? chk_pop::None : it->second.Step(on, now);
 }
 
 namespace {
@@ -181,6 +168,13 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         key = Mix(key, static_cast<uint64_t>(t + 2));
     key = Mix(key, (uint64_t(xs.field_ok) << 40) | (uint64_t(chk_field.flowers) << 20) |
                        uint64_t(chk_field.watered));
+    {
+        const uint64_t now = live::NowMs();
+        bool popping = false;
+        for (const auto& [k, c] : chk_auto)
+            popping = popping || c.Live(now);
+        key = Mix(key, static_cast<uint64_t>(popping));
+    }
     if (o_today.key == key)
         return;
     o_today.Clear();

@@ -250,7 +250,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     o_crit.I("crit.v5.hf1", 402 + here_dy);
     o_crit.I("crit.v5.hf2", 412 + here_dy);
     o_crit.I("crit.gone.r", phase ? hole >= 0 ? hole : std::min(crit_gone_r, nd - 1) : -1);
-    o_crit.I("crit.caught.ms", phase ? static_cast<int64_t>(crit_caught_ms % 100000000) : 0);
+    o_crit.I("crit.caught.ms", phase ? chk_pop::Stamp(crit_caught_ms, live::NowMs(), motion::ListOutMs + motion::CaughtBandMs, 0) : 0);
     o_crit.I("crit.band.on", hole >= 0 ? 1 : 0);
     o_crit.I("crit.band.y", std::max(hole, 0) * 86);
     if (hole >= 0) {
