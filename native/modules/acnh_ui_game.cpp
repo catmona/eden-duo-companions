@@ -368,20 +368,8 @@ bool Critter(Pen& p, const std::string& n) {
             int b = a;
             while (b < 24 && bits >> b & 1)
                 ++b;
-            const double x0 = a == 0 ? 4 : cap + a * step, x1 = b == 24 ? w - 4 : cap + b * step;
+            const double x0 = a == 0 ? (wrap ? -h : 4) : cap + a * step, x1 = b == 24 ? (wrap ? w + h : w - 4) : cap + b * step;
             draw::Paste(fill, draw::Pill(end, x1 - x0, h - 8), std::lround(x0) + h, 4);
-        }
-        Image chev;
-        if (wrap) {
-            Image half = p.Mask("LDateArrowBtn", "ListArrowS^s", C(240, 230, 196));
-            half = half.Empty() ? half : draw::CropAlpha(half);
-            if (half.Empty())
-                return false;
-            chev = Image(half.w, half.h * 2); // WHY: the texture holds the upper half of a left-pointing arrow
-            draw::Composite(chev, half, 0, 0);
-            draw::Composite(chev, draw::FlipV(half), 0, half.h);
-            const double ch = (h - 8) * 0.7;
-            chev = draw::Resize(chev, std::max(3, static_cast<int>(std::lround(ch * chev.w / chev.h))), std::max(4, static_cast<int>(std::lround(ch))));
         }
         const Image inner = Round(p, w - 8, h - 8, (h - 8) / 2.0, C(0, 0, 0));
         for (int y = 0; y < h; ++y)
@@ -389,19 +377,12 @@ bool Critter(Pen& p, const std::string& n) {
                 const uint8_t* s = fill.At(x + h, y);
                 if (!s[3] || x < 4 || y < 4 || x >= w - 4 || y >= h - 4)
                     continue;
-                const int k = s[3] * inner.At(x - 4, y - 4)[3] / 255;
+                const double fade = wrap ? std::clamp((std::min(x, w - 1 - x) - 3.5) / 14.0, 0.0, 1.0) : 1.0;
+                const int k = static_cast<int>(s[3] * inner.At(x - 4, y - 4)[3] / 255 * fade * fade * (3 - 2 * fade));
                 uint8_t* o = p.out.At(x, y);
                 for (int c = 0; c < 3; ++c)
                     o[c] = static_cast<uint8_t>((s[c] * k + o[c] * (255 - k)) / 255);
             }
-        if (wrap) {
-            const double r = (h - 8) / 2.0;
-            const Image back = draw::FlipH(chev);
-            for (const double t : {-0.5, 0.5}) {
-                draw::PasteC(p.out, chev, 3 + r + t, h / 2.0);
-                draw::PasteC(p.out, back, w - 3 - r + t, h / 2.0);
-            }
-        }
         return true;
     }
     if (n == "card") {
