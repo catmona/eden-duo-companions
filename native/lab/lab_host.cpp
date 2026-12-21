@@ -263,10 +263,16 @@ int main(int argc, char** argv) {
         catalog.Load();
         acnh::TextWidth widths{&romfs, &fonts};
         const int fit = acnh::NameFits(acnh::MzNameW);
-        int over = 0;
-        for (const auto [l, tag] : {std::pair{acnh::Lang::EUde, "EUde"}, std::pair{acnh::Lang::EUfr, "EUfr"},
-                                    std::pair{acnh::Lang::USfr, "USfr"}, std::pair{acnh::Lang::USen, "USen"}}) {
-            int n = 0, two = 0, small = 0, widest = 0;
+        int over = 0, frag = 0;
+        const auto letters = [](const std::string& x) {
+            int n = 0;
+            for (const char ch : x)
+                n += (static_cast<unsigned char>(ch) & 0xC0) != 0x80 && ch != '-' && ch != ' ' && ch != '\'' ? 1 : 0;
+            return n;
+        };
+        for (const auto& [l, tag] : {std::pair{acnh::Lang::EUde, "EUde"}, std::pair{acnh::Lang::EUfr, "EUfr"},
+                                     std::pair{acnh::Lang::USfr, "USfr"}, std::pair{acnh::Lang::USen, "USen"}}) {
+            int n = 0, two = 0, hyph = 0, widest = 0;
             for (int k = 0; k < 3; ++k)
                 for (const auto& c : catalog.Critters(k)) {
                     std::string t = catalog.PocketItemName(l, c.item, 0, false);
@@ -274,27 +280,34 @@ int main(int argc, char** argv) {
                         continue;
                     if (t[0] >= 'a' && t[0] <= 'z')
                         t[0] = static_cast<char>(t[0] - 'a' + 'A');
-                    int tw = 0, sm = 0;
-                    const std::string b = acnh::BreakName(widths, t, 20, acnh::MzNameW, &tw, &sm);
-                    ++n, two += tw, small += sm;
+                    int tw = 0;
+                    const std::string b = acnh::BreakName(widths, t, 20, acnh::MzNameW, &tw, true);
+                    const size_t nl = b.find('\n');
+                    const bool cut = nl != std::string::npos && nl > 0 && b[nl - 1] == '-' &&
+                                     t.find(b.substr(0, nl)) == std::string::npos;
+                    ++n, two += tw, hyph += cut;
+                    if (cut)
+                        std::printf("LAB NAME HYPH %s \"%s\" / \"%s\"\n", tag, b.substr(0, nl).c_str(), b.substr(nl + 1).c_str());
                     for (size_t a = 0, e; a <= b.size(); a = e + 1) {
                         e = b.find('\n', a);
                         e = e == std::string::npos ? b.size() : e;
                         const std::string line = b.substr(a, e - a);
-                        const int w = widths.Measure(line) * (sm ? acnh::SmallNameScale : acnh::TypeScale(20)) / 10;
+                        const int w = acnh::DrawnW(widths, line, 20);
                         widest = std::max(widest, w);
                         if (w > fit) {
                             ++over;
                             std::printf("LAB NAME OVER %s \"%s\" %d > %d\n", tag, line.c_str(), w, fit);
                         }
+                        if (tw && letters(line) < 3) {
+                            ++frag;
+                            std::printf("LAB NAME FRAGMENT %s \"%s\"\n", tag, line.c_str());
+                        }
                     }
-                    if (sm)
-                        std::printf("LAB NAME SMALL %s \"%s\"\n", tag, t.c_str());
                 }
-            std::printf("LAB NAMES %s names=%d two_lines=%d shrunk=%d widest=%d fit=%d\n", tag, n, two, small, widest, fit);
+            std::printf("LAB NAMES %s names=%d two_lines=%d hyphenated=%d widest=%d fit=%d\n", tag, n, two, hyph, widest, fit);
         }
-        std::printf("LAB NAMES %s over=%d\n", over ? "FAIL" : "PASS", over);
-        return over ? 1 : 0;
+        std::printf("LAB NAMES %s over=%d fragments=%d\n", over || frag ? "FAIL" : "PASS", over, frag);
+        return over || frag ? 1 : 0;
     }
     const std::vector<std::string> manifest_keys = ManifestMapKeys();
     int bad = 0;
