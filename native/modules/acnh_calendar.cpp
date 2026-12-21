@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "acnh_calendar.h"
+#include "acnh_motion.h"
 
 #include <algorithm>
 #include <array>
@@ -500,9 +501,12 @@ Motion MotionOf(const View& v, int64_t now) {
     const double p = v.press_ms ? static_cast<double>(now - v.press_ms) / 260 : 1;
     if (p >= 0 && p < 1)
         m.press = static_cast<int>(std::lround(1000 - 220 * std::sin(p * 3.14159265)));
-    const double x = v.month_ms ? static_cast<double>(now - v.month_ms) / 220 : 1;
+    constexpr double SlideMs = 220;
+    const double x = v.month_ms ? static_cast<double>(now - v.month_ms) / SlideMs : 1;
     if (x >= 0 && x < 1)
         m.slide = static_cast<int>(std::lround(v.dir * 36 * (1 - x) * (1 - x)));
+    else if (v.month_ms && x >= 1)
+        m.slide = motion::Settle(-v.dir, static_cast<double>(now - v.month_ms) - SlideMs);
     return m;
 }
 

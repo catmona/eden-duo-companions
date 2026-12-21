@@ -81,4 +81,20 @@ private:
     std::map<std::string, State, std::less<>> m;
 };
 
+/// A page a tap opened, `since_ms` after its change ran: "pg.rock" (the app open's rock, x1000 clockwise degrees: the
+/// manifest keeps it on the pages a tile grows into) and "en.<i>" (the first EnterMax items of its list pop in, the
+/// game's balloon pop EnterStepFrames apart); nothing once both have ended
+inline std::vector<std::pair<std::string, int64_t>> Land(double since_ms) {
+    std::vector<std::pair<std::string, int64_t>> out;
+    if (since_ms < 0)
+        return out;
+    // WHY: bflan rotZ is counter-clockwise, the runtime's rotate_bind clockwise (mod_types_page.h)
+    if (since_ms < motion::AppRockCurveMs)
+        out.emplace_back("pg.rock", -motion::Curve(motion::AppRockCurve, since_ms));
+    if (since_ms < motion::EnterMs)
+        for (int i = 0; i < motion::EnterMax; ++i)
+            out.emplace_back("en." + std::to_string(i), motion::Enter(i, since_ms));
+    return out;
+}
+
 } // namespace acnh::pop

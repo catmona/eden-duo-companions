@@ -933,7 +933,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     if (press_ms && !press_run.empty() && live::NowMs() - press_ms >= acnh::press::DownMs) {
         const std::string run = std::move(press_run);
         press_run.clear();
-        Action(run.c_str(), press_arg);
+        if (Action(run.c_str(), press_arg))
+            land_ms = live::NowMs();
     }
     {
         const bool was = craft_pg;
@@ -1007,6 +1008,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             if (t >= acnh::press::DownMs || t > 5000) {
                 clock_press_ms = 0;
                 CalAction("cal_open", 0);
+                land_ms = live::NowMs();
             }
         }
         status.I("v5.clock.press", sc);
@@ -1021,6 +1023,13 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             status.I(press_key + ".a", acnh::press::RingAlpha(t));
         } else if (press_run.empty())
             press_ms = 0;
+    }
+    if (land_ms) {
+        const auto land = acnh::pop::Land(static_cast<double>(live::NowMs() - land_ms));
+        if (land.empty())
+            land_ms = 0;
+        for (const auto& [k, v] : land)
+            status.I(k, v);
     }
     status.I("pr.go", press_go);
     if (press_go) {

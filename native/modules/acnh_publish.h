@@ -403,6 +403,7 @@ private:
     int pops_page = -1;
     int64_t ui_back = 0; ///< the ui_nav of a return to Home that left a Pages page (ui.back): the chooser reopens under its shrink
     uint64_t clock_press_ms = 0; ///< Home's Clock: its press dip runs, then the Calendar opens (0 = none)
+    uint64_t land_ms = 0;        ///< a tap's page change ran (0 = none): its rock and list entrance (pop::Land)
     int64_t chk_day = 0;
     struct ChkAuto {
         bool on = false;

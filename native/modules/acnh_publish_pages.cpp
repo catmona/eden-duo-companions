@@ -371,6 +371,8 @@ void Publisher::PublishCritSlide(const EdenDsmodHostApi& host) {
         if (gone < SlideMs) {
             const double left = 1.0 - static_cast<double>(gone) / SlideMs;
             x = std::lround(crit_slide_from * left * left * left);
+        } else if (gone < SlideMs + motion::SettleCurveMs) {
+            x = motion::Settle(crit_slide_from > 0 ? -1 : 1, static_cast<double>(gone - SlideMs));
         } else {
             crit_slide_ms = 0;
         }
