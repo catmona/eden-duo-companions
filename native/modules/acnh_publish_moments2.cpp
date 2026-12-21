@@ -791,11 +791,13 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const Tile show{"", kk44,
                         days < 0 ? "" : days == 0 ? "Tonight from 6 PM" : when + (days == 1 ? ", tomorrow" : ", in " + Num(days) + " days"), ""};
         const std::string mine = own_ok ? Num(have) + " of " + Num(songs) + " songs" : songs > 0 ? Num(songs) + " K.K. songs" : "";
-        short_tiles = tag_tiles = !mine.empty() && !show.v.empty();
-        if (tag_tiles)
-            tiles({{"", note, mine, ""}, show});
-        else
+        short_tiles = tag_tiles = !mine.empty();
+        if (!tag_tiles)
             tiles({});
+        else if (show.v.empty())
+            tiles({{"", note, mine, ""}});
+        else
+            tiles({{"", note, mine, ""}, show});
         pill("p2", "Songs you could ask for",
              ask.size() > 6 ? "6 of the " + Num(static_cast<int64_t>(ask.size())) + (own_ok ? " you do not have" : " he knows")
                             : std::string{});
@@ -876,6 +878,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     o.I("m2.c3y2", p2dy + list_extra + (c3t ? 23 : 0));
     o.I("m2.p2dyb", p2dy + (c3t ? 31 : 0));
     o.I("m2.tg", tiles_n == 2 && tag_tiles ? 1 : 0);
+    o.I("m2.tg1", tiles_n == 1 && tag_tiles ? 1 : 0);
     o.I("m2.t3l", tiles_n == 3 && !short_tiles ? 1 : 0);
     o.I("m2.t3s", tiles_n == 3 && short_tiles ? 1 : 0);
     o.I("m2.p1l", p1_on && !short_tiles ? 1 : 0);

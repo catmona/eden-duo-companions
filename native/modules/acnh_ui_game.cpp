@@ -444,8 +444,9 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
     if (g == "arrow") {
         const double d = std::clamp(key.Num("d", 58), 16.0, 200.0);
         square(d, d);
-        // WHY: critic 12-20: at night theme::Draw turned the pager's cream arrow dark on its dark disc; a button's ink stays its cream
-        const Rgba disc = theme::Fill(key.Col("c", C(237, 154, 33))), ink = key.params.contains("g") ? key.Col("g", White) : White;
+        // WHY: critic 12-20: raw=1 (the K.K. songs pager) keeps its cream ink at night, where theme::Draw turned it dark on the dark disc
+        const Rgba g = key.Col("g", White), disc = theme::Fill(key.Col("c", C(237, 154, 33)));
+        const Rgba ink = !key.params.contains("g") ? White : key.Flag("raw") ? g : theme::Draw(g);
         const theme::Scope raw{0};
         Image half = p.Mask("LDateArrowBtn", "ListArrowS^s", ink);
         half = half.Empty() ? half : draw::CropAlpha(half);

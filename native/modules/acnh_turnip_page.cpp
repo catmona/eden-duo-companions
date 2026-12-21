@@ -284,8 +284,9 @@ void Page::V5(const Values& v) {
     std::string head, value, tail;
     if (in.now < 0) {
         const bool gone = in.hour >= 12 || in.hour < 5;
-        value = gone || in.buy <= 0 ? (de ? "Daisy Mae kommt nä" "chsten Sonntag" : "Daisy Mae is back next Sunday")
-                                    : Grouped(in.buy, de) + (de ? " bei Daisy Mae bis 12 Uhr" : " from Daisy Mae till noon");
+        value = gone          ? (de ? "Daisy Mae kommt nä" "chsten Sonntag" : "Daisy Mae is back next Sunday")
+                : in.buy <= 0 ? (de ? "Daisy Mae verkauft bis 12 Uhr" : "Daisy Mae sells till noon")
+                              : Grouped(in.buy, de) + (de ? " bei Daisy Mae bis 12 Uhr" : " from Daisy Mae till noon");
     } else {
         const int p = in.price[static_cast<size_t>(in.now)];
         value = p <= 0 ? (de ? "Noch kein Preis heute" : "No price yet today")

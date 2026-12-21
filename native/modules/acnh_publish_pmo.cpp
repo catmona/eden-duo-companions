@@ -210,8 +210,7 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         o_pmo.T("txt." + p + "kind", kind);
         o_pmo.T("txt." + p + "name", ItemTitle(s, w.id, w.free, false));
         const int64_t e = each(w.id);
-        // WHY: owner 12-20 (Thor, release-1220c p4): every worn piece said "0" in pockets and storage; a fact with
-        // nothing to say is not shown, and the facts after it close up from the left (pipeline patch_r1220pages.py worn)
+        // WHY: owner 12-20 (Thor release-1220c p4): a zero count is not shown and the next facts close up (patch_r1220pages.py worn)
         o_pmo.T("txt." + p + "sell", e > 0 ? Num(e) : "");
         o_pmo.I(p + "sell.on", e > 0 ? 1 : 0);
         int held = 0, stor = 0;

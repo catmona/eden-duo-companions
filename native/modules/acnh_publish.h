@@ -84,11 +84,7 @@ inline constexpr int GridNameW = 285;
 /// The runtime wraps at the drawn size, where glyph advances round up, so a name past 94 % of its line already takes two lines.
 constexpr int NameFits(int wrap) { return wrap * 94 / 100; }
 
-/// Fact tags (Pockets' and the storage sheet's Sells for, With you, In storage): one plate per fact with something to
-/// say (not empty, "0" or "-"); the shown plates share the row (TagRow wide, TagGap2 apart: 3 x 268, 2 x 419, 1 x 872)
-/// and the icon (TagIcon) and the number (size 34) sit as one row centred on each. Publishes <pre><k> (the number),
-/// <pre><k>.on, .px (the plate's left from the row's left), .ix (the row's left from the row's left), <pre>n1..n3 (how
-/// many plates show). Pipeline patch_r1220pages.py tags().
+// WHY: critic 12-20 (D1): facts as plates sharing one row, icon and number centred; pipeline patch_r1220pages.py tags() places the widgets
 constexpr int TagRow = 872, TagGap2 = 34, TagIcon = 40, TagGap = 10;
 constexpr int TagW(int n) { return n <= 0 ? 0 : (TagRow - (n - 1) * TagGap2) / n; }
 template <class O, size_t N>

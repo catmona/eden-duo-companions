@@ -1106,7 +1106,7 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     // WHY: critic 12-20: empty pockets showed 40 empty slots; the grid card closes to one row that says so
     const int rows = used == 0 ? 1 : std::clamp((s.pocket_slots + 9) / 10, 1, 4), grow = (4 - rows) * 96;
     o_bag.I("pk.rows", rows);
-    o_bag.I("pk.none", used == 0 ? 1 : 0);
+    o_bag.I("pk.none", used == 0 && s.pocket_slots > 0 ? 1 : 0);
     o_bag.I("pk.none.ix", -(56 + 12 + DrawnW(widths, de ? "Deine Taschen sind leer" : "Your pockets are empty", 34)) / 2);
     // WHY: critic round 4: with nothing in the pockets the item card leaves and the grid takes its place
     const int top = on ? 0 : -318;
