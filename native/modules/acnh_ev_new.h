@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "acnh_chk_pop.h"
 #include "acnh_motion.h"
 
 namespace acnh::ev_new {
@@ -57,6 +58,9 @@ struct NewLead {
             seeded = true;
         }
         return !head.empty() && head == top && now - ms < motion::BreatheMs ? ms : None;
+    }
+    uint64_t Key(int64_t now) const {
+        return chk_pop::Key(ms != None && now - ms < motion::BreatheMs, static_cast<uint64_t>(now));
     }
 };
 

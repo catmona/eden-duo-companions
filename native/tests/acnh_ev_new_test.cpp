@@ -151,6 +151,18 @@ static void KatrinaOnlyByTalkIsStatus() {
     CHECK(n.Step({Key(10, "", true), "7:"}, true, 400) == None);
 }
 
+static void BreatheAcrossTheWrapChangesItsKey() {
+    const int64_t w = 100000000;
+    const int64_t t = 6 * w - 10000;
+    NewLead n;
+    n.Step({"7:"}, true, t - 100);
+    CHECK(n.Step({"4:", "7:"}, true, t) == t);
+    CHECK(n.Key(t + 5000) != 0);
+    CHECK(n.Key(t + 5000) != n.Key(t + 15000));
+    CHECK(n.Key(t + 15000) == n.Key(t + 20000));
+    CHECK(n.Key(t + acnh::motion::BreatheMs) == 0);
+}
+
 int main() {
     StatusRowIsNeverAnEvent();
     PlazaVisitorUnreadForAMomentIsNotForgotten();
@@ -164,6 +176,7 @@ int main() {
     BreatheEndsAndNeverComesBackOnTheSameRow();
     ResidentUnreadIsNotARead();
     KatrinaOnlyByTalkIsStatus();
+    BreatheAcrossTheWrapChangesItsKey();
     if (fails)
         return 1;
     std::printf("acnh_ev_new_test: ok\n");
