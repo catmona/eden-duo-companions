@@ -260,9 +260,6 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     }
     const Bcsv* nmp = cat->Table("EventFlagsLifeSupportDailyParam");
     int n = 0, nmp_done = 0;
-    bool nmp_small = false;
-    std::vector<std::pair<std::string, int64_t>> nmp_bars;
-    std::vector<std::pair<std::string, std::string>> nmp_miles;
     if (nmp) {
         for (const uint16_t id : s.nmp_order) {
             if (n >= 5)
@@ -344,15 +341,17 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                 const std::string o_today_cnt = goal >= 100 ? std::to_string(int64_t(prog) * 100 / goal) + " %"
                                                             : std::to_string(prog) + " / " + std::to_string(goal);
                 o_today.T(p + "cnt", o_today_cnt);
-                nmp_small |= w26(title) > room1;
-                nmp_bars.emplace_back(p + "bar", ((bonus || five) ? 2 : 0) + (prog >= goal ? 1 : 0));
+                const bool one_small = w26(title) > room1;
+                o_today.I(p + "bar", ((bonus || five) ? 2 : 0) + (prog >= goal ? 1 : 0) + (one_small ? 24 : 0));
                 o_today.I(p + "x2n", (bonus || five) ? 1 : 0);
                 o_today.I(p + "cnth", 0);
                 o_today.I(p + "cntx", (bonus || five) ? 50 : 0);
                 const int pill_w = std::clamp(
                     static_cast<int>(std::lround(widths.Measure(prog_txt) * 0.4)) + 32, 110, 200);
                 o_today.I(p + "miles", reward);
-                nmp_miles.emplace_back(p, Num(reward));
+                o_today.T(p + "miles.txt", one_small ? std::string{} : Num(reward));
+                o_today.T(p + "miles.s", one_small ? Num(reward) : std::string{});
+                o_today.I(p + "miles.w", widths.Measure(Num(reward)) * (one_small ? 3 : 4) / 4);
                 o_today.I(p + "x5", five);
                 o_today.I(p + "done", done);
                 o_today.I(p + "dms", ChkAutoMs("nmp" + std::to_string(id), done));
@@ -374,13 +373,6 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         }
     }
     o_today.I("nmp.n", n);
-    for (const auto& [k, v] : nmp_bars)
-        o_today.I(k, v + (nmp_small ? 24 : 0));
-    for (const auto& [p, txt] : nmp_miles) {
-        o_today.T(p + "miles.txt", nmp_small ? std::string{} : txt);
-        o_today.T(p + "miles.s", nmp_small ? txt : std::string{});
-        o_today.I(p + "miles.w", widths.Measure(txt) * (nmp_small ? 3 : 4) / 4);
-    }
     // WHY: the x5 burst is LPointBtn_BonusType frame 1: PointBonusBase01^s x1.4 #ff2411, text #ffe647
     o_today.T("nmp.x5.img", std::string{Key} + "ui/today/five?w=220");
     // WHY: ShopKabuka[2..13] = Mon AM .. Sat PM; index 0 = Sunday AM (LEAD)

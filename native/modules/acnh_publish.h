@@ -89,6 +89,8 @@ inline constexpr int GridNameW = 285;
 inline constexpr int SoldNameW = 272;
 /// The runtime wraps at the drawn size, where glyph advances round up, so a name past 94 % of its line already takes two lines.
 constexpr int NameFits(int wrap) { return wrap * 94 / 100; }
+// WHY: the pipeline's patch_r1221fu16cal.py sets the month card's "Next" line (cal.v.now) to this wrap at one size
+inline constexpr int NowLineW = 695;
 /// The mystery tour's critter name column (pipeline patch_r1220map2.py NAME_W).
 inline constexpr int MzNameW = 138;
 /// `t` on one line, or two broken after a space or hyphen, every line inside NameFits(wrap) at `px`; with `hyphenate`
