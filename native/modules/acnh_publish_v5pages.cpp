@@ -206,7 +206,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     static const char* const ShDe[] = {"Winzig", "Klein", "Mittel", "Groß", "Sehr groß", "Riesig", "Lang", "Mit Flosse"};
     static const int Oval[][2] = {{14, 6}, {22, 8}, {30, 10}, {38, 12}, {48, 15}, {60, 18}, {60, 10}, {38, 12}};
     const std::string sep = "  \xc2\xb7  ";
-    constexpr int TextX = 262, Right = 1180, BarX = 564, BarW = 436;
+    constexpr int TextX = 262, Right = 1180, BarX = 564, BarW = 436, PriceLift = 13;
     // WHY: a caught row fades out as the game's Post_ListOut (400 ms)
     {
         int gone = -1;
@@ -290,9 +290,11 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     };
     const std::string& sep0 = sep;
     const auto put_row = [&](const std::string& p, const Row* row) {
+        const int row_dy = p.starts_with("crit.t.") ? here_dy : 0;
         if (!row) {
             for (const char* q : {"on", "leave.on", "sh.on", "bar.on", "leave.w"})
                 o_crit.I(p + q, 0);
+            o_crit.I(p + "pry", row_dy);
             return;
         }
         const CritterInfo info = FindCritterInfo(*cat, k, all[row->i].item);
@@ -327,6 +329,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         const std::string word = mshadow(info);
         o_crit.T(p + "sh", word);
         o_crit.I(p + "sh.on", word.empty() ? 0 : 1);
+        o_crit.I(p + "pry", row_dy - (word.empty() ? 0 : PriceLift));
         if (!word.empty()) {
             const int sh = info.shadow;
             o_crit.T(p + "oval", std::string{Key} + "ui/crit/oval?w=60&h=18&ew=" + std::to_string(Oval[sh][0]) + "&eh=" + std::to_string(Oval[sh][1]));
@@ -521,7 +524,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     {
         char mask[8];
         std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(cr->hours & 0xffffff));
-        o_crit.T("crit.c.h.bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=360&h=24");
+        o_crit.T("crit.c.h.bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=360&h=24&wrap=1");
         o_crit.I("crit.c.bar.on", (cr->hours & 0xffffff) != 0xffffff ? 1 : 0);
         o_crit.I("crit.c.now.x", 12 + static_cast<int>((s.h + s.mi / 60.0) * (360 - 24) / 24.0) - 5);
     }
@@ -578,7 +581,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.T("crit.c.st3", box ? st3 : "");
         char mk[8];
         std::snprintf(mk, sizeof mk, "%06x", static_cast<unsigned>(m));
-        o_crit.T("crit.c.bar", std::string{Key} + "ui/crit/hours?m=" + mk + "&w=220&h=24");
+        o_crit.T("crit.c.bar", std::string{Key} + "ui/crit/hours?m=" + mk + "&w=220&h=24&wrap=1");
         o_crit.I("crit.c.now.x", 12 + static_cast<int>((s.h + s.mi / 60.0) * (220 - 24) / 24.0) - 5);
     }
     for (int mo = 1; mo <= 12; ++mo) {
