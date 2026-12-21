@@ -1214,7 +1214,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         else if (n == "pocket" || n == "storage")
             out = draw::Tint(art.Tex("LRecipeBtn", n == "pocket" ? "WorkBenchPocketMark^t"
                                                                  : "WorkBenchCardStorage^t"),
-                             C("d5c79c00"), key.Col("c", C("3e1c05ff")));
+                             C("d5c79c00"), key.Col("c", theme::Mode() ? C("fdf4c7ff") : C("3e1c05ff")));
         else if (n == "ticket")
             out = draw::CropAlpha(art.Tex("LHotelTicket", "HotelTicket^q"));
         else if (n == "hotel") {
@@ -1225,7 +1225,8 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             const std::string w = key.Str("w", "i");
             const char* t = w == "f" ? "StampFishA^s" : w == "o" ? "StampFossilA^s" : w == "a" ? "StampArtA^s"
                                                                                                : "StampIsectA^s";
-            const Rgba c = key.Col("c", C("4f8f3a"));
+            // WHY: the page draws a missing stamp at 35% alpha, so on the night card only the cream ink reads
+            const Rgba c = theme::Mode() ? C("fdf4c7") : key.Col("c", C("4f8f3a"));
             out = draw::MaskTint(art.Tex("LMuseumStamp", t), c);
             if (w == "a" && !out.Empty()) {
                 const double cx = out.w / 2.0, cy = out.h / 2.0, r = std::min(out.w, out.h) / 2.0 - 1;

@@ -610,7 +610,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             itxt = std::string{"Interest on "} + mon[s.mo % 12] + " 1: about " +
                    Num(s.bank / 2000) + " Bells";
         }
-        hero(ui + "pockets/savings?s=190", "Savings",
+        hero(ui + "pockets/savings?s=190&bare=1", "Savings",
              s.bank >= 0 ? Num(s.bank) + " Bells" : "Not read", 1, bell34, itxt,
              {{"In your wallet", bell34, s.wallet >= 0 ? Num(s.wallet) : ""},
               {"Home loan left", bell34, loan > 0 ? Num(loan) : ""},
