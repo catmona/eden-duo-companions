@@ -11,6 +11,7 @@
 
 #include "acnh_calendar.h"
 #include "acnh_catalog.h"
+#include "acnh_crit_day.h"
 #include "acnh_critters.h"
 #include "acnh_lang.h"
 
@@ -89,22 +90,18 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     std::vector<Row> now, later;
     int nm = 0, nt = 0;
     std::vector<std::pair<int, uint32_t>> tmr;
-    if (s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12)
-        for (const int i : todo) {
-            const uint32_t m = CritterHours(*cat, k, all[i].item, s.mo, s.hemi);
-            if (!m)
-                continue;
-            ++nm;
-            const bool leaving = !CritterHours(*cat, k, all[i].item, s.mo % 12 + 1, s.hemi);
-            if ((m >> s.h) & 1)
-                now.push_back({i, m, leaving});
-            else if ((m & 0xffffff) >> (s.h + 1))
-                later.push_back({i, m, leaving});
-            else {
-                ++nt;
-                tmr.push_back({i, m});
-            }
-        }
+    if (s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12) {
+        const auto hours = [&](int i, int mo) { return CritterHours(*cat, k, all[i].item, mo, s.hemi); };
+        const critday::Split sp = critday::Classify(todo, s.mo, s.h, s.d >= cal::MonthDays(s.y, s.mo), hours);
+        const auto leaving = [&](int i) { return !hours(i, s.mo % 12 + 1); };
+        for (const auto& [i, m] : sp.now)
+            now.push_back({i, m, leaving(i)});
+        for (const auto& [i, m] : sp.later)
+            later.push_back({i, m, leaving(i)});
+        tmr = sp.tomorrow;
+        nm = sp.this_month;
+        nt = static_cast<int>(tmr.size());
+    }
     std::stable_sort(now.begin(), now.end(), [](const Row& a, const Row& b) { return a.leaving > b.leaving; });
     const auto wait = [&](uint32_t m) {
         for (int d = 1; s.h + d < 24; ++d)

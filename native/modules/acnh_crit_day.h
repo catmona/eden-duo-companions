@@ -1,0 +1,43 @@
+// SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include <cstdint>
+#include <utility>
+#include <vector>
+
+namespace acnh::critday {
+
+/// Critters still to catch: out now, out later today, or first out tomorrow; hours(i, mo) is
+/// critter i's 24-bit mask. WHY: on a month's last day tomorrow is in the next month, so its list
+/// takes next month's hours (none: left out)
+struct Split {
+    std::vector<std::pair<int, uint32_t>> now, later, tomorrow;
+    int this_month = 0;
+};
+
+template <class Hours>
+Split Classify(const std::vector<int>& todo, int mo, int h, bool last_day, Hours hours) {
+    Split out;
+    const int next = mo % 12 + 1;
+    for (const int i : todo) {
+        const uint32_t m = hours(i, mo);
+        if (m) {
+            ++out.this_month;
+            if ((m >> h) & 1) {
+                out.now.push_back({i, m});
+                continue;
+            }
+            if ((m & 0xffffff) >> (h + 1)) {
+                out.later.push_back({i, m});
+                continue;
+            }
+        }
+        const uint32_t t = last_day ? hours(i, next) : m;
+        if (t)
+            out.tomorrow.push_back({i, t});
+    }
+    return out;
+}
+
+} // namespace acnh::critday
