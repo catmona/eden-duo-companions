@@ -909,8 +909,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     constexpr int LongH[TalkSections] = {68, 176, 150, 0, 96};
     constexpr int ShortH[TalkSections] = {68, 48, 80, 0, 0};
     const int keep = f.keep;
-    // WHY: a slot says something only when the save's collection was read (have it, or "No photo yet"); unread, a faded "Photo" says nothing
-    bool on[TalkSections] = {card && f.notice > 0, card && f.tier >= 0, card && !f.bday.empty(), card && keep != 0 && f.own >= 0, card && !f.hobby_t.empty()};
+    bool on[TalkSections] = {card && f.notice > 0, card && f.tier >= 0, card && !f.bday.empty(), card && keep != 0, card && !f.hobby_t.empty()};
     int form[TalkSections] = {1, 1, 1, 1, 1};
     const auto height = [&](int k) { return k == 3 ? LabelH : form[k] ? LongH[k] : ShortH[k]; };
     const auto room = [&] {
@@ -984,10 +983,10 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
         if (!on[3] || !(keep >> k & 1))
             continue;
         const std::string p = "tk.kp." + std::to_string(slot++);
-        const bool have = f.own >> k & 1;
+        const bool have = f.own >= 0 && (f.own >> k & 1), missing = f.own >= 0 && !have;
         t.T(p, pre + "tkeep?k=1&w=272&h=" + std::to_string(TalkKeepHAt(tk_keep_sz)) + "&t=" + std::to_string(k) + "&s=" + (have ? "2" : "1") + "&who=" + who);
-        t.T(p + ".l", k == 0 ? std::string{!have ? de ? "Noch kein Foto" : "No photo yet" : de ? "Foto" : "Photo"}
-                             : std::string{!have ? de ? "Noch kein Poster" : "No poster yet" : "Poster"});
+        t.T(p + ".l", k == 0 ? std::string{missing ? de ? "Noch kein Foto" : "No photo yet" : de ? "Foto" : "Photo"}
+                             : std::string{missing ? de ? "Noch kein Poster" : "No poster yet" : "Poster"});
     }
     for (int slot = on[3] ? std::popcount(static_cast<unsigned>(keep & 3)) : 0; slot < 2; ++slot) {
         t.T("tk.kp." + std::to_string(slot), std::string{});
