@@ -444,7 +444,8 @@ private:
     int diy_strip = 0;
     int diy_shown = -1;
     int diy_popped = -1; ///< the recipe whose card last popped open
-    int64_t diy_pop_ms = -1000000000; ///< chk.ms when it did
+    // WHY: the game's pop is MenuRecipe_In, 267 ms; the manifest's diy.pop curve ends at diy.age 267 (patch_v5restore11.py)
+    chk_pop::Once diy_pop{267};
     uint64_t diy_flt_ms = 0;          ///< NowMs of the last DIY filter change
     int app_sel = -1;
     bool phone_available = false;

@@ -40,4 +40,18 @@ struct Auto {
     }
 };
 
+struct Once {
+    uint64_t dur = 0;
+    bool on = false;
+    uint64_t at = 0;
+
+    void Start(bool go, uint64_t now) {
+        on = go;
+        at = now;
+    }
+    bool Live(uint64_t now) const { return on && now - at < dur; }
+    int64_t Ms(uint64_t now) const { return Live(now) ? Stamp(at, now, dur, None) : None; }
+    uint64_t Key(uint64_t now) const { return Live(now) ? 1 + 2 * (now / Wrap) : 0; }
+};
+
 } // namespace acnh::chk_pop
