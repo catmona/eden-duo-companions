@@ -191,9 +191,9 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     }
 
     static const std::pair<const char*, const char*> kWorn[] = {
-        {"Tops", "top"},         {"OnePiece", "dress"},     {"Bottoms", "bottoms"}, {"Cap", "headwear"},
-        {"Helmet", "headwear"},  {"Accessory", "accessory"}, {"Socks", "socks"},    {"Shoes", "shoes"},
-        {"Bag", "bag"},          {"Umbrella", "umbrella"},   {"Marine", "wetsuit"}};
+        {"Tops", "Top"},         {"OnePiece", "Dress"},     {"Bottoms", "Bottoms"}, {"Cap", "Headwear"},
+        {"Helmet", "Headwear"},  {"Accessory", "Accessory"}, {"Socks", "Socks"},    {"Shoes", "Shoes"},
+        {"Bag", "Bag"},          {"Umbrella", "Umbrella"},   {"Marine", "Wetsuit"}};
     int wn = 0;
     for (const live::Item& w : s.worn) {
         const auto* ci = w.Empty() ? nullptr : cat->FindItem(w.id);
@@ -204,7 +204,7 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         const std::string kl = kind_label(ci);
         for (const auto& [lab, word] : kWorn)
             if (kl == lab)
-                kind += std::string{"  \xC2\xB7  "} + word;
+                kind = word;
         o_pmo.I(p + "on", 1);
         o_pmo.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(w.id) + "?s=96&trim=1");
         o_pmo.T("txt." + p + "kind", kind);
@@ -221,6 +221,10 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     for (int j = wn; j < static_cast<int>(s.worn.size()); ++j)
         o_pmo.I("pmo.w" + std::to_string(j) + ".on", 0);
     o_pmo.I("pmo.worn.on", worn ? 1 : 0);
+    o_pmo.I("pmo.worn.off", worn ? 0 : 1);
+    const int rows = std::max(1, (wn + 1) / 2);
+    for (int r = 1; r <= 4; ++r)
+        o_pmo.I("pmo.worn.r" + std::to_string(r), worn && rows == r ? 1 : 0);
     o_pmo.I("pmo.worn.none", worn && wn == 0 ? 1 : 0);
 
     struct Group {
