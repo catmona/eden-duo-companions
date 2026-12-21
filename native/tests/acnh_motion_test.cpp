@@ -47,8 +47,10 @@ int main() {
     // the press ring: grows to 1.2 by frame 2, fades out by frame 8
     CHECK(Curve(RingScaleCurve, F(0)) == 1000 && Curve(RingScaleCurve, F(2)) == 1200 &&
           Curve(RingScaleCurve, F(8)) == 1200);
-    CHECK(Curve(RingAlphaCurve, F(0)) == 1000 && Curve(RingAlphaCurve, F(2)) == 1000 &&
-          Curve(RingAlphaCurve, F(5)) == 500 && Curve(RingAlphaCurve, F(8)) == 0);
+    CHECK(Curve(RingAlphaCurve, F(0)) == 400 && Curve(RingAlphaCurve, F(2)) == 400 &&
+          Curve(RingAlphaCurve, F(5)) == 200 && Curve(RingAlphaCurve, F(8)) == 0);
+    for (int t = 0; t <= 400; ++t)
+        CHECK(Curve(PressCurve, t) == 1000 || Curve(RingAlphaCurve, t) <= RingMaxAlpha);
     CHECK(RingCurveMs == 267);
 
     // pop in: 0.95 -> 1.02 at frame 5 -> 1 at frame 8; alpha snaps on at frame 1
@@ -90,8 +92,10 @@ int main() {
     // a tap's published values (acnh_publish.cpp: press_key, press_key + ".r", press_key + ".a")
     CHECK(acnh::press::RingScale(0) == 1000 && acnh::press::RingScale(67) == 1200 &&
           acnh::press::RingScale(200) == 1200);
-    CHECK(acnh::press::RingAlpha(0) == acnh::press::RingSteps && acnh::press::RingAlpha(67) == 8 &&
-          acnh::press::RingAlpha(167) == 4 && acnh::press::RingAlpha(267) == 0);
+    CHECK(acnh::press::RingAlpha(0) == 3 && acnh::press::RingAlpha(67) == 3 &&
+          acnh::press::RingAlpha(167) == 2 && acnh::press::RingAlpha(267) == 0);
+    for (uint64_t t = 0; t < 140; ++t)
+        CHECK(acnh::press::RingAlpha(t) * 1000 <= RingMaxAlpha * acnh::press::RingSteps);
     std::printf("tap ms     dip  ring alpha(of %d)\n", acnh::press::RingSteps);
     for (uint64_t t : {0, 33, 67, 100, 133, 167, 200, 233, 267})
         std::printf("%4d     %4d  %4d  %d\n", static_cast<int>(t), acnh::press::Dip(t),

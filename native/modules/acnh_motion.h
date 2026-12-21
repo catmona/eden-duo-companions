@@ -139,7 +139,9 @@ struct Key {
 // WHY: h/motion_curves.py reads the lines "inline constexpr Key Name[] = {{f, v}, ...};"
 inline constexpr Key PressCurve[] = {{0, 1000}, {1, 900}, {2, 962}, {3, 1000}};       ///< LCmnDecideBtnPlus_Decide
 inline constexpr Key RingScaleCurve[] = {{0, 1000}, {2, 1200}, {8, 1200}};            ///< its ring fx grows 1.2 by f2
-inline constexpr Key RingAlphaCurve[] = {{0, 1000}, {2, 1000}, {8, 0}};               ///< ... and fades by f8
+inline constexpr Key RingAlphaCurve[] = {{0, 400}, {2, 400}, {8, 0}};                 ///< ... and fades by f8
+/// the ring is a copy of the plate drawn under it: more opaque than this it reads as the button growing and hides the dip
+inline constexpr int RingMaxAlpha = 400;
 inline constexpr Key PopInCurve[] = {{0, 950}, {5, 1020}, {8, 1000}};                 ///< LItemBalloon_In
 inline constexpr Key PopInAlphaCurve[] = {{0, 0}, {1, 1000}};                         ///< alpha snaps on at f1
 inline constexpr Key CloseCurve[] = {{0, 1000}, {2, 1000}, {8, 1040}};                ///< CmnDialog_Out: holds, grows
@@ -171,6 +173,14 @@ inline constexpr int RingCurveMs = CurveMs(RingAlphaCurve);
 inline constexpr int PopInCurveMs = CurveMs(PopInCurve);
 inline constexpr int CloseCurveMs = CurveMs(CloseCurve);
 inline constexpr int MarkPopCurveMs = CurveMs(MarkPopCurve);
+template <std::size_t N>
+constexpr bool AtMost(const Key (&k)[N], int top) {
+    for (const Key& x : k)
+        if (x.value > top)
+            return false;
+    return true;
+}
+static_assert(AtMost(RingAlphaCurve, RingMaxAlpha), "an opaque ring hides the press dip");
 static_assert(PressCurveMs == 100 && std::size(PressCurve) == 4 && RingCurveMs == PageOpenMs && PopInCurveMs == PageOpenMs &&
               CloseCurveMs == PageOpenMs && MarkPopCurveMs == PageOpenMs);
 
