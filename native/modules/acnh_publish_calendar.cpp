@@ -190,21 +190,17 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     cal::Facts f;
     const cal::Month mo = cal::Compute(in);
     cal::BuildFacts(cal_view, mo, today, wx, n, f);
-    cal::Input here = in;
-    here.y = tg.y;
-    here.m = tg.m;
-    const cal::Month now_mo = cal_view.ym == today_ym ? mo : cal::Compute(here);
-    cal::Input after = here;
-    after.m = here.m % 12 + 1;
-    after.y = here.y + (here.m == 12);
+    cal::Input after = in;
+    after.m = in.m % 12 + 1;
+    after.y = in.y + (in.m == 12);
     after.reminders = {};
     const cal::Month later = cal::Compute(after);
-    if (const int64_t nd = cal::NextMarkDay(now_mo, later, today); nd > today) {
+    if (const int64_t nd = cal_view.ym == today_ym ? cal::NextMarkDay(mo, later, today) : -1; nd > today) {
         const cal::Date g = cal::DateOf(nd);
         const int64_t k = nd - today;
         const std::string when = n.de ? (k == 1 ? "morgen" : "in " + std::to_string(k) + " Tagen")
                                     : (k == 1 ? "tomorrow" : "in " + std::to_string(k) + " days");
-        std::string what = cal::NextMark(now_mo, later, today, n);
+        std::string what = cal::NextMark(mo, later, today, n);
         const size_t at = what.rfind(", ");
         what = at == std::string::npos ? (n.de ? "Als Nächstes: " : "Next: ") + n.date(g.m, g.d) : what.substr(0, at);
         f.T("cal.v.now", what + ", " + when);

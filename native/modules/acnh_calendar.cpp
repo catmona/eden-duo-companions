@@ -772,6 +772,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         bool calm = false;
         if (!tl.empty() && tl[0].kind != Kind::Season) {
             t = Tell(tl[0], tday, n, 96);
+            t.pic += "&trim=1";
             k = 1;
         } else if (tday == today && wx.now >= 0) {
             static constexpr const char* en[] = {"Clear", "Sunny",      "Cloudy", "Overcast",
@@ -794,6 +795,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             }
         } else if (!tl.empty()) {
             t = Tell(tl[0], tday, n, 96);
+            t.pic += "&trim=1";
             k = 1;
         } else {
             t = {"module:acnh/ui/cal/calm?s=96", L("A quiet day", "Ein ruhiger Tag"), L("Nothing planned", "Nichts geplant"), 0};
@@ -807,6 +809,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
                 more.push_back(e);
         if (calm && !more.empty()) {
             t = Tell(more[0], tday, n, 96);
+            t.pic += "&trim=1";
             more.erase(more.begin());
         }
         const Date tg = DateOf(tday);
