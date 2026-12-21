@@ -114,7 +114,7 @@ inline Image NamePlate(Art& art, int w, int h, Rgba c, bool shadow) {
 
 void PaperGrain(Art& art, Image& out, bool recipe = false);
 /// The game's own button stripe, tone on tone, for every key with stripe=1 (the pictures under a tap).
-void ButtonStripe(Art& art, Image& out);
+void ButtonStripe(Art& art, Image& out, double gain = 1);
 /// The Critterpedia's dashed ring for a critter not caught yet, `s` px.
 Image NotCaught(Art& art, int s);
 /// ui/paper/<card | band | dots | panel | balloon>.

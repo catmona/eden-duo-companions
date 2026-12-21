@@ -229,7 +229,9 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
     o_sold.I("sold.rec", rec ? 1 : 0);
     o_sold.I("sold.best.on", sold_before > 0 ? 1 : 0);
     o_sold.T("sold.best", sold_before <= 0 ? std::string{} : Num(sold_before));
-    o_sold.T("sold.best.k", sold_before <= 0 ? std::string{} : rec ? "Record, was" : "Best sale ever");
+    const std::string best_k = sold_before <= 0 ? std::string{} : rec ? "Record, was" : "Best sale ever";
+    o_sold.T("sold.best.k", best_k);
+    o_sold.I("sold.best.kx", best_k.empty() ? 0 : DrawnW(widths, best_k, 26) + 10);
     o_sold.I("sold.best.bx", sold_before <= 0 ? 0 : -(static_cast<int64_t>(widths.Measure(Num(sold_before))) * 4 * 106 / 1000));
     o_sold.I("sold.n", shown);
     for (int j = 0; j < 4; ++j) {
@@ -238,6 +240,7 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
             o_sold.I(p + "on", 0);
             o_sold.T(p + "icon", "");
             o_sold.T(p + "name", "");
+            o_sold.I(p + "l2", 0);
             o_sold.T(p + "k", "");
             o_sold.T(p + "v", "");
             o_sold.I(p + "vb", 0);
@@ -247,9 +250,11 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
         const auto fr = free_of.find(r.id);
         const std::string nm = field::Turnips(r.id) > 0 ? std::string{"Turnips"}
                                                         : ItemTitle(s, r.id, fr == free_of.end() ? 0 : fr->second, false);
+        const std::string named = r.k >= 2 ? nm + " x" + std::to_string(r.k) : nm;
         o_sold.I(p + "on", 1);
         o_sold.T(p + "icon", ItemArt(*cat, r.id, 96));
-        o_sold.T(p + "name", nm);
+        o_sold.T(p + "name", named);
+        o_sold.I(p + "l2", DrawnW(widths, named, 26) > NameFits(SoldNameW) ? 1 : 0);
         o_sold.T(p + "k", r.k >= 2 ? "x" + std::to_string(r.k) : "");
         const int nmw = DrawnW(widths, nm, 26);
         o_sold.I(p + "kx", nmw > 0 ? nmw + 12 : 0);

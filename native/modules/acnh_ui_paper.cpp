@@ -70,7 +70,7 @@ void PaperGrain(Art& art, Image& out, bool recipe) {
         }
 }
 
-void ButtonStripe(Art& art, Image& out) {
+void ButtonStripe(Art& art, Image& out, double gain) {
     const Image t = draw::Resize(art.Tex("LPocketBtn", "DeviceAppPattern04^r"), 32, 32);
     if (t.Empty())
         return;
@@ -89,7 +89,7 @@ void ButtonStripe(Art& art, Image& out) {
                     p[c] = static_cast<uint8_t>(std::max<double>(p[c], std::lround(p[c] + (lift[c] - p[c]) * f)));
                 continue;
             }
-            const double d = v * std::max(l * (.085 - .055 * u * u * (3 - 2 * u)), mode ? 6.0 : 0.0);
+            const double d = gain * v * std::max(l * (.085 - .055 * u * u * (3 - 2 * u)), mode ? 6.0 : 0.0);
             for (int c = 0; c < 3; ++c)
                 p[c] = static_cast<uint8_t>(std::clamp(std::lround(p[c] + d * (l > 24 ? p[c] / l : 1)), 0L, 255L));
         }

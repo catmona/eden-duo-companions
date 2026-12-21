@@ -890,8 +890,10 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         if (!gameicons::Build(gameicons::From(art), big, "pockets", "close", disc))
             return false;
         out = draw::Resize(disc, d, d);
+        // WHY: ButtonStripe damps light faces, so the cream close disc takes a stronger stripe to show one (DESIGN.md: every button striped)
+        constexpr double CloseStripeGain = 3;
         if (!key.params.contains("stripe"))
-            ui::ButtonStripe(art, out);
+            ui::ButtonStripe(art, out, CloseStripeGain);
         return true;
     }
     if (g == "npcphoto") {
