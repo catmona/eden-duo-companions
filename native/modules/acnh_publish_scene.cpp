@@ -879,11 +879,8 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     const bool de = lang == static_cast<int>(Lang::EUde);
     const bool chat = tk_mode == 2, card = tk_mode == 1;
     const TalkFacts& f = tk_facts;
-    t.T("tk.sub", island.empty()        ? std::string{}
-                  : chat                  ? (de ? "Jemand auf " : "Someone on ") + island
-                  : tk_house || resident  ? std::string{}
-                                          : (de ? "Zu Besuch auf " : "Visiting ") + island);
-    t.I("tk.sub.on", chat || (!island.empty() && !resident && !tk_house) ? 1 : 0);
+    t.T("tk.sub", island.empty() || chat || tk_house || resident ? std::string{} : (de ? "Zu Besuch auf " : "Visiting ") + island);
+    t.I("tk.sub.on", !chat && !island.empty() && !resident && !tk_house ? 1 : 0);
     t.T("tk.title", tk_house ? (de ? "Zu Hause" : "At home") : (de ? "Gespräch" : "Talking"));
     t.T("tk.name", card ? name : std::string{});
     t.T("tk.kick", card ? kick : std::string{});
@@ -892,7 +889,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
 
     // WHY: the page's places (h/patch_v5talkr2.py): the column runs ColTop .. Foot (the mat's foot); the photo and poster sit on its foot
     // WHY: Lift = the kicker's likes line (h/patch_v5talkr2.py, y 262): with the likes in their own section the kicker rule and column rise by it
-    constexpr int ColTop = 310, Foot = 990, Gap = 32, LabelH = 36, Lift = 36;
+    constexpr int ColTop = 310, Foot = 990, Gap = 32, LabelH = 36, Lift = 36, MaxGap = 88, KickTop = 184, MatTop = 168, MatFoot = 994;
     constexpr int SecH[TalkSections] = {80, 180, 80, 220, 80};
     const int keep = f.own >= 0 ? f.keep & f.own : f.keep;
     bool on[TalkSections] = {card && f.notice > 0, card && f.tier >= 0, card && !f.bday.empty(), card && keep != 0, false};
@@ -912,7 +909,6 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     on[4] = card && !f.hobby_t.empty() && (!on[3] || fit(true) >= 2);
     tk_keep_sz = std::max(0, fit(on[4]));
     t.T("tk.lk", card && !on[4] ? f.likes : std::string{});
-    t.I("tk.kr.dy", on[4] ? -Lift : 0);
     const int col = ColTop - (on[4] ? Lift : 0);
     t.T("tk.hb.i", on[4] ? pre + "tglyph?k=1&d=68&i=" + std::to_string(11 + f.hobby) : std::string{});
     t.T("tk.hb.t", on[4] ? f.hobby_t : std::string{});
@@ -929,8 +925,12 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     const int KeepTop = Foot - (on[3] ? TalkKeepH[tk_keep_sz] + LabelH : 0);
     // WHY: the kicker's rule is the first section's rule above, so the first section starts half a gap under it as
     // every later section does under its own rule
-    const int gap = std::max(Gap, 2 * (KeepTop - col - top) / (2 * ntop + 1));
-    int y = col + gap / 2;
+    const int room = KeepTop - col - top;
+    const int gap = on[3] ? std::max(Gap, 2 * room / (2 * ntop + 1)) : ntop ? std::clamp(room / ntop, Gap, MaxGap) : 0;
+    const int kc = on[3] || !ntop ? 0 : std::max(0, (room - ntop * gap + gap / 2 - (KickTop - MatTop) + (MatFoot - Foot)) / 2);
+    t.I("tk.kc.dy", kc);
+    t.I("tk.kr.dy", (on[4] ? -Lift : 0) + kc);
+    int y = col + kc + gap / 2;
     bool first = true;
     for (const int k : {0, 4, 1, 2, 3}) {
         const int at = k == 3 ? KeepTop : y;

@@ -480,7 +480,6 @@ bool NamePlate(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     for (int d = 2; d <= 10; d += 2)
         draw::Composite(out, draw::MaskTint(mask, {40, 30, 16, 14}), x0, d);
     draw::Composite(out, draw::MaskTint(mask, rib), x0, 0);
-    ui::ButtonStripe(art, out);
     return true;
 }
 
