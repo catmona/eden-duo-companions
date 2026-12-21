@@ -878,25 +878,15 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         after.push_back(mk.after);
     }
     const size_t kn = std::min<size_t>(krows.size(), 8);
-    std::array<size_t, 8> mark_at;
-    mark_at.fill(kn);
-    size_t slots = kn;
-    if (kn <= 6) {
-        const size_t rows = std::min<size_t>(kn, 3);
-        slots = 0;
-        for (size_t j = 0; j < kn; ++j) {
-            const size_t at_j = j % rows * 2 + j / rows;
-            mark_at[at_j] = j;
-            slots = std::max(slots, at_j + 1);
-        }
-    } else {
-        for (size_t j = 0; j < kn; ++j)
-            mark_at[j] = j;
-    }
-    o.I("cal.k.n", static_cast<int64_t>(slots));
-    for (size_t slot = 0; slot < 8; ++slot) {
-        const size_t j = mark_at[slot];
-        const std::string p = "cal.k." + std::to_string(slot) + ".";
+    // WHY: the manifest's legend (patch_v5pagesA, patch_rdpages1) has rows of two marks 74 px apart, the name 15 px above the icon's centre line
+    constexpr int64_t LegendRowPx = 74, LegendLinePx = 15;
+    const int64_t gone = kn > 6 ? 0 : 3 - static_cast<int64_t>(std::max<size_t>((kn + 1) / 2, 1));
+    o.I("cal.k.n", static_cast<int64_t>(kn));
+    o.I("cal.k.gone", gone);
+    o.I("cal.k.dy", -LegendRowPx * gone);
+    for (size_t j = 0; j < 8; ++j) {
+        const std::string p = "cal.k." + std::to_string(j) + ".";
+        o.I(p + "ty", kn <= 6 && j < kn && krows[j][2].empty() ? LegendLinePx : 0);
         o.T(p + "pic", j < kn ? krows[j][0] : "");
         // WHY: the 7- and 8-row legend has one line per row (55 px), so the when-line joins the name there
         const bool one = kn > 6 && j < kn && !krows[j][2].empty();
