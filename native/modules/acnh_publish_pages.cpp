@@ -611,7 +611,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
         // WHY: ArtKey reads numbers only up to 1 << 20, so the hour mask goes as hex text
         char mask[8];
         std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(hours & 0xffffff));
-        o_crit.T("crit.sel.bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=1056&h=28");
+        o_crit.T("crit.sel.bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=1056&h=28&wrap=1");
         o_crit.I("crit.now.h", s.clock_ok ? s.h : -1);
         o_crit.I("crit.now.mo", s.clock_ok ? s.mo : 0);
         // WHY: the game's short month names are MenuBookDetail 0201..0212
