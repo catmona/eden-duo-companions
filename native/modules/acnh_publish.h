@@ -25,6 +25,7 @@
 #include "acnh_flowers.h"
 #include "acnh_tabs.h"
 #include "acnh_motion.h"
+#include "acnh_ev_new.h"
 #include "acnh_kept.h"
 #include "acnh_seen.h"
 #include "acnh_sold_best.h"
@@ -268,10 +269,7 @@ private:
     int ev_live_n_held = 0;        ///< last nonzero ev.live.n: the Today chips hide on it (kept through their fade)
     std::vector<int> ev_live_list; ///< live events in priority order, as the chips show them
     std::vector<std::string> ev_live_who; ///< ... and whose card each chip opens
-    std::set<std::string> ev_tops;  ///< every event that has led Home's event list ("<kind>:<visitor>"), first sight included
-    std::string ev_new_top;         ///< the last one that took the lead while the module ran (ev.new.ms is its stamp)
-    int64_t ev_new_ms = -1000000000;
-    bool ev_tops_seeded = false;    ///< the list was seen once with the game's clock up: later leads are new
+    ev_new::NewLead ev_new;        ///< which event in Home's list is new (ev.new.ms, acnh_ev_new.h)
     struct EvDay {
         std::string bday, vis, kat, host; ///< labels: birthday resident, visitor, Katrina, season host
         int tourney = 0, tour_state = 0, kk_state = 0, season = 0, season_in = -1, wish = -1;
