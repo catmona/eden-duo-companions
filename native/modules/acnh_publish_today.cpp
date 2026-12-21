@@ -22,6 +22,7 @@
 #include "acnh_lang.h"
 #include "acnh_lang_grammar.h"
 #include "acnh_map.h"
+#include "acnh_miles_pill.h"
 #include "acnh_msbt.h"
 #include "acnh_nm_short.h"
 #include "acnh_romfs.h"
@@ -244,11 +245,6 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     }
     {
         const int mb = s.miles >= 0 ? widths.Measure(Num(s.miles)) : 0;
-        const auto tier = [&](const std::string& t) {
-            return std::clamp(static_cast<int>(std::ceil((widths.Measure(t) * 5 / 10.0 + 24 - 168) / 12)), 0, 18);
-        };
-        // WHY: the device draws text up to 6% wider than measured
-        const auto room = [&](int k) { return mb == 0 || 168 + 12 * k + 12 + mb * 5 / 10.0 * 1.06 <= 384; };
         const std::array<std::string, 4> words = {Msg("LayoutMsg/MenuPointTopBar", "0001", "Nook Miles+"),
                                                   Msg("LayoutMsg/MenuDevice", "0012", "Nook Miles"),
                                                   Msg("String/STR_Common", "952", "Nook Miles"),
@@ -261,8 +257,8 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
             if (t.empty())
                 continue;
             hd = t;
-            k = tier(t);
-            if (room(k))
+            k = miles_pill::Tier(widths.Measure(t));
+            if (miles_pill::Room(k, mb))
                 break;
         }
         o_today.T("nmp.hd.t", hd);
