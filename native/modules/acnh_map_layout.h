@@ -39,9 +39,10 @@ inline constexpr double kArrowInsetPx = 38.0, kGlowInsetPx = 26.0, kCornerArrowI
 inline constexpr double kFar1 = 80.0, kFar2 = 200.0, kFarBand = 6.0;
 inline constexpr float kEdgeArrowScale[3] = {1.0f, 0.92f, 0.86f}, kEdgeGlowScale[3] = {1.0f, 0.82f, 0.66f};
 // WHY: the Main page's map widget is 747 x 802 px at y 138 + v5.h14.mapdy and fits the island area by width; its card's sea runs from y 22 down to the event bar's card under the map (y 952 / 880 / 808 for 1 / 2 / 3+ live events, none with 0: the card's own bottom, y 1056), drawn over the map (patch_swimmark asserts these)
-inline constexpr double kHomePpu = 747.0 / kZoomW;
+inline constexpr double kMapX0Px = 22.0, kMapWPx = 747.0, kMapHPx = 802.0, kMapTopPx = 138.0;
+inline constexpr double kHomePpu = kMapWPx / kZoomW;
 inline constexpr double kFrameX0 = kZoomX0, kFrameX1 = kZoomX0 + kZoomW;
-inline constexpr double kCardTopPx = 22.0, kCardBottomPx = 1056.0, kMapMidPx = 138.0 + 401.0;
+inline constexpr double kCardTopPx = 22.0, kCardBottomPx = 1056.0, kMapMidPx = kMapTopPx + kMapHPx / 2;
 // WHY: the island-name ribbon (rib.w px wide, centred at x 396 on the card) covers the card's top: its plate ends at y 114 px and its 80 px tails at y 145; there its bottom is the edge
 inline constexpr double kRibbonMidPx = 396.0, kRibbonTailPx = 80.0, kRibbonPlateBottomPx = 114.0, kRibbonTailBottomPx = 145.0;
 inline constexpr int kEdgeRibbon = 9;
@@ -64,7 +65,6 @@ inline EdgeFrame CardFrame(int live_events, double rib_w = 360.0) {
     const int dy = HomeMapDy(live_events);
     return {kFrameX0, kFrameX1, HomeZ(kCardTopPx, dy), HomeZ(BarTopPx(live_events), dy), HomeZ(kCardBottomPx, dy), rib_w};
 }
-inline constexpr double kMapX0Px = 22.0, kMapWPx = 747.0, kMapHPx = 802.0, kMapTopPx = 138.0;
 struct SelView {
     double cx = 0, cz = 0, ppw = 1, mid_y = kMapMidPx;
     double PxX(double x) const { return kMapX0Px + kMapWPx / 2 + (x - cx) * ppw; }
@@ -84,6 +84,7 @@ inline SelView ResSelView(double x, double z, int live_events) {
     v.mid_y = kMapMidPx + HomeMapDy(live_events);
     return v;
 }
+// WHY: NamePlate (acnh_map_icons.cpp) draws the plate kPlateHPx tall with its shadow kPlateShadowPx under it; the brief's gap is 6 px and the card inset DESIGN.md's 18 px
 inline constexpr double kPlateHPx = 60.0, kPlateShadowPx = 4.0, kPlateGapPx = 6.0, kCardInsetPx = 18.0;
 inline std::array<double, 2> PlateSpotPx(double x, double below, double above, double pw, int live_events) {
     const double top_px = kMapTopPx + HomeMapDy(live_events);

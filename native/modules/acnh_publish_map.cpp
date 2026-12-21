@@ -176,10 +176,12 @@ std::string RingKey(double f, double house) {
         k += "&dy=" + std::to_string(std::lround(9 * f)) + "&gap=" + std::to_string(std::lround(house * f));
     return k;
 }
+double RingFrontPx(double f, double house) {
+    return (house > 0 ? std::lround(9 * f) : 0) + std::lround(28 * f) / 2.0;
+}
 constexpr double HouseHalf = 21 * kZoomPpu / 0.8 + 3, PlayerHouseHalf = 26 * kZoomPpu / 0.8 + 3;
-// WHY: the tapped resident's badge is ui/map/marker c=128 s=84 anchored at its tail tip (manifest anchor 116/128), its head 100 px over the point; an at-home face (s=57 in=35) tops 64 px over its house
+// WHY: the tapped resident's badge is ui/map/marker c=128 s=84 anchored at its tail tip (manifest anchor 116/128), its head 100 px over the point; an at-home face (s=57 in=35) tops 64 px over its house; a changed badge size or anchor puts a flipped plate on the face
 constexpr double kSelBadgeUpPx = 100.0, kHouseUpPx = 64.0;
-const double kRingFrontPx = std::lround(9 * IconBandScale(kIconBands - 1)) + std::lround(28 * IconBandScale(kIconBands - 1)) / 2.0;
 
 template <class V>
 void DropMovedOut(std::vector<V>& last, std::vector<std::string>& were, const std::vector<std::string>& are) {
@@ -406,7 +408,7 @@ void Publisher::PublishVillagerFocus(const EdenDsmodHostApi& host, const live::L
         const bool out = it != villager_last.end();
         const double bx = shown != villager_shown.end() && out ? shown->second.first : ringx,
                      by = v.PxY(shown != villager_shown.end() && out ? shown->second.second : z);
-        const auto plate = PlateSpotPx(v.PxX(bx), out ? by : by + kRingFrontPx, by - (out ? kSelBadgeUpPx : kHouseUpPx),
+        const auto plate = PlateSpotPx(v.PxX(bx), out ? by : by + RingFrontPx(IconBandScale(kIconBands - 1), HouseHalf), by - (out ? kSelBadgeUpPx : kHouseUpPx),
                                     e < mres_plate_w.size() ? mres_plate_w[e] : ResPlateW(nullptr, "ui", {}), ev_live_n);
         host.publish_i64(host.userdata, (q + "px").c_str(), std::lround(v.X(plate[0]) * 10));
         host.publish_i64(host.userdata, (q + "py").c_str(), std::lround(v.Z(plate[1]) * 10));
@@ -479,6 +481,7 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
     const int map_look = look_now == 1 ? 2 : look_now == 2 ? 3 : (s.h >= 19 || s.h <= 4 || look_now == 3) ? 1 : 0;
     const bool map_night = map_look != 0;
     key = Mix(key, static_cast<uint64_t>(map_look));
+    key = Mix(key, static_cast<uint64_t>(ev_live_n + 1));
     if (o_map.key != key) {
         o_map.Clear();
         o_map.key = key;
@@ -780,7 +783,7 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
             if (en.fac_head.empty()) {
                 const SelView v = ResSelView(en.wx, en.wz, ev_live_n);
                 const double y = v.PxY(en.wz);
-                const auto at = PlateSpotPx(v.PxX(en.wx), y + kRingFrontPx, y - kHouseUpPx, mres_plate_w[e], ev_live_n);
+                const auto at = PlateSpotPx(v.PxX(en.wx), y + RingFrontPx(IconBandScale(kIconBands - 1), en.label.empty() ? PlayerHouseHalf : HouseHalf), y - kHouseUpPx, mres_plate_w[e], ev_live_n);
                 o_map.I(q + "px", std::lround(v.X(at[0]) * 10));
                 o_map.I(q + "py", std::lround(v.Z(at[1]) * 10));
             } else {
@@ -839,6 +842,7 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
                 const long x10 = std::lround((ic.x / kMapView.px_per_unit + kMapView.x0) * 10.f);
                 const long y10 = std::lround((ic.y / kMapView.px_per_unit + kMapView.z0) * 10.f);
                 o_map.I(q + "x", x10);
+                o_map.I(q + "px", x10);
                 o_map.I(q + "y", y10);
                 const bool hotel = fk == MapIconKind::Hotel;
                 const double iw = (hotel ? ic.w * kHotelIconOfComposite[0] : ic.w) * zk;

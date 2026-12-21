@@ -808,12 +808,12 @@ int NamePlateW(const Image& txt) {
 
 void NamePlate(Romfs& rf, Image& out, const Image& txt, double top) {
     const int c = out.w / 2;
-    const int pw = std::min(NamePlateW(txt), out.w - 4), ph = 60;
+    const int pw = std::min(NamePlateW(txt), out.w - 4), ph = static_cast<int>(kPlateHPx);
     if (const auto lay = LoadLayout(rf, "LMapIconName")) {
         if (const auto t = lay->Texture("MapNameBase^s")) {
             const Image base = draw::Resize(*t, pw, ph);
             const double py = top + ph / 2.0;
-            draw::PasteC(out, draw::MaskTint(base, Rgba{0x04, 0x55, 0x4f, 0x50}), c, py + 4);
+            draw::PasteC(out, draw::MaskTint(base, Rgba{0x04, 0x55, 0x4f, 0x50}), c, py + kPlateShadowPx);
             draw::PasteC(out, draw::MaskTint(base, Rgba{0xff, 0xf1, 0xc3, 0xff}), c, py);
         }
     }
@@ -914,7 +914,7 @@ bool ResidentSelImage(Romfs& rf, std::string_view key, Image& out) {
         return true;
     Image txt;
     NameText(rf, face, name, txt);
-    NamePlate(rf, out, txt, q.Int("mid", 0) ? c - 30.0 : c - 94 - std::round(36 * k * (cap - 1.0) / 2.0));
+    NamePlate(rf, out, txt, q.Int("mid", 0) ? c - kPlateHPx / 2 : c - 94 - std::round(36 * k * (cap - 1.0) / 2.0));
     return true;
 }
 
