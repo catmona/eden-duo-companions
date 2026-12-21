@@ -515,9 +515,12 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
             return true;
         }
         if (n == "plus") {
+            // WHY: DESIGN.md 12-16: an icon on a wooden button is the button's cream ink straight on the wood (bare=1)
+            const bool bare = key.Flag("bare");
             square(key.Num("d", 32), 100);
-            p.Disc(50, 50, 100, White);
-            p.Sign(Plus, 50, 50, 54, key.Col("c", C(200, 122, 30)));
+            if (!bare)
+                p.Disc(50, 50, 100, White);
+            p.Sign(Plus, 50, 50, bare ? 92 : 54, key.Col("c", C(200, 122, 30)));
             return true;
         }
         return false;
