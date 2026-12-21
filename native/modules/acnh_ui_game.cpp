@@ -468,10 +468,16 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
         draw::Composite(sign, draw::FlipV(half), 0, half.h);
         if (key.Str("dir", "r") != "l") // WHY: the texture points left
             sign = draw::FlipH(sign);
-        p.Disc(d / 2, d / 2, d * 0.76, disc);
+        const double lip = std::clamp(key.Num("lip", 0), 0.0, d / 8);
+        if (lip > 0) {
+            const auto dark = [](uint8_t v) { return static_cast<uint8_t>(v * 0.72); };
+            p.Disc(d / 2, d / 2 + lip / 2, d * 0.76, Rgba{dark(disc.r), dark(disc.g), dark(disc.b), disc.a});
+        }
+        const double cy = d / 2 - lip / 2;
+        p.Disc(d / 2, cy, d * 0.76, disc);
         const double t = d / 48;
         for (const auto& [x, y] : {std::pair{0.0, 0.0}, {t, 0.0}, {-t, 0.0}, {0.0, t}, {0.0, -t}})
-            p.Put(sign, d / 2 + x, d / 2 + y, d * 0.38);
+            p.Put(sign, d / 2 + x, cy + y, d * 0.38);
         return true;
     }
     if (g == "today" && n == "wx") {

@@ -625,6 +625,7 @@ private:
     cal::View cal_view;
     Out o_cal;
     int64_t cal_today = 0; ///< game day, 0 = no clock yet
+    int cal_today_ym = 0;  ///< the game day's month (y * 12 + m - 1) at the last build: the shown month follows it only when it changes
     void BuildCalendar(const live::LiveSnapshot& s);
     void CalStatus(Out& o);
     bool CalAction(std::string_view action, int64_t a);

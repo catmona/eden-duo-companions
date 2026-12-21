@@ -57,11 +57,14 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
         return;
     const int64_t today = GameDay(s);
     cal_today = today;
-    if (const cal::Date g = cal::DateOf(today); cal_view.ym != g.y * 12 + g.m - 1) {
-        cal_view.ym = g.y * 12 + g.m - 1;
-        cal_view.sel = g.d;
+    const cal::Date tg = cal::DateOf(today);
+    const int today_ym = tg.y * 12 + tg.m - 1;
+    if ((cal_view.ym == 0 || today_ym != cal_today_ym) && cal_view.ym != today_ym) {
+        cal_view.ym = today_ym;
+        cal_view.sel = tg.d;
         ++cal_view.change;
     }
+    cal_today_ym = today_ym;
 
     uint64_t key = Mix(cal_view.change, static_cast<uint64_t>(today));
     for (const int v : {int(s.h), int(s.mi), int(s.d), int(lang), int(s.hemi), int(s.weather_today), int(s.birth_m), int(s.birth_d)})
@@ -192,7 +195,7 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     after.y = in.y + (in.m == 12);
     after.reminders = {};
     const cal::Month later = cal::Compute(after);
-    if (const int64_t nd = cal::NextMarkDay(mo, later, today); nd > today) {
+    if (const int64_t nd = cal_view.ym == today_ym ? cal::NextMarkDay(mo, later, today) : -1; nd > today) {
         const cal::Date g = cal::DateOf(nd);
         const int64_t k = nd - today;
         const std::string when = n.de ? (k == 1 ? "morgen" : "in " + std::to_string(k) + " Tagen")
