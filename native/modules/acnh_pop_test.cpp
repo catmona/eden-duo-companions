@@ -85,6 +85,28 @@ int main() {
         const int a = Get(r, t, "op.c", 0), b = Get(r, t + 1, "op.c", 1040);
         CHECK(a - b <= 3 && b - a <= 3);
     }
+    {
+        const int len = acnh::motion::CloseCurveMs;
+        CHECK(CloseHoldMs == 67);
+        CHECK(!Gates(true, 0, len).shown && Gates(true, 0, len).gate);
+        CHECK(Gates(true, 34, len).shown && Gates(true, 34, len).gate);
+        CHECK(!Gates(false, 0, len).shown && Gates(false, 0, len).gate);
+        CHECK(Gates(false, 0, 0).shown && Gates(false, 0, 0).gate);
+        CHECK(Gates(false, 0, 66).shown && Gates(false, 0, 66).gate);
+        CHECK(Gates(false, 0, 68).shown && !Gates(false, 0, 68).gate);
+        CHECK(Gates(false, 0, len - 1).shown && !Gates(false, 0, len - 1).gate);
+        CHECK(!Gates(false, 0, len).shown && Gates(false, 0, len).gate);
+        bool gate = true;
+        int flips = 0;
+        for (int t = 0; t < 600; ++t) {
+            const SnapFade g = t < 200 ? Gates(true, t, len) : Gates(false, 0, t - 200);
+            flips += g.gate != gate;
+            CHECK(g.gate || g.shown);
+            gate = g.gate;
+        }
+        std::printf("sheet gate flips over an open and a close: %d (the close only: down, then up once gone)\n", flips);
+        CHECK(flips == 2);
+    }
     std::printf("%s (%d)\n", fails ? "FAIL" : "PASS", fails);
     return fails ? 1 : 0;
 }

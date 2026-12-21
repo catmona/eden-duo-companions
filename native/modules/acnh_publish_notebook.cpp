@@ -64,6 +64,7 @@ bool Publisher::NoteAction(std::string_view n, int64_t v) {
         note_open = true, note_closed = false;
         cal_view.closed = false;
         ++ui_nav;
+        ui_back = ui_nav;
         note_page.Open(note, ms);
         return true;
     }
@@ -72,6 +73,7 @@ bool Publisher::NoteAction(std::string_view n, int64_t v) {
     if (n == "note_close") {
         note_open = false, note_closed = true;
         ++ui_nav;
+        ui_back = ui_nav;
         note_page.Close(note);
         return true;
     }

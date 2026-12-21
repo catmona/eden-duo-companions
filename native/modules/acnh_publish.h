@@ -402,7 +402,7 @@ private:
     int press_go = 0, press_v = 0; ///< a pr_f flag tap: group + 1 and value, published once
     acnh::pop::Panels pops;
     int pops_page = -1;
-    int64_t ui_back = 0; ///< the ui_nav of a return to Home that left a Pages page (ui.back): the chooser reopens under its shrink
+    int64_t ui_back = 0; ///< the ui_nav of a page change to or from a Pages chooser page (ui.back): the chooser stays under its grow and shrink
     uint64_t clock_press_ms = 0; ///< Home's Clock: its press dip runs, then the Calendar opens (0 = none)
     int64_t chk_day = 0;
     struct ChkAuto {

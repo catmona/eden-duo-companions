@@ -25,7 +25,7 @@ bool Publisher::CalAction(std::string_view action, int64_t a) {
     const bool was = cal_view.open;
     const bool ok = cal_view.Do(action, a, cal_today, static_cast<int64_t>(live::NowMs()));
     if (cal_view.open != was)
-        ++ui_nav;
+        ui_back = ++ui_nav;
     if (was && !cal_view.open)
         cal_close_ms = live::NowMs();
     return ok;

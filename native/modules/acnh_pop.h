@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -20,6 +21,31 @@ inline int Open(double t) {
 
 inline int Close(double t) {
     return motion::Curve(motion::CloseCurve, t);
+}
+
+template <std::size_t N>
+constexpr int HoldMs(const motion::Key (&k)[N]) {
+    int f = k[0].frame;
+    for (const motion::Key& x : k)
+        if (x.value == k[0].value)
+            f = x.frame;
+    return static_cast<int>(f * 100 + 2) / 3;
+}
+inline constexpr int CloseHoldMs = HoldMs(motion::CloseAlphaCurve);
+static_assert(CloseHoldMs > 0 && CloseHoldMs < motion::CloseCurveMs, "the close holds, then fades");
+
+/// A panel on a fade group that opens with the pop and closes with the game's close. `shown` (its need_bind) snaps on
+/// at the pop's frame 1 and stays through the close; `gate` (its group's bind) is down only from the end of the
+/// close's hold to the end of the close, so the group fades out but never fades in (the runtime fades both ways).
+struct SnapFade {
+    bool shown;
+    bool gate;
+};
+inline SnapFade Gates(bool open, double open_age, double close_age) {
+    if (open)
+        return {motion::Curve(motion::PopInAlphaCurve, open_age) >= 1000, true};
+    const bool closing = close_age < motion::CloseCurveMs;
+    return {closing, !closing || close_age < CloseHoldMs};
 }
 
 class Panels {
