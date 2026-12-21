@@ -170,6 +170,7 @@ public:
         villager_seen.clear();
     }
     bool LabNoteReady() const { return note.Ready(); } ///< the lab holds note_write until the kept notebook is in
+    bool LabCalReady() const { return cal_today != 0; } ///< ... and cal_open / cal_close until the game day is known
 
 private:
     struct Out {
