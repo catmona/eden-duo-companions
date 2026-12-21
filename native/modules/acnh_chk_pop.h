@@ -14,6 +14,7 @@ inline constexpr uint64_t Wrap = 100000000;
 // WHY: the manifest's longest curve on a check stamp is n.o<i> = n.a<i> < 700 (patch_v5restore11.py)
 inline constexpr uint64_t PopMs = 700;
 
+// WHY: chk.ms wraps at 1e8, so a stamp is published as chk.ms minus its age
 inline int64_t Stamp(uint64_t at, uint64_t now, uint64_t dur, int64_t none) {
     return now - at < dur ? static_cast<int64_t>(now % Wrap) - static_cast<int64_t>(now - at) : none;
 }
