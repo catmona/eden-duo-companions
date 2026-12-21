@@ -444,7 +444,9 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
     if (g == "arrow") {
         const double d = std::clamp(key.Num("d", 58), 16.0, 200.0);
         square(d, d);
-        const Rgba disc = theme::Fill(key.Col("c", C(237, 154, 33))), ink = key.params.contains("g") ? theme::Draw(key.Col("g", White)) : White;
+        // WHY: critic 12-20: raw=1 (the K.K. songs pager) keeps its cream ink at night, where theme::Draw turned it dark on the dark disc
+        const Rgba g = key.Col("g", White), disc = theme::Fill(key.Col("c", C(237, 154, 33)));
+        const Rgba ink = !key.params.contains("g") ? White : key.Flag("raw") ? g : theme::Draw(g);
         const theme::Scope raw{0};
         Image half = p.Mask("LDateArrowBtn", "ListArrowS^s", ink);
         half = half.Empty() ? half : draw::CropAlpha(half);
@@ -515,9 +517,12 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
             return true;
         }
         if (n == "plus") {
+            // WHY: DESIGN.md 12-16: an icon on a wooden button is the button's cream ink straight on the wood (bare=1)
+            const bool bare = key.Flag("bare");
             square(key.Num("d", 32), 100);
-            p.Disc(50, 50, 100, White);
-            p.Sign(Plus, 50, 50, 54, key.Col("c", C(200, 122, 30)));
+            if (!bare)
+                p.Disc(50, 50, 100, White);
+            p.Sign(Plus, 50, 50, bare ? 92 : 54, key.Col("c", C(200, 122, 30)));
             return true;
         }
         return false;

@@ -271,9 +271,9 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
                     std::max(0, (GyroTileW - GyroPic - GyroGap - widest[used % GyroCols]) / 2 - GyroInset));
                 slot(used++, nm, got ? 1 : 0, {}, icon(id));
             }
-        title("Gyroids", "");
-        o.T("nx.count",
-            own_ok ? Num(have) + " of " + Num(total) + " found" : Num(total) + " gyroids");
+        // WHY: critic 12-20 (D15): the count sat alone in a band under the grid; it is the header's subtitle
+        title("Gyroids", own_ok ? Num(have) + " of " + Num(total) + " found" : Num(total) + " gyroids");
+        o.T("nx.count", "");
         o.I("nx.gy.bar", total ? have * 1000 / total : 0);
     } else if (scr == 3) {
         const int wd = s.clock_ok ? std::clamp(s.wday, 0, 6) : 1;

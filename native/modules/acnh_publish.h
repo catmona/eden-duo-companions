@@ -84,6 +84,33 @@ inline constexpr int GridNameW = 285;
 /// The runtime wraps at the drawn size, where glyph advances round up, so a name past 94 % of its line already takes two lines.
 constexpr int NameFits(int wrap) { return wrap * 94 / 100; }
 
+// WHY: critic 12-20 (D1): facts as plates sharing one row, icon and number centred; pipeline patch_r1220pages.py tags() places the widgets
+constexpr int TagRow = 872, TagGap2 = 34, TagIcon = 40, TagGap = 10;
+constexpr int TagW(int n) { return n <= 0 ? 0 : (TagRow - (n - 1) * TagGap2) / n; }
+template <class O, size_t N>
+void FactTags(O& o, TextWidth& w, const std::string& pre, const std::array<const char*, N>& keys,
+              const std::array<std::string, N>& vals) {
+    const auto shown = [](const std::string& v) { return !v.empty() && v != "0" && v != "-"; };
+    int n = 0;
+    for (const auto& v : vals)
+        n += shown(v) ? 1 : 0;
+    const int pw = TagW(n);
+    int slot = 0;
+    for (size_t k = 0; k < N; ++k) {
+        const std::string& v = vals[k];
+        const bool on = shown(v);
+        const int px = slot * (pw + TagGap2);
+        const std::string p = pre + keys[k];
+        o.T(p, on ? v : std::string{});
+        o.I(p + ".on", on ? 1 : 0);
+        o.I(p + ".px", px);
+        o.I(p + ".ix", px + pw / 2 - (TagIcon + TagGap + DrawnW(w, v, 34)) / 2);
+        slot += on ? 1 : 0;
+    }
+    for (int c = 1; c <= 3; ++c)
+        o.I(pre + "n" + std::to_string(c), n == c ? 1 : 0);
+}
+
 class Publisher {
 public:
     static constexpr int CardPieceCount = 13; ///< rows of CardPieces (acnh_publish_scene.cpp)

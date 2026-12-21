@@ -143,11 +143,8 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         return t;
     };
     o_crit.T("crit.v5.tn", !s.clock_ok ? "" : later_note(LaterRows));
-    const std::string out_now = nh <= HereRows ? (de ? N(nh) + " jetzt da" : N(nh) + " out now")
-                                               : (de ? N(HereRows) + " von " + N(nh) + " jetzt da" : N(HereRows) + " of " + N(nh) + " out now");
-    o_crit.T("crit.v5.stc", !s.clock_ok ? ""
-                            : de       ? out_now + "  ·  " + N(left) + " " + KindDe[k]
-                                       : out_now + "  ·  " + N(left) + " " + KindEn[k]);
+    // WHY: critic 12-20 (D17): the Critterpedia's two headers said one count two ways; both say crit.v5.left's line
+    o_crit.T("crit.v5.stc", !s.clock_ok ? "" : sub);
     o_crit.I("crit.t.n", std::min(nl, LaterRows));
     o_crit.T("crit.h.empty", nh ? ""
                              : !s.clock_ok ? (de ? "Die Inselzeit ist nicht zu sehen" : "The island's time can't be seen")
