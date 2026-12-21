@@ -450,9 +450,9 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     o_crit.I("crit.l.n", nlc);
     {
         const int onc = nn > 0 && nlc < LaterRowsC ? 1 : 0;
-        const int slots = nlc ? std::min(nlc + onc, LaterRowsC) : 2 + onc;
+        const int slots = std::min(std::max(nlc, 1) + onc, LaterRowsC);
         const int ldy = -(LaterRowsC - slots) * 86;
-        o_crit.I("crit.v5.nxdy", here_dy + (nlc == 1 ? -86 : 0));
+        o_crit.I("crit.v5.nxdy", here_dy + (nlc <= 1 ? -86 : 0));
         o_crit.I("crit.v5.ldy", here_dy + ldy);
         o_crit.I("crit.v5.lf0", 261 + ldy);
         o_crit.I("crit.v5.lf1", 260 + ldy);
