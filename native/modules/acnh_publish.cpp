@@ -7,6 +7,7 @@
 #include "acnh_publish.h"
 #include "acnh_config.h"
 #include "acnh_publish_detail.h"
+#include "acnh_miles_pill.h"
 
 #include <algorithm>
 #include <cctype>
@@ -730,7 +731,7 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
             return std::string{de ? t.de : t.en};
         // WHY: the game writes Latin letters full-width in JA / KO / ZH (ＤＩＹ); a one-word label draws them as NFKC half-width
         const std::string g = HalfWidthAscii(Msg(t.path, t.label, t.en));
-        return DrawnW(widths, g, 20) <= t.cap ? g : std::string{t.en};
+        return DrawnW(widths, g, 20) * acnh::miles_pill::DeviceWide <= t.cap ? g : std::string{t.en};
     };
     for (const auto& t : Own) {
         const std::string v = own(t);
