@@ -885,11 +885,8 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     const bool de = lang == static_cast<int>(Lang::EUde);
     const bool chat = tk_mode == 2, card = tk_mode == 1;
     const TalkFacts& f = tk_facts;
-    t.T("tk.sub", island.empty()        ? std::string{}
-                  : chat                  ? (de ? "Jemand auf " : "Someone on ") + island
-                  : tk_house || resident  ? std::string{}
-                                          : (de ? "Zu Besuch auf " : "Visiting ") + island);
-    t.I("tk.sub.on", chat || (!island.empty() && !resident && !tk_house) ? 1 : 0);
+    t.T("tk.sub", island.empty() || chat || tk_house || resident ? std::string{} : (de ? "Zu Besuch auf " : "Visiting ") + island);
+    t.I("tk.sub.on", !chat && !island.empty() && !resident && !tk_house ? 1 : 0);
     t.T("tk.title", tk_house ? (de ? "Zu Hause" : "At home") : (de ? "Gespräch" : "Talking"));
     t.T("tk.name", card ? name : std::string{});
     t.T("tk.kick", card ? kick : std::string{});
