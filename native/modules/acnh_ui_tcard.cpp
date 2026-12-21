@@ -466,6 +466,27 @@ bool Poster(Art& art, const ArtKey& key, const Pal& p, Image& out, std::string& 
     return true;
 }
 
+bool Frame(Art& art, const ArtKey& key, const Pal& p, Image& out) {
+    const int w = std::clamp(key.Int("w", 160), 24, 640), h = std::clamp(key.Int("h", w), 24, 700);
+    const int b = std::clamp(key.Int("b", std::max(5, w / 16)), 3, 24), sh = std::max(3, h / 30);
+    const double r = std::max(4.0, w / 22.0);
+    out = Image(w, h + sh);
+    const Rgba frame = theme::Mode() == 0 ? Cream : C(238, 228, 202);
+    Plate(art, out, 0, sh, w, h + sh, r, Th(Shade));
+    if (theme::Mode() == 0) {
+        Plate(art, out, 0, 0, w, h, r, Edge);
+        Plate(art, out, 3, 3, w - 3, h - 3, r - 2, frame);
+    } else
+        Plate(art, out, 0, 0, w, h, r, frame);
+    RRect(out, b, b, w - b, h - b, std::max(2.0, r - b / 2.0), Th(key.Col("c", C(246, 235, 203))));
+    if (key.Flag("pins")) {
+        const double k = std::clamp(w / 482.0, 0.45, 1.0);
+        Pin(art, out, b - 4, -2, k, p.acc, true);
+        Pin(art, out, w - b - 36 * k + 4, -2, k, p.acc, true);
+    }
+    return true;
+}
+
 bool NamePlate(Art& art, const ArtKey& key, const Pal& p, Image& out) {
     constexpr int W = 532, H = 84;
     const int w = std::clamp(key.Int("w", 300), 160, 508), x0 = (W - w) / 2, x1 = x0 + w;
@@ -732,6 +753,8 @@ bool BuildTalkCard(Art& art, const ArtKey& key, const std::string& piece, Image&
         ok = Board(art, key, kind, p, out);
     else if (piece == "tposter")
         ok = Poster(art, key, p, out, note);
+    else if (piece == "tframe")
+        ok = Frame(art, key, p, out);
     else if (piece == "tribbon")
         ok = NamePlate(art, key, p, out);
     else if (piece == "tfact")

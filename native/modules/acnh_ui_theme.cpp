@@ -346,7 +346,7 @@ Kind KindOf(const ArtKey& key) {
         (g == "flow" && OneOf(n, {"bag", "step", "tick"})) ||
         (g == "note" && OneOf(n, {"back", "bin", "book", "enter", "shift"})) ||
         (g == "crit" && OneOf(n, {"pin", "no"})) || (g == "icon" && OneOf(n, {"bell", "turnip", "daisy"})) ||
-        (g == "ward" && OneOf(n, {"disc", "ring"})) ||
+        (g == "ward" && n == "disc") ||
         (g == "today" && OneOf(n, {"fruit", "questpic", "five", "sign", "wx", "photoframe"})))
         return Kind::Picture;
     return Kind::Parts;

@@ -51,6 +51,10 @@ bool BuildWardrobeArt(Art& art, const ArtKey& key, const std::string& piece, Ima
             Shape(out, 1, c, [&](double x, double y) { return Circle(x, y, m, m, m - 4); });
         } else {
             const double r = d * 29.0 / 68.0;
+            const bool night = theme::Mode() != 0;
+            const theme::Scope raw{0};
+            if (night)
+                Shape(out, 1, C(0xee, 0xe4, 0xca), [&](double x, double y) { return std::abs(Circle(x, y, m, m, r - 4)) - 6.5; });
             Shape(out, 1, c, [&](double x, double y) { return std::abs(Circle(x, y, m, m, r - 4)) - 4; });
         }
         return true;
