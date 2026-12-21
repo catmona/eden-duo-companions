@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "acnh_note_page.h"
+#include "acnh_pop.h"
 
 #include <algorithm>
 #include <cmath>
@@ -263,6 +264,8 @@ bool Page::Do(Notebook& b, std::string_view n, int64_t v, int64_t ms) {
         if (ov == ov_)
             return false;
         ov_ = ov;
+        if (!ov)
+            wr_ms_ = ms, Moves(ms, motion::GrowMs);
         if (ov)
             kb_ = false, kb_ms_ = -10000;
         if (!ov && b.Ready() && b.Open() < 0 && b.Count() > 0)
@@ -656,7 +659,8 @@ bool Page::Facts(Notebook& b, int64_t ms) {
         for (int i = 0; i < 8; ++i)
             T("note.a." + std::to_string(i), i < n ? utf8(accents_[static_cast<size_t>(i)]) : "");
     }
-    I("note.ov", ov_);
+    I("note.ov", pop::UnderGrow(ov_, wr_ms_, ms));
+    I("note.wr", !ov_);
     {
         const int vn = b.Open() >= 0 ? b.Open() : 0;
         int k = 0;

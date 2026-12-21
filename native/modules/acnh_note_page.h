@@ -83,7 +83,7 @@ private:
     int fresh_ = -1;                         ///< a note card that slides in
     int64_t kb_ms_ = -10000, turn_ms_ = -10000, cover_ms_ = -10000, cross_ms_ = -10000, pop_ms_ = -10000, press_ms_ = -10000,
             fn_ms_ = -10000, scroll_ms_ = -10000, ask_ms_ = -10000, icon_ms_ = -10000, fresh_ms_ = -10000, accent_ms_ = -10000,
-            blink_ms_ = 0;
+            blink_ms_ = 0, wr_ms_ = -10000;
     int64_t until_ = 0;                      ///< something moves until then
     bool dirty_ = true, caret_shown_ = false;
     void Moves(int64_t ms, int64_t span) { until_ = std::max(until_, ms + span), dirty_ = true; }

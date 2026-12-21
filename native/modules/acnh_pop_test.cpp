@@ -120,6 +120,12 @@ int main() {
         std::printf("untick stamp %lld, age at +50 ms %lld\n", static_cast<long long>(off),
                     static_cast<long long>(OffAge(off, day, t0 + 50)));
     }
+    {
+        const int64_t g = acnh::motion::GrowMs;
+        CHECK(UnderGrow(true, -10000, 0) && !UnderGrow(false, -10000, 0));
+        CHECK(UnderGrow(false, 1000, 1000) && UnderGrow(false, 1000, 1000 + g - 1) && !UnderGrow(false, 1000, 1000 + g));
+        CHECK(UnderGrow(true, 1000, 1000 + g));
+    }
     std::printf("%s (%d)\n", fails ? "FAIL" : "PASS", fails);
     return fails ? 1 : 0;
 }

@@ -49,6 +49,12 @@ inline int64_t OffAge(int64_t ck, int64_t day, int64_t ms) {
     return ck < 0 ? ms + ck + day * StampDay : -1;
 }
 
+/// A layer that grows over the one under it (a widget:<id> group: the notebook out of the to-dos page's Notes card)
+/// keeps the one under it up until the grow is done (its gate is `!under`); it closes at once, under the shrink.
+inline bool UnderGrow(bool under, int64_t grow_ms, int64_t ms) {
+    return under || ms < grow_ms + motion::GrowMs;
+}
+
 /// A panel on a fade group that opens with the pop and closes with the game's close. `shown` (its need_bind) snaps on
 /// at the pop's frame 1 and stays through the close; `gate` (its group's bind) is down only from the end of the
 /// close's hold to the end of the close, so the group fades out but never fades in (the runtime fades both ways).
