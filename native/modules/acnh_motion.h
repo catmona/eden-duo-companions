@@ -155,6 +155,8 @@ inline constexpr int EnterStepFrames = 2; ///< a list's, card row's items pop in
 inline constexpr int EnterMax = 4;        ///< ... the first this many only
 inline constexpr int CritSlideMs = 120;   ///< the Critterpedia's cells slide in from the side on a kind tab, ease-out cubic
 inline constexpr int MonthSlideMs = 220;  ///< the calendar's month slides in from the side, ease-out quadratic
+inline constexpr Key TickOffCurve[] = {{0, 1000}, {4, 300}};                          ///< BtnOpt_Root_Check (0.3 -> 1) run back
+inline constexpr Key TickOffAlphaCurve[] = {{0, 1000}, {4, 0}};                       ///< ... fading over the same 4 frames
 
 template <std::size_t N>
 constexpr int CurveMs(const Key (&k)[N]) {
@@ -195,6 +197,8 @@ inline constexpr int EnterMs = LandMs + static_cast<int>((EnterMax - 1) * EnterS
 inline int Settle(int dir, double since_ms) {
     return static_cast<int>(std::lround(dir * Curve(SettleCurve, since_ms) / 1000.0));
 }
+inline constexpr int TickOffCurveMs = CurveMs(TickOffCurve);
+static_assert(TickOffCurveMs == CurveMs(TickOffAlphaCurve) && TickOffCurveMs < PageOpenMs, "a tick goes off in 4 frames");
 template <std::size_t N>
 constexpr bool AtMost(const Key (&k)[N], int top) {
     for (const Key& x : k)

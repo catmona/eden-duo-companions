@@ -71,9 +71,9 @@ struct State {
     bool Action(std::string_view n, int64_t a);
 };
 
-/// CmnDialog_In (the game's bflan, 30 fps frames): scale x1000 .944 at f0, 1.03 at f5, 1 from f8.
+/// The pop (motion::PopInCurve, LItemBalloon_In): scale x1000 .95 at f0, 1.02 at f5, 1 from f8.
 int SheetScale(uint64_t age_ms);
-/// CmnDialog_In alpha: 0 in f0, 1 from f1.
+/// The pop's alpha (motion::PopInAlphaCurve): 0 in f0, 1 from f1.
 bool SheetShown(uint64_t age_ms);
 /// LCmnDecideBtnPlus_Decide press dip, scale x1000: 1 at f0, .9 at f2, .962 at f4, 1 from f6.
 int Dip(uint64_t age_ms);

@@ -25,8 +25,12 @@ bool Publisher::CalAction(std::string_view action, int64_t a) {
         return false;
     const bool was = cal_view.open;
     const bool ok = cal_view.Do(action, a, cal_today, static_cast<int64_t>(live::NowMs()));
-    if (cal_view.open != was)
+    if (cal_view.open && !was)
+        cal_chooser = a == 1;
+    if (cal_view.open != was) {
         ++ui_nav;
+        ui_back = cal_chooser ? ui_nav : 0;
+    }
     if (was && !cal_view.open)
         cal_close_ms = live::NowMs();
     return ok;
@@ -35,6 +39,7 @@ bool Publisher::CalAction(std::string_view action, int64_t a) {
 void Publisher::CalStatus(Out& o) {
     const bool leaving = close_mark::Leaving(cal_view.closed, live::NowMs(), cal_close_ms);
     o.I("ui.cal", cal_view.open ? 1 : leaving ? 2 : 0);
+    o.I("ui.calp", cal_chooser);
     o.I("cal.loaded", cal_view.Loaded() ? 1 : 0);
     o.I("cal.wait", cal_view.Loaded() ? 0 : 1);
     for (int i = 0; i < cal::Slots; ++i)

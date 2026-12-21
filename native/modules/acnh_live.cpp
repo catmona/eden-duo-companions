@@ -1571,6 +1571,8 @@ public:
     lab::Scenario lab_scn;
     decltype(lab::Scenario::actions) lab_retry;
     decltype(lab::Scenario::actions) lab_note;
+    decltype(lab::Scenario::actions) lab_cal;
+    int lab_cal_wait = 0;
     int lab_note_wait = 0;
     std::vector<int64_t> lab_press;
     bool lab_active = false;
@@ -1595,8 +1597,12 @@ constexpr int LabNoteCap = 200;
 void LabActions(Live& live) {
     live.lab_note.clear();
     live.lab_note_wait = 0;
+    live.lab_cal.clear();
+    live.lab_cal_wait = 0;
     for (const auto& [name, arg] : live.lab_scn.actions)
-        if ((name == "note_write" || name == "note_list") && !live.publisher.LabNoteReady())
+        if ((name == "cal_open" || name == "cal_close") && (!live.publisher.LabCalReady() || !live.lab_cal.empty()))
+            live.lab_cal.emplace_back(name, arg);
+        else if ((name == "note_write" || name == "note_list") && !live.publisher.LabNoteReady())
             live.lab_note.emplace_back(name, arg);
         else if (!live.publisher.Action(name.c_str(), arg))
             live.lab_retry.emplace_back(name, arg);
@@ -1643,6 +1649,11 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
         for (const auto& [name, arg] : live.lab_retry)
             live.publisher.Action(name.c_str(), arg);
         live.lab_retry.clear();
+    }
+    if (!live.lab_cal.empty() && (live.publisher.LabCalReady() || ++live.lab_cal_wait >= LabNoteCap)) {
+        for (const auto& [name, arg] : live.lab_cal)
+            live.publisher.Action(name.c_str(), arg);
+        live.lab_cal.clear();
     }
     if (!live.lab_note.empty() && (live.publisher.LabNoteReady() || ++live.lab_note_wait >= LabNoteCap)) {
         for (const auto& [name, arg] : live.lab_note)

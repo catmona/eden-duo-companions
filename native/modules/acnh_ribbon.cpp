@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "acnh_draw.h"
+#include "acnh_pop.h"
 #include "acnh_romfs.h"
 #include "acnh_tex.h"
 #include "acnh_ui_art.h"
@@ -273,10 +274,10 @@ int Keys(uint64_t age_ms, std::initializer_list<std::pair<double, int>> keys) {
 }
 
 int SheetScale(uint64_t age_ms) {
-    return Keys(age_ms, {{0, 944}, {5, 1030}, {8, 1000}});
+    return pop::Open(static_cast<double>(age_ms));
 }
 bool SheetShown(uint64_t age_ms) {
-    return age_ms * 30 >= 1000;
+    return motion::Curve(motion::PopInAlphaCurve, static_cast<double>(age_ms)) >= 1000;
 }
 int Dip(uint64_t age_ms) {
     return Keys(age_ms, {{0, 1000}, {2, 900}, {4, 962}, {6, 1000}});

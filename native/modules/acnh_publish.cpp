@@ -1151,7 +1151,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             pics_in = !cover_capped || (!busy && live::NowMs() - act >= motion::CoverQuietMs) ||
                       ms - page_ms >= motion::PicsMaxMs || ms < page_ms;
         status.I("pg.pics", pics_in);
-        status.I("chk.stamp", chk_day > 0 ? chk_day * 100000000LL + ms : 0);
+        status.I("chk.stamp", acnh::pop::Stamp(chk_day, ms));
+        status.I("chk.unstamp", acnh::pop::Unstamp(chk_day, ms));
     }
     status.T("acnh.lang", s.lang_ok ? s.lang_folder : "");
     status.T("acnh.err", s.diag);
@@ -1599,6 +1600,9 @@ void Publisher::PublishRibbonPick(Out& o) {
     const uint64_t age = rib.open ? now - rib.open_ms : 0;
     o.I("rib.show", rib.open && ribbon::SheetShown(age));
     const uint64_t out = rib.close_ms ? now - rib.close_ms : motion::CloseCurveMs;
+    const acnh::pop::SnapFade sheet = acnh::pop::Gates(rib.open, static_cast<double>(age), static_cast<double>(out));
+    o.I("rib.vis", sheet.shown);
+    o.I("rib.fade", sheet.gate);
     o.I("rib.sc", rib.open                         ? ribbon::SheetScale(age)
                   : out < motion::CloseCurveMs ? acnh::pop::Close(static_cast<double>(out))
                                                : 1000);
@@ -1674,17 +1678,21 @@ bool Publisher::Action(const char* action, int64_t a) {
         ward_shown = false;
     }
     if (n == "ui_open") {
-        const bool snap = v >= 21 && v <= 26;
-        if (snap)
+        const bool chooser = v >= 41 && v <= 46;
+        if (chooser)
+            v -= 40;
+        const bool snap = chooser || (v >= 21 && v <= 26);
+        if (v >= 21 && v <= 26)
             v -= 20;
         if (v < 1 || v > 6)
             return false;
+
         tab_slide = !snap && coll_open == 0 && (page == 1 || page == 2 || page == 5) &&
                     (v == 1 || v == 2 || v == 5);
         ui_from = v != 5 || v == page ? 0 : (page == 3 || page == 4) ? page : page == 2 ? (coll_open ? coll_tab : 2) : 0;
         ui_from_ms = live::NowMs();
         ++ui_nav;
-        ui_back = ui_from ? ui_nav : 0;
+        ui_back = ui_from || chooser ? ui_nav : 0;
         cal_view.open = cal_view.closed = cal_view.sheet = false;
         coll_open = 0;
         coll_home = false;

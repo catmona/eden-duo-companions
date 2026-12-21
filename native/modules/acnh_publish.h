@@ -171,6 +171,7 @@ public:
         villager_seen.clear();
     }
     bool LabNoteReady() const { return note.Ready(); } ///< the lab holds note_write until the kept notebook is in
+    bool LabCalReady() const { return cal_today != 0; } ///< ... and cal_open / cal_close until the game day is known
 
 private:
     struct Out {
@@ -404,7 +405,8 @@ private:
     int press_go = 0, press_v = 0; ///< a pr_f flag tap: group + 1 and value, published once
     acnh::pop::Panels pops;
     int pops_page = -1;
-    int64_t ui_back = 0; ///< the ui_nav of a return to Home that left a Pages page (ui.back): the chooser reopens under its shrink
+    bool cal_chooser = false; ///< the Calendar opened from the Pages chooser's tile (cal_open 1), not Home's clock (0)
+    int64_t ui_back = 0; ///< the ui_nav of a page change to or from a Pages chooser page (ui.back): the chooser stays under its grow and shrink
     uint64_t clock_press_ms = 0; ///< Home's Clock: its press dip runs, then the Calendar opens (0 = none)
     uint64_t land_ms = 0;        ///< a tile grow-open ran (0 = none): its title pop and list entrance (pop::Land)
     int64_t chk_day = 0;

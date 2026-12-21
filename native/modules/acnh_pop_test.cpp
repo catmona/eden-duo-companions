@@ -105,6 +105,42 @@ int main() {
           acnh::motion::Settle(1, 100) == 0 && acnh::motion::Settle(-1, 1000) == 0);
     for (int t = -50; t < 200; ++t)
         CHECK(acnh::motion::Settle(1, t) >= 0 && acnh::motion::Settle(1, t) <= 2);
+    {
+        const int len = acnh::motion::CloseCurveMs;
+        CHECK(CloseHoldMs == 67);
+        CHECK(!Gates(true, 0, len).shown && Gates(true, 0, len).gate);
+        CHECK(Gates(true, 34, len).shown && Gates(true, 34, len).gate);
+        CHECK(!Gates(false, 0, len).shown && Gates(false, 0, len).gate);
+        CHECK(Gates(false, 0, 0).shown && Gates(false, 0, 0).gate);
+        CHECK(Gates(false, 0, 66).shown && Gates(false, 0, 66).gate);
+        CHECK(Gates(false, 0, 68).shown && !Gates(false, 0, 68).gate);
+        CHECK(Gates(false, 0, len - 1).shown && !Gates(false, 0, len - 1).gate);
+        CHECK(!Gates(false, 0, len).shown && Gates(false, 0, len).gate);
+        bool gate = true;
+        int flips = 0;
+        for (int t = 0; t < 600; ++t) {
+            const SnapFade g = t < 200 ? Gates(true, t, len) : Gates(false, 0, t - 200);
+            flips += g.gate != gate;
+            CHECK(g.gate || g.shown);
+            gate = g.gate;
+        }
+        std::printf("sheet gate flips over an open and a close: %d (the close only: down, then up once gone)\n", flips);
+        CHECK(flips == 2);
+    }
+    {
+        const int64_t day = 20261221, t0 = 5 * 3600000;
+        CHECK(Stamp(day, t0) == day * StampDay + t0 && Stamp(0, t0) == 0 && Unstamp(0, t0) == 0);
+        const int64_t off = Unstamp(day, t0);
+        CHECK(off < 0);
+        CHECK((off - (StampDay - 1)) / StampDay != day);
+        CHECK(off == -(day * StampDay + t0));
+    }
+    {
+        const int64_t g = acnh::motion::GrowMs;
+        CHECK(UnderGrow(true, -10000, 0) && !UnderGrow(false, -10000, 0));
+        CHECK(UnderGrow(false, 1000, 1000) && UnderGrow(false, 1000, 1000 + g - 1) && !UnderGrow(false, 1000, 1000 + g));
+        CHECK(UnderGrow(true, 1000, 1000 + g));
+    }
     std::printf("%s (%d)\n", fails ? "FAIL" : "PASS", fails);
     return fails ? 1 : 0;
 }

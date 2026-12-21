@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -20,6 +21,43 @@ inline int Open(double t) {
 
 inline int Close(double t) {
     return motion::Curve(motion::CloseCurve, t);
+}
+
+template <std::size_t N>
+constexpr int HoldMs(const motion::Key (&k)[N]) {
+    int f = k[0].frame;
+    for (const motion::Key& x : k)
+        if (x.value == k[0].value)
+            f = x.frame;
+    return static_cast<int>(f * 100 + 2) / 3;
+}
+inline constexpr int CloseHoldMs = HoldMs(motion::CloseAlphaCurve);
+static_assert(CloseHoldMs > 0 && CloseHoldMs < motion::CloseCurveMs, "the close holds, then fades");
+
+inline constexpr int64_t StampDay = 100000000;
+inline int64_t Stamp(int64_t day, int64_t ms) {
+    return day > 0 ? day * StampDay + ms : 0;
+}
+/// an untick's td.N.ck: the stamp negated, so floor(ck / StampDay) is no day
+inline int64_t Unstamp(int64_t day, int64_t ms) {
+    return -Stamp(day, ms);
+}
+
+/// the layer under a widget:<id> grow stays up until the grow is done
+inline bool UnderGrow(bool under, int64_t grow_ms, int64_t ms) {
+    return under || ms < grow_ms + motion::GrowMs;
+}
+
+/// a fade-group panel: `shown` snaps on at the pop's f1 and holds through the close, `gate` drops only while it fades
+struct SnapFade {
+    bool shown;
+    bool gate;
+};
+inline SnapFade Gates(bool open, double open_age, double close_age) {
+    if (open)
+        return {motion::Curve(motion::PopInAlphaCurve, open_age) >= 1000, true};
+    const bool closing = close_age < motion::CloseCurveMs;
+    return {closing, !closing || close_age < CloseHoldMs};
 }
 
 class Panels {
