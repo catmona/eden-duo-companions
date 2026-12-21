@@ -107,6 +107,21 @@ std::string HalfWidthAscii(const std::string& t) {
     }
     return out;
 }
+// WHY: hand words for JA / FR sit in their own table: the pipeline (render.py load_txt, patch_v5chrome14 words_table) reads every {"key", "a", "b"} row as English and German
+struct JaFrWord {
+    const char* key;
+    struct {
+        const char* ja;
+        const char* fr;
+    } w;
+};
+const JaFrWord OwnJaFr[] = {
+    {"chk.entry", {"やること", "Tâches"}},
+    {"v5.pages", {"ページ", "Pages"}},
+    {"chk.balloon", {"ふうせん", "Ballon"}},
+    {"chk.bottle", {"ボトル", "Flacon"}},
+};
+
 const OwnWord Own[] = {
     {"bag.wallet", "Bells", "Sternis"},
     {"bag.savings", "Savings", "Erspartes"},
@@ -726,7 +741,13 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
     o_static.I("flow.dy2", de ? 16 : 0);
     o_static.I("flow.dy3", 0);
     const bool en = lang == static_cast<int>(Lang::USen) || lang == static_cast<int>(Lang::EUen);
+    const bool ja = lang == static_cast<int>(Lang::JPja);
+    const bool fr = lang == static_cast<int>(Lang::USfr) || lang == static_cast<int>(Lang::EUfr);
     const auto own = [&](const OwnWord& t) {
+        if (ja || fr)
+            for (const auto& h : OwnJaFr)
+                if (std::string_view{h.key} == t.key)
+                    return std::string{ja ? h.w.ja : h.w.fr};
         if (de || en || !t.path)
             return std::string{de ? t.de : t.en};
         // WHY: the game writes Latin letters full-width in JA / KO / ZH (ＤＩＹ); a one-word label draws them as NFKC half-width

@@ -557,10 +557,16 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             break;
         case 7: {
             const size_t n = mus_give.size();
-            lab = L("Museum", "Museum");
-            if (n)
-                lab += de ? ": " + std::to_string(n) + " zum Spenden"
-                          : ": " + std::to_string(n) + (n == 1 ? " thing" : " things") + " to donate";
+            const std::string k = std::to_string(n);
+            if (lang == static_cast<int>(Lang::JPja))
+                lab = n ? "博物館: 寄贈できるもの" + k + "点" : "博物館";
+            else if (lang == static_cast<int>(Lang::USfr) || lang == static_cast<int>(Lang::EUfr))
+                lab = n ? "Musée : " + k + (n == 1 ? " objet à donner" : " objets à donner") : "Musée";
+            else {
+                lab = L("Museum", "Museum");
+                if (n)
+                    lab += de ? ": " + k + " zum Spenden" : ": " + k + (n == 1 ? " thing" : " things") + " to donate";
+            }
             ic = face("owl", 48);
             break;
         }
