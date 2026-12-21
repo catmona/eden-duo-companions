@@ -381,6 +381,7 @@ private:
     /// at motion::CoverHoldMs at the latest
     static constexpr int64_t PageCoverMs = motion::CoverMaxMs;
     uint64_t cover_act = 0;     ///< services.image_activity_ms at the page change
+    bool cover_enter = false;   ///< that change was a page change (a page transition plays into it)
     uint64_t cover_all = 0;     ///< ... when the prewarm ended (every page's pictures loaded then)
     std::map<int, uint64_t> cover_warm; ///< page_seen id -> image_activity_ms when it was last quiet on screen
     tabs::Sim tab_sim;

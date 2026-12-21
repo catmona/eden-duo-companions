@@ -595,6 +595,10 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
         if (const J* pr = v->Get("props"))
             for (const auto& [k, x] : pr->o)
                 out.later_props[k] = x.t == J::Str ? x.s : std::to_string(x.I());
+        if (const J* ac = v->Get("actions"))
+            for (const J& a : ac->a)
+                if (a.t == J::Arr && !a.a.empty() && a.a[0].t == J::Str)
+                    out.later_actions.emplace_back(a.a[0].s, a.a.size() > 1 ? a.a[1].I() : 0);
     }
     if (const J* v = doc.Get("f64"))
         for (const auto& [k, x] : v->o)

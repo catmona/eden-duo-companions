@@ -54,6 +54,11 @@ int main() {
         Scenario l;
         CHECK(Parse(R"({"later":{"ms":1500,"props":{"debug.acnh.stale":"1","debug.acnh.res":2}}})", l, why));
         CHECK(l.later_ms == 1500 && l.later_props["debug.acnh.stale"] == "1" && l.later_props["debug.acnh.res"] == "2");
+        CHECK(l.later_actions.empty());
+        Scenario la;
+        CHECK(Parse(R"({"later":{"ms":2400,"actions":[["coll_open",15],["coll_close"]]}})", la, why));
+        CHECK(la.later_ms == 2400 && la.later_actions.size() == 2 && la.later_actions[0].first == "coll_open" &&
+              la.later_actions[0].second == 15 && la.later_actions[1].second == 0 && la.actions.empty());
         Scenario f;
         CHECK(Parse(R"({"force":{"ui.phone.pg":3,"acnh.build_ok":0,"ui.phone.app.txt":"Nook Miles+"}})", f, why));
         CHECK(f.force.size() == 3 && f.force["ui.phone.pg"] == "3" && f.force["acnh.build_ok"] == "0" &&

@@ -26,6 +26,7 @@
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
+#include "acnh_cover.h"
 #include "acnh_held.h"
 #include "acnh_lang.h"
 #include "acnh_lang_grammar.h"
@@ -1155,7 +1156,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         const int want = tab ? tab : shown;
         const bool changed = shown != page_at || (tab != tab_at && tab && tab_at);
         if (changed)
-            page_ms = ms, cover_act = act;
+            page_ms = ms, cover_act = act, cover_enter = shown != page_at;
         page_at = shown, tab_at = tab;
         status.I("ui.page.ms", page_ms);
         if (page_seen != want) {
@@ -1164,7 +1165,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                                                     (cover_all && cover_all == act));
             const bool quiet = !busy && ms - page_ms >= motion::CoverQuietMs &&
                                (act == cover_act || live::NowMs() - act >= motion::CoverQuietMs);
-            if (warm_page || quiet || ms - page_ms >= motion::CoverHoldMs || ms < page_ms)
+            if (cover::Lifts(ms - page_ms, warm_page, quiet, cover_enter))
                 page_seen = want, cover_capped = !warm_page && !quiet;
         }
         if (page_seen == want && !busy && act && ms - page_ms >= PageCoverMs)

@@ -24,6 +24,7 @@ inline constexpr int CoverMs = 120;      ///< a page's paper over pictures still
 inline constexpr int CoverQuietMs = 34;  ///< no picture asked for this long after a page change: lift
 inline constexpr int CoverMaxMs = 170;   ///< the cover lifts at the latest this long after the change
 inline constexpr int CoverHoldMs = 300;  ///< ... but stays while the page's pictures still load, this long at most
+inline constexpr int CoverEarlyMs = 50;  ///< after a page change the cover lifts by now, so its fade (Pockets 180 ms) ends inside the page's transition (PageOpenMs) a frame late
 inline constexpr int PicsMaxMs = 1500;   ///< DIY's / Critterpedia's pictures still loading when it lifts: fade in by then
 inline constexpr int QuickMs = 110;      ///< chips, filters, details, empty notes: fade
 inline constexpr int RingMs = 120;       ///< Pockets item rings, ease_out
