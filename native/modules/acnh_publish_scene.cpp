@@ -868,9 +868,13 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
     }
     tk_live = up && !at_home && !who.empty() && tk_mode > 0;
     const bool house_up = at_home && !who.empty() && !page_priority::Yields(page_priority::Pg::TalkHouse, claims);
-    o.I("tk.on", tk_live || house_up ? tk_mode : 0);
+    const bool card_wanted = ((up && tk_mode != 2) || at_home) && !rs_up;
+    const bool card_closing = cc.phase == 3 || (!card_wanted && (cc.phase == 1 || cc.phase == 2));
+    if (tk_live || house_up)
+        tk_on_last = tk_mode;
+    o.I("tk.on", tk_live || house_up ? tk_mode : card_closing ? tk_on_last : 0);
     lang = game_lang;
-    CardAnim(o, ((up && tk_mode != 2) || at_home) && !rs_up);
+    CardAnim(o, card_wanted);
     for (const auto& [n, v] : tc_out.ints)
         o.I(n, v);
     for (const auto& [n, v] : tc_out.texts)

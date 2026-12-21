@@ -60,6 +60,7 @@ struct State {
     int seen_seq = 0;
     uint64_t open_ms = 0; ///< the sheet came in (CmnDialog_In)
     uint64_t dip_ms = 0;  ///< the last press dip began (the hold that opened the sheet, or a pick)
+    uint64_t close_ms = 0;
 
     void Load(int64_t v) {
         if (!loaded && v >= 0 && v < Count)

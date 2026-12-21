@@ -367,6 +367,7 @@ private:
 
     int page = 5; ///< 1 map .. 6 phone; opens on Home (5)
     int ui_from = 0;          ///< the page a return to Home left (3, 4, 2 Pockets, 14 / 15 art / flowers), for its shrink
+    uint64_t cal_close_ms = 0;
     uint64_t ui_from_ms = 0;  ///< ... set at that ui_open; "ui.from" holds it UiFromMs only (acnh_publish.cpp)
     int page_at = 0, tab_at = 0; ///< shown last tick; page_ms: when that changed (the chk.ms clock)
     int64_t page_ms = 0;
@@ -563,6 +564,7 @@ private:
     int Pg2Of(const live::LiveSnapshot& s) const;
     void BuildProgress2(const live::LiveSnapshot& s);
     Out o_rp;
+    int tk_on_last = 0;
     bool rs_up = false; ///< the one-fact sheet is over Home (acnh_publish_rdplaces.cpp); the talk card stays away under it
     bool rp_dismissed = false; ///< the Island button closed the places screen until it changes
     int rp_was = 0;

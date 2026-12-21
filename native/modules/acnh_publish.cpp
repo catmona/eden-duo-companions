@@ -1577,13 +1577,18 @@ void Publisher::PublishRibbonPick(Out& o) {
     const uint64_t now = live::NowMs();
     if (rib.open && !rib.seen_open)
         rib.open_ms = rib.dip_ms = now;
+    if (!rib.open && rib.seen_open)
+        rib.close_ms = now;
     if (rib.seq != rib.seen_seq)
         rib.dip_ms = now;
     rib.seen_open = rib.open;
     rib.seen_seq = rib.seq;
     const uint64_t age = rib.open ? now - rib.open_ms : 0;
     o.I("rib.show", rib.open && ribbon::SheetShown(age));
-    o.I("rib.sc", rib.open ? ribbon::SheetScale(age) : 1000);
+    const uint64_t out = rib.close_ms ? now - rib.close_ms : motion::CloseCurveMs;
+    o.I("rib.sc", rib.open                         ? ribbon::SheetScale(age)
+                  : out < motion::CloseCurveMs ? acnh::pop::Close(static_cast<double>(out))
+                                               : 1000);
     o.I("rib.dip", rib.dip_ms ? ribbon::Dip(now - rib.dip_ms) : 1000);
 }
 
