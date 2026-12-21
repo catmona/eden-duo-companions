@@ -341,7 +341,7 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
                             : "&npc=" + x.label;
                     return std::string{Key} + "ui/map/marker?c=" + std::to_string(canvas) + "&s=" +
                            std::to_string(x.cat == 2 ? h * 17 / 25 : h) +
-                           (x.cat == 2 ? "&in=" + std::to_string(head * 2 / 5) : std::string{}) + look + who;
+                           (x.cat == 2 ? "&in=" + std::to_string(head / 2) : std::string{}) + look + who;
                 };
                 key = make(x.still ? head * 4 / 5 : head, x.cat == 3 ? "&rim=f7cf46&fill=fff3c4" : "");
                 hkey = make(head * 6 / 5, "&ring=ed9a21&fill=ed9a21");
