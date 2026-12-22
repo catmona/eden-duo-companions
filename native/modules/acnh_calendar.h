@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "acnh_bcsv.h"
+#include "acnh_lang.h"
 
 namespace acnh::cal {
 
@@ -69,9 +70,20 @@ struct Month {
 };
 Month Compute(const Input& in);
 
-/// English / German own names; the others through the game's words.
+/// the languages the calendar has its own words in; every other game language reads English
+enum class Tongue : int { En, De, Fr, Ja };
+Tongue TongueOf(Lang l);
+/// an hour on its own: "12 PM", "12 Uhr", "12 h", "12時"
+std::string HourWord(int h, Tongue t);
+/// the weather strip's first hour
+std::string NowWord(Tongue t);
+
 struct Names {
-    bool de = false;
+    Tongue tongue = Tongue::En;
+    std::string Say(const char* en, const char* de, const char* fr, const char* ja) const {
+        const char* const w[] = {en, de, fr, ja};
+        return w[static_cast<int>(tongue)];
+    }
     int year = 0;
     std::function<std::string(const std::string& label)> villager, npc;
     std::function<std::string(int m)> month;
@@ -124,9 +136,14 @@ struct View {
 constexpr int Pitch5 = 157, Pitch6 = 130;
 // WHY: the manifest's day-sheet event line (cal.sh.ev, checked by patch_r1221fu19.py SHEET_EV_W) is one 26 px line this wide
 inline constexpr int SheetEvW = 822;
+// WHY: the manifest's legend names (cal.k.*.t, checked by patch_r1221fu22.py LEGEND_W) are one 26 px line this wide
+inline constexpr int LegendW = 290;
 void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, const Names& n, Facts& out);
 std::string NextLead(const Names& n);
-/// The first labelled mark after today in this month or the next, as "Next: Sterling's birthday, Dec. 11";
+/// "today", "tomorrow", "in 4 days"
+std::string InDays(const Names& n, int64_t gap);
+std::string List(const Names& n);
+/// The first labelled mark after today in this month or the next, as "Next: Sterling's birthday";
 /// empty when there is none.
 std::string NextMark(const Month& a, const Month& b, int64_t today, const Names& n);
 /// the day of the next labelled mark after today in a or b, -1 = none

@@ -32,6 +32,34 @@ Date DateOf(int64_t z) {
             static_cast<int>(doy - (153 * mp + 2) / 5 + 1)};
 }
 
+Tongue TongueOf(Lang l) {
+    return l == Lang::EUde                      ? Tongue::De
+           : l == Lang::EUfr || l == Lang::USfr ? Tongue::Fr
+           : l == Lang::JPja                    ? Tongue::Ja
+                                                : Tongue::En;
+}
+
+std::string HourWord(int h, Tongue t) {
+    h = (h % 24 + 24) % 24;
+    const std::string k = std::to_string(h);
+    switch (t) {
+    case Tongue::De:
+        return k + " Uhr";
+    case Tongue::Fr:
+        return k + " h";
+    case Tongue::Ja:
+        return k + "時";
+    default:
+        return std::to_string(h % 12 == 0 ? 12 : h % 12) + (h < 12 ? " AM" : " PM");
+    }
+}
+
+std::string NowWord(Tongue t) {
+    Names n;
+    n.tongue = t;
+    return n.Say("Now", "Jetzt", "Maint.", "今");
+}
+
 int WeekdayOf(int64_t day) {
     return static_cast<int>(((day % 7) + 11) % 7);
 }
@@ -80,41 +108,41 @@ bool EventRun(const Bcsv& t, size_t row, int64_t day, const char* H, int64_t& fr
 }
 
 struct EventInfo {
-    const char *label, *en, *de;
+    const char *label, *en, *de, *fr, *ja;
     const char* pic;
     bool term;
 };
 // WHY: the game's event table names are development labels, so rows not listed here are not shown
 constexpr EventInfo Events[] = {
-    {"FishingConventionSpring", "Fishing Tourney", "Angelturnier", "icon/item/2377", false},
-    {"FishingConventionSummer", "Fishing Tourney", "Angelturnier", "icon/item/2377", false},
-    {"FishingConventionAutumn", "Fishing Tourney", "Angelturnier", "icon/item/2377", false},
-    {"FishingConventionWinter", "Fishing Tourney", "Angelturnier", "icon/item/2377", false},
-    {"InsectConvention1", "Bug-Off", "Insektenturnier", "icon/item/2376", false},
-    {"InsectConvention2", "Bug-Off", "Insektenturnier", "icon/item/2376", false},
-    {"InsectConvention3", "Bug-Off", "Insektenturnier", "icon/item/2376", false},
-    {"InsectConvention4", "Bug-Off", "Insektenturnier", "icon/item/2376", false},
-    {"Halloween", "Halloween", "Halloween", "icon/npc/pkn", false},
-    {"XmasEve", "Toy Day", "Heiligabend", "icon/npc/rei", false},
-    {"HarvestFestival", "Turkey Day", "Erntedankfest", "icon/npc/tuk", false},
-    {"Countdown", "Countdown", "Silvester", "icon/npc/rco", false},
-    {"Fireworks1", "Fireworks Show", "Feuerwerk", "icon/npc/rco", false},
-    {"Fireworks2", "Fireworks Show", "Feuerwerk", "icon/npc/rco", false},
-    {"Fireworks3", "Fireworks Show", "Feuerwerk", "icon/npc/rco", false},
-    {"Fireworks4", "Fireworks Show", "Feuerwerk", "icon/npc/rco", false},
-    {"Fireworks5", "Fireworks Show", "Feuerwerk", "icon/npc/rco", false},
-    {"Easter", "Bunny Day", "Häschentag", "icon/npc/pyn", false},
-    {"NewYear", "New Year's Day", "Neujahr", "ui/cal/party", false},
-    {"LunarNewYear", "Lunar New Year", "Mondneujahr", "ui/cal/party", false},
-    {"MayDay", "May Day", "Maifeiertag", "icon/menu/PlaneTicket", true},
-    {"EarthDay", "Nature Day", "Tag der Natur", "icon/npc/slo", true},
-    {"InternationalMuseum", "Museum Day", "Museumstag", "icon/npc/owl", true},
-    {"JuneBride", "Wedding Season", "Hochzeitssaison", "icon/npc/alp", true},
+    {"FishingConventionSpring", "Fishing Tourney", "Angelturnier", "Tournoi de pêche", "釣り大会", "icon/item/2377", false},
+    {"FishingConventionSummer", "Fishing Tourney", "Angelturnier", "Tournoi de pêche", "釣り大会", "icon/item/2377", false},
+    {"FishingConventionAutumn", "Fishing Tourney", "Angelturnier", "Tournoi de pêche", "釣り大会", "icon/item/2377", false},
+    {"FishingConventionWinter", "Fishing Tourney", "Angelturnier", "Tournoi de pêche", "釣り大会", "icon/item/2377", false},
+    {"InsectConvention1", "Bug-Off", "Insektenturnier", "Insectosafari", "ムシとり大会", "icon/item/2376", false},
+    {"InsectConvention2", "Bug-Off", "Insektenturnier", "Insectosafari", "ムシとり大会", "icon/item/2376", false},
+    {"InsectConvention3", "Bug-Off", "Insektenturnier", "Insectosafari", "ムシとり大会", "icon/item/2376", false},
+    {"InsectConvention4", "Bug-Off", "Insektenturnier", "Insectosafari", "ムシとり大会", "icon/item/2376", false},
+    {"Halloween", "Halloween", "Halloween", "Halloween", "ハロウィン", "icon/npc/pkn", false},
+    {"XmasEve", "Toy Day", "Heiligabend", "Jour des cadeaux", "クリスマスイブ", "icon/npc/rei", false},
+    {"HarvestFestival", "Turkey Day", "Erntedankfest", "Fête du partage", "サンクスギビング", "icon/npc/tuk", false},
+    {"Countdown", "Countdown", "Silvester", "Compte à rebours", "カウントダウン", "icon/npc/rco", false},
+    {"Fireworks1", "Fireworks Show", "Feuerwerk", "Feux d'artifice", "花火大会", "icon/npc/rco", false},
+    {"Fireworks2", "Fireworks Show", "Feuerwerk", "Feux d'artifice", "花火大会", "icon/npc/rco", false},
+    {"Fireworks3", "Fireworks Show", "Feuerwerk", "Feux d'artifice", "花火大会", "icon/npc/rco", false},
+    {"Fireworks4", "Fireworks Show", "Feuerwerk", "Feux d'artifice", "花火大会", "icon/npc/rco", false},
+    {"Fireworks5", "Fireworks Show", "Feuerwerk", "Feux d'artifice", "花火大会", "icon/npc/rco", false},
+    {"Easter", "Bunny Day", "Häschentag", "Fête des œufs", "イースター", "icon/npc/pyn", false},
+    {"NewYear", "New Year's Day", "Neujahr", "Jour de l'an", "正月", "ui/cal/party", false},
+    {"LunarNewYear", "Lunar New Year", "Mondneujahr", "Nouvel an lunaire", "春節", "ui/cal/party", false},
+    {"MayDay", "May Day", "Maifeiertag", "1er mai", "メーデー", "icon/menu/PlaneTicket", true},
+    {"EarthDay", "Nature Day", "Tag der Natur", "Jour de la nature", "アースデー", "icon/npc/slo", true},
+    {"InternationalMuseum", "Museum Day", "Museumstag", "Fête des musées", "国際ミュージアムデー", "icon/npc/owl", true},
+    {"JuneBride", "Wedding Season", "Hochzeitssaison", "Saison des mariages", "ジューンブライド", "icon/npc/alp", true},
 };
 
 enum Rule { InColumn, Fixed };
 struct SeasonInfo {
-    const char *en, *de;
+    const char *en, *de, *fr, *ja;
     int item;
     Rule rule;
     const char* col;
@@ -126,33 +154,33 @@ struct SeasonInfo {
 #define FIXED Fixed, nullptr, 0, 0, nullptr, 0, 0
 #define COL(c, a, b) InColumn, c, a, b, nullptr, 0, 0, {}, {}
 constexpr SeasonInfo Seasons[] = {
-    {"Snowflakes", "Schneeflocken", 3539, COL("Snow", 2, 2)},
-    {"Mushrooms", "Pilze", 3278, FIXED, {11, 1, 11, 30}, {5, 1, 5, 31}},
-    {"Maple leaves", "Ahornblätter", 7374, COL("Sakura", 4, 5)},
-    {"Cherry petals", "Kirschblüten", 5859, COL("Sakura", 1, 3)},
-    {"Acorns & cones", "Eicheln, Zapfen", 5727, InColumn, "Season", 2, 2, "Snow", 1, 1, {}, {}},
-    {"Ornaments", "Christbaumkugeln", 5730, FIXED, {12, 15, 1, 6}, {12, 15, 1, 6}},
-    {"Spring bamboo", "Junger Bambus", 5729, COL("Season", 0, 0)},
-    {"Summer shells", "Sommermuscheln", 5982, COL("Season", 1, 1)},
-    {"Holly bushes", "Stechpalme", 3027, COL("Bush", 5, 5)},
-    {"Camellias", "Kamelien", 12489, COL("Bush", 6, 6)},
-    {"Azaleas", "Azaleen", 3788, COL("Bush", 1, 1)},
-    {"Hydrangeas", "Hortensien", 3800, COL("Bush", 2, 2)},
-    {"Plumerias", "Frangipani", 13264, FIXED, {6, 1, 9, 20}, {12, 1, 3, 20}},
-    {"Hibiscus", "Hibiskus", 3022, COL("Bush", 3, 3)},
-    {"Tea olives", "Duftblüten", 12482, COL("Bush", 4, 4)},
-    {"Capricorn", "Steinbock", 5985, FIXED, {12, 22, 1, 19}, {12, 22, 1, 19}},
-    {"Aquarius", "Wassermann", 5986, FIXED, {1, 20, 2, 18}, {1, 20, 2, 18}},
-    {"Pisces", "Fische", 5987, FIXED, {2, 19, 3, 20}, {2, 19, 3, 20}},
-    {"Aries", "Widder", 5988, FIXED, {3, 21, 4, 19}, {3, 21, 4, 19}},
-    {"Taurus", "Stier", 5989, FIXED, {4, 20, 5, 20}, {4, 20, 5, 20}},
-    {"Gemini", "Zwillinge", 5990, FIXED, {5, 21, 6, 21}, {5, 21, 6, 21}},
-    {"Cancer", "Krebs", 5991, FIXED, {6, 22, 7, 22}, {6, 22, 7, 22}},
-    {"Leo", "Löwe", 5992, FIXED, {7, 23, 8, 22}, {7, 23, 8, 22}},
-    {"Virgo", "Jungfrau", 5993, FIXED, {8, 23, 9, 22}, {8, 23, 9, 22}},
-    {"Libra", "Waage", 5994, FIXED, {9, 23, 10, 23}, {9, 23, 10, 23}},
-    {"Scorpius", "Skorpion", 5995, FIXED, {10, 24, 11, 22}, {10, 24, 11, 22}},
-    {"Sagittarius", "Schütze", 5996, FIXED, {11, 23, 12, 21}, {11, 23, 12, 21}},
+    {"Snowflakes", "Schneeflocken", "Flocons de neige", "ゆきのけっしょう", 3539, COL("Snow", 2, 2)},
+    {"Mushrooms", "Pilze", "Champignons", "キノコ", 3278, FIXED, {11, 1, 11, 30}, {5, 1, 5, 31}},
+    {"Maple leaves", "Ahornblätter", "Feuilles d'érable", "もみじのはっぱ", 7374, COL("Sakura", 4, 5)},
+    {"Cherry petals", "Kirschblüten", "Pétales de cerisier", "さくらのはなびら", 5859, COL("Sakura", 1, 3)},
+    {"Acorns & cones", "Eicheln, Zapfen", "Glands et cônes", "どんぐり、まつぼっくり", 5727, InColumn, "Season", 2, 2, "Snow", 1, 1, {}, {}},
+    {"Ornaments", "Christbaumkugeln", "Boules de Noël", "オーナメント", 5730, FIXED, {12, 15, 1, 6}, {12, 15, 1, 6}},
+    {"Spring bamboo", "Junger Bambus", "Jeunes bambous", "はるのわかたけ", 5729, COL("Season", 0, 0)},
+    {"Summer shells", "Sommermuscheln", "Coquillages d'été", "なつのかいがら", 5982, COL("Season", 1, 1)},
+    {"Holly bushes", "Stechpalme", "Houx", "ヒイラギ", 3027, COL("Bush", 5, 5)},
+    {"Camellias", "Kamelien", "Camélias", "ツバキ", 12489, COL("Bush", 6, 6)},
+    {"Azaleas", "Azaleen", "Azalées", "ツツジ", 3788, COL("Bush", 1, 1)},
+    {"Hydrangeas", "Hortensien", "Hortensias", "アジサイ", 3800, COL("Bush", 2, 2)},
+    {"Plumerias", "Frangipani", "Frangipaniers", "プルメリア", 13264, FIXED, {6, 1, 9, 20}, {12, 1, 3, 20}},
+    {"Hibiscus", "Hibiskus", "Hibiscus", "ハイビスカス", 3022, COL("Bush", 3, 3)},
+    {"Tea olives", "Duftblüten", "Osmanthes", "キンモクセイ", 12482, COL("Bush", 4, 4)},
+    {"Capricorn", "Steinbock", "Capricorne", "やぎ座", 5985, FIXED, {12, 22, 1, 19}, {12, 22, 1, 19}},
+    {"Aquarius", "Wassermann", "Verseau", "みずがめ座", 5986, FIXED, {1, 20, 2, 18}, {1, 20, 2, 18}},
+    {"Pisces", "Fische", "Poissons", "うお座", 5987, FIXED, {2, 19, 3, 20}, {2, 19, 3, 20}},
+    {"Aries", "Widder", "Bélier", "おひつじ座", 5988, FIXED, {3, 21, 4, 19}, {3, 21, 4, 19}},
+    {"Taurus", "Stier", "Taureau", "おうし座", 5989, FIXED, {4, 20, 5, 20}, {4, 20, 5, 20}},
+    {"Gemini", "Zwillinge", "Gémeaux", "ふたご座", 5990, FIXED, {5, 21, 6, 21}, {5, 21, 6, 21}},
+    {"Cancer", "Krebs", "Cancer", "かに座", 5991, FIXED, {6, 22, 7, 22}, {6, 22, 7, 22}},
+    {"Leo", "Löwe", "Lion", "しし座", 5992, FIXED, {7, 23, 8, 22}, {7, 23, 8, 22}},
+    {"Virgo", "Jungfrau", "Vierge", "おとめ座", 5993, FIXED, {8, 23, 9, 22}, {8, 23, 9, 22}},
+    {"Libra", "Waage", "Balance", "てんびん座", 5994, FIXED, {9, 23, 10, 23}, {9, 23, 10, 23}},
+    {"Scorpius", "Skorpion", "Scorpion", "さそり座", 5995, FIXED, {10, 24, 11, 22}, {10, 24, 11, 22}},
+    {"Sagittarius", "Schütze", "Sagittaire", "いて座", 5996, FIXED, {11, 23, 12, 21}, {11, 23, 12, 21}},
 };
 #undef FIXED
 #undef COL
@@ -191,26 +219,26 @@ bool InFixed(const int (&w)[4], const Date& g) {
 }
 
 struct Todo {
-    const char *en, *de, *pic;
+    const char *en, *de, *fr, *ja, *pic;
 };
 constexpr Todo TodoList[Todos + 1] = {
-    {"", "", ""},
-    {"Breed flowers", "Blumen züchten", "icon/menu/Rose7"},
-    {"Shake trees", "Bäume schütteln", "icon/menu/Pear"},
-    {"Buy a rug", "Teppich kaufen", "icon/menu/cml"},
-    {"Shooting stars", "Sterne beobachten", "icon/menu/StarPiece"},
-    {"Buy something", "Etwas kaufen", "ui/cal/bells"},
-    {"Dig up fossils", "Fossilien graben", "ui/cal/fossil"},
-    {"Buy art", "Kunst kaufen", "icon/npc/fox"},
-    {"K.K. Slider", "K.K. Slider", "icon/npc/tkkA"},
-    {"Island trip", "Inselausflug", "icon/menu/PlaneTicket"},
-    {"Send a gift", "Geschenk senden", "icon/menu/WPaperGreen"},
-    {"Craft a DIY", "Anleitung basteln", "icon/menu/BookRecipe"},
-    {"Sell turnips", "Rüben verkaufen", "icon/menu/Kabu"},
+    {"", "", "", "", ""},
+    {"Breed flowers", "Blumenzucht", "Croiser des fleurs", "花の交配", "icon/menu/Rose7"},
+    {"Shake trees", "Bäume schütteln", "Secouer les arbres", "木をゆする", "icon/menu/Pear"},
+    {"Buy a rug", "Teppich kaufen", "Acheter un tapis", "ラグを買う", "icon/menu/cml"},
+    {"Shooting stars", "Sterne gucken", "Étoiles filantes", "流れ星", "icon/menu/StarPiece"},
+    {"Buy something", "Etwas kaufen", "Faire un achat", "お買いもの", "ui/cal/bells"},
+    {"Dig up fossils", "Fossilien graben", "Fossiles", "化石ほり", "ui/cal/fossil"},
+    {"Buy art", "Kunst kaufen", "Acheter de l'art", "美術品を買う", "icon/npc/fox"},
+    {"K.K. Slider", "K.K. Slider", "Kéké", "とたけけ", "icon/npc/tkkA"},
+    {"Island trip", "Inselausflug", "Excursion", "離島ツアー", "icon/menu/PlaneTicket"},
+    {"Send a gift", "Verschenken", "Un cadeau", "プレゼントを送る", "icon/menu/WPaperGreen"},
+    {"Craft a DIY", "DIY basteln", "Bricoler", "DIYをする", "icon/menu/BookRecipe"},
+    {"Sell turnips", "Rübenverkauf", "Vendre navets", "カブを売る", "icon/menu/Kabu"},
     // WHY: appended only: reminder ids are saved in kept flags and must keep their meaning
-    {"A visitor", "Ein Besuch", "icon/menu/cml"},
-    {"Water flowers", "Blumen gießen", "icon/menu/Watering"},
-    {"Pay the loan", "Kredit abbezahlen", "icon/menu/MoneyBag010"},
+    {"A visitor", "Ein Besuch", "Une visite", "お客さん", "icon/menu/cml"},
+    {"Water flowers", "Blumen gießen", "Arroser fleurs", "花に水やり", "icon/menu/Watering"},
+    {"Pay the loan", "Kredit abzahlen", "Payer le prêt", "ローンを返す", "icon/menu/MoneyBag010"},
 };
 
 std::string Pic(const std::string& path, int s) {
@@ -517,36 +545,91 @@ struct Say {
     int look = 0;
 };
 
+std::string Until(const Names& n, int64_t at) {
+    const Date g = DateOf(at);
+    const std::string d = n.date(g.m, g.d);
+    return n.tongue == Tongue::Ja ? d + "まで" : n.Say("until ", "bis ", "jusqu'au ", "") + d;
+}
+
+std::string From(const Names& n, int64_t at) {
+    const Date g = DateOf(at);
+    const std::string d = n.date(g.m, g.d);
+    return n.tongue == Tongue::Ja ? d + "から" : n.Say("from ", "ab ", "dès le ", "") + d;
+}
+
+std::string YourBirthday(const Names& n) {
+    return n.Say("Your birthday", "Dein Geburtstag", "Ton anniversaire", "あなたのたんじょうび");
+}
+
+std::string BirthdayOf(const Names& n, const std::string& who) {
+    if (n.tongue == Tongue::Ja)
+        return who + "のたんじょうび";
+    if (n.tongue == Tongue::Fr) {
+        static constexpr std::string_view vowels[] = {"A", "E", "I", "O", "U", "Y", "É", "È", "Ê", "À", "Â", "Î", "Ô"};
+        const bool elide = std::any_of(std::begin(vowels), std::end(vowels),
+                                       [&](std::string_view v) { return who.substr(0, v.size()) == v; });
+        return (elide ? "Anniversaire d'" : "Anniversaire de ") + who;
+    }
+    return n.tongue == Tongue::De ? "Geburtstag von " + who : who + "'s birthday";
+}
+
+std::string QuietDay(const Names& n) {
+    return n.Say("A quiet day", "Ein ruhiger Tag", "Une journée calme", "おだやかな日");
+}
+
+std::string NothingPlanned(const Names& n) {
+    return n.Say("Nothing planned", "Nichts geplant", "Rien de prévu", "予定なし");
+}
+
+std::string WeatherWord(const Names& n, int t, bool night) {
+    static constexpr const char* w[][4] = {{"Clear", "Klar", "Dégagé", "かいせい"},
+                                           {"Sunny", "Sonnig", "Ensoleillé", "はれ"},
+                                           {"Cloudy", "Wolkig", "Nuageux", "くもり"},
+                                           {"Overcast", "Bedeckt", "Couvert", "どんより"},
+                                           {"Rain", "Regen", "Pluie", "雨"},
+                                           {"Heavy rain", "Starkregen", "Forte pluie", "大雨"},
+                                           {"Snow", "Schnee", "Neige", "雪"},
+                                           {"Heavy snow", "Starker Schnee", "Neige forte", "大雪"}};
+    const auto& x = w[night && t == 1 ? 0 : std::clamp(t, 0, 7)];
+    return n.Say(x[0], x[1], x[2], x[3]);
+}
+
+std::string WeatherAt(const Names& n, int t, bool night, int hour) {
+    const std::string w = WeatherWord(n, t, night), h = HourWord(hour, n.tongue);
+    return n.tongue == Tongue::Ja ? h + "から" + w : w + n.Say(" at ", " um ", " à ", "") + h;
+}
+
 Say Tell(const Entry& e, int64_t day, const Names& n, int s) {
-    const auto L = [&n](const char* a, const char* b) { return std::string{n.de ? b : a}; };
-    const auto window = [&] {
-        const Date f = DateOf(e.from), t = DateOf(e.to);
-        return day < e.from ? L("from ", "ab ") + n.date(f.m, f.d) : L("until ", "bis ") + n.date(t.m, t.d);
-    };
+    const auto window = [&] { return day < e.from ? From(n, e.from) : Until(n, e.to); };
     switch (e.kind) {
     case Kind::Event:
     case Kind::Term: {
         const EventInfo& i = Events[e.id];
-        return {Pic(i.pic, s), L(i.en, i.de), e.kind == Kind::Term ? window() : L("Event", "Veranstaltung"), 2};
+        return {Pic(i.pic, s), n.Say(i.en, i.de, i.fr, i.ja), e.kind == Kind::Term ? window() : n.Say("Event", "Veranstaltung", "Événement", "イベント"), 2};
     }
     case Kind::Birthday:
-        return {Pic("icon/npc/" + e.who, s), n.villager(e.who), L("Birthday", "Geburtstag"), 1};
+        return {Pic("icon/npc/" + e.who, s), n.villager(e.who), n.Say("Birthday", "Geburtstag", "Anniversaire", "たんじょうび"), 1};
     case Kind::MyBirthday:
-        return {Pic("ui/cal/bday", s), n.me(), L("Your birthday", "Dein Geburtstag"), 1};
+        return {Pic("ui/cal/bday", s), n.me(), YourBirthday(n), 1};
     case Kind::Kk:
-        return {Pic("icon/npc/tkkA", s), n.npc("tkkA"), L("Concert", "Konzert"), 3};
+        return {Pic("icon/npc/tkkA", s), n.npc("tkkA"), n.Say("Concert", "Konzert", "Concert", "ライブ"), 3};
     case Kind::Daisy:
-        return {Pic("icon/npc/boc", s), n.npc("boc"), L("Turnips until noon", "Rüben bis 12 Uhr"), 3};
+        return {Pic("icon/npc/boc", s), n.npc("boc"),
+                n.Say("Turnips until noon", "Rüben bis 12 Uhr", "Navets jusqu'à midi", "カブは正午まで"), 3};
     case Kind::Season: {
         const SeasonInfo& i = Seasons[e.id];
         const std::string sign = SignPic(i.item);
-        return {Pic(sign.empty() ? "icon/item/" + std::to_string(i.item) : sign, s), L(i.en, i.de), window(), 0};
+        return {Pic(sign.empty() ? "icon/item/" + std::to_string(i.item) : sign, s), n.Say(i.en, i.de, i.fr, i.ja),
+                window(), 0};
     }
     case Kind::Reminder: {
-        static constexpr const char* en[] = {"Once", "Every week", "Every month", "Every year"};
-        static constexpr const char* dt[] = {"Einmal", "Jede Woche", "Jeden Monat", "Jedes Jahr"};
+        static constexpr const char* rep[][4] = {{"Once", "Einmal", "Une fois", "一度だけ"},
+                                                 {"Every week", "Jede Woche", "Chaque semaine", "まいしゅう"},
+                                                 {"Every month", "Jeden Monat", "Chaque mois", "まいつき"},
+                                                 {"Every year", "Jedes Jahr", "Chaque année", "まいとし"}};
         const Todo& t = TodoList[e.id];
-        return {Pic(t.pic, s), L(t.en, t.de), L(en[e.from], dt[e.from]), 4};
+        const auto& r = rep[e.from];
+        return {Pic(t.pic, s), n.Say(t.en, t.de, t.fr, t.ja), n.Say(r[0], r[1], r[2], r[3]), 4};
     }
     default:
         return {};
@@ -566,31 +649,37 @@ struct Mark {
     bool dated = false;
     bool after = false;
     int64_t to = 0;
+    std::string note;
 };
 
 Mark MarkOf(const Entry& e, const Names& n) {
-    const auto L = [&n](const char* a, const char* b) { return std::string{n.de ? b : a}; };
     switch (e.kind) {
     case Kind::Birthday:
     case Kind::MyBirthday:
-        return {"icon/menu/BdayCupcake", e.kind == Kind::Birthday ? n.villager(e.who) : L("You", "Du"), "bday",
-                L("A birthday", "Ein Geburtstag"), false, false};
+        return {"icon/menu/BdayCupcake", e.kind == Kind::Birthday ? n.villager(e.who) : n.Say("You", "Du", "Toi", "あなた"), "bday",
+                n.Say("A birthday", "Ein Geburtstag", "Un anniversaire", "たんじょうび"), false, false};
     case Kind::Event:
     case Kind::Term: {
         const EventInfo& i = Events[e.id];
         const std::string_view lab = i.label;
         const char* pic = lab == "XmasEve" ? "icon/menu/Present" : lab == "Countdown" ? "icon/menu/Cracker" : i.pic;
-        return {pic, L(i.en, i.de), std::string{"e:"} + i.en, L(i.en, i.de), false, true};
+        const std::string name = n.Say(i.en, i.de, i.fr, i.ja);
+        return {pic, name, std::string{"e:"} + i.en, name, false, true};
     }
     case Kind::Season: {
         const SeasonInfo& i = Seasons[e.id];
         const std::string sign = SignPic(i.item);
         std::string pic = !sign.empty() ? sign : i.item == 5730 ? "icon/menu/ChristmasOrnamentA" : "icon/item/" + std::to_string(i.item);
-        return {pic, L(i.en, i.de), std::string{"s:"} + i.en, L(i.en, i.de), false, true, false};
+        const std::string name = n.Say(i.en, i.de, i.fr, i.ja);
+        return {pic, name, std::string{"s:"} + i.en, name, false, true, false};
     }
     default:
         return {};
     }
+}
+
+const char* FaceOf(Kind k) {
+    return k == Kind::Daisy ? "icon/npc/boc" : "icon/npc/tkkA";
 }
 
 const Entry* FirstLabelled(const std::vector<Entry>& list) {
@@ -603,8 +692,7 @@ const Entry* FirstLabelled(const std::vector<Entry>& list) {
 }
 
 void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, const Names& n, Facts& o) {
-    const bool de = n.de;
-    const auto L = [de](const char* a, const char* b) { return std::string{de ? b : a}; };
+    const bool de = n.tongue == Tongue::De, ja = n.tongue == Tongue::Ja;
     const int64_t first = DayOf(mo.y, mo.m, 1);
     const bool six = mo.rows == 6;
     const int pitch = six ? Pitch6 : Pitch5, size = six ? 68 : 76;
@@ -646,7 +734,8 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         o.I(p + "cake", cake);
     }
     const int64_t day = first + v.sel - 1;
-    o.T("cal.p.title", n.weekday(WeekdayOf(day)) + (de ? ", " : " ") + std::to_string(v.sel) + (de ? "." : ""));
+    o.T("cal.p.title", ja ? std::to_string(v.sel) + "日(" + n.weekday(WeekdayOf(day)) + ")"
+                          : n.weekday(WeekdayOf(day)) + (de ? ", " : " ") + std::to_string(v.sel) + (de ? "." : ""));
     const auto& list = mo.day[static_cast<size_t>(v.sel)];
     Say top;
     v.plate_slot = -1;
@@ -657,28 +746,15 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         v.plate_slot = list[0].slot;
         next = 1;
     } else if (day == today && wx.now >= 0) {
-        static constexpr const char* en[] = {"Clear", "Sunny",      "Cloudy", "Overcast",
-                                             "Rain",  "Heavy rain", "Snow",   "Heavy snow"};
-        static constexpr const char* dt[] = {"Klar",  "Sonnig",     "Wolkig", "Bedeckt",
-                                             "Regen", "Starkregen", "Schnee", "Starker Schnee"};
-        const auto word = [&](int t) {
-            t = wx.night && t == 1 ? 0 : std::clamp(t, 0, 7);
-            return L(en[t], dt[t]);
-        };
         top.pic = "module:acnh/ui/today/wx/" + std::to_string(wx.night && wx.now == 1 ? 0 : wx.now) + "?s=124&sky=1" + (wx.night ? "&n=1" : "");
-        top.name = word(wx.now);
-        if (wx.next >= 0) {
-            const int h = wx.hour % 24;
-            top.sub = word(wx.next) + L(" at ", " um ") +
-                      (de ? std::to_string(h) + " Uhr"
-                          : std::to_string(h % 12 == 0 ? 12 : h % 12) + (h < 12 ? " AM" : " PM"));
-        }
+        top.name = WeatherWord(n, wx.now, wx.night);
+        if (wx.next >= 0)
+            top.sub = WeatherAt(n, wx.next, wx.night, wx.hour);
     } else if (!list.empty()) {
         top = Tell(list[0], day, n, 124);
         next = 1;
     } else {
-        top = {"module:acnh/ui/cal/calm?s=124", L("A quiet day", "Ein ruhiger Tag"),
-               L("Nothing planned", "Nichts geplant"), 0};
+        top = {"module:acnh/ui/cal/calm?s=124", QuietDay(n), NothingPlanned(n), 0};
     }
     o.T("cal.p.bg", "module:acnh/ui/cal/plate?w=322&h=144&k=" + std::to_string(top.look));
     o.T("cal.p.pic", top.pic);
@@ -715,8 +791,9 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     }
 
     for (int i = 1; i <= Todos; ++i) {
-        o.T("cal.td." + std::to_string(i), L(TodoList[i].en, TodoList[i].de));
-        o.T("cal.td." + std::to_string(i) + ".pic", Pic(TodoList[i].pic, 72));
+        const Todo& t = TodoList[i];
+        o.T("cal.td." + std::to_string(i), n.Say(t.en, t.de, t.fr, t.ja));
+        o.T("cal.td." + std::to_string(i) + ".pic", Pic(t.pic, 72));
     }
     const int64_t at = std::max(v.date, today);
     const Date g = DateOf(at);
@@ -731,8 +808,9 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             ++cut;
     if (cut < wd.size())
         wd = wd.substr(0, cut) + ".";
-    o.T("cal.sh.date", wd + " " + n.date(g.m, g.d) +
-                           (g.y != n.year ? " " + std::to_string(g.y) : ""));
+    const std::string gy = g.y != n.year ? std::to_string(g.y) : "";
+    o.T("cal.sh.date", ja ? (gy.empty() ? "" : gy + "年") + n.date(g.m, g.d) + "(" + wd + ")"
+                          : wd + " " + n.date(g.m, g.d) + (gy.empty() ? "" : " " + gy));
     o.I("cal.sh.back", at > today);
     const Entry* ev = g.y == mo.y && g.m == mo.m && g.d >= 1 && g.d <= mo.days
                           ? FirstLabelled(mo.day[static_cast<size_t>(g.d)])
@@ -742,9 +820,9 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         const Mark mk = MarkOf(*ev, n);
         ev_p = mk.pic.empty() ? "" : Pic(mk.pic, 44) + "&trim=1";
         if (ev->kind == Kind::Birthday)
-            ev_t = n.de ? "Geburtstag von " + n.villager(ev->who) : n.villager(ev->who) + "'s birthday";
+            ev_t = BirthdayOf(n, n.villager(ev->who));
         else if (ev->kind == Kind::MyBirthday)
-            ev_t = n.de ? "Dein Geburtstag" : "Your birthday";
+            ev_t = YourBirthday(n);
         else
             ev_t = mk.legend;
     }
@@ -753,8 +831,8 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             if (const Entry* e = FirstLabelled(mo.day[static_cast<size_t>(d)])) {
                 const Mark mk = MarkOf(*e, n);
                 ev_p = mk.pic.empty() ? "" : Pic(mk.pic, 44) + "&trim=1";
-                ev_t = NextLead(n) + (e->kind == Kind::Birthday ? n.villager(e->who) : mk.legend) + ", " + n.date(mo.m, d);
-                if (const std::string free = L(" · this day is free", " · dieser Tag ist frei");
+                ev_t = NextLead(n) + (e->kind == Kind::Birthday ? n.villager(e->who) : mk.legend) + List(n) + n.date(mo.m, d);
+                if (const std::string free = n.Say(" · this day is free", " · dieser Tag ist frei", " · ce jour est libre", " · この日は空き");
                     n.width(ev_t + free) <= SheetEvW * 94 / 100)
                     ev_t += free;
             }
@@ -777,30 +855,17 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             t.pic += "&trim=1";
             k = 1;
         } else if (tday == today && wx.now >= 0) {
-            static constexpr const char* en[] = {"Clear", "Sunny",      "Cloudy", "Overcast",
-                                                 "Rain",  "Heavy rain", "Snow",   "Heavy snow"};
-            static constexpr const char* dt[] = {"Klar",  "Sonnig",     "Wolkig", "Bedeckt",
-                                                 "Regen", "Starkregen", "Schnee", "Starker Schnee"};
-            const auto word = [&](int w) {
-                w = wx.night && w == 1 ? 0 : std::clamp(w, 0, 7);
-                return L(en[w], dt[w]);
-            };
             t.pic = "module:acnh/ui/today/wx/" + std::to_string(wx.night && wx.now == 1 ? 0 : wx.now) + "?s=96&sky=1" + (wx.night ? "&n=1" : "");
-            t.name = word(wx.now);
-            if (wx.next >= 0) {
-                const int h = wx.hour % 24;
-                t.sub = word(wx.next) + L(" at ", " um ") +
-                        (de ? std::to_string(h) + " Uhr"
-                            : std::to_string(h % 12 == 0 ? 12 : h % 12) + (h < 12 ? " AM" : " PM"));
-            } else {
-                t.sub = wx.night ? L("All night", "Die ganze Nacht") : L("All day", "Den ganzen Tag");
-            }
+            t.name = WeatherWord(n, wx.now, wx.night);
+            t.sub = wx.next >= 0 ? WeatherAt(n, wx.next, wx.night, wx.hour)
+                    : wx.night   ? n.Say("All night", "Die ganze Nacht", "Toute la nuit", "夜のあいだ")
+                                 : n.Say("All day", "Den ganzen Tag", "Toute la journée", "一日中");
         } else if (!tl.empty()) {
             t = Tell(tl[0], tday, n, 96);
             t.pic += "&trim=1";
             k = 1;
         } else {
-            t = {"module:acnh/ui/cal/calm?s=96", L("A quiet day", "Ein ruhiger Tag"), L("Nothing planned", "Nichts geplant"), 0};
+            t = {"module:acnh/ui/cal/calm?s=96", QuietDay(n), NothingPlanned(n), 0};
             calm = true;
         }
         std::vector<Entry> more(tl.begin() + static_cast<ptrdiff_t>(std::min(k, tl.size())), tl.end());
@@ -815,7 +880,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             more.erase(more.begin());
         }
         const Date tg = DateOf(tday);
-        o.T("cal.t.head", here ? L("Today", "Heute") : n.date(tg.m, tg.d));
+        o.T("cal.t.head", here ? n.Say("Today", "Heute", "Aujourd'hui", "今日") : n.date(tg.m, tg.d));
         o.T("cal.t.pic", t.pic);
         o.T("cal.t.name", t.name);
         o.T("cal.t.sub", t.sub);
@@ -831,6 +896,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     }
 
     std::vector<std::pair<Mark, int>> legend;
+    bool turnips = false, concert = false;
     for (int i = 0; i < 42; ++i) {
         const std::string p = "cal.v." + std::to_string(i) + ".";
         const int d = i - mo.lead + 1, w = i % 7;
@@ -852,8 +918,10 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
                     legend.emplace_back(mk, d);
             }
             for (const Entry& e : list) {
-                if (face.empty() && (e.kind == Kind::Daisy || e.kind == Kind::Kk) && mk.key.empty())
-                    face = Pic(e.kind == Kind::Daisy ? "icon/npc/boc" : "icon/npc/tkkA", 44);
+                if (face.empty() && (e.kind == Kind::Daisy || e.kind == Kind::Kk) && mk.key.empty()) {
+                    face = Pic(FaceOf(e.kind), 44);
+                    (e.kind == Kind::Daisy ? turnips : concert) = true;
+                }
             }
         }
         o.T(p + "sub", mk.sub);
@@ -863,36 +931,47 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     }
     std::stable_sort(legend.begin(), legend.end(),
                      [](const auto& a, const auto& b) { return (a.first.key == "bday") > (b.first.key == "bday"); });
+    constexpr size_t LegendTwoLine = 6, LegendSlots = 8;
+    const auto weekly = [&](Kind k) {
+        const Say t = Tell(Entry{k}, day, n, 40);
+        Mark mk;
+        mk.pic = FaceOf(k);
+        mk.key = mk.pic;
+        mk.legend = t.name;
+        mk.note = t.sub;
+        legend.emplace_back(mk, 0);
+    };
+    if (turnips)
+        weekly(Kind::Daisy);
+    if (concert && legend.size() < LegendTwoLine)
+        weekly(Kind::Kk);
     const auto KeyPic = [](const std::string& k) { return Pic(k, 40) + "&trim=1"; };
     std::vector<std::array<std::string, 3>> krows;
     std::vector<bool> tips, after;
     for (const auto& [mk, d] : legend) {
         const int64_t gap = first + d - 1 - today;
-        const std::string when = gap == 0 ? L("today", "heute") : gap == 1 ? L("tomorrow", "morgen")
-            : gap == -1 ? L("yesterday", "gestern")
-            : gap > 1 ? L("in ", "in ") + std::to_string(gap) + L(" days", " Tagen")
-                      : std::to_string(-gap) + L(" days ago", " Tage her");
-        const Date end = DateOf(mk.to);
-        const std::string sub = mk.to > 0 ? L("until ", "bis ") + n.date(end.m, end.d)
-                              : mk.dated && gap >= 0 ? when : "";
+        const std::string sub = !mk.note.empty() ? mk.note
+                              : mk.to > 0 ? Until(n, mk.to)
+                              : mk.dated && gap >= 0 ? InDays(n, gap) : "";
         krows.push_back({mk.pic.empty() ? "" : KeyPic(mk.pic), mk.legend, sub});
         tips.push_back(mk.tip);
         after.push_back(mk.after);
     }
-    const size_t kn = std::min<size_t>(krows.size(), 8);
+    const size_t kn = std::min(krows.size(), LegendSlots);
     // WHY: the manifest's legend (patch_v5pagesA, patch_rdpages1) has rows of two marks 74 px apart, the name 15 px above the icon's centre line
     constexpr int64_t LegendRowPx = 74, LegendLinePx = 15;
-    const int64_t gone = kn > 6 ? 0 : 3 - static_cast<int64_t>(std::max<size_t>((kn + 1) / 2, 1));
+    const int64_t gone = kn > LegendTwoLine ? 0 : 3 - static_cast<int64_t>(std::max<size_t>((kn + 1) / 2, 1));
     o.I("cal.k.n", static_cast<int64_t>(kn));
     o.I("cal.k.gone", gone);
     o.I("cal.k.dy", -LegendRowPx * gone);
     for (size_t j = 0; j < 8; ++j) {
         const std::string p = "cal.k." + std::to_string(j) + ".";
-        o.I(p + "ty", kn <= 6 && j < kn && krows[j][2].empty() ? LegendLinePx : 0);
+        o.I(p + "ty", kn <= LegendTwoLine && j < kn && krows[j][2].empty() ? LegendLinePx : 0);
         o.T(p + "pic", j < kn ? krows[j][0] : "");
-        // WHY: the 7- and 8-row legend has one line per row (55 px), so the when-line joins the name there
-        const bool one = kn > 6 && j < kn && !krows[j][2].empty();
-        o.T(p + "t", j >= kn ? "" : one ? krows[j][1] + ", " + krows[j][2] : krows[j][1]);
+        // WHY: the 7- and 8-mark legend has one line per mark (55 px), so the when-line joins the name there where both fit
+        const bool one = kn > LegendTwoLine && j < kn;
+        const std::string both = one && !krows[j][2].empty() ? krows[j][1] + List(n) + krows[j][2] : "";
+        o.T(p + "t", j >= kn ? "" : !both.empty() && n.width(both) <= LegendW * 94 / 100 ? both : krows[j][1]);
         o.T(p + "s", j < kn && !one ? krows[j][2] : "");
         o.I(p + "tip", j < kn && tips[j]);
         o.I(p + "qa", j < kn && after[j]);
@@ -909,8 +988,20 @@ int64_t NextMarkDay(const Month& a, const Month& b, int64_t today) {
     return -1;
 }
 
+std::string List(const Names& n) {
+    return n.Say(", ", ", ", ", ", "、");
+}
+
+std::string InDays(const Names& n, int64_t gap) {
+    const std::string k = std::to_string(gap);
+    return gap == 0   ? n.Say("today", "heute", "aujourd'hui", "今日")
+           : gap == 1 ? n.Say("tomorrow", "morgen", "demain", "明日")
+           : n.tongue == Tongue::Ja ? "あと" + k + "日"
+                                    : n.Say("in ", "in ", "dans ", "") + k + n.Say(" days", " Tagen", " jours", "");
+}
+
 std::string NextLead(const Names& n) {
-    return n.de ? "Bald: " : "Next: ";
+    return n.Say("Next: ", "Bald: ", "Bientôt : ", "次: ");
 }
 
 std::string NextMark(const Month& a, const Month& b, int64_t today, const Names& n) {
@@ -924,12 +1015,12 @@ std::string NextMark(const Month& a, const Month& b, int64_t today, const Names&
                 continue;
             std::string what;
             if (e->kind == Kind::Birthday)
-                what = n.de ? "Geburtstag von " + n.villager(e->who) : n.villager(e->who) + "'s birthday";
+                what = BirthdayOf(n, n.villager(e->who));
             else if (e->kind == Kind::MyBirthday)
-                what = n.de ? "Dein Geburtstag" : "Your birthday";
+                what = YourBirthday(n);
             else
                 what = MarkOf(*e, n).legend;
-            return NextLead(n) + what + ", " + n.date(mo->m, d);
+            return NextLead(n) + what;
         }
     }
     return "";
