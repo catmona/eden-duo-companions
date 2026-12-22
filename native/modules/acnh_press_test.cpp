@@ -19,6 +19,12 @@ int main() {
     CHECK(Dip(500) == 1000);
     for (uint64_t t = 0; t < 200; ++t)
         CHECK(Dip(t) >= 900 && Dip(t) <= 1000);
+    for (uint64_t t = 0; t < 200; ++t)
+        CHECK(Dip(t, "bag_sel") == Dip(t) && Dip(t, "ui_open") == Dip(t));
+    CHECK(Dip(0, "ev_bar_close") == 670 && Dip(133, "ev_bar_close") >= 999 && Dip(134, "ev_bar_close") == 1000);
+    CHECK(Dip(33, "ev_bar_close") <= 722 && Dip(67, "ev_bar_close") <= 836 && Dip(100, "ev_bar_close") <= 948);
+    for (uint64_t t = 0; t < 300; ++t)
+        CHECK(RingAlpha(t, "bag_sel") == RingAlpha(t) && RingAlpha(t, "ev_bar_close") == 0);
     const Flag f = FlagArg(3 * 100000 + 3 * 10000 + 22 + 1000);
     CHECK(f.group == 3 && f.value == 22 && f.nav && f.page);
     const Flag g = FlagArg(0 * 100000 + 0 + (-1) + 1000);

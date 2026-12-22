@@ -19,19 +19,91 @@ static int fails = 0;
         }                                                                                          \
     } while (0)
 
-// WHY: how far the south beach reaches depends on the island: the longest seen ends 284 px below the middle of the zoom area at kHomePpu (page y 870 at dy 47)
-static constexpr double kLandSouthPx = 284.0;
+// WHY: how far the south beach reaches depends on the island: one measured on a device ends 284 px below the middle of the zoom area at kHomePpu (page y 870 at dy 47); no island's map goes past the zoom area's own edge
+static constexpr double kLandSouthPx = 284.0, kZoomSouthPx = kZoomH / 2 * kHomePpu;
 
 static double FadeAlpha(double t) {
     return 1.0 - motion::EaseInOut(t / motion::BarFadeMs);
 }
 
-static double IslandPastPanel(const Frame& f, int rows) {
-    return kMapMidPx + f.dy + kLandSouthPx - (BarTopPx(rows) + f.sink);
+static double IslandPastPanel(const Frame& f, int rows, double south = kLandSouthPx) {
+    return kMapMidPx + f.dy + south - (BarTopPx(rows) + f.sink);
+}
+
+// WHY: the runtime's own group fade (mod_pages.cpp UpdateGroupAnims): a position that runs linearly from where it is when the gate flips
+struct RuntimeFade {
+    bool open = true;
+    double pos = 1.0, from = 1.0, start = -1e9;
+    double Alpha(double now, bool on) {
+        Run(now);
+        if (on != open) {
+            open = on;
+            from = pos;
+            start = now;
+        }
+        return motion::EaseInOut(pos);
+    }
+    void Run(double now) {
+        const double to = open ? 1.0 : 0.0, span = std::abs(to - from) * motion::BarFadeMs;
+        pos = now - start >= span ? to : from + (to - from) * (now - start) / span;
+    }
+};
+
+static void CheckInterrupted(int rows) {
+    constexpr uint64_t t0 = 50000;
+    constexpr double AnyIsland = 0.30;
+    for (uint64_t gap = motion::BarFadeMs / 2; gap <= static_cast<uint64_t>(motion::MapLandMs); ++gap) {
+        Bar b, alone;
+        for (Bar* x : {&b, &alone}) {
+            x->Step(t0 - 2000, rows, 1);
+            CHECK(x->Close(t0 - 1500));
+            x->Step(t0 - 1000, rows, 1);
+            x->Step(t0 - 1, rows, 1);
+        }
+        RuntimeFade fade;
+        fade.open = false;
+        fade.pos = fade.from = 0.0;
+        const uint64_t tap = t0 + gap, leave = tap + motion::BarCloseLeadMs + motion::MapFollowMs;
+        Frame was = b.Step(t0, rows, 2);
+        fade.Alpha(static_cast<double>(t0), was.on != 0);
+        alone.Step(t0, rows, 2);
+        for (uint64_t t = t0 + 1; t < t0 + 1000; ++t) {
+            if (t == tap)
+                CHECK(b.Close(t));
+            const Frame f = b.Step(t, rows, 2), g = alone.Step(t, rows, 2);
+            CHECK(t > leave || f.dy == g.dy);
+            CHECK(t >= tap || (f.sink == g.sink && f.on == 1));
+            CHECK(std::abs(f.dy - was.dy) <= 3);
+            CHECK(f.n == 0 || std::abs(f.sink - was.sink) <= 1);
+            const double alpha = fade.Alpha(static_cast<double>(t), f.on != 0);
+            CHECK(f.n == 0 || std::abs(f.sink - motion::BarSinkPx * (1.0 - alpha)) <= 0.51);
+            if (IslandPastPanel(f, rows, kZoomSouthPx) > 0)
+                CHECK(alpha <= AnyIsland);
+            was = f;
+        }
+        CHECK(was.n == 0 && was.dy == HomeMapDy(0));
+    }
+    for (uint64_t gap = 1; gap < 500; ++gap) {
+        Bar b;
+        b.Step(t0 - 1000, rows, 1);
+        CHECK(b.Close(t0));
+        RuntimeFade fade;
+        Frame was = b.Step(t0, rows, 1);
+        for (uint64_t t = t0 + 1; t < t0 + 1200; ++t) {
+            const Frame f = b.Step(t, rows, t < t0 + gap ? 1 : 2);
+            const double alpha = fade.Alpha(static_cast<double>(t), f.on != 0);
+            CHECK(std::abs(f.dy - was.dy) <= 3);
+            CHECK(f.n == 0 || was.n == 0 || std::abs(f.sink - was.sink) <= 1);
+            CHECK(f.n == 0 || std::abs(f.sink - motion::BarSinkPx * (1.0 - alpha)) <= 0.51);
+            was = f;
+        }
+        CHECK(!b.Closed() && was.n == rows && was.on == 1 && was.sink == 0 && was.dy == HomeMapDy(rows));
+        CHECK(b.Taps(t0 + 1200));
+    }
 }
 
 static void CheckCloseAndBack(int rows) {
-    constexpr double Faint = 0.15, Mostly = 0.5, TickMs = 1000.0 / 60.0;
+    constexpr double Faint = 0.15, AnyIsland = 0.30, Mostly = 0.5, TickMs = 1000.0 / 60.0;
     constexpr uint64_t tap = 20000, sig = 5;
     const auto* low = std::min_element(std::begin(motion::PressCurve), std::end(motion::PressCurve),
                                        [](const motion::Key& a, const motion::Key& b) { return a.value < b.value; });
@@ -54,6 +126,11 @@ static void CheckCloseAndBack(int rows) {
             CHECK(FadeAlpha(age) <= Faint);
             CHECK(FadeAlpha(age - TickMs) < Mostly);
         }
+        if (IslandPastPanel(f, rows, kZoomSouthPx) > 0) {
+            const double age = static_cast<double>(t) - motion::BarCloseLeadMs;
+            CHECK(FadeAlpha(age) <= AnyIsland);
+            CHECK(FadeAlpha(age - TickMs) < Mostly);
+        }
     }
     CHECK(start >= dip && start == static_cast<uint64_t>(motion::BarCloseLeadMs));
     CHECK(land > start && rest <= 450);
@@ -62,24 +139,30 @@ static void CheckCloseAndBack(int rows) {
         const auto alpha = [](uint64_t at) { return FadeAlpha(static_cast<double>(at) - motion::BarCloseLeadMs); };
         bool dips = false, fades = false, moves = false;
         for (uint64_t at = t + 1; at <= t + frame; ++at) {
-            dips = dips || std::abs(press::Dip(t) - press::Dip(at)) >= 20;
+            dips = dips || std::abs(press::Dip(t, "ev_bar_close") - press::Dip(at, "ev_bar_close")) >= 20;
             fades = fades || alpha(t) - alpha(at) >= 0.05;
             moves = moves || was[t].dy != was[at].dy;
         }
         CHECK(dips || fades || moves);
     }
+    for (uint64_t t = 0; t < 100; ++t)
+        CHECK(press::Dip(t, "ev_bar_close") <= 950 && FadeAlpha(static_cast<double>(t) - motion::BarCloseLeadMs) >= 0.95);
 
     const uint64_t back = tap + 5000;
     for (uint64_t t = 0; t < 1000; ++t) {
         const Frame f = b.Step(back + t, rows, sig + 1);
         if (IslandPastPanel(f, rows) > 0)
             CHECK(1.0 - FadeAlpha(static_cast<double>(t)) <= Faint);
+        if (IslandPastPanel(f, rows, kZoomSouthPx) > 0)
+            CHECK(1.0 - FadeAlpha(static_cast<double>(t)) <= Faint);
     }
 }
 
 int main() {
-    for (int rows = 1; rows <= 3; ++rows)
+    for (int rows = 1; rows <= 3; ++rows) {
         CheckCloseAndBack(rows);
+        CheckInterrupted(rows);
+    }
     CHECK(HomeMapDy(0) == 47 && HomeMapDy(1) == -6 && HomeMapDy(2) == -42 && HomeMapDy(3) == -78 &&
           HomeMapDy(7) == -78);
     for (int rows = 0; rows <= 3; ++rows) {

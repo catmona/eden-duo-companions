@@ -144,6 +144,8 @@ struct Key {
 
 // WHY: h/motion_curves.py reads the lines "inline constexpr Key Name[] = {{f, v}, ...};"
 inline constexpr Key PressCurve[] = {{0, 1000}, {1, 900}, {2, 962}, {3, 1000}};       ///< LCmnDecideBtnPlus_Decide
+// WHY: the bulletin board's undo and erase buttons (LBoardToolUndoBtn_Decide, LBoardToolEraseBtn_Decide: 0.67 at f0, hermite with flat ends to 1 at f4) are the game's buttons that take something away; it has no X button and holds none down
+inline constexpr Key TakeBackCurve[] = {{0, 670}, {1, 722}, {2, 835}, {3, 948}, {4, 1000}};
 inline constexpr Key RingScaleCurve[] = {{0, 1000}, {2, 1200}, {8, 1200}};            ///< its ring fx grows 1.2 by f2
 inline constexpr Key RingAlphaCurve[] = {{0, 400}, {2, 400}, {8, 0}};                 ///< ... and fades by f8
 /// the ring is a copy of the plate drawn under it: more opaque than this it reads as the button growing and hides the dip
@@ -193,12 +195,13 @@ inline constexpr int SettleCurveMs = CurveMs(SettleCurve);
 // WHY: Home's island moves to its new rest on MenuDevice_In's screen scaleX (0.5 -> 1.1 at f4 -> 0.98 -> 1.02 -> 1, MOTION-SPEC.md), x1000 of the way: 20 % past its rest at f4, a small swing back, at rest by f8
 inline constexpr Key MapLandCurve[] = {{0, 0}, {1, 456}, {2, 840}, {3, 1100}, {4, 1200}, {5, 1080}, {6, 960}, {7, 1040}, {8, 1000}};
 inline constexpr int MapLandMs = CurveMs(MapLandCurve);
-// WHY: CmnDialogS_Out holds its window whole for 2 frames, then fades it over 6 (CloseAlphaCurve): the daily panel leaves on that hold after its X is tapped, and the X's dip (PressCurve, lowest at f1) plays on a whole panel
+// WHY: CmnDialogS_Out holds its window whole for 2 frames, then fades it over 6 (CloseAlphaCurve): the daily panel leaves on that hold after its X is tapped, and the X's dip (TakeBackCurve) is lowest while the panel is whole
 inline constexpr int BarCloseLeadMs = (CloseAlphaCurve[1].frame * 100 + 2) / 3;
-// WHY: the runtime draws the map under the fading panel: the island leaves half way through the panel's fade, so the panel is under 15 % opaque by the time the south beach is at its top
+// WHY: the runtime draws the map under the fading panel: the island leaves half way through the panel's fade, so the panel is under 30 % opaque when the zoom area's own edge, the lowest any island's land can be, is at its top
 inline constexpr int MapFollowMs = BarFadeMs / 2;
 static_assert(MapLandCurve[4].value == 1200 && MapLandMs == PageOpenMs && BarCloseLeadMs == 67 &&
               BarCloseLeadMs + BarFadeMs == CloseCurveMs && PressCurve[1].value < PressCurve[2].value &&
+              TakeBackCurve[0].value < TakeBackCurve[1].value && CurveMs(TakeBackCurve) == 134 &&
               BarCloseLeadMs >= PressCurve[1].frame * FrameMs && BarCloseLeadMs + MapFollowMs + MapLandMs <= 450);
 /// the first frame after the runtime's grow (GrowMs): the new page is drawn live again
 inline constexpr int LandFrames = (GrowMs * 3 + 99) / 100;

@@ -1071,10 +1071,10 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     if (press_ms) {
         const uint64_t t = live::NowMs() - press_ms;
         if (t < acnh::press::DownMs)
-            status.I(press_key, acnh::press::Dip(t));
+            status.I(press_key, acnh::press::Dip(t, press_name));
         if (t < static_cast<uint64_t>(motion::RingCurveMs)) {
             status.I(press_key + ".r", acnh::press::RingScale(t));
-            status.I(press_key + ".a", acnh::press::RingAlpha(t));
+            status.I(press_key + ".a", acnh::press::RingAlpha(t, press_name));
         } else if (press_run.empty())
             press_ms = 0;
     }
@@ -1917,6 +1917,7 @@ bool Publisher::PressQueue(std::string_view action, int64_t argument, bool& ok) 
     press_run = std::string{action};
     press_arg = argument;
     press_key = acnh::press::Key(action, argument);
+    press_name = action;
     press_ms = live::NowMs();
     ok = true;
     return true;
@@ -1926,6 +1927,7 @@ void Publisher::PressStamp(std::string_view action, int64_t argument) {
     if (!press_run.empty())
         return;
     press_key = acnh::press::Key(action, argument);
+    press_name = action;
     press_ms = live::NowMs();
 }
 

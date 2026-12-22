@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 
@@ -25,14 +26,13 @@ public:
             return false;
         closed_ = true;
         closed_sig_ = sig_;
-        tap_ = now;
-        open_ = 0;
-        Move(now + motion::BarCloseLeadMs + motion::MapFollowMs, HomeMapDy(0), now);
+        gate_off_ = now + motion::BarCloseLeadMs;
+        leave_ = gate_off_ + motion::MapFollowMs;
         return true;
     }
 
     bool Taps(uint64_t now) const {
-        if (rows_ <= 0 || closed_ || tap_)
+        if (rows_ <= 0 || closed_)
             return false;
         return !open_ || now - open_ >= static_cast<uint64_t>(motion::BarFadeMs / 2);
     }
@@ -41,47 +41,42 @@ public:
         rows_ = rows;
         sig_ = sig;
         if (rows <= 0) {
-            tap_ = open_ = move_ = 0;
+            gate_off_ = leave_ = open_ = move_ = 0;
+            Gate(now, !closed_);
+            fade_ = closed_ ? 0.0 : 1.0;
             dy_ = HomeMapDy(0);
             has_dy_ = true;
             return {0, 0, dy_, 0, 0};
         }
         if (closed_ && sig != closed_sig_) {
             closed_ = false;
-            tap_ = 0;
+            Gate(now, true);
+            gate_off_ = leave_ = 0;
             open_ = now;
-            Move(now, HomeMapDy(rows), now);
+            Move(now, HomeMapDy(rows));
         }
-        const int rest = HomeMapDy(closed_ ? 0 : rows);
+        if (gate_off_ && now >= gate_off_) {
+            Gate(gate_off_, false);
+            gate_off_ = 0;
+        }
+        if (leave_ && now >= leave_) {
+            Move(leave_, HomeMapDy(0));
+            leave_ = 0;
+        }
         if (!has_dy_) {
-            dy_ = rest;
+            dy_ = HomeMapDy(closed_ ? 0 : rows);
             has_dy_ = true;
         }
-        if (move_ && to_ != rest)
-            to_ = rest;
-        dy_ = move_ ? At(now) : rest;
-        Frame f{rows, 1, dy_, rows, 0};
-        if (tap_) {
-            const uint64_t t = now - tap_;
-            constexpr uint64_t lead = motion::BarCloseLeadMs;
-            f.on = t < lead ? 1 : 0;
-            if (t >= lead + motion::BarFadeMs) {
-                tap_ = 0;
-                f.n = f.rows = 0;
-            } else if (t >= lead) {
-                f.sink = Sink(static_cast<double>(t - lead));
-            }
-        } else if (closed_) {
-            f.n = f.on = f.rows = 0;
-        } else if (open_) {
-            const uint64_t t = now - open_;
-            if (t < static_cast<uint64_t>(motion::BarFadeMs)) {
-                f.sink = motion::BarSinkPx - Sink(static_cast<double>(t));
-            } else {
-                open_ = 0;
-            }
-        }
-        return f;
+        if (move_)
+            dy_ = At(now, HomeMapDy(closed_ && !leave_ ? 0 : rows));
+        else if (!leave_)
+            dy_ = HomeMapDy(closed_ ? 0 : rows);
+        const double shown = Shown(now);
+        if (shown >= 1.0)
+            open_ = 0;
+        if (closed_ && !gate_off_ && shown <= 0.0)
+            return {0, 0, dy_, 0, 0};
+        return {rows, up_ ? 1 : 0, dy_, rows, Sink(shown)};
     }
 
     bool Closed() const {
@@ -89,19 +84,32 @@ public:
     }
 
 private:
-    static int Sink(double t) {
-        return static_cast<int>(std::lround(motion::BarSinkPx * motion::EaseInOut(t / motion::BarFadeMs)));
+    // WHY: the runtime moves an anim group's position linearly from wherever it is when its gate flips (mod_pages.cpp UpdateGroupAnims) and eases what it draws: the sink follows the same position, so it never jumps when a close and a come-back overlap
+    double Shown(uint64_t now) const {
+        const double way = static_cast<double>(now - flip_) / motion::BarFadeMs;
+        return std::clamp(up_ ? fade_ + way : fade_ - way, 0.0, 1.0);
     }
 
-    void Move(uint64_t start, int to, uint64_t now) {
-        from_ = move_ ? At(now) : dy_;
+    void Gate(uint64_t now, bool up) {
+        if (up == up_)
+            return;
+        fade_ = Shown(now);
+        flip_ = now;
+        up_ = up;
+    }
+
+    static int Sink(double shown) {
+        return motion::BarSinkPx - static_cast<int>(std::lround(motion::BarSinkPx * motion::EaseInOut(shown)));
+    }
+
+    void Move(uint64_t start, int to) {
+        from_ = move_ ? At(start, to_) : dy_;
         to_ = to;
         move_ = start;
     }
 
-    int At(uint64_t now) {
-        if (now < move_)
-            return from_;
+    int At(uint64_t now, int to) {
+        to_ = to;
         const double t = static_cast<double>(now - move_);
         if (t < motion::MapLandMs)
             return from_ + static_cast<int>(std::lround((to_ - from_) * motion::Curve(motion::MapLandCurve, t) / 1000.0));
@@ -109,8 +117,9 @@ private:
         return to_;
     }
 
-    bool closed_ = false, has_dy_ = false;
-    uint64_t closed_sig_ = 0, sig_ = 0, tap_ = 0, open_ = 0, move_ = 0;
+    bool closed_ = false, has_dy_ = false, up_ = true;
+    uint64_t closed_sig_ = 0, sig_ = 0, gate_off_ = 0, leave_ = 0, open_ = 0, flip_ = 0, move_ = 0;
+    double fade_ = 1.0;
     int rows_ = 0, dy_ = 0, from_ = 0, to_ = 0;
 };
 

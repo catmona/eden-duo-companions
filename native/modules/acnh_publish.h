@@ -422,6 +422,7 @@ private:
     int64_t ui_nav = 1;
     uint64_t press_ms = 0;     ///< the last tap's press (0 = none); press_key carries its dip
     std::string press_key;     ///< acnh::press::Key of that tap
+    std::string press_name;
     std::string press_run;     ///< a page change waiting for the dip ("" = none)
     int64_t press_arg = 0;
     int press_go = 0, press_v = 0; ///< a pr_f flag tap: group + 1 and value, published once

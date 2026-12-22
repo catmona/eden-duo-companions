@@ -40,6 +40,10 @@ inline int Dip(uint64_t t) {
     return motion::Curve(motion::PressCurve, static_cast<double>(t));
 }
 
+inline int Dip(uint64_t t, std::string_view action) {
+    return action == "ev_bar_close" ? motion::Curve(motion::TakeBackCurve, static_cast<double>(t)) : Dip(t);
+}
+
 /// the ring's alpha as an index 0..8 into the manifest's tint_colors
 inline constexpr int RingSteps = 8;
 
@@ -52,6 +56,11 @@ inline int RingScale(uint64_t t) {
 inline int RingAlpha(uint64_t t) {
     return static_cast<int>(
         std::lround(motion::Curve(motion::RingAlphaCurve, static_cast<double>(t)) * RingSteps / 1000.0));
+}
+
+// WHY: LBoardToolUndoBtn_Decide and LBoardToolEraseBtn_Decide, which the X's dip is from, have no ring fx
+inline int RingAlpha(uint64_t t, std::string_view action) {
+    return action == "ev_bar_close" ? 0 : RingAlpha(t);
 }
 
 /// A flag tap routed through the module ("pr_f"): argument = group * 100000 + (nav + 2 * page) * 10000
