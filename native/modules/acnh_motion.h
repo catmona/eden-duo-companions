@@ -43,7 +43,7 @@ inline constexpr int ListOutMs = 400;    ///< a list row leaves (Post_ListOut 40
 inline constexpr int CaughtBandMs = 4000; ///< the critter caught band stays this long in the caught row's place
 inline constexpr int InstantMs = 1;      ///< a gate that must flip with no motion (tab_today)
 inline constexpr int BreatheMs = 30000;  ///< a new top event row's icon on Home breathes this long (15 breaths), then rests
-// WHY: CmnDialog_Out fades over f2..f8: Home's daily panel fades this long once its X has dipped, and back in
+// WHY: CmnDialogS_Out fades over f2..f8: Home's daily panel fades this long once its X has dipped, and back in
 inline constexpr int BarFadeMs = 200;
 // WHY: MainScreenSmartPhone_Out and LStorageNoticeWin_Out slide 20-30 px under their 200 ms fade, LChatLogNotice_In rises 10 px into its fade-in (ease_in_out): the daily panel sinks this far toward the card's bottom (its plates end 12 px above it) as it fades, and rises from there coming back
 inline constexpr int BarSinkPx = 12;
@@ -193,9 +193,13 @@ inline constexpr int SettleCurveMs = CurveMs(SettleCurve);
 // WHY: Home's island moves to its new rest on MenuDevice_In's screen scaleX (0.5 -> 1.1 at f4 -> 0.98 -> 1.02 -> 1, MOTION-SPEC.md), x1000 of the way: 20 % past its rest at f4, a small swing back, at rest by f8
 inline constexpr Key MapLandCurve[] = {{0, 0}, {1, 456}, {2, 840}, {3, 1100}, {4, 1200}, {5, 1080}, {6, 960}, {7, 1040}, {8, 1000}};
 inline constexpr int MapLandMs = CurveMs(MapLandCurve);
-inline constexpr int BarCloseLeadMs = static_cast<int>(FrameMs);
-static_assert(MapLandCurve[4].value == 1200 && MapLandMs == PageOpenMs && BarCloseLeadMs == 33 &&
-              PressCurve[1].value < PressCurve[2].value);
+// WHY: CmnDialogS_Out holds its window whole for 2 frames, then fades it over 6 (CloseAlphaCurve): the daily panel leaves on that hold after its X is tapped, and the X's dip (PressCurve, lowest at f1) plays on a whole panel
+inline constexpr int BarCloseLeadMs = (CloseAlphaCurve[1].frame * 100 + 2) / 3;
+// WHY: the runtime draws the map under the fading panel: the island leaves half way through the panel's fade, so the panel is under 15 % opaque by the time the south beach is at its top
+inline constexpr int MapFollowMs = BarFadeMs / 2;
+static_assert(MapLandCurve[4].value == 1200 && MapLandMs == PageOpenMs && BarCloseLeadMs == 67 &&
+              BarCloseLeadMs + BarFadeMs == CloseCurveMs && PressCurve[1].value < PressCurve[2].value &&
+              BarCloseLeadMs >= PressCurve[1].frame * FrameMs && BarCloseLeadMs + MapFollowMs + MapLandMs <= 450);
 /// the first frame after the runtime's grow (GrowMs): the new page is drawn live again
 inline constexpr int LandFrames = (GrowMs * 3 + 99) / 100;
 inline constexpr int LandMs = 300;

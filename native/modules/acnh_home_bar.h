@@ -27,7 +27,7 @@ public:
         closed_sig_ = sig_;
         tap_ = now;
         open_ = 0;
-        Move(now + motion::BarCloseLeadMs, HomeMapDy(0), now);
+        Move(now + motion::BarCloseLeadMs + motion::MapFollowMs, HomeMapDy(0), now);
         return true;
     }
 

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "acnh_home_bar.h"
 #include "acnh_ev_new.h"
+#include "acnh_press.h"
 
 #include <algorithm>
 #include <cmath>
@@ -18,7 +19,67 @@ static int fails = 0;
         }                                                                                          \
     } while (0)
 
+// WHY: how far the south beach reaches depends on the island: the longest seen ends 284 px below the middle of the zoom area at kHomePpu (page y 870 at dy 47)
+static constexpr double kLandSouthPx = 284.0;
+
+static double FadeAlpha(double t) {
+    return 1.0 - motion::EaseInOut(t / motion::BarFadeMs);
+}
+
+static double IslandPastPanel(const Frame& f, int rows) {
+    return kMapMidPx + f.dy + kLandSouthPx - (BarTopPx(rows) + f.sink);
+}
+
+static void CheckCloseAndBack(int rows) {
+    constexpr double Faint = 0.15, Mostly = 0.5, TickMs = 1000.0 / 60.0;
+    constexpr uint64_t tap = 20000, sig = 5;
+    const auto* low = std::min_element(std::begin(motion::PressCurve), std::end(motion::PressCurve),
+                                       [](const motion::Key& a, const motion::Key& b) { return a.value < b.value; });
+    const uint64_t dip = static_cast<uint64_t>(std::ceil(low->frame * motion::FrameMs));
+    Bar b;
+    b.Step(tap - 1000, rows, sig);
+    CHECK(b.Close(tap));
+    uint64_t start = 0, land = 0, rest = 0;
+    Frame was[2000];
+    for (uint64_t t = 0; t < 1000; ++t) {
+        const Frame f = was[t] = b.Step(tap + t, rows, sig);
+        if (!start && (f.on == 0 || f.sink != 0))
+            start = t;
+        if (!land && f.dy != HomeMapDy(rows))
+            land = t;
+        if (f.dy != HomeMapDy(0))
+            rest = t + 1;
+        if (IslandPastPanel(f, rows) > 0) {
+            const double age = static_cast<double>(t) - motion::BarCloseLeadMs;
+            CHECK(FadeAlpha(age) <= Faint);
+            CHECK(FadeAlpha(age - TickMs) < Mostly);
+        }
+    }
+    CHECK(start >= dip && start == static_cast<uint64_t>(motion::BarCloseLeadMs));
+    CHECK(land > start && rest <= 450);
+    const uint64_t frame = static_cast<uint64_t>(motion::FrameMs);
+    for (uint64_t t = 0; t + frame <= rest; ++t) {
+        const auto alpha = [](uint64_t at) { return FadeAlpha(static_cast<double>(at) - motion::BarCloseLeadMs); };
+        bool dips = false, fades = false, moves = false;
+        for (uint64_t at = t + 1; at <= t + frame; ++at) {
+            dips = dips || std::abs(press::Dip(t) - press::Dip(at)) >= 20;
+            fades = fades || alpha(t) - alpha(at) >= 0.05;
+            moves = moves || was[t].dy != was[at].dy;
+        }
+        CHECK(dips || fades || moves);
+    }
+
+    const uint64_t back = tap + 5000;
+    for (uint64_t t = 0; t < 1000; ++t) {
+        const Frame f = b.Step(back + t, rows, sig + 1);
+        if (IslandPastPanel(f, rows) > 0)
+            CHECK(1.0 - FadeAlpha(static_cast<double>(t)) <= Faint);
+    }
+}
+
 int main() {
+    for (int rows = 1; rows <= 3; ++rows)
+        CheckCloseAndBack(rows);
     CHECK(HomeMapDy(0) == 47 && HomeMapDy(1) == -6 && HomeMapDy(2) == -42 && HomeMapDy(3) == -78 &&
           HomeMapDy(7) == -78);
     for (int rows = 0; rows <= 3; ++rows) {
@@ -36,20 +97,24 @@ int main() {
     f = b.Step(t0 + 200, 2, sig);
     CHECK(f.dy == -42 && b.Taps(t0 + 200));
 
-    const uint64_t tap = t0 + 1000, fade = tap + motion::BarCloseLeadMs;
+    const uint64_t tap = t0 + 1000, fade = tap + motion::BarCloseLeadMs, follow = fade + motion::MapFollowMs;
     CHECK(b.Close(tap));
     CHECK(!b.Close(tap + 10) && !b.Taps(tap + 10));
     f = b.Step(tap + 20, 2, sig);
     CHECK(f.n == 2 && f.on == 1 && f.dy == -42 && f.rows == 2 && f.sink == 0);
     f = b.Step(fade + 10, 2, sig);
-    CHECK(f.n == 2 && f.on == 0 && f.rows == 2 && f.sink <= 1 && f.dy >= -31 && f.dy <= -29);
+    CHECK(f.n == 2 && f.on == 0 && f.rows == 2 && f.sink <= 1 && f.dy == -42);
     f = b.Step(fade + motion::BarFadeMs / 2, 2, sig);
-    CHECK(f.n == 2 && f.on == 0 && f.sink == motion::BarSinkPx / 2 && f.dy >= 55 && f.dy <= 57);
-    f = b.Step(fade + 167, 2, sig);
-    CHECK(f.dy == 54);
+    CHECK(f.n == 2 && f.on == 0 && f.sink == motion::BarSinkPx / 2 && f.dy == -42);
+    f = b.Step(follow + 10, 2, sig);
+    CHECK(f.n == 2 && f.on == 0 && f.rows == 2 && f.dy >= -31 && f.dy <= -29);
+    f = b.Step(follow + 100, 2, sig);
+    CHECK(f.on == 0 && f.dy >= 55 && f.dy <= 57);
     f = b.Step(fade + motion::BarFadeMs + 1, 2, sig);
     CHECK(f.n == 0 && f.on == 0 && f.rows == 0 && f.sink == 0);
-    f = b.Step(fade + motion::MapLandMs + 1, 2, sig);
+    f = b.Step(follow + 167, 2, sig);
+    CHECK(f.dy == 54);
+    f = b.Step(follow + motion::MapLandMs + 1, 2, sig);
     CHECK(f.dy == 47);
     Bar m;
     m.Step(t0, 3, sig);
