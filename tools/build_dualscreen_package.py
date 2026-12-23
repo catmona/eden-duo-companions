@@ -60,6 +60,9 @@ IGNORED_SUFFIXES = {
 }
 
 
+MAX_METADATA_BYTES = 4 * 1024 * 1024
+
+
 class PackageError(ValueError):
     """An input package does not satisfy the archive contract."""
 
@@ -87,8 +90,7 @@ def manifest_text(manifest: dict, compact: bool) -> str:
 
 
 def is_compact(path: Path) -> bool:
-    """True for a manifest its author wrote without whitespace. It stays that way in the archive:
-    the runtime and the installer refuse a manifest.json over 4 MiB, and indenting can pass that."""
+    # WHY: the runtime and the installer refuse a manifest.json over 4 MiB, and indenting a compact one can pass that
     text = path.read_text(encoding="utf-8").strip()
     return text == manifest_text(json.loads(text), True).strip()
 
@@ -175,6 +177,25 @@ def parse_module(value: str) -> tuple[str, Path]:
     return platform, module_path
 
 
+def check_data_file(dualscreen: Path, manifest: dict) -> None:
+    """A manifest with "_data": {"file", "md5"} keeps values in that file: the two belong together."""
+    if "_data" not in manifest:
+        return
+    mark = manifest["_data"]
+    name = mark.get("file") if isinstance(mark, dict) else None
+    digest = mark.get("md5") if isinstance(mark, dict) else None
+    if not isinstance(name, str) or not isinstance(digest, str) or not name or PurePosixPath(name).name != name:
+        raise PackageError('dualscreen/manifest.json "_data" needs a plain "file" name and its "md5"')
+    path = dualscreen / name
+    if not path.is_file():
+        raise PackageError(f'dualscreen/manifest.json names the data file {name} in "_data", but it is missing')
+    data = path.read_bytes()
+    if len(data) > MAX_METADATA_BYTES:
+        raise PackageError(f"dualscreen/{name} is {len(data)} bytes; the runtime reads at most {MAX_METADATA_BYTES}")
+    if hashlib.md5(data).hexdigest() != digest.lower():
+        raise PackageError(f"dualscreen/{name} does not belong to this manifest.json (md5 differs)")
+
+
 def validate_staged_package(staged: Path, package_manifest: dict, expected_title: str) -> None:
     """Validate the parts the runtime and installer need before archiving."""
     if package_manifest.get("format") != 1:
@@ -214,6 +235,7 @@ def validate_staged_package(staged: Path, package_manifest: dict, expected_title
                 raise PackageError(f"manifest file reference is missing: {value}")
 
     check_file_references(ds_manifest)
+    check_data_file(staged / "dualscreen", ds_manifest)
 
     # A manifest that gates a widget's visibility on the host's `build_match` config key is
     # relying on the host finding a per-build `<BUILD16>.json` data file in this same package
