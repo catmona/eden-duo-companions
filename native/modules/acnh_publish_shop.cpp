@@ -188,7 +188,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         o_shop.T("shop.look.price", "");
         o_shop.I("shop.look.sell", 0);
         o_shop.I("shop.rule.bot", shelf_on && nb <= 3 ? 1 : 0);
-        o_shop.I("shop.c3y", shelf_on ? 5 : 0);
+        o_shop.I("shop.c3y", shelf_on ? 11 : 0);
     }
     // WHY: the save counts neither the days nor the Bells traded for the Cranny's upgrade; Land.Shop level (xs.shop_level_map) is 2 for the first Cranny, 3 the upgraded one
     const int stage = xs.shop_level_map;

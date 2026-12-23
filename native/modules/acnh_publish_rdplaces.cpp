@@ -423,8 +423,8 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         pill("rp.W.", t);
         o.T("rp.W.n", "");
         const int n = std::min(pub::GoodsMax, static_cast<int>(v.size()));
-        const pub::GoodsForm form = tickets ? pub::GoodsTickets3 : pub::GoodsListForm(n);
-        pub::GoodsTiles(o, widths, "rp.W", {pub::GoodsBig3, pub::GoodsTickets3, pub::GoodsWide3, pub::GoodsMid5}, form,
+        const pub::GoodsForm form = tickets ? pub::GoodsTickets3 : pub::GoodsListForm(widths, v);
+        pub::GoodsTiles(o, widths, "rp.W", {pub::GoodsBig3, pub::GoodsTall3, pub::GoodsTickets3, pub::GoodsWide3, pub::GoodsMid5}, form,
                         tickets ? pub::TicketW : pub::BellW, v);
         // WHY: the manifest (patch_r1223fu25.places) starts the tiles 92 px down the section; its foot piece, 6 px shadow in it, is 78 high
         const int h = 92 + form.Height(n) + 18 + 6;

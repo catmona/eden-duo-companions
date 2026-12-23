@@ -148,7 +148,11 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         o.I("pg2.one.ix", x + lw + 14);
         o.I("pg2.one.vx", x + lw + 14 + 34 + 8);
     };
+    static constexpr char kSections[] = {'A', 'B', 'C', 'T'};
+    bool told[std::size(kSections)] = {};
     const auto section = [&](char X, int rows, const std::string& t, const std::string& note) {
+        for (size_t k = 0; k < std::size(kSections); ++k)
+            told[k] = told[k] || kSections[k] == X;
         const std::string p = std::string{"pg2.p"} + X;
         for (int k = 0; k <= 4; ++k)
             o.I(std::string{"pg2."} + X + "h" + std::to_string(k), k == rows ? 1 : 0);
@@ -475,6 +479,9 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     default:
         break;
     }
+    for (size_t k = 0; k < std::size(kSections); ++k)
+        for (int r = 0; r <= 4 && !told[k]; ++r)
+            o.I(std::string{"pg2."} + kSections[k] + "h" + std::to_string(r), 0);
     o.I("pg2.fy", fy);
     o.I("pg2.hty", hty);
 }

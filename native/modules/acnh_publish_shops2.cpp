@@ -228,6 +228,13 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             segs.push_back({0, Num(wallet), false});
         }
     };
+    const auto price_segs = [&](const std::string& whose, int64_t each) {
+        if (each <= 0)
+            return;
+        segs.push_back({0, whose, true});
+        segs.push_back({1, "", false});
+        segs.push_back({0, Num(each), false});
+    };
     const Tile wallet_tile{"Wallet after", "", wallet_ok ? "from " + Num(wallet) : "", 1, ""};
 
     switch (id) {
@@ -501,9 +508,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                 band_txt = band ? "Keep one for the museum - not donated yet" : "Donated to the museum";
                 band_face = std::string{Key} + "icon/npc/owl?s=36&trim=1";
             }
-            segs.push_back({0, std::string{who} + " pays", true});
-            segs.push_back({1, "", false});
-            segs.push_back({0, Num(lk->each * 3 / 2), false});
+            price_segs(std::string{who} + " pays", lk->each * 3 / 2);
         } else {
             kind = std::string{"In your pockets"};
             nrt = std::string{"No "} + what + " in your pockets";
@@ -605,9 +610,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             const bool need = s.donated_ok && pick->tag == "real";
             kind = std::string{"Real"} + (s.donated_ok ? std::string{kDot} + (need ? "not in the museum yet" : "in the museum") : "");
             kicon = std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit";
-            segs.push_back({0, "Redd's price", true});
-            segs.push_back({1, "", false});
-            segs.push_back({0, Num(pick->each), false});
+            price_segs("Redd's price", pick->each);
         } else if (fake > 0) {
             name = "No real art today";
             wallet_segs();
@@ -657,11 +660,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                     name = name_of(g.id, g.free);
                     kind = "You never owned it";
                     kicon = std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit";
-                    if (g.each > 0) {
-                        segs.push_back({0, "Mabel's price", true});
-                        segs.push_back({1, "", false});
-                        segs.push_back({0, Num(g.each), false});
-                    }
+                    price_segs("Mabel's price", g.each);
                     break;
                 }
         }
@@ -707,9 +706,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                     kind = "You never owned it";
                     kicon = std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit";
                     segs.clear();
-                    segs.push_back({0, "His price", true});
-                    segs.push_back({1, "", false});
-                    segs.push_back({0, Num(fresh->each), false});
+                    price_segs("His price", fresh->each);
                 }
             }
         }
@@ -924,10 +921,6 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     tiles("s2.u.", u, 2);
     o_s2.I("s2.g.on", grid_on ? 1 : 0);
     const int ng = grid_on ? static_cast<int>(grid.size()) : 0;
-    const pub::GoodsForm form = !big ? pub::GoodsLow3
-                                : id == 1 || (ng > 6 && ng < 10) ? pub::GoodsListForm(ng)
-                                : ng <= 6 ? pub::GoodsBig3
-                                                     : pub::GoodsBig5;
     std::vector<pub::Good> goods;
     for (int i = 0; i < ng && i < (big ? pub::GoodsMax : 6); ++i) {
         const Slot& g = grid[static_cast<size_t>(i)];
@@ -937,18 +930,25 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         else if (tag.find("owned") != std::string::npos)
             tag = "Owned";
         else if (tag.starts_with("real"))
-            tag[0] = 'R';
+            tag = "Real";
+        else if (tag == "+1 kept")
+            tag = ng > 3 ? "" : "1 kept";
         else if (tag == "fake")
             tag = "Fake";
         const std::string count = g.count > 1 ? " x" + std::to_string(g.count) : std::string{};
         goods.push_back({ItemArt(*cat, g.id, 96), name_of(g.id, g.free) + count,
-                         g.each > 0 ? Num(g.each * g.count) : std::string{}, tag, tag.starts_with("Real"), false});
+                         g.each > 0 ? Num(g.each * g.count) : std::string{}, tag, tag == "Real", g.tag == "real, donated", false});
     }
-    pub::GoodsTiles(o_s2, widths, "s2.g", {pub::GoodsBig3, pub::GoodsBig5, pub::GoodsWide3, pub::GoodsMid5, pub::GoodsLow3}, form,
-                    pub::BellW, goods);
-    // WHY: the manifest (patch_r1223fu25.visitor_shops) starts the tiles at y 843 and the 20 px slices at 794; the foot piece ends 37 px down
+    const pub::GoodsForm form = !big ? (ng <= 3 ? pub::GoodsWide3 : pub::GoodsLow3)
+                                : id == 1 || (ng > 6 && ng < 10) ? pub::GoodsListForm(widths, goods)
+                                : ng <= 6 ? pub::GoodsPick(widths, goods, pub::GoodsBig3, pub::GoodsTall3)
+                                          : pub::GoodsBig5;
+    pub::GoodsTiles(o_s2, widths, "s2.g",
+                    {pub::GoodsBig3, pub::GoodsTall3, pub::GoodsBig5, pub::GoodsWide3, pub::GoodsMid5, pub::GoodsLow3},
+                    form, pub::BellW, goods);
+    // WHY: the manifest (patch_r1223fu25.visitor_shops) starts the tiles at y 847 and the 20 px slices at 794; the foot piece ends 37 px down
     const int n_goods = static_cast<int>(goods.size());
-    const int foot = grid_on ? 843 + form.Height(n_goods) + 18 - 37 : 1014;
+    const int foot = grid_on ? 847 + form.Height(n_goods) + 18 - 37 : 1014;
     const int slices = grid_on ? (foot - 794 + 19) / 20 : 11;
     const bool alone = grid_on && !big && n_goods < 3 && s2 != 9;
     o_s2.I("s2.bgn", slices);

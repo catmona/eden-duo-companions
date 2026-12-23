@@ -37,15 +37,49 @@ bool Unspaced(uint32_t c) {
     return (c >= 0x1100 && c <= 0x11ff) || (c >= 0x2e80 && c <= 0x9fff) || (c >= 0xac00 && c <= 0xd7ff) ||
            (c >= 0xf900 && c <= 0xfaff) || (c >= 0xff00 && c <= 0xffef) || c >= 0x20000;
 }
+bool Kata(uint32_t c) {
+    return (c >= 0x30a1 && c <= 0x30ff) || (c >= 0xff66 && c <= 0xff9f);
+}
+bool Hira(uint32_t c) {
+    return c >= 0x3041 && c <= 0x309f;
+}
 // WHY: Japanese and Chinese typesetting starts no line with these signs and ends none with an opening bracket
 bool StartsNoLine(uint32_t c) {
     static constexpr std::u32string_view S = U"\u3041\u3043\u3045\u3047\u3049\u3063\u3083\u3085\u3087\u308e\u30a1\u30a3\u30a5\u30a7\u30a9\u30c3"
-                                              U"\u30e3\u30e5\u30e7\u30ee\u30f5\u30f6\u30fc\u30fb\u3001\u3002\u300d\u300f\u3011\uff09\uff01\uff1f\u301c\uff5e";
+                                              U"\u30e3\u30e5\u30e7\u30ee\u30f5\u30f6\u30fc\u30fb\u3001\u3002\u300d\u300f\u3011\uff09\uff01\uff1f\u301c\uff5e"
+                                              U"\u3005\u3095\u3096\u3099\u309a\u309b\u309c\u309d\u309e\u30fd\u30fe\u3009\u300b\uff0c\uff0e\uff1a\uff1b\uff61\uff63"
+                                              U"\uff64\uff65\uff67\uff68\uff69\uff6a\uff6b\uff6c\uff6d\uff6e\uff6f\uff70\uff9e\uff9f)!?.,:;";
     return S.find(static_cast<char32_t>(c)) != std::u32string_view::npos;
 }
 bool EndsNoLine(uint32_t c) {
-    return c == 0x300c || c == 0x300e || c == 0x3010 || c == 0xff08;
+    return c == 0x3008 || c == 0x300a || c == 0x300c || c == 0x300e || c == 0x3010 || c == 0xff08 || c == 0xff62 || c == '(';
 }
+bool Digit(uint32_t c) {
+    return (c >= '0' && c <= '9') || (c >= 0xff10 && c <= 0xff19);
+}
+bool MayPart(uint32_t a, uint32_t b) {
+    return (Unspaced(a) || Unspaced(b)) && !StartsNoLine(b) && !EndsNoLine(a) && !Digit(a);
+}
+bool AfterOf(uint32_t a) {
+    return a == 0x306e || a == 0x7684;
+}
+bool WordStart(uint32_t a, uint32_t b) {
+    return MayPart(a, b) && !Hira(b) && (Kata(a) != Kata(b) || Hira(a) || Unspaced(a) != Unspaced(b));
+}
+// WHY: the last words the game's German ItemName lists use in 2 or more compounds; without one a name is cut at a plain syllable
+constexpr std::string_view Tails[] = {
+    "modell", "boden", "tapete", "kleid", "wand", "teppich", "spross", "setzling", "rucksack", "tisch", "brille",
+    "schirm", "schuhe", "shirt", "tasche", "jacke", "stiefel", "türkranz", "gemälde", "türschild", "mütze",
+    "fliesenwand", "fliesenboden", "faltermodell", "helm", "turnschuhe", "lampe", "pulli", "perücke", "regal",
+    "stuhl", "rock", "mantel", "socken", "statue", "maschine", "schild", "reif", "strumpfhose", "hose", "uniform",
+    "sonnenbrille", "krone", "wandschmuck", "schürze", "ventilator", "wandschirm", "stapel", "bäumchen", "tischchen",
+    "maske", "sandalen", "figur", "söckchen", "girlande", "schrank", "anzug", "kopftuch", "täschchen", "falter",
+    "krebs", "kasten", "gewand", "schnecke", "tulpe", "schaufel", "wanduhr", "hemd", "kimono", "frisiertisch",
+    "spieler", "zaun", "leggings", "strümpfe", "stab", "pantoffeln", "barschmodell", "becken", "pfannkuchen", "bett",
+    "schwert", "brett", "waschbecken", "trennwand", "kamera", "fernseher", "kommode", "aufsteller", "tafel", "gerät",
+    "kostüm", "anlage", "jeanshose", "pullover", "robe", "hocker", "geschenk", "shorts", "weste", "trägertop",
+    "strickmütze", "laterne", "kissen", "kanne", "skulptur", "hängelampe", "kuchen", "dose", "werkzeugkasten",
+};
 struct Cp {
     size_t at;
     uint32_t c;
@@ -88,7 +122,23 @@ bool Digraph(const std::vector<Cp>& c, size_t p) {
            (x == 'q' && y == 'u') || (x == 's' && y == 'c' && p + 1 < c.size() && low(p + 1) == 'h');
 }
 
-bool Lines(TextWidth& w, const std::string& t, int px, int fit, int left, bool hyph, std::vector<std::string>* out) {
+size_t Seam(const std::vector<Cp>& c, size_t s, size_t e, const std::string& t) {
+    std::string word;
+    for (size_t p = s; p < e; ++p) {
+        const std::string one = t.substr(c[p].at, (p + 1 < c.size() ? c[p + 1].at : t.size()) - c[p].at);
+        word += one.size() == 1 && one[0] >= 'A' && one[0] <= 'Z' ? std::string(1, static_cast<char>(one[0] | 0x20)) : one;
+    }
+    size_t best = 0;
+    for (const std::string_view tail : Tails)
+        if (tail.size() > best && word.ends_with(tail))
+            best = tail.size();
+    for (size_t p = s + 3; best && p < e; ++p)
+        if (c[p].at - c[s].at == word.size() - best)
+            return p;
+    return 0;
+}
+
+bool Lines(TextWidth& w, const std::string& t, int px, int fit, int left, NameCuts how, bool unspaced, std::vector<std::string>* out) {
     if (DrawnW(w, t, px) <= fit)
         return out->push_back(t), true;
     if (left <= 1)
@@ -98,12 +148,12 @@ bool Lines(TextWidth& w, const std::string& t, int px, int fit, int left, bool h
             continue;
         const std::string a = t.substr(0, t[i] == '-' ? i + 1 : i), b = t.substr(i + 1);
         std::vector<std::string> rest;
-        if (!b.empty() && DrawnW(w, a, px) <= fit && Lines(w, b, px, fit, left - 1, hyph, &rest)) {
+        if (!b.empty() && DrawnW(w, a, px) <= fit && Lines(w, b, px, fit, left - 1, how, unspaced, &rest)) {
             out->push_back(a), out->insert(out->end(), rest.begin(), rest.end());
             return true;
         }
     }
-    if (!hyph)
+    if (how == NameCuts::None)
         return false;
     const std::vector<Cp> c = Points(t);
     struct Cut {
@@ -116,21 +166,24 @@ bool Lines(TextWidth& w, const std::string& t, int px, int fit, int left, bool h
         size_t e = s;
         while (e < c.size() && c[e].c != ' ' && c[e].c != '-')
             ++e;
-        for (size_t p = s + 1; p < e; ++p) {
-            if (Unspaced(c[p - 1].c) && Unspaced(c[p].c) && !StartsNoLine(c[p].c) && !EndsNoLine(c[p - 1].c)) {
-                const int off = static_cast<int>(s + e) - 2 * static_cast<int>(p);
-                cuts.push_back({off < 0 ? -off : off, c[p].at, false});
-            }
+        const auto off = [&](size_t p) { return std::abs(static_cast<int>(s + e) - 2 * static_cast<int>(p)); };
+        for (size_t p = s + 1; unspaced && p < e; ++p) {
+            const uint32_t a = c[p - 1].c, b = c[p].c;
+            if (!MayPart(a, b))
+                continue;
+            cuts.push_back({off(p) + (WordStart(a, b) ? 0 : AfterOf(a) ? 100 : 200), c[p].at, false});
         }
-        for (size_t p = s + 3; p + 3 <= e; ++p) {
+        const size_t seam = unspaced ? 0 : Seam(c, s, e, t);
+        if (seam)
+            cuts.push_back({off(seam), c[seam].at, true});
+        for (size_t p = s + 3; !unspaced && how == NameCuts::Syllables && p + 3 <= e; ++p) {
             if (Digraph(c, p))
                 continue;
-            const int mid = static_cast<int>(s + e) - 2 * static_cast<int>(p);
             bool nice = Onset(c, p, e);
             for (size_t q = p; nice && q-- > s && q + 3 >= p && Consonant(c[q].c);)
                 nice = !Onset(c, q, e);
             if (nice)
-                cuts.push_back({mid < 0 ? -mid : mid, c[p].at, true});
+                cuts.push_back({off(p) + 200, c[p].at, true});
         }
         s = e + 1;
     }
@@ -138,7 +191,7 @@ bool Lines(TextWidth& w, const std::string& t, int px, int fit, int left, bool h
     for (const Cut& k : cuts) {
         const std::string a = t.substr(0, k.at) + (k.hyphen ? "-" : "");
         std::vector<std::string> rest;
-        if (DrawnW(w, a, px) <= fit && Lines(w, t.substr(k.at), px, fit, left - 1, hyph, &rest)) {
+        if (DrawnW(w, a, px) <= fit && Lines(w, t.substr(k.at), px, fit, left - 1, how, unspaced, &rest)) {
             out->push_back(a), out->insert(out->end(), rest.begin(), rest.end());
             return true;
         }
@@ -147,23 +200,36 @@ bool Lines(TextWidth& w, const std::string& t, int px, int fit, int left, bool h
 }
 } // namespace
 
-bool BreaksAnywhere(const std::string& t) {
+bool WithoutSpaces(const std::string& t) {
     const std::vector<Cp> c = Points(t);
     return std::any_of(c.begin(), c.end(), [](const Cp& p) { return Unspaced(p.c); });
 }
 
+std::vector<WordCut> WordStarts(const std::string& t) {
+    std::vector<WordCut> out;
+    const std::vector<Cp> c = Points(t);
+    for (size_t p = 1; p < c.size(); ++p) {
+        const uint32_t a = c[p - 1].c, b = c[p].c;
+        const bool clear = WordStart(a, b);
+        if (a != ' ' && a != '-' && b != ' ' && (clear || (AfterOf(a) && MayPart(a, b))))
+            out.push_back({c[p].at, clear});
+    }
+    return out;
+}
+
 // WHY: the runtime wraps a name past NameFits on its own and the lab does not, so the break is made here for both
-std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* extra, bool hyphenate) {
+std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* extra, NameCuts cuts) {
     *extra = 0;
     const int fit = NameFits(wrap);
     std::vector<std::string> lines;
-    static constexpr int Try[][2] = {{2, 0}, {2, 1}, {3, 0}, {3, 1}};
+    const bool unspaced = WithoutSpaces(t);
     bool done = false;
-    for (const auto& [n, h] : Try)
-        if (!done && (h == 0 || hyphenate || BreaksAnywhere(t)) && (n == 2 || hyphenate)) {
-            lines.clear();
-            done = Lines(w, t, px, fit, n, h != 0, &lines);
-        }
+    for (const int n : {2, 3})
+        for (const NameCuts how : {NameCuts::None, NameCuts::Seams, NameCuts::Syllables})
+            if (!done && (how <= cuts || (unspaced && how == NameCuts::Seams)) && (n == 2 || cuts != NameCuts::None)) {
+                lines.clear();
+                done = Lines(w, t, px, fit, n, how, unspaced, &lines);
+            }
     if (!done) {
         *extra = 1;
         const size_t sp = t.find(' ');
@@ -410,7 +476,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
             place = place.substr(0, place.find(" ("));
         std::string sub = DrawnW(widths, join(), 20) > NameFits(MusTextW) ? when : join();
         int two = 0;
-        const std::string nm = BreakName(widths, name(r.item), 26, MusTextW, &two, false);
+        const std::string nm = BreakName(widths, name(r.item), 26, MusTextW, &two, NameCuts::None);
         o.T(p + "icon", pic(r, 96, 58));
         o.T(p + "name", nm);
         o.I(p + "ny", two ? -28 : 0);
@@ -561,7 +627,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     for (int k = 0; k < 3; ++k) {
         for (size_t i = 0; i < kind_rows[k].size() && i < 12; ++i) {
             int extra = 0;
-            names_k[k].push_back(BreakName(widths, ItemTitle(s, kind_rows[k][i].item), 20, MzNameW, &extra, true));
+            names_k[k].push_back(BreakName(widths, ItemTitle(s, kind_rows[k][i].item), 20, MzNameW, &extra, NameCuts::Syllables));
             extra_k[k].push_back(extra);
         }
         int at = 0;

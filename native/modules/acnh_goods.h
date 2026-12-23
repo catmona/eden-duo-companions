@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "acnh_publish.h"
@@ -14,57 +15,98 @@ namespace acnh::pub {
 
 struct Good {
     std::string icon, name, price, tag;
-    bool real = false, dim = false;
+    bool real = false, donated = false, dim = false;
 };
 
 struct GoodsForm {
     const char* id;
-    int cols, room;
-    bool two_lines, two_under_tag;
+    int cols, room, lines, lines_tagged;
     int h, row;
     constexpr int Height(int n) const { return h + (n - 1) / cols * row; }
 };
 
-constexpr int GoodsMax = 10, BellW = 23, TicketW = 34, ShortTagPx = 72;
-constexpr GoodsForm GoodsBig3{"f3", 3, 340, true, false, 242, 260}, GoodsTickets3{"t3", 3, 340, true, false, 242, 260},
-    GoodsBig5{"f5", 5, 188, true, true, 242, 260}, GoodsMid5{"m5", 5, 188, true, true, 226, 244},
-    GoodsWide3{"h3", 3, 204, true, true, 142, 160}, GoodsLow3{"p3", 3, 250, false, false, 104, 114},
-    GoodsShelf4{"s4", 4, 250, false, false, 196, 214};
-
-constexpr GoodsForm GoodsListForm(int n) { return n <= 3 ? GoodsBig3 : n <= 9 ? GoodsWide3 : GoodsMid5; }
+constexpr int GoodsMax = 10, BellW = 23, TicketW = 34;
+constexpr GoodsForm GoodsBig3{"f3", 3, 340, 1, 1, 242, 260}, GoodsTall3{"g3", 3, 340, 2, 2, 260, 276},
+    GoodsTickets3{"t3", 3, 340, 1, 1, 242, 260}, GoodsBig5{"f5", 5, 204, 3, 2, 262, 274}, GoodsMid5{"m5", 5, 204, 2, 2, 232, 246},
+    GoodsWide3{"h3", 3, 228, 2, 2, 142, 160}, GoodsLow3{"p3", 3, 254, 1, 1, 100, 110}, GoodsShelf4{"s4", 4, 254, 2, 2, 210, 228};
 
 inline int LineW(TextWidth& w, const std::string& t, int px) {
     // WHY: the device draws a line up to 6 % wider than TextWidth measures it
     return DrawnW(w, t, px) * 106 / 100;
 }
 
-inline std::string EvenBreak(TextWidth& w, const std::string& name, char mark, int px, int room) {
-    std::string best;
-    int least = room + 1;
-    for (size_t at = name.find(mark); at != std::string::npos; at = name.find(mark, at + 1)) {
-        const std::string a = name.substr(0, mark == '-' ? at + 1 : at), b = name.substr(at + 1);
-        const int wide = std::max(LineW(w, a, px), LineW(w, b, px));
-        if (!a.empty() && !b.empty() && wide < least)
-            least = wide, best = a + "\n" + b;
+inline size_t Letters(const std::string& t) {
+    return static_cast<size_t>(std::count_if(t.begin(), t.end(), [](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }));
+}
+
+struct Broken {
+    int cost = 0;
+    std::string text;
+};
+
+inline Broken EvenBreaks(TextWidth& w, const std::string& name, int px, int room, int lines, bool hyphens) {
+    if (const int wide = LineW(w, name, px); wide <= room || lines <= 1)
+        return wide <= room ? Broken{wide, name} : Broken{};
+    Broken best;
+    const auto part = [&](const std::string& a, const std::string& b, int extra) {
+        const int wide = LineW(w, a, px);
+        if (a.empty() || b.empty() || wide > room)
+            return;
+        const Broken rest = EvenBreaks(w, b, px, room, lines - 1, hyphens);
+        const int cost = std::max(wide, rest.cost) + extra;
+        if (!rest.text.empty() && (best.text.empty() || cost < best.cost))
+            best = {cost, a + "\n" + rest.text};
+    };
+    for (size_t at = name.find_first_of(" -"); at != std::string::npos; at = name.find_first_of(" -", at + 1)) {
+        const bool space = name[at] == ' ';
+        const std::string a = name.substr(0, space ? at : at + 1), b = name.substr(at + 1);
+        const size_t last = Letters(a.substr(0, at)) - (at == 0 ? 0 : Letters(a.substr(0, a.find_last_of(" -", at - 1) + 1)));
+        if (space || (last >= 3 && Letters(b.substr(0, b.find_first_of(" -"))) >= 4))
+            part(a, b, (space ? 0 : 500) + (space && last < 3 ? 1000 : 0) - (space && b.starts_with('(') ? 2000 : 0));
+    }
+    for (const WordCut& c : WordStarts(name))
+        part(name.substr(0, c.at), name.substr(c.at), c.clear ? 100 : 300);
+    if (!hyphens && !WithoutSpaces(name))
+        return best;
+    for (const auto& [cuts, extra_cost] : {std::pair{NameCuts::Seams, 600}, std::pair{NameCuts::Syllables, 2000}}) {
+        int extra = 0;
+        const std::string cut = BreakName(w, name, px, room, &extra, cuts);
+        const size_t nl = cut.find('\n');
+        if (extra != 1 || nl == std::string::npos || (cut[nl - 1] == '-' && name.starts_with(cut.substr(0, nl))))
+            continue;
+        const int wide = std::max(LineW(w, cut.substr(0, nl), px), LineW(w, cut.substr(nl + 1), px));
+        if (wide <= room && (best.text.empty() || wide + extra_cost < best.cost))
+            best = {wide + extra_cost, cut};
     }
     return best;
 }
 
-inline std::string FitName(TextWidth& w, const std::string& name, int px, int room, bool two_lines, bool last_try) {
-    if (LineW(w, name, px) <= room)
-        return name;
-    if (!two_lines && !last_try)
-        return {};
-    std::string fit = EvenBreak(w, name, ' ', px, room);
-    if (fit.empty() && (last_try || name.find(' ') == std::string::npos))
-        fit = EvenBreak(w, name, '-', px, room);
-    if (fit.empty() && (last_try || BreaksAnywhere(name))) {
-        int extra = 0;
-        fit = BreakName(w, name, px, room, &extra, true);
-        if (extra > 1 || (!last_try && fit.find('\n') == std::string::npos))
-            fit = last_try ? name : std::string{};
-    }
-    return fit;
+inline std::string FitName(TextWidth& w, const std::string& name, int px, int room, int lines, bool last_try) {
+    Broken best;
+    for (int n = 1; n <= (last_try ? 2 : lines); ++n)
+        if (const Broken b = EvenBreaks(w, name, px, room, n, !WithoutSpaces(name)); !b.text.empty() && (best.text.empty() || b.cost + 400 * (n - 1) < best.cost))
+            best = {b.cost + 400 * (n - 1), b.text};
+    if (!best.text.empty() || !last_try)
+        return best.text;
+    int extra = 0;
+    const std::string cut = BreakName(w, name, px, room, &extra, NameCuts::Syllables);
+    const size_t nl = cut.find('\n');
+    const bool fits = extra == 1 && nl != std::string::npos && LineW(w, cut.substr(0, nl), px) <= room && LineW(w, cut.substr(nl + 1), px) <= room;
+    return fits ? cut : name;
+}
+
+inline bool AllFit(TextWidth& w, const std::vector<Good>& goods, const GoodsForm& form) {
+    return std::all_of(goods.begin(), goods.end(), [&](const Good& g) {
+        return g.name.empty() || !FitName(w, g.name, 26, form.room, g.tag.empty() ? form.lines : form.lines_tagged, false).empty();
+    });
+}
+
+inline GoodsForm GoodsPick(TextWidth& w, const std::vector<Good>& goods, const GoodsForm& form, const GoodsForm& taller) {
+    return AllFit(w, goods, form) ? form : taller;
+}
+
+inline GoodsForm GoodsListForm(TextWidth& w, const std::vector<Good>& goods) {
+    return goods.size() <= 3 ? GoodsPick(w, goods, GoodsBig3, GoodsTall3) : goods.size() <= 9 ? GoodsWide3 : GoodsMid5;
 }
 
 template <class O>
@@ -74,33 +116,29 @@ void GoodsTiles(O& o, TextWidth& w, const std::string& pre, const std::vector<Go
     for (const GoodsForm& f : forms)
         o.I(pre + ".n." + f.id, std::string_view(form.id) == f.id ? n : 0);
     std::vector<std::string> big(GoodsMax);
-    for (int row = 0; row < n; row += form.cols) {
-        const int end = std::min(n, row + form.cols);
-        bool fits = true;
-        for (int k = row; k < end; ++k) {
-            const Good& g = goods[static_cast<size_t>(k)];
-            const bool two = form.two_lines && (form.two_under_tag || g.tag.empty());
-            big[static_cast<size_t>(k)] = FitName(w, g.name, 26, form.room, two, false);
-            fits = fits && (g.name.empty() || !big[static_cast<size_t>(k)].empty());
-        }
-        if (!fits)
-            std::fill(big.begin() + row, big.begin() + end, std::string{});
+    bool fits = true;
+    for (int k = 0; k < n; ++k) {
+        const Good& g = goods[static_cast<size_t>(k)];
+        big[static_cast<size_t>(k)] = FitName(w, g.name, 26, form.room, g.tag.empty() ? form.lines : form.lines_tagged, false);
+        fits = fits && (g.name.empty() || !big[static_cast<size_t>(k)].empty());
     }
+    if (!fits)
+        std::fill(big.begin(), big.end(), std::string{});
     for (int k = 0; k < GoodsMax; ++k) {
         const std::string p = pre + "." + std::to_string(k) + ".";
         const Good g = k < n ? goods[static_cast<size_t>(k)] : Good{};
         const std::string& name = big[static_cast<size_t>(k)];
-        const bool longer = DrawnW(w, g.tag, 20) > ShortTagPx;
         o.T(p + "icon", g.icon);
         o.T(p + "name", name);
-        o.T(p + "small", name.empty() ? FitName(w, g.name, 20, form.room, true, true) : std::string{});
+        o.T(p + "small", name.empty() ? FitName(w, g.name, 20, form.room, 2, true) : std::string{});
         o.T(p + "price", g.price);
         o.I(p + "on", k < n && !g.price.empty() ? 1 : 0);
         o.I(p + "x", g.price.empty() ? 0 : -(coin_w + 8 + DrawnW(w, g.price, 26)) / 2);
-        o.T(p + "tag", g.tag);
+        o.T(p + "tag", g.donated ? std::string{} : g.tag);
+        o.T(p + "owl", g.donated ? g.tag : std::string{});
+        o.I(p + "own", g.donated ? 1 : 0);
         o.I(p + "brown", !g.tag.empty() && !g.real ? 1 : 0);
-        o.I(p + "green", !g.tag.empty() && g.real && !longer ? 1 : 0);
-        o.I(p + "wide", g.real && longer ? 1 : 0);
+        o.I(p + "green", !g.tag.empty() && g.real ? 1 : 0);
         o.I(p + "dim", k < n && g.dim ? 1 : 0);
     }
 }
