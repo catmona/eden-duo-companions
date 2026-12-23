@@ -273,6 +273,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         }
         o_today.T("pass.reg.txt", reg);
     }
+    o_today.I("miles.st", s.miles < 0 ? 1 : 2);
     if (s.miles >= 0) {
         o_today.T("miles.txt", Num(s.miles));
         o_today.I("miles.txt.w", widths.Measure(Num(s.miles)));

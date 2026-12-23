@@ -134,6 +134,37 @@ void ARatingLeftInPlaceIsNotAFreshOne() {
     CHECK(step(false, T0 + 1016) < 0);
 }
 
+void AnUnreadPlaceKeepsTheLastOne() {
+    hold::Last<std::string> h;
+    const auto step = [&](const char* name, uint64_t now, bool source = true) {
+        live::LiveSnapshot s;
+        s.stage_name = name;
+        hold::KeepStage(h, s, source, now);
+        return std::pair{s.stage_name, s.stage_ok};
+    };
+    CHECK(step("", T0) == std::pair(std::string{}, false));
+    CHECK(step("PlayerHouse0", T0) == std::pair(std::string{"PlayerHouse0"}, true));
+    CHECK(step("", T0 + hold::StageGapMs) == std::pair(std::string{"PlayerHouse0"}, true));
+    CHECK(step("", T0 + hold::StageGapMs + 1) == std::pair(std::string{"PlayerHouse0"}, false));
+    CHECK(step("MainField", T0 + 2000) == std::pair(std::string{"MainField"}, true));
+    CHECK(step("Title", T0 + 2016) == std::pair(std::string{"Title"}, true));
+    CHECK(step("", T0 + 2032, false) == std::pair(std::string{}, false));
+    CHECK(step("", T0 + 2048) == std::pair(std::string{}, false));
+}
+
+void TheRecipesHoldToo() {
+    hold::SaveValues h;
+    auto s = Failed();
+    s.recipes_ok = true, s.recipe_collect[3] = 9;
+    h.Step(s, T0);
+    s = Failed();
+    h.Step(s, T0 + Gap);
+    CHECK(s.recipes_ok && s.recipe_collect[3] == 9);
+    s = Failed();
+    h.Step(s, T0 + Gap + 1);
+    CHECK(!s.recipes_ok);
+}
+
 void APageWithNothingReadStaysAway() {
     const live::LiveSnapshot none = Failed();
     CHECK(!page_read::Cranny(none) && !page_read::Office(none) && !page_read::Savings(none));
@@ -169,6 +200,8 @@ int main() {
     AnotherPlayerOrNoSaveDropsThem();
     SlowValuesHoldToo();
     ARatingLeftInPlaceIsNotAFreshOne();
+    AnUnreadPlaceKeepsTheLastOne();
+    TheRecipesHoldToo();
     APageWithNothingReadStaysAway();
     APageWithOneValueShows();
     std::printf(fails ? "%d checks failed\n" : "acnh_live_save_test: all passed\n", fails);

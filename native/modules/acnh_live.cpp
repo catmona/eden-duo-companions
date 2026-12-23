@@ -1137,7 +1137,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     out.pockets.fill(Item{});
     out.wallet = out.miles = out.bank = -1;
     out.house_level = -1, out.house_loan = out.house_paid = -1, out.chest_cap = -1;
-    out.kabu_ok = out.stock_ok = out.cranny_ok = out.flags_ok = false;
+    out.kabu_ok = out.stock_ok = out.cranny_ok = out.flags_ok = out.recipes_ok = false;
     out.weather_today = -1;
     out.residents.fill({});
     out.residents_ok = false;
@@ -1146,6 +1146,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
         clock_hold.Reset();
         tool_hold.Reset();
         phone_hold.Reset();
+        stage_hold.Reset();
         tool_personal = 0;
         if (!Resolve(g, out.diag)) {
             out.code_ok = out.save_ok = out.personal_ok = out.clock_ok = out.lang_ok = false;
@@ -1153,6 +1154,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
             out.order_ok = false;
             out.scene_id = -1;
             out.stage_name.clear();
+            out.stage_ok = false;
             out.personal_at = out.actor_at = 0;
             out.player_no = -1;
             out.chest.clear();
@@ -1214,6 +1216,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     out.pos_ok = !(dead_domains & DPos) && ReadPosition(g, out.player_no, out);
     if (out.scene_id != named_scene)
         out.stage_name.clear();
+    hold::KeepStage(stage_hold, out, !(dead_domains & DPos), NowMs());
     out.tour_id = -1;
     if (!(dead_domains & DTour) && out.stage_name.starts_with("MysteryTour")) {
         uint64_t object = 0;
@@ -1502,6 +1505,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
             std::memcpy(out.recipe_made.data(), r + 0x100, 0x100);
             std::memcpy(out.recipe_new.data(), r + 0x200, 0x100);
             std::memcpy(out.recipe_fav.data(), r + 0x300, 0x100);
+            out.recipes_ok = true;
         }
     }
     if (need.today || need.profile) {
@@ -1564,6 +1568,7 @@ public:
     live::Reader reader;
     live::LiveSnapshot snap;
     hold::SaveValues save_hold;
+    hold::Last<std::string> lab_stage;
     Publisher publisher;
     bag::Writer bag;
     std::mutex jpeg_mutex;
@@ -1644,6 +1649,7 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
             [&]() noexcept { ::new (static_cast<void*>(&live.publisher)) Publisher{live.services}; }();
             live.publisher.LabGatesSet(gates);
             live.save_hold = {};
+            live.lab_stage.Reset();
             live.lab_retry.clear();
             LabActions(live);
         }
@@ -1716,6 +1722,10 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
 #endif
     if (!lab_on)
         live->reader.Sample(g, need, live->snap);
+#if EDEN_ACNH_LAB
+    if (lab_on)
+        hold::KeepStage(live->lab_stage, live->snap, true, live::NowMs());
+#endif
     live->save_hold.Step(live->snap, live::NowMs());
 #if EDEN_ACNH_LAB
     if (!live->lab_press.empty() && live->publisher.Action("pr_f", live->lab_press.front()))

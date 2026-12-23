@@ -21,6 +21,11 @@ void Keep(Last<std::tuple<T...>>& h, bool source, bool& ok, uint64_t now, T&... 
 }
 }
 
+void KeepStage(Last<std::string>& name, live::LiveSnapshot& s, bool source, uint64_t now) {
+    s.stage_ok = Held(name, source, !s.stage_name.empty(), s.stage_name, now, StageGapMs);
+    s.stage_name = name.value;
+}
+
 void SaveValues::Step(live::LiveSnapshot& s, uint64_t now) {
     if (!s.save_ok || s.main_dat != main_dat || s.personal_at != personal_at || s.player_no != player) {
         *this = {};
@@ -41,6 +46,7 @@ void SaveValues::Step(live::LiveSnapshot& s, uint64_t now) {
     Keep(shelf, land, s.cranny_ok, now, s.stock_cranny);
     Keep(stock, land, s.stock_ok, now, s.stock_catalog, s.stock_leif, s.stock_redd, s.stock_tailor);
     Keep(museum, land, s.donated_ok, now, s.donated);
+    Keep(recipes, me, s.recipes_ok, now, s.recipe_collect);
 }
 
 void ExtraValues::Step(const live::LiveSnapshot& s, live::ExtraSnapshot& x, uint64_t now) {

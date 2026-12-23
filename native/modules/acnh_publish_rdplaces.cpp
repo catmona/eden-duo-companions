@@ -565,7 +565,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         title("Resident Services", "");
         const std::string pic = ui + "npcphoto?who=rco&s=364";
         // WHY: the loan's own facts first; the wallet is the one left out when the plates do not fit beside the frame
-        std::vector<Fact> fs{{"In the bank", bell34, s.bank >= 0 ? Num(s.bank) : ""},
+        std::vector<Fact> fs{{"In the bank", ui + "pockets/savings?s=34&bare=1", s.bank >= 0 ? Num(s.bank) : ""},
                              {"Loans paid", bell34, paid >= 0 ? Num(paid) : ""},
                              {"In your wallet", bell34, s.wallet >= 0 ? Num(s.wallet) : ""}};
         if (loan > 0)
@@ -974,7 +974,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                     if (!s.pockets[i].Empty() && s.pockets[i].id == sc)
                         n += StackCount(*cat, s.pockets[i]);
             int all = 0, got = 0;
-            if (s.save_ok)
+            if (s.recipes_ok)
                 for (const auto& r : cat->Recipes())
                     if (const auto* it = cat->FindItem(r.item);
                         it && it->label.find("Mermaid") != std::string::npos) {
@@ -984,7 +984,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             const bool traded = PlayerFlag(s, "SeoExchangeItemToday") > 0;
             const bool counted = traded || page_read::Pockets(s);
             feature(pic, counted ? "For a scallop" : "",
-                    !counted ? "For a scallop"
+                    !counted ? "Asks for a scallop"
                     : traded ? "Traded today"
                     : n > 0  ? Num(n) + (n == 1 ? " scallop to give" : " scallops to give")
                              : "No scallop with you",

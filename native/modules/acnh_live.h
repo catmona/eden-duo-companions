@@ -123,7 +123,8 @@ struct LiveSnapshot {
     /// The game's current scene id (u16 at the PlayerPos pin's scene global; the position record
     /// carries the same id), -1 unread.
     int scene_id = -1;
-    std::string stage_name; ///< current stage SafeString, read directly; empty when unavailable
+    std::string stage_name;
+    bool stage_ok = false;
     /// On a mystery tour island: the tour's MysteryTourParam UniqueID (PinTourId), else -1. An id with no row is
     /// one of the game's starter islands, picked by a fresh random number that is stored nowhere.
     int tour_id = -1;
@@ -150,7 +151,7 @@ struct LiveSnapshot {
     std::array<std::vector<uint16_t>, 3> caught; ///< 0 insects, 1 fish, 2 sea creatures
     std::vector<uint16_t> donated;               ///< museum donation item ids
     /// read in this sample: an empty `donated` is a fresh museum only with donated_ok, else it is unread
-    bool donated_ok = false, pockets_ok = false;
+    bool donated_ok = false, pockets_ok = false, recipes_ok = false;
     int wish = -1; ///< wishes made today (need.wish), -1 unread
 
     std::array<uint8_t, 0x100> recipe_collect{}, recipe_made{}, recipe_new{}, recipe_fav{};
@@ -338,6 +339,7 @@ private:
     hold::Last<ClockRead> clock_hold;
     hold::Last<uint16_t> tool_hold;
     hold::Last<LiveSnapshot::PhoneUi> phone_hold;
+    hold::Last<std::string> stage_hold;
     uint64_t tool_personal = 0;
     bool live_ok = false;      ///< this sample's position record read (ReadPosition)
     float live_xz[2] = {};     ///< the player's live x, z from the position record

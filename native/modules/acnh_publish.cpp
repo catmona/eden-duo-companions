@@ -979,6 +979,45 @@ void Publisher::LogState(const EdenDsmodHostApi& host, const live::LiveSnapshot&
         host.log(host.userdata, EDEN_DSMOD_LOG_INFO, line.c_str());
 }
 
+void Publisher::StepTabs(Out& o, int page, bool warm, bool under) {
+    const double now = std::chrono::duration<double, std::milli>(
+                           std::chrono::steady_clock::now().time_since_epoch()).count() + TabSyncMs;
+    const int tab = page == 2 && under ? 5 : page;
+    const int dm = tab == 1 ? 1 : 0, db = tab == 2 ? 1 : 0;
+    if (tab == 1 || tab == 2 || tab == 5) {
+        const bool changed = dm != tab_sim.map.target || db != tab_sim.bag.target;
+        if (!tab_sim.init || warm || (changed && !tab_slide))
+            tab_sim.Snap(dm, db);
+        else
+            tab_sim.Go(dm, db, now);
+    } else if (!tab_sim.init || under)
+        tab_sim.Snap(0, 0);
+    tab_slide = false;
+    const auto t = tab_sim.At(now);
+    // WHY: the runtime's own clock ends a slide up to a few frames after tabs::Ms, so a page stays published until then
+    if (t.em > 0)
+        tab_seen[0] = now;
+    if (t.eb > 0)
+        tab_seen[1] = now;
+    if (t.today)
+        tab_seen[2] = now;
+    const bool main = tab == 1 || tab == 2 || tab == 5;
+    for (int k = 0; k < 3; ++k)
+        tab_leaves[k] = main && !warm && tab != (k == 2 ? 5 : k + 1) && now - tab_seen[k] < TabTailMs;
+    o.I("tab.map", t.map);
+    o.I("tab.bag", t.bag);
+    o.I("tab.t", t.today || tab_leaves[2]);
+    today_on = t.today || tab_leaves[2];
+    o.I("tab.mapr", t.map_rest);
+    o.I("tab.bagr", t.bag_rest);
+    for (int k = 0; k < 3; ++k) {
+        const std::string ks = std::to_string(k);
+        o.I("tab.s" + ks, t.sel == k);
+        o.I("tab.u" + ks, t.sel != k);
+        o.I("tab.d" + ks, std::llround((t.x - tabs::Slot[k]) * 10.0));
+    }
+}
+
 void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& s_read,
                         int64_t sample_us) {
     const live::LiveSnapshot& s = SoldView(s_read);
@@ -1010,7 +1049,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
 #endif
     // WHY: save data exists during the title attract scene, so the stage is read from the game's SafeString
     const bool data_ready = s.save_ok && s.personal_ok;
-    const bool raw_ready = data_ready && !s.stage_name.empty() &&
+    const bool raw_ready = data_ready && s.stage_ok &&
                            s.stage_name != "Title" && !s.loading;
     if (raw_ready == ready_shown) {
         ready_edge_ms = 0;
@@ -1092,44 +1131,6 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     if (press_go) {
         status.I("pr.v", press_v);
         press_go = 0;
-    }
-    {
-        const double now = std::chrono::duration<double, std::milli>(
-                               std::chrono::steady_clock::now().time_since_epoch()).count() + TabSyncMs;
-        const int tab = page == 2 && HomeUnder() ? 5 : page;
-        const int dm = tab == 1 ? 1 : 0, db = tab == 2 ? 1 : 0;
-        if (tab == 1 || tab == 2 || tab == 5) {
-            const bool changed = dm != tab_sim.map.target || db != tab_sim.bag.target;
-            if (!tab_sim.init || warm || (changed && !tab_slide))
-                tab_sim.Snap(dm, db);
-            else
-                tab_sim.Go(dm, db, now);
-        } else if (!tab_sim.init || HomeUnder())
-            tab_sim.Snap(0, 0);
-        tab_slide = false;
-        const auto t = tab_sim.At(now);
-        // WHY: the runtime's own clock ends a slide up to a few frames after tabs::Ms, so a page stays published until then
-        if (t.em > 0)
-            tab_seen[0] = now;
-        if (t.eb > 0)
-            tab_seen[1] = now;
-        if (t.today)
-            tab_seen[2] = now;
-        const bool main = tab == 1 || tab == 2 || tab == 5;
-        for (int k = 0; k < 3; ++k)
-            tab_leaves[k] = main && !warm && tab != (k == 2 ? 5 : k + 1) && now - tab_seen[k] < TabTailMs;
-        status.I("tab.map", t.map);
-        status.I("tab.bag", t.bag);
-        status.I("tab.t", t.today || tab_leaves[2]);
-        today_on = t.today || tab_leaves[2];
-        status.I("tab.mapr", t.map_rest);
-        status.I("tab.bagr", t.bag_rest);
-        for (int k = 0; k < 3; ++k) {
-            const std::string ks = std::to_string(k);
-            status.I("tab.s" + ks, t.sel == k);
-            status.I("tab.u" + ks, t.sel != k);
-            status.I("tab.d" + ks, std::llround((t.x - tabs::Slot[k]) * 10.0));
-        }
     }
     CalStatus(status);
     NoteStatus(status);
@@ -1336,8 +1337,10 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         cc.phase = 0;
         tc_on = 0;
         tk_sent = 0;
+        rs_up = false;
         card_who.clear();
         off.I("tc.on", 0);
+        StepTabs(off, page, warm, false);
         Emit(host, off);
         return;
     }
@@ -1479,6 +1482,12 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_pg2);
     BuildPlacesRd(s);
     Emit(host, o_rp);
+    const bool panel_over_home = HomeUnder();
+    {
+        Out tabs;
+        StepTabs(tabs, page, warm, panel_over_home);
+        Emit(host, tabs);
+    }
     if (warm) {
         BuildMap(s);
         Emit(host, o_map);
@@ -1520,7 +1529,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         Emit(host, o_turn);
         Emit(host, o_note);
     }
-    const bool home_under = page != 1 && page != 5 && HomeUnder();
+    const bool home_under = page != 1 && page != 5 && panel_over_home;
     if ((tab_leaves[2] || page == 5 || home_under) && host.publish_text) {
         host.publish_text(host.userdata, "island.name", Utf16ToUtf8(s.island_name).c_str());
         host.publish_text(host.userdata, "player.name", Utf16ToUtf8(s.player_name).c_str());

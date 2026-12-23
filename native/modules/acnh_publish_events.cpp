@@ -828,7 +828,7 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
                                : std::to_string(n) + " " + nm + L(" in your pockets", " in den Taschen"));
         }
         add(21, L("For it: a gift and a pearl", "Dafür: ein Geschenk und eine Perle"));
-        if (s.save_ok && cat) {
+        if (s.recipes_ok && cat) {
             int all = 0, got = 0;
             for (const auto& r : cat->Recipes())
                 if (const auto* it = cat->FindItem(r.item); it && it->label.find("Mermaid") != std::string::npos) {

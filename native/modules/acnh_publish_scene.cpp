@@ -531,7 +531,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     const auto* gi = cat->FindItem(gift_id);
                     std::string st;
                     if (gi && gi->label == "DIYRecipe") {
-                        if (s.save_ok && gift_free < 2048)
+                        if (s.recipes_ok && gift_free < 2048)
                             st = (s.recipe_collect[gift_free >> 3] >> (gift_free & 7)) & 1 ? L("Recipe already learned", "Rezept schon gelernt")
                                                                                          : L("New recipe", "Neues Rezept");
                     } else if ((gift_id >> 3) < gift_collect.size()) {
@@ -636,7 +636,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     const auto* gi = cat->FindItem(gift_id);
                     std::string st;
                     if (gi && gi->label == "DIYRecipe") {
-                        if (s.save_ok && gift_free < 2048)
+                        if (s.recipes_ok && gift_free < 2048)
                             st = (s.recipe_collect[gift_free >> 3] >> (gift_free & 7)) & 1 ? L("already learned", "schon gelernt")
                                                                                          : L("a new recipe", "neues Rezept");
                     } else if ((gift_id >> 3) < gift_collect.size()) {
@@ -708,7 +708,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             const int n = static_cast<int>(rows.size());
             const bool big = n >= 4 || owl;
             int pw = big || n == 3 ? 488 : 400, ph = big || n == 3 ? 610 : 500;
-            constexpr int ColW = 470, RowsTop = 90, MinGap = 40, Gap = 44, MaxRow = 200, MaxArt = 748;
+            constexpr int ColW = 470, RowsTop = 90, MinGap = 40, BoardGap = 34, Gap = 44, MaxRow = 200, MaxArt = 748;
             std::array<int, 4> rh{};
             int sum = 0;
             for (int k = 0; k < n; ++k)
@@ -722,6 +722,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             const int ah = panel_tap ? std::min(std::max(need, ph + foot), evcard::BoardImgH - 8 - 2 * Inset)
                                      : std::clamp(RowsTop + sum + n * Gap, ph + foot, MaxArt - 2 * (Inset - 26));
             const int gap = panel_tap ? (n > 1 ? std::min(evcard::PanelGap, (ah - evcard::PanelTop - evcard::PanelFoot - sum) / (n - 1)) : 0)
+                            : owl     ? BoardGap
                                       : n > 0 ? std::clamp((ah - RowsTop - sum) / n, MinGap, Gap) : 0;
             int spare = panel_tap ? 0 : ah - RowsTop - sum - n * gap;
             for (int k = 0; k < n && !owl && !panel_tap; ++k) {

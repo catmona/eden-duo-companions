@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <string>
 #include <tuple>
 #include <vector>
 
@@ -10,6 +11,8 @@
 #include "acnh_live_hold.h"
 
 namespace acnh::hold {
+
+void KeepStage(Last<std::string>& name, live::LiveSnapshot& s, bool source, uint64_t now);
 
 class SaveValues {
 public:
@@ -30,6 +33,7 @@ private:
                     decltype(Snap::stock_tailor)>>
         stock;
     Last<std::tuple<std::vector<uint16_t>>> museum;
+    Last<std::tuple<decltype(Snap::recipe_collect)>> recipes;
 };
 
 class ExtraValues {

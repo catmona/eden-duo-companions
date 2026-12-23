@@ -338,7 +338,7 @@ constexpr Field<S> SnapFields[] = {
         LAB_B(code_ok), LAB_B(save_ok), LAB_B(personal_ok), LAB_B(clock_ok), LAB_B(lang_ok),
         LAB_B(pos_ok), LAB_B(phone_ok), LAB_B(player_ok), LAB_B(camera_ok), LAB_B(order_ok),
         LAB_B(tool_ok), LAB_B(donated_ok), LAB_B(pockets_ok), LAB_B(kabu_ok), LAB_B(visitor_ok),
-        LAB_B(stock_ok), LAB_B(cranny_ok), LAB_B(flags_ok), LAB_B(villagers_ok), LAB_B(scene_ok), LAB_B(residents_ok),
+        LAB_B(stock_ok), LAB_B(cranny_ok), LAB_B(flags_ok), LAB_B(recipes_ok), LAB_B(villagers_ok), LAB_B(scene_ok), LAB_B(residents_ok),
         LAB_B(free), LAB_B(phone_open), LAB_B(bag_open), LAB_B(worn_open), LAB_B(loading),
         LAB_I(y), LAB_I(mo), LAB_I(d), LAB_I(h), LAB_I(mi), LAB_I(s), LAB_I(wday), LAB_I(player_no),
         LAB_I(personal_slot), LAB_I(hemi), LAB_I(scene_id), LAB_I(pocket_slots), LAB_I(bag_cursor),
@@ -391,7 +391,7 @@ constexpr Field<S> SnapFields[] = {
                  Vec(v.a[k], s.caught[k]);
          }},
         {"donated", [](LiveSnapshot& s, const J& v) { Vec(v, s.donated); }},
-        {"recipe_collect", [](LiveSnapshot& s, const J& v) { Bits(v, s.recipe_collect); }},
+        {"recipe_collect", [](LiveSnapshot& s, const J& v) { Bits(v, s.recipe_collect), s.recipes_ok = true; }},
         {"recipe_made", [](LiveSnapshot& s, const J& v) { Bits(v, s.recipe_made); }},
         {"recipe_new", [](LiveSnapshot& s, const J& v) { Bits(v, s.recipe_new); }},
         {"recipe_fav", [](LiveSnapshot& s, const J& v) { Bits(v, s.recipe_fav); }},
@@ -583,6 +583,8 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
         out.id = v->s;
     if (const J* v = doc.Get("settle_ms"))
         out.settle_ms = static_cast<int>(v->I());
+    if (const J* v = doc.Get("forget"))
+        out.forget = v->I() != 0;
     if (const J* v = doc.Get("step_ms"))
         out.step_ms = std::clamp(static_cast<int>(v->I()), 5, 100);
     if (const J* v = doc.Get("props"))

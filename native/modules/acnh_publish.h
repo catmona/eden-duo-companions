@@ -599,6 +599,7 @@ private:
     Out o_rp;
     int tk_on_last = 0;
     int tk_sent = 0;
+    void StepTabs(Out& o, int page, bool warm, bool under);
     bool HomeUnder() const { return rs_up || tk_sent == 2; }
     bool rs_up = false; ///< the one-fact sheet is over Home (acnh_publish_rdplaces.cpp); the talk card stays away under it
     uint32_t rp_closed = 0;

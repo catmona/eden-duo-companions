@@ -902,9 +902,12 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     // WHY: critic 12-17: cooking and remake tiles had 8 px above and below their two lines; lifted pages have room under the card, so their tiles grow 16 px and the card 31 px
     const bool c3t = (want == 2 || want == 3) && !p1_on && list_cols == 3 && list_n > 0;
     o.I("m2.c3t", c3t ? 1 : 0);
-    o.I("m2.c3y1", p2dy + (c3t ? 8 : 0));
-    o.I("m2.c3y2", p2dy + list_extra + (c3t ? 23 : 0));
-    o.I("m2.p2dyb", p2dy + (c3t ? 31 : 0));
+    const int songs_dy = tag_tiles && list_cols == 3 ? 7 : 0;
+    o.I("m2.c3b1", p2dy + songs_dy);
+    o.I("m2.c3b2", p2dy + list_extra + songs_dy);
+    o.I("m2.c3y1", p2dy + songs_dy + (c3t ? 8 : 0));
+    o.I("m2.c3y2", p2dy + list_extra + songs_dy + (c3t ? 23 : 0));
+    o.I("m2.p2dyb", p2dy + songs_dy + (c3t ? 31 : 0));
     o.I("m2.tg", tiles_n == 2 && tag_tiles ? 1 : 0);
     o.I("m2.tg1", tiles_n == 1 && tag_tiles ? 1 : 0);
     o.I("m2.t3l", tiles_n == 3 && !short_tiles ? 1 : 0);

@@ -27,18 +27,13 @@
 //    6    TalkMoment   Airport, Resident Services, K.K., Gulliver (m2)  own house, tailor
 //    7    Cpedia       phone Critterpedia app (cpedia.on)               own house, tailor, talk-at-home
 //    8    Wardrobe     wardrobe furniture, Pages tile (ward.on)         own house, tailor
-//    9    TalkLive     a talk or a villager's card (tk.on 1, up), a     own house, tailor
-//                      character's own page (rp Rating, Visitor)
+//    9    TalkLive     a talk or a villager's card (tk.on, up)          own house, tailor
 //    -- moments above, standing pages below --
 //   10    Tailor       Able Sisters (tailor.on)                         every above
-//   11    TalkHouse    a villager's house, "At home on" (tk.on 1)       every above
-//   12    OwnHouse     own house, hotel (pg2.on, rp Hotel)              every above
+//   11    TalkHouse    a villager's house, "At home on" (tk.on)         every above
+//   12    OwnHouse     own house, hotel (pg2.on)                        every above
 //   13    Abd          Resident Services stage (abd.on)                 every above
-//   14    TalkPanel    a talk with a character who has no page of       every above
-//                      their own: their panel over Home (tk.on 2),
-//                      whatever tab was open; a shop, the hotel and
-//                      Resident Services keep their page (DESIGN.md,
-//                      owner 12-16: the shop screen stays)
+//   14    TalkPanel    a talk panel over Home (tk.on 2)                 every above
 //
 // Not in the table (manifest only, acnh_publish.cpp / h/patch_v5map.py): v5.mappg (the museum page the player opened
 // on the companion, the mystery island, the new-day and event pages) stays above everything, as the player picked it
