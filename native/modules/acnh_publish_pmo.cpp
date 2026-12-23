@@ -87,14 +87,13 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
                 }
         return kl;
     };
-    const auto count_of = [&](uint16_t id, int& held, int& stor) {
-        held = stor = 0;
+    const auto count_of = [&](const live::Item& it, int& held, int& stor) {
+        const uint32_t key = KeyOf(it);
+        held = 0;
         for (int i = 0; i < slots; ++i)
-            if (!s.pockets[static_cast<size_t>(i)].Empty() && s.pockets[static_cast<size_t>(i)].id == id)
-                held += StackCount(*cat, s.pockets[static_cast<size_t>(i)]);
-        for (const auto& c : s.chest)
-            if (!c.Empty() && c.id == id)
-                stor += StackCount(*cat, c);
+            if (const live::Item& p = s.pockets[static_cast<size_t>(i)]; !p.Empty() && p.id == it.id && KeyOf(p) == key)
+                held += StackCount(*cat, p);
+        stor = StoredCount(s, key);
     };
 
     int used = 0;
@@ -177,7 +176,7 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         o_pmo.T("txt.pmo.band", !museum ? "Not for the museum" : s.donated_ok ? "" : "The museum is not read yet");
         const int64_t e = each(it.id);
         int held = 0, stor = 0;
-        count_of(it.id, held, stor);
+        count_of(it, held, stor);
         FactTags(o_pmo, widths, "pmo.v.", kFactKeys, kFactWords,
                  std::array<std::string, 3>{e > 0 ? Num(e) : "", Num(held), s.chest.empty() ? "" : Num(stor)});
     } else {
@@ -194,7 +193,7 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     static const std::pair<const char*, const char*> kWorn[] = {
         {"Tops", "Top"},         {"OnePiece", "Dress"},     {"Bottoms", "Bottoms"}, {"Cap", "Headwear"},
         {"Helmet", "Headwear"},  {"Accessory", "Accessory"}, {"Socks", "Socks"},    {"Shoes", "Shoes"},
-        {"Bag", "Bag"},          {"Umbrella", "Umbrella"},   {"Marine", "Wetsuit"}};
+        {"Bag", "Bag"},          {"Umbrella", "Umbrella"},   {"Marine", "Wet suit"}};
     int wn = 0;
     for (const live::Item& w : s.worn) {
         const auto* ci = w.Empty() ? nullptr : cat->FindItem(w.id);
@@ -215,7 +214,7 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         o_pmo.T("txt." + p + "sell", e > 0 ? Num(e) : "");
         o_pmo.I(p + "sell.on", e > 0 ? 1 : 0);
         int held = 0, stor = 0;
-        count_of(w.id, held, stor);
+        count_of(w, held, stor);
         const bool held_on = held > 0, stor_on = !s.chest.empty() && stor > 0;
         o_pmo.T("txt." + p + "held", held_on ? Num(held) : "");
         o_pmo.I(p + "held.on", held_on ? 1 : 0);

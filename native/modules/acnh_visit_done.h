@@ -19,8 +19,8 @@ inline constexpr Deed Deeds[] = {
     {"skk", {"SkkTalkTodayFlag", "SkkPurchaseToday"}},
     {"tkk", {"TkkTalkToday"}},
     {"gst", {"GstQuestClearFlag"}},
-    {"gulB", {"GulBQuestFinishFlag"}},
-    {"gul", {"JohnnyQuestFinishFlag"}},
+    {"gulB", {"GulBQuestFinishFlag", "GulBAnotherPlayerClearFlag"}},
+    {"gul", {"JohnnyQuestFinishFlag", "JohnnyAnotherPlayerClearFlag"}},
 };
 
 template <class Flag>

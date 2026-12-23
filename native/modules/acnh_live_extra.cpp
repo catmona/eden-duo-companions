@@ -127,6 +127,13 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
         Resolve(g);
     const auto q = [&](uint64_t a, uint64_t& v) { return a && g.Get(a, v); };
 
+    // WHY: on another island the loaded main.dat is that island's; the player's own land id stays in the personal data
+    out.home = -1;
+    if (uint32_t mine = 0, land = 0;
+        s.save_ok && s.main_dat && s.personal_at && g.Get(s.personal_at + P::PlayerId, mine) &&
+        g.Get(s.main_dat + 0x1E34C0 + 0x10, land) && mine && land)
+        out.home = mine == land ? 1 : 0;
+
     // WHY: caught critters: ItemCollectBit at personal 0x49938
     out.collect_ok = false;
     if (need.book && s.personal_at) {

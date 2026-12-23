@@ -24,6 +24,9 @@ int main() {
     CHECK(!With("gul", {"JohnnyQuestStartFlag"}));
     CHECK(With("gul", {"JohnnyQuestStartFlag", "JohnnyQuestFinishFlag"}));
     CHECK(!With("gulB", {"GulBQuestStartFlag"}));
+    CHECK(With("gul", {"JohnnyQuestStartFlag", "JohnnyAnotherPlayerClearFlag"}));
+    CHECK(With("gulB", {"GulBQuestStartFlag", "GulBAnotherPlayerClearFlag"}));
+    CHECK(!With("gulB", {"JohnnyAnotherPlayerClearFlag"}) && !With("gul", {"GulBAnotherPlayerClearFlag"}));
     CHECK(!With("gulB", {"JohnnyQuestFinishFlag"}));
     CHECK(With("gulB", {"GulBQuestFinishFlag"}));
     CHECK(!With("gstA", {"GstQuestStartFlag"}));

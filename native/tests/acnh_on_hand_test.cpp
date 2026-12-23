@@ -31,6 +31,10 @@ int main() {
     CHECK(acnh::on_hand::AnotherIsland("KappeiIsland01"));
     CHECK(!acnh::on_hand::AnotherIsland("MainField"));
     CHECK(!acnh::on_hand::AnotherIsland("PlayerHouse0"));
+    CHECK(acnh::on_hand::StorageHere("PlayerHouse0", 1));
+    CHECK(!acnh::on_hand::StorageHere("PlayerHouse0", 0));
+    CHECK(acnh::on_hand::StorageHere("PlayerHouse0", -1));
+    CHECK(!acnh::on_hand::StorageHere("MysteryTour", 1));
     std::printf(fails ? "FAIL %d\n" : "PASS\n", fails);
     return fails ? 1 : 0;
 }

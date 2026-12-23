@@ -24,6 +24,7 @@
 #include "acnh_field.h"
 #include "acnh_field_watch.h"
 #include "acnh_flowers.h"
+#include "acnh_home_stock.h"
 #include "acnh_tabs.h"
 #include "acnh_motion.h"
 #include "acnh_chk_pop.h"
@@ -281,8 +282,7 @@ private:
     void BuildDiy(const live::LiveSnapshot& s);
     void BuildToday(const live::LiveSnapshot& s);
     void TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
-                   const std::vector<std::pair<int, std::string>>& bd, const std::vector<std::string>& vis,
-                   uint32_t drop_mask);
+                   const std::vector<std::pair<int, std::string>>& bd, const std::vector<std::string>& vis);
     void BuildEvents(const live::LiveSnapshot& s);
     Out o_events;
     int rib_w_px = 360;
@@ -356,6 +356,9 @@ private:
     int PlayerFlag(const live::LiveSnapshot& s, std::string_view name);
     bool StorageServes(const live::LiveSnapshot& s);
     int64_t Cash(const live::LiveSnapshot& s) const;
+    uint32_t KeyOf(const live::Item& it) const;
+    int StoredCount(const live::LiveSnapshot& s, uint32_t key);
+    HomeStock home_stock;
     /// one bit per row of DropFlags (acnh_publish_today.cpp): that visit is done today
     uint32_t DropMask(const live::LiveSnapshot& s);
     /// UniqueID of an EventFlags<table> key ("EventFlagsPlayerParam" / "EventFlagsLandParam"), -1.

@@ -324,36 +324,29 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             int pockets, room, home;
         };
         std::vector<Have> hv;
-        const auto key_of = [&](const live::Item& it) {
-            const auto* ci = cat->FindItem(it.id);
-            return StackKey(it.id, it.free, ci ? std::string_view{ci->label} : std::string_view{});
-        };
+        std::array<uint32_t, 40> keys{};
         for (int i = 0; i < slots; ++i) {
             const live::Item& it = s.pockets[i];
             if (it.Empty())
                 continue;
-            auto h = std::find_if(hv.begin(), hv.end(), [&](const Have& x) { return x.key == key_of(it); });
+            const uint32_t key = keys[static_cast<size_t>(i)] = KeyOf(it);
+            auto h = std::find_if(hv.begin(), hv.end(), [&](const Have& x) { return x.key == key; });
             if (h == hv.end())
-                hv.push_back({key_of(it), it.id, it.free, 0, 0, 0}), h = hv.end() - 1;
+                hv.push_back({key, it.id, it.free, 0, 0, StoredCount(s, key)}), h = hv.end() - 1;
             const auto* ci = cat->FindItem(it.id);
             const int mx = ci ? ci->stack_max : 0;
             const int n = StackCount(*cat, it);
             h->pockets += n;
             h->room += mx > 1 ? std::max(0, mx - n) : 0;
         }
-        for (const live::Item& it : s.chest)
-            if (!it.Empty())
-                for (auto& h : hv)
-                    if (h.key == key_of(it))
-                        h.home += StackCount(*cat, it);
         const bool chest_read = !s.chest.empty();
         int chest_n = 0;
         for (const live::Item& it : s.chest)
             chest_n += it.Empty() ? 0 : 1;
         const int chest_cap = house::Cap(s);
-        const auto have_of = [&](const live::Item& it) -> const Have* {
+        const auto have_of = [&](int i) -> const Have* {
             for (const Have& h : hv)
-                if (h.key == key_of(it))
+                if (h.key == keys[static_cast<size_t>(i)])
                     return &h;
             return nullptr;
         };
@@ -363,7 +356,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             for (int i = 0; i < slots && cur < 0; ++i) {
                 if (s.pockets[i].Empty())
                     continue;
-                const Have* h = have_of(s.pockets[i]);
+                const Have* h = have_of(i);
                 if (pass == 2 || (h && h->room > 0 && (pass == 1 || h->home > 0)))
                     cur = i;
             }
@@ -376,7 +369,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             const bool in = i < slots;
             const live::Item& it = s.pockets[i];
             const int n = in && !it.Empty() ? StackCount(*cat, it) : 0;
-            const Have* h = n > 0 ? have_of(it) : nullptr;
+            const Have* h = n > 0 ? have_of(i) : nullptr;
             o.I(p + "in", in ? 1 : 0);
             o.T(p + "icon", n > 0 ? std::string{Key} + "icon/item/" + std::to_string(it.id) + "?s=96&trim=1" : "");
             o.I(p + "n", n);
@@ -392,7 +385,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             facts({});
         } else {
             const live::Item& it = s.pockets[cur];
-            const Have& h = *have_of(it);
+            const Have& h = *have_of(cur);
             const int take = chest_read ? std::min(h.room, h.home) : 0;
             band_flat = true;
             // WHY: critic round 5: one pocket mark: the kicker takes the With you bag (icon/menu/Bag)
@@ -422,7 +415,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         list(3, {}, "");
         std::vector<const Have*> fill;
         for (const Have& h : hv)
-            if (chest_read && h.room > 0 && h.home > 0 && !(cur >= 0 && h.key == key_of(s.pockets[cur])))
+            if (chest_read && h.room > 0 && h.home > 0 && !(cur >= 0 && h.key == keys[static_cast<size_t>(cur)]))
                 fill.push_back(&h);
         // WHY: final critic 12-16: with nothing to fill, no "Fill from storage" line: the storage meter takes the row
         o.T("m2.f.l", chest_read && !fill.empty() ? "Fill from storage" : "");
@@ -448,14 +441,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         static const uint32_t kCooking = Crc32("Cooking");
         // WHY: the dish picked in the game's cooking menu is not read, so the page shows only what is read: the cooking recipes you know and what you hold; the kitchen takes from the pockets and from home storage (game text DIALOG_Msg 10101)
         const auto& recipes = cat->Recipes();
-        std::unordered_map<uint16_t, int> in_home;
-        if (StorageServes(s))
-            for (const auto& it : s.chest)
-                if (!it.Empty())
-                    in_home[it.id] += StackCount(*cat, it);
+        const bool storage = StorageServes(s);
         const auto on_hand = [&](uint16_t id) {
-            const auto f = in_home.find(id);
-            return in_pockets(id) + (f == in_home.end() ? 0 : f->second);
+            return in_pockets(id) + (storage ? StoredCount(s, StackKey(id, 0, "")) : 0);
         };
         const auto knows = [&](const Catalog::Recipe& r) {
             return r.uid < 2048 && (s.recipe_collect[r.uid >> 3] >> (r.uid & 7)) & 1;

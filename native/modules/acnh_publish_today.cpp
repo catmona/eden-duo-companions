@@ -159,7 +159,7 @@ void Publisher::UpdateDaily(const live::LiveSnapshot& s) {
     // WHY: the game's own flag EventFlagsNpcMemoryParam 60 GotRecipeorMaterial, cleared at the day roll; the recipe count also rises from bottles and balloons
     add("diy", xs.recipes > 0);
     add("balloon", xs.daily[D::Balloon] > 0);
-    add("gul", PlayerFlag(s, "JohnnyQuestFinishFlag") > 0);
+    add("gul", visit::Done("gul", [&](const char* f) { return PlayerFlag(s, f); }));
     add("react", xs.daily[D::React] > 0);
     add("stop", xs.daily[D::Stop] > 0);
     add("kicks", xs.daily[D::KicksTalk] > 0 || xs.daily[D::KicksBuy] > 0);
@@ -634,12 +634,11 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     }
     o_today.I("chk.res.n", nres);
     o_today.T("visitor.note", "");
-    TodoFacts(s, gdt.m, gdt.d, bd, vis, drop_mask);
+    TodoFacts(s, gdt.m, gdt.d, bd, vis);
 }
 
 void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
-                          const std::vector<std::pair<int, std::string>>& bd, const std::vector<std::string>& vis,
-                          uint32_t drop_mask) {
+                          const std::vector<std::pair<int, std::string>>& bd, const std::vector<std::string>& vis) {
     const Lang l = static_cast<Lang>(std::max(lang, 0));
     const bool de = l == Lang::EUde;
     Catalog* cat = services.catalog;

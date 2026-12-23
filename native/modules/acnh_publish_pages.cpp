@@ -1194,15 +1194,11 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
         const auto* ci = cat.FindItem(it.id);
         const int64_t sell = ci && ci->price > 0 ? (it.id == s.fruit ? ci->price / 20 : ci->price / 4) : 0;
         int held = 0, stor = 0;
-        const auto same = [&, key = StackKey(it.id, it.free, ci ? ci->label : "")](const live::Item& x) {
-            return !x.Empty() && StackKey(x.id, x.free, ci ? ci->label : "") == key;
-        };
+        const uint32_t key = KeyOf(it);
         for (int i = 0; i < s.pocket_slots && i < 40; ++i)
-            if (same(s.pockets[i]))
+            if (!s.pockets[i].Empty() && KeyOf(s.pockets[i]) == key)
                 held += StackCount(cat, s.pockets[i]);
-        for (const auto& c : s.chest)
-            if (same(c))
-                stor += StackCount(cat, c);
+        stor = StoredCount(s, key);
         FactTags(o_bag, widths, "pk.v.", std::array<const char*, 3>{"sell", "held", "stor"},
                  std::array<std::string, 3>{de ? "Verkaufspreis" : "Sells for", de ? "Dabei" : "With you", de ? "Im Lager" : "In storage"},
                  std::array<std::string, 3>{sell > 0 ? Num(sell) : "", Num(held), chest ? Num(stor) : ""});

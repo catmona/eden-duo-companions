@@ -3,6 +3,7 @@
 
 // WHY: read from the save (Land.Shop, acnh_live.h M::Stock*): Nook Shopping's daily selection, Redd's boat, Leif's stall, the Able Sisters' racks; not read: the catalog cursor, Kicks' and Saharah's stock, today's orders, Daisy Mae's last price, Label's theme and what the player wears
 #include "acnh_publish.h"
+#include "acnh_stack_key.h"
 #include "acnh_publish_detail.h"
 
 #include <algorithm>
@@ -163,9 +164,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                 if (!s.pockets[i].Empty() && s.pockets[i].id == it)
                     n += StackCount(*cat, s.pockets[i]);
         } else {
-            for (const auto& c : s.chest)
-                if (!c.Empty() && c.id == it)
-                    n += StackCount(*cat, c);
+            n = StoredCount(s, StackKey(it, 0, ""));
         }
         return n;
     };

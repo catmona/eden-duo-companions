@@ -181,6 +181,7 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
         }
         return o;
     };
+    constexpr int HeldLineW = 258;
     // WHY: these works' fakes change at night
     constexpr std::array<uint16_t, 5> Haunted{1337, 6, 12535, 66, 28};
     const auto first = [](const std::string& n) { return n.substr(0, n.find(' ')); };
@@ -219,10 +220,14 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
                            : de ? "Du hast " + num(static_cast<int64_t>(own.size() + fakes.size())) + " Werke"
                                 : "You hold " + num(static_cast<int64_t>(own.size() + fakes.size())) + " works");
     std::string f0b = own.empty() && fakes.empty() ? (de ? "Weder in den Taschen noch im Lager" : "None in your pockets or storage") : "";
+    const std::string real_w = de ? "Echt: " : "Real: ", fake_w = de ? "Fälschung: " : "Fake: ";
     if (!own.empty())
-        f0b = join(de ? "Echt: " : "Real: ", own, 258);
+        f0b = join(real_w, own, HeldLineW);
     if (!fakes.empty())
-        f0b = join((f0b.empty() ? "" : f0b + " · ") + (de ? "Fälschung: " : "Fake: "), fakes, 258);
+        f0b = join((f0b.empty() ? "" : f0b + " · ") + fake_w, fakes, HeldLineW);
+    // WHY: with real and fake works on the one line, names that do not fit give way to the two counts
+    if (!own.empty() && !fakes.empty() && DrawnW(widths, f0b, 20) > NameFits(HeldLineW))
+        f0b = real_w + num(static_cast<int64_t>(own.size())) + " · " + fake_w + num(static_cast<int64_t>(fakes.size()));
     o_artv5.T("art.v5.f0b", f0b);
     o_artv5.T("art.v5.f1", de ? num(static_cast<int64_t>(haunt.size())) + " Fälschungen ändern sich nachts"
                               : num(static_cast<int64_t>(haunt.size())) + " fakes change at night");
