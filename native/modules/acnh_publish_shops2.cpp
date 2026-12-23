@@ -498,7 +498,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             name = name_of(lk->id, lk->free);
             if (s.donated_ok) {
                 band = donated(lk->id) ? 0 : 1;
-                band_txt = band ? "Keep one for the museum - not donated yet" : "Donated to the museum";
+                band_txt = band ? "Not donated yet: keep one" : "Donated to the museum";
                 band_face = std::string{Key} + "icon/npc/owl?s=36&trim=1";
             }
             segs.push_back({0, std::string{who} + " pays", true});

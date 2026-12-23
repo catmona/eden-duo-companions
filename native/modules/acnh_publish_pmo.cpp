@@ -61,8 +61,8 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
 
     const auto book = [&](uint16_t item) {
         for (int k = 0; k < 3; ++k)
-            for (const auto& c : cat->Critters(k))
-                if (c.item == item && !c.res.empty()) // WHY: the fish table's art-less "Stone" row is no catch
+            for (const auto& c : cat->Book(k))
+                if (c.item == item)
                     return k;
         return -1;
     };

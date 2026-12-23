@@ -100,6 +100,13 @@ std::string When(const Page& p, const std::string& name) {
     return "no such mark";
 }
 
+std::string Today(const Page& p, const std::string& name) {
+    for (const std::string row : {"cal.t.", "cal.t.0.", "cal.t.1.", "cal.t.2."})
+        if (const auto it = p.find(row + "name"); it != p.end() && it->second == name)
+            return p.at(row + "sub");
+    return "not today";
+}
+
 int Listed(const Page& p, const std::string& name) {
     int n = p.at("cal.p.name") == name;
     for (int i = 0; i < 6; ++i)
@@ -114,10 +121,13 @@ int main() {
         const auto on = [&](int m, int d) { return Show(t, 2028, m, DayOf(2028, m, d), hemi); };
         CHECK(When(on(4, 28), "May Day") == "tomorrow");
         CHECK(When(on(4, 29), "May Day") == "until May 7");
-        CHECK(When(on(5, 1), "May Day") == "until May 7");
-        CHECK(When(on(5, 7), "May Day") == "until May 7");
+        for (const int d : {1, 7}) {
+            const Page p = on(5, d);
+            CHECK(Today(p, "May Day") == "until May 7");
+        }
+        CHECK(When(on(5, 1), "May Day") == "no such mark");
         CHECK(Listed(on(5, 1), "May Day") == 1);
-        CHECK(When(on(5, 8), "May Day") != "until May 7");
+        CHECK(Listed(on(5, 8), "May Day") == 0);
 
         CHECK(When(on(2, 27), "Festivale") == "tomorrow");
         CHECK(When(on(2, 28), "Festivale") == "today");
@@ -128,8 +138,13 @@ int main() {
         Input in;
         in.y = 2028, in.m = 5, in.hemi = hemi, in.events = &t;
         const Month m = Compute(in);
-        CHECK(m.seasons.size() == 1 && m.seasons[0].from == DayOf(2028, 4, 29) && m.seasons[0].to == DayOf(2028, 5, 7));
-        CHECK(m.day[1].empty());
+        int spans = 0, starts = 0;
+        for (const Entry& e : m.seasons)
+            spans += e.kind == Kind::Term && e.from == DayOf(2028, 4, 29) && e.to == DayOf(2028, 5, 7);
+        for (const auto& day : m.day)
+            for (const Entry& e : day)
+                starts += e.kind == Kind::Term;
+        CHECK(spans == 1 && starts == 0);
     }
     std::printf("%s\n", fails ? "FAIL" : "acnh_calendar_days_test ok");
     return fails ? 1 : 0;

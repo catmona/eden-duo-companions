@@ -248,6 +248,8 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
                 r.sub = ShopLine(*st);
                 if (!st->open)
                     r.v = "closed", r.dim = 1;
+            } else {
+                r.sub = lang == static_cast<int>(Lang::EUde) ? "Zeiten unbekannt" : "hours not known";
             }
             a.push_back(std::move(r));
         }

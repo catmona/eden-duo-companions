@@ -78,6 +78,11 @@ constexpr May MayAppear(int need, int type) {
     return Rain(type) == (need == 4) ? May::Yes : May::No;
 }
 
+/// The turnip price that runs, 0-11 = Mon AM .. Sat PM; -1 on Sunday. `weekday` (0 Sunday) is the game day's.
+constexpr int TurnipHalf(int weekday, int h) {
+    return weekday == 0 ? -1 : (weekday - 1) * 2 + (DayHour(h) >= 7 ? 1 : 0);
+}
+
 /// An event's part of its game day, from the calendar table's hours (end at or before begin = after midnight).
 enum class Part { Before, On, Over };
 constexpr Part PartOf(int begin, int end, int h) {

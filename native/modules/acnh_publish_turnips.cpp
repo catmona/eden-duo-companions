@@ -23,7 +23,7 @@ void Publisher::BuildTurnips(const live::LiveSnapshot& s) {
     turnips::PageInput in;
     const int64_t today = GameDay(s);
     const int wday = static_cast<int>((today + 4) % 7); // WHY: 0 = Sunday; the game day runs 5 AM to 5 AM
-    in.now = wday == 0 ? -1 : (wday - 1) * 2 + (s.h >= 12 || s.h <= 4 ? 1 : 0);
+    in.now = facts::TurnipHalf(wday, s.h);
     const auto bells = [](uint32_t v) { return v < 10000 ? static_cast<int>(v) : 0; };
     in.buy = bells(s.kabu_sun);
     for (size_t i = 0; i < in.price.size(); ++i)
@@ -101,7 +101,7 @@ void Publisher::TurnipBook(const live::LiveSnapshot& s, Out& o) {
     if (s.clock_ok && s.kabu_ok) {
         const int64_t today = GameDay(s);
         const int wday = static_cast<int>((today + 4) % 7);
-        const int now = wday == 0 ? -1 : (wday - 1) * 2 + (s.h >= 12 || s.h <= 4 ? 1 : 0);
+        const int now = facts::TurnipHalf(wday, s.h);
         const auto bells = [](uint32_t v) { return v < 10000 ? static_cast<int>(v) : 0; };
         std::array<int, 12> price{};
         for (size_t i = 0; i < price.size(); ++i)

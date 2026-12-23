@@ -78,8 +78,8 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     static const uint32_t kFruit = Crc32("Fruit");
     const auto kind_of = [&](uint16_t id) -> int {
         for (int k = 0; k < 3; ++k)
-            for (const auto& c : cat->Critters(k))
-                if (c.item == id && !c.res.empty())
+            for (const auto& c : cat->Book(k))
+                if (c.item == id)
                     return k;
         const auto* ci = cat->FindItem(id);
         return ci && ci->kind == kFruit ? 3 : -1;
@@ -131,11 +131,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     o_shop.T("shop.drop", pockets ? Num(sell * 4 / 5) : "");
 
     // WHY: turnips sell at this half-day's price, Monday to Saturday
-    int64_t price = 0;
-    if (s.clock_ok && s.kabu_ok && s.wday >= 1 && s.wday <= 6)
-        price = s.kabu[2 + (s.wday - 1) * 2 + (s.h >= 12 ? 1 : 0)];
-    if (price >= 10000)
-        price = 0;
+    const int64_t price = TurnipPrice(s);
     o_shop.I("shop.turn.on", price > 0 ? 1 : 0);
     o_shop.I("shop.turn.off", price > 0 ? 0 : 1);
     o_shop.T("shop.turn.txt", price > 0 ? Num(price * turnips) : "");

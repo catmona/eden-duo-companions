@@ -86,6 +86,12 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         uint32_t hours;
         bool leaving;
     };
+    // WHY: before 5 AM on the 1st the old month's creatures are still out
+    const auto old_month = [&](int i) { return !CritterHours(*cat, k, all[i].item, s.mo, s.hemi); };
+    const auto leaves = [&](int i) {
+        const std::string d = std::to_string(cal::MonthDays(s.y, s.mo));
+        return old_month(i) ? Clock(5, de) : de ? d + ". " + mon(s.mo) : mon(s.mo) + " " + d;
+    };
     std::vector<Row> now, later;
     int nm = 0, nt = 0;
     std::vector<std::pair<int, uint32_t>> tmr;
@@ -324,8 +330,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         std::string line = short_place(info) + sep + hrs;
         std::string pill;
         if (row->leaving) {
-            const int last = cal::MonthDays(s.y, s.mo);
-            pill = de ? "Bis " + std::to_string(last) + ". " + mon(s.mo) : "Until " + mon(s.mo) + " " + std::to_string(last);
+            pill = (de ? "Bis " : "Until ") + leaves(row->i);
         } else {
             line += sep + months(row->i);
         }
@@ -433,8 +438,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     const auto mline = [&](const Row& row, const CritterInfo& info) {
         std::string tail;
         if (row.leaving) {
-            const int last = cal::MonthDays(s.y, s.mo);
-            tail = de ? "bis " + std::to_string(last) + ". " + mon(s.mo) : "leaves " + mon(s.mo) + " " + std::to_string(last);
+            tail = (de ? "bis " : old_month(row.i) ? "leaves at " : "leaves ") + leaves(row.i);
         } else {
             tail = months(row.i);
         }
@@ -549,10 +553,8 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.I("crit.c.now.x", 12 + static_cast<int>((s.h + s.mi / 60.0) * (360 - 24) / 24.0) - 5);
     }
     std::string pill;
-    if (cr->leaving) {
-        const int last = cal::MonthDays(s.y, s.mo);
-        pill = de ? "Bis " + std::to_string(last) + ". " + mon(s.mo) : "Until " + mon(s.mo) + " " + std::to_string(last);
-    }
+    if (cr->leaving)
+        pill = (de ? "Bis " : "Until ") + leaves(cr->i);
     o_crit.T("crit.c.leave", pill);
     o_crit.I("crit.c.leave.on", pill.empty() ? 0 : 1);
     const int pw = tw(pill, 5) + 28, px = 522 + tw(hrs, 5) + 16;

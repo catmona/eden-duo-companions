@@ -482,7 +482,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     if (s.bank >= 2000) {
         const int64_t first = DaysFromCivil(g.m == 12 ? g.y + 1 : g.y, g.m % 12 + 1, 1);
         soon.push_back({first, std::string{Key} + "ui/tex/LBellCounterRT/IconBell^w?w=80&h=80",
-                        Num(facts::Interest(s.bank)) + (de ? " Sternis Zinsen" : " Bells interest")});
+                        (de ? "Zinsen " : "Interest ") + Num(facts::Interest(s.bank))});
     }
     if (!later.icon.empty() && rows.size() < 6)
         rows.push_back(later);

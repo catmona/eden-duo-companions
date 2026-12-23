@@ -327,10 +327,7 @@ void Publisher::BagRows(const live::LiveSnapshot& s, Catalog& cat) {
     if (!s.chest.empty())
         row("s", ns, "storage", Num(stored));
     if (s.clock_ok) {
-        const int64_t v = s.wday == 0 ? s.kabu_sun
-                          : s.wday >= 1 && s.wday <= 6
-                              ? s.kabu[2 + (s.wday - 1) * 2 + (s.h >= 12 ? 1 : 0)]
-                              : 0;
+        const int64_t v = cal::WeekdayOf(GameDay(s)) == 0 ? s.kabu_sun : TurnipPrice(s);
         if (v > 0)
             row("s", ns, "turnip", Num(v) + bells);
     }

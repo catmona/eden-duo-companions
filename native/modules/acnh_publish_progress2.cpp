@@ -196,11 +196,13 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     case 1: {
         title("Drop-off box", "");
         int at = -1;
+        // WHY: the box's own sign (TalkObj OBJ_PurchaseBox 101): turnips are traded inside the store only
+        const auto turnips = [](uint16_t id) { return field::Turnips(id) > 0; };
         if (s.bag_cursor >= 0 && s.bag_cursor < slots && !s.pockets[s.bag_cursor].Empty())
             at = s.bag_cursor;
         for (int i = 0; at < 0 && i < slots; ++i)
             if (!s.pockets[i].Empty())
-                if (const auto* ci = cat->FindItem(s.pockets[i].id); ci && ci->price > 0)
+                if (const auto* ci = cat->FindItem(s.pockets[i].id); ci && ci->price > 0 && !turnips(s.pockets[i].id))
                     at = i;
         if (at < 0) {
             look(ui + "icon/box?s=190", ui + "icon/pocket?s=34", "Nothing \xC2\xB7 in your pockets", "Nothing to drop off");
@@ -213,8 +215,9 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         const live::Item& it = s.pockets[at];
         const auto* ci = cat->FindItem(it.id);
         const int64_t n = StackCount(*cat, it);
-        const int64_t counter = ci && ci->price > 0 ? ci->price / 4 * n : 0;
-        const int64_t box = counter * 8 / 10;
+        const bool inside = turnips(it.id);
+        const int64_t counter = NookPays(s, it.id) * n;
+        const int64_t box = inside ? 0 : counter * 8 / 10;
         static const uint32_t kMus[] = {Crc32("Fossil"), Crc32("Insect"), Crc32("Fish"), Crc32("DiveFish"),
                                         Crc32("Picture"), Crc32("Sculpture")};
         const bool museum = ci && std::find(std::begin(kMus), std::end(kMus), ci->kind) != std::end(kMus);
@@ -247,12 +250,14 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             band(3, std::string{Key} + "icon/npc/owl?s=36&trim=1", "Blathers still wants this one");
         else if (museum && donated)
             band(2, std::string{Key} + "icon/npc/owl?s=36&trim=1", "Blathers has this one");
+        else if (inside)
+            band(1, ui + "icon/box?s=36", "Turnips sell at the counter only");
         else if (counter > 0)
             band(1, ui + "icon/box?s=36", "The box takes it at any hour");
         else
             band(1, ui + "icon/pocket?s=36", "Nook's Cranny does not buy this one");
-        facts({{"Box pays", bell34, counter > 0 ? Num(box) : ""},
-               {"Paid", ui + "icon/timer?s=34", "Tomorrow"},
+        facts({{"Box pays", bell34, box > 0 ? Num(box) : ""},
+               {"Paid", ui + "icon/timer?s=34", inside ? "" : "Tomorrow"},
                {"Counter pays", bell34, counter > 0 ? Num(counter) : ""}});
         std::vector<Row> rs;
         if (wanted)
@@ -267,14 +272,15 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 if (s.pockets[i].Empty())
                     continue;
                 const auto* pi = cat->FindItem(s.pockets[i].id);
-                if (!pi || pi->price <= 0 || std::find(std::begin(kKeep), std::end(kKeep), pi->kind) != std::end(kKeep))
+                if (!pi || pi->price <= 0 || turnips(s.pockets[i].id) || std::find(std::begin(kKeep), std::end(kKeep), pi->kind) != std::end(kKeep))
                     continue;
-                all += pi->price / 4 * StackCount(*cat, s.pockets[i]) * 8 / 10;
-                all_counter += pi->price / 4 * StackCount(*cat, s.pockets[i]);
+                const int64_t pays = NookPays(s, s.pockets[i].id) * StackCount(*cat, s.pockets[i]);
+                all += pays * 8 / 10;
+                all_counter += pays;
                 ++things;
             }
             if (things > 1 && all > box) {
-                rs.push_back({ui + "icon/bellr?s=64", "With the " + std::to_string(things - 1) + " other things you carry",
+                rs.push_back({ui + "icon/bellr?s=64", things == 2 ? "With the other thing you carry" : "With the " + std::to_string(things - 1) + " other things you carry",
                               "Box " + Num(all) + " · Counter " + Num(all_counter)});
             }
         }

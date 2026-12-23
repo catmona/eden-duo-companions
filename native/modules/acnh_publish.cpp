@@ -641,12 +641,15 @@ int Publisher::NextKk(const live::LiveSnapshot& s) {
     return -1;
 }
 
+int64_t TurnipPrice(const live::LiveSnapshot& s) {
+    const int half = s.clock_ok && s.kabu_ok ? facts::TurnipHalf(static_cast<int>(((GameDay(s) % 7) + 11) % 7), s.h) : -1; // WHY: 1970-01-01 was a Thursday
+    const uint32_t v = half < 0 ? 0 : s.kabu[static_cast<size_t>(2 + half)];
+    return v < 10000 ? v : 0;
+}
+
 int64_t Publisher::NookPays(const live::LiveSnapshot& s, uint16_t item) {
-    if (const int n = field::Turnips(item); n > 0) {
-        const int wd = s.clock_ok ? static_cast<int>(((GameDay(s) % 7) + 11) % 7) : 0; // WHY: 1970-01-01 was a Thursday
-        const uint32_t v = s.kabu_ok && wd >= 1 ? s.kabu[static_cast<size_t>(2 + (wd - 1) * 2 + (facts::DayHour(s.h) >= 7))] : 0;
-        return v < 10000 ? int64_t{v} * n : 0;
-    }
+    if (const int n = field::Turnips(item); n > 0)
+        return TurnipPrice(s) * n;
     const auto* it = services.catalog ? services.catalog->FindItem(item) : nullptr;
     return !it || it->price <= 0 ? 0 : item == s.fruit ? it->price / 20 : it->price / 4;
 }

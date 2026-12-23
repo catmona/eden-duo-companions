@@ -57,6 +57,8 @@ namespace acnh {
 uint32_t CritterHours(Catalog& cat, int kind, uint16_t item, int mo, int hemi);
 /// The same for the clock's own day, the old month until 5 AM on the 1st.
 uint32_t CritterToday(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s);
+/// Bells Nook's Cranny pays for one turnip this half day; 0 = Sunday, or not read.
+int64_t TurnipPrice(const live::LiveSnapshot& s);
 
 /// Width the runtime measures for `text` at text_scale 10 with the package font ("ui:40":
 /// Seurat-B + ParkExt from the player's romfs), i.e. Canvas::MeasureText(text, 10).

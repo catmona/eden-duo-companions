@@ -95,6 +95,16 @@ void EventHours() {
     CHECK(PartOf(23, 2, 22) == Part::Before && PartOf(23, 2, 1) == Part::On && PartOf(23, 2, 2) == Part::Over);
     CHECK(PartOf(5, 5, 5) == Part::On && PartOf(5, 5, 4) == Part::On);
 }
+void TurnipHalves() {
+    CHECK(TurnipHalf(0, 9) == -1);
+    CHECK(TurnipHalf(1, 5) == 0);
+    CHECK(TurnipHalf(1, 11) == 0);
+    CHECK(TurnipHalf(1, 12) == 1);
+    CHECK(TurnipHalf(1, 23) == 1);
+    CHECK(TurnipHalf(1, 4) == 1);
+    CHECK(TurnipHalf(6, 11) == 10);
+    CHECK(TurnipHalf(6, 0) == 11);
+}
 } // namespace
 
 int main() {
@@ -104,6 +114,7 @@ int main() {
     TheSky();
     InThisWeather();
     EventHours();
+    TurnipHalves();
     std::printf("acnh facts: %s\n", fails ? "FAIL" : "all checks passed");
     return fails ? 1 : 0;
 }
