@@ -257,7 +257,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     uint64_t key = Mix(0x3a43, static_cast<uint64_t>(lang + 2));
     key = Mix(key, (uint64_t(ok) << 1) | uint64_t(clk) | (uint64_t(force) << 2) | (uint64_t(here) << 3) |
                        (uint64_t(mm_visit) << 4));
-    key = Mix(key, clk ? (uint64_t(s.mo) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
+    key = Mix(key, clk ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = Mix(key, static_cast<uint64_t>(s.weather_today + 2));
     key = Mix(key, mus_key);
     key = Mix(key, xs.collect_ok ? MixBytes(1, xs.collect_bits.data(), xs.collect_bits.size()) : 0);
@@ -328,7 +328,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
                 const critday::Under out = critday::Weather(CritterToday(*cat, k, c.item, s),
                                                             CritterWeather(*cat, k, c.item), sky, s.h);
                 const uint32_t hrs = out.yes;
-                unsure += !donated.contains(c.item) && (out.maybe >> s.h & 1);
+                unsure += sky.size() == 24 && !donated.contains(c.item) && (out.maybe >> s.h & 1);
                 if (!hrs)
                     continue;
                 const auto* it = cat->FindItem(c.item);
@@ -490,7 +490,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     mz_was = on;
     uint64_t key = Mix(0x3157, static_cast<uint64_t>(lang + 2));
     key = Mix(key, (uint64_t(on) << 1) | uint64_t(clk) | (uint64_t(mz_visit) << 2));
-    key = Mix(key, clk ? (uint64_t(s.mo) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
+    key = Mix(key, clk ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = Mix(key, xs.collect_ok ? MixBytes(1, xs.collect_bits.data(), xs.collect_bits.size()) : 0);
     const int slots = std::min<int>(s.pocket_slots, 40);
     key = Mix(key, s.pockets_ok ? 1 : 0);

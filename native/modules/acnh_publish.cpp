@@ -588,18 +588,24 @@ bool Publisher::EventDay(std::string_view label, int64_t day, int hemi) const {
 facts::Part Publisher::EventPart(std::string_view label, int h, int* until) const {
     if (until)
         *until = 5;
-    const Bcsv* t = services.catalog ? services.catalog->Table("CalendarEventParam") : nullptr;
-    const uint32_t klab = Bcsv::Key("LabelLong", "string64");
-    const uint32_t kb = Bcsv::Key("EventBegin", "u8"), ke = Bcsv::Key("EventEnd", "u8");
-    if (t && t->Has(kb) && t->Has(ke))
-        for (size_t r = 0; r < t->Rows(); ++r)
-            if (t->Str(r, klab) == label) {
-                const int end = static_cast<int>(t->U(r, ke)) % 24;
-                if (until)
-                    *until = end;
-                return facts::PartOf(static_cast<int>(t->U(r, kb)) % 24, end, h);
-            }
-    return facts::Part::On;
+    auto at = event_hours.find(std::string{label});
+    if (at == event_hours.end()) {
+        const Bcsv* t = services.catalog ? services.catalog->Table("CalendarEventParam") : nullptr;
+        const uint32_t kb = Bcsv::Key("EventBegin", "u8"), ke = Bcsv::Key("EventEnd", "u8");
+        if (!t || !t->Has(kb) || !t->Has(ke))
+            return facts::Part::On;
+        at = event_hours.emplace(label, std::pair{-1, -1}).first;
+        const uint32_t klab = Bcsv::Key("LabelLong", "string64");
+        for (size_t r = 0; r < t->Rows() && at->second.first < 0; ++r)
+            if (t->Str(r, klab) == label)
+                at->second = {static_cast<int>(t->U(r, kb)) % 24, static_cast<int>(t->U(r, ke)) % 24};
+    }
+    const auto [begin, end] = at->second;
+    if (begin < 0)
+        return facts::Part::On;
+    if (until)
+        *until = end;
+    return facts::PartOf(begin, end, h);
 }
 
 bool Publisher::EventOn(const live::LiveSnapshot& s, std::string_view label, bool with_ready) {
@@ -647,11 +653,16 @@ int64_t TurnipPrice(const live::LiveSnapshot& s) {
     return v < 10000 ? v : 0;
 }
 
-int64_t Publisher::NookPays(const live::LiveSnapshot& s, uint16_t item) {
-    if (const int n = field::Turnips(item); n > 0)
-        return TurnipPrice(s) * n;
-    const auto* it = services.catalog ? services.catalog->FindItem(item) : nullptr;
+int64_t NookUnit(const Catalog* cat, const live::LiveSnapshot& s, uint16_t item) {
+    if (field::Turnips(item) > 0)
+        return TurnipPrice(s);
+    const auto* it = cat ? cat->FindItem(item) : nullptr;
+    // WHY: the shop pays a quarter of ItemParam Price, a twentieth for the island's own fruit
     return !it || it->price <= 0 ? 0 : item == s.fruit ? it->price / 20 : it->price / 4;
+}
+
+int64_t Publisher::NookPays(const live::LiveSnapshot& s, uint16_t item) {
+    return NookUnit(services.catalog, s, item) * std::max(field::Turnips(item), 1);
 }
 
 int Publisher::KkDay(const live::LiveSnapshot& s, const live::ExtraSnapshot& x) {

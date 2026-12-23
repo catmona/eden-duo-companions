@@ -11,19 +11,18 @@
 
 namespace acnh::critday {
 
-/// The clock's calendar day over a month's start. WHY: the game day turns at 5 AM, so hours 0-4 of the 1st keep
-/// the old month's creatures
+// WHY: the game day turns at 5 AM, so hours 0-4 of the 1st keep the old month's creatures
 constexpr uint32_t OverFirst(uint32_t old_month, uint32_t new_month) {
     return (old_month & 0x1fu) | (new_month & ~0x1fu);
 }
 
-/// The hours of `hours` a creature is out in this weather, and those it may be out in (snow says nothing).
 struct Under {
     uint32_t yes = 0, maybe = 0;
 };
-/// `sky`: the game day's 24 types by clock hour, empty = not read (then the hours alone count).
 inline Under Weather(uint32_t hours, int need, const std::vector<int>& sky, int h) {
-    if (sky.size() != 24 || need == 7)
+    if (sky.size() != 24)
+        return need == 4 ? Under{0, hours & 0xffffffu} : Under{hours & 0xffffffu, 0};
+    if (need == 7)
         return {hours & 0xffffffu, 0};
     Under o;
     for (int x = 0; x < 24; ++x) {
@@ -39,16 +38,35 @@ inline Under Weather(uint32_t hours, int need, const std::vector<int>& sky, int 
     return o;
 }
 
-/// A day's split put under the sky: what the weather keeps in leaves the lists. dry / wet / unsure count the ones
-/// whose hour it is and that wait for dry weather, for rain, or for a word on snow.
+enum class Wait { None, RainEnds, SnowEnds, Rain };
+struct Outlook {
+    uint32_t out = 0;
+    Wait wait = Wait::None;
+};
+inline Outlook Look(uint32_t hours, int need, const std::vector<int>& sky, int h) {
+    const Under u = Weather(hours, need, sky, h);
+    Outlook o{sky.size() != 24 ? hours & 0xffffffu : u.yes | (h < 5 ? u.maybe & ~0x1fu : 0u)};
+    const auto first = [h](uint32_t m) {
+        int x = h;
+        while (x < 24 && !((m >> x) & 1))
+            ++x;
+        return x;
+    };
+    if (const int at = first(o.out); at < 24 && at > first(hours))
+        o.wait = need == 4 ? Wait::Rain : facts::Snow(sky[static_cast<std::size_t>(at - 1)]) ? Wait::SnowEnds : Wait::RainEnds;
+    return o;
+}
+
 struct Waits {
-    int dry = 0, wet = 0, unsure = 0;
+    int dry = 0, wet = 0, unsure = 0, other = 0;
+    int All() const {
+        return dry + wet + unsure + other;
+    }
 };
 template <class Need>
 Waits UnderSky(Split& sp, const std::vector<int>& sky, int h, Need need) {
     Waits w;
-    if (sky.size() != 24)
-        return w;
+    const bool read = sky.size() == 24;
     std::vector<std::pair<int, uint32_t>> now, later, tomorrow;
     const auto put = [&](const std::pair<int, uint32_t>& c, bool hour) {
         const int n = need(c.first);
@@ -57,9 +75,11 @@ Waits UnderSky(Split& sp, const std::vector<int>& sky, int h, Need need) {
             now.push_back(c);
         else if ((u.yes & 0xffffffu) >> (h + 1))
             later.push_back(c);
-        else if (hour && ((u.maybe >> h) & 1))
+        else if (!hour || !read)
+            ++w.other;
+        else if ((u.maybe >> h) & 1)
             ++w.unsure;
-        else if (hour)
+        else
             ++(n == 4 ? w.wet : w.dry);
     };
     for (const auto& c : sp.now)
@@ -67,7 +87,7 @@ Waits UnderSky(Split& sp, const std::vector<int>& sky, int h, Need need) {
     for (const auto& c : sp.later)
         put(c, false);
     for (const auto& c : sp.tomorrow)
-        if (need(c.first) == 7) // WHY: tomorrow's weather is not read
+        if (const int n = need(c.first); n == 7 || (n == 3 && !read)) // WHY: tomorrow's weather is not read
             tomorrow.push_back(c);
     sp.now = std::move(now), sp.later = std::move(later), sp.tomorrow = std::move(tomorrow);
     return w;

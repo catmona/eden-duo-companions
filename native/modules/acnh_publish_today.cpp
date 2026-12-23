@@ -383,7 +383,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     o_today.I("kabu.sun", s.kabu_sun);
     // WHY: the game day runs from 5:00 AM
     const int gwd = s.h <= 4 ? (s.wday + 6) % 7 : s.wday;
-    const int now = s.clock_ok && gwd >= 1 ? (gwd - 1) * 2 + (s.h >= 12 || s.h <= 4 ? 1 : 0) : -1;
+    const int now = s.clock_ok && gwd >= 0 ? facts::TurnipHalf(gwd, s.h) : -1;
     o_today.I("kabu.now", now);
     double vmax = s.kabu_sun;
     for (int i = 0; i < 12; ++i)
@@ -419,9 +419,8 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         // WHY: ShopKabuka slot of the game day; PM from noon, or 0-4 AM of the next calendar day
         const bool sun = gw == 0;
         const int am = gw >= 1 ? (gw - 1) * 2 : 0;
-        const bool pm_time = s.h >= 12 || s.h <= 4;
         const int tam = sun ? (s.kabu_sun > 0) : (gw >= 1 && s.kabu[am + 2] > 0);
-        const int tpm = !sun && gw >= 1 && pm_time && s.kabu[am + 3] > 0;
+        const int tpm = !sun && gw >= 1 && facts::TurnipHalf(gw, s.h) % 2 == 1 && s.kabu[am + 3] > 0;
         o_today.I("chk.sun", sun);
         o_today.I("chk.turn.n", gw < 0 ? 0 : sun ? 1 : 2);
         o_today.I("chk.turn.0", tam);

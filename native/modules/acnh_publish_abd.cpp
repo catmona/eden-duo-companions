@@ -104,7 +104,7 @@ void Publisher::BuildAbd(const live::LiveSnapshot& s) {
     }
     const bool intr = save && next;
     o_abd.I("abd.int.on", intr ? 1 : 0);
-    o_abd.T("abd.int", intr ? (de ? "etwa " + Num(facts::Interest(s.bank)) + " Sternis" : "about " + Num(facts::Interest(s.bank)) + " Bells")
+    o_abd.T("abd.int", intr ? (facts::Interest(s.bank) < facts::MostInterest ? de ? "etwa " : "about " : "") + Num(facts::Interest(s.bank)) + (de ? " Sternis" : " Bells")
                             : "");
     o_abd.I("abd.put.on", 0);
     o_abd.I("abd.miles.on", mil ? 1 : 0);

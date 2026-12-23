@@ -271,7 +271,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     if (force == '2' && nd_visit == 0)
         nd_visit = 1;
     uint64_t key = Mix(0x5ad7, static_cast<uint64_t>(lang + 2));
-    key = Mix(key, (uint64_t(on) << 40) | uint64_t(nd_visit) << 8 | uint64_t(s.h >= 12));
+    key = Mix(key, (uint64_t(on) << 40) | uint64_t(nd_visit) << 8 | uint64_t(s.h));
     key = Mix(key, uint64_t(today & 0xFFFFFFFF));
     if (on) {
         key = Mix(key, (uint64_t(s.kabu_sun) << 20) ^ uint64_t(s.weather_today + 1) ^ (uint64_t(s.visitor_today) << 12));
@@ -317,22 +317,24 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     std::vector<Soon> soon;
     const std::string npc = std::string{Key} + "icon/npc/";
     const std::string turnip = std::string{Key} + "icon/item/7734?s=96&trim=1";
-    if (Weekday(today) == 0 && s.h < 12 && s.kabu_sun > 0)
+    if (visit::Here("boc", Weekday(today), s.h) && s.kabu_sun > 0)
         rows.push_back({std::string{Key} + "icon/item/7734?s=80&trim=1", Msg("String/Npc/STR_SNpcName", "boc", "Daisy Mae") + ": " +
                                               std::to_string(s.kabu_sun) + " till noon",
                         "Turnips for the week, around the island"});
-    if (Weekday(today) == 0 && s.h < 12 && s.kabu_sun > 0)
+    if (visit::Here("boc", Weekday(today), s.h) && s.kabu_sun > 0)
         now.push_back({npc + "boc?s=96", Num(s.kabu_sun) + (de ? " Sternis" : " Bells"),
                        de ? "Rüben von " + Msg("String/Npc/STR_SNpcName", "boc", "Daisy Mae")
                           : Msg("String/Npc/STR_SNpcName", "boc", "Daisy Mae") + "'s turnips"});
     // WHY: the save holds the week's turnip prices from Sunday
-    if (const int wd = Weekday(today); wd >= 1 && wd <= 6 && s.kabu_ok && s.kabu[2 + (wd - 1) * 2] > 0)
+    if (const int64_t v = TurnipPrice(s); v > 0) {
+        const bool early = facts::TurnipHalf(Weekday(today), s.h) % 2 == 0;
         rows.push_back({std::string{Key} + "icon/item/7734?s=80&trim=1",
-                        "Turnips sell for " + Num(s.kabu[2 + (wd - 1) * 2]) + " this morning",
-                        "At Nook's Cranny, until noon"});
-    if (const int wd = Weekday(today); wd >= 1 && wd <= 6 && s.kabu_ok && s.kabu[2 + (wd - 1) * 2] > 0)
-        now.push_back({turnip, Num(s.kabu[2 + (wd - 1) * 2]) + (de ? " Sternis" : " Bells"),
-                       de ? "Rübenpreis heute früh" : "Turnip price this morning"});
+                        "Turnips sell for " + Num(v) + (early ? " this morning" : " this afternoon"),
+                        early ? "At Nook's Cranny, until noon" : "At Nook's Cranny"});
+        now.push_back({turnip, Num(v) + (de ? " Sternis" : " Bells"),
+                       early ? (de ? "Rübenpreis heute früh" : "Turnip price this morning")
+                             : (de ? "Rübenpreis heute Nachmittag" : "Turnip price this afternoon")});
+    }
     {
         live::LiveSnapshot c = s;
         for (int k = 0; k < 7; ++k) {
@@ -355,11 +357,11 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
             }
         }
     }
-    if (s.visitor_ok && s.visitor_today > 0 && !s.visitor_label.empty() && s.visitor_label != "boc")
+    if (s.visitor_ok && s.visitor_today > 0 && !s.visitor_label.empty() && s.visitor_label != "boc" && visit::Here(s.visitor_label, Weekday(today), s.h))
         rows.push_back({npc + s.visitor_label + "?s=80",
-                        Msg("String/Npc/STR_SNpcName", s.visitor_label, s.visitor_label) + " is here today",
+                        Msg("String/Npc/STR_SNpcName", s.visitor_label, s.visitor_label) + ": " + visit::Today(visit::Of(s.visitor_label).where).en,
                         VisitWhat(s.visitor_label, de)});
-    if (s.visitor_ok && s.visitor_today > 0 && !s.visitor_label.empty() && s.visitor_label != "boc")
+    if (s.visitor_ok && s.visitor_today > 0 && !s.visitor_label.empty() && s.visitor_label != "boc" && visit::Here(s.visitor_label, Weekday(today), s.h))
         now.push_back({npc + s.visitor_label + "?s=96",
                        Msg("String/Npc/STR_SNpcName", s.visitor_label, s.visitor_label),
                        de ? visit::Today(visit::Of(s.visitor_label).where).de
@@ -429,9 +431,13 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
         static const char* const WordDe[] = {"Klar", "Sonnig", "Wolkig", "Bedeckt", "Regen", "Starkregen", "Schnee", "Starker Schnee"};
         const bool wet = facts::Wet(sky.now), comes = !wet && sky.next >= 0;
         const int t = std::clamp(comes ? sky.next_type : sky.now, 0, 7);
-        const std::string word = (de ? WordDe : WordEn)[t], at = sky.next < 0 ? "" : de ? std::to_string(sky.next) + " Uhr" : Hour12(sky.next);
+        const auto clock = [de](int h) { return de ? std::to_string(h) + " Uhr" : std::string{Hour12(h)}; };
+        const std::string word = (de ? WordDe : WordEn)[t], at = sky.next < 0 ? "" : clock(sky.next);
         const std::string line = comes      ? (de ? "Ab " : "From ") + at
+                                 : wet && sky.turn >= 0 ? (facts::Heavier(sky.turn_type, t) ? (de ? "Stark ab " : "Heavy from ") : (de ? "Bis " : "Until ")) + clock(sky.turn)
                                  : wet && !at.empty() ? (de ? "Bis " : "Until ") + at
+                                 : !wet && sky.fell ? (SeasonColumn(s, "Snow") >= 1 ? (de ? "Heute kein Schnee mehr" : "No more snow today")
+                                                                                    : (de ? "Heute kein Regen mehr" : "No more rain today"))
                                  : wet || sky.same    ? (de ? "Den ganzen Tag" : "All day")
                                  : SeasonColumn(s, "Snow") >= 1 ? (de ? "Heute kein Schnee" : "No snow today")
                                                                 : (de ? "Heute kein Regen" : "No rain today");
@@ -476,13 +482,13 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     if (s.bank >= 2000 && rows.size() < 6) {
         const int64_t first = DaysFromCivil(g.m == 12 ? g.y + 1 : g.y, g.m % 12 + 1, 1);
         rows.push_back({std::string{Key} + "icon/menu/MoneyBag010?s=56",
-                        "Interest on " + std::string{MonAp[g.m % 12]} + " 1: about " + Num(facts::Interest(s.bank)) + " Bells",
+                        "Interest on " + std::string{MonAp[g.m % 12]} + " 1: " + (facts::Interest(s.bank) < facts::MostInterest ? "about " : "") + Num(facts::Interest(s.bank)) + " Bells",
                         "On your savings of " + Num(s.bank) + ", " + InDays(first - today, false)});
     }
     if (s.bank >= 2000) {
         const int64_t first = DaysFromCivil(g.m == 12 ? g.y + 1 : g.y, g.m % 12 + 1, 1);
         soon.push_back({first, std::string{Key} + "ui/tex/LBellCounterRT/IconBell^w?w=80&h=80",
-                        (de ? "Zinsen " : "Interest ") + Num(facts::Interest(s.bank))});
+                        (de ? "Zinsen " : "Interest ") + Num(facts::Interest(s.bank)) + (de ? " Sternis" : " Bells")});
     }
     if (!later.icon.empty() && rows.size() < 6)
         rows.push_back(later);

@@ -29,7 +29,8 @@ int main() {
     CHECK(Weather(All, 7, sky, 10).yes == All && Weather(All, 7, sky, 10).maybe == 0);
     CHECK(Weather(All, 4, sky, 10).yes == rain && Weather(All, 4, sky, 10).maybe == 0);
     CHECK(Weather(All, 3, sky, 10).yes == (All & ~rain));
-    CHECK(Weather(All, 4, {}, 10).yes == All);
+    CHECK(Weather(All, 7, {}, 10).yes == All && Weather(All, 3, {}, 10).yes == All);
+    CHECK(Weather(All, 4, {}, 10).yes == 0 && Weather(All, 4, {}, 10).maybe == All);
 
     CHECK(Weather(All, 4, sky, 2).yes == 1u << 2);
     CHECK(Weather(All, 3, sky, 2).yes == 0x1bu);
@@ -63,8 +64,33 @@ int main() {
     w = UnderSky(white, snow, 15, need);
     CHECK(white.now.size() == 1 && w.unsure == 2);
     Split unread = split();
-    UnderSky(unread, {}, 15, need);
-    CHECK(unread.now.size() == 3);
+    w = UnderSky(unread, {}, 15, need);
+    CHECK(unread.now.size() == 2 && unread.now[1].first == 1);
+    CHECK(unread.tomorrow.size() == 2 && w.other == 1 && w.unsure == 0 && w.All() == 1);
+
+    const uint32_t day = 0x7fff0;
+    Outlook o = Look(day, 3, sky, 14);
+    CHECK(o.out == (day & ~rain) && o.wait == Wait::RainEnds);
+    o = Look(day, 3, sky, 13);
+    CHECK(o.out == (day & ~rain) && o.wait == Wait::None);
+    o = Look(day, 7, sky, 14);
+    CHECK(o.out == day && o.wait == Wait::None);
+    o = Look(All, 4, sky, 10);
+    CHECK(o.out == rain && o.wait == Wait::Rain);
+    CHECK(Look(day, 3, sky, 3).out == day && Look(day, 3, sky, 3).wait == Wait::None);
+    std::vector<int> white_morning(24, 2);
+    for (int h = 5; h < 12; ++h)
+        white_morning[static_cast<size_t>(h)] = 6;
+    o = Look(day, 3, white_morning, 10);
+    CHECK(o.wait == Wait::SnowEnds && !(o.out >> 11 & 1) && (o.out >> 12 & 1));
+    o = Look(1u << 20, 3, sky, 10);
+    CHECK(o.out == 1u << 20 && o.wait == Wait::None);
+    CHECK(Look(day, 3, {}, 14).out == day && Look(day, 3, {}, 14).wait == Wait::None);
+
+    Split hidden;
+    hidden.later.push_back({1, 0x1u << 15});
+    w = UnderSky(hidden, sky, 10, need);
+    CHECK(hidden.later.empty() && w.other == 1);
 
     std::printf("%s\n", fails ? "FAIL" : "acnh_crit_sky_test ok");
     return fails ? 1 : 0;

@@ -9,17 +9,17 @@
 
 namespace acnh::facts {
 
-/// Hours since the game day's start at 5 AM, 0..23.
+// WHY: the game day runs from 5 AM to 4:59 AM
 constexpr int DayHour(int h) {
     return (h + 19) % 24;
 }
 
 // WHY: the bank pays 0.05 % of the savings on the 1st, at most 9,999 Bells
+constexpr std::int64_t MostInterest = 9999;
 constexpr std::int64_t Interest(std::int64_t bank) {
-    return std::clamp<std::int64_t>(bank / 2000, 0, 9999);
+    return std::clamp<std::int64_t>(bank / 2000, 0, MostInterest);
 }
 
-/// The next interest day seen from the game date's month (1..12), its day and the days in that month.
 struct NextFirst {
     int month, days;
 };
@@ -27,7 +27,7 @@ constexpr NextFirst FirstAfter(int m, int d, int month_days) {
     return {m % 12 + 1, month_days - d + 1};
 }
 
-/// Weather as the game counts it: 0 fine, 1 sunny, 2 cloudy, 3 overcast, 4 rain, 5 heavy rain, 6 snow, 7 heavy snow.
+// WHY: the game counts weather 0 fine, 1 sunny, 2 cloudy, 3 overcast, 4 rain, 5 heavy rain, 6 snow, 7 heavy snow
 constexpr bool Rain(int t) {
     return t == 4 || t == 5;
 }
@@ -37,17 +37,22 @@ constexpr bool Snow(int t) {
 constexpr bool Wet(int t) {
     return Rain(t) || Snow(t);
 }
+constexpr bool Heavier(int a, int b) {
+    return Wet(a) && Wet(b) && a % 2 > b % 2;
+}
 constexpr int Fallen(int t, bool snow_day) {
     return snow_day && Rain(t) ? t + 2 : t;
 }
 
-/// The rest of the game day's weather. WHY: a pattern is one game day in clock hours, so 0..4 come after 23
+// WHY: a weather pattern is one game day in clock hours, so hours 0-4 come after 23
 struct Sky {
-    int now = -1;      ///< the type this hour, -1 not read
-    bool fell = false; ///< rain or snow fell this game day, this hour included
-    int next = -1;     ///< the clock hour it next turns wet or dry, -1 not before 5 AM
+    int now = -1;
+    bool fell = false;
+    int next = -1;
     int next_type = -1;
-    bool same = false; ///< the same type every hour until 5 AM
+    bool same = false;
+    int turn = -1;
+    int turn_type = -1;
 };
 inline Sky Read(const std::vector<int>& hours, int h) {
     Sky o;
@@ -61,13 +66,15 @@ inline Sky Read(const std::vector<int>& hours, int h) {
         o.fell = o.fell || Wet(at(k));
     for (int k = k0 + 1; k < 24; ++k) {
         o.same = o.same && at(k) == o.now;
+        if (o.next < 0 && o.turn < 0 && Wet(o.now) && Wet(at(k)) && at(k) != o.now)
+            o.turn = (k + 5) % 24, o.turn_type = at(k);
         if (o.next < 0 && Wet(at(k)) != Wet(o.now))
             o.next = (k + 5) % 24, o.next_type = at(k);
     }
     return o;
 }
 
-/// May a creature be out in this weather? need: 7 any, 3 not in rain, 4 only in rain, else not read.
+// WHY: AppearWeather in the game reads 7 any, 3 not in rain, 4 only in rain
 enum class May { No, Yes, Unknown };
 constexpr May MayAppear(int need, int type) {
     if (need == 7)
@@ -78,12 +85,11 @@ constexpr May MayAppear(int need, int type) {
     return Rain(type) == (need == 4) ? May::Yes : May::No;
 }
 
-/// The turnip price that runs, 0-11 = Mon AM .. Sat PM; -1 on Sunday. `weekday` (0 Sunday) is the game day's.
 constexpr int TurnipHalf(int weekday, int h) {
     return weekday == 0 ? -1 : (weekday - 1) * 2 + (DayHour(h) >= 7 ? 1 : 0);
 }
 
-/// An event's part of its game day, from the calendar table's hours (end at or before begin = after midnight).
+// WHY: CalendarEventParam writes an end after midnight as an hour at or before the begin
 enum class Part { Before, On, Over };
 constexpr Part PartOf(int begin, int end, int h) {
     const int b = DayHour(begin), e = end == 5 ? 24 : DayHour(end), k = DayHour(h);

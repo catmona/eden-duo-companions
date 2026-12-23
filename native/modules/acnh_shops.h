@@ -10,10 +10,8 @@
 
 namespace acnh::shops {
 
-/// The ordinance in effect as far as it moves hours; Unknown = not read, so no hours are named.
 enum class Ordinance { Unknown, None, EarlyBird, NightOwl };
 
-/// From the land flags RegulationType2 and RegulationType3 (-1 not read).
 constexpr Ordinance OrdinanceOf(int early_bird, int night_owl) {
     if (early_bird < 0 || night_owl < 0)
         return Ordinance::Unknown;
@@ -55,7 +53,6 @@ constexpr State At(Hours w, int h, int mi) {
     return {open, open ? b - t : 0, hr > 24 ? hr - 24 : hr, a, b};
 }
 
-/// The shop's state on the clock; none while the island's ordinance is not read (Harv's plaza has none).
 constexpr std::optional<State> Now(int shop, Ordinance o, int h, int mi) {
     if (shop < 2 && o == Ordinance::Unknown)
         return std::nullopt;

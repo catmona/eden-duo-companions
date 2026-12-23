@@ -45,6 +45,7 @@ struct Entry {
     int slot = -1;
     int64_t from = 0, to = 0;
     std::string who;
+    int begin = -1, end = -1;
 };
 
 struct Birthday {

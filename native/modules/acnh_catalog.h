@@ -89,8 +89,7 @@ public:
     bool HasModel(std::string_view archive);
     /// kind 0 insects, 1 fish, 2 sea creatures (StatusParam row order).
     const std::vector<Critter>& Critters(int kind);
-    /// Only the creatures of the Critterpedia: ItemKind Insect, Fish or DiveFish. WHY: the status tables also hold
-    /// trash, stones, snowflakes, petals, spirit pieces, the pearl and the communicator part
+    // WHY: only ItemKind Insect, Fish and DiveFish, because the status tables also hold trash, stones, snowflakes, petals, spirit pieces, the pearl and the communicator part
     const std::vector<Critter>& Book(int kind);
     const Critter* FindCritter(int kind, uint16_t uid);
     const std::vector<Villager>& Villagers();

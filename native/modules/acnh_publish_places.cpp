@@ -242,17 +242,16 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             const std::string& pic;
             const char* name;
         } kShop[] = {{0, kLeaf, "Nook's Cranny"}, {1, kTailor, "Able Sisters"}};
-        for (const auto& k : kShop) {
-            Row r{k.pic, k.name};
+        for (const auto& k : kShop)
             if (const auto st = s.clock_ok ? shops::Now(k.shop, Ordinance(), s.h, s.mi) : std::nullopt) {
+                Row r{k.pic, k.name};
                 r.sub = ShopLine(*st);
                 if (!st->open)
                     r.v = "closed", r.dim = 1;
-            } else {
-                r.sub = lang == static_cast<int>(Lang::EUde) ? "Zeiten unbekannt" : "hours not known";
+                a.push_back(std::move(r));
             }
-            a.push_back(std::move(r));
-        }
+        if (const bool german = lang == static_cast<int>(Lang::EUde); a.empty())
+            a.push_back({kLeaf, german ? "Öffnungszeiten" : "Shop hours", german ? "Sieh auf das Schild an der Tür" : "see the sign on the door"});
         a.push_back({std::string{Key} + "ui/icon/bellc?s=44", "Your wallet", "bells to spend here",
                      s.wallet >= 0 ? Num(s.wallet) : ""});
         if (s.pockets_ok) {

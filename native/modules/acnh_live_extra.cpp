@@ -186,8 +186,6 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
             out.tailor_count = land(land_shop_gate[1]);
             out.tailor_ready = land(land_shop_gate[2]);
             out.hgh_bought = land(land_shop_gate[3]);
-            out.early_bird = land(land_early_bird);
-            out.night_owl = land(land_night_owl);
             for (size_t k = 0; k < out.rating.size(); ++k)
                 out.rating[k] = land(land_rating[k]);
             out.bridge_plus2 = land(land_bridge_plus2);
@@ -246,14 +244,17 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
                                ? v
                                : -1;
         }
-        for (size_t i = 0; i < out.place.size(); ++i) {
+        const auto land = [&](int uid) {
             uint16_t v = 0;
-            const int uid = land_place[i];
-            out.place[i] = s.save_ok && s.main_dat && uid >= 0 && uid < 640 &&
-                                   g.Get(s.main_dat + 0x22ED00 + static_cast<uint64_t>(uid) * 2, v)
-                               ? v
-                               : -1;
-        }
+            return s.save_ok && s.main_dat && uid >= 0 && uid < 640 &&
+                           g.Get(s.main_dat + 0x22ED00 + static_cast<uint64_t>(uid) * 2, v)
+                       ? int{v}
+                       : -1;
+        };
+        for (size_t i = 0; i < out.place.size(); ++i)
+            out.place[i] = land(land_place[i]);
+        out.early_bird = land(land_early_bird);
+        out.night_owl = land(land_night_owl);
         // WHY: villager memory: 10 x 0x13230 from main.dat 0x120, 8 records of 0x5F0 from +4 = the player it is about (PlayerId, as personal 0xC248), then one byte per EventFlagsNpcMemoryParam id
         constexpr size_t IdSize = 0x38;
         std::array<uint8_t, IdSize> me{};

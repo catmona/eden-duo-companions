@@ -783,7 +783,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         // WHY: critic 12-20 (D1): "Your music" read as label-over-value blocks; each fact is a plate with its icon and one line
         const std::string kk44 = std::string{Key} + "icon/npc/tkkA?s=44";
         const Tile show{"", kk44,
-                        days < 0 ? "" : days == 0 ? "Tonight from 6 PM" : when + (days == 1 ? ", tomorrow" : ", in " + Num(days) + " days"), ""};
+                        days < 0 ? "" : days == 0 ? "Tonight from 6 PM" : days == 1 ? "Tomorrow from 6 PM" : when + ", in " + Num(days) + " days", ""};
         const std::string mine = own_ok ? Num(have) + " of " + Num(songs) + " songs" : songs > 0 ? Num(songs) + " K.K. songs" : "";
         short_tiles = tag_tiles = !mine.empty();
         if (!tag_tiles)

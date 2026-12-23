@@ -1012,7 +1012,7 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     const bool ok = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 && s.donated_ok;
     uint64_t key = Mix(0xf15b, static_cast<uint64_t>(lang + 2));
     key = Mix(key, static_cast<uint64_t>(s.weather_today + 2));
-    key = Mix(key, ok ? (uint64_t(s.mo) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
+    key = Mix(key, ok ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = MixBytes(key, s.donated.data(), s.donated.size() * 2);
     key = MixBytes(key, mus_give.data(), mus_give.size() * 2);
     const int slots = std::min<int>(s.pocket_slots, 40);
@@ -1082,8 +1082,8 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
         if (r.k == 2)
             place = de ? "Tauchen" : "Diving";
         std::string when;
-        const uint32_t hrs = critday::Weather(CritterToday(*cat, r.k, r.item, s), CritterWeather(*cat, r.k, r.item),
-                                              WeatherDay(s), s.h).yes;
+        const uint32_t hrs = critday::Look(CritterToday(*cat, r.k, r.item, s), CritterWeather(*cat, r.k, r.item),
+                                           WeatherDay(s), s.h).out;
         if (hrs != 0xffffffu) {
             int e = s.h, n = 0;
             while (n < 24 && (hrs & (1u << ((e + 1) % 24))))
@@ -1200,7 +1200,7 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
     Catalog* cat = services.catalog;
     const bool ok = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 && s.donated_ok;
     uint64_t key = Mix(0x7001 + kind, static_cast<uint64_t>(lang + 2));
-    key = Mix(key, ok ? (uint64_t(s.mo) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
+    key = Mix(key, ok ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = MixBytes(key, s.donated.data(), s.donated.size() * 2);
     key = Mix(key, static_cast<uint64_t>(s.weather_today + 2));
     if (o.key == key)
@@ -1226,7 +1226,7 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
             const critday::Under out = critday::Weather(CritterToday(*cat, kind, c.item, s),
                                                         CritterWeather(*cat, kind, c.item), sky, s.h);
             const uint32_t hrs = out.yes;
-            unsure += (out.maybe >> s.h) & 1;
+            unsure += sky.size() == 24 && ((out.maybe >> s.h) & 1);
             const auto* it = cat->FindItem(c.item);
             const int64_t price = it && it->price > 0 ? it->price / 4 : 0;
             if (hrs & (1u << s.h)) {

@@ -11,7 +11,7 @@ namespace acnh::visit {
 
 enum class Where { Unknown, Plaza, Island, Beach, Night, Boat };
 
-/// Where a day's visitor is and from when to when (clock hours). WHY: until -1 = the game's tables and texts name no hour
+// WHY: until is -1 where the game's tables and texts name no hour
 struct Stay {
     std::string_view lab;
     Where where;
@@ -24,7 +24,6 @@ inline constexpr Stay Stays[] = {
     {"gst", Where::Night, 20, 5},  {"ows", Where::Night, -1, -1}, {"fox", Where::Boat, 5, 5},
 };
 
-/// The visitor's stay by the label's first three letters ("gulB" is Gullivarrr).
 constexpr Stay Of(std::string_view label) {
     for (const Stay& s : Stays)
         if (label.substr(0, 3) == s.lab)
@@ -32,10 +31,14 @@ constexpr Stay Of(std::string_view label) {
     return {label, Where::Unknown, -1, -1};
 }
 
-/// Gone for today: his last hour is known and it is past.
 constexpr bool Gone(std::string_view label, int h) {
     const Stay s = Of(label);
     return s.until >= 0 && s.from >= 0 && facts::PartOf(s.from, s.until, h) == facts::Part::Over;
+}
+
+// WHY: Daisy Mae comes on Sundays only, and the save keeps her name past noon
+constexpr bool Here(std::string_view label, int weekday, int h) {
+    return (label.substr(0, 3) != "boc" || weekday == 0) && !Gone(label, h);
 }
 
 struct Words {

@@ -158,6 +158,7 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
                 : p.find("Sea") != std::string::npos || p.find("Pier") != std::string::npos ? 2
                                                                                              : 0;
     }
+    const int month = s.clock_ok && s.mo >= 1 && s.mo <= 12 ? CivilFromDays(GameDay(s)).m : 0;
     bool all_year = s.hemi >= 0;
     for (int mo = 1; mo <= 12 && all_year; ++mo)
         all_year = CritterHours(*cat, k, c.item, mo, s.hemi) != 0;
@@ -170,7 +171,7 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
     o_catch.T("catch.band.in.txt", de ? "Schon im Museum" : "Already in the museum");
     {
         std::string w = info.place[de ? 1 : 0];
-        const uint32_t hrs = s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 ? CritterHours(*cat, k, c.item, s.mo, s.hemi) : 0;
+        const uint32_t hrs = s.hemi >= 0 && month ? CritterHours(*cat, k, c.item, month, s.hemi) : 0;
         if (hrs)
             w += (w.empty() ? "" : "  ·  ") + CatchHours(hrs, de);
         o_catch.T("catch.where", w);
@@ -194,10 +195,10 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
     std::snprintf(hex, sizeof hex, "%06x", bits & 0xffffff);
     o_catch.T("catch.months", std::string{Key} + "ui/crit/hours?m=" + hex + "&w=" +
                                   std::to_string(static_cast<int>(StripW)) + "&h=26&every=2");
-    const bool tick = s.clock_ok && s.mo >= 1 && s.mo <= 12;
+    const bool tick = month > 0;
     put("catch.tick.on", tick);
     const double q = StripW / 12;
-    o_catch.I("catch.tick.x", tick ? static_cast<int64_t>(StripX + (s.mo - 1 + 0.5) * q - 4) : 0);
+    o_catch.I("catch.tick.x", tick ? static_cast<int64_t>(StripX + (month - 1 + 0.5) * q - 4) : 0);
     catch_kept = o_catch;
     catch_off_ms = 0;
 }

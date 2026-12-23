@@ -80,16 +80,6 @@ int64_t ForcedBest() {
     return 0;
 }
 
-/// Nook's price for one of `id` in a sale: turnips at today's half-day price, the island's fruit at 1/20, else 1/4
-int64_t SoldUnit(Catalog& cat, const live::LiveSnapshot& s, uint16_t id) {
-    if (field::Turnips(id) > 0)
-        return TurnipPrice(s);
-    const auto* ci = cat.FindItem(id);
-    if (!ci || ci->price <= 0)
-        return 0;
-    return id == s.fruit ? ci->price / 20 : ci->price / 4;
-}
-
 }
 
 const live::LiveSnapshot& Publisher::SoldView(const live::LiveSnapshot& s) {
@@ -110,7 +100,7 @@ const live::LiveSnapshot& Publisher::SoldView(const live::LiveSnapshot& s) {
     const auto& gone = sold_from.empty() ? cur : sold_from;
     int64_t sum = 0;
     for (const auto& [id, n] : gone)
-        sum += SoldUnit(*cat, s, id) * n;
+        sum += NookUnit(cat, s, id) * n;
     for (int i = 0; i < slots; ++i)
         if (!s.pockets[i].Empty() && gone.count(s.pockets[i].id))
             sold_view.pockets[i] = live::Item{};
@@ -215,7 +205,7 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
             sold_rows.push_back({id, n});
     }
     const Lang l = static_cast<Lang>(lang);
-    const auto unit = [&](uint16_t id) { return SoldUnit(*cat, s, id); };
+    const auto unit = [&](uint16_t id) { return NookUnit(cat, s, id); };
     struct Row {
         uint16_t id;
         int k;

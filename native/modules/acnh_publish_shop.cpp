@@ -84,12 +84,6 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         const auto* ci = cat->FindItem(id);
         return ci && ci->kind == kFruit ? 3 : -1;
     };
-    const auto unit = [&](uint16_t id) -> int64_t {
-        const auto* ci = cat->FindItem(id);
-        if (!ci || ci->price <= 0)
-            return 0;
-        return id == s.fruit ? ci->price / 20 : ci->price / 4;
-    };
 
     struct Group {
         uint16_t id;
@@ -108,7 +102,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         turnips += field::Turnips(it.id);
         if (kind_of(it.id) < 0)
             continue;
-        const int64_t each = unit(it.id);
+        const int64_t each = NookUnit(cat, s, it.id);
         const int n = StackCount(*cat, it);
         if (each <= 0 || n <= 0)
             continue;

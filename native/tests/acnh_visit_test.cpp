@@ -30,6 +30,11 @@ int main() {
         CHECK(!Gone("cml", h) && !Gone("hgc", h) && !Gone("ows", h) && !Gone("zzz", h));
     CHECK(Of("gstA").from == 20 && Of("gstA").until == 5);
     CHECK(Of("cml").until == -1 && Of("hgc").until == -1 && Of("ows").until == -1);
+
+    CHECK(Here("boc", 0, 5) && Here("boc", 0, 11) && !Here("boc", 0, 12) && !Here("boc", 0, 2));
+    for (int d = 1; d < 7; ++d)
+        CHECK(!Here("boc", d, 8));
+    CHECK(Here("skk", 3, 21) && !Here("skk", 3, 22) && !Here("slo", 3, 2) && Here("gulB", 3, 2) && Here("cml", 0, 23));
     std::printf("acnh visit: %s\n", fails ? "FAIL" : "all checks passed");
     return fails ? 1 : 0;
 }

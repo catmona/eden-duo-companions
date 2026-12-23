@@ -108,6 +108,25 @@ void TurnipHalves() {
 } // namespace
 
 int main() {
+    {
+        auto v = With(12, 14, 4);
+        for (int h : {14, 15, 16})
+            v[static_cast<std::size_t>(h)] = 5;
+        Sky k = Read(v, 12);
+        CHECK(k.now == 4 && !k.same && k.next == 17 && k.turn == 14 && k.turn_type == 5);
+        k = Read(v, 15);
+        CHECK(k.now == 5 && k.next == 17 && k.turn == -1);
+        k = Read(v, 9);
+        CHECK(k.next == 12 && k.turn == -1);
+        std::vector<int> all(24, 4);
+        for (int h = 14; h < 24; ++h)
+            all[static_cast<std::size_t>(h)] = 5;
+        k = Read(all, 9);
+        CHECK(k.next == -1 && !k.same && k.turn == 14 && k.turn_type == 5);
+        k = Read(all, 20);
+        CHECK(k.next == -1 && k.turn == 0 && k.turn_type == 4);
+        CHECK(Interest(MostInterest * 2000) == MostInterest && Interest(MostInterest * 2000 - 1) < MostInterest);
+    }
     InterestCap();
     NextPayment();
     SnowIsNoRain();

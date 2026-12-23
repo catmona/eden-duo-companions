@@ -290,10 +290,10 @@ void Page::V5(const Values& v) {
     } else {
         const int p = in.price[static_cast<size_t>(in.now)];
         value = p <= 0 ? (de ? "Noch kein Preis heute" : "No price yet today")
+                : in.now % 2 == 1 && in.close == 0 ? (de ? "Laden zu, letzter Preis " : "Shop closed, last price ") + Grouped(p, de)
                        : Grouped(p, de) + std::string(in.now % 2 == 0 ? (de ? " pro Stü" "ck bis 12 Uhr" : " each till noon")
                                          : in.close > 0    ? (de ? " pro Stü" "ck bis " + std::to_string(in.close) + " Uhr"
                                                                  : " each till " + std::to_string(in.close - 12) + " PM")
-                                         : in.close == 0   ? (de ? " pro Stü" "ck, Laden zu" : " each, shop closed")
                                                            : (de ? " pro Stü" "ck am Nachmittag" : " each this afternoon"));
     }
     I("turn.f.sun", in.now < 0 ? 1 : 0);

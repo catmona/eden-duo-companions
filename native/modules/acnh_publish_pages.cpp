@@ -426,7 +426,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     key = Mix(key, static_cast<uint64_t>(crit_sel + 1));
     key = Mix(key, static_cast<uint64_t>(crit_card + 2));
     key = Mix(key, static_cast<uint64_t>(crit_list));
-    key = Mix(key, (uint64_t(s.mo) << 8) | uint64_t(s.hemi + 1));
+    key = Mix(key, (uint64_t(s.mo) << 16) | (uint64_t(s.d) << 8) | uint64_t(s.hemi + 1));
     key = Mix(key, s.order_ok);
     key = Mix(key, s.case_table != nullptr);
     key = Mix(key, (static_cast<uint64_t>(s.weather_today + 2) << 8) | static_cast<uint64_t>(s.h));
@@ -604,10 +604,11 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     o_crit.I("crit.flt.par", crit_flt_par);
     // WHY: slot -> hours = the detail layout's bar panes (romfs Layout/LBookDetail W_InsectBar_* / W_FishBar_* and TimeOnOff groups, code 0x2e3bed0)
     {
+        const int month = s.clock_ok ? CivilFromDays(GameDay(s)).m : 0;
         uint32_t hours = 0;
         if (crit_sel >= 0 && s.clock_ok && s.hemi >= 0)
             for (int i = 0; i < 12 && !hours; ++i)
-                hours = ActiveHours(*cat, k, all[crit_rows[crit_sel]].item, (s.mo - 1 + i) % 12 + 1, s.hemi);
+                hours = ActiveHours(*cat, k, all[crit_rows[crit_sel]].item, (month - 1 + i) % 12 + 1, s.hemi);
         for (int h = 0; h < 24; ++h)
             o_crit.I("crit.sel.hr." + std::to_string(h), (hours >> h) & 1);
         // WHY: ArtKey reads numbers only up to 1 << 20, so the hour mask goes as hex text
@@ -615,7 +616,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
         std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(hours & 0xffffff));
         o_crit.T("crit.sel.bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=1056&h=28&wrap=1");
         o_crit.I("crit.now.h", s.clock_ok ? s.h : -1);
-        o_crit.I("crit.now.mo", s.clock_ok ? s.mo : 0);
+        o_crit.I("crit.now.mo", month);
         // WHY: the game's short month names are MenuBookDetail 0201..0212
         static const char* const MoEn[] = {"Jan.", "Feb.", "Mar.", "Apr.", "May", "June",
                                            "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."};
@@ -1204,6 +1205,7 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
     const int free_ = std::max(0, s.pocket_slots - used);
     const bool full = s.pocket_slots > 0 && free_ == 0;
     int64_t total = 0;
+    bool unpriced = false;
     int64_t low = -1;
     uint16_t low_id = 0xFFFE;
     int low_n = 0;
@@ -1213,6 +1215,7 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
         if (n <= 0)
             continue;
         const int64_t v = NookPays(s, it.id);
+        unpriced = unpriced || (v <= 0 && field::Turnips(it.id) > 0);
         total += v * n;
         if (v > 0 && (low < 0 || v * n < low)) {
             low = v * n;
@@ -1220,10 +1223,12 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
             low_n = n;
         }
     }
-    o_bag.T("pk.b.l.free", total <= 0 ? (de ? "Verkaufswert" : "Sells for")
+    o_bag.T("pk.b.l.free", unpriced ? total > 0 ? (de ? "Ohne die Rüben bringt alles" : "Without the turnips it sells for")
+                                                : (de ? "Gerade kein Rübenpreis" : "No turnip price right now")
+                           : total <= 0 ? (de ? "Verkaufswert" : "Sells for")
                            : full     ? (de ? "Voll · alles bringt" : "Full · all of it sells for")
                                       : (de ? "Alles verkauft bringt" : "All of it sells for"));
-    o_bag.T("pk.b.free", s.pocket_slots <= 0 ? "" : Num(total) + (de ? " Sternis" : " Bells"));
+    o_bag.T("pk.b.free", s.pocket_slots <= 0 || (unpriced && total <= 0) ? "" : Num(total) + (de ? " Sternis" : " Bells"));
     o_bag.I("pk.b.full", full ? 1 : 0);
     // WHY: critic 12-16: "Room 40 spaces free" repeats the header's "0 of 40": with nothing to drop the column goes
     o_bag.I("pk.b.sx", low > 0 ? 0 : -398);  // WHY: patch_r1220pages.py STOR_X - DROP_X: with nothing to drop the storage line moves to the card's left

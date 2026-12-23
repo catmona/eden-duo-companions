@@ -25,7 +25,7 @@ struct Row {
     const char* label;
     const char* type;
     int days, m, d, week = 0, wday = 0;
-    int ym = 0, yd = 0; ///< the table's own date for 2028
+    int ym = 0, yd = 0;
 };
 
 Bcsv Table(const std::vector<Row>& rows) {
@@ -77,7 +77,7 @@ Names English() {
 
 using Page = std::map<std::string, std::string>;
 
-Page Show(const Bcsv& t, int y, int m, int64_t today, int hemi = 1) {
+Page Show(const Bcsv& t, int y, int m, int64_t today, int hemi = 1, const Weather& wx = {}) {
     Input in;
     in.y = y;
     in.m = m;
@@ -87,7 +87,7 @@ Page Show(const Bcsv& t, int y, int m, int64_t today, int hemi = 1) {
     const Date at = DateOf(today);
     v.sel = at.y == y && at.m == m ? at.d : 1;
     Facts f;
-    BuildFacts(v, Compute(in), today, Weather{}, English(), f);
+    BuildFacts(v, Compute(in), today, wx, English(), f);
     Page p;
     p.insert(f.texts.begin(), f.texts.end());
     return p;
@@ -125,13 +125,28 @@ int main() {
             const Page p = on(5, d);
             CHECK(Today(p, "May Day") == "until May 7");
         }
-        CHECK(When(on(5, 1), "May Day") == "no such mark");
+        for (const int d : {1, 3, 7})
+            CHECK(When(on(5, d), "May Day") == "until May 7");
+        CHECK(on(5, 1).at(hemi ? "cal.v.2.pic" : "cal.v.1.pic").find("PlaneTicket") != std::string::npos);
+        CHECK(on(4, 28).at("cal.v.34.pic").find("PlaneTicket") != std::string::npos);
+        const auto month = [&](int mm) {
+            Input i;
+            i.y = 2028, i.m = mm, i.hemi = hemi, i.events = &t;
+            return Compute(i);
+        };
+        CHECK(NextMarkDay(month(4), month(5), DayOf(2028, 4, 28)) == DayOf(2028, 4, 29));
+        CHECK(NextMarkDay(month(4), month(5), DayOf(2028, 4, 30)) == DayOf(2028, 5, hemi ? 1 : 21));
+        CHECK(NextMark(month(4), month(5), DayOf(2028, 4, 30), English()).find("May Day") == std::string::npos);
         CHECK(Listed(on(5, 1), "May Day") == 1);
         CHECK(Listed(on(5, 8), "May Day") == 0);
 
         CHECK(When(on(2, 27), "Festivale") == "tomorrow");
         CHECK(When(on(2, 28), "Festivale") == "today");
         CHECK(Listed(on(2, 28), "Festivale") == 1);
+        Weather sunny;
+        sunny.now = 1;
+        const Page party = Show(t, 2028, 2, DayOf(2028, 2, 28), hemi, sunny);
+        CHECK(party.at("cal.t.name") == "Festivale" && Today(party, "Sunny") == "All day");
         CHECK(When(on(2, 29), "Festivale") == "Feb 28");
         CHECK(When(on(3, 1), "Festivale") == "no such mark");
 
@@ -144,7 +159,7 @@ int main() {
         for (const auto& day : m.day)
             for (const Entry& e : day)
                 starts += e.kind == Kind::Term;
-        CHECK(spans == 1 && starts == 0);
+        CHECK(spans == 1 && starts == 1);
     }
     std::printf("%s\n", fails ? "FAIL" : "acnh_calendar_days_test ok");
     return fails ? 1 : 0;

@@ -11,9 +11,11 @@
 #include <vector>
 
 #include "acnh_catalog.h"
+#include "acnh_facts.h"
 #include "acnh_lang.h"
 #include "acnh_motion.h"
 #include "acnh_shops.h"
+#include "acnh_visit.h"
 
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
 #include <sys/system_properties.h>
@@ -24,6 +26,11 @@ namespace acnh {
 using namespace pub;
 
 namespace {
+std::string HourMin(int m) {
+    const std::string mins = std::to_string(m % 60) + " min";
+    return m < 60 ? mins : std::to_string(m / 60) + " h" + (m % 60 ? " " + mins : std::string{});
+}
+
 
 int ForcedRp() {
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
@@ -607,8 +614,8 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         if (s.bank >= 0 && s.clock_ok && s.mo >= 1 && s.mo <= 12) {
             static const char* const mon[] = {"Jan.", "Feb.", "Mar.",  "Apr.", "May",  "June",
                                               "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."};
-            itxt = std::string{"Interest on "} + mon[pub::GameDate(s).m % 12] + " 1: about " +
-                   Num(facts::Interest(s.bank)) + " Bells";
+            itxt = std::string{"Interest on "} + mon[pub::GameDate(s).m % 12] + " 1: " +
+                   (facts::Interest(s.bank) < facts::MostInterest ? "about " : "") + Num(facts::Interest(s.bank)) + " Bells";
         }
         hero(ui + "pockets/savings?s=190&bare=1", "Savings",
              s.bank >= 0 ? Num(s.bank) + " Bells" : "Not read", 1, bell34, itxt,
@@ -816,7 +823,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         std::string left;
         if (s.clock_ok) {
             const int now = s.h * 60 + s.mi, m = ((5 * 60 - now) % 1440 + 1440) % 1440;
-            left = std::to_string(m / 60) + " h " + std::to_string(m % 60) + " min left";
+            left = HourMin(m) + " left";
         }
         if (need <= 5) {
             std::vector<std::pair<std::string, bool>> v;
@@ -885,7 +892,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             if (!s.clock_ok)
                 return std::string{};
             const int now = s.h * 60 + s.mi, m = ((h * 60 - now) % 1440 + 1440) % 1440;
-            return std::to_string(m / 60) + " h " + std::to_string(m % 60) + " min left";
+            return HourMin(m);
         };
         if (who == "seo") {
             title(name, "");
@@ -943,12 +950,12 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             const std::string wl = NpcLabel("Wisp");
             title(Msg("String/Npc/STR_SNpcName", wl.empty() ? who : wl, "Wisp"), "Tonight");
             hero(ui + "npcphoto?who=" + who + "&s=220", "",
-                 until(5).empty() ? "Visiting tonight" : until(5), 0, "", "", {});
+                 until(5).empty() ? "Visiting tonight" : until(5) + " left", 0, "", "", {});
             sh_pic = ui + "npcphoto?who=" + who + "&s=340";
-            std::string left = until(5);
-            if (const size_t e = left.rfind(" left"); e != std::string::npos)
-                left.resize(e);
-            sh_kind = Msg("String/Npc/STR_SNpcName", wl.empty() ? who : wl, "Wisp") + " leaves in";
+            const visit::Stay stay = visit::Of(who);
+            const bool out = stay.from < 0 || facts::PartOf(stay.from, stay.until, s.h) == facts::Part::On;
+            const std::string left = until(out ? 5 : stay.from);
+            sh_kind = Msg("String/Npc/STR_SNpcName", wl.empty() ? who : wl, "Wisp") + (out ? " leaves in" : " comes in");
             sh_big = left.empty() ? "Visiting tonight" : left;
         }
         break;

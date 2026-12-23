@@ -37,10 +37,10 @@ int main() {
     CHECK(Price(0, 22, false) == "104 each till noon");
     CHECK(Price(1, 22, false) == "104 each till 10 PM");
     CHECK(Price(1, 23, false) == "104 each till 11 PM");
-    CHECK(Price(1, 0, false) == "104 each, shop closed");
+    CHECK(Price(1, 0, false) == "Shop closed, last price 104");
     CHECK(Price(1, -1, false) == "104 each this afternoon");
     CHECK(Price(11, 23, true) == "104 pro St\xC3\xBC" "ck bis 23 Uhr");
-    CHECK(Price(11, 0, true) == "104 pro St\xC3\xBC" "ck, Laden zu");
+    CHECK(Price(11, 0, true) == "Laden zu, letzter Preis 104");
     CHECK(Price(11, -1, true) == "104 pro St\xC3\xBC" "ck am Nachmittag");
     std::printf("%s\n", fails ? "FAIL" : "acnh_turnip_page_test ok");
     return fails ? 1 : 0;

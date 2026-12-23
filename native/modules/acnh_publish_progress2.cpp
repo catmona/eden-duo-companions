@@ -128,7 +128,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     struct Fact {
         std::string l, i, v;
     };
-    const auto facts = [&](std::vector<Fact> fs) {
+    const auto facts = [&](std::vector<Fact> fs, bool wide = false) {
+        o.I("pg2.fw.on", wide ? 1 : 0);
         for (size_t k = 0; k < 3; ++k) {
             const std::string p = "pg2.f" + std::to_string(k) + ".";
             const Fact f = k < fs.size() ? fs[k] : Fact{};
@@ -207,7 +208,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         if (at < 0) {
             look(ui + "icon/box?s=190", ui + "icon/pocket?s=34", "Nothing \xC2\xB7 in your pockets", "Nothing to drop off");
             band(0, "", "");
-            facts({{"Box pays", bell34, ""}, {"Paid", ui + "icon/timer?s=34", ""}, {"Counter pays", bell34, ""}});
+            facts({{"Box pays", bell34, "80 % of the counter price"}}, true);
             section('A', 0, "Instead", "");
             rows('A', 2, {});
             break;
@@ -232,7 +233,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             {Crc32("Ladder"), "Tool"},       {Crc32("Watering"), "Tool"},     {Crc32("Ftr"), "Furniture"},
             {Crc32("Tops"), "Clothing"},     {Crc32("Bottoms"), "Clothing"}, {Crc32("Cap"), "Clothing"},
             {Crc32("Shoes"), "Clothing"},    {Crc32("Socks"), "Clothing"},   {Crc32("Accessory"), "Clothing"},
-            {Crc32("Bag"), "Clothing"},      {Crc32("Umbrella"), "Clothing"}, {Crc32("Flower"), "Flower"},
+            {Crc32("Bag"), "Clothing"},      {Crc32("Fruit"), "Fruit"},      {Crc32("Umbrella"), "Clothing"}, {Crc32("Flower"), "Flower"},
             {Crc32("Ore"), "Material"},      {Crc32("Turnip"), "Turnips"},   {Crc32("Vegetable"), "Crop"},
             {Crc32("Rug"), "Rug"},           {Crc32("Music"), "Song"},       {Crc32("Poster"), "Poster"},
             {Crc32("Fence"), "Fence"},       {Crc32("Gyroid"), "Gyroid"},    {Crc32("Money"), "Bells"}};
@@ -256,9 +257,10 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             band(1, ui + "icon/box?s=36", "The box takes it at any hour");
         else
             band(1, ui + "icon/pocket?s=36", "Nook's Cranny does not buy this one");
-        facts({{"Box pays", bell34, box > 0 ? Num(box) : ""},
-               {"Paid", ui + "icon/timer?s=34", inside ? "" : "Tomorrow"},
-               {"Counter pays", bell34, counter > 0 ? Num(counter) : ""}});
+        if (box > 0)
+            facts({{"Box pays", bell34, Num(box)}, {"Paid", ui + "icon/timer?s=34", "Tomorrow"}, {"Counter pays", bell34, Num(counter)}});
+        else
+            facts({{"Counter pays", bell34, counter > 0 ? Num(counter) : inside ? "No turnip price right now" : "Nothing"}}, true);
         std::vector<Row> rs;
         if (wanted)
             rs.push_back({std::string{Key} + "map/icon/museum?s=60", "Give it to Blathers", "Donate it at the museum"});
@@ -269,7 +271,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                                              Crc32("FishingRod"), Crc32("Shovel"), Crc32("Slingshot"),
                                              Crc32("Ladder"),  Crc32("Watering"),  Crc32("Money")};
             for (int i = 0; i < slots; ++i) {
-                if (s.pockets[i].Empty())
+                if (i == at || s.pockets[i].Empty())
                     continue;
                 const auto* pi = cat->FindItem(s.pockets[i].id);
                 if (!pi || pi->price <= 0 || turnips(s.pockets[i].id) || std::find(std::begin(kKeep), std::end(kKeep), pi->kind) != std::end(kKeep))
@@ -279,12 +281,12 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 all_counter += pays;
                 ++things;
             }
-            if (things > 1 && all > box) {
-                rs.push_back({ui + "icon/bellr?s=64", things == 2 ? "With the other thing you carry" : "With the " + std::to_string(things - 1) + " other things you carry",
+            if (things > 0 && all > 0) {
+                rs.push_back({ui + "icon/bellr?s=64", things == 1 ? "Your other thing" : "Your " + std::to_string(things) + " other things",
                               "Box " + Num(all) + " · Counter " + Num(all_counter)});
             }
         }
-        section('A', static_cast<int>(std::min<size_t>(rs.size(), 3)), "Other ways to part with it", "");
+        section('A', static_cast<int>(std::min<size_t>(rs.size(), 3)), wanted ? "Other ways to part with it" : "Also in your pockets", "");
         rows('A', 3, rs);
         break;
     }
