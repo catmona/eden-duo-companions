@@ -239,9 +239,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     int list_n = 0, list_cols = 0;
     const auto pill = [&](const char* n, const std::string& t, const std::string& note) {
         const std::string p = std::string{"m2."} + n;
-        o.T(p, t.empty() ? std::string{} : ui + "nameplate?w=" + std::to_string(std::clamp(w34(t) + 48, 120, 700)) +
-                                               "&h=56&c=" + kGreen + "&cw=700");
+        const int pw = std::clamp(w34(t) + 48, 120, 700);
+        o.T(p, t.empty() ? std::string{} : ui + "nameplate?w=" + std::to_string(pw) + "&h=56&c=" + kGreen + "&cw=700");
         o.T(p + "t", t);
+        o.I(p + "c", pw / 2);
         o.T(p + "n", note);
         if (p == "m2.p1")
             o.I(p + "on", t.empty() ? 0 : 1), p1_on = !t.empty();
