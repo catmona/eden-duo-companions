@@ -854,7 +854,7 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
         if (key.params.contains("c"))
             t = key.params.contains("k")
                     ? draw::Tint(t, key.Col("k", {}), key.Col("c", {}))
-                    : draw::MaskTint(t, key.Col("c", {}));
+                    : draw::MaskTint(t, key.Flag("ink") ? theme::Ink(key.Col("c", {})) : key.Col("c", {}));
         const int w = key.Int("w", 0) > 0 ? key.Int("w", 0) : t.w;
         const int h = key.Int("h", 0) > 0 ? key.Int("h", 0) : t.h;
         const std::string fill = key.Str("fill", "stretch");

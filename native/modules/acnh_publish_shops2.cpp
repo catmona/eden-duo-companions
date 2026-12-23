@@ -659,7 +659,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                     look_icon = ItemArt(*cat, g.id, 190);
                     name = name_of(g.id, g.free);
                     kind = "You never owned it";
-                    kicon = std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit";
+                    kicon = std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit&c=3a2b18&ink=1";
                     price_segs("Mabel's price", g.each);
                     break;
                 }

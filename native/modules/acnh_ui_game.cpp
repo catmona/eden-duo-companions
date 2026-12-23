@@ -627,7 +627,7 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
             p.out = draw::Pill(draw::Crop(draw::CropAlpha(t), 0, 0, draw::CropAlpha(t).w / 2, draw::CropAlpha(t).h), w, h);
             return true;
         }
-        const Rgba col = key.Col("c", Cream);
+        const Rgba col = theme::Ink(key.Col("c", Cream));
         if (!(n == "back" || n == "enter" || n == "shift" || n == "chev"))
             return false;
         square(key.Num("s", 40), 40);
