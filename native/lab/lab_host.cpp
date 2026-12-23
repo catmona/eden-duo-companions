@@ -101,10 +101,12 @@ void PubI(void*, const char* name, int64_t v) {
     g_host.out[name] = v;
 }
 void PubF(void*, const char* name, double v) {
-    g_host.out[name] = v;
+    if (std::isfinite(v))
+        g_host.out[name] = v;
 }
 void PubT(void*, const char* name, const char* v) {
-    g_host.out[name] = std::string{v ? v : ""};
+    if (v)
+        g_host.out[name] = std::string{v};
 }
 void PubA(void*, const char* name, uint64_t v) {
     g_host.out[name] = static_cast<int64_t>(v);
@@ -164,8 +166,10 @@ std::string Json(const std::map<std::string, Value>& m) {
             o += std::to_string(*i);
         else if (auto* d = std::get_if<double>(&v)) {
             char b[40];
-            std::snprintf(b, sizeof b, "%.9g", std::isfinite(*d) ? *d : 0.0);
+            std::snprintf(b, sizeof b, "%.9g", *d);
             o += b;
+            if (!std::strpbrk(b, ".e"))
+                o += ".0";
         } else
             Esc(o, std::get<std::string>(v));
     }
@@ -538,6 +542,8 @@ int main(int argc, char** argv) {
         if (scn.id.empty())
             scn.id = std::filesystem::path(argv[a]).stem().string();
         g_host.out.clear();
+        g_host.out["module_ready"] = int64_t{1};
+        g_host.out["module_error"] = int64_t{0};
         g_host.out["acnh.build_ok"] = int64_t{1};
         g_host.out["acnh.ver.idx"] = int64_t{acnh::flavor::BuildIndex("FF1D1C05670DB602")};
         // WHY: the module's Sample (01006F8002326000.cpp) publishes these two from the running game's build id, which the lab has none of; the lab shows the 3.0.3 id it needs for both
@@ -545,6 +551,7 @@ int main(int argc, char** argv) {
         g_host.out["acnh.ver.run"] = std::string{"ff1d1c05670db6021c85b624a710b963"};
         g_host.out["acnh.font"] = int64_t{1};
         g_host.out["boot.art"] = int64_t{1};
+        const auto seeded = g_host.out;
         g_host.props = scn.props;
         g_host.scn = &scn;
         acnh::Live* live = acnh::LiveCreate(api, services);
@@ -556,6 +563,11 @@ int main(int argc, char** argv) {
             if (ms == scn.tap_ms)
                 for (const auto& [name, arg] : scn.tap_actions)
                     acnh::LiveAction(live, name.c_str(), arg);
+            PubI(nullptr, "lab.once.i", 1);
+            PubF(nullptr, "lab.once.f", 1);
+            PubT(nullptr, "lab.once.t", "1");
+            // WHY: the Thor's runtime empties its values before every sample (Peanuts 0.2.2.1 mod_runtime.cpp:691-695) and the module sends the seeded ones again each tick; a value a page sends only once is gone there
+            g_host.out = seeded;
             if (ms == scn.later_ms) {
                 for (const auto& [k, x] : scn.later_props)
                     g_host.props[k] = x;
@@ -612,6 +624,10 @@ int main(int argc, char** argv) {
         }
         acnh::LiveDestroy(live);
         g_host.scn = nullptr;
+        if (g_host.out.contains("lab.once.i") || g_host.out.contains("lab.once.f") || g_host.out.contains("lab.once.t")) {
+            std::printf("LAB %s BAD a value sent once is still there after the next tick\n", scn.id.c_str());
+            ++bad;
+        }
         std::ofstream o(out_dir + "/" + scn.id + ".values.json", std::ios::binary);
         o << Json(g_host.out);
         const auto pg = g_host.out.find("ui.pg");
