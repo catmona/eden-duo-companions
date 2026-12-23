@@ -848,13 +848,34 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
 
     {
         const bool here = today >= first && today < first + mo.days;
-        const int64_t tday = here ? today : day;
-        const auto& tl = mo.day[static_cast<size_t>(tday - first + 1)];
+        std::vector<int64_t> on;
+        const int64_t tday = here ? today : first;
+        std::vector<Entry> all;
+        if (!here)
+            for (const bool season : {false, true})
+                for (int d = 1; d <= mo.days; ++d)
+                    for (const Entry& e : mo.day[static_cast<size_t>(d)])
+                        if (Labelled(e.kind) && (e.kind == Kind::Season) == season &&
+                            std::none_of(all.begin(), all.end(), [&](const Entry& x) { return x.kind == e.kind && x.id == e.id && x.who == e.who; })) {
+                            all.push_back(e);
+                            on.push_back(first + d - 1);
+                        }
+        const auto& tl = here ? mo.day[static_cast<size_t>(tday - first + 1)] : all;
+        const auto tell = [&](const Entry& e, int px) {
+            Say r = Tell(e, tday, n, px);
+            if (here)
+                return r;
+            const auto at = std::find_if(all.begin(), all.end(), [&](const Entry& x) { return x.kind == e.kind && x.id == e.id && x.who == e.who; });
+            const Date g = DateOf(at == all.end() ? tday : on[static_cast<size_t>(at - all.begin())]);
+            if (e.kind != Kind::Season)
+                r.sub = n.date(g.m, g.d);
+            return r;
+        };
         Say t;
         size_t k = 0;
         bool calm = false;
         if (!tl.empty() && tl[0].kind != Kind::Season) {
-            t = Tell(tl[0], tday, n, 96);
+            t = tell(tl[0], 96);
             t.pic += "&trim=1";
             k = 1;
         } else if (tday == today && wx.now >= 0) {
@@ -864,7 +885,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
                     : wx.night   ? n.Say("All night", "Die ganze Nacht", "Toute la nuit", "夜のあいだ")
                                  : n.Say("All day", "Den ganzen Tag", "Toute la journée", "一日中");
         } else if (!tl.empty()) {
-            t = Tell(tl[0], tday, n, 96);
+            t = tell(tl[0], 96);
             t.pic += "&trim=1";
             k = 1;
         } else {
@@ -873,24 +894,23 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         }
         std::vector<Entry> more(tl.begin() + static_cast<ptrdiff_t>(std::min(k, tl.size())), tl.end());
         for (const Entry& e : mo.seasons)
-            if (tday >= e.from && tday <= e.to &&
+            if (here && tday >= e.from && tday <= e.to &&
                 std::none_of(more.begin(), more.end(), [&](const Entry& x) { return x.kind == e.kind && x.id == e.id; }) &&
                 !(k == 1 && tl[0].kind == e.kind && tl[0].id == e.id))
                 more.push_back(e);
         if (calm && !more.empty()) {
-            t = Tell(more[0], tday, n, 96);
+            t = tell(more[0], 96);
             t.pic += "&trim=1";
             more.erase(more.begin());
         }
-        const Date tg = DateOf(tday);
-        o.T("cal.t.head", here ? n.Say("Today", "Heute", "Aujourd'hui", "今日") : n.date(tg.m, tg.d));
+        o.T("cal.t.head", here ? n.Say("Today", "Heute", "Aujourd'hui", "今日") : n.Say("In ", "Im ", "", "") + n.month(mo.m));
         o.T("cal.t.pic", t.pic);
         o.T("cal.t.name", t.name);
         o.T("cal.t.sub", t.sub);
         const size_t rn = std::min<size_t>(more.size(), 2);
         o.I("cal.t.rn", static_cast<int64_t>(rn));
         for (size_t j = 0; j < 2; ++j) {
-            const Say r = j < rn ? Tell(more[j], tday, n, 44) : Say{};
+            const Say r = j < rn ? tell(more[j], 44) : Say{};
             const std::string p = "cal.t." + std::to_string(j) + ".";
             o.T(p + "pic", r.pic.empty() ? "" : r.pic + "&trim=1");
             o.T(p + "name", r.name);
@@ -900,6 +920,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
 
     std::vector<std::pair<Mark, int>> legend;
     bool turnips = false, concert = false;
+    std::string born;
     for (int i = 0; i < 42; ++i) {
         const std::string p = "cal.v." + std::to_string(i) + ".";
         const int d = i - mo.lead + 1, w = i % 7;
@@ -922,6 +943,8 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
                     *known = {mk, d};
             }
             for (const Entry& e : list) {
+                if (e.kind == Kind::Birthday || e.kind == Kind::MyBirthday)
+                    born += (born.empty() ? "" : ", ") + MarkOf(e, n).sub + " " + n.date(mo.m, d);
                 if (face.empty() && (e.kind == Kind::Daisy || e.kind == Kind::Kk) && mk.key.empty()) {
                     face = Pic(FaceOf(e.kind), 44);
                     (e.kind == Kind::Daisy ? turnips : concert) = true;
@@ -948,6 +971,9 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         mk.note = t.sub;
         legend.emplace_back(mk, 0);
     }
+    for (auto& [mk, d] : legend)
+        if (mk.key == "bday" && !born.empty())
+            mk.note = born;
     std::vector<std::array<std::string, 3>> krows;
     std::vector<bool> tips, after;
     for (const auto& [mk, d] : legend) {

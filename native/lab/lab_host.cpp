@@ -30,6 +30,7 @@
 #include "acnh_publish.h"
 #include "acnh_romfs.h"
 #include "acnh_types.h"
+#include "acnh_ui_theme.h"
 
 namespace {
 
@@ -547,6 +548,11 @@ int main(int argc, char** argv) {
         g_host.out["boot.art"] = int64_t{1};
         g_host.props = scn.props;
         g_host.scn = &scn;
+        // WHY: on the device every page loads ui/th?n=<th.n>, which is how the module learns the look (Sentinel); the map's picture follows it
+        if (const auto n = scn.f64.find("th.n"); n != scn.f64.end()) {
+            acnh::Image dot;
+            acnh::theme::Sentinel("ui/th?n=" + std::to_string(static_cast<int>(n->second)), dot);
+        }
         acnh::Live* live = acnh::LiveCreate(api, services);
         acnh::LiveLabSet(live, scn);
         bool kept = false;

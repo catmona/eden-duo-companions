@@ -681,6 +681,9 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     key = Mix(key, (uint64_t(s.y) << 24) | (uint64_t(s.mo) << 16) | (uint64_t(s.d) << 8) |
                        uint64_t(s.hemi + 1));
     key = Mix(key, s.case_table != nullptr);
+    // WHY: with the game's own recipe list open (workbench, DIY app) a second list under it was refused (owner, 12-08)
+    const bool game_list = craft_pg || diy_app;
+    key = Mix(key, game_list);
     const uint64_t base = key;
     key = Mix(base, diy_pop.Key(live::NowMs()));
     if (o_diy.key == key)
@@ -843,6 +846,16 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
                         : cdef.rule == DiyRule::Seasonal ? "0905"
                                                          : "0904";
     o_diy.T("diy.empty.txt", diy_rows.empty() ? Msg("LayoutMsg/MenuRecipe", empty) : "");
+    const bool no_fav = diy_rows.empty() && std::string_view{empty} == "0901";
+    // WHY: the DIY app's tutorial (Dialog/DIALOG_Msg 5031) and its key guide's word (LayoutMsg/KeyGuide 3001)
+    o_diy.T("diy.empty.how",
+            !no_fav ? std::string{}
+            : lang == static_cast<int>(Lang::EUde)
+                ? "Öffne auf deinem NookPhone die Bastelanleitungen, wähle eine Anleitung und drücke die Taste, bei der „" +
+                      Msg("LayoutMsg/KeyGuide", "3001", "Favorit") + "“ steht."
+                : "Open DIY Recipes on your NookPhone, choose a recipe and press the button marked \"" +
+                      Msg("LayoutMsg/KeyGuide", "3001", "Favorite") + "\".");
+    o_diy.I("diy.empty.dy", no_fav ? -30 : 0);
     o_diy.T("diy.empty.icon", diy_rows.empty() ? std::string{Key} + "icon/menu/BookRecipe?s=132" : "");
     const std::string cname = Msg("String/STR_CategoryName", cdef.label);
     o_diy.T("diy.cat.sel.name", cname);
@@ -872,8 +885,8 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             card += "&sel=1";
         o_diy.T("diy." + std::to_string(j) + ".card", card);
     }
-    if (diy_sel >= 0)
-        diy_shown = diy_rows[diy_sel];
+    diy_shown = diy_sel >= 0 ? diy_rows[diy_sel] : -1;
+    const bool listed = !game_list && diy_shown >= 0;
     if (diy_shown < 0) {
         o_diy.I("diy.sel.fav", 0);
         o_diy.I("diy.sel.favarg", -1);
@@ -1013,7 +1026,10 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             const int64_t hp = have_p.contains(m) ? have_p[m] : 0;
             const int64_t hs = have_s.contains(m) ? have_s[m] : 0;
             const int64_t got = hp + (storage ? hs : 0);
-            o_diy.I(p + "k", mats * 2 + (got < need ? 1 : 0));
+            o_diy.I(p + "k", listed ? 0 : mats * 2 + (got < need ? 1 : 0));
+            o_diy.I(p + "low", got < need ? 1 : 0);
+            o_diy.I(p + "ok", got < need ? 0 : 1);
+            o_diy.T(p + "num", num(got) + "/" + num(need));
             o_diy.T(p + "name", ItemTitle(s, m));
             o_diy.T(p + "need", (de ? "braucht " : "needs ") + num(need));
             o_diy.T(p + "short", got < need ? (de ? "noch " + num(need - got) + " nötig"
@@ -1051,10 +1067,11 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             for (int k = 0; k < 6; ++k) {
                 const std::string q = "diy.v5.f" + num(k) + ".";
                 const bool on = k < static_cast<int>(f.size());
-                o_diy.I(q + "on", on);
+                o_diy.I(q + "on", on && !listed);
                 o_diy.T(q + "icon", on ? f[k].first : "");
                 o_diy.T(q + "txt", on ? f[k].second : "");
             }
+            o_diy.I("diy.v5.l.f", listed ? std::min<int64_t>(6, static_cast<int64_t>(f.size())) : 0);
         }
     } else {
         for (const char* k : {"diy.v5.big", "diy.v5.cat", "diy.v5.make", "diy.v5.from"})
@@ -1064,6 +1081,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             o_diy.T("diy.v5.f" + num(k) + ".icon", "");
             o_diy.T("diy.v5.f" + num(k) + ".txt", "");
         }
+        o_diy.I("diy.v5.l.f", 0);
     }
     for (int j = static_cast<int>(mats); j < 6; ++j) {
         const std::string p = "diy.v5.m" + num(j) + ".";
@@ -1071,13 +1089,21 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         o_diy.T(p + "icon", "");
         o_diy.T(p + "line", "");
         o_diy.I(p + "k", 0);
+        o_diy.I(p + "low", 0);
+        o_diy.I(p + "ok", 0);
+        o_diy.T(p + "num", "");
         o_diy.T(p + "name", "");
         o_diy.T(p + "need", "");
         o_diy.T(p + "short", "");
         o_diy.T(p + "have", "");
     }
     o_diy.I("diy.v5.mn", mats);
-    o_diy.I("diy.v5.on", diy_shown >= 0);
+    o_diy.I("diy.v5.any", diy_shown >= 0);
+    o_diy.I("diy.v5.on", diy_shown >= 0 && !listed);
+    o_diy.I("diy.v5.l.on", listed);
+    o_diy.I("diy.v5.l.n", listed ? static_cast<int64_t>(diy_rows.size()) : 0);
+    o_diy.I("diy.v5.l.tall", listed && mats <= 3 ? mats : 0);
+    o_diy.I("diy.v5.l.row", listed && mats > 3 ? mats : 0);
     if (diy_shown != diy_popped) {
         diy_pop.Start(diy_shown >= 0, live::NowMs());
         diy_popped = diy_shown;
@@ -1085,7 +1111,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     }
     o_diy.I("diy.v5.ms", diy_pop.Ms(live::NowMs()));
     o_diy.I("diy.v5.dense", mats > 4);
-    o_diy.I("diy.v5.keyon", diy_shown >= 0 && mats <= 2);
+    o_diy.I("diy.v5.keyon", diy_shown >= 0 && !listed && mats <= 2);
 }
 
 

@@ -1300,8 +1300,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                                    s.phone_ui.cursor < static_cast<int>(s.phone_ui.ids.size())
                                ? s.phone_ui.ids[s.phone_ui.cursor] : -1;
     phone_was_open = s.phone_open;
-    status.I("scene.diy", s.phone_open && s.phone.name == "cExecContent" &&
-                              (native_app == 3 || native_app == 4));
+    diy_app = s.phone_open && s.phone.name == "cExecContent" && (native_app == 3 || native_app == 4);
+    status.I("scene.diy", diy_app);
     status.I("scene.ok", s.scene_ok);
     status.I("scene.free", s.free);
     status.I("scene.phone", g_phone.Step(s.phone_open, scene_now));

@@ -469,6 +469,7 @@ private:
     int diy_cat = 0, diy_filter = 0, diy_sel = 0;
     int diy_strip = 0;
     int diy_shown = -1;
+    bool diy_app = false;
     int diy_popped = -1; ///< the recipe whose card last popped open
     // WHY: the game's pop is MenuRecipe_In, 267 ms; the manifest's diy.pop curve ends at diy.age 267 (patch_v5restore11.py)
     chk_pop::Once diy_pop{267};

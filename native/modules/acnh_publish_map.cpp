@@ -508,6 +508,8 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
     }
     uint64_t key = Mix(0x3a9, static_cast<uint64_t>(lang + 1));
     key = Mix(key, island_rev_sent);
+    const bool boat = s.visitor_ok && s.visitor_label == "fox";
+    key = Mix(key, boat);
     key = MixBytes(key, s.structures.data(), s.structures.size());
     key = MixBytes(key, s.field_blocks.data(), s.field_blocks.size());
     for (const auto& r : s.residents) {
@@ -595,7 +597,9 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
         std::map<int, std::pair<float, float>> house_of_owner;
         std::map<int, int> house_stage;
         std::map<long, int> per_box;
-        const auto all_icons = MapIcons(in, kMapView, services.romfs);
+        auto all_icons = MapIcons(in, kMapView, services.romfs);
+        if (!boat)
+            std::erase_if(all_icons, [](const MapIcon& ic) { return ic.kind == MapIconKind::Ship; });
         pin_anchor.clear();
         icon_spots.clear();
         plate_icons.clear();

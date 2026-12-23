@@ -311,6 +311,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     }
     const Bcsv* nmp = cat->Table("EventFlagsLifeSupportDailyParam");
     int n = 0, nmp_done = 0;
+    std::vector<std::pair<uint32_t, int>> rows_drawn;
     if (nmp) {
         for (const uint16_t id : s.nmp_order) {
             if (n >= 5)
@@ -353,7 +354,9 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                                                             : std::to_string(prog) + " / " + std::to_string(goal);
                 o_today.T(p + "cnt", o_today_cnt);
                 const bool one_small = fit.small;
-                o_today.I(p + "bar", ((bonus || five) ? 2 : 0) + (prog >= goal ? 1 : 0) + (one_small ? 24 : 0));
+                const int bar = ((bonus || five) ? 2 : 0) + (prog >= goal ? 1 : 0) + (one_small ? 24 : 0);
+                o_today.I(p + "bar", bar);
+                rows_drawn.emplace_back(reward, bar);
                 o_today.I(p + "x2n", (bonus || five) ? 1 : 0);
                 o_today.I(p + "cnth", 0);
                 o_today.I(p + "cntx", (bonus || five) ? 50 : 0);
@@ -383,6 +386,18 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
             }
         }
     }
+    // WHY: one size per list (type_table.py, SHARED-FIXES 14): a title too long for its line draws every row at its size
+    if (std::any_of(rows_drawn.begin(), rows_drawn.end(), [](const auto& r) { return r.second >= 24; }))
+        for (size_t i = 0; i < rows_drawn.size(); ++i) {
+            const auto [reward, bar] = rows_drawn[i];
+            if (bar >= 24)
+                continue;
+            const std::string p = "nmp." + std::to_string(i) + ".";
+            o_today.I(p + "bar", bar + 24);
+            o_today.T(p + "miles.txt", "");
+            o_today.T(p + "miles.s", Num(reward));
+            o_today.I(p + "miles.w", widths.Measure(Num(reward)) * 3 / 4);
+        }
     o_today.I("nmp.n", n);
     // WHY: the x5 burst is LPointBtn_BonusType frame 1: PointBonusBase01^s x1.4 #ff2411, text #ffe647
     o_today.T("nmp.x5.img", std::string{Key} + "ui/today/five?w=220");
