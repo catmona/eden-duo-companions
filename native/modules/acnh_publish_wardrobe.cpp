@@ -228,6 +228,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         if (i >= n) {
             o_ward.T("txt." + p + "name", "");
             o_ward.T("txt." + p + "sname", "");
+            o_ward.T(p + "disc", "");
             continue;
         }
         const uint16_t c = of.colours[static_cast<size_t>(i)];
