@@ -348,7 +348,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         if (price > 0 && s.bank >= 0 && cash >= 0)
             band(s.bank + cash >= price ? 2 : 3, bell34,
                  s.wallet >= price          ? "Your wallet covers it"
-                 : cash >= price            ? "Your Bell bags cover it"
+                 : cash >= price            ? "Your wallet and Bell bags cover it"
                  : s.bank + cash >= price   ? "Withdraw " + Num(price - cash) + " Bells at the ATM to buy it"
                                             : Num(price - s.bank - cash) + " Bells short");
         else

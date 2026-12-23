@@ -739,7 +739,7 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
         bool named;
     };
     constexpr V Vs[] = {{"fox", "Shop at Redd's", "Bei Reiner einkaufen", false},
-                        {"cml", "Buy a rug from Saharah", "Teppich bei Saharah kaufen", false},
+                        {"cml", "Buy a rug from Saharah", "Bei Aziza einkaufen", false},
                         {"skk", "See Kicks", "Schuhe bei Schubert", false},
                         {"tkk", "K.K. plays tonight", "K.K. spielt heute Abend", false},
                         {"gst", "", "", true},
