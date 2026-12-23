@@ -8,7 +8,7 @@
 
 namespace acnh::on_hand {
 
-// WHY: the game's text DIALOG_Msg 10101: DIY benches and kitchens use home storage, but "stored items cannot be used while on another island"
+// WHY: DIY benches and kitchens take from home storage, except on another island (game text DIALOG_Msg 10101)
 inline bool AnotherIsland(std::string_view stage) {
     return stage.starts_with("MysteryTour") || stage.find("KappeiIsland") != std::string_view::npos;
 }
