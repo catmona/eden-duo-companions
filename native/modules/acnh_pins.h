@@ -58,8 +58,9 @@ uint64_t PinData(const Guest& g, const CodePin& p, size_t a, size_t b) {
     return t ? g.Base() + t + static_cast<uint64_t>(g.DataDelta()) : 0;
 }
 
-/// The pin's words are at main+offset of the running game (`Guest`: acnh_live.h live::Guest).
 enum class PinState { Unread, Other, Same };
+
+/// The pin's words are at main+offset of the running game (`Guest`: acnh_live.h live::Guest).
 template <class Guest>
 PinState ReadPin(const Guest& g, const CodePin& p) {
     std::vector<uint32_t> live(p.words.size());

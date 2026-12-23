@@ -93,6 +93,31 @@ void NoPressWhileAGateIsUnread() {
         }
 }
 
+void ATapThatCannotPressIsDropped() {
+    for (const auto& gate : Gates) {
+        Drive a;
+        live::LiveSnapshot bad = Closed();
+        gate.make(a, bad);
+        if (live::Now{bad}.MayPressPhone(a.flag))
+            continue;
+        a.Ticks(bad, 18);
+        CHECK(a.drive.Busy());
+        a.Ticks(bad, 5);
+        a.flag = true;
+        const std::string late = a.Ticks(Closed(), 10);
+        if (a.drive.Busy() || !late.empty()) {
+            std::printf("FAIL a tap waited 2 s with the %s unread, then: pressed %s\n", gate.what, late.c_str());
+            ++fails;
+        }
+    }
+    Drive b;
+    CHECK(b.Ticks(Closed(), 5) == "zl");
+    live::LiveSnapshot bad = Closed();
+    bad.player_ok = false;
+    b.Ticks(bad, 30);
+    CHECK(b.drive.Busy() && b.Ticks(Grid(2), 12) == "a");
+}
+
 void ATornTickHoldsThePressBack() {
     for (const auto& gate : Gates) {
         Drive a;
@@ -112,6 +137,7 @@ void ATornTickHoldsThePressBack() {
 int main() {
     AReadTickPresses();
     NoPressWhileAGateIsUnread();
+    ATapThatCannotPressIsDropped();
     ATornTickHoldsThePressBack();
     std::printf(fails ? "%d checks failed\n" : "acnh_phone_drive_test: all passed\n", fails);
     return fails != 0;

@@ -121,6 +121,7 @@ void OneFailedReadOfTheCodeEndsNothing() {
                   PinData(a.g, live::PinClock, 0, 1)};
     const auto& s = a.Tick();
     CHECK(!a.snap.save_ok && a.snap.main_dat == 0);
+    CHECK(live::Now{a.snap}.stage_name.empty());
     CHECK(s.save_ok && s.save_held && s.held && s.stage_ok && s.stage_name == "MainField" && s.clock_ok);
 }
 

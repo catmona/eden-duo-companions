@@ -10,14 +10,14 @@ namespace acnh {
 void PhoneDrive::Start(int app, uint64_t now) {
     *this = {};
     target = app;
-    start_ms = now;
+    start_ms = may_ms = now;
 }
 
 std::string PhoneDrive::Step(const live::Now& s, bool may_press, uint64_t now) {
     // WHY: the phone's first open (ZL -> cChangeSmartPhone -> cExecDevice) takes well over 10 s headless and the grid ignores the D-pad while it animates, so presses are re-sent after 700 ms (A / B / ZL after 1.5 s) within a 20 s cursor budget and a 60 s guard
     constexpr int Settle = 3;
     constexpr uint64_t TotalMs = 60000, GridMs = 20000, HomeQuietMs = 700, DpadRetryMs = 700,
-                       RetryMs = 1500;
+                       RetryMs = 1500, TapMs = 2000;
     std::string press;
     if (target >= 0) {
         const auto finish = [&] { target = -1; };
@@ -25,6 +25,8 @@ std::string PhoneDrive::Step(const live::Now& s, bool may_press, uint64_t now) {
                                  std::to_string(s.phone_ui.cursor) + "|" +
                                  std::to_string(s.phone_ui.page) + "|" + std::to_string(s.free) +
                                  "|" + s.camera.name;
+        if (may_press)
+            may_ms = now;
         if (shows != seen) {
             seen = shows;
             settle = 0;
@@ -36,7 +38,7 @@ std::string PhoneDrive::Step(const live::Now& s, bool may_press, uint64_t now) {
         const bool in_flight =
             waiting && now - press_ms < (last_dpad ? DpadRetryMs : RetryMs);
         if (now - start_ms > TotalMs || (home_ms && now - home_ms > GridMs) ||
-            steps > 60) {
+            steps > 60 || (steps == 0 && now - may_ms >= TapMs)) {
             finish();
         } else if (s.phone_ui_torn) {
         } else if (pressed_a && !home && s.phone_open) {

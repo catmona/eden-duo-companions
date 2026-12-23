@@ -232,6 +232,9 @@ uint16_t EffectiveId(const Item8& it, const uint32_t* wrap_color, const uint32_t
 class Writer {
 public:
     explicit Writer(Catalog* catalog) : catalog{catalog} {}
+    ~Writer();
+    Writer(const Writer&) = delete;
+    Writer& operator=(const Writer&) = delete;
     void SetWriteApi(const EdenDsmodHostWriteApi& api) {
         write = api;
         have_write = true;
@@ -252,7 +255,6 @@ public:
     bool DriveBusy() const {
         return drive.state != Drive::Idle;
     }
-    void Release();
 
 private:
     enum class Kind { None, Move, Equip, Unequip, Fav, RingMove, RecipeFav };
@@ -323,9 +325,11 @@ private:
     bool ApplyAbs(uint64_t at, const uint8_t* expect, const uint8_t* value, uint8_t size);
     void StepDrive(const live::Guest& g, const live::Now& s, const View& v, bool view_ok,
                    bool forward_allowed, std::string& press);
-    bool Unswap(const View& v, bool with_record = true, bool with_request = true);
+    bool Unswap(const View& v, bool with_record = true);
+    bool Withdraw(const live::Guest& g);
     bool Undo(const live::Guest& g, const View& v, bool last_try);
     void StartMenuDrive();
+    void Release();
     void Finish(int result, std::string msg);
     void PublishNow(); ///< bag.msg / card / ring.open in the current tick (Action)
     /// The blocking card over the Pockets page (bag.card code, 0 = none) at `now`.

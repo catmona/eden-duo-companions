@@ -1616,8 +1616,6 @@ Live* LiveCreate(const EdenDsmodHostApi& host, const Services& services) {
 }
 
 void LiveDestroy(Live* live) {
-    if (live)
-        live->bag.Release();
     delete live;
 }
 

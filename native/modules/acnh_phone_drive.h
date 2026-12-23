@@ -24,7 +24,7 @@ private:
     int target = -1;
     bool pressed_a = false, last_dpad = false;
     int settle = 0, waiting = 0, steps = 0;
-    uint64_t start_ms = 0, home_ms = 0, press_ms = 0;
+    uint64_t start_ms = 0, home_ms = 0, press_ms = 0, may_ms = 0;
     std::string seen;
 };
 

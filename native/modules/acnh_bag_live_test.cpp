@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -290,6 +291,35 @@ void ADriveThatLosesAReadCleansUp() {
                 }
 }
 
+void ARecordThatCannotBeWrittenKeepsTheSwap() {
+    Game a{true};
+    a.Tick(Game::Outside());
+    CHECK(a.Do("bag_equip", 2));
+    for (int i = 0; i < 5; ++i)
+        a.Tick(Game::Outside());
+    a.w.broken = {Rec + 0x4e0};
+    for (int i = 0; i < 65; ++i)
+        a.Tick(Game::Outside(), 500);
+    a.w.broken.clear();
+    CHECK(!a.writer.DriveBusy());
+    CHECK((a.Request() == 0) == (a.Pocket(1) == Rod));
+}
+
+void ATimedOutPressTakesTheRequestBackFirst() {
+    constexpr bag::Item8 Shell{0x77, 0x07, 0, 0, 0, 0, 0, 0};
+    Game a{true};
+    a.Tick(Game::Outside());
+    CHECK(a.Do("bag_equip", 2));
+    for (int i = 0; i < 5; ++i)
+        a.Tick(Game::Outside());
+    CHECK(a.Request() == RodClass && a.Pocket(2) == Rod);
+    a.w.Put(Per + bag::ItemPocket + 16, Shell.data(), 8);
+    int ticks = 0;
+    while (ticks < 1200 && a.Request())
+        a.Tick(Game::Outside()), ++ticks;
+    CHECK(ticks < 1200 && a.writer.DriveBusy());
+}
+
 void AnEndlessGapEndsTheDrive() {
     for (const Lost& l : Losses) {
         if (!l.wait)
@@ -309,6 +339,7 @@ void AnEndlessGapEndsTheDrive() {
             ++ticks;
         }
         CHECK(ticks >= 55 && ticks <= 65);
+        CHECK(a.Request() == (pockets ? 0 : RodClass));
         CHECK(a.Pocket(1) == (pockets ? Rod : OldRod) && a.Pocket(2) == (pockets ? OldRod : Rod));
         Valid(a, true);
         for (int i = 0; i < 4; ++i)
@@ -358,6 +389,11 @@ void OneFailedReadOfTheCodeKeepsTheTools() {
     CHECK(b.w.i64["equip.can"] == 0);
 }
 
+void End(bag::Writer& w) {
+    std::destroy_at(&w);
+    std::construct_at(&w, nullptr);
+}
+
 void AReloadTakesTheDriveBack() {
     for (const bool rods : {false, true})
         for (const bool unread : {false, true}) {
@@ -373,8 +409,7 @@ void AReloadTakesTheDriveBack() {
                 a.Tick(s);
             }
             const int writes = a.w.writes;
-            a.writer.Release();
-            CHECK(!a.writer.DriveBusy());
+            End(a.writer);
             if (unread)
                 CHECK(a.w.writes == writes && a.Request() != 0);
             else
@@ -382,13 +417,18 @@ void AReloadTakesTheDriveBack() {
         }
     Game idle;
     idle.Tick(Game::Outside());
-    idle.writer.Release();
+    End(idle.writer);
     CHECK(idle.w.writes == 0);
 }
 
 void AnotherPlayersSaveIsNotTouched() {
-    for (const bool rods : {false, true}) {
+    constexpr uint64_t Next = Rec + 0x13f0;
+    for (const bool rods : {false, true})
+    for (const int no : {0, 1}) {
         Game a{rods};
+        a.w.Set(Next, uint64_t{0});
+        a.w.Set(Next + 0x4e0, uint32_t{0});
+        a.w.Set(Next + 0x13d4, uint32_t{0x00010001});
         a.Tick(Game::Outside());
         CHECK(rods ? a.Do("bag_equip", 2) : a.Do("bag_unequip"));
         for (int i = 0; i < 5; ++i)
@@ -397,6 +437,7 @@ void AnotherPlayersSaveIsNotTouched() {
         CHECK(a.writer.DriveBusy() && request != 0);
         auto s = Game::Outside();
         OtherSave(a, s);
+        s.player_no = no;
         const int writes = a.w.writes;
         for (int i = 0; i < 4; ++i)
             a.Tick(s);
@@ -528,6 +569,8 @@ int main() {
     ARunningDriveStopsAndUndoesItsRequest();
     ADriveThatLosesAReadCleansUp();
     AnEndlessGapEndsTheDrive();
+    ARecordThatCannotBeWrittenKeepsTheSwap();
+    ATimedOutPressTakesTheRequestBackFirst();
     ARequestGoesFirstWhenTheSwapCannotBeUndone();
     OneFailedReadOfTheCodeKeepsTheTools();
     AReloadTakesTheDriveBack();
