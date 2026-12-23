@@ -704,7 +704,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                     look_icon = icon(fresh->id, 190);
                     name = name_of(fresh->id, fresh->free);
                     kind = "You never owned it";
-                    kicon = std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit";
+                    kicon = std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit&c=3a2b18&ink=1";
                     segs.clear();
                     price_segs("His price", fresh->each);
                 }

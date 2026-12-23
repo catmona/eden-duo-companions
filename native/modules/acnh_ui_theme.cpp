@@ -337,6 +337,8 @@ Kind KindOf(const ArtKey& key) {
     if (g == "panel" || (g == "nav" && OneOf(n, {"sheet", "panel"})) || (g == "diy" && n == "panel") ||
         (g == "sheet" && n == "board"))
         return Kind::Surface;
+    if (g == "tex" && key.Flag("ink"))
+        return Kind::Parts;
     if (gameicons::IsPicture(g, n))
         return Kind::Picture;
     if (OneOf(g, {"swatch", "title", "tpin", "tabicon", "cursor", "sparkle", "tex", "ribbon", "close"}) ||
@@ -344,7 +346,7 @@ Kind KindOf(const ArtKey& key) {
         (g == "day" && OneOf(n, {"wx", "sun", "moon", "cake", "note", "tick"})) ||
         (g == "cal" && OneOf(n, {"party", "bells", "fossil", "calm"})) ||
         (g == "flow" && OneOf(n, {"bag", "step", "tick"})) ||
-        (g == "note" && OneOf(n, {"back", "bin", "book", "enter", "shift"})) ||
+        (g == "note" && OneOf(n, {"bin", "book"})) ||
         (g == "crit" && OneOf(n, {"pin", "no"})) || (g == "icon" && OneOf(n, {"bell", "turnip", "daisy"})) ||
         (g == "ward" && n == "disc") ||
         (g == "today" && OneOf(n, {"fruit", "questpic", "five", "sign", "wx", "photoframe"})))
