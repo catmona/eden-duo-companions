@@ -1096,8 +1096,9 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     {
         const double now = std::chrono::duration<double, std::milli>(
                                std::chrono::steady_clock::now().time_since_epoch()).count() + TabSyncMs;
-        const int dm = page == 1 ? 1 : 0, db = page == 2 ? 1 : 0;
-        if (page == 1 || page == 2 || page == 5) {
+        const int tab = page == 2 && HomeUnder() ? 5 : page;
+        const int dm = tab == 1 ? 1 : 0, db = tab == 2 ? 1 : 0;
+        if (tab == 1 || tab == 2 || tab == 5) {
             const bool changed = dm != tab_sim.map.target || db != tab_sim.bag.target;
             if (!tab_sim.init || warm || (changed && !tab_slide))
                 tab_sim.Snap(dm, db);
@@ -1114,9 +1115,9 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             tab_seen[1] = now;
         if (t.today)
             tab_seen[2] = now;
-        const bool main = page == 1 || page == 2 || page == 5;
+        const bool main = tab == 1 || tab == 2 || tab == 5;
         for (int k = 0; k < 3; ++k)
-            tab_leaves[k] = main && !warm && page != (k == 2 ? 5 : k + 1) && now - tab_seen[k] < TabTailMs;
+            tab_leaves[k] = main && !warm && tab != (k == 2 ? 5 : k + 1) && now - tab_seen[k] < TabTailMs;
         status.I("tab.map", t.map);
         status.I("tab.bag", t.bag);
         status.I("tab.t", t.today || tab_leaves[2]);
@@ -1345,7 +1346,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         const bool card = !card_who.empty();
         xn.book = page == 3 || warm || card || pg2_scr == 5 || MomentAt(s) == 7;
         xn.today = page == 5 || page == 1 || page == 2 || warm || card;
-        xn.map = page == 1 || page == 5 || HomeUnder() || warm || s.stage_name.rfind("NpcHouse", 0) == 0;
+        xn.map = page == 1 || page == 5 || HomeUnder() || warm || talk.who == NpcLabel("Isabelle") || s.stage_name.rfind("NpcHouse", 0) == 0;
         xn.daily = true;
         if (xn.daily) {
             static const char* const Today[] = {"GetEmoticonTodayFlag", "RcoGotLoginBonusToday",
@@ -1519,7 +1520,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         Emit(host, o_turn);
         Emit(host, o_note);
     }
-    const bool home_under = page != 1 && page != 2 && page != 5 && HomeUnder();
+    const bool home_under = page != 1 && page != 5 && HomeUnder();
     if ((tab_leaves[2] || page == 5 || home_under) && host.publish_text) {
         host.publish_text(host.userdata, "island.name", Utf16ToUtf8(s.island_name).c_str());
         host.publish_text(host.userdata, "player.name", Utf16ToUtf8(s.player_name).c_str());
@@ -1821,13 +1822,14 @@ bool Publisher::Action(const char* action, int64_t a) {
         return Action("ui_open", 25);
     }
     if (n == "rs_close") {
-        rp_dismissed = true;
+        rp_closed |= 1u << rp_was;
         o_rp.key = ~uint64_t{0};
         return true;
     }
     if (n == "rp_close") {
         // WHY: the places page covers m2 / s2 / pg2 / abd, so its Island button puts the page under it away too
-        rp_dismissed = m2_dismissed = s2_dismissed = pg2_dismissed = abd_dismissed = true;
+        rp_closed |= 1u << rp_was;
+        m2_dismissed = s2_dismissed = pg2_dismissed = abd_dismissed = true;
         o_rp.key = o_m2.key = o_s2.key = o_pg2.key = o_abd.key = ~uint64_t{0};
         return Action("ui_open", 25);
     }

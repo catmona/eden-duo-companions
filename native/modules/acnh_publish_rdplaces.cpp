@@ -105,6 +105,39 @@ bool Publisher::VisitorRead(const std::string& who, const live::LiveSnapshot& s)
     return true;
 }
 
+bool Publisher::RatingRead() const {
+    using X = live::ExtraSnapshot;
+    const int unlock = xs.rating[X::REvalUnlock];
+    return unlock == 0 || (unlock > 0 && (xs.rating[X::RStars] >= 0 || xs.rating[X::RLife] >= 0 || xs.rating[X::RNature] >= 0));
+}
+
+bool Publisher::PlaceHeld(int scr, const std::string& who, const live::LiveSnapshot& s) {
+    switch (scr) {
+    case Rating:
+        return !who.empty() && who == NpcLabel("Isabelle");
+    case Visitor:
+        return VisitorHere(who);
+    case Office:
+        return MomentAt(s) == 6;
+    case Gulliver:
+        return MomentAt(s) == 8;
+    case Stop:
+        return NookStopAt(s);
+    case House:
+        return Pg2Of(s) == 2;
+    case Bridge:
+        return Pg2Of(s) == 3;
+    case Stamps:
+        return Pg2Of(s) == 4;
+    case Abd:
+        return live::SceneStructure(s.stage_name) == 20;
+    case Hotel:
+        return place_kind == 5;
+    default:
+        return false;
+    }
+}
+
 void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
     Out& o = o_rp;
     o.Clear();
@@ -119,7 +152,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         using page_priority::Pg;
         const std::string sza = NpcLabel("Isabelle");
         const bool talk_shows = !page_priority::Yields(Pg::TalkLive, claims);
-        if (talk_shows && !who.empty() && who == sza && xs.rating[live::ExtraSnapshot::REvalUnlock] >= 0)
+        if (talk_shows && !who.empty() && who == sza && RatingRead())
             scr = Rating;
         else if (talk_shows && VisitorHere(who) && VisitorRead(who, s))
             scr = Visitor;
@@ -150,12 +183,13 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
     if (scr <= None || scr >= Count || scr == Mabel || scr == Cranny || !cat || lang < 0 ||
         (scr == Visitor && (who == "wrl" || ((who == "otg" || who == "otgB") && at_hotel))))
         scr = None;
-    if (scr != rp_was) {
-        rp_dismissed = false;
+    if (scr != rp_was)
         rp_t0 = live::NowMs();
-    }
     rp_was = scr;
-    const bool on = scr != None && !rp_dismissed;
+    for (int k = 0; k < Count; ++k)
+        if (rp_closed >> k & 1 && k != scr && !PlaceHeld(k, who, s))
+            rp_closed &= ~(1u << k);
+    const bool on = scr != None && !(rp_closed >> scr & 1);
     o.I("rp.on", on ? scr : 0);
     o.I("rp.base", base);
     o.I("rs.on", 0);
@@ -547,13 +581,15 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                      fs);
         else if (loan == 0)
             hero_big(pic, "Home loan", "Paid off", -1, 0, "", "", fs);
+        else if (lv >= 1 && !top)
+            hero_big(pic, std::string{"Next: "} + Lower(house::Next(lv)), Num(house::Loan(lv)) + " Bells", -1, 0, "", "", fs);
         else if (const auto f = std::find_if(fs.begin(), fs.end(), [](const Fact& x) { return !x.v.empty(); }); f != fs.end()) {
             const Fact first = *f;
             fs.erase(f);
             hero_big(pic, first.l, first.v + " Bells", -1, 0, "", "", fs);
         }
         if (lv >= 1)
-            rooms(true);
+            rooms(loan >= 0);
         break;
     }
     case House: {
@@ -644,9 +680,16 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                  {{"In your wallet", bell34, purse},
                   {"Home loan left", bell34, owed},
                   {"After paying it", bell34, loan > 0 && s.bank >= loan ? Num(s.bank - loan) : ""}});
-        else if (s.wallet >= 0)
+        else if (s.wallet >= 0 && loan > 0)
             hero(ui + "pockets/savings?s=190&bare=1", "In your wallet", purse + " Bells", 0, "", "",
                  {{"Home loan left", bell34, owed}});
+        else if (s.wallet >= 0) {
+            // WHY: the game's wallet holds 99,999 Bells
+            constexpr int64_t Full = 99999;
+            meter("M1", ui + "pockets/savings?s=190&bare=1", "In your wallet", purse + " Bells",
+                  s.wallet < Full ? Num(Full - s.wallet) + " until it is full" : "It is full",
+                  static_cast<int>(std::min<int64_t>(s.wallet, Full) * 1000 / Full), 0);
+        }
         if (loan > 0 && lv >= 2) {
             const int64_t whole = house::Loan(lv - 1);
             if (whole >= loan)
@@ -711,8 +754,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         const int stars = xs.rating[live::ExtraSnapshot::RStars];
         const int life = xs.rating[live::ExtraSnapshot::RLife],
                   nat = xs.rating[live::ExtraSnapshot::RNature];
-        const bool given = unlock > 0 && stars >= 1;
-        if (!given) {
+        if (unlock == 0 || stars == 0) {
             title("Island rating", "");
             {
                 o.T("rp.R.pic", ui + "npcphoto?who=sza&s=192");
@@ -732,14 +774,14 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                                   xs.rating[live::ExtraSnapshot::RUpNature],
                                   xs.rating[live::ExtraSnapshot::RUpDev]});
         title("Island rating", up0 > 0 ? "Better since this morning" : "");
-        o.I("rp.R.n", stars);
+        o.I("rp.R.n", std::max(stars, 0));
         for (int k = 0; k < 5; ++k) {
             o.I("rp.R.s" + std::to_string(k) + ".on", k < stars ? 1 : 0);
             o.I("rp.R.s" + std::to_string(k) + ".off", k < stars ? 0 : 1);
         }
         o.T("rp.R.big", "");
         std::string held;
-        if (life >= 0 && nat >= 0 && stars < 5) {
+        if (life >= 0 && nat >= 0 && stars >= 1 && stars < 5) {
             const int td = TierOf(kDev, life), ts = TierOf(kSce, nat);
             const bool sce = ts <= td;
             const int need = sce ? kSce[stars + 1] - nat : kDev[stars + 1] - life;
@@ -754,7 +796,8 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             o.T("rp.R.pic", ui + "npcphoto?who=sza&s=192");
             o.I("rp.R.hk", 0);
             o.I("rp.R.b", held.empty() ? 0 : 1);
-            put("R", StarsShort);
+            if (stars >= 1)
+                put("R", StarsShort);
         }
         const auto cat_meter = [&](const char* id, const char* word, const int* t, int v,
                                    const std::string& icon) {
@@ -939,22 +982,25 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                         got += r.uid < 2048 && (s.recipe_collect[r.uid >> 3] >> (r.uid & 7)) & 1;
                     }
             const bool traded = PlayerFlag(s, "SeoExchangeItemToday") > 0;
-            feature(pic, "For a scallop",
-                    traded  ? "Traded today"
-                    : n > 0 ? Num(n) + (n == 1 ? " scallop to give" : " scallops to give")
-                            : "No scallop with you",
+            const bool counted = traded || page_read::Pockets(s);
+            feature(pic, counted ? "For a scallop" : "",
+                    !counted ? "For a scallop"
+                    : traded ? "Traded today"
+                    : n > 0  ? Num(n) + (n == 1 ? " scallop to give" : " scallops to give")
+                             : "No scallop with you",
                     sc ? item_icon(sc, 56) : "",
                     all ? "Mermaid DIYs learned: " + Num(got) + " of " + Num(all) : "",
                     all ? got * 1000 / all : -1, {}, {}, "");
         } else if (who == "ows") {
             title(name, "Tonight");
+            std::vector<std::pair<std::string, bool>> gave;
+            for (const auto& [flag, text] : {std::pair{"OwsPresentTodayRecipe", "Gave you a recipe tonight"},
+                                             std::pair{"OwsPresentThisZodiacRecipe", "Gave you this star sign's recipe"}})
+                if (const int v = PlayerFlag(s, flag); v >= 0)
+                    gave.push_back({text, v > 0});
             feature(pic, "", until(4).empty() ? "Visiting tonight" : until(4),
                     ui + "icon/timer?s=56", s.wish >= 0 ? Num(s.wish) + " wishes made tonight" : "",
-                    -1,
-                    {{"Gave you a recipe tonight", PlayerFlag(s, "OwsPresentTodayRecipe") > 0},
-                     {"Gave you this star sign's recipe",
-                      PlayerFlag(s, "OwsPresentThisZodiacRecipe") > 0}},
-                    {}, "");
+                    -1, gave, {}, "");
         } else if (who == "otg" || who == "otgB") {
             title(name, "");
             std::vector<std::pair<std::string, bool>> fs;

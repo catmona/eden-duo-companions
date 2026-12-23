@@ -48,8 +48,11 @@ void ExtraValues::Step(const live::LiveSnapshot& s, live::ExtraSnapshot& x, uint
         *this = {};
         main_dat = s.main_dat, personal_at = s.personal_at;
     }
-    if (Held(rating, s.save_ok, x.rating[live::ExtraSnapshot::REvalUnlock] >= 0, x.rating, now, SaveGapMs))
+    x.rating_ok = Held(rating, s.save_ok, x.rating_ok, x.rating, now, SaveGapMs);
+    if (x.rating_ok)
         x.rating = rating.value;
+    else
+        x.rating.fill(-1);
     if (Held(collect, s.personal_ok, x.collect_ok, x.collect_bits, now, SaveGapMs)) {
         x.collect_bits = collect.value;
         x.collect_ok = true;

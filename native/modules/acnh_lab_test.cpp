@@ -63,6 +63,11 @@ int main() {
         CHECK(Parse(R"({"tap":{"ms":2000,"actions":[["ev_bar_close",0]]},"later":{"ms":3000}})", tp, why));
         CHECK(tp.tap_ms == 2000 && tp.tap_actions.size() == 1 && tp.tap_actions[0].first == "ev_bar_close" &&
               tp.later_ms == 3000 && tp.later_actions.empty());
+        Scenario st;
+        CHECK(Parse(R"({"snap":{"wallet":5},"steps":[{"ms":500,"actions":[["rp_close",0]]},{"ms":900,"snap":{"wallet":-1}}]})", st, why));
+        CHECK(st.steps.size() == 2 && st.steps[0].ms == 500 && st.steps[0].snap.wallet == 5 &&
+              st.steps[0].actions.size() == 1 && st.steps[0].actions[0].first == "rp_close");
+        CHECK(st.steps[1].ms == 900 && st.steps[1].snap.wallet == -1 && st.steps[1].actions.empty());
         Scenario f;
         CHECK(Parse(R"({"force":{"ui.phone.pg":3,"acnh.build_ok":0,"ui.phone.app.txt":"Nook Miles+"}})", f, why));
         CHECK(f.force.size() == 3 && f.force["ui.phone.pg"] == "3" && f.force["acnh.build_ok"] == "0" &&

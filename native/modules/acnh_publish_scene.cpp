@@ -198,7 +198,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             lang = pv.lang;
         own = pv.own;
     }
-    const bool at_home = !house_who.empty() && pv.who.empty() && !talk.Shown();
+    const bool at_home = !house_who.empty() && pv.who.empty();
     tk_house = at_home;
     const std::string who = !pv.who.empty() ? pv.who : at_home ? house_who : up ? talk.who : cc.phase != 0 ? std::string{} : s.talk_near;
     card_who = who;

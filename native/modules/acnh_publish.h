@@ -571,9 +571,9 @@ private:
     int m2_was = 0, m2_scr = 0; ///< the moment asked for last tick; the one up (WhatToRead reads for it)
     std::string m2_who;        ///< the speaker of the talk that is up (BuildCard), "" none
     int MomentAt(const live::LiveSnapshot& s) const;
-    int Moment2Of(const live::LiveSnapshot& s) const;
-    bool MomentRead(int moment, const live::LiveSnapshot& s) const;
-    bool MomentTalkRead(const std::string& who, const live::LiveSnapshot& s) const;
+    int Moment2Of(const live::LiveSnapshot& s);
+    bool MomentRead(int moment, const live::LiveSnapshot& s);
+    bool MomentTalkRead(const std::string& who, const live::LiveSnapshot& s);
     bool ShopTalkRead(const std::string& who, const live::LiveSnapshot& s) const;
     bool TalkNamed(const std::string& who);
     bool VisitorHere(const std::string& who);
@@ -588,21 +588,22 @@ private:
     Out o_nx; ///< the new-family screens (acnh_publish_new.cpp): nx.* overlay over Home, nx.wx.* weather, mp.* players
     int nx_scr = 0, nx_page = 0;
     int clock_night = 0; ///< the night/day the clock last showed: the theme keeps it while the clock can't be read
-    bool nx_v2 = false; ///< the alternative layout's data: every K.K. song
+    bool nx_v2 = false;
     void BuildNew(const live::LiveSnapshot& s);
     bool NewAction(std::string_view n, int64_t v);
     Out o_pg2;
-    bool pg2_dismissed = false; ///< the Island button closed it until the screen changes
+    bool pg2_dismissed = false;
     int pg2_was = 0, pg2_scr = 0;
     int Pg2Of(const live::LiveSnapshot& s) const;
     void BuildProgress2(const live::LiveSnapshot& s);
     Out o_rp;
     int tk_on_last = 0;
-    int tk_sent = 0; ///< tk.on as sent
-    /// Home stands under a character's panel or a one-fact sheet, whatever tab is open.
+    int tk_sent = 0;
     bool HomeUnder() const { return rs_up || tk_sent == 2; }
     bool rs_up = false; ///< the one-fact sheet is over Home (acnh_publish_rdplaces.cpp); the talk card stays away under it
-    bool rp_dismissed = false; ///< the Island button closed the places screen until it changes
+    uint32_t rp_closed = 0;
+    bool PlaceHeld(int scr, const std::string& who, const live::LiveSnapshot& s);
+    bool RatingRead() const;
     int rp_was = 0;
     uint64_t rp_t0 = 0; ///< when the places screen last changed (its forms fade in after it)
     int s2_id = 0;      ///< BuildShops2's screen this tick (0 none)
@@ -714,7 +715,7 @@ private:
     std::string card_who;  ///< whose card is up or built beforehand, "" none: what it draws from is read (WhatToRead)
     std::string tc_key;    ///< (who, day, language) tc_out was built for
     int tc_on = 0;         ///< tc.on: the card art is up (the clock's phase is not idle)
-    int tk_mode = 0;       ///< the talk page for the card built: 1 a villager, 0 none (TalkPage)
+    int tk_mode = 0;
     /// What the talk page's villager card shows, each kind of fact in its own form (TalkPage): the likes line under
     /// the kicker, a notice band (moving away, a gift just handed over), the friendship path, the birthday line and the
     /// photo and poster slots. A section with nothing read is left out and the card closes up.

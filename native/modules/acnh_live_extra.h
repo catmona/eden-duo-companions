@@ -110,6 +110,7 @@ struct ExtraSnapshot {
     /// points), BeforeDevelopment (elements), TodayRankUpdate, Improvement{Life,Natural,Develop}Today, and
     /// ReputaionMyIsland (the island's stars)
     enum Rate { REvalUnlock, RClearKK, RLife, RNature, RDev, RToday, RUpLife, RUpNature, RUpDev, RStars, RateCount };
+    bool rating_ok = false;
     std::array<int, RateCount> rating = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     /// Land EventFlag RcoUnlockBridgeSlopePlus2: the Pro Construction License (2 more bridges and inclines), -1 not read
     int bridge_plus2 = -1;

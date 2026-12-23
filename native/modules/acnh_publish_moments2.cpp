@@ -108,7 +108,7 @@ int Publisher::MomentAt(const live::LiveSnapshot& s) const {
     return MomentOfTalk(m2_who);
 }
 
-bool Publisher::MomentRead(int moment, const live::LiveSnapshot& s) const {
+bool Publisher::MomentRead(int moment, const live::LiveSnapshot& s) {
     switch (moment) {
     case 1:
         return page_read::Pockets(s) || !s.chest.empty();
@@ -117,20 +117,18 @@ bool Publisher::MomentRead(int moment, const live::LiveSnapshot& s) const {
         return page_read::Pockets(s);
     case 6:
         return page_read::Office(s);
-    case 7:
-        return xs.collect_ok;
     case 8:
-        return page_read::Pockets(s) || s.flags_ok || xs.place[live::ExtraSnapshot::JohnnyNeed] >= 0;
+        return page_read::Pockets(s) || PlayerFlag(s, "JohnnyPartsCount") >= 0;
     default:
         return true;
     }
 }
 
-bool Publisher::MomentTalkRead(const std::string& who, const live::LiveSnapshot& s) const {
+bool Publisher::MomentTalkRead(const std::string& who, const live::LiveSnapshot& s) {
     return MomentRead(MomentOfTalk(who), s);
 }
 
-int Publisher::Moment2Of(const live::LiveSnapshot& s) const {
+int Publisher::Moment2Of(const live::LiveSnapshot& s) {
     const int moment = MomentAt(s);
     return MomentRead(moment, s) ? moment : 0;
 }
@@ -771,18 +769,19 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                 kk.push_back(&it);
         const int songs = static_cast<int>(kk.size());
         // WHY: owned songs: PlayerOther.ItemCollectBit, the same read the Critterpedia uses
+        const bool own_ok = xs.collect_ok;
         int have = 0;
         std::vector<const Catalog::Item*> ask;
         for (const auto* it : kk) {
-            if (xs.Collected(it->id))
+            if (own_ok && xs.Collected(it->id))
                 ++have;
             else
                 ask.push_back(it);
         }
         const Catalog::Item* rec = ask.empty() ? nullptr : ask[0];
         look(rec ? art(rec->id, 190) : "", "", "",
-             "Song  \xC2\xB7  not in your music yet",
-             rec ? name_of(rec->id) : songs > 0 ? "You have every K.K. song" : std::string{});
+             own_ok ? "Song  \xC2\xB7  not in your music yet" : "Song  \xC2\xB7  a K.K. record",
+             rec ? name_of(rec->id) : own_ok && songs > 0 ? "You have every K.K. song" : std::string{});
         const bool sat = s.clock_ok && s.wday == 6;
         band_face = true;
         band_kk = true;
@@ -792,7 +791,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         facts({});
         hty = 50;
         bdy = 50;
-        pill("p1", "Your music", "");
+        pill("p1", own_ok ? "Your music" : "K.K.'s songs", "");
         const int days = s.clock_ok ? (6 - s.wday + 7) % 7 : -1;
         std::string when;
         if (days >= 0) {
@@ -819,7 +818,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const std::string kk44 = std::string{Key} + "icon/npc/tkkA?s=44";
         const Tile show{"", kk44,
                         days < 0 ? "" : days == 0 ? "Tonight from 6 PM" : when + (days == 1 ? ", tomorrow" : ", in " + Num(days) + " days"), ""};
-        const std::string mine = Num(have) + " of " + Num(songs) + " songs";
+        const std::string mine = own_ok ? Num(have) + " of " + Num(songs) + " songs" : songs > 0 ? Num(songs) + " songs in all" : "";
         short_tiles = tag_tiles = !mine.empty();
         if (!tag_tiles)
             tiles({});
@@ -828,7 +827,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         else
             tiles({{"", note, mine, ""}, show});
         pill("p2", "Songs you could ask for",
-             ask.size() > 6 ? "6 of the " + Num(static_cast<int64_t>(ask.size())) + " you do not have"
+             ask.size() > 6 ? "6 of the " + Num(static_cast<int64_t>(ask.size())) + (own_ok ? " you do not have" : " he knows")
                             : std::string{});
         std::vector<Row> rs;
         for (size_t k = 0; k < ask.size() && k < 6; ++k) {

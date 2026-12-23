@@ -147,6 +147,7 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
     }
 
     out.houses_ok = false;
+    out.rating_ok = false;
     if (need.map) {
         uint64_t mgr = 0, set = 0, data = 0;
         if (MainDat(g, mgr, set, data)) {
@@ -184,6 +185,7 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
                 out.museum_construction[k] = land(land_museum_c[k]);
             for (size_t k = 0; k < out.rating.size(); ++k)
                 out.rating[k] = land(land_rating[k]);
+            out.rating_ok = out.rating[ExtraSnapshot::REvalUnlock] >= 0;
             out.bridge_plus2 = land(land_bridge_plus2);
             out.houses_ok = houses_read_ok && out.npc_houses.size() == 0xBD10;
             out.players.clear();

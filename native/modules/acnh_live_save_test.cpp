@@ -104,6 +104,7 @@ void SlowValuesHoldToo() {
     auto s = Read();
     live::ExtraSnapshot x;
     x.rating[live::ExtraSnapshot::REvalUnlock] = 1, x.rating[live::ExtraSnapshot::RStars] = 4;
+    x.rating_ok = true;
     x.collect_ok = true, x.collect_bits = {1, 2};
     h.Step(s, x, T0);
     live::ExtraSnapshot y;
@@ -112,6 +113,25 @@ void SlowValuesHoldToo() {
     live::ExtraSnapshot z;
     h.Step(s, z, T0 + Gap + 1);
     CHECK(z.rating[live::ExtraSnapshot::RStars] < 0 && !z.collect_ok);
+}
+
+void ARatingLeftInPlaceIsNotAFreshOne() {
+    hold::ExtraValues h;
+    auto s = Read();
+    live::ExtraSnapshot x;
+    const auto step = [&](bool read, uint64_t now) {
+        x.rating_ok = read;
+        h.Step(s, x, now);
+        return x.rating[live::ExtraSnapshot::RStars];
+    };
+    x.rating[live::ExtraSnapshot::REvalUnlock] = 1, x.rating[live::ExtraSnapshot::RStars] = 4;
+    CHECK(step(true, T0) == 4);
+    CHECK(step(false, T0 + Gap) == 4);
+    CHECK(step(false, T0 + Gap + 1) < 0);
+    x.rating[live::ExtraSnapshot::REvalUnlock] = 1, x.rating[live::ExtraSnapshot::RStars] = 4;
+    CHECK(step(true, T0 + 1000) == 4);
+    s.main_dat += 0x100;
+    CHECK(step(false, T0 + 1016) < 0);
 }
 
 void APageWithNothingReadStaysAway() {
@@ -148,6 +168,7 @@ int main() {
     FreshReadsWinAndZeroIsRead();
     AnotherPlayerOrNoSaveDropsThem();
     SlowValuesHoldToo();
+    ARatingLeftInPlaceIsNotAFreshOne();
     APageWithNothingReadStaysAway();
     APageWithOneValueShows();
     std::printf(fails ? "%d checks failed\n" : "acnh_live_save_test: all passed\n", fails);
