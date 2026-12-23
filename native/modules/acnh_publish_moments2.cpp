@@ -446,21 +446,30 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     }
     case 2: {
         static const uint32_t kCooking = Crc32("Cooking");
-        // WHY: the dish picked in the game's cooking menu is not read, so the page shows only what is read: the cooking recipes you know and what you carry
+        // WHY: the dish picked in the game's cooking menu is not read, so the page shows only what is read: the cooking recipes you know and what you hold; the kitchen takes from the pockets and from home storage (game text DIALOG_Msg 10101)
         const auto& recipes = cat->Recipes();
+        std::unordered_map<uint16_t, int> in_home;
+        if (StorageServes(s))
+            for (const auto& it : s.chest)
+                if (!it.Empty())
+                    in_home[it.id] += StackCount(*cat, it);
+        const auto on_hand = [&](uint16_t id) {
+            const auto f = in_home.find(id);
+            return in_pockets(id) + (f == in_home.end() ? 0 : f->second);
+        };
         const auto knows = [&](const Catalog::Recipe& r) {
             return r.uid < 2048 && (s.recipe_collect[r.uid >> 3] >> (r.uid & 7)) & 1;
         };
         const auto can = [&](const Catalog::Recipe& r) {
             int c = 1 << 20;
             for (const auto& [m, n] : r.materials)
-                c = std::min(c, n > 0 ? in_pockets(m) / n : c);
+                c = std::min(c, n > 0 ? on_hand(m) / n : c);
             return c == (1 << 20) ? 0 : c;
         };
         const auto missing = [&](const Catalog::Recipe& r) {
             std::vector<std::string> miss;
             for (const auto& [m, n] : r.materials)
-                if (in_pockets(m) < n)
+                if (on_hand(m) < n)
                     miss.push_back(lower(name_of(m)));
             return miss;
         };
@@ -535,7 +544,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             std::vector<Tile> ts;
             for (const auto& [m, n] : top.materials)
                 if (ts.size() < 3)
-                    ts.push_back({name_of(m) + ", needs " + Num(n), icon(m, 44), "has " + Num(in_pockets(m)), ""});
+                    ts.push_back({name_of(m) + ", needs " + Num(n), icon(m, 44), "has " + Num(on_hand(m)), ""});
             pill("p1", ts.empty() ? "" : "What it takes", "");
             tiles(ts);
             short_tiles = !ts.empty();
@@ -548,7 +557,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                 if (k == 2 && nm > 3)
                     chips.push_back({"", "and " + Num(static_cast<int64_t>(nm - 2)) + " more"});
                 else
-                    chips.push_back({icon(m, 40), "needs " + Num(n) + " \xC2\xB7  has " + Num(in_pockets(m))});
+                    chips.push_back({icon(m, 40), "needs " + Num(n) + " \xC2\xB7  has " + Num(on_hand(m))});
             }
         }
         std::vector<Row> rs;

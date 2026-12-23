@@ -1724,8 +1724,8 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
     }
     if (need.profile && live->snap.personal_ok && !lab_on) {
         const live::LiveSnapshot& sn = live->snap;
-        const uint64_t who = dsmod_sdk::Fnv1a64(sn.player_name.data(), sn.player_name.size() * 2) ^
-                             dsmod_sdk::Fnv1a64(sn.island_name.data(), sn.island_name.size() * 2) * 31 ^ static_cast<uint64_t>(sn.player_no + 1);
+        const uint64_t who = dsmod_sdk::Fnv1a64(reinterpret_cast<const uint8_t*>(sn.player_name.data()), sn.player_name.size() * sizeof(sn.player_name[0])) ^
+                             dsmod_sdk::Fnv1a64(reinterpret_cast<const uint8_t*>(sn.island_name.data()), sn.island_name.size() * sizeof(sn.island_name[0])) * 31 ^ static_cast<uint64_t>(sn.player_no + 1);
         bool due = false;
         {
             std::lock_guard lock{live->jpeg_mutex};

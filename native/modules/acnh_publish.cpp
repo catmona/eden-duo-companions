@@ -8,6 +8,7 @@
 #include "acnh_config.h"
 #include "acnh_publish_detail.h"
 #include "acnh_miles_pill.h"
+#include "acnh_on_hand.h"
 
 #include <algorithm>
 #include <cctype>
@@ -492,6 +493,18 @@ int Publisher::PlayerFlag(const live::LiveSnapshot& s, std::string_view name) {
         return -1;
     const int uid = FlagUid("EventFlagsPlayerParam", name);
     return uid >= 0 && uid <= 0x7ff ? s.event_flags[uid] : -1;
+}
+
+bool Publisher::StorageServes(const live::LiveSnapshot& s) {
+    return PlayerFlag(s, "HasLookMyHouseExplain") > 0 && !on_hand::AnotherIsland(s.stage_name);
+}
+
+int64_t Publisher::Cash(const live::LiveSnapshot& s) const {
+    Catalog* cat = services.catalog;
+    return on_hand::Cash(s.wallet, s.pockets, cat && s.pockets_ok ? s.pocket_slots : 0, [&](uint16_t id) -> int64_t {
+        const auto* ci = cat->FindItem(id);
+        return ci && ci->kind == Crc32("Money") && ci->price > 0 ? ci->price : 0;
+    });
 }
 
 int Publisher::SeasonColumn(const live::LiveSnapshot& s, const char* name) {

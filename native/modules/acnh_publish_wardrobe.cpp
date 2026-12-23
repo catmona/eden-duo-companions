@@ -161,6 +161,8 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         kind = "Dress";
     else if (kind == "Cap" || kind == "Helmet")
         kind = "Headwear";
+    else if (kind == "MarineSuit")
+        kind = "Wet suit";
     o_ward.T("txt.ward.kind", kind.empty()           ? of.colour
                               : of.colours.empty() ? kind + "  \xC2\xB7  " + of.colour
                                                    : kind);

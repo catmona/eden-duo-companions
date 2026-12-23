@@ -409,7 +409,7 @@ int main(int argc, char** argv) {
             "\u3041\u3043\u3045\u3047\u3049\u3063\u3083\u3085\u3087\u308e\u30a1\u30a3\u30a5\u30a7\u30a9\u30c3\u30e3\u30e5\u30e7\u30ee\u30f5\u30f6\u30fc\u30fb"
             "\u3001\u3002\u3005\u3099\u309a\u309d\u309e\u30fd\u30fe\uff61\uff63\uff64\uff65\uff67\uff68\uff69\uff6a\uff6b\uff6c\uff6d\uff6e\uff6f\uff70\uff9e\uff9f";
         static constexpr std::pair<acnh::Lang, const char*> All[] = {
-            {acnh::Lang::USen, "USen"}, {acnh::Lang::EUde, "EUde"}, {acnh::Lang::EUfr, "EUfr"}, {acnh::Lang::EUru, "EUru"},
+            {acnh::Lang::USen, "USen"}, {acnh::Lang::EUde, "EUde"}, {acnh::Lang::EUfr, "EUfr"}, {acnh::Lang::EUru, "EUru"}, {acnh::Lang::EUnl, "EUnl"},
             {acnh::Lang::JPja, "JPja"}, {acnh::Lang::CNzh, "CNzh"}, {acnh::Lang::TWzh, "TWzh"}, {acnh::Lang::KRko, "KRko"}};
         const auto wide_script = [](const std::string& x) {
             return std::any_of(x.begin(), x.end(), [](char ch) { return static_cast<unsigned char>(ch) >= 0xe3 && static_cast<unsigned char>(ch) <= 0xed; });
@@ -484,14 +484,15 @@ int main(int argc, char** argv) {
             const auto l = static_cast<acnh::Lang>(li);
             const std::string_view folder = acnh::LangFolder(l);
             std::printf("LAB GOODS %.*s souvenirs in %s:", static_cast<int>(folder.size()), folder.data(), GoodsTickets3.id);
-            for (const char* label : {"FtrHotelMug", "FtrHotelClockW", "FtrHotelTowelrackWall"}) {
+            for (const char* label : {"FtrHotelMug", "FtrHotelClockW", "FtrHotelTowelrackWall", "FtrHotelSnowglobe"}) {
                 const auto it = std::find_if(catalog.Items().begin(), catalog.Items().end(), [&](const auto& x) { return x.label == label; });
                 const std::string t = it == catalog.Items().end() ? std::string{} : catalog.PocketItemName(l, it->id, 0, false);
                 std::printf(" \"%s\" %d", t.c_str(), t.empty() ? 0 : LineW(widths, t, 26));
                 if (t.empty())
                     fault("NO NAME", "souvenir", 26, label, "");
-                else if (FitName(widths, t, 26, GoodsTickets3.room, GoodsTickets3.lines_tagged, false).empty())
-                    fault("TWO LINES UNDER A TAG", "souvenir", 20, t, FitName(widths, t, 20, GoodsTickets3.room, 2, true));
+                else if (const std::string small = FitName(widths, t, 20, GoodsTickets3.room, 2, true);
+                         FitName(widths, t, 26, GoodsTickets3.room, GoodsTickets3.lines_tagged, false).empty() && small.find('\n') != std::string::npos)
+                    fault("TWO LINES UNDER A TAG", "souvenir", 20, t, small);
             }
             std::printf(" of %d\n", GoodsTickets3.room);
         }
@@ -524,6 +525,7 @@ int main(int argc, char** argv) {
         };
         for (const auto& [l, tag] : {std::pair{acnh::Lang::EUde, "EUde"}, std::pair{acnh::Lang::EUfr, "EUfr"},
                                      std::pair{acnh::Lang::USfr, "USfr"}, std::pair{acnh::Lang::USen, "USen"},
+                                     std::pair{acnh::Lang::EUru, "EUru"}, std::pair{acnh::Lang::EUnl, "EUnl"},
                                      std::pair{acnh::Lang::JPja, "JPja"},
                                      std::pair{acnh::Lang::CNzh, "CNzh"}, std::pair{acnh::Lang::TWzh, "TWzh"},
                                      std::pair{acnh::Lang::KRko, "KRko"}}) {

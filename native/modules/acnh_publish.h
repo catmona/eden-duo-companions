@@ -354,6 +354,8 @@ private:
     std::string Num(int64_t v) const; ///< thousands grouping
     /// Player event flag value by EventFlagsPlayerParam key (-1 = unknown).
     int PlayerFlag(const live::LiveSnapshot& s, std::string_view name);
+    bool StorageServes(const live::LiveSnapshot& s);
+    int64_t Cash(const live::LiveSnapshot& s) const;
     /// one bit per row of DropFlags (acnh_publish_today.cpp): that visit is done today
     uint32_t DropMask(const live::LiveSnapshot& s);
     /// UniqueID of an EventFlags<table> key ("EventFlagsPlayerParam" / "EventFlagsLandParam"), -1.

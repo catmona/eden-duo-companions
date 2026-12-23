@@ -140,7 +140,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         return;
     const Lang l = static_cast<Lang>(lang);
     const bool wallet_ok = s.wallet >= 0;
-    const int64_t wallet = s.wallet;
+    const int64_t wallet = s.wallet, cash = Cash(s);
     const int slots = std::clamp(s.pocket_slots, 0, static_cast<int>(s.pockets.size()));
     const auto icon = [](uint16_t it, int px) {
         return std::string{Key} + "icon/item/" + std::to_string(it) + "?s=" + std::to_string(px) + "&trim=1";
@@ -401,7 +401,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         int held = 0;
         for (int i = 0; i < slots; ++i)
             held += field::Turnips(s.pockets[i].id);
-        const int64_t n = price > 0 && wallet_ok ? wallet / (price * 10) * 10 : 0;
+        const int64_t n = price > 0 && wallet_ok ? cash / (price * 10) * 10 : 0;
         if (here) {
             fact = held > 0 ? Num(held) + " turnips in your pockets" : "No turnips in your pockets";
             if (price > 0) {
@@ -412,8 +412,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             }
             s1 = 1;
             if (price > 0)
-                t1.push_back({"Most you can buy", Num(n), "costs " + Num(n * price), 2, icon(kabu, 44)});
-            t1.push_back({"Wallet after", price > 0 && wallet_ok ? Num(wallet - n * price) : "",
+                t1.push_back({"Your Bells buy", Num(n), "costs " + Num(n * price), 2, icon(kabu, 44)});
+            t1.push_back({cash > wallet ? "Bells after" : "Wallet after", price > 0 && wallet_ok ? Num(cash - n * price) : "",
                           price > 0 && wallet_ok ? "if you buy them all" : "", 1, ""});
         } else {
             fact = "Sundays, 5 AM till noon";
@@ -579,6 +579,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                 twin = ci;
                 g.tag = "real", ++real;
             } else {
+                // WHY: Redd names his own price for furniture in the talk; no table holds it, and the catalogue price is not his
+                g.each = 0;
                 continue;
             }
             g.each = twin->price > 0 ? twin->price : 0;

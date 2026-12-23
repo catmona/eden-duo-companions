@@ -678,6 +678,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
              {{"Bell vouchers", voucher_id ? item_icon(voucher_id, 34) : std::string{},
                nv > 0 ? Num(nv) : ""},
               {"Worth", bell34, nv > 0 && abd_voucher > 0 ? Num(nv * abd_voucher) : ""}});
+        const int64_t cash = Cash(s);
         std::vector<pub::Good> cs;
         for (const live::Item& it : s.stock_catalog) {
             if (it.Empty() || cs.size() >= pub::GoodsMax)
@@ -687,7 +688,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                 continue;
             const auto* ci = cat->FindItem(it.id);
             const int64_t pr = ci && ci->price > 0 ? ci->price : 0;
-            cs.push_back({item_icon(it.id, 96), nm, pr > 0 ? Num(pr) : "", "", false, s.wallet >= 0 && pr > s.wallet});
+            cs.push_back({item_icon(it.id, 96), nm, pr > 0 ? Num(pr) : "", "", false, cash >= 0 && pr > cash});
         }
         if (!cs.empty())
             goods_card("Today's selection", cs, false);

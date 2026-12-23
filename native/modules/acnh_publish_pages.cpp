@@ -25,6 +25,7 @@
 #include "acnh_map.h"
 #include "acnh_msbt.h"
 #include "acnh_romfs.h"
+#include "acnh_stack_key.h"
 
 namespace acnh {
 using namespace pub;
@@ -197,7 +198,7 @@ void Publisher::BuildBag(const live::LiveSnapshot& s) {
     key = Mix(key, s.case_table != nullptr);
     key = Mix(key, static_cast<uint64_t>(s.chest_hash) ^ (s.chest.empty() ? 0 : 1));
     key = MixBytes(key, s.recipe_collect.data(), 0x100);
-    key = Mix(key, static_cast<uint64_t>(PlayerFlag(s, "HasLookMyHouseExplain") + 2));
+    key = Mix(key, StorageServes(s) ? 1 : 0);
     key = Mix(key, (uint64_t(uint32_t(s.house_level + 2)) << 32) | uint32_t(s.chest_cap + 2));
     key = Mix(key, (uint64_t(s.donated.size()) << 32) | s.fruit);
     for (uint16_t id : s.donated)
@@ -340,7 +341,7 @@ void Publisher::BagRows(const live::LiveSnapshot& s, Catalog& cat) {
     for (const auto& it : s.chest)
         if (!it.Empty())
             have_s[it.id] += StackCount(cat, it);
-    const bool storage = PlayerFlag(s, "HasLookMyHouseExplain") > 0;
+    const bool storage = StorageServes(s);
     int n = 0;
     for (const auto& r : cat.Recipes())
         if (r.uid < 2048 && (s.recipe_collect[r.uid >> 3] >> (r.uid & 7)) & 1 &&
@@ -676,8 +677,9 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
                        uint64_t(diy_sel + 1));
     for (const char* f :
          {"MainmenuRecipe_v2", "OpenDIYRecipeEtcCategory", "OpenDIYRecipeSeasonCategory",
-          "HotelUnlockDIYTrade", "HasLookMyHouseExplain"})
+          "HotelUnlockDIYTrade"})
         key = Mix(key, static_cast<uint64_t>(PlayerFlag(s, f) + 2));
+    key = Mix(key, StorageServes(s) ? 1 : 0);
     key = Mix(key, (uint64_t(s.y) << 24) | (uint64_t(s.mo) << 16) | (uint64_t(s.d) << 8) |
                        uint64_t(s.hemi + 1));
     key = Mix(key, s.case_table != nullptr);
@@ -718,7 +720,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         return -1;
     };
     // WHY: the game's craftable byte (+0x25) is set by 0x251fb40 -> 0x2529c40: each material's count in the two pocket holders (+ storage when the app's flag is set) must reach the amount; storage flag 0x32ffc10 (DIY app ctor 0x2e9aa64) = player flag HasLookMyHouseExplain != 0 plus unread scene conditions (LEAD); special-counter kinds (0x19f3520 -> 0x257f5b0) are counted as stacks (LEAD)
-    const bool storage = PlayerFlag(s, "HasLookMyHouseExplain") > 0;
+    const bool storage = StorageServes(s);
     const auto can = [&](const Catalog::Recipe& r, bool with_storage) {
         return CanCraft(r, have_p, have_s, with_storage && storage);
     };

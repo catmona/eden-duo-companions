@@ -869,8 +869,8 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
         std::string mine = ForYou(who, de);
         if (who == "boc" && s.kabu_sun > 0) {
             kick = Num(s.kabu_sun) + L(" Bells a turnip", " Sternis pro Rübe");
-            if (s.wallet >= 0) {
-                const int64_t buy = s.wallet / (int64_t(s.kabu_sun) * 10) * 10;
+            if (const int64_t cash = Cash(s); cash >= 0) {
+                const int64_t buy = cash / (int64_t(s.kabu_sun) * 10) * 10;
                 mine = L("Your Bells buy ", "Dein Geld reicht für ") + Num(buy) + L(" turnips", " Rüben");
             }
         }

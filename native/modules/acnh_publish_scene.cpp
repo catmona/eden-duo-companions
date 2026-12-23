@@ -3,6 +3,7 @@
 
 #include "acnh_event_card.h"
 #include "acnh_fortune.h"
+#include "acnh_on_hand.h"
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -688,7 +689,8 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     }
                     text_row(18, t1);
                     if (rows.back().type == 2)
-                        rows.back() = R{18, 1, std::to_string(gifts.size()) + L(" gift ideas in your pockets", " Geschenkideen in den Taschen")};
+                        rows.back() = R{18, 1, std::to_string(gifts.size()) + (gifts.size() == 1 ? L(" gift idea in your pockets", " Geschenkidee in den Taschen")
+                                                                                                    : L(" gift ideas in your pockets", " Geschenkideen in den Taschen"))};
                 }
             }
             if (rows.size() > 4)
@@ -896,7 +898,9 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     const bool de = lang == static_cast<int>(Lang::EUde);
     const bool chat = tk_mode == 2, card = tk_mode == 1;
     const TalkFacts& f = tk_facts;
-    t.T("tk.sub", island.empty() || chat || tk_house || resident ? std::string{} : (de ? "Zu Besuch auf " : "Visiting ") + island);
+    const std::string sub = on_hand::AnotherIsland(s.stage_name) ? (de ? "Auf einer Geheiminsel" : "On a mystery island")
+                                                                 : (de ? "Zu Besuch auf " : "Visiting ") + island;
+    t.T("tk.sub", island.empty() || chat || tk_house || resident ? std::string{} : sub);
     t.I("tk.sub.on", !chat && !island.empty() && !resident && !tk_house ? 1 : 0);
     t.T("tk.title", tk_house ? (de ? "Zu Hause" : "At home") : (de ? "Gespräch" : "Talking"));
     t.T("tk.name", card ? name : std::string{});
