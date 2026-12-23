@@ -862,7 +862,6 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         break;
     }
     o.T("m2.kicon40", kicon40);
-    // WHY: beside the full-size picture (its middle at y 278) the lines, the band and the fact line stand 18 apart, centred on it
     const bool even = !compact && !tiny && !band_gap && hty == 0 && bdy == 0 && band_on && line_on;
     if (even)
         hty = kind_on ? 27 : 9, bdy = kind_on ? 33 : 15;

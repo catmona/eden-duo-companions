@@ -153,10 +153,10 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     std::vector<pub::Good> best;
     for (int i = 0; i < nb; ++i) {
         const Group& g = groups[static_cast<size_t>(i)];
-        best.push_back({std::string{Key} + "icon/item/" + std::to_string(g.id) + "?s=96&trim=1", ItemTitle(s, g.id, g.free, false),
-                        Num(g.each * g.count), g.count > 1 ? "x" + std::to_string(g.count) : std::string{}});
+        best.push_back({std::string{Key} + "icon/item/" + std::to_string(g.id) + "?s=96&trim=1", ItemTitle(s, g.id, g.free, false) + (g.count > 1 ? " x" + std::to_string(g.count) : std::string{}),
+                        Num(g.each * g.count), {}});
     }
-    pub::GoodsTiles(o_shop, widths, "shop.b", {"c6"}, "c6", 6, pub::BellW, best);
+    pub::GoodsTiles(o_shop, widths, "shop.b", {pub::GoodsLow3}, pub::GoodsLow3, pub::BellW, best);
 
     // WHY: no cursor or showcase state names the shelf item looked at; the weekday's shelf is the first four of its 22 records at Land.Shop 0x48EF48
     {
@@ -179,7 +179,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
             shelf.push_back({std::string{Key} + "icon/item/" + std::to_string(it->id) + "?s=96&trim=1", ItemTitle(s, it->id, it->free, false),
                              ci && ci->price > 0 ? Num(ci->price) : std::string{}, {}});
         }
-        pub::GoodsTiles(o_shop, widths, "shop.s", {"c4"}, "c4", kShelfN, pub::BellW, shelf);
+        pub::GoodsTiles(o_shop, widths, "shop.s", {pub::GoodsShelf4}, pub::GoodsShelf4, pub::BellW, shelf);
         // WHY: with the shelf unread the card keeps what is still true (the shop's stage), under Timmy and Tommy's own photo
         o_shop.I("shop.look.on", shelf_on ? 0 : 1);
         o_shop.T("shop.look.icon", shelf_on ? std::string{} : std::string{Key} + "ui/npcphoto?who=rcm&s=190");
@@ -189,8 +189,6 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         o_shop.I("shop.look.sell", 0);
         o_shop.I("shop.rule.bot", shelf_on && nb <= 3 ? 1 : 0);
         o_shop.I("shop.c3y", shelf_on ? 5 : 0);
-        o_shop.I("shop.rule.x", nb > 0 ? 594 : 0);
-        o_shop.I("shop.rule.y", nb > 0 ? -60 : 0);
     }
     // WHY: the save counts neither the days nor the Bells traded for the Cranny's upgrade; Land.Shop level (xs.shop_level_map) is 2 for the first Cranny, 3 the upgraded one
     const int stage = xs.shop_level_map;

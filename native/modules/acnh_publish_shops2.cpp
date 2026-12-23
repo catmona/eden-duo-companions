@@ -920,14 +920,16 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.I("s2.t.n3", sec1 && t1.size() == 3 ? 1 : 0);
     tiles("s2.t2.", t1.size() <= 2 ? t1 : std::vector<Tile>{}, 2);
     tiles("s2.t3.", t1.size() == 3 ? t1 : std::vector<Tile>{}, 3);
-    o_s2.T("s2.note", note);
     o_s2.I("s2.u.on", u.empty() ? 0 : 1);
     tiles("s2.u.", u, 2);
     o_s2.I("s2.g.on", grid_on ? 1 : 0);
     const int ng = grid_on ? static_cast<int>(grid.size()) : 0;
-    const int cols = big ? (ng <= 6 ? 3 : 5) : 6;
+    const pub::GoodsForm form = !big ? pub::GoodsLow3
+                                : id == 1 || (ng > 6 && ng < 10) ? pub::GoodsListForm(ng)
+                                : ng <= 6 ? pub::GoodsBig3
+                                                     : pub::GoodsBig5;
     std::vector<pub::Good> goods;
-    for (int i = 0; i < ng && i < (big ? pub::GoodsMax : cols); ++i) {
+    for (int i = 0; i < ng && i < (big ? pub::GoodsMax : 6); ++i) {
         const Slot& g = grid[static_cast<size_t>(i)];
         std::string tag = g.tag;
         if (tag.find("new to you") != std::string::npos)
@@ -935,22 +937,28 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         else if (tag.find("owned") != std::string::npos)
             tag = "Owned";
         else if (tag.starts_with("real"))
-            tag = "Real";
+            tag[0] = 'R';
         else if (tag == "fake")
             tag = "Fake";
-        else if (tag.empty() && g.count > 1)
-            tag = "x" + std::to_string(g.count);
-        goods.push_back({ItemArt(*cat, g.id, 96), name_of(g.id, g.free), Num(g.each * g.count), tag, tag == "Real", false});
+        const std::string count = g.count > 1 ? " x" + std::to_string(g.count) : std::string{};
+        goods.push_back({ItemArt(*cat, g.id, 96), name_of(g.id, g.free) + count,
+                         g.each > 0 ? Num(g.each * g.count) : std::string{}, tag, tag.starts_with("Real"), false});
     }
-    pub::GoodsTiles(o_s2, widths, "s2.g", {"f3", "f5", "c6"}, big ? (cols == 3 ? "f3" : "f5") : "c6", cols, pub::BellW, goods);
-    const int rows_n = (static_cast<int>(goods.size()) + cols - 1) / cols;
-    const int bgn = rows_n <= 1 ? 14 : 27, sgn = grid_on ? 12 : 11;
-    o_s2.I("s2.bgn", bgn);
+    pub::GoodsTiles(o_s2, widths, "s2.g", {pub::GoodsBig3, pub::GoodsBig5, pub::GoodsWide3, pub::GoodsMid5, pub::GoodsLow3}, form,
+                    pub::BellW, goods);
+    // WHY: the manifest (patch_r1223fu25.visitor_shops) starts the tiles at y 843 and the 20 px slices at 794; the foot piece ends 37 px down
+    const int n_goods = static_cast<int>(goods.size());
+    const int foot = grid_on ? 843 + form.Height(n_goods) + 18 - 37 : 1014;
+    const int slices = grid_on ? (foot - 794 + 19) / 20 : 11;
+    const bool alone = grid_on && !big && n_goods < 3 && s2 != 9;
+    o_s2.I("s2.bgn", slices);
     o_s2.I("s2.bgt", big ? lift_px + 320 : 0);
-    o_s2.I("s2.bgy", (bgn - 27) * 20 + (big ? lift_px + 320 : 0));
-    o_s2.I("s2.sgn", sgn);
+    o_s2.I("s2.bgy", foot - 1014 + (big ? lift_px : 0));
+    o_s2.I("s2.sgn", slices);
     o_s2.I("s2.sgt", big ? 0 : lift_px);
-    o_s2.I("s2.sgy", (grid_on ? 5 : 0) + (big ? 0 : lift_px));
+    o_s2.I("s2.sgy", foot - 1014 + (big ? 0 : lift_px));
+    o_s2.I("s2.nw", alone ? n_goods : 0);
+    o_s2.T("s2.note", alone ? std::string{} : note);
     const bool m_on = !grid_on && u.empty() && !msg.empty();
     o_s2.I("s2.m.on", m_on ? 1 : 0);
     o_s2.T("s2.m.txt", m_on ? msg : "");

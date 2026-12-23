@@ -25,11 +25,26 @@ using namespace pub;
 
 namespace {
 bool Vowel(uint32_t c) {
-    static constexpr std::u32string_view V = U"aeiouyAEIOUY\u00e4\u00f6\u00fc\u00c4\u00d6\u00dc\u00e9\u00e8\u00ea\u00eb\u00e0\u00e2\u00ee\u00ef\u00f4\u00fb\u00f9\u00e6\u0153";
+    static constexpr std::u32string_view V = U"\u0430\u0435\u0451\u0438\u043e\u0443\u044b\u044d\u044e\u044f\u0410\u0415\u0401\u0418\u041e\u0423\u042b\u042d\u042e\u042f"
+                                              U"aeiouyAEIOUY\u00e4\u00f6\u00fc\u00c4\u00d6\u00dc\u00e9\u00e8\u00ea\u00eb\u00e0\u00e2\u00ee\u00ef\u00f4\u00fb\u00f9\u00e6\u0153";
     return V.find(static_cast<char32_t>(c)) != std::u32string_view::npos;
 }
 bool Consonant(uint32_t c) {
-    return ((c | 0x20) >= 'a' && (c | 0x20) <= 'z' && !Vowel(c)) || c == 0xdf || c == 0xe7;
+    return ((c | 0x20) >= 'a' && (c | 0x20) <= 'z' && !Vowel(c)) || c == 0xdf || c == 0xe7 ||
+           (c >= 0x410 && c <= 0x44f && !Vowel(c) && (c | 0x20) != 0x44a && (c | 0x20) != 0x44c);
+}
+bool Unspaced(uint32_t c) {
+    return (c >= 0x1100 && c <= 0x11ff) || (c >= 0x2e80 && c <= 0x9fff) || (c >= 0xac00 && c <= 0xd7ff) ||
+           (c >= 0xf900 && c <= 0xfaff) || (c >= 0xff00 && c <= 0xffef) || c >= 0x20000;
+}
+// WHY: Japanese and Chinese typesetting starts no line with these signs and ends none with an opening bracket
+bool StartsNoLine(uint32_t c) {
+    static constexpr std::u32string_view S = U"\u3041\u3043\u3045\u3047\u3049\u3063\u3083\u3085\u3087\u308e\u30a1\u30a3\u30a5\u30a7\u30a9\u30c3"
+                                              U"\u30e3\u30e5\u30e7\u30ee\u30f5\u30f6\u30fc\u30fb\u3001\u3002\u300d\u300f\u3011\uff09\uff01\uff1f\u301c\uff5e";
+    return S.find(static_cast<char32_t>(c)) != std::u32string_view::npos;
+}
+bool EndsNoLine(uint32_t c) {
+    return c == 0x300c || c == 0x300e || c == 0x3010 || c == 0xff08;
 }
 struct Cp {
     size_t at;
@@ -73,7 +88,7 @@ bool Digraph(const std::vector<Cp>& c, size_t p) {
            (x == 'q' && y == 'u') || (x == 's' && y == 'c' && p + 1 < c.size() && low(p + 1) == 'h');
 }
 
-bool Lines(TextWidth& w, const std::string& t, int px, int fit, int left, int hyph, std::vector<std::string>* out) {
+bool Lines(TextWidth& w, const std::string& t, int px, int fit, int left, bool hyph, std::vector<std::string>* out) {
     if (DrawnW(w, t, px) <= fit)
         return out->push_back(t), true;
     if (left <= 1)
@@ -94,12 +109,19 @@ bool Lines(TextWidth& w, const std::string& t, int px, int fit, int left, int hy
     struct Cut {
         int rank;
         size_t at;
+        bool hyphen;
     };
     std::vector<Cut> cuts;
     for (size_t s = 0; s < c.size();) {
         size_t e = s;
         while (e < c.size() && c[e].c != ' ' && c[e].c != '-')
             ++e;
+        for (size_t p = s + 1; p < e; ++p) {
+            if (Unspaced(c[p - 1].c) && Unspaced(c[p].c) && !StartsNoLine(c[p].c) && !EndsNoLine(c[p - 1].c)) {
+                const int off = static_cast<int>(s + e) - 2 * static_cast<int>(p);
+                cuts.push_back({off < 0 ? -off : off, c[p].at, false});
+            }
+        }
         for (size_t p = s + 3; p + 3 <= e; ++p) {
             if (Digraph(c, p))
                 continue;
@@ -107,14 +129,14 @@ bool Lines(TextWidth& w, const std::string& t, int px, int fit, int left, int hy
             bool nice = Onset(c, p, e);
             for (size_t q = p; nice && q-- > s && q + 3 >= p && Consonant(c[q].c);)
                 nice = !Onset(c, q, e);
-            if (nice || hyph > 1)
-                cuts.push_back({(nice ? 0 : 1000) + (mid < 0 ? -mid : mid), c[p].at});
+            if (nice)
+                cuts.push_back({mid < 0 ? -mid : mid, c[p].at, true});
         }
         s = e + 1;
     }
     std::stable_sort(cuts.begin(), cuts.end(), [](const Cut& x, const Cut& y) { return x.rank < y.rank; });
     for (const Cut& k : cuts) {
-        const std::string a = t.substr(0, k.at) + "-";
+        const std::string a = t.substr(0, k.at) + (k.hyphen ? "-" : "");
         std::vector<std::string> rest;
         if (DrawnW(w, a, px) <= fit && Lines(w, t.substr(k.at), px, fit, left - 1, hyph, &rest)) {
             out->push_back(a), out->insert(out->end(), rest.begin(), rest.end());
@@ -125,17 +147,22 @@ bool Lines(TextWidth& w, const std::string& t, int px, int fit, int left, int hy
 }
 } // namespace
 
+bool BreaksAnywhere(const std::string& t) {
+    const std::vector<Cp> c = Points(t);
+    return std::any_of(c.begin(), c.end(), [](const Cp& p) { return Unspaced(p.c); });
+}
+
 // WHY: the runtime wraps a name past NameFits on its own and the lab does not, so the break is made here for both
 std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* extra, bool hyphenate) {
     *extra = 0;
     const int fit = NameFits(wrap);
     std::vector<std::string> lines;
-    static constexpr int Try[][2] = {{2, 0}, {2, 1}, {3, 0}, {3, 1}, {2, 2}, {3, 2}};
+    static constexpr int Try[][2] = {{2, 0}, {2, 1}, {3, 0}, {3, 1}};
     bool done = false;
     for (const auto& [n, h] : Try)
-        if (!done && (h == 0 || hyphenate) && (n == 2 || hyphenate)) {
+        if (!done && (h == 0 || hyphenate || BreaksAnywhere(t)) && (n == 2 || hyphenate)) {
             lines.clear();
-            done = Lines(w, t, px, fit, n, h, &lines);
+            done = Lines(w, t, px, fit, n, h != 0, &lines);
         }
     if (!done) {
         *extra = 1;

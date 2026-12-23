@@ -280,7 +280,6 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
         o_sold.T(p + "name", lines.text);
         o_sold.I(p + "l2", lines.two);
         o_sold.I(p + "sm", lines.small);
-        // WHY: a lone row is the whole sale: its value is the total in the band above it, so it is not written twice
         const bool v_on = r.v > 0 && nr > 1;
         o_sold.T(p + "v", v_on ? Num(r.v) : "");
         o_sold.I(p + "vb", v_on ? 1 : 0);
@@ -290,7 +289,7 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
             const int name_w = std::max(DrawnW(widths, lines.text.substr(0, cut), px),
                                         cut == std::string::npos ? 0 : DrawnW(widths, lines.text.substr(cut + 1), px));
             const int text_w = std::max(name_w, v_on ? 31 + DrawnW(widths, Num(r.v), 26) : 0) * 103 / 100;
-            // WHY: a row starts with its ring at x 258 and its words at 334 (patch_r1220sold.items); the receipt's middle is x 620
+            // WHY: the manifest (patch_r1220sold.items) starts a row's ring at x 258 and its words at 334; the receipt's middle is x 620
             lone_x = 620 - (258 + 334 + text_w) / 2;
         }
     }

@@ -105,8 +105,11 @@ NmTitle NmFitTitle(Catalog& cat, TextWidth& widths, Lang l, const std::string& l
 /// The mystery tour's critter name column (pipeline patch_r1220map2.py NAME_W).
 inline constexpr int MzNameW = 138;
 /// `t` on one line, or two broken after a space or hyphen, every line inside NameFits(wrap) at `px`; with `hyphenate`
-/// next two lines with a word split by a hyphen (3 letters or more each side), then three lines; *extra = lines - 1.
+/// next two lines with a word split at a syllable by a hyphen (3 letters or more each side), or between two characters
+/// of a script written without spaces, with no hyphen, then three lines; *extra = lines - 1.
 std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* extra, bool hyphenate);
+/// Japanese, Chinese or Korean: a line may end after any character.
+bool BreaksAnywhere(const std::string& t);
 
 // WHY: critic 12-20/21 (D1): facts as plates sharing one row, icon, word and number on one centred line; pipeline patch_r1220pages.py tags() places the widgets
 constexpr int TagRow = 872, TagGap2 = 34, TagIcon = 40, TagGap = 10;

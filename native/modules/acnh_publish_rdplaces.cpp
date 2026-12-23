@@ -261,8 +261,6 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         o.I("rp.H.nc", hk == 2 ? 0 : 1);
         for (int k = 0; k <= 2; ++k)
             o.I("rp.H.t" + std::to_string(k), hk == k ? 1 : 0);
-        // WHY: patch_r1223fu25.places_hero draws the tall hero's column: kicker 20, big line 35, band 58 and plates 106,
-        // 17 apart beside the picture's 270; without a band the rest stands centred, 24 between line and plates
         col_y = !tall ? 0 : b ? -5 : 29;
         plate_y = !tall ? 0 : b ? 2 : -32;
         const int shown = std::min(3, static_cast<int>(fs.size()));
@@ -320,7 +318,6 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             ++pc;
         for (size_t k = 0; k < 3 && k < fs.size(); ++k)
             facts_n += !fs[k].l.empty() && !fs[k].v.empty() ? 1 : 0;
-        // WHY: as many plates as fit at that width take the widest one that still holds them all, so the row ends with the column
         const int row_n = std::clamp((BigColW + FactGap) / (kPlateW[pc] + FactGap), 1, std::max(1, facts_n));
         while (pc + 1 < static_cast<int>(std::size(kPlateW)) && row_n * (kPlateW[pc + 1] + FactGap) - FactGap <= BigColW)
             ++pc;
@@ -360,8 +357,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         pill(p, t);
         o.T(p + "n", note);
         const int n = std::min(static_cast<int>(v.size()), 10);
-        // WHY: patch_r1223fu25.slot_rows draws three tiles or more as wide as the row lets them be, 18 px apart, from the pill's
-        // left (x 48) to the card's right margin (1192); a tile's ink is 3 px inside its rect
+        // WHY: the manifest's tile picture (patch_r1223fu25.slot_rows) has its ink 3 px inside its rect
         constexpr int RowW = 1192 - 48, TileGap = 18, TileW = 94;
         const bool fill = n >= 3;
         const int ink = fill ? (RowW - (n - 1) * TileGap) / n : TileW;
@@ -426,13 +422,14 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
     const auto goods_card = [&](const std::string& t, const std::vector<pub::Good>& v, bool tickets) {
         pill("rp.W.", t);
         o.T("rp.W.n", "");
-        const int n = std::min(pub::GoodsMax, static_cast<int>(v.size())), cols = n <= 3 ? 3 : 5;
-        const bool two = n > cols;
-        const std::string form = two ? "c5" : tickets ? "t3" : cols == 3 ? "f3" : "f5";
-        pub::GoodsTiles(o, widths, "rp.W", {"c5", "t3", "f3", "f5"}, form, cols, tickets ? pub::TicketW : pub::BellW, v);
-        const int mid = two ? 22 : 14;
-        o.I("rp.W.mid", mid);
-        put("W", 78 + mid * 20);
+        const int n = std::min(pub::GoodsMax, static_cast<int>(v.size()));
+        const pub::GoodsForm form = tickets ? pub::GoodsTickets3 : pub::GoodsListForm(n);
+        pub::GoodsTiles(o, widths, "rp.W", {pub::GoodsBig3, pub::GoodsTickets3, pub::GoodsWide3, pub::GoodsMid5}, form,
+                        tickets ? pub::TicketW : pub::BellW, v);
+        // WHY: the manifest (patch_r1223fu25.places) starts the tiles 92 px down the section; its foot piece, 6 px shadow in it, is 78 high
+        const int h = 92 + form.Height(n) + 18 + 6;
+        o.I("rp.W.mid", (h - 78 + 19) / 20);
+        put("W", h);
     };
 
     const auto money = [&](std::vector<Fact> fs) {

@@ -140,7 +140,6 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             o.I(p + "cx", -((f.i.empty() ? 0 : 44) + DrawnW(widths, f.v.empty() ? std::string{"-"} : f.v, 34)) / 2);
             o.I(p + "on", f.l.empty() ? 0 : 1);
         }
-        // WHY: a lone price stands on one plate across the column, as the merchants' does (patch_r1223fu25.hotel_price)
         const bool one = want == 5 && fs.size() == 1 && !fs[0].v.empty();
         const int lw = one ? DrawnW(widths, fs[0].l, 34) : 0, vw = one ? DrawnW(widths, fs[0].v, 34) : 0;
         const int x = -(lw + 14 + 34 + 8 + vw) / 2;
@@ -455,7 +454,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             others.push_back({ItemArt(*cat, id, 120), name_of(id), ci->price > 0 ? Num(ci->price / 100) : std::string{},
                               xs.collect_ok && !same && xs.Collected(id) ? "Owned" : ""});
         }
-        pub::GoodsTiles(o, widths, "pg2.t", {"t3"}, "t3", 3, pub::TicketW, others);
+        pub::GoodsTiles(o, widths, "pg2.t", {pub::GoodsTickets3}, pub::GoodsTickets3, pub::TicketW, others);
         // WHY: the open rooms are Land.EventFlag HotelUnlockNormalRoomNumber (EventFlagsLandParam uid 558, 0..8); which rooms are designed is in no known save layout
         const int open = xs.place[live::ExtraSnapshot::HotelRooms];
         // WHY: a design earns 200 tickets, up to 2 rooms a day
