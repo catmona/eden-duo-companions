@@ -344,13 +344,11 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
              "Bridge kit \xC2\xB7 Resident Services", "Stone bridge");
         const auto* ci = cat->FindItem(by_label("BridgeStone"));
         const int64_t price = ci ? ci->price : 0;
-        const int64_t cash = Cash(s);
         if (price > 0 && s.bank >= 0 && s.wallet >= 0)
-            band(s.bank + cash >= price ? 2 : 3, bell34,
-                 s.wallet >= price       ? "Your wallet covers it"
-                 : cash >= price         ? "Your Bells cover it"
-                 : s.bank + cash >= price ? "Withdraw " + Num(price - cash) + " Bells at the ATM to buy it"
-                                          : Num(price - s.bank - cash) + " Bells short");
+            band(s.wallet >= price ? 2 : s.bank + s.wallet >= price ? 2 : 3, bell34,
+                 s.wallet >= price            ? "Your wallet covers it"
+                 : s.bank + s.wallet >= price ? "Withdraw " + Num(price - s.wallet) + " Bells at the ATM to buy it"
+                                              : Num(price - s.bank - s.wallet) + " Bells short");
         else
             band(0, "", "");
         facts({{"Price", bell34, price > 0 ? Num(price) : ""},

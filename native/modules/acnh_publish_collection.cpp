@@ -169,10 +169,16 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
     const auto name = [&](uint16_t id) {
         return ItemTitle(s, id);
     };
-    const auto join = [](const std::vector<std::string>& v) {
-        std::string o;
-        for (const auto& x : v)
-            o += (o.empty() ? "" : ", ") + x;
+    // WHY: a list wider than its line ends in "+2", not in half a name
+    const auto join = [&](const std::string& head, const std::vector<std::string>& v, int room) {
+        std::string o = head;
+        for (size_t i = 0; i < v.size(); ++i) {
+            const std::string t = o + (i ? ", " : "") + v[i];
+            const size_t rest = v.size() - i - 1;
+            if (i > 0 && DrawnW(widths, t + (rest ? " +" + num(static_cast<int64_t>(rest)) : ""), 20) > NameFits(room))
+                return o + " +" + num(static_cast<int64_t>(rest + 1));
+            o = t;
+        }
         return o;
     };
     // WHY: these works' fakes change at night
@@ -214,13 +220,13 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
                                 : "You hold " + num(static_cast<int64_t>(own.size() + fakes.size())) + " works");
     std::string f0b = own.empty() && fakes.empty() ? (de ? "Weder in den Taschen noch im Lager" : "None in your pockets or storage") : "";
     if (!own.empty())
-        f0b = (de ? "Echt: " : "Real: ") + join(own);
+        f0b = join(de ? "Echt: " : "Real: ", own, 258);
     if (!fakes.empty())
-        f0b += (f0b.empty() ? "" : " · ") + std::string{de ? "Fälschung: " : "Fake: "} + join(fakes);
+        f0b = join((f0b.empty() ? "" : f0b + " · ") + (de ? "Fälschung: " : "Fake: "), fakes, 258);
     o_artv5.T("art.v5.f0b", f0b);
     o_artv5.T("art.v5.f1", de ? num(static_cast<int64_t>(haunt.size())) + " Fälschungen ändern sich nachts"
                               : num(static_cast<int64_t>(haunt.size())) + " fakes change at night");
-    o_artv5.T("art.v5.f1b", join(haunt));
+    o_artv5.T("art.v5.f1b", join("", haunt, 658));
     const bool here = s.visitor_ok && s.visitor_label == "fox";
     o_artv5.I("art.v5.redd", here);
     const std::string left = de ? num(N - done - mine) + " Werke fehlen noch" : num(N - done - mine) + " works still to find";
