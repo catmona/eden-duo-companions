@@ -182,10 +182,6 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
             out.market_construction2 = land(land_market_c2);
             for (int k = 0; k < 3; ++k)
                 out.museum_construction[k] = land(land_museum_c[k]);
-            out.market_days = land(land_shop_gate[0]);
-            out.tailor_count = land(land_shop_gate[1]);
-            out.tailor_ready = land(land_shop_gate[2]);
-            out.hgh_bought = land(land_shop_gate[3]);
             for (size_t k = 0; k < out.rating.size(); ++k)
                 out.rating[k] = land(land_rating[k]);
             out.bridge_plus2 = land(land_bridge_plus2);

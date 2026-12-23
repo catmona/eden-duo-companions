@@ -120,6 +120,11 @@ float EaseOut(float p) {
 }
 }
 
+bool Publisher::TalkNamed(const std::string& who) {
+    return who.empty() || !services.catalog || lang < 0 || !Msg("String/Npc/STR_SNpcName", who).empty() ||
+           !services.catalog->VillagerName(static_cast<Lang>(lang), who).empty();
+}
+
 void Publisher::BuildScene(const live::LiveSnapshot& s, bool ready, Out& o) {
     const uint64_t now = live::NowMs();
     talk.Step({.player = s.player_ok ? std::string_view{s.player.name} : std::string_view{},
@@ -132,11 +137,12 @@ void Publisher::BuildScene(const live::LiveSnapshot& s, bool ready, Out& o) {
     BuildEvents(s);
     talk.Keep(std::find(ev_live_who.begin(), ev_live_who.end(), talk.who) != ev_live_who.end());
     bool up = talk.Shown() && talk.who != "fox" && talk.who != "sza";
+    // WHY: a shopkeeper gets no talk screen of their own (DESIGN.md, owner 12-16): Mabel in the plaza keeps Home
     if (up && talk.phase == TalkSession::Phase::Talk)
-        up = ShopTalkRead(talk.who, s) && MomentTalkRead(talk.who, s) && VisitorRead(talk.who, s);
+        up = talk.who != "hgh" && TalkNamed(talk.who) && ShopTalkRead(talk.who, s) && MomentTalkRead(talk.who, s) && VisitorRead(talk.who, s);
 #if EDEN_ACNH_DIAGNOSTICS
     PollCardPreview(now);
-    up = up || (!pv.who.empty() && pv.who != "sza");
+    up = up || (!pv.who.empty() && pv.who != "sza" && TalkNamed(pv.who));
 #endif
     // WHY: inside NpcHouse<N>, NpcHouseList.HouseList[N].NpcList[0] (s8 at +0x1C4 of the N-th 0x12E8 record) is the owner's resident slot
     house_who.clear();
@@ -434,9 +440,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 Catalog* cat = services.catalog;
                 if (cat)
                     name = cat->VillagerName(static_cast<Lang>(std::max(lang, 0)), who);
-                tk_mode = name.empty() ? 2 : 1;
-                if (name.empty())
-                    name = L("Chatting", "Im Gespräch");
+                tk_mode = name.empty() ? 0 : 1;
                 // WHY: save byte 2 is in NHSE VillagerPersonality order; the first four are male, which picks the species text "<race>_M" / "_F"
                 static const char* const PersEn[] = {"Lazy",   "Jock",  "Cranky", "Smug",
                                                      "Normal", "Peppy", "Snooty", "Sisterly"};
@@ -877,7 +881,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
     }
     tk_live = up && !at_home && !who.empty() && tk_mode > 0;
     const bool house_up = at_home && !who.empty() && !page_priority::Yields(page_priority::Pg::TalkHouse, claims);
-    const bool card_wanted = ((up && tk_mode != 2) || at_home) && !rs_up;
+    const bool card_wanted = (up || at_home) && !rs_up;
     const bool card_closing = cc.phase == 3 || (!card_wanted && (cc.phase == 1 || cc.phase == 2));
     if (tk_live || house_up)
         tk_on_last = tk_mode;
@@ -890,15 +894,14 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
         o.T(n, v);
 }
 
-// WHY: the game's island has up to 10 residents
 void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string& who, const std::string& name,
                          const std::string& kick, bool resident) {
     const std::string pre = std::string{pub::Key} + "ui/", island = Utf16ToUtf8(s.island_name);
     const bool de = lang == static_cast<int>(Lang::EUde);
-    const bool chat = tk_mode == 2, card = tk_mode == 1;
+    const bool card = tk_mode == 1;
     const TalkFacts& f = tk_facts;
-    t.T("tk.sub", island.empty() || chat || tk_house || resident ? std::string{} : (de ? "Zu Besuch auf " : "Visiting ") + island);
-    t.I("tk.sub.on", !chat && !island.empty() && !resident && !tk_house ? 1 : 0);
+    t.T("tk.sub", island.empty() || !card || tk_house || resident ? std::string{} : (de ? "Zu Besuch auf " : "Visiting ") + island);
+    t.I("tk.sub.on", card && !island.empty() && !resident && !tk_house ? 1 : 0);
     t.T("tk.title", tk_house ? (de ? "Zu Hause" : "At home") : (de ? "Gespräch" : "Talking"));
     t.T("tk.name", card ? name : std::string{});
     t.T("tk.kick", card ? kick : std::string{});
@@ -995,35 +998,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
         t.T("tk.kp." + std::to_string(slot), std::string{});
         t.T("tk.kp." + std::to_string(slot) + ".l", std::string{});
     }
-    t.I("tk.chat", chat ? 1 : 0);
-    t.I("tk.card", tk_mode == 1 ? 1 : 0);
-    std::vector<std::string> res;
-    const Bcsv* race = services.catalog ? services.catalog->Table("NmlNpcRaceParam") : nullptr;
-    for (const auto& rs : s.residents) {
-        if (!chat || !rs.present || !race || rs.species >= race->Rows() || res.size() >= 10)
-            continue;
-        char label[24];
-        std::snprintf(label, sizeof label, "%s%02d", race->Str(rs.species, Bcsv::Key("Label", "string8")).c_str(), rs.variant);
-        res.emplace_back(label);
-    }
-    if (chat && res.empty())
-        for (const auto& v : s.villagers)
-            if (v.label[0] && res.size() < 10)
-                res.emplace_back(v.label);
-    t.I("tk.chat.res", chat && !res.empty() ? 1 : 0);
-    const bool five = res.size() > 6;
-    for (int j = 0; j < 10; ++j) {
-        const std::string p = "tk.c" + std::to_string(j) + ".";
-        const bool on = j < static_cast<int>(res.size());
-        // WHY: trim=1 drops the face icon's empty margin
-        t.T(p + "face", on ? std::string{pub::Key} + "icon/npc/" + res[j] + "?s=150&trim=1" : std::string{});
-        t.T(p + "name", on ? services.catalog->VillagerName(static_cast<Lang>(std::max(lang, 0)), res[j]) : std::string{});
-        t.I(p + "on", on ? 1 : 0);
-        t.I(p + "on3", on && !five ? 1 : 0);
-        t.I(p + "on5", on && five ? 1 : 0);
-        const int nr = static_cast<int>(res.size()), last = nr % 3;
-        t.I(p + "dx", on && !five && last && j >= nr - last ? (3 - last) * 393 / 2 : 0);
-    }
+    t.I("tk.card", card ? 1 : 0);
 }
 
 // WHY: a label takes no tint, so its alpha goes into its text's colour markup, in 16 steps so a settled card publishes the same string every tick

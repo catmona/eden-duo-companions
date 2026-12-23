@@ -45,7 +45,8 @@ int ForcedId() {
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
     char b[PROP_VALUE_MAX] = {};
     if (__system_property_get("debug.acnh.shops2", b) > 0)
-        return std::clamp(std::atoi(b), 0, 12);
+        if (const int id = std::clamp(std::atoi(b), 0, 12); id != 10)
+            return id;
 #endif
     return 0;
 }
@@ -67,13 +68,11 @@ int IdOf(std::string_view who) {
         return 8;
     if (who == "hgc")
         return 9;
-    if (who == "hgh")
-        return 10;
     return 0;
 }
 
 const char* const kTitles[] = {"", "Nook Shopping", "Daisy Mae", "C.J.", "Flick", "Jolly Redd",
-                               "Leif", "Kicks", "Saharah", "Label", "Mabel", "Nook Stop", "Able Sisters"};
+                               "Leif", "Kicks", "Saharah", "Label", "", "Nook Stop", "Able Sisters"};
 const char* const kSec1[] = {"If you order today", "If you buy now", "Next Sunday", "If you sell your fish to C.J.",
                              "If you sell your bugs to Flick", "If you buy it", "Her theme today", "To open the Able Sisters",
                              "Nook Miles+ today"};
@@ -126,7 +125,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     const int talk_id = talking ? IdOf(talk.who) : 0;
     // WHY: inside the Able Sisters (structure 24) the shop screen shows what is sold; a talk there keeps it unless the talker has a screen
     const bool tailor_here = live::SceneStructure(s.stage_name) == 24;
-    const int at = forced ? forced : nookstop_in ? 1 : talk_id == 10 && tailor_here ? 12 : talk_id ? talk_id : tailor_here ? 12 : 0;
+    const int at = forced ? forced : nookstop_in ? 1 : talk_id ? talk_id : tailor_here ? 12 : 0;
     if (at == 0)
         s2_dismissed = false;
     const int id = page_read::ShopTalk(at, s, xs.daily[live::ExtraSnapshot::Stop]) ? at : 0;
@@ -138,7 +137,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     const bool on = id != 0 && !s2_dismissed && cat && lang >= 0;
     o_s2.I("s2.on", on ? 1 : 0);
     o_s2.I("s2.id", on ? id : 0);
-    for (int i = 1; i <= 10; ++i)
+    for (int i = 1; i <= 9; ++i)
         o_s2.I("s2.is." + std::to_string(i), on && id == i && !(i == 1 && nookstop_in) ? 1 : 0);
     o_s2.I("s2.is.11", on && id == 1 && nookstop_in ? 1 : 0);
     o_s2.I("s2.is.12", on && id == 12 ? 1 : 0);
@@ -767,18 +766,6 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         s2 = -1;
         break;
     }
-    case 10: {
-        // WHY: the game's EventFlagsLandParam EnableTailorBuild says whether the Able Sisters can be built
-        fact = xs.tailor_ready > 0 ? "Able Sisters: ready to be built" : "Able Sisters not built yet";
-        look_icon = std::string{Key} + "ui/npcphoto?who=hgh&s=190";
-        name = "Visiting today";
-        band = 2;
-        band_txt = "Find her in the plaza";
-        wallet_segs();
-        s1 = -1;
-        s2 = -1;
-        break;
-    }
     default:
         break;
     }
@@ -798,7 +785,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     // WHY: the merchant stands framed in the looking-at card, as the villager card frames its poster (photo, pins, name plate)
     const bool mf = id >= 2 && id != 11 && !cat_page && !look_icon.empty();
     const bool mf_disc = mf && look_icon.find("npcphoto") == std::string::npos;
-    static const char* const kWho[] = {"", "", "boc", "bey", "chy", "fox", "slo", "skk", "cml", "hgc", "hgh", "", "hgh"};
+    static const char* const kWho[] = {"", "", "boc", "bey", "chy", "fox", "slo", "skk", "cml", "hgc", "", "", "hgh"};
     // WHY: with a merchant the card is 20 short of full height (230 inside), so the item and the poster read as its main pictures
     const int cut = mf ? 20 : tiny ? 140 : compact ? 80 : 0;
     const int lift_px = (!cat_page ? (sec1 ? 0 : -320) : (sec1 ? -320 : -622)) - cut;

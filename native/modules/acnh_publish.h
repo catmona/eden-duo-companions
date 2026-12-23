@@ -575,6 +575,7 @@ private:
     bool MomentRead(int moment, const live::LiveSnapshot& s) const;
     bool MomentTalkRead(const std::string& who, const live::LiveSnapshot& s) const;
     bool ShopTalkRead(const std::string& who, const live::LiveSnapshot& s) const;
+    bool TalkNamed(const std::string& who);
     bool VisitorHere(const std::string& who);
     bool VisitorRead(const std::string& who, const live::LiveSnapshot& s);
     void BuildMoments2(const live::LiveSnapshot& s);
@@ -587,7 +588,7 @@ private:
     Out o_nx; ///< the new-family screens (acnh_publish_new.cpp): nx.* overlay over Home, nx.wx.* weather, mp.* players
     int nx_scr = 0, nx_page = 0;
     int clock_night = 0; ///< the night/day the clock last showed: the theme keeps it while the clock can't be read
-    bool nx_v2 = false; ///< the alternative layout's data: every K.K. song, Katrina's residents lowest level first
+    bool nx_v2 = false; ///< the alternative layout's data: every K.K. song
     void BuildNew(const live::LiveSnapshot& s);
     bool NewAction(std::string_view n, int64_t v);
     Out o_pg2;
@@ -710,7 +711,7 @@ private:
     std::string card_who;  ///< whose card is up or built beforehand, "" none: what it draws from is read (WhatToRead)
     std::string tc_key;    ///< (who, day, language) tc_out was built for
     int tc_on = 0;         ///< tc.on: the card art is up (the clock's phase is not idle)
-    int tk_mode = 0;       ///< the talk page for the card built: 1 a villager, 2 someone not named, 0 none (TalkPage)
+    int tk_mode = 0;       ///< the talk page for the card built: 1 a villager, 0 none (TalkPage)
     /// What the talk page's villager card shows, each kind of fact in its own form (TalkPage): the likes line under
     /// the kicker, a notice band (moving away, a gift just handed over), the friendship path, the birthday line and the
     /// photo and poster slots. A section with nothing read is left out and the card closes up.
