@@ -250,8 +250,10 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
                     r.v = "closed", r.dim = 1;
                 a.push_back(std::move(r));
             }
-        if (const bool german = lang == static_cast<int>(Lang::EUde); a.empty())
-            a.push_back({kLeaf, german ? "Öffnungszeiten" : "Shop hours", german ? "Sieh auf das Schild an der Tür" : "see the sign on the door"});
+        if (const bool german = lang == static_cast<int>(Lang::EUde); a.empty()) {
+            a.push_back({kLeaf, kShop[0].name, german ? "Zeiten an der Tür" : "hours: on the door"});
+            a.push_back({kTailor, kShop[1].name, german ? "hier auch" : "here too"});
+        }
         a.push_back({std::string{Key} + "ui/icon/bellc?s=44", "Your wallet", "bells to spend here",
                      s.wallet >= 0 ? Num(s.wallet) : ""});
         if (s.pockets_ok) {

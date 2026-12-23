@@ -332,8 +332,8 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
                         "Turnips sell for " + Num(v) + (early ? " this morning" : " this afternoon"),
                         early ? "At Nook's Cranny, until noon" : "At Nook's Cranny"});
         now.push_back({turnip, Num(v) + (de ? " Sternis" : " Bells"),
-                       early ? (de ? "Rübenpreis heute früh" : "Turnip price this morning")
-                             : (de ? "Rübenpreis heute Nachmittag" : "Turnip price this afternoon")});
+                       early ? (de ? "Rübenpreis vormittags" : "Turnips this morning")
+                             : (de ? "Rübenpreis nachmittags" : "Turnips this afternoon")});
     }
     {
         live::LiveSnapshot c = s;
@@ -487,8 +487,10 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     }
     if (s.bank >= 2000) {
         const int64_t first = DaysFromCivil(g.m == 12 ? g.y + 1 : g.y, g.m % 12 + 1, 1);
+        const std::string pays = (de ? "Zinsen " : "Interest ") + Num(facts::Interest(s.bank)), unit = de ? " Sternis" : " Bells";
+        constexpr int CellW = 250;
         soon.push_back({first, std::string{Key} + "ui/tex/LBellCounterRT/IconBell^w?w=80&h=80",
-                        (de ? "Zinsen " : "Interest ") + Num(facts::Interest(s.bank)) + (de ? " Sternis" : " Bells")});
+                        widths.Measure(pays + unit) * 4 / 10 < CellW ? pays + unit : pays});
     }
     if (!later.icon.empty() && rows.size() < 6)
         rows.push_back(later);

@@ -955,7 +955,8 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             const visit::Stay stay = visit::Of(who);
             const bool out = stay.from < 0 || facts::PartOf(stay.from, stay.until, s.h) == facts::Part::On;
             const std::string left = until(out ? 5 : stay.from);
-            sh_kind = Msg("String/Npc/STR_SNpcName", wl.empty() ? who : wl, "Wisp") + (out ? " leaves in" : " comes in");
+            const bool de = lang == static_cast<int>(Lang::EUde);
+            sh_kind = Msg("String/Npc/STR_SNpcName", wl.empty() ? who : wl, "Wisp") + (out ? (de ? " geht in" : " leaves in") : de ? " kommt in" : " comes in");
             sh_big = left.empty() ? "Visiting tonight" : left;
         }
         break;

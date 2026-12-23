@@ -429,7 +429,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         o_today.I("chk.turn.0.dms", ChkAutoMs("turn0", tam != 0));
         o_today.I("chk.turn.1.dms", ChkAutoMs("turn1", tpm != 0));
         o_today.I("chk.turn.am", gw >= 1 ? am : -1);
-        o_today.I("chk.turn.pmq", gw >= 1 && !(pm_time && s.kabu[am + 3] > 0) ? am + 1 : -1);
+        o_today.I("chk.turn.pmq", gw >= 1 && !tpm ? am + 1 : -1);
         for (const auto& [k, on] : chk_rows) {
             o_today.I("chk.auto." + k, on);
             o_today.I("chk.auto." + k + ".dms", ChkAutoMs("a." + k, on));

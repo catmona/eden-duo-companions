@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <string>
+#include <tuple>
 #include <unordered_map>
 #include <vector>
 
@@ -130,12 +131,13 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     };
     const auto facts = [&](std::vector<Fact> fs, bool wide = false) {
         o.I("pg2.fw.on", wide ? 1 : 0);
+        o.T("pg2.fw.v", wide && !fs.empty() ? fs[0].v : std::string{});
         for (size_t k = 0; k < 3; ++k) {
             const std::string p = "pg2.f" + std::to_string(k) + ".";
             const Fact f = k < fs.size() ? fs[k] : Fact{};
             o.T(p + "l", f.l);
             o.T(p + "i", f.i);
-            o.T(p + "v", f.v.empty() ? std::string{"-"} : f.v);
+            o.T(p + "v", wide ? std::string{} : f.v.empty() ? std::string{"-"} : f.v);
             o.I(p + "vx", f.i.empty() ? 0 : 44);
             o.I(p + "cx", -((f.i.empty() ? 0 : 44) + DrawnW(widths, f.v.empty() ? std::string{"-"} : f.v, 34)) / 2);
             o.I(p + "on", f.l.empty() ? 0 : 1);
@@ -144,7 +146,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     const auto section = [&](char X, int rows, const std::string& t, const std::string& note) {
         const std::string p = std::string{"pg2.p"} + X;
         for (int k = 0; k <= 4; ++k)
-            o.I(std::string{"pg2."} + X + "h" + std::to_string(k), k == rows ? 1 : 0);
+            o.I(std::string{"pg2."} + X + "h" + std::to_string(k), k == rows && !t.empty() ? 1 : 0);
         const int pw = std::clamp(w30(t) + 64, 120, 700);
         o.T(p, t.empty() ? std::string{}
                          : ui + "nameplate?w=" + std::to_string(pw) + "&h=56&c=" + kGreen + "&cw=700");
@@ -195,7 +197,9 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     };
     switch (want) {
     case 1: {
-        title("Drop-off box", "");
+        const bool de = lang == static_cast<int>(Lang::EUde);
+        const auto L = [&](const char* a, const char* b) { return std::string{de ? b : a}; };
+        title(L("Drop-off box", "Verkaufskiste"), "");
         int at = -1;
         // WHY: the box's own sign (TalkObj OBJ_PurchaseBox 101): turnips are traded inside the store only
         const auto turnips = [](uint16_t id) { return field::Turnips(id) > 0; };
@@ -206,10 +210,10 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 if (const auto* ci = cat->FindItem(s.pockets[i].id); ci && ci->price > 0 && !turnips(s.pockets[i].id))
                     at = i;
         if (at < 0) {
-            look(ui + "icon/box?s=190", ui + "icon/pocket?s=34", "Nothing \xC2\xB7 in your pockets", "Nothing to drop off");
+            look(ui + "icon/box?s=190", ui + "icon/pocket?s=34", L("Nothing \xC2\xB7 in your pockets", "Nichts \xC2\xB7 in deinen Taschen"), L("Nothing to drop off", "Nichts zu verkaufen"));
             band(0, "", "");
-            facts({{"Box pays", bell34, "80 % of the counter price"}}, true);
-            section('A', 0, "Instead", "");
+            facts({{L("Box pays", "Kiste zahlt"), bell34, L("80 % of the counter price", "80 % vom Preis an der Kasse")}}, true);
+            section('A', 0, "", "");
             rows('A', 2, {});
             break;
         }
@@ -225,45 +229,51 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         const bool donated =
             s.donated_ok && std::find(s.donated.begin(), s.donated.end(), it.id) != s.donated.end();
         const bool wanted = museum && s.donated_ok && !donated;
-        static const std::pair<uint32_t, const char*> kKind[] = {
-            {Crc32("Fossil"), "Fossil"},     {Crc32("Insect"), "Bug"},        {Crc32("Fish"), "Fish"},
-            {Crc32("DiveFish"), "Sea creature"}, {Crc32("Picture"), "Art"}, {Crc32("Sculpture"), "Art"},
-            {Crc32("Axe"), "Tool"},          {Crc32("AxeStone"), "Tool"},     {Crc32("Net"), "Tool"},
-            {Crc32("FishingRod"), "Tool"},   {Crc32("Shovel"), "Tool"},       {Crc32("Slingshot"), "Tool"},
-            {Crc32("Ladder"), "Tool"},       {Crc32("Watering"), "Tool"},     {Crc32("Ftr"), "Furniture"},
-            {Crc32("Tops"), "Clothing"},     {Crc32("Bottoms"), "Clothing"}, {Crc32("Cap"), "Clothing"},
-            {Crc32("Shoes"), "Clothing"},    {Crc32("Socks"), "Clothing"},   {Crc32("Accessory"), "Clothing"},
-            {Crc32("Bag"), "Clothing"},      {Crc32("Fruit"), "Fruit"},      {Crc32("Umbrella"), "Clothing"}, {Crc32("Flower"), "Flower"},
-            {Crc32("Ore"), "Material"},      {Crc32("Turnip"), "Turnips"},   {Crc32("Vegetable"), "Crop"},
-            {Crc32("Rug"), "Rug"},           {Crc32("Music"), "Song"},       {Crc32("Poster"), "Poster"},
-            {Crc32("Fence"), "Fence"},       {Crc32("Gyroid"), "Gyroid"},    {Crc32("Money"), "Bells"}};
-        const char* word = "Item";
-        for (const auto& [k, w] : kKind)
+        static const std::tuple<uint32_t, const char*, const char*> kKind[] = {
+            {Crc32("Fossil"), "Fossil", "Fossil"}, {Crc32("Insect"), "Bug", "Insekt"}, {Crc32("Fish"), "Fish", "Fisch"},
+            {Crc32("DiveFish"), "Sea creature", "Meerestier"}, {Crc32("Picture"), "Art", "Kunst"},
+            {Crc32("Sculpture"), "Art", "Kunst"}, {Crc32("Axe"), "Tool", "Werkzeug"},
+            {Crc32("AxeStone"), "Tool", "Werkzeug"}, {Crc32("Net"), "Tool", "Werkzeug"},
+            {Crc32("FishingRod"), "Tool", "Werkzeug"}, {Crc32("Shovel"), "Tool", "Werkzeug"},
+            {Crc32("Slingshot"), "Tool", "Werkzeug"}, {Crc32("Ladder"), "Tool", "Werkzeug"},
+            {Crc32("Watering"), "Tool", "Werkzeug"}, {Crc32("Ftr"), "Furniture", "Möbel"},
+            {Crc32("Tops"), "Clothing", "Kleidung"}, {Crc32("Bottoms"), "Clothing", "Kleidung"},
+            {Crc32("Cap"), "Clothing", "Kleidung"}, {Crc32("Shoes"), "Clothing", "Kleidung"},
+            {Crc32("Socks"), "Clothing", "Kleidung"}, {Crc32("Accessory"), "Clothing", "Kleidung"},
+            {Crc32("Bag"), "Clothing", "Kleidung"}, {Crc32("Fruit"), "Fruit", "Obst"},
+            {Crc32("Umbrella"), "Clothing", "Kleidung"}, {Crc32("Flower"), "Flower", "Blume"},
+            {Crc32("Ore"), "Material", "Material"}, {Crc32("Turnip"), "Turnips", "Rüben"},
+            {Crc32("Vegetable"), "Crop", "Gemüse"}, {Crc32("Rug"), "Rug", "Teppich"}, {Crc32("Music"), "Song", "Lied"},
+            {Crc32("Poster"), "Poster", "Poster"}, {Crc32("Fence"), "Fence", "Zaun"}, {Crc32("Gyroid"), "Gyroid", "Gyroid"},
+            {Crc32("Money"), "Bells", "Sternis"}};
+        const char* word = de ? "Gegenstand" : "Item";
+        for (const auto& [k, w, w_de] : kKind)
             if (ci && ci->kind == k)
-                word = w;
+                word = de ? w_de : w;
         std::string kic = ui + "icon/pocket?s=34";
         if (museum)
             kic = std::string{Key} + "map/icon/museum?s=34";
         else if (ci && ci->menu_icon.starts_with("Layout_MenuIcon_"))
             kic = std::string{Key} + "icon/menu/" + ci->menu_icon.substr(16) + "?s=34";
-        look(icon(it.id, 190), kic, std::string{word} + "  \xC2\xB7  in your pockets", name_of(it.id, it.free));
+        look(icon(it.id, 190), kic, std::string{word} + L("  \xC2\xB7  in your pockets", "  \xC2\xB7  in deinen Taschen"), name_of(it.id, it.free));
         if (wanted)
-            band(3, std::string{Key} + "icon/npc/owl?s=36&trim=1", "Blathers still wants this one");
+            band(3, std::string{Key} + "icon/npc/owl?s=36&trim=1", L("Blathers still wants this one", "Eugen braucht es noch"));
         else if (museum && donated)
-            band(2, std::string{Key} + "icon/npc/owl?s=36&trim=1", "Blathers has this one");
+            band(2, std::string{Key} + "icon/npc/owl?s=36&trim=1", L("Blathers has this one", "Eugen hat es schon"));
         else if (inside)
-            band(1, ui + "icon/box?s=36", "Turnips sell at the counter only");
+            band(1, ui + "icon/box?s=36", L("Turnips sell at the counter only", "Rüben kauft nur die Kasse"));
         else if (counter > 0)
-            band(1, ui + "icon/box?s=36", "The box takes it at any hour");
+            band(1, ui + "icon/box?s=36", L("The box takes it at any hour", "Die Kiste nimmt es jederzeit"));
         else
-            band(1, ui + "icon/pocket?s=36", "Nook's Cranny does not buy this one");
+            band(1, ui + "icon/pocket?s=36", L("Nook's Cranny does not buy this one", "Nooks Laden kauft es nicht"));
         if (box > 0)
-            facts({{"Box pays", bell34, Num(box)}, {"Paid", ui + "icon/timer?s=34", "Tomorrow"}, {"Counter pays", bell34, Num(counter)}});
+            facts({{L("Box pays", "Kiste zahlt"), bell34, Num(box)}, {L("Paid", "Geld kommt"), ui + "icon/timer?s=34", L("Tomorrow", "Morgen")},
+                   {L("Counter pays", "Kasse zahlt"), bell34, Num(counter)}});
         else
-            facts({{"Counter pays", bell34, counter > 0 ? Num(counter) : inside ? "No turnip price right now" : "Nothing"}}, true);
+            facts({{L("Counter pays", "Kasse zahlt"), bell34, counter > 0 ? Num(counter) : inside ? L("No turnip price right now", "Gerade kein Rübenpreis") : L("Nothing", "Nichts")}}, true);
         std::vector<Row> rs;
         if (wanted)
-            rs.push_back({std::string{Key} + "map/icon/museum?s=60", "Give it to Blathers", "Donate it at the museum"});
+            rs.push_back({std::string{Key} + "map/icon/museum?s=60", L("Give it to Blathers", "Gib es Eugen"), L("Donate it at the museum", "Spende es im Museum")});
         {
             int64_t all = 0, all_counter = 0;
             int things = 0;
@@ -282,11 +292,11 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 ++things;
             }
             if (things > 0 && all > 0) {
-                rs.push_back({ui + "icon/bellr?s=64", things == 1 ? "Your other thing" : "Your " + std::to_string(things) + " other things",
-                              "Box " + Num(all) + " · Counter " + Num(all_counter)});
+                rs.push_back({ui + "icon/bellr?s=64", things == 1 ? L("Your other thing", "Dein anderes Teil") : L("Your ", "Deine ") + std::to_string(things) + L(" other things", " anderen Teile"),
+                              L("Box ", "Kiste ") + Num(all) + L(" · Counter ", " · Kasse ") + Num(all_counter)});
             }
         }
-        section('A', static_cast<int>(std::min<size_t>(rs.size(), 3)), wanted ? "Other ways to part with it" : "Also in your pockets", "");
+        section('A', static_cast<int>(std::min<size_t>(rs.size(), 3)), rs.empty() ? "" : wanted ? L("Other ways to part with it", "Was sonst noch geht") : L("Also in your pockets", "Auch in deinen Taschen"), "");
         rows('A', 3, rs);
         break;
     }

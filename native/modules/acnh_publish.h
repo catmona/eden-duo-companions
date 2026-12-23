@@ -57,7 +57,7 @@ namespace acnh {
 uint32_t CritterHours(Catalog& cat, int kind, uint16_t item, int mo, int hemi);
 uint32_t CritterToday(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s);
 int64_t TurnipPrice(const live::LiveSnapshot& s);
-int64_t NookUnit(const Catalog* cat, const live::LiveSnapshot& s, uint16_t item);
+int64_t NookUnit(Catalog* cat, const live::LiveSnapshot& s, uint16_t item);
 
 /// Width the runtime measures for `text` at text_scale 10 with the package font ("ui:40":
 /// Seurat-B + ParkExt from the player's romfs), i.e. Canvas::MeasureText(text, 10).

@@ -585,7 +585,7 @@ bool Publisher::EventDay(std::string_view label, int64_t day, int hemi) const {
     return false;
 }
 
-facts::Part Publisher::EventPart(std::string_view label, int h, int* until) const {
+facts::Part Publisher::EventPart(std::string_view label, int h, int* until) {
     if (until)
         *until = 5;
     auto at = event_hours.find(std::string{label});
@@ -653,7 +653,7 @@ int64_t TurnipPrice(const live::LiveSnapshot& s) {
     return v < 10000 ? v : 0;
 }
 
-int64_t NookUnit(const Catalog* cat, const live::LiveSnapshot& s, uint16_t item) {
+int64_t NookUnit(Catalog* cat, const live::LiveSnapshot& s, uint16_t item) {
     if (field::Turnips(item) > 0)
         return TurnipPrice(s);
     const auto* it = cat ? cat->FindItem(item) : nullptr;

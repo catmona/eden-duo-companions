@@ -284,14 +284,14 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     static const char* const ShDe[] = {"Winzig", "Klein", "Mittel", "Groß", "Sehr groß", "Riesig", "Lang", "Mit Flosse"};
     static const int Oval[][2] = {{14, 6}, {22, 8}, {30, 10}, {38, 12}, {48, 15}, {60, 18}, {60, 10}, {38, 12}};
     const std::string sep = "  \xc2\xb7  ";
-    constexpr int LineX = 232, Right = 1180, BarX = 564, BarW = 436, PriceLift = 13, CpediaPriceLift = 19;
+    constexpr int LineX = 232, Right = 1180, BarX = 564, BarW = 436, PriceLift = 13, CpediaPriceLift = 19, TipW = 44;
     o_crit.I("crit.h.n", std::min(nd, HereRows));
     // WHY: the empty tile (pe.crit) is 136 px tall, one row is 86 px: the card holds the tile when nothing is out
     const int here_dy = -(HereRows - std::clamp(nd, 1, HereRows)) * 86 + (nd == 0 ? 50 : 0);
     o_crit.I("crit.v5.dy", here_dy);
     o_crit.I("crit.v5.hf0", 399 + here_dy);
     o_crit.I("crit.v5.hf1", 402 + here_dy);
-    o_crit.I("crit.v5.hf2", 412 + here_dy);
+    o_crit.I("crit.v5.hf2", 412 + here_dy + (here_dy < 0 ? 1 : 0)); // WHY: a cut fill loses one row to rounding, which shows as a line under the card's head
     o_crit.I("crit.gone.r", phase ? hole >= 0 ? hole : std::min(crit_gone_r, nd - 1) : -1);
     o_crit.I("crit.caught.ms", phase ? chk_pop::Stamp(crit_caught_ms, live::NowMs(), motion::ListOutMs + motion::CaughtBandMs, 0) : 0);
     o_crit.I("crit.band.on", hole >= 0 ? 1 : 0);
@@ -338,16 +338,28 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         const std::string dot = tight ? std::string{" · "} : sep;
         return place + dot + hrs + (tail.empty() ? tail : dot + tail);
     };
-    int pill_x = 0;
-    const auto pill_room = [&](const Row& row) {
-        if (!row.status.empty())
-            pill_x = std::max(pill_x, LineX + tw(row_line(row), 3) + 20);
+    const auto pill_w = [&](const Row& row) { return tw(row.status, 4) + 28; };
+    const auto pill_end = [&](const Row& row) {
+        const std::string pr = price(row.i), word = mshadow(FindCritterInfo(*cat, k, all[row.i].item));
+        const int bell = Right - tw(pr, TypeScale(34)) - 10 - 34, oval = word.empty() ? Right : Right - tw(word, 4) - 12 - 60;
+        return std::min(bell, oval) - TipW - 8;
     };
-    for (int r = 0; r < std::min(nd, HereRows); ++r)
-        if (r != hole)
-            pill_room(now[r]);
-    for (int j = 0; j < std::min(nl, LaterRows); ++j)
-        pill_room(later[j]);
+    const auto line_x = [&](const std::string& line) { return LineX + tw(line, 3) + 20; };
+    int pill_x = 0, pill_cap = Right;
+    const auto pill_line = [&](const Row& row) {
+        const std::string line = row_line(row);
+        return row.status.empty() || line_x(line) <= pill_cap ? line : HoursText(row.hours, de);
+    };
+    const auto pill_column = [&](const std::vector<Row>& rows, int n) {
+        pill_x = 0;
+        pill_cap = Right;
+        for (int r = 0; r < n; ++r)
+            if (!rows[r].status.empty() && !(&rows == &now && r == hole))
+                pill_cap = std::min(pill_cap, pill_end(rows[r]) - pill_w(rows[r]));
+        for (int r = 0; r < n; ++r)
+            if (!rows[r].status.empty() && !(&rows == &now && r == hole))
+                pill_x = std::max(pill_x, line_x(pill_line(rows[r])));
+    };
     const auto put_row = [&](const std::string& p, const Row* row) {
         const int row_dy = p.starts_with("crit.t.") ? here_dy : 0;
         if (!row) {
@@ -366,14 +378,14 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.I(p + "bellx6", Right - tw(pr, TypeScale(34)) - 10 - 34);
         o_crit.T(p + "pic", pic(row->i, info, 150, 56));
         const std::string& pill = row->status;
-        o_crit.T(p + "line", row_line(*row));
+        o_crit.T(p + "line", pill_line(*row));
         o_crit.T(p + "leave", pill);
         o_crit.I(p + "leave.on", pill.empty() ? 0 : 1);
-        const int pw = tw(pill, 4) + 28;
+        const int pw = pill_w(*row);
         o_crit.I(p + "leave.x", pill_x);
         o_crit.I(p + "leave.w", pill.empty() ? 0 : pw);
         o_crit.I(p + "leave.cx", pill_x + pw / 2);
-        o_crit.I(p + "tip.x", pill_x + pw + 28);
+        o_crit.I(p + "tip.x", pill_x + pw + TipW - 16);
         const std::string word = mshadow(info);
         o_crit.T(p + "sh", word);
         o_crit.I(p + "sh.on", word.empty() ? 0 : 1);
@@ -391,8 +403,10 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         const double step = (BarW - 24) / 24.0;
         o_crit.I(p + "now.x", 12 + static_cast<int>((s.h + s.mi / 60.0) * step) - 5);
     };
+    pill_column(now, std::min(nd, HereRows));
     for (int r = 0; r < HereRows; ++r)
         put_row("crit.h." + std::to_string(r) + ".", r < nd && r != hole ? &now[r] : nullptr);
+    pill_column(later, std::min(nl, LaterRows));
     for (int j = 0; j < 3; ++j)
         put_row("crit.t." + std::to_string(j) + ".", j < std::min(nl, LaterRows) ? &later[j] : nullptr);
     std::vector<int> nx;
@@ -575,13 +589,14 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         char mask[8];
         std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(cr->out & 0xffffff));
         o_crit.T("crit.c.h.bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=360&h=24&wrap=1");
-        o_crit.I("crit.c.bar.on", (cr->out & 0xffffff) != 0xffffff ? 1 : 0);
+        o_crit.I("crit.c.bar.on", (cr->out & 0xffffff) != 0xffffff && cr->status.empty() ? 1 : 0);
+        o_crit.I("crit.c.bar.sh", !word.empty() && cr->status.empty() ? 1 : 0);
         o_crit.I("crit.c.now.x", 12 + static_cast<int>((s.h + s.mi / 60.0) * (360 - 24) / 24.0) - 5);
     }
     const std::string& pill = cr->status;
     o_crit.T("crit.c.leave", pill);
     o_crit.I("crit.c.leave.on", pill.empty() ? 0 : 1);
-    const int pw = tw(pill, 5) + 28, px = 522 + tw(hrs, 5) + 16;
+    const int pw = tw(pill, 5) + 28, px = 542 + tw(hrs, 5) + 16;
     o_crit.I("crit.c.leave.x", px);
     o_crit.I("crit.c.leave.w", pill.empty() ? 0 : pw);
     o_crit.I("crit.c.leave.cx", px + pw / 2);
