@@ -559,13 +559,15 @@ int main(int argc, char** argv) {
         bool kept = false;
         for (const auto& [name, arg] : scn.actions)
             kept = kept || name.starts_with("note_");
-        for (int ms = 0; ms < scn.settle_ms; ms += scn.step_ms) {
+        int ticks = 0;
+        for (int ms = 0; ms < scn.settle_ms; ms += scn.step_ms, ++ticks) {
             if (ms == scn.tap_ms)
                 for (const auto& [name, arg] : scn.tap_actions)
                     acnh::LiveAction(live, name.c_str(), arg);
             PubI(nullptr, "lab.once.i", 1);
             PubF(nullptr, "lab.once.f", 1);
             PubT(nullptr, "lab.once.t", "1");
+            PubA(nullptr, "lab.once.a", 1);
             // WHY: the Thor's runtime empties its values before every sample (Peanuts 0.2.2.1 mod_runtime.cpp:691-695) and the module sends the seeded ones again each tick; a value a page sends only once is gone there
             g_host.out = seeded;
             if (ms == scn.later_ms) {
@@ -624,7 +626,12 @@ int main(int argc, char** argv) {
         }
         acnh::LiveDestroy(live);
         g_host.scn = nullptr;
-        if (g_host.out.contains("lab.once.i") || g_host.out.contains("lab.once.f") || g_host.out.contains("lab.once.t")) {
+        if (ticks == 0) {
+            std::printf("LAB %s BAD the row ran no tick\n", scn.id.c_str());
+            ++bad;
+        }
+        if (g_host.out.contains("lab.once.i") || g_host.out.contains("lab.once.f") || g_host.out.contains("lab.once.t") ||
+            g_host.out.contains("lab.once.a")) {
             std::printf("LAB %s BAD a value sent once is still there after the next tick\n", scn.id.c_str());
             ++bad;
         }
