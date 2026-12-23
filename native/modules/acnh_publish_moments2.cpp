@@ -169,6 +169,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     bool band_flat = false;
     bool band_kk = false;
     std::string kicon40;
+    bool kind_on = false, band_on = false;
 
     const auto title = [&](const std::string& t, const std::string& sub) {
         const int pw = std::clamp(w44(t) + 64, 160, 880);
@@ -185,11 +186,13 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         o.I("m2.kx", !kicon40.empty() ? 48 : kicon.empty() ? 0 : 40);
         o.T("m2.kind", kind);
         o.T("m2.name", name);
+        kind_on = !kind.empty();
     };
     const auto band = [&](int type, const std::string& bicon, const std::string& txt) {
         // WHY: DESIGN.md rule "panels ... close to the cream, nothing too colourful": good news takes the neutral strip, the attention (1) and warning (3) tones stay
         static const char* const cols[] = {"", "fbe9b8", "f6efd8", "fbe3d2"};
         const bool on = type > 0 && type < 4 && !txt.empty();
+        band_on = on;
         // WHY: final critic 12-16: Storage's flat band takes the Pockets DIY band's colour (its night tone too)
         o.T("m2.band", on ? ui + "card?w=872&h=64&r=22&c=" +
                                 (band_kk ? std::string{"f8ecd6"} : band_flat && type == 2 ? std::string{"dcefe0"} : std::string{cols[type]}) +
@@ -207,8 +210,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         std::string l, i, v;
         bool gap = false;
     };
+    bool line_on = false;
     const auto facts = [&](std::vector<Fact> fs) {
         int x = 0;
+        line_on = !fs.empty() && (!fs[0].v.empty() || fs[0].gap);
         for (size_t k = 0; k < 2; ++k) {
             const std::string p = "m2.f" + std::to_string(k) + ".";
             const Fact f = k < fs.size() && (!fs[k].v.empty() || fs[k].gap) ? fs[k] : Fact{};
@@ -857,7 +862,11 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         break;
     }
     o.T("m2.kicon40", kicon40);
-    o.I("m2.fy", compact ? -96 : band_gap ? -94 + hty : 0);
+    // WHY: beside the full-size picture (its middle at y 278) the lines, the band and the fact line stand 18 apart, centred on it
+    const bool even = !compact && !tiny && !band_gap && hty == 0 && bdy == 0 && band_on && line_on;
+    if (even)
+        hty = kind_on ? 27 : 9, bdy = kind_on ? 33 : 15;
+    o.I("m2.fy", compact ? -96 : band_gap ? -94 + hty : even ? (kind_on ? -1 : -19) : 0);
     o.I("m2.hty", hty);
     o.I("m2.bdy", bdy);
     const int cut = tiny ? 140 : compact ? 80 : 0;

@@ -18,6 +18,7 @@
 #include "acnh_collection_data.h"
 #include "acnh_critters.h"
 #include "acnh_field.h"
+#include "acnh_goods.h"
 #include "acnh_lang.h"
 #include "acnh_lang_grammar.h"
 #include "acnh_shops.h"
@@ -83,7 +84,6 @@ const char* const kSec2[] = {"Orders today", "Selling them", "Sells best to C.J.
                              "Nearest to done", "Done today"};
 constexpr int kNS1 = sizeof(kSec1) / sizeof(kSec1[0]);
 constexpr int kNS2 = sizeof(kSec2) / sizeof(kSec2[0]);
-constexpr int kGridN = 10;
 
 const char* const kWday[] = {"Sun.", "Mon.", "Tue.", "Wed.", "Thu.", "Fri.", "Sat."};
 std::string DayWord(int64_t day) {
@@ -809,7 +809,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     const bool mf_k = mf && !kind.empty(), mf_p = mf && !segs.empty();
     o_s2.I("s2.mf.k", mf_k ? 1 : 0);
     o_s2.I("s2.mf.d", mf_disc ? 1 : 0);
-    o_s2.I("s2.mf.fx", mf && !mf_disc ? -69 : 0);
+    o_s2.I("s2.mf.fx", mf && !mf_disc ? -75 : 0);
     o_s2.I("s2.mf.p", mf_p ? 1 : 0);
     o_s2.I("s2.mf.ty", !mf_k && !mf_p ? 80 : !mf_k ? 20 : !mf_p ? 10 : 0);
     o_s2.I("s2.mf.ky", mf_p ? 0 : 30);
@@ -924,131 +924,33 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.I("s2.u.on", u.empty() ? 0 : 1);
     tiles("s2.u.", u, 2);
     o_s2.I("s2.g.on", grid_on ? 1 : 0);
-    const int ng = grid_on ? std::min<int>(big ? kGridN : 6, static_cast<int>(grid.size())) : 0;
-    std::vector<int> row_two(kGridN / 3 + 1, 0), row_low(kGridN / 3 + 1, 0);
-    for (int i = 0; i < ng; ++i) {
+    const int ng = grid_on ? static_cast<int>(grid.size()) : 0;
+    const int cols = big ? (ng <= 6 ? 3 : 5) : 6;
+    std::vector<pub::Good> goods;
+    for (int i = 0; i < ng && i < (big ? pub::GoodsMax : cols); ++i) {
         const Slot& g = grid[static_cast<size_t>(i)];
-        const std::string nm = name_of(g.id, g.free), ct = !g.tag.empty() ? g.tag : "x" + std::to_string(g.count);
-        const int nmw = DrawnW(widths, nm, 26), cw = DrawnW(widths, ct, 26);
-        const bool cnt = (g.count > 1 || !g.tag.empty()) && nmw > 0, two = nmw > NameFits(GridNameW);
-        if (two) row_two[static_cast<size_t>(i / 3)] = 1;
-        if (cnt && (two || nmw + 10 + cw > NameFits(GridNameW))) row_low[static_cast<size_t>(i / 3)] = 1;
+        std::string tag = g.tag;
+        if (tag.find("new to you") != std::string::npos)
+            tag = "New";
+        else if (tag.find("owned") != std::string::npos)
+            tag = "Owned";
+        else if (tag.starts_with("real"))
+            tag = "Real";
+        else if (tag == "fake")
+            tag = "Fake";
+        else if (tag.empty() && g.count > 1)
+            tag = "x" + std::to_string(g.count);
+        goods.push_back({ItemArt(*cat, g.id, 96), name_of(g.id, g.free), Num(g.each * g.count), tag, tag == "Real", false});
     }
-    const int rows_n = (ng + 2) / 3;
-    bool two_any = false;
-    for (int r = 0; r < rows_n; ++r) two_any = two_any || (!big && row_two[static_cast<size_t>(r)] != 0);
-    // WHY: Nook Shopping stands as Nook Stop's medallions (manifest rows 97 apart, Nook Stop's 99); a caption row takes 20 more
-    const bool tight = id == 1 && !nookstop_in && big;
-    std::vector<int> row_cap(kGridN / 3 + 1, 0), row_at(kGridN / 3 + 2, 0);
-    for (int i = 0; tight && i < ng; ++i) {
-        const Slot& g = grid[static_cast<size_t>(i)];
-        if ((g.count > 1 || !g.tag.empty()) && DrawnW(widths, name_of(g.id, g.free), 26) > 0)
-            row_cap[static_cast<size_t>(i / 3)] = 1;
-    }
-    for (int r = 0; r < rows_n; ++r)
-        row_at[static_cast<size_t>(r + 1)] = row_at[static_cast<size_t>(r)] + 99 + (row_cap[static_cast<size_t>(r)] ? 20 : 0) +
-                                             (row_two[static_cast<size_t>(r)] ? 10 : 0);
-    const int last = std::max(rows_n, 1) - 1;
-    const int last_bottom = row_cap[static_cast<size_t>(last)] ? 100 : row_two[static_cast<size_t>(last)] ? 78 : 68;
-    // WHY: Redd's boat and the Able Sisters' racks stand as a shelf of tiles (5 or 3 to a row, 248 px tall), the card closing under one or two rows
-    const bool shelf = (id == 5 || id == 12) && grid_on;
-    const int shelf_cols = ng <= 6 ? 3 : 5, shelf_rows = (ng + shelf_cols - 1) / shelf_cols;
-    const int bgn = shelf   ? (shelf_rows <= 1 ? 14 : 27)
-                    : tight ? std::min(27, (48 + row_at[static_cast<size_t>(last)] + last_bottom + 19) / 20)
-                            : std::min(27, 6 * std::max(rows_n, 1) + (big ? 2 : 3)),
-              sgn = rows_n == 1 ? 6 : 11;
-    o_s2.I("s2.shelf3", shelf && shelf_cols == 3 ? 1 : 0);
-    o_s2.I("s2.shelf5", shelf && shelf_cols == 5 ? 1 : 0);
-    o_s2.I("s2.noshelf", shelf ? 0 : 1);
+    pub::GoodsTiles(o_s2, widths, "s2.g", {"f3", "f5", "c6"}, big ? (cols == 3 ? "f3" : "f5") : "c6", cols, pub::BellW, goods);
+    const int rows_n = (static_cast<int>(goods.size()) + cols - 1) / cols;
+    const int bgn = rows_n <= 1 ? 14 : 27, sgn = grid_on ? 12 : 11;
     o_s2.I("s2.bgn", bgn);
     o_s2.I("s2.bgt", big ? lift_px + 320 : 0);
     o_s2.I("s2.bgy", (bgn - 27) * 20 + (big ? lift_px + 320 : 0));
     o_s2.I("s2.sgn", sgn);
     o_s2.I("s2.sgt", big ? 0 : lift_px);
-    o_s2.I("s2.sgy", (sgn - 11) * 20 + (big ? 0 : lift_px));
-    // WHY: the cart marks the pieces never owned only when they are the fewer, so a new player's racks are not one mark repeated
-    int n_new = 0;
-    for (int i = 0; i < ng; ++i)
-        n_new += xs.collect_ok && !xs.Collected(grid[static_cast<size_t>(i)].id) ? 1 : 0;
-    const bool few_new = xs.collect_ok && n_new * 2 <= ng;
-    for (int i = 0; i < kGridN; ++i) {
-        const std::string p = "s2.g." + std::to_string(i) + ".";
-        if (i >= ng) {
-            o_s2.I(p + "on", 0);
-            o_s2.T(p + "icon", "");
-            o_s2.T(p + "name", "");
-            o_s2.T(p + "count", "");
-            o_s2.T(p + "txt", "");
-            o_s2.I(p + "cx", 0);
-            o_s2.I(p + "cx2", 0);
-            o_s2.I(p + "l2", 0);
-            o_s2.I(p + "y", 0);
-            o_s2.I(p + "yn", 0);
-            o_s2.I(p + "yp", 0);
-            o_s2.T(p + "pt", "");
-            o_s2.I(p + "ptx", 0);
-            o_s2.I(p + "ny", 0);
-            o_s2.I(p + "new", 0);
-            o_s2.T(p + "kicon", "");
-            o_s2.I(p + "fake", 0);
-            continue;
-        }
-        const Slot& g = grid[static_cast<size_t>(i)];
-        const std::string nm = name_of(g.id, g.free);
-        o_s2.I(p + "on", 1);
-        o_s2.T(p + "icon", ItemArt(*cat, g.id, 96));
-        // WHY: a name measured as two lines (l2) gets its break where the lines are most even, so the device never draws it as one
-        std::string shown = nm;
-        if (DrawnW(widths, nm, 26) > (shelf ? (shelf_cols == 5 ? 186 : 330) : NameFits(GridNameW))) {
-            size_t best = std::string::npos;
-            int worst = 1 << 30;
-            for (size_t sp = nm.find(' '); sp != std::string::npos; sp = nm.find(' ', sp + 1)) {
-                const int a = DrawnW(widths, nm.substr(0, sp), 26), b = DrawnW(widths, nm.substr(sp + 1), 26);
-                if (std::max(a, b) < worst)
-                    worst = std::max(a, b), best = sp;
-            }
-            // WHY: a word too wide for a shelf tile's line (Magic-academy) breaks after its hyphen, as the game's names do; a name that splits at a space within the label's wrap width (tile - 8) never does
-            size_t hy = std::string::npos;
-            const bool space_fits = best != std::string::npos && worst <= (shelf_cols == 5 ? 210 : 364);
-            for (size_t h = nm.find('-'); shelf && !space_fits && h != std::string::npos; h = nm.find('-', h + 1)) {
-                const int a = DrawnW(widths, nm.substr(0, h + 1), 26), b = DrawnW(widths, nm.substr(h + 1), 26);
-                if (std::max(a, b) < worst)
-                    worst = std::max(a, b), hy = h;
-            }
-            if (hy != std::string::npos)
-                shown.insert(hy + 1, "\n");
-            else if (best != std::string::npos)
-                shown[best] = '\n';
-        }
-        o_s2.T(p + "name", shown);
-        const std::string tx = Num(g.each * g.count), ct = !g.tag.empty() ? g.tag : "x" + std::to_string(g.count);
-        const int nmw = DrawnW(widths, nm, 26), cw = DrawnW(widths, ct, 26), tw = DrawnW(widths, tx, 34);
-        const bool cnt = (g.count > 1 || !g.tag.empty()) && nmw > 0, two = nmw > NameFits(GridNameW),
-                   low = cnt && (tight || row_low[static_cast<size_t>(i / 3)] || two || nmw + 10 + cw > NameFits(GridNameW));
-        o_s2.I(p + "cx", cnt && !low ? nmw + 10 : 0);
-        o_s2.I(p + "cx2", low && tw > 0 ? tw + 10 : 0);
-        o_s2.I(p + "l2", two ? 1 : 0);
-        const bool rtwo = row_two[static_cast<size_t>(i / 3)] != 0;
-        const int y = lift_px + (tight ? row_at[static_cast<size_t>(i / 3)] - (i / 3) * 97 : big ? (i / 3) * 23 : two_any ? -8 : 0);
-        o_s2.I(p + "y", y);
-        
-        const bool leif = id == 6 && big && std::find(row_two.begin(), row_two.end(), 1) != row_two.end();
-                o_s2.I(p + "yn", leif ? y + (two ? -16 : 10) : y - (rtwo ? (two ? 16 : -16) : 0));
-        o_s2.I(p + "yp", y + (rtwo || leif ? 10 : 0));
-        const std::string bullet = "\xC2\xB7 ";
-        o_s2.T(p + "count", !cnt ? std::string{} : low && ct.starts_with(bullet) ? ct.substr(bullet.size()) : ct);
-        o_s2.T(p + "txt", tx);
-        const std::string pt = tx;
-        o_s2.T(p + "pt", pt);
-        o_s2.I(p + "ptx", -(31 + DrawnW(widths, pt, shelf ? 26 : 34)) / 2);
-        o_s2.I(p + "ny", shelf && shelf_cols == 5 && shown.find('\n') == std::string::npos ? 15 : 0);
-        const bool fresh = id == 12 && few_new && !xs.Collected(g.id), real = id == 5 && g.tag.starts_with("real");
-        o_s2.I(p + "new", fresh || real ? 1 : 0);
-        o_s2.I(p + "fake", id == 5 && g.tag == "fake" ? 1 : 0);
-        o_s2.T(p + "kicon", real    ? std::string{Key} + "ui/check?d=44"
-                            : fresh ? std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit"
-                                    : std::string{});
-    }
+    o_s2.I("s2.sgy", (grid_on ? 5 : 0) + (big ? 0 : lift_px));
     const bool m_on = !grid_on && u.empty() && !msg.empty();
     o_s2.I("s2.m.on", m_on ? 1 : 0);
     o_s2.T("s2.m.txt", m_on ? msg : "");
