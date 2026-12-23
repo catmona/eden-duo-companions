@@ -879,13 +879,15 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             TalkPage(s, t, who, name, kick, tk_res);
         }
     }
-    tk_live = up && !at_home && !who.empty() && tk_mode > 0;
+    const bool fortune = up && talk.phase == TalkSession::Phase::Talk && !ev.kat.empty() && who == ev.kat;
+    const int mode = fortune ? 3 : tk_mode;
+    tk_live = up && !at_home && !who.empty() && mode > 0;
     const bool house_up = at_home && !who.empty() && !page_priority::Yields(page_priority::Pg::TalkHouse, claims);
     const bool card_wanted = (up || at_home) && !rs_up;
     const bool card_closing = cc.phase == 3 || (!card_wanted && (cc.phase == 1 || cc.phase == 2));
     if (tk_live || house_up)
-        tk_on_last = tk_mode;
-    o.I("tk.on", tk_live || house_up ? tk_mode : card_closing ? tk_on_last : 0);
+        tk_on_last = mode;
+    o.I("tk.on", tk_live || house_up ? mode : card_closing ? tk_on_last : 0);
     lang = game_lang;
     CardAnim(o, card_wanted);
     for (const auto& [n, v] : tc_out.ints)

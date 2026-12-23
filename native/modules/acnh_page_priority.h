@@ -28,7 +28,8 @@
 //    7    Cpedia       phone Critterpedia app (cpedia.on)               own house, tailor, talk-at-home
 //    8    Wardrobe     wardrobe furniture, Pages tile (ward.on)         own house, tailor
 //    9    TalkLive     a talk or a villager's card (tk.on, up), a       own house, tailor
-//                      character's own page (rp Rating, Visitor)
+//                      character's own page (rp Rating, Visitor), the
+//                      panel over Home for Katrina (tk.on 3)
 //    -- moments above, standing pages below --
 //   10    Tailor       Able Sisters (tailor.on)                         every above
 //   11    TalkHouse    a villager's house, "At home on" (tk.on)         every above
