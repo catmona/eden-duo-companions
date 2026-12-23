@@ -844,6 +844,8 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
         std::snprintf(lab, sizeof lab, "%03d", (d + 6) % 7 + 1); // WHY: STR_Week 001 = Monday
         const std::string w = Msg("String/STR_Week", lab, WeekEn[d]);
         o_static.T("txt.week." + std::to_string(d), w);
+        if (d == 0)
+            o_static.I("txt.week.0.w", widths.Measure(w));
         std::string s = w;
         while (!s.empty() && (s.back() == '.' || s.back() == ' ')) s.pop_back();
         o_static.T("txt.week.s." + std::to_string(d), s);
