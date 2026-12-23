@@ -70,12 +70,9 @@ struct Month {
 };
 Month Compute(const Input& in);
 
-/// the languages the calendar has its own words in; every other game language reads English
 enum class Tongue : int { En, De, Fr, Ja };
 Tongue TongueOf(Lang l);
-/// an hour on its own: "12 PM", "12 Uhr", "12 h", "12時"
 std::string HourWord(int h, Tongue t);
-/// the weather strip's first hour
 std::string NowWord(Tongue t);
 
 struct Names {
@@ -140,7 +137,6 @@ inline constexpr int SheetEvW = 822;
 inline constexpr int LegendW = 290;
 void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, const Names& n, Facts& out);
 std::string NextLead(const Names& n);
-/// "today", "tomorrow", "in 4 days"
 std::string InDays(const Names& n, int64_t gap);
 std::string List(const Names& n);
 /// The first labelled mark after today in this month or the next, as "Next: Sterling's birthday";

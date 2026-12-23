@@ -234,10 +234,10 @@ constexpr Todo TodoList[Todos + 1] = {
     {"Island trip", "Inselausflug", "Excursion", "離島ツアー", "icon/menu/PlaneTicket"},
     {"Send a gift", "Verschenken", "Un cadeau", "プレゼントを送る", "icon/menu/WPaperGreen"},
     {"Craft a DIY", "DIY basteln", "Bricoler", "DIYをする", "icon/menu/BookRecipe"},
-    {"Sell turnips", "Rübenverkauf", "Vendre navets", "カブを売る", "icon/menu/Kabu"},
+    {"Sell turnips", "Rübenverkauf", "Vendre", "カブを売る", "icon/menu/Kabu"},
     // WHY: appended only: reminder ids are saved in kept flags and must keep their meaning
     {"A visitor", "Ein Besuch", "Une visite", "お客さん", "icon/menu/cml"},
-    {"Water flowers", "Blumen gießen", "Arroser fleurs", "花に水やり", "icon/menu/Watering"},
+    {"Water flowers", "Blumen gießen", "Arroser", "花の水やり", "icon/menu/Watering"},
     {"Pay the loan", "Kredit abzahlen", "Payer le prêt", "ローンを返す", "icon/menu/MoneyBag010"},
 };
 
@@ -582,7 +582,7 @@ std::string NothingPlanned(const Names& n) {
 }
 
 std::string WeatherWord(const Names& n, int t, bool night) {
-    static constexpr const char* w[][4] = {{"Clear", "Klar", "Dégagé", "かいせい"},
+    static constexpr const char* w[][4] = {{"Clear", "Klar", "Dégagé", "はれ"},
                                            {"Sunny", "Sonnig", "Ensoleillé", "はれ"},
                                            {"Cloudy", "Wolkig", "Nuageux", "くもり"},
                                            {"Overcast", "Bedeckt", "Couvert", "どんより"},
@@ -832,7 +832,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
                 const Mark mk = MarkOf(*e, n);
                 ev_p = mk.pic.empty() ? "" : Pic(mk.pic, 44) + "&trim=1";
                 ev_t = NextLead(n) + (e->kind == Kind::Birthday ? n.villager(e->who) : mk.legend) + List(n) + n.date(mo.m, d);
-                if (const std::string free = n.Say(" · this day is free", " · dieser Tag ist frei", " · ce jour est libre", " · この日は空き");
+                if (const std::string free = n.Say(" · this day is free", " · dieser Tag ist frei", " · ce jour est libre", " · この日は予定なし");
                     n.width(ev_t + free) <= SheetEvW * 94 / 100)
                     ev_t += free;
             }
@@ -932,20 +932,20 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     std::stable_sort(legend.begin(), legend.end(),
                      [](const auto& a, const auto& b) { return (a.first.key == "bday") > (b.first.key == "bday"); });
     constexpr size_t LegendTwoLine = 6, LegendSlots = 8;
-    const auto weekly = [&](Kind k) {
-        const Say t = Tell(Entry{k}, day, n, 40);
+    const auto KeyPic = [](const std::string& k) { return Pic(k, 40) + "&trim=1"; };
+    const std::string seller = turnips ? Tell(Entry{Kind::Daisy}, day, n, 40).name : "";
+    o.T("cal.wk.pic", turnips ? KeyPic(FaceOf(Kind::Daisy)) : "");
+    o.T("cal.wk.t", seller);
+    o.I("cal.wk.x", -n.width(seller));
+    if (concert && legend.size() < LegendTwoLine) {
+        const Say t = Tell(Entry{Kind::Kk}, day, n, 40);
         Mark mk;
-        mk.pic = FaceOf(k);
+        mk.pic = FaceOf(Kind::Kk);
         mk.key = mk.pic;
         mk.legend = t.name;
         mk.note = t.sub;
         legend.emplace_back(mk, 0);
-    };
-    if (turnips)
-        weekly(Kind::Daisy);
-    if (concert && legend.size() < LegendTwoLine)
-        weekly(Kind::Kk);
-    const auto KeyPic = [](const std::string& k) { return Pic(k, 40) + "&trim=1"; };
+    }
     std::vector<std::array<std::string, 3>> krows;
     std::vector<bool> tips, after;
     for (const auto& [mk, d] : legend) {
@@ -964,14 +964,16 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     o.I("cal.k.n", static_cast<int64_t>(kn));
     o.I("cal.k.gone", gone);
     o.I("cal.k.dy", -LegendRowPx * gone);
-    for (size_t j = 0; j < 8; ++j) {
+    // WHY: the 7- and 8-mark legend has one line per mark (55 px), so the when-lines join the names there, on every mark or on none
+    const auto both = [&](const std::array<std::string, 3>& r) { return r[2].empty() ? r[1] : r[1] + List(n) + r[2]; };
+    const bool one = kn > LegendTwoLine;
+    const bool dated = one && std::all_of(krows.begin(), krows.begin() + static_cast<ptrdiff_t>(kn),
+                                          [&](const auto& r) { return n.width(both(r)) <= LegendW * 94 / 100; });
+    for (size_t j = 0; j < LegendSlots; ++j) {
         const std::string p = "cal.k." + std::to_string(j) + ".";
-        o.I(p + "ty", kn <= LegendTwoLine && j < kn && krows[j][2].empty() ? LegendLinePx : 0);
+        o.I(p + "ty", !one && j < kn && krows[j][2].empty() ? LegendLinePx : 0);
         o.T(p + "pic", j < kn ? krows[j][0] : "");
-        // WHY: the 7- and 8-mark legend has one line per mark (55 px), so the when-line joins the name there where both fit
-        const bool one = kn > LegendTwoLine && j < kn;
-        const std::string both = one && !krows[j][2].empty() ? krows[j][1] + List(n) + krows[j][2] : "";
-        o.T(p + "t", j >= kn ? "" : !both.empty() && n.width(both) <= LegendW * 94 / 100 ? both : krows[j][1]);
+        o.T(p + "t", j >= kn ? "" : dated ? both(krows[j]) : krows[j][1]);
         o.T(p + "s", j < kn && !one ? krows[j][2] : "");
         o.I(p + "tip", j < kn && tips[j]);
         o.I(p + "qa", j < kn && after[j]);
@@ -1001,7 +1003,7 @@ std::string InDays(const Names& n, int64_t gap) {
 }
 
 std::string NextLead(const Names& n) {
-    return n.Say("Next: ", "Bald: ", "Bientôt : ", "次: ");
+    return n.Say("Next: ", "Bald: ", "Puis : ", "次: ");
 }
 
 std::string NextMark(const Month& a, const Month& b, int64_t today, const Names& n) {

@@ -132,7 +132,7 @@ const JaFrWord OwnJaFr[] = {
     {"cal.week", {"まいしゅう", "Chaque semaine"}},
     {"cal.mon", {"まいつき", "Chaque mois"}},
     {"cal.yearly", {"まいとし", "Chaque année"}},
-    {"cal.repeat", {"くり返し", "Répéter"}},
+    {"cal.repeat", {"くりかえし", "Répéter"}},
     {"cal.full", {"16件すべて使用中", "Les 16 rappels sont utilisés"}},
 };
 
