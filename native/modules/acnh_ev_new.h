@@ -69,4 +69,23 @@ struct NewLead {
     }
 };
 
+/// Counts up when an event or a visitor joins the island's day. Rows that only come and go (the airport, the
+/// weather, the place you are in: an empty Key) and one that ends or returns do not count.
+struct Arrivals {
+    std::set<std::string> seen;
+    int64_t day = -1;
+    uint64_t n = 0;
+
+    void Step(const std::vector<std::string>& keys, int64_t today) {
+        if (today != day) {
+            seen.clear();
+            day = today;
+            ++n;
+        }
+        for (const auto& k : keys)
+            if (!k.empty() && seen.insert(k).second)
+                ++n;
+    }
+};
+
 } // namespace acnh::ev_new

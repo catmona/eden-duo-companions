@@ -25,4 +25,30 @@ struct Best {
     int64_t Ever() const { return loaded ? std::max(stored, now) : 0; }
 };
 
+/// The player's money in the shop, wallet and Bell bags together: a full wallet pays the rest out in bags, and a
+/// bag put in the wallet is no sale. A change counts once it has stood still, so a bag on its way is not read twice.
+struct Till {
+    static constexpr uint64_t SettleMs = 500;
+    int64_t base = -1, last = -1;
+    uint64_t since = 0;
+
+    void Open(int64_t money, uint64_t now) {
+        base = last = money;
+        since = now;
+    }
+    /// What came in since the last settled amount, 0 = nothing, or not settled yet.
+    int64_t Step(int64_t money, uint64_t now) {
+        if (money != last) {
+            last = money;
+            since = now;
+        }
+        if (money == base || now - since < SettleMs)
+            return 0;
+        const int64_t in = money - base;
+        base = money;
+        return std::max<int64_t>(in, 0);
+    }
+    bool Moving() const { return last != base; }
+};
+
 }

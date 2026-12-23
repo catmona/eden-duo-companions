@@ -163,9 +163,8 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
         all_year = CritterHours(*cat, k, c.item, mo, s.hemi) != 0;
     o_catch.T("catch.pic", std::string{Key} + "ui/crit/wpic/" + std::to_string(k) + "/" + std::to_string(c.uid) +
                                (all_year ? "?w=332&h=420" : "?w=332&h=332") + "&full=1&water=" + std::to_string(water));
-    const bool given = catch_k < 0 && s.donated_ok &&
-                       std::find(s.donated.begin(), s.donated.end(), c.item) != s.donated.end();
-    put("catch.band.on", !given);
+    const bool given = s.donated_ok && std::find(s.donated.begin(), s.donated.end(), c.item) != s.donated.end();
+    put("catch.band.on", s.donated_ok && !given);
     put("catch.band.in", given);
     o_catch.T("catch.band.in.txt", de ? "Schon im Museum" : "Already in the museum");
     {

@@ -226,6 +226,9 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
             popping = popping || c.Live(now);
         key = Mix(key, chk_pop::Key(popping, now));
     }
+    if (s.personal_ok && s.personal_slot >= 0)
+        chk_who = s.personal_slot;
+    key = Mix(key, static_cast<uint64_t>(chk_who + 1));
     if (o_today.key == key)
         return;
     o_today.Clear();
@@ -419,7 +422,9 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
             chk_auto.clear();
             chk_auto_day = gd;
         }
+        chk_me = gd > 0 && chk_who >= 0 ? gd * 8 + chk_who : 0;
         o_today.I("chk.day", gd);
+        o_today.I("chk.me", chk_me);
         o_today.I("chk.gw", gw);
         o_today.I("chk.nmp.n", n);
         o_today.I("chk.nmp.done", nmp_done);

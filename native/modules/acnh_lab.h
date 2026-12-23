@@ -23,6 +23,13 @@
 
 namespace acnh::lab {
 
+struct Step {
+    int ms = 0;
+    std::vector<std::pair<std::string, int64_t>> actions;
+    live::LiveSnapshot snap;
+    live::ExtraSnapshot xs;
+};
+
 struct Scenario {
     std::string id;
     live::LiveSnapshot snap;
@@ -41,6 +48,8 @@ struct Scenario {
     live::ExtraSnapshot later_xs;
     bool later_has_snap = false; ///< "later":{"snap":{..}}: the snapshot changes at later_ms too (a clock read that fails)
     live::LiveSnapshot later_snap;
+    std::vector<Step> steps;
+    bool forget = false;
     /// "force":{bind:value}: module outputs the scenario pins after every publish (a whole number -> i64, else text),
     /// for runtime-owned states no snapshot field reaches (ui.phone.*, acnh.build_ok, ui.nav).
     std::map<std::string, std::string> force;

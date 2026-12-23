@@ -492,10 +492,18 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         const double step = (BarW - 24) / 24.0;
         o_crit.I(p + "now.x", 12 + static_cast<int>((s.h + s.mi / 60.0) * step) - 5);
     }
-    const int c = crit_card;
-    const Row* cr = c >= 0 && c < HereRows && c < nd && c != hole                    ? &now[c]
-                    : c >= HereRows && c - HereRows < std::min(nl, LaterRows)        ? &later[c - HereRows]
-                                                                                     : nullptr;
+    for (int r = 0; r < critday::Card::Rows; ++r)
+        crit_card.rows[r] = r < HereRows ? (r < nd && r != hole ? now[r].i : -1)
+                                         : r - HereRows < std::min(nl, LaterRows) ? later[r - HereRows].i : -1;
+    crit_card.Step(todo);
+    Row own{crit_card.at, 0, false};
+    if (own.i >= 0 && s.clock_ok && s.hemi >= 0) {
+        own.hours = CritterHours(*cat, k, all[own.i].item, s.mo, s.hemi);
+        own.leaving = own.hours && !CritterHours(*cat, k, all[own.i].item, s.mo % 12 + 1, s.hemi);
+        if (!own.hours)
+            own.hours = CritterHours(*cat, k, all[own.i].item, s.mo % 12 + 1, s.hemi);
+    }
+    const Row* cr = own.hours ? &own : nullptr;
     o_crit.I("crit.c.on", cr ? 1 : 0);
     if (!cr)
         return;
@@ -562,7 +570,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         const bool here = (m >> s.h) & 1;
         int h0 = s.h;
         if (!here)
-            while (h0 < 24 && !((m >> h0) & 1))
+            while (h0 < s.h + 24 && !((m >> (h0 % 24)) & 1))
                 ++h0;
         if (m == 0xffffff) {
             st1 = de ? "Jetzt da" : "Out now";

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <utility>
 #include <vector>
@@ -39,5 +40,22 @@ Split Classify(const std::vector<int>& todo, int mo, int h, bool last_day, Hours
     }
     return out;
 }
+
+/// The rows of the creatures a player can tap, and the creature the open card is about (an index into the
+/// Critterpedia's own list): it stays on that creature while rows come and go, and shuts once it is caught.
+struct Card {
+    static constexpr int Rows = 7;
+    int at = -1;
+    int rows[Rows] = {-1, -1, -1, -1, -1, -1, -1};
+
+    void Open(int row) {
+        at = row >= 0 && row < Rows ? rows[row] : -1;
+    }
+
+    void Step(const std::vector<int>& todo) {
+        if (at >= 0 && std::find(todo.begin(), todo.end(), at) == todo.end())
+            at = -1;
+    }
+};
 
 } // namespace acnh::critday

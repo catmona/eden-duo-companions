@@ -123,13 +123,13 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     // WHY: inside the Able Sisters (structure 24) the shop screen shows what is sold; a talk there keeps it unless the talker has a screen
     const bool tailor_here = live::SceneStructure(s.stage_name) == 24;
     const int id = forced ? forced : nookstop_in ? 1 : talk_id == 10 && tailor_here ? 12 : talk_id ? talk_id : tailor_here ? 12 : 0;
-    if (id == 0)
-        s2_dismissed = false;
+    const auto bit = [](int i) { return i ? uint32_t{1} << i : 0u; };
+    s2_closed.Step(bit(id) | bit(talk_id) | bit(!forced && tailor_here ? 12 : 0));
     s2_in = id != 0;
     s2_id = id;
     Catalog* cat = services.catalog;
     o_s2.Clear();
-    const bool on = id != 0 && !s2_dismissed && cat && lang >= 0;
+    const bool on = id != 0 && !s2_closed.Is(id) && cat && lang >= 0;
     o_s2.I("s2.on", on ? 1 : 0);
     o_s2.I("s2.id", on ? id : 0);
     for (int i = 1; i <= 10; ++i)

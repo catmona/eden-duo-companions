@@ -134,6 +134,11 @@ const JaFrWord OwnJaFr[] = {
     {"cal.yearly", {"まいとし", "Chaque année"}},
     {"cal.repeat", {"くりかえし", "Répéter"}},
     {"cal.full", {"16件すべて使用中", "Les 16 rappels sont utilisés"}},
+    {"cal.list", {"リマインダー", "Rappels"}},
+    {"cal.more", {"ほかにも追加", "En ajouter"}},
+    {"cal.hold", {"リマインダーを長おしすると消えます", "Maintenir un rappel pour l'effacer"}},
+    {"cal.all", {"くりかえしのものは、すべての日から消えます", "Un rappel qui se répète s'efface de tous les jours"}},
+    {"cal.day", {"日を長おしするとリマインダー", "Maintenir un jour pour ses rappels"}},
 };
 
 const OwnWord Own[] = {
@@ -313,6 +318,11 @@ const OwnWord Own[] = {
     {"cal.repeat", "Repeat", "Wiederholen"},
     {"chk.week", "Every week", "Jede Woche"},
     {"cal.full", "All 16 reminders are in use", "Alle 16 Erinnerungen belegt"},
+    {"cal.list", "Reminders", "Erinnerungen"},
+    {"cal.more", "Add another", "Noch eine"},
+    {"cal.hold", "Hold a reminder to remove it", "Erinnerung gedrückt halten zum Löschen"},
+    {"cal.all", "One that repeats goes from all its days", "Was sich wiederholt, verschwindet an allen Tagen"},
+    {"cal.day", "Hold a day for its reminders", "Tag gedrückt halten für Erinnerungen"},
     {"chk.hold", "Hold a to-do to remove it", "Aufgabe gedrückt halten zum Löschen"},
     {"chk.full", "Up to 3 to-dos. Hold to remove.", "Höchstens 3. Halten zum Löschen."},
     {"chk.td.1", "Breed flowers", "Blumenzucht"},
@@ -345,7 +355,7 @@ live::Need Publisher::WhatToRead() const {
         n.island = n.residents = n.scene = n.phone = n.villagers = true;
         return n;
     }
-    const int page = craft_pg ? 4 : this->page;
+    const int page = craft_pg.Shown() ? 4 : this->page;
     n.pockets = page == 2 || page == 4 || page == 5;
     n.money = page == 2 || page == 5;
     n.critters = true;
@@ -964,7 +974,7 @@ void Publisher::UpdateClaims(const live::LiveSnapshot& s) {
     using page_priority::Pg;
     const int m2 = Moment2Of(s);
     uint32_t c = 0;
-    if (craft_pg)
+    if (craft_pg.Shown())
         c |= Bit(Pg::Craft);
     if (m2 >= 1 && m2 <= 4)
         c |= Bit(Pg::MenuMoment);
@@ -1015,13 +1025,14 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             land_ms = live::NowMs();
     }
     {
-        const bool was = craft_pg;
-        craft_pg = craft.Step(s.player_ok && s.camera_ok, s.player.name, s.camera.name, s.phone_open,
-                              live::NowMs()) == CraftGate::Craft;
-        if (craft_pg && !was)
+        const bool was = craft_pg.up;
+        craft_pg.Step(craft.Step(s.player_ok && s.camera_ok, s.player.name, s.camera.name, s.phone_open,
+                                 live::NowMs()) == CraftGate::Craft,
+                      !s.player_ok || s.player.name.starts_with("cFtrWorkbench"));
+        if (craft_pg.up && !was)
             diy_sel = 0;
     }
-    const int page = craft_pg ? 4 : this->page;
+    const int page = craft_pg.Shown() ? 4 : this->page;
     if (s.lang_ok) {
         const Lang l = LangFromFolder(s.lang_folder, Lang::Count);
         lang = l == Lang::Count ? -1 : static_cast<int>(l);
@@ -1228,6 +1239,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                       ms - page_ms >= motion::PicsMaxMs || ms < page_ms;
         status.I("pg.pics", pics_in);
         status.I("chk.stamp", acnh::pop::Stamp(chk_day, ms));
+        status.I("chk.me.stamp", acnh::pop::Stamp(chk_me, ms));
         status.I("chk.unstamp", acnh::pop::Unstamp(chk_day, ms));
     }
     status.T("acnh.lang", s.lang_ok ? s.lang_folder : "");
@@ -1574,6 +1586,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         BuildCritters(s);
         Emit(host, o_crit);
         PublishCritSlide(host);
+        BuildToday(s);
+        Emit(host, o_today);
         break;
     case 4:
         BuildDiy(s);
@@ -1742,12 +1756,13 @@ bool Publisher::Action(const char* action, int64_t a) {
         return home_bar.Close(live::NowMs());
     if (n == "ev_close") {
         talk.Dismiss();
-        if (!house_who.empty())
-            house_closed = house_who;
+        house_closed = house_in;
         return true;
     }
-    if (n == "ui_open" && talk.Shown())
+    if (n == "ui_open" && talk.Shown()) {
         talk.Dismiss();
+        house_closed = house_in;
+    }
     if (n == "ui_open" && pmo_shown) {
         pmo_dismissed = true;
         pmo_shown = false;
@@ -1768,13 +1783,15 @@ bool Publisher::Action(const char* action, int64_t a) {
         if (v < 1 || v > 6)
             return false;
 
+        craft_pg.Pick(v);
+        nx_scr = 0;
         tab_slide = !snap && coll_open == 0 && (page == 1 || page == 2 || page == 5) &&
                     (v == 1 || v == 2 || v == 5);
         ui_from = v != 5 || v == page ? 0 : (page == 3 || page == 4) ? page : page == 2 ? (coll_open ? coll_tab : 2) : 0;
         ui_from_ms = live::NowMs();
         ++ui_nav;
         ui_back = ui_from || chooser ? ui_nav : 0;
-        cal_view.open = cal_view.closed = cal_view.sheet = false;
+        cal_view.open = cal_view.closed = cal_view.sheet = cal_view.list = false;
         coll_open = 0;
         coll_home = false;
         coll_closed = false;
@@ -1789,6 +1806,7 @@ bool Publisher::Action(const char* action, int64_t a) {
                 crit_quiet = true;
                 crit_filter = 0;
                 crit_sel = 0;
+                crit_card.at = -1;
                 ++crit_list;
             }
             if (v == 4)
@@ -1814,7 +1832,7 @@ bool Publisher::Action(const char* action, int64_t a) {
         return Action("ui_open", 25);
     }
     if (n == "s2_close") {
-        s2_dismissed = true;
+        s2_closed.Close();
         o_s2.key = ~uint64_t{0};
         return Action("ui_open", 25);
     }
@@ -1843,7 +1861,8 @@ bool Publisher::Action(const char* action, int64_t a) {
     }
     if (n == "rp_close") {
         // WHY: the places page covers m2 / s2 / pg2 / abd, so its Island button puts the page under it away too
-        rp_dismissed = m2_dismissed = s2_dismissed = pg2_dismissed = abd_dismissed = true;
+        rp_dismissed = m2_dismissed = pg2_dismissed = abd_dismissed = true;
+        s2_closed.Close();
         o_rp.key = o_m2.key = o_s2.key = o_pg2.key = o_abd.key = ~uint64_t{0};
         return Action("ui_open", 25);
     }
@@ -1859,7 +1878,7 @@ bool Publisher::Action(const char* action, int64_t a) {
     if (n == "crit_kind" || n == "crit_kind_step") {
         crit_kind = n == "crit_kind" ? std::clamp(v, 0, 2) : (crit_kind + 3 + (v < 0 ? -1 : 1)) % 3;
         crit_sel = 0;
-        crit_card = -1;
+        crit_card.at = -1;
         ++crit_list;
         return true;
     }
@@ -1874,13 +1893,13 @@ bool Publisher::Action(const char* action, int64_t a) {
         return true;
     }
     if (n == "crit_card") {
-        const int card = std::clamp(v, -1, 6);
-        if (card >= 0 && card != crit_card) {
+        const int was = crit_card.at;
+        crit_card.Open(v);
+        if (crit_card.at >= 0 && crit_card.at != was) {
             crit_pop_ms = live::NowMs();
             crit_hand_dx = 0;
             crit_hand_dy = -24;
         }
-        crit_card = card;
         return true;
     }
     if (n == "crit_sel") {

@@ -431,20 +431,12 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         rd.residents = s.residents_ok;
         const bool real = ev_new::Complete(rd);
         const int64_t at = ev_new.Step(keys, real, now_full);
+        ev_bar_new.Step(keys, gd);
         o.I("ev.new.ms", at == ev_new::None ? at
                                             : chk_pop::Stamp(static_cast<uint64_t>(at), static_cast<uint64_t>(now_full),
                                                              motion::BreatheMs, ev_new::None));
     }
     ev_live_n = static_cast<int>(live.size());
-    {
-        std::vector<std::string> ids;
-        for (size_t i = 0; i < live.size(); ++i)
-            ids.push_back(ev_new::Id(live[i], live_vis[i], kat_by_talk));
-        std::sort(ids.begin(), ids.end());
-        ev_bar_sig = Mix(0xba5, static_cast<uint64_t>(gd));
-        for (const auto& id : ids)
-            ev_bar_sig = MixStr(ev_bar_sig, id);
-    }
     o.I("ev.live.n", static_cast<int64_t>(live.size()));
     {
         const size_t n = std::min<size_t>(live.size(), 3);

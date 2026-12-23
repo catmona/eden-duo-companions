@@ -78,4 +78,29 @@ constexpr bool Phone_or_unread_closes() {
 }
 static_assert(Phone_or_unread_closes());
 
+constexpr bool A_picked_page_stays_until_the_bench_is_left() {
+    acnh::CraftPage p;
+    p.Step(true, true);
+    const bool up = p.Shown();
+    p.Pick(5);
+    const bool shut = !p.Shown();
+    p.Step(false, true);
+    p.Step(true, true);
+    const bool still = !p.Shown();
+    p.Pick(4);
+    const bool back = p.Shown();
+    p.Pick(5);
+    p.Step(false, false);
+    p.Step(true, true);
+    return up && shut && still && back && p.Shown();
+}
+static_assert(A_picked_page_stays_until_the_bench_is_left());
+constexpr bool A_page_picked_before_the_list_does_not_shut_it() {
+    acnh::CraftPage p;
+    p.Pick(5);
+    p.Step(true, true);
+    return p.Shown();
+}
+static_assert(A_page_picked_before_the_list_does_not_shut_it());
+
 int main() { return 0; }

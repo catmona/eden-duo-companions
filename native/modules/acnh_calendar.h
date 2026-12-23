@@ -121,6 +121,8 @@ struct View {
     uint32_t change = 1;
     int plate_slot = -1;
     std::array<int, 6> row_slot{-1, -1, -1, -1, -1, -1};
+    bool list = false;                ///< the held day's reminders are up; the add form opens over them
+    std::array<int, Slots> list_slot{}; ///< the slot behind each reminder drawn in the list, -1 none
 
     bool Loaded() const {
         return loaded == (1u << Slots) - 1;
@@ -128,6 +130,9 @@ struct View {
     /// the module actions cal_*
     bool Do(std::string_view action, int64_t a, int64_t today, int64_t now_ms);
     int FreeSlot(int64_t today) const;
+    int64_t Day() const;
+    /// the slots of the reminders that fall on this day
+    std::vector<int> On(int64_t day) const;
 };
 
 constexpr int Pitch5 = 157, Pitch6 = 130;

@@ -163,7 +163,24 @@ static void BreatheAcrossTheWrapChangesItsKey() {
     CHECK(n.Key(t + acnh::motion::BreatheMs) == 0);
 }
 
+static void AClosedBarComesBackForNewEventsOnly() {
+    acnh::ev_new::Arrivals a;
+    a.Step({"7:", "2:spn"}, 100);
+    const uint64_t closed = a.n;
+    a.Step({"", "7:", "2:spn"}, 100);
+    CHECK(a.n == closed);
+    a.Step({"7:"}, 100);
+    CHECK(a.n == closed);
+    a.Step({"7:", "2:spn", ""}, 100);
+    CHECK(a.n == closed);
+    a.Step({"4:", "7:"}, 100);
+    CHECK(a.n == closed + 1);
+    a.Step({"7:"}, 101);
+    CHECK(a.n > closed + 1);
+}
+
 int main() {
+    AClosedBarComesBackForNewEventsOnly();
     StatusRowIsNeverAnEvent();
     PlazaVisitorUnreadForAMomentIsNotForgotten();
     KkUnreadIsNotAReadOfTheList();

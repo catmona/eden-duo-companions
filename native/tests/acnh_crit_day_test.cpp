@@ -58,6 +58,27 @@ int main() {
         const auto s = Classify(todo, 12, 21, true, Hours);
         CHECK(s.tomorrow.size() == 1 && s.tomorrow[0].first == 0);
     }
+    {
+        acnh::critday::Card c;
+        const std::vector<int> want{4, 7, 9};
+        c.rows[0] = 4, c.rows[1] = 7, c.rows[2] = 9;
+        c.Open(1);
+        CHECK(c.at == 7);
+        c.rows[0] = 7, c.rows[1] = 9, c.rows[2] = -1;
+        c.Step(want);
+        CHECK(c.at == 7);
+        c.rows[0] = 9, c.rows[1] = -1;
+        c.Step(want);
+        CHECK(c.at == 7);
+        c.Step({4, 9});
+        CHECK(c.at == -1);
+        c.Open(1);
+        CHECK(c.at == -1);
+        c.Open(-1);
+        CHECK(c.at == -1);
+        c.Open(acnh::critday::Card::Rows);
+        CHECK(c.at == -1);
+    }
     std::printf(fails ? "crit_day: %d FAIL\n" : "crit_day: ok\n", fails);
     return fails ? 1 : 0;
 }

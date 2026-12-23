@@ -98,6 +98,85 @@ std::string When(const Page& p, const std::string& name) {
     return "no such mark";
 }
 
+void Load(View& v, std::vector<int64_t> packed) {
+    packed.resize(Slots);
+    for (int i = 0; i < Slots; ++i)
+        v.Do("cal_load_" + std::to_string(i), packed[static_cast<size_t>(i)], 0, 0);
+}
+
+std::map<std::string, int64_t> Look(View& v, const Bcsv& t, int64_t today, Page* words = nullptr) {
+    Input in;
+    in.y = v.ym / 12;
+    in.m = v.ym % 12 + 1;
+    in.hemi = 1;
+    in.events = &t;
+    in.reminders = v.slot;
+    Facts f;
+    BuildFacts(v, Compute(in), today, Weather{}, English(), f);
+    if (words)
+        *words = Page(f.texts.begin(), f.texts.end());
+    return {f.ints.begin(), f.ints.end()};
+}
+
+void HoldingADay(const Bcsv& t) {
+    const int64_t today = DayOf(2026, 12, 7), lead = WeekdayOf(DayOf(2026, 12, 1));
+    const auto cell = [&](int d) { return lead + d - 1; };
+    const int64_t weekly = Pack(DayOf(2026, 12, 9), Weekly, 12), once = Pack(DayOf(2026, 12, 16), Once, 10);
+    View v;
+    v.Do("cal_open", 0, today, 0);
+    Load(v, {weekly, once});
+    Page words;
+    auto o = Look(v, t, today, &words);
+    CHECK(o.at("cal.d") == 0 && o.at("cal.v." + std::to_string(cell(9)) + ".ra1") == 1);
+    CHECK(o.at("cal.v." + std::to_string(cell(23)) + ".ra1") == 1 && o.at("cal.v." + std::to_string(cell(10)) + ".ra1") == 0);
+
+    v.Do("cal_hold", cell(16), today, 0);
+    o = Look(v, t, today, &words);
+    CHECK(v.sel == 16 && !v.sheet && o.at("cal.d") == 1 && o.at("cal.d.n") == 2 && o.at("cal.d.rep") == 1);
+    CHECK(words.at("cal.d.0.sub") == "Every week" && words.at("cal.d.1.sub") == "Once" && words.at("cal.d.2.name").empty());
+    v.Do("cal_drop", 1, today, 0);
+    CHECK(v.slot[1] == 0 && v.slot[0] == weekly && v.list);
+    v.Do("cal_drop", 0, today, 0);
+    CHECK(v.slot[0] == weekly);
+    o = Look(v, t, today);
+    CHECK(o.at("cal.d.n") == 1);
+
+    v.Do("cal_sheet", 1, today, 0);
+    o = Look(v, t, today);
+    CHECK(o.at("cal.sh") == 1 && o.at("cal.d") == 0 && v.date == DayOf(2026, 12, 16));
+    v.Do("cal_drop", 0, today, 0);
+    CHECK(v.slot[0] == weekly);
+    v.Do("cal_sheet", 0, today, 0);
+    o = Look(v, t, today);
+    CHECK(o.at("cal.sh") == 0 && o.at("cal.d") == 1);
+    v.Do("cal_drop", 0, today, 0);
+    o = Look(v, t, today);
+    CHECK(v.slot[0] == 0 && !v.list && o.at("cal.d") == 0);
+    for (int i = 0; i < 42; ++i)
+        CHECK(o.at("cal.v." + std::to_string(i) + ".ra1") == 0);
+
+    v.Do("cal_hold", cell(12), today, 0);
+    CHECK(v.sheet && !v.list && v.date == DayOf(2026, 12, 12));
+    v.Do("cal_sheet", 0, today, 0);
+    v.Do("cal_hold", cell(3), today, 0);
+    CHECK(v.sheet && v.date == today);
+    v.Do("cal_sheet", 0, today, 0);
+    v.Do("cal_hold", 0, today, 0);
+    CHECK(!v.sheet && !v.list);
+
+    std::vector<int64_t> full;
+    for (int i = 0; i < Slots; ++i)
+        full.push_back(Pack(today, i % 2 ? Weekly : Once, SheetTodos[i / 2]));
+    View all;
+    all.Do("cal_open", 0, today, 0);
+    Load(all, full);
+    all.Do("cal_hold", cell(7), today, 0);
+    o = Look(all, t, today);
+    CHECK(o.at("cal.d.n") == Slots && o.at("cal.d.rows") == 6 && o.at("cal.d.cut") == 0 && o.at("cal.sh.full") == 1);
+    all.Do("cal_close", 0, today, 0);
+    CHECK(!all.list);
+}
+
 int Listed(const Page& p, const std::string& name) {
     int n = p.at("cal.p.name") == name;
     for (int i = 0; i < 6; ++i)
@@ -144,6 +223,8 @@ int main() {
     CHECK(When(Show(t, 2026, 8, DayOf(2026, 9, 2)), "Fireworks Show") == "Aug 30");
     CHECK(When(Show(t, 2026, 8, DayOf(2026, 7, 31)), "Fireworks Show") == "in 2 days");
     CHECK(Listed(Show(t, 2026, 8, DayOf(2026, 8, 2)), "Fireworks Show") == 1);
+
+    HoldingADay(t);
 
     std::printf("%s\n", fails ? "FAIL" : "acnh_calendar_test ok");
     return fails ? 1 : 0;

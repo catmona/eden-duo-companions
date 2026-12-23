@@ -52,4 +52,23 @@ struct CraftGate {
     }
 };
 
+/// The page the craft list opens. A page the player picks at the bench puts it away until they leave the bench.
+struct CraftPage {
+    bool up = false;
+    bool shut = false;
+
+    constexpr void Step(bool craft, bool at_bench) {
+        up = craft;
+        shut = shut && at_bench;
+    }
+
+    constexpr void Pick(int page) {
+        shut = up && page != 4;
+    }
+
+    constexpr bool Shown() const {
+        return up && !shut;
+    }
+};
+
 }

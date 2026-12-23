@@ -137,9 +137,10 @@ void Publisher::BuildScene(const live::LiveSnapshot& s, bool ready, Out& o) {
     up = up || (!pv.who.empty() && pv.who != "sza");
 #endif
     // WHY: inside NpcHouse<N>, NpcHouseList.HouseList[N].NpcList[0] (s8 at +0x1C4 of the N-th 0x12E8 record) is the owner's resident slot
-    house_who.clear();
-    if (!up && s.stage_name.size() == 9 && s.stage_name.compare(0, 8, "NpcHouse") == 0 && s.stage_name[8] >= '0' &&
-        s.stage_name[8] <= '9' && xs.houses_ok && xs.npc_houses.size() == 10 * 0x12E8) {
+    house_in.clear();
+    const bool in_house = s.stage_name.size() == 9 && s.stage_name.compare(0, 8, "NpcHouse") == 0 &&
+                          s.stage_name[8] >= '0' && s.stage_name[8] <= '9';
+    if (in_house && xs.houses_ok && xs.npc_houses.size() == 10 * 0x12E8) {
         const int8_t slot = static_cast<int8_t>(xs.npc_houses[size_t(s.stage_name[8] - '0') * 0x12E8 + 0x1C4]);
         const Bcsv* race = services.catalog ? services.catalog->Table("NmlNpcRaceParam") : nullptr;
         if (slot >= 0 && static_cast<size_t>(slot) < s.residents.size() && race) {
@@ -147,14 +148,13 @@ void Publisher::BuildScene(const live::LiveSnapshot& s, bool ready, Out& o) {
             if (rs.present && rs.species < race->Rows()) {
                 char label[24];
                 std::snprintf(label, sizeof label, "%s%02d", race->Str(rs.species, Bcsv::Key("Label", "string8")).c_str(), rs.variant);
-                house_who = label;
+                house_in = label;
             }
         }
     }
-    if (house_who.empty())
+    if (!in_house)
         house_closed.clear();
-    else if (house_who == house_closed)
-        house_who.clear();
+    house_who = up || house_in == house_closed ? std::string{} : house_in;
     conv_sheet = up ? 1 : 0;
     if (up)
         sheet_held = 1;

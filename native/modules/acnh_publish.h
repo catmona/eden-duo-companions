@@ -20,7 +20,9 @@
 #include "acnh_pop.h"
 #include "acnh_press.h"
 #include "acnh_calendar.h"
+#include "acnh_closed.h"
 #include "acnh_craft_gate.h"
+#include "acnh_crit_day.h"
 #include "acnh_field.h"
 #include "acnh_field_watch.h"
 #include "acnh_flowers.h"
@@ -40,6 +42,7 @@
 #include "acnh_live.h"
 #include "acnh_live_extra.h"
 #include "acnh_map_layout.h"
+#include "acnh_new_day.h"
 #include "acnh_note_page.h"
 #include "acnh_page_priority.h"
 #include "acnh_notebook.h"
@@ -285,7 +288,7 @@ private:
     Out o_events;
     int rib_w_px = 360;
     int ev_live_n = 0;
-    uint64_t ev_bar_sig = 0;
+    ev_new::Arrivals ev_bar_new; ///< a closed Home bar comes back when this counts up
     home_bar::Bar home_bar;
     int bar_rows = 0;
     int map_dy_now = 0;
@@ -433,6 +436,8 @@ private:
     uint64_t clock_press_ms = 0; ///< Home's Clock: its press dip runs, then the Calendar opens (0 = none)
     uint64_t land_ms = 0;        ///< a tile grow-open ran (0 = none): its title pop and list entrance (pop::Land)
     int64_t chk_day = 0;
+    int64_t chk_me = 0; ///< the game day and the resident who plays: a tick for something each resident does alone
+    int chk_who = -1;
     std::unordered_map<std::string, chk_pop::Auto> chk_auto;
     int64_t chk_auto_day = 0;
     int64_t ChkAutoMs(const std::string& key, bool on);
@@ -460,7 +465,7 @@ private:
     bool Prewarming() const {
         return services.image_activity_ms && !prewarm_done;
     }
-    int crit_card = -1; ///< critter card: -1 shut, 0..4 a Here now row, 5..6 a Later today row
+    critday::Card crit_card; ///< tapped row 0..4 = Here now, 5..6 = Later today
     int bag_sel = -2, crit_kind = 0, crit_filter = 0, crit_sel = 0; ///< bag: -2 = first item at next publish
     int diy_cat = 0, diy_filter = 0, diy_sel = 0;
     int diy_strip = 0;
@@ -544,9 +549,7 @@ private:
     void BuildEvent3(const live::LiveSnapshot& s);
     void BuildNewDay(const live::LiveSnapshot& s);
     bool FestiveDays(const live::LiveSnapshot& s, int64_t& xe, int64_t& r2s, int64_t& r2e);
-    int64_t nd_day = -1;
-    int nd_visit = 0;
-    bool nd_on = false;
+    new_day::Morning morning;
     Out o_ndm;
     void NewDayMotion();
     bool nd_show = false, nd_was = false; ///< nd.on this tick / last tick
@@ -565,13 +568,13 @@ private:
     Out o_m2;
     bool m2_dismissed = false; ///< the Island button closed it until the moment changes
     CraftGate craft;           ///< the workbench craft screen's gate (acnh_craft_gate.h)
-    bool craft_pg = false;     ///< the craft list is up: the DIY page shows in place of the page the player picked
+    CraftPage craft_pg;        ///< the craft list is up: the DIY page shows in place of the page the player picked
     int m2_was = 0, m2_scr = 0; ///< the moment asked for last tick; the one up (WhatToRead reads for it)
     std::string m2_who;        ///< the speaker of the talk that is up (BuildCard), "" none
     int Moment2Of(const live::LiveSnapshot& s) const;
     void BuildMoments2(const live::LiveSnapshot& s);
     Out o_s2;
-    bool s2_dismissed = false; ///< the Island button sent it away until the talk ends
+    ClosedPages s2_closed;     ///< the shop screens the Island button sent away
     bool s2_in = false;        ///< one of its screens is up (WhatToRead reads its values)
     bool nookstop_in = false;  ///< the Nook Stop terminal / Nook Shopping is up (page_priority NookStop; s2 id 1)
     bool NookStopAt(const live::LiveSnapshot& s) const; ///< Resident Services, at the terminal (not a counter talk)
@@ -609,7 +612,8 @@ private:
     bool sold_on = false, sold_base_ok = false;
     std::unordered_map<uint16_t, int> sold_base, sold_from; ///< pockets counts before the last wallet change, before the sale
     std::vector<std::pair<uint16_t, int>> sold_rows;
-    int64_t sold_wallet = 0, sold_total = 0;
+    sold_best::Till sold_till;
+    int64_t sold_total = 0;
     int64_t sold_forced_last = 0; ///< the debug sale last opened (per publisher, so a new one opens its sheet again)
     uint64_t sold_at = 0, sold_drop_at = 0;
     void BuildSold(const live::LiveSnapshot& s);
@@ -690,7 +694,8 @@ private:
     std::string talk_trace;     ///< diagnostics: "ACNH talk:" lines BuildDiag logs (on change)
     uint64_t talk_trace_key = 0;
     Out tc_out;           ///< the card's binds, kept through the close fade
-    std::string house_who; ///< inside a villager's house (stage NpcHouse<N>): the owner's label (NpcHouseList), "" elsewhere
+    std::string house_in;  ///< inside a villager's house (stage NpcHouse<N>): the owner's label (NpcHouseList), "" elsewhere
+    std::string house_who; ///< the owner whose house card shows: house_in, "" while a talk is up or once it was closed
     std::string house_closed; ///< the owner whose house card was closed with its Island button (cleared when the house is left)
     bool tk_house = false;  ///< the talk page is up for the house, not for a talk
     bool tk_live = false;   ///< the talk page is up for a talk or a villager's card (not the house): a moment (acnh_page_priority.h)

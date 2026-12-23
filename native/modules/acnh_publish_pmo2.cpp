@@ -141,12 +141,17 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
     const uint64_t now = live::NowMs();
     std::unordered_map<uint16_t, int> cur;
     std::unordered_map<uint16_t, uint32_t> free_of;
+    int64_t money = s.wallet;
     const int slots = std::clamp(s.pocket_slots, 0, static_cast<int>(s.pockets.size()));
     if (good)
         for (int i = 0; i < slots; ++i) {
             const live::Item& it = s.pockets[i];
             if (it.Empty())
                 continue;
+            if (const auto* ci = cat->FindItem(it.id); ci && ci->kind == Crc32("Money")) {
+                money += ci->price;
+                continue;
+            }
             const int tn = field::Turnips(it.id);
             cur[it.id] += tn > 0 ? tn : std::max(1, StackCount(*cat, it));
             free_of.emplace(it.id, it.free);
@@ -164,27 +169,24 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
     if (good) {
         if (!sold_base_ok) {
             sold_base = cur;
-            sold_wallet = s.wallet;
+            sold_till.Open(money, now);
             sold_base_ok = true;
             sold_drop_at = 0;
-        } else if (s.wallet > sold_wallet) {
+        } else if (const int64_t in = sold_till.Step(money, now); in > 0) {
             sold_from = sold_base;
-            sold_total = s.wallet - sold_wallet;
+            sold_total = in;
             sold_before = sold_best.loaded ? sold_best.Ever() : -1;
             sold_best.Sale(sold_total);
             sold_on = true;
             sold_at = now;
-            sold_wallet = s.wallet;
             sold_base = cur;
             sold_drop_at = 0;
         } else {
-            if (s.wallet < sold_wallet)
-                sold_wallet = s.wallet;
             // WHY: items can leave before the wallet rises, so drops wait up to 5 s
             const bool pending = !drops(sold_base).empty();
             if (pending && sold_drop_at == 0)
                 sold_drop_at = now;
-            if (!pending || now - sold_at < 3000 || (sold_drop_at && now - sold_drop_at > 5000)) {
+            if (!pending || (now - sold_at < 3000 && !sold_till.Moving()) || (sold_drop_at && now - sold_drop_at > 5000)) {
                 sold_base = cur;
                 sold_drop_at = 0;
             }

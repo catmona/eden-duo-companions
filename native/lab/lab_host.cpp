@@ -445,6 +445,7 @@ int main(int argc, char** argv) {
         g_host.out["acnh.ver.run"] = std::string{"ff1d1c05670db6021c85b624a710b963"};
         g_host.out["acnh.font"] = int64_t{1};
         g_host.out["boot.art"] = int64_t{1};
+        const auto seeded = g_host.out;
         g_host.props = scn.props;
         g_host.scn = &scn;
         acnh::Live* live = acnh::LiveCreate(api, services);
@@ -471,6 +472,16 @@ int main(int argc, char** argv) {
                     acnh::LiveLabSet(live, now);
                 }
             }
+            for (const acnh::lab::Step& st : scn.steps)
+                if (ms == st.ms) {
+                    acnh::lab::Scenario now = scn;
+                    now.snap = st.snap;
+                    now.xs = st.xs;
+                    now.actions = st.actions;
+                    acnh::LiveLabSet(live, now);
+                }
+            if (scn.forget)
+                g_host.out = seeded;
             acnh::lab::AdvanceMs(scn.step_ms);
             acnh::LiveSample(live, api);
             acnh::LiveTick(live, api);
