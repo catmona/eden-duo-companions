@@ -28,7 +28,7 @@ struct ExtraSnapshot {
 
     bool visitors_ok = false;
     std::vector<std::string> visitors; ///< NPC labels: "ows" Celeste, "boc" Daisy Mae, "spn" Harvey
-    bool held = false; ///< a value in here is not the last read's own (acnh_live_save.h)
+    bool held = false;
     bool online_ok = true;
     bool online = false;
     /// players in the online session, the host included: u8 [[[main+0x527d558]]+0x476], the count the pocket
@@ -154,6 +154,9 @@ private:
     uint64_t houses_ms = 0, houses_source = 0, field_ms = 0;
     std::vector<uint8_t> houses_buf; ///< reused for each houses refresh
     uint64_t daily_ms = 0;
+    uint64_t slow_save = 0, slow_personal = 0;
+    uint32_t slow_land = 0;
+    int slow_player = -1;
 
     uint64_t save_mgr = 0, session = 0;
 };

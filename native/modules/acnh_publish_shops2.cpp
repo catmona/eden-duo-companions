@@ -523,13 +523,15 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         int nkeep = 0;
         for (const auto& g : held)
             nkeep += s.donated_ok && !donated(g.id) ? 1 : 0;
-        t1.push_back({std::string{who} + " pays in all", slots ? Num(tot) : "",
-                      "for " + std::to_string(nf) + (id == 3 ? " fish" : nf == 1 ? " bug" : " bugs") +
-                          (nkeep > 0 ? ", " + std::to_string(nkeep) + " kept" : ""),
-                      1, ""});
-        t1.push_back({"Nook's would pay", slots ? Num(nk) : "", slots ? Num(tot - nk) + " less" : "", 1, ""});
+        if (nf > 0) {
+            t1.push_back({std::string{who} + " pays in all", Num(tot),
+                          "for " + std::to_string(nf) + (id == 3 ? " fish" : nf == 1 ? " bug" : " bugs") +
+                              (nkeep > 0 ? ", " + std::to_string(nkeep) + " kept" : ""),
+                          1, ""});
+            t1.push_back({"Nook's would pay", Num(nk), Num(tot - nk) + " less", 1, ""});
+        }
         s2 = id == 3 ? 2 : 3;
-        note = "best first";
+        note = nf > 0 ? "best first" : "";
         std::stable_sort(grid.begin(), grid.end(),
                          [](const Slot& a, const Slot& b) { return a.each * a.count > b.each * b.count; });
         if (lk && grid.size() > 1) {

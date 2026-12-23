@@ -291,7 +291,7 @@ private:
         bool req_withdrawn =
             false; ///< not taken, swapped back: fall back on the next (fresh) sample
         int req_tries = 0;
-        uint64_t start_ms = 0;
+        uint64_t start_ms = 0, undo_ms = 0;
         std::string seen;
         Item8 item{};
     };

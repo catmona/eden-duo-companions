@@ -61,7 +61,6 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     if (!shop_in || !cat || lang < 0)
         return;
     const Lang l = static_cast<Lang>(lang);
-    // WHY: the pockets, wallet and shelf are read on every page every tick, so a read that fails for longer than hold::SaveGapMs is absent, never an earlier copy
 
     if (s.clock_ok) {
         const auto at = shops::At(shops::HoursOf(0, shops::kOrdinance), s.h, s.mi);

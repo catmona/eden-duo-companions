@@ -615,6 +615,8 @@ void Unread(std::string_view part, live::LiveSnapshot& s, live::ExtraSnapshot& x
     }
     if (part == "stage")
         s.stage_name.clear(), s.scene_id = -1;
+    if (part == "flags")
+        s.flags_ok = false;
 }
 
 bool Parse(std::string_view json, Scenario& out, std::string& why) {

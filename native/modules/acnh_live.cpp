@@ -1136,6 +1136,7 @@ void Reader::ReadIsland(const Guest& g, uint64_t main_dat, LiveSnapshot& out) {
 
 void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     ++out.serial;
+    out.game_gone = out.stage_ok = false;
     out.diag.clear();
     out.donated_ok = out.pockets_ok = out.tool_ok = false;
     out.wish = -1;
@@ -1150,6 +1151,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     out.structures.clear();
     if (!resolved || g.host.main_base != main_base || g.host.main_size != main_size) {
         clock_hold.Reset();
+        game_end = {};
         if (!Resolve(g, out.diag)) {
             out.game_gone = true;
             out.code_ok = out.save_ok = out.personal_ok = out.clock_ok = out.lang_ok = false;
@@ -1166,11 +1168,11 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
             return;
         }
     }
-    // WHY: the host keeps the addresses of a game that is closing, and every read of it fails from then on
-    if (uint32_t code = 0; !g.Get(main_base + PinSaveSlotData.offset, code)) {
-        out.game_gone = true;
+    // WHY: the host keeps the addresses of a game that is closing, and every read of it fails from then on; a running game's code word can fail for a tick
+    uint32_t code = 0;
+    out.game_gone = game_end.Step(g.Get(main_base + PinSaveSlotData.offset, code), NowMs());
+    if (out.game_gone)
         clock_hold.Reset();
-    }
     out.code_ok = dead_domains == 0;
     if (dead_domains)
         AddDiag(out.diag, "code");
@@ -1243,6 +1245,8 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
         ReadVillagers(g, out);
     if (need.pockets && need.scene)
         ReadPocketCursor(g, out);
+    out.phone_ui = {};
+    out.phone_ui_torn = false;
     if (need.phone)
         ReadPhone(g, out);
 #if EDEN_ACNH_DIAGNOSTICS
@@ -1265,6 +1269,10 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     }
     if (out.save_ok) {
         out.main_dat = main_dat;
+        if (out.land_id && out.land_id != island_land) {
+            island_land = out.land_id;
+            island_source = chest_source = 0;
+        }
         uint8_t name[20], wa[4];
         if (g.Read(main_dat + M::IslandName, name, sizeof name))
             out.island_name = Utf16(name, 10);
@@ -1560,6 +1568,7 @@ bool Reader::PassportJpeg(const Guest& g, std::vector<uint8_t>& jpeg) {
 
 }
 
+#ifndef EDEN_ACNH_READER_ONLY
 namespace acnh {
 
 class Live {
@@ -1576,6 +1585,7 @@ public:
     std::mutex jpeg_mutex;
     std::vector<uint8_t> jpeg;
     uint64_t jpeg_rev = 0, jpeg_hash = 0, jpeg_last_ms = 0;
+    hold::SaveKey jpeg_key;
     std::atomic<int> lang{-1};
 #if EDEN_ACNH_LAB
     std::string lab_dir = lab::SwitchDir();
@@ -1734,6 +1744,14 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
         const Lang l = LangFromFolder(live->snap.lang_folder, Lang::Count);
         live->lang.store(l == Lang::Count ? -1 : static_cast<int>(l));
     }
+    if (const auto is = hold::SaveKey::Of(live->snap); is.Differs(live->jpeg_key)) {
+        live->jpeg_last_ms = 0;
+        std::lock_guard lock{live->jpeg_mutex};
+        live->jpeg.clear();
+        live->jpeg_hash = 0;
+        ++live->jpeg_rev;
+    }
+    live->jpeg_key.Learn(hold::SaveKey::Of(live->snap));
     if (need.profile && live->snap.personal_ok && !lab_on) {
         const uint64_t now = live::NowMs();
         if (now - live->jpeg_last_ms > 5000) {
@@ -1816,3 +1834,4 @@ int LiveLanguage(Live* live) {
 }
 
 }
+#endif

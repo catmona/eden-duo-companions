@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <string_view>
@@ -829,7 +830,7 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
     // WHY: scene attribute bit 0x19 ([GOT 0x4ac39f8][scene s16], 0x307f8xx): the menu offers no Favorite there
     ring_scene = view && v.scene_ok && v.scene >= 0 && ((v.scene_mask >> 0x19) & 1) == 0;
     tool_out = v.comp_ok && !IsEmpty(v.comp_item) && static_cast<int8_t>(v.p.link[1]) >= 0;
-    equipment_allowed = s.stage_read && !s.stage_name.empty() && live::SceneStructure(s.stage_name) == 0;
+    equipment_allowed = !s.stage_name.empty() && live::SceneStructure(s.stage_name) == 0;
     can_equip = equipment_allowed && can_write && tool_out;
     can_drive = equipment_allowed && can_write && v.comp_ok;
     linked = view ? LinkedSlot(v.p) : -1;
@@ -1087,15 +1088,14 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
 // WHY: the game's D-pad tool cycle searches from the record's cursor (0x2480808..0x2480a38): the target slot written there plus one DRight makes the game pull it out (0x2435300 -> cToolPullout)
 void Writer::StepDrive(const live::Guest& g, const live::Now& s, const View& v,
                        bool view_ok, bool forward_allowed, std::string& press) {
-    (void)g;
     constexpr int Settle = 3, Retry = 45, RetryOpen = 240,
                   CycleWaitMax = 150;
-    constexpr uint64_t TimeoutMs = 25000;
+    constexpr uint64_t TimeoutMs = 25000, UndoMs = 5000;
     auto stop = [&](int r, const char* m) {
         drive = {};
         Finish(r, m);
     };
-    auto unswap = [&]() -> bool {
+    auto unswap = [&](bool with_record = true) -> bool {
         if (!drive.req_swapped)
             return true;
         Slot target, first;
@@ -1105,7 +1105,7 @@ void Writer::StepDrive(const live::Guest& g, const live::Now& s, const View& v,
             return false;
         std::vector<Op> ops;
         std::string w;
-        const bool taken = v.req == 0 && v.comp_ok && v.comp_item == drive.item &&
+        const bool taken = with_record && v.req == 0 && v.comp_ok && v.comp_item == drive.item &&
                            v.p.tool == drive.item && LinkedSlot(v.p) == drive.req_first;
         if (taken) {
             if (!BuildReqSwapBack(v.p, drive.target, drive.req_first, v.cursor_rec, ops, w) &&
@@ -1114,7 +1114,7 @@ void Writer::StepDrive(const live::Guest& g, const live::Now& s, const View& v,
         } else {
             if (!BuildMove(v.p, drive.target, drive.req_first, ops, w))
                 return false;
-            if (v.req == drive.req_cls) {
+            if (with_record && v.req == drive.req_cls) {
                 Op op;
                 op.base = Op::Rec;
                 op.off = RecRequest;
@@ -1132,35 +1132,39 @@ void Writer::StepDrive(const live::Guest& g, const live::Now& s, const View& v,
         }
         return true;
     };
-    if (!view_ok) {
-        const uint64_t age = live::NowMs() - drive.start_ms;
-        if (age > TimeoutMs + (drive.req_swapped ? 5000 : 0))
-            stop(3, "timeout");
-        return;
-    }
-    if (v.per != drive.personal || v.actor != drive.actor || v.rec != drive.record) {
-        stop(3, "player changed"); // WHY: the game's addresses belong to the old scene or session after a player change
-        return;
-    }
-    const uint64_t age = live::NowMs() - drive.start_ms;
-    if (!forward_allowed || age > TimeoutMs || drive.steps > 60)
+    const uint64_t now = live::NowMs(), age = now - drive.start_ms;
+    if (!view_ok || (drive.record && !v.rec)) {
         drive.cancelled = true;
-    if (drive.cancelled) {
-        if (drive.req_swapped && !unswap()) {
-            if (live::NowMs() - drive.start_ms < TimeoutMs + 5000)
-                return;
-        }
-        if (drive.req_owned && v.req == drive.req_cls && v.rec) {
-            const uint32_t zero = 0;
-            if (!ApplyAbs(v.rec + RecRequest, reinterpret_cast<const uint8_t*>(&drive.req_cls),
-                          reinterpret_cast<const uint8_t*>(&zero), 4)) {
-                if (age < TimeoutMs + 5000)
-                    return;
-                stop(3, "request changed");
-                return;
-            }
-        }
-        stop(2, age > TimeoutMs ? "timeout" : "equipment unavailable");
+        drive.undo_ms = 0;
+        if (!drive.req_owned)
+            stop(3, "save");
+        return;
+    }
+    if (!drive.record)
+        drive.record = v.rec;
+    if (!forward_allowed || v.actor != drive.actor || age > TimeoutMs || drive.steps > 60)
+        drive.cancelled = true;
+    const bool same_player = v.per == drive.personal, same_record = v.rec == drive.record;
+    if (drive.cancelled || !same_player || !same_record) {
+        if (!drive.undo_ms)
+            drive.undo_ms = now;
+        const bool last_try = now - drive.undo_ms >= UndoMs && age >= TimeoutMs + UndoMs;
+        if (same_player && !unswap(same_record) && !last_try)
+            return;
+        // WHY: another save or a new table of records leaves the old addresses to other data, so the old request is only taken back in the same table
+        const int64_t apart = static_cast<int64_t>(drive.record) - static_cast<int64_t>(v.rec);
+        const bool same_table = apart % int64_t{RecStride} == 0 && std::abs(apart) < int64_t{RecStride} * 8;
+        uint32_t left = 0;
+        const uint32_t zero = 0;
+        if (drive.req_owned && same_table && g.Get(drive.record + RecRequest, left) && left == drive.req_cls &&
+            !ApplyAbs(drive.record + RecRequest, reinterpret_cast<const uint8_t*>(&drive.req_cls),
+                      reinterpret_cast<const uint8_t*>(&zero), 4) &&
+            !last_try)
+            return;
+        if (!same_player || !same_record || (v.actor && v.actor != drive.actor))
+            stop(3, "player changed");
+        else
+            stop(2, age > TimeoutMs ? "timeout" : "equipment unavailable");
         return;
     }
     const std::string seen = v.menu_state + "|" + std::to_string(v.cursor) + "|" + s.player.name +

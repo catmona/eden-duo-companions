@@ -1,7 +1,10 @@
+// SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "acnh_bag.h"
 #include "acnh_catalog.h"
 #include "acnh_live.h"
 #include "acnh_pins.h"
+#include "acnh_test_world.h"
 
 #include <array>
 #include <cstdio>
@@ -11,14 +14,6 @@
 #include <vector>
 
 using namespace acnh;
-static int fails = 0;
-#define CHECK(...)                                                                                 \
-    do {                                                                                           \
-        if (!(__VA_ARGS__)) {                                                                      \
-            std::printf("FAIL line %d: %s\n", __LINE__, #__VA_ARGS__);                             \
-            ++fails;                                                                               \
-        }                                                                                          \
-    } while (0)
 
 namespace {
 using BagPin = CodePin;
@@ -29,48 +24,6 @@ constexpr uint64_t Main = 0x80000000, MainSize = 0x6000000;
 constexpr uint64_t Per = 0x100000000, Actor = 0x110000000, Hands = 0x111000000, Comp = 0x112000000;
 constexpr uint64_t RecPtr = 0x113000000, Rec = 0x114000000, Masks = 0x115000000;
 
-struct World {
-    std::map<uint64_t, std::array<uint8_t, 0x1000>> pages;
-    std::map<std::string, int64_t> i64;
-    int writes = 0;
-
-    uint8_t* At(uint64_t at, bool make) {
-        const auto it = pages.find(at >> 12);
-        if (it == pages.end() && !make)
-            return nullptr;
-        return (it == pages.end() ? pages[at >> 12] : it->second).data() + (at & 0xfff);
-    }
-    void Put(uint64_t at, const void* v, size_t n) {
-        for (size_t i = 0; i < n; ++i)
-            *At(at + i, true) = static_cast<const uint8_t*>(v)[i];
-    }
-    template <class T>
-    void Set(uint64_t at, T v) {
-        Put(at, &v, sizeof v);
-    }
-    bool Read(uint64_t at, void* out, size_t n) {
-        for (size_t i = 0; i < n; ++i) {
-            const uint8_t* p = At(at + i, false);
-            if (!p)
-                return false;
-            static_cast<uint8_t*>(out)[i] = *p;
-        }
-        return true;
-    }
-    template <class T>
-    T Get(uint64_t at) {
-        T v{};
-        CHECK(Read(at, &v, sizeof v));
-        return v;
-    }
-};
-
-EdenDsmodBool ReadMemory(void* w, uint64_t at, void* out, size_t n) {
-    return static_cast<World*>(w)->Read(at, out, n);
-}
-void PublishI64(void* w, const char* name, int64_t v) {
-    static_cast<World*>(w)->i64[name] = v;
-}
 EdenDsmodBool WriteBatch(void* u, const EdenDsmodWriteOp* ops, uint32_t n) {
     World& w = *static_cast<World*>(u);
     for (uint32_t i = 0; i < n; ++i) {
@@ -94,19 +47,23 @@ const BagPin* const Pins[] = {
     &PinCycleStart,  &PinCycleTake,  &PinCyclePoll,    &PinPadCycle,     &PinPocketSlot,
     &PinPocketVt,    &PinPocketSm,   &PinPocketCursor, &PinPocketCmd};
 
-constexpr bag::Item8 Net{0x54, 0x08, 0, 0, 0, 0, 0, 0}, Rod{0x55, 0x08, 0, 0, 0, 0, 0, 0};
+constexpr bag::Item8 Net{0x54, 0x08, 0, 0, 0, 0, 0, 0}, Rod{0x55, 0x08, 0, 0, 0, 0, 0, 0},
+    OldRod{0x56, 0x08, 0, 0, 0, 0, 0, 0};
+constexpr uint64_t Tables = 0x120000000;
+constexpr uint32_t RodClass = 2, NetClass = 3;
+alignas(Catalog) unsigned char catalog_bytes[sizeof(Catalog)];
 
 struct Game {
     World w;
     EdenDsmodHostApi host{};
     live::Guest g{host};
-    bag::Writer writer{nullptr};
+    bag::Writer writer;
 
-    Game() {
+    explicit Game(bool tools = false) : writer{tools ? reinterpret_cast<Catalog*>(catalog_bytes) : nullptr} {
         host.userdata = &w;
         host.main_base = Main, host.main_size = MainSize;
-        host.read_memory = ReadMemory;
-        host.publish_i64 = PublishI64;
+        host.read_memory = WorldRead;
+        host.publish_i64 = WorldI64;
         EdenDsmodHostWriteApi api{};
         api.userdata = &w;
         api.write_batch = WriteBatch;
@@ -140,13 +97,61 @@ struct Game {
         w.Put(Per + bag::ToolItem, Net.data(), 8);
         w.Set(Per + bag::ToolLink, uint16_t{0});
         w.Put(Comp + bag::CompItem, Net.data(), 8);
+        if (tools)
+            TwoRods();
+    }
+
+    uint64_t Rows(uint64_t at, uint32_t n) {
+        w.Set(at, n);
+        w.Set(at + 4, uint32_t{8});
+        w.Set(at + 8, uint32_t{1});
+        for (uint32_t i = 0; i < n; ++i)
+            w.Set(at + 0x14 + i * 8, 0x14 + i * 8);
+        return at + 0x14;
+    }
+    void Words(uint64_t at, std::initializer_list<uint16_t> list) {
+        w.Set(at, static_cast<uint32_t>(list.size()));
+        w.Set(at + 8, at + 0x40);
+        uint64_t to = at + 0x40;
+        for (const uint16_t v : list)
+            w.Set(to, v), to += 2;
+    }
+    void TwoRods() {
+        const auto at = [&](const BagPin& p, size_t a, size_t b) { return PinData(g, p, a, b); };
+        w.Set(Masks + 8, uint64_t{2});
+        for (int i = 0; i < 20; ++i)
+            for (const BagPin* p : {&PinWrapColor, &PinEffItem})
+                w.Set(at(*p, p == &PinWrapColor ? 5 : 29, p == &PinWrapColor ? 6 : 30) + i * 4, uint32_t{0});
+        for (int i = 0; i < 4; ++i)
+            w.Set(at(PinEffItem, 46, 47) + i * 4, uint32_t{0});
+        const uint64_t items = Tables, item_rows = Rows(Tables + 0x1000, 3), kinds = Tables + 0x2000;
+        const uint64_t outfits = Tables + 0x3000, info = Tables + 0x4000, info_rows = Rows(Tables + 0x5000, 3);
+        w.Set(at(PinItemRow, 0, 2), Tables + 0x6000);
+        w.Set(Tables + 0x6000, items);
+        w.Set(items + 0x1f8, uint16_t{0x854});
+        w.Set(items + 0x1d8, uint32_t{3});
+        w.Set(items + 0x1e0, Tables + 0x7000);
+        w.Set(info + 0x1b0, uint32_t{3});
+        w.Set(info + 0x1b8, Tables + 0x8000);
+        w.Set(info + 0x1c0, int32_t{3});
+        for (int i = 0; i < 3; ++i) {
+            w.Set(Tables + 0x7000 + i * 8, item_rows + i * 8);
+            w.Set(Tables + 0x8000 + i * 8, info_rows + i * 8);
+        }
+        Words(kinds, {1, 1, 1});
+        Words(outfits, {1, 2, 2});
+        w.Set(at(PinHoldCmd, 92, 93), kinds);
+        w.Set(at(PinOutfitRow, 24, 25), outfits);
+        w.Set(at(PinOutfitClass, 0, 1), info);
+        Words(at(PinOutfitClass2, 0, 1), {0, NetClass, RodClass});
+        w.Put(Per + bag::ItemPocket + 16, OldRod.data(), 8);
     }
 
     static live::LiveSnapshot Outside() {
         live::LiveSnapshot s;
         s.save_ok = s.personal_ok = true;
         s.personal_at = Per, s.actor_at = Actor, s.player_no = 0;
-        s.stage_name = "MainField", s.stage_ok = s.stage_read = true;
+        s.stage_name = "MainField", s.stage_ok = true;
         s.scene_ok = s.phone_ok = s.player_ok = s.camera_ok = true;
         s.player = {0, "cWait"}, s.camera = {0, "cNormalField"}, s.phone = {0, "cIdle"};
         s.free = true;
@@ -154,12 +159,13 @@ struct Game {
     }
     static live::LiveSnapshot Held() {
         live::LiveSnapshot s = Outside();
-        s.stage_read = false;
+        s.stage_name.clear();
+        s.scene_id = -1;
         return s;
     }
 
-    void Tick(const live::LiveSnapshot& s) {
-        clock_ms += 16;
+    void Tick(const live::LiveSnapshot& s, uint64_t ms = 16) {
+        clock_ms += ms;
         writer.Sample(host, g, live::Now{s}, 0, true, false);
     }
     bool Do(const char* name, int64_t arg = 0) {
@@ -178,6 +184,9 @@ struct Game {
     }
     uint32_t Request() {
         return w.Get<uint32_t>(Rec + 0x4e0);
+    }
+    bag::Item8 Pocket(int slot, uint64_t per = Per) {
+        return w.Get<bag::Item8>(per + bag::ItemPocket + slot * 8);
     }
     bag::Item8 Hand() {
         return w.Get<bag::Item8>(Comp + bag::CompItem);
@@ -219,6 +228,109 @@ void AQueuedRequestIsRefusedWhenThePlaceIsNotRead() {
         for (int i = 0; i < 8; ++i)
             a.Tick(Game::Held());
         CHECK(!a.writer.DriveBusy() && a.w.writes == 0 && a.Request() == 0 && a.Hand() == Net);
+    }
+}
+
+struct Lost {
+    const char* what;
+    bool wait;
+    void (*make)(Game&, live::LiveSnapshot&);
+};
+constexpr uint64_t OtherPer = 0x130000000, OtherActor = 0x140000000, OtherTable = 0x150000000;
+void Valid(Game& a, bool on) {
+    a.w.Set(Rec + 0x13d4, on ? uint32_t{0x00010001} : uint32_t{0});
+}
+void OtherSave(Game& a, live::LiveSnapshot& s) {
+    for (uint64_t at = 0; at < 0x1000; at += 8)
+        for (const uint64_t part : {bag::ItemBag, bag::ItemPocket, bag::ToolItem})
+            a.w.Set(OtherPer + part + at, a.w.At(Per + part + at, false) ? a.w.Get<uint64_t>(Per + part + at) : 0);
+    s.personal_at = OtherPer;
+}
+const Lost Losses[] = {
+    {"place", false, [](Game&, live::LiveSnapshot& s) { s.stage_name.clear(); }},
+    {"actor", false, [](Game&, live::LiveSnapshot& s) { s.actor_at = 0; }},
+    {"other actor", false, [](Game&, live::LiveSnapshot& s) { s.actor_at = OtherActor; }},
+    {"save", true, [](Game&, live::LiveSnapshot& s) { s.save_ok = s.personal_ok = false, s.personal_at = 0; }},
+    {"record", true, [](Game& a, live::LiveSnapshot&) { Valid(a, false); }},
+    {"player number", true, [](Game&, live::LiveSnapshot& s) { s.player_no = -1; }},
+};
+
+void ADriveThatLosesAReadCleansUp() {
+    for (const Lost& l : Losses)
+        for (const bool rods : {false, true})
+            for (int ticks = 4; ticks <= 7; ++ticks)
+                for (const int gap : {1, 80}) {
+                    const int before = fails;
+                    Game a{rods};
+                    a.Tick(Game::Outside());
+                    CHECK(rods ? a.Do("bag_equip", 2) : a.Do("bag_unequip"));
+                    for (int i = 0; i < ticks; ++i)
+                        a.Tick(Game::Outside());
+                    CHECK(a.writer.DriveBusy() && a.Request() == (rods ? RodClass : 1));
+                    CHECK(!rods || (a.Pocket(1) == OldRod && a.Pocket(2) == Rod));
+                    bool pressed = false;
+                    for (int i = 0; i < gap; ++i) {
+                        auto s = Game::Outside();
+                        l.make(a, s);
+                        a.Tick(s, gap > 1 ? 500 : 16);
+                        pressed = pressed || a.Presses();
+                        if (!l.wait)
+                            CHECK(!a.writer.DriveBusy() && a.Request() == 0);
+                    }
+                    Valid(a, true);
+                    for (int i = 0; i < 8; ++i) {
+                        a.Tick(Game::Outside());
+                        pressed = pressed || a.Presses();
+                    }
+                    CHECK(!pressed && !a.writer.DriveBusy() && a.Request() == 0 && a.Hand() == Net);
+                    CHECK(a.Pocket(1) == Rod && (!rods || a.Pocket(2) == OldRod));
+                    if (fails != before)
+                        std::printf("  with the %s unread for %d ticks, rods=%d, after %d ticks: busy=%d request=%u pressed=%d\n",
+                                    l.what, gap, rods, ticks, a.writer.DriveBusy(), a.Request(), pressed);
+                }
+}
+
+void AnotherPlayersSaveIsNotTouched() {
+    for (const bool rods : {false, true}) {
+        Game a{rods};
+        a.Tick(Game::Outside());
+        CHECK(rods ? a.Do("bag_equip", 2) : a.Do("bag_unequip"));
+        for (int i = 0; i < 5; ++i)
+            a.Tick(Game::Outside());
+        CHECK(a.writer.DriveBusy() && a.Request() != 0);
+        auto s = Game::Outside();
+        OtherSave(a, s);
+        for (int i = 0; i < 4; ++i)
+            a.Tick(s);
+        CHECK(!a.writer.DriveBusy() && a.Request() == 0);
+        CHECK(!rods || (a.Pocket(1, OtherPer) == OldRod && a.Pocket(2, OtherPer) == Rod));
+    }
+}
+
+void AnotherRecordDropsTheOldRequest() {
+    constexpr uint64_t Next = Rec + 0x13f0;
+    for (const bool same_table : {true, false}) {
+        Game a{true};
+        a.Tick(Game::Outside());
+        CHECK(a.Do("bag_equip", 2));
+        for (int i = 0; i < 5; ++i)
+            a.Tick(Game::Outside());
+        CHECK(a.writer.DriveBusy() && a.Request() == RodClass);
+        for (const uint64_t rec : {Next, OtherTable}) {
+            a.w.Set(rec, uint64_t{0});
+            a.w.Set(rec + 0x4e0, uint32_t{RodClass});
+            a.w.Set(rec + 0x13d4, uint32_t{0x00010001});
+        }
+        auto s = Game::Outside();
+        if (same_table)
+            s.player_no = 1;
+        else
+            a.w.Set(RecPtr, OtherTable);
+        for (int i = 0; i < 4; ++i)
+            a.Tick(s);
+        CHECK(!a.writer.DriveBusy() && a.Request() == (same_table ? 0 : RodClass));
+        CHECK(a.w.Get<uint32_t>((same_table ? Next : OtherTable) + 0x4e0) == RodClass);
+        CHECK(a.Pocket(1) == Rod && a.Pocket(2) == OldRod);
     }
 }
 
@@ -288,8 +400,18 @@ void NoWriteWhenAGateIsUnread() {
 }
 
 namespace acnh {
-const Bcsv* Catalog::Table(std::string_view) {
-    return nullptr;
+const Bcsv* Catalog::Table(std::string_view name) {
+    static const Bcsv info = [] {
+        Bcsv t;
+        const uint32_t key = bag::OutfitStorageKey;
+        std::vector<uint8_t> b{3, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0};
+        for (int i = 0; i < 4; ++i)
+            b.push_back(static_cast<uint8_t>(key >> i * 8));
+        b.insert(b.end(), {0, 0, 0, 0, 0, 2, 0, 2, 0, 2});
+        CHECK(t.Parse(b));
+        return t;
+    }();
+    return name == "ItemOutfitInfo" ? &info : nullptr;
 }
 namespace live {
 uint64_t NowMs() {
@@ -306,6 +428,9 @@ int main() {
     AHeldPlaceRefusesTools();
     AQueuedRequestIsRefusedWhenThePlaceIsNotRead();
     ARunningDriveStopsAndUndoesItsRequest();
+    ADriveThatLosesAReadCleansUp();
+    AnotherPlayersSaveIsNotTouched();
+    AnotherRecordDropsTheOldRequest();
     ARunningMenuDriveStops();
     NoWriteWhenAGateIsUnread();
     std::printf(fails ? "%d checks failed\n" : "acnh_bag_live_test: all passed\n", fails);

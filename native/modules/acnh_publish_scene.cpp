@@ -127,7 +127,6 @@ bool Publisher::TalkNamed(const std::string& who) {
 
 void Publisher::BuildScene(const live::LiveSnapshot& s, bool ready, Out& o) {
     const uint64_t now = live::NowMs();
-    // WHY: a scene that is not read is not left: the talk waits and its page stays away until the player or the camera is read again
     if (s.SceneKnown() || !ready || s.stage_name == "Title")
         talk.Step({.player = s.player_ok ? std::string_view{s.player.name} : std::string_view{},
                .free = s.free,

@@ -16,7 +16,6 @@ namespace acnh::hold {
 
 void KeepStage(Last<std::string>& name, live::LiveSnapshot& s, bool source, uint64_t now);
 
-/// Whose save a value was read from. A part that is not readable in one of two keys (0, -1) does not tell them apart.
 struct SaveKey {
     uint64_t save_at = 0, main_dat = 0, personal_at = 0;
     uint32_t land = 0;
@@ -27,7 +26,6 @@ struct SaveKey {
     void Learn(const SaveKey& o);
 };
 
-/// The whole save for SaveGapMs while it cannot be read, and only while nothing readable says it is another one.
 class SaveGap {
 public:
     live::LiveSnapshot& Step(live::LiveSnapshot& s, uint64_t now);
@@ -38,7 +36,6 @@ private:
     live::LiveSnapshot shown;
 };
 
-/// Single values of a save that is read. In a save gap nothing here is recorded: a held value is no new read.
 class SaveValues {
 public:
     void Step(live::LiveSnapshot& s, uint64_t now);
@@ -61,8 +58,6 @@ private:
     Last<std::tuple<decltype(Snap::recipe_collect)>> recipes;
 };
 
-/// The place, and what the player, the camera and the phone are doing there. Another place that is read ends every hold
-/// of the last one.
 class SceneValues {
 public:
     void Step(live::LiveSnapshot& s, uint64_t now);
@@ -80,8 +75,6 @@ private:
     bool free = false;
 };
 
-/// The pages' snapshot of a sample: what it read itself, and for a short time the last good value of what it could not
-/// read. `held` says there is one. Nothing is held once the game is gone.
 class Shown {
 public:
     live::LiveSnapshot& Step(live::LiveSnapshot& s, uint64_t now);
@@ -95,7 +88,6 @@ private:
 
 class ExtraValues {
 public:
-    /// Before the reader: a value put in by Step is unread again, so it is never taken for a read.
     void Undo(live::ExtraSnapshot& x);
     void Step(const live::LiveSnapshot& s, live::ExtraSnapshot& x, uint64_t now);
 

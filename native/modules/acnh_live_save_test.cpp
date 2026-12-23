@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "acnh_live_save.h"
 #include "acnh_page_read.h"
 
@@ -312,8 +314,8 @@ void ThePlaceHoldsWhatIsDoneThere() {
     const live::Now read{s};
     const auto& a = h.Step(s, T0 + hold::SceneGapMs);
     CHECK(a.held && a.player_ok && a.camera_ok && a.phone_ok && a.SceneKnown() && a.player.name == "cDemoSitSpeak");
-    CHECK(a.stage_name == "IdrOffice01" && !a.stage_read);
-    CHECK(!read.stage_read && read.stage_name.empty() && !read.player_ok && !read.camera_ok && !read.phone_ok);
+    CHECK(a.stage_name == "IdrOffice01" && a.stage_ok);
+    CHECK(read.stage_name.empty() && !read.player_ok && !read.camera_ok && !read.phone_ok);
     s = At("IdrOffice01");
     s.player_ok = false, s.player = {};
     CHECK(!h.Step(s, T0 + hold::SceneGapMs + 1).player_ok && !s.SceneKnown());
@@ -321,12 +323,28 @@ void ThePlaceHoldsWhatIsDoneThere() {
     h.Step(s, T0 + 1000);
     s = At("MainField");
     s.player_ok = s.camera_ok = false, s.player = {}, s.camera = {};
-    CHECK(!h.Step(s, T0 + 1016).player_ok && !s.camera_ok && s.stage_read);
+    CHECK(!h.Step(s, T0 + 1016).player_ok && !s.camera_ok && s.stage_name == "MainField" && s.stage_ok);
     s = At("IdrOffice01");
     h.Step(s, T0 + 2000);
     s = At("IdrOffice01");
     s.player_ok = s.camera_ok = false, s.player = {}, s.camera = {}, s.player_gone = true;
     CHECK(!h.Step(s, T0 + 2016).player_ok && s.SceneKnown());
+}
+
+void AnOldPlaceIsHeldForAsLongAsItsNameStays() {
+    hold::Shown h;
+    auto s = At("MainField");
+    h.Step(s, T0);
+    CHECK(!s.held);
+    for (const uint64_t ms : {hold::StageGapMs, hold::StageGapMs + 1, hold::StageGapMs * 20}) {
+        s = At("MainField");
+        s.stage_name.clear();
+        h.Step(s, T0 + ms);
+        CHECK(s.held && s.stage_name == "MainField" && s.stage_ok == (ms == hold::StageGapMs));
+    }
+    s = At("IdrMarket01");
+    h.Step(s, T0 + 20000);
+    CHECK(!s.held && s.stage_ok);
 }
 
 void APageWithNothingReadStaysAway() {
@@ -373,6 +391,7 @@ int main() {
     AnUnreadPartOfTheKeyIsNotForgotten();
     AClosingGameHoldsNothing();
     ThePlaceHoldsWhatIsDoneThere();
+    AnOldPlaceIsHeldForAsLongAsItsNameStays();
     APageWithNothingReadStaysAway();
     APageWithOneValueShows();
     std::printf(fails ? "%d checks failed\n" : "acnh_live_save_test: all passed\n", fails);

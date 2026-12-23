@@ -124,11 +124,11 @@ void SaveValues::Step(live::LiveSnapshot& s, uint64_t now) {
 }
 
 void SceneValues::Step(live::LiveSnapshot& s, uint64_t now) {
-    s.stage_read = !s.stage_name.empty();
-    if (s.stage_read && s.stage_name != stage.value)
+    const bool read = !s.stage_name.empty();
+    if (read && s.stage_name != stage.value)
         *this = {};
     KeepStage(stage, s, true, now);
-    s.held |= s.stage_ok && !s.stage_read;
+    s.held |= !read && !s.stage_name.empty();
     s.held |= Put(scene_id, true, true, s.scene_id >= 0, s.scene_id, now, StageGapMs);
     s.held |= Put(tour, s.stage_name.starts_with("MysteryTour"), true, s.tour_id >= 0, s.tour_id, now, StageGapMs);
 

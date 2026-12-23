@@ -154,11 +154,11 @@ struct SaveData {
 
 struct LiveSnapshot : SaveData {
     bool save_held = false;
-    bool held = false;       ///< a value in here is not this sample's own read (acnh_live_save.h)
+    bool held = false;
     bool clock_held = false;
-    bool game_gone = false;  ///< the main image is not readable: no value is held
-    uint64_t save_at = 0;    ///< the save's address this sample found, also when the save itself was not good; 0 none
-    uint32_t land_id = 0;    ///< the island in it, 0 unread
+    bool game_gone = false;
+    uint64_t save_at = 0;
+    uint32_t land_id = 0;
     uint64_t serial = 0;
     bool code_ok = false; ///< every pin matched
     bool clock_ok = false, lang_ok = false, pos_ok = false;
@@ -183,7 +183,6 @@ struct LiveSnapshot : SaveData {
     int scene_id = -1;
     std::string stage_name;
     bool stage_ok = false;
-    bool stage_read = false; ///< the name is this sample's own read
     /// On a mystery tour island: the tour's MysteryTourParam UniqueID (PinTourId), else -1. An id with no row is
     /// one of the game's starter islands, picked by a fresh random number that is stored nowhere.
     int tour_id = -1;
@@ -207,7 +206,7 @@ struct LiveSnapshot : SaveData {
         int count = 0, cursor = -1, page = -1, pages = 0;
         std::vector<int> ids; ///< the game's own installed list (phone order)
     } phone_ui;
-    bool phone_ui_torn = false; ///< the home grid is there and this sample's read of it failed
+    bool phone_ui_torn = false;
 
     uint64_t actor_at = 0;    ///< the PlayerActor (ActorList / PlayerActorName)
 
@@ -235,7 +234,7 @@ struct LiveSnapshot : SaveData {
     std::string talk_probe;
     bool scene_ok = false;
     bool free = false, phone_open = false, bag_open = false, loading = false;
-    bool player_gone = false; ///< the actor list was read whole and holds no player
+    bool player_gone = false;
     bool PlayerKnown() const {
         return player_ok || player_gone;
     }
@@ -247,13 +246,10 @@ struct LiveSnapshot : SaveData {
     }
 };
 
-/// What a sample read itself, copied before any value is held. All that writes to the game or presses its buttons takes
-/// this and not the snapshot, so a held value cannot reach it.
 struct Now {
-    bool personal_ok = false;
+    bool save_ok = false, personal_ok = false, flags_ok = false;
     uint64_t personal_at = 0, actor_at = 0;
     int player_no = -1;
-    bool stage_read = false;
     std::string stage_name;
     bool phone_ok = false, player_ok = false, camera_ok = false, scene_ok = false;
     bool free = false, phone_open = false, bag_open = false, loading = false;
@@ -263,6 +259,9 @@ struct Now {
 
     Now() = default;
     explicit Now(const LiveSnapshot& s);
+    bool MayPressPhone(bool menu_flag) const {
+        return menu_flag && flags_ok && save_ok && personal_ok && !stage_name.empty();
+    }
 };
 
 /// Which parts a sample needs (lazy publishing).
@@ -373,6 +372,7 @@ private:
         int y = 0, mo = 0, d = 0, h = 0, mi = 0, s = 0, wday = 0;
     };
     hold::Last<ClockRead> clock_hold;
+    hold::GameEnd game_end;
     bool live_ok = false;      ///< this sample's position record read (ReadPosition)
     float live_xz[2] = {};     ///< the player's live x, z from the position record
     void ReadIsland(const Guest& g, uint64_t main_dat, LiveSnapshot& out);
@@ -396,6 +396,7 @@ private:
     std::array<std::vector<uint8_t>, 4> island_buf; ///< read buffers, kept between reads
     uint32_t island_rev = 0;
     uint64_t island_last_ms = 0, island_source = 0;
+    uint32_t island_land = 0;
 };
 
 /// EncryptedInt32 (u32 enc, u16 adjust, u8 shift, u8 check) -> value; false when the check byte

@@ -1634,7 +1634,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     BuildPmo(s);
     Emit(host, o_pmo);
     Out drive;
-    DrivePhone(read, drive);
+    DrivePhone(read, read.MayPressPhone(phone_available), drive);
     Emit(host, drive);
     {
         const uint64_t now = live::NowMs();

@@ -127,6 +127,20 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
         Resolve(g);
     const auto q = [&](uint64_t a, uint64_t& v) { return a && g.Get(a, v); };
 
+    bool other = false;
+    const auto known = [&](auto& last, auto now, auto none) {
+        if (now == none)
+            return;
+        other |= last != none && last != now;
+        last = now;
+    };
+    known(slow_save, s.main_dat, uint64_t{0});
+    known(slow_personal, s.personal_at, uint64_t{0});
+    known(slow_land, s.land_id, uint32_t{0});
+    known(slow_player, s.player_no, -1);
+    if (other)
+        houses_ms = daily_ms = 0;
+
     // WHY: caught critters: ItemCollectBit at personal 0x49938
     out.collect_ok = false;
     if (need.book && s.personal_at) {
@@ -157,7 +171,7 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
                 houses_ms = 0;
             }
             bool houses_read_ok = true;
-            if (out.npc_houses.size() != 0xBD10 || now - houses_ms > 2000) {
+            if (out.npc_houses.size() != 0xBD10 || !houses_ms || now - houses_ms > 2000) {
                 auto& h = houses_buf;
                 h.resize(0xBD10);
                 houses_read_ok = g.Read(data + 0x481D20, h.data(), h.size());
@@ -231,8 +245,9 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
         }
     }
 
+    constexpr uint64_t DailyMs = 1000, DailyRetryMs = 100;
     const uint64_t now_ms = NowMs();
-    if (need.daily && (!daily_ms || now_ms - daily_ms >= 1000)) {
+    if (need.daily && (!daily_ms || now_ms - daily_ms >= DailyMs)) {
         daily_ms = now_ms;
         bool failed = !s.save_ok || !s.main_dat || !s.personal_at;
         const auto flag = [&](uint64_t base, int uid, int n) {
@@ -280,9 +295,8 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
             }
         }
         out.recipes = all ? got : -1;
-        // WHY: a value that failed is held for hold::SaveGapMs only, so it is read again before the hold ends
         if (failed || !all)
-            daily_ms = now_ms - 900;
+            daily_ms = now_ms - (DailyMs - DailyRetryMs);
     }
 
     out.visitors_ok = false;
@@ -369,7 +383,7 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
             out.kk_players.push_back(pl);
         }
         out.kk_ok = kk;
-        if (ok) {
+        if (ok && !s.clock_held) {
             out.visitors_ok = true;
             // WHY: Celeste uses the game-day weekday TodayVisitor used
             if (!out.online && s.visitor_ok && s.visitor_wday >= 0 && cel == s.visitor_wday)
