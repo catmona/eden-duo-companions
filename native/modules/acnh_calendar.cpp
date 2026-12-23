@@ -368,9 +368,12 @@ Month Compute(const Input& in) {
         const int64_t day = first + d - 1;
         auto& v = o.day[static_cast<size_t>(d)];
         std::vector<Entry> terms;
+        // WHY: the game's event table has up to three rows of one name (JuneBride, Fireworks1..5, InternationalMuseum)
+        std::array<bool, std::size(Events)> named{};
         for (size_t r = 0; r < info.size(); ++r) {
-            if (info[r] < 0 || !EventOn(*ev, r, day, in.hemi))
+            if (info[r] < 0 || named[static_cast<size_t>(info[r])] || !EventOn(*ev, r, day, in.hemi))
                 continue;
+            named[static_cast<size_t>(info[r])] = true;
             Entry e{Kind::Event, info[r]};
             if (!Events[info[r]].term) {
                 v.push_back(e);
@@ -664,14 +667,14 @@ Mark MarkOf(const Entry& e, const Names& n) {
         const std::string_view lab = i.label;
         const char* pic = lab == "XmasEve" ? "icon/menu/Present" : lab == "Countdown" ? "icon/menu/Cracker" : i.pic;
         const std::string name = n.Say(i.en, i.de, i.fr, i.ja);
-        return {pic, name, std::string{"e:"} + i.en, name, false, true};
+        return {pic, name, std::string{"e:"} + i.en, name, false, true, false, e.to};
     }
     case Kind::Season: {
         const SeasonInfo& i = Seasons[e.id];
         const std::string sign = SignPic(i.item);
         std::string pic = !sign.empty() ? sign : i.item == 5730 ? "icon/menu/ChristmasOrnamentA" : "icon/item/" + std::to_string(i.item);
         const std::string name = n.Say(i.en, i.de, i.fr, i.ja);
-        return {pic, name, std::string{"s:"} + i.en, name, false, true, false};
+        return {pic, name, std::string{"s:"} + i.en, name, false, true, false, e.to};
     }
     default:
         return {};
@@ -912,10 +915,11 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             const auto& list = mo.day[static_cast<size_t>(d)];
             if (const Entry* e = FirstLabelled(list)) {
                 mk = MarkOf(*e, n);
-                if (e->kind == Kind::Season)
-                    mk.to = e->to;
-                if (std::none_of(legend.begin(), legend.end(), [&](const auto& x) { return x.first.key == mk.key; }))
+                const auto known = std::find_if(legend.begin(), legend.end(), [&](const auto& x) { return x.first.key == mk.key; });
+                if (known == legend.end())
                     legend.emplace_back(mk, d);
+                else if (std::max(known->first.to, first + known->second - 1) < today)
+                    *known = {mk, d};
             }
             for (const Entry& e : list) {
                 if (face.empty() && (e.kind == Kind::Daisy || e.kind == Kind::Kk) && mk.key.empty()) {
@@ -949,10 +953,10 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     for (const auto& [mk, d] : legend) {
         const int64_t gap = first + d - 1 - today;
         const std::string sub = !mk.note.empty() ? mk.note
-                              : mk.to > 0 ? Until(n, mk.to)
-                              : !mk.dated  ? ""
-                              : gap >= 0   ? InDays(n, gap)
-                                           : n.date(mo.m, d);
+                              : mk.to > 0 && gap <= 0 ? Until(n, mk.to)
+                              : !mk.dated ? ""
+                              : gap >= 0  ? InDays(n, gap)
+                                          : n.date(mo.m, d);
         krows.push_back({mk.pic.empty() ? "" : KeyPic(mk.pic), mk.legend, sub});
         tips.push_back(mk.tip);
         after.push_back(mk.after);
