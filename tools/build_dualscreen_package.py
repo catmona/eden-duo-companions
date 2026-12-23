@@ -80,6 +80,19 @@ def read_json(path: Path) -> dict:
     return value
 
 
+def manifest_text(manifest: dict, compact: bool) -> str:
+    if compact:
+        return json.dumps(manifest, ensure_ascii=False, separators=(",", ":")) + "\n"
+    return json.dumps(manifest, indent=1, ensure_ascii=False) + "\n"
+
+
+def is_compact(path: Path) -> bool:
+    """True for a manifest its author wrote without whitespace. It stays that way in the archive:
+    the runtime and the installer refuse a manifest.json over 4 MiB, and indenting can pass that."""
+    text = path.read_text(encoding="utf-8").strip()
+    return text == manifest_text(json.loads(text), True).strip()
+
+
 def source_title_id(manifest: dict, override: str | None) -> str:
     if override is not None:
         return title_id(override, "--title-id")
@@ -339,13 +352,12 @@ def build_package(
         # untouched.  Existing, differing IDs are rejected instead of silently retargeting them.
         staged_manifest_path = staged_dualscreen / "manifest.json"
         staged_manifest = read_json(staged_manifest_path)
+        compact = is_compact(staged_manifest_path)
         source_manifest_title = staged_manifest.get("title_id")
         if source_manifest_title is not None and title_id(str(source_manifest_title), "manifest title_id") != expected_title:
             raise PackageError("source dualscreen manifest title_id does not match package title")
         staged_manifest["title_id"] = expected_title
-        staged_manifest_path.write_text(
-            json.dumps(staged_manifest, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
-        )
+        staged_manifest_path.write_text(manifest_text(staged_manifest, compact), encoding="utf-8")
 
         package_manifest = {
             "format": 1,
@@ -387,9 +399,7 @@ def build_package(
         # there as well as at archive level so installers and the runtime validate the same bytes.
         if "module" in package_manifest:
             staged_manifest["module"] = package_manifest["module"]
-            staged_manifest_path.write_text(
-                json.dumps(staged_manifest, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
-            )
+            staged_manifest_path.write_text(manifest_text(staged_manifest, compact), encoding="utf-8")
 
         (staged / "package.json").write_text(
             json.dumps(package_manifest, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
