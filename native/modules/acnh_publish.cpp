@@ -647,22 +647,29 @@ int Publisher::NextKk(const live::LiveSnapshot& s) {
     return -1;
 }
 
-int64_t TurnipPrice(const live::LiveSnapshot& s) {
+bool Publisher::CrannyShut(const live::LiveSnapshot& s) const {
+    const auto shop = s.clock_ok ? shops::Now(0, Ordinance(), s.h, s.mi) : std::nullopt;
+    return shop && shops::DayMinute(s.h, s.mi) >= shop->b;
+}
+
+int64_t Publisher::TurnipPrice(const live::LiveSnapshot& s) const {
+    if (CrannyShut(s) && !ShopInside(s))
+        return 0;
     const int half = s.clock_ok && s.kabu_ok ? facts::TurnipHalf(static_cast<int>(((GameDay(s) % 7) + 11) % 7), s.h) : -1; // WHY: 1970-01-01 was a Thursday
     const uint32_t v = half < 0 ? 0 : s.kabu[static_cast<size_t>(2 + half)];
     return v < 10000 ? v : 0;
 }
 
-int64_t NookUnit(Catalog* cat, const live::LiveSnapshot& s, uint16_t item) {
+int64_t Publisher::NookUnit(const live::LiveSnapshot& s, uint16_t item) const {
     if (field::Turnips(item) > 0)
         return TurnipPrice(s);
-    const auto* it = cat ? cat->FindItem(item) : nullptr;
+    const auto* it = services.catalog ? services.catalog->FindItem(item) : nullptr;
     // WHY: the shop pays a quarter of ItemParam Price, a twentieth for the island's own fruit
     return !it || it->price <= 0 ? 0 : item == s.fruit ? it->price / 20 : it->price / 4;
 }
 
-int64_t Publisher::NookPays(const live::LiveSnapshot& s, uint16_t item) {
-    return NookUnit(services.catalog, s, item) * std::max(field::Turnips(item), 1);
+int64_t Publisher::NookPays(const live::LiveSnapshot& s, uint16_t item) const {
+    return NookUnit(s, item) * std::max(field::Turnips(item), 1);
 }
 
 int Publisher::KkDay(const live::LiveSnapshot& s, const live::ExtraSnapshot& x) {
@@ -1947,7 +1954,7 @@ bool Publisher::Action(const char* action, int64_t a) {
         return true;
     }
     if (n == "crit_card") {
-        const int card = std::clamp(v, -1, 6);
+        const int card = std::clamp(v, -1, 7);
         if (card >= 0 && card != crit_card) {
             crit_pop_ms = live::NowMs();
             crit_hand_dx = 0;

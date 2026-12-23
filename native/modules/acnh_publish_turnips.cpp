@@ -38,8 +38,8 @@ void Publisher::BuildTurnips(const live::LiveSnapshot& s) {
     }
     in.de = static_cast<Lang>(lang) == Lang::EUde;
     in.hour = s.h;
-    if (const auto shop = shops::Now(0, Ordinance(), s.h, s.mi))
-        in.close = shop->open || shops::DayMinute(s.h, s.mi) < shop->a ? shops::HoursOf(0, Ordinance()).close : 0;
+    if (Ordinance() != shops::Ordinance::Unknown)
+        in.close = CrannyShut(s) ? 0 : shops::HoursOf(0, Ordinance()).close;
     in.width = [this](const std::string& t, int scale) { return widths.Measure(t) * scale / 10; };
 
     const int64_t ms = static_cast<int64_t>(live::NowMs());

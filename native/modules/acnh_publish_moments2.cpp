@@ -158,10 +158,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                 n += StackCount(*cat, s.pockets[i]);
         return n;
     };
-    const auto sell_of = [&](uint16_t id) -> int64_t {
-        const auto* ci = cat->FindItem(id);
-        return ci && ci->price > 0 ? ci->price / 4 : 0;
-    };
+    const auto sell_of = [&](uint16_t id) { return NookUnit(s, id); };
     const std::string bell34 = ui + "icon/bellc?s=34", bell44 = ui + "icon/bellc?s=44", bell26 = ui + "icon/bellc?s=26";
     // WHY: the Nook Miles ticket of the shop list (LBtnListShopBtn Icon_Mile_S^t), not the pale menu mark
     const std::string mile34 = ui + "icon/miles?s=34", mile44 = ui + "icon/miles?s=44";

@@ -441,7 +441,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
                                                            {"crit.v5.hf2", 412}, {"crit.v5.lf0", 261},
                                                            {"crit.v5.lf1", 260}, {"crit.v5.lf2", 266}};
         for (const auto& [n, v] : Full)
-            o_crit.I(n, v);
+            o_crit.I(n, v * 10);
         return;
     }
     const Lang l = static_cast<Lang>(std::max(lang, 0));

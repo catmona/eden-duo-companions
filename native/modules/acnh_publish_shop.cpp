@@ -102,7 +102,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         turnips += field::Turnips(it.id);
         if (kind_of(it.id) < 0)
             continue;
-        const int64_t each = NookUnit(cat, s, it.id);
+        const int64_t each = NookUnit(s, it.id);
         const int n = StackCount(*cat, it);
         if (each <= 0 || n <= 0)
             continue;

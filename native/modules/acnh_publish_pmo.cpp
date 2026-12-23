@@ -67,7 +67,7 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         return -1;
     };
     static const uint32_t kFruit = Crc32("Fruit"); // WHY: ItemKind is the CRC32 of the bare word
-    const auto each = [&](uint16_t item) { return NookUnit(cat, s, item); };
+    const auto each = [&](uint16_t item) { return NookUnit(s, item); };
     // WHY: the ItemKind label is matched by its CRC, whatever its prefix
     const auto kind_label = [&](const auto* ci) {
         std::string kl;

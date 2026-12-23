@@ -56,8 +56,6 @@ namespace acnh {
 /// (1-12), hemisphere `hemi`: 0 = not this month (acnh_publish_pages.cpp ActiveHours)
 uint32_t CritterHours(Catalog& cat, int kind, uint16_t item, int mo, int hemi);
 uint32_t CritterToday(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s);
-int64_t TurnipPrice(const live::LiveSnapshot& s);
-int64_t NookUnit(Catalog* cat, const live::LiveSnapshot& s, uint16_t item);
 
 /// Width the runtime measures for `text` at text_scale 10 with the package font ("ui:40":
 /// Seurat-B + ParkExt from the player's romfs), i.e. Canvas::MeasureText(text, 10).
@@ -388,7 +386,10 @@ private:
     /// 2 BirthdayLive, 3 FirstLive, -1 unknown (inputs not read).
     int KkDay(const live::LiveSnapshot& s, const live::ExtraSnapshot& x);
     int NextKk(const live::LiveSnapshot& s);
-    int64_t NookPays(const live::LiveSnapshot& s, uint16_t item);
+    bool CrannyShut(const live::LiveSnapshot& s) const;
+    int64_t TurnipPrice(const live::LiveSnapshot& s) const;
+    int64_t NookUnit(const live::LiveSnapshot& s, uint16_t item) const;
+    int64_t NookPays(const live::LiveSnapshot& s, uint16_t item) const;
     /// The DIY app's Seasonal Recipes rule for one recipe (today, hemisphere).
     bool SeasonalRecipe(const live::LiveSnapshot& s, const Catalog::Recipe& r);
     /// `text` as the game writes it into message `path`/`label`: when the label starts with the
@@ -479,7 +480,7 @@ private:
     bool Prewarming() const {
         return services.image_activity_ms && !prewarm_done;
     }
-    int crit_card = -1; ///< critter card: -1 shut, 0..4 a Here now row, 5..6 a Later today row
+    int crit_card = -1; ///< critter card: -1 shut, 0..4 a Here now row, 5..7 a Later today row
     int bag_sel = -2, crit_kind = 0, crit_filter = 0, crit_sel = 0; ///< bag: -2 = first item at next publish
     int diy_cat = 0, diy_filter = 0, diy_sel = 0;
     int diy_strip = 0;

@@ -127,6 +127,10 @@ int main() {
         }
         for (const int d : {1, 3, 7})
             CHECK(When(on(5, d), "May Day") == "until May 7");
+        for (const int d : {8, 20, 31})
+            CHECK(When(on(5, d), "May Day") == "Apr 29 - May 7");
+        CHECK(When(Show(t, 2028, 5, DayOf(2028, 6, 21), hemi), "Gemini") == "until Jun 21");
+        CHECK(When(Show(t, 2028, 5, DayOf(2028, 6, 22), hemi), "Gemini") == "May 21 - Jun 21");
         CHECK(on(5, 1).at(hemi ? "cal.v.2.pic" : "cal.v.1.pic").find("PlaneTicket") != std::string::npos);
         CHECK(on(4, 28).at("cal.v.34.pic").find("PlaneTicket") != std::string::npos);
         const auto month = [&](int mm) {

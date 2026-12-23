@@ -38,7 +38,7 @@ inline Under Weather(uint32_t hours, int need, const std::vector<int>& sky, int 
     return o;
 }
 
-enum class Wait { None, RainEnds, SnowEnds, Rain };
+enum class Wait { None, RainEnds, Snow, Rain };
 struct Outlook {
     uint32_t out = 0;
     Wait wait = Wait::None;
@@ -52,35 +52,37 @@ inline Outlook Look(uint32_t hours, int need, const std::vector<int>& sky, int h
             ++x;
         return x;
     };
-    if (const int at = first(o.out); at < 24 && at > first(hours))
-        o.wait = need == 4 ? Wait::Rain : facts::Snow(sky[static_cast<std::size_t>(at - 1)]) ? Wait::SnowEnds : Wait::RainEnds;
+    const int own = first(hours), at = first(o.out);
+    const uint32_t between = at < 24 ? (1u << at) - (1u << own) : 0;
+    if (between && (hours & between) == between)
+        o.wait = need == 4 ? Wait::Rain : facts::Snow(sky[static_cast<std::size_t>(at - 1)]) ? Wait::Snow : Wait::RainEnds;
     return o;
 }
 
 struct Waits {
-    int dry = 0, wet = 0, unsure = 0, other = 0;
+    int dry = 0, wet = 0, unsure = 0, open = 0;
     int All() const {
-        return dry + wet + unsure + other;
+        return dry + wet;
     }
 };
 template <class Need>
 Waits UnderSky(Split& sp, const std::vector<int>& sky, int h, Need need) {
     Waits w;
     const bool read = sky.size() == 24;
+    const uint32_t ahead = 0xffffffu & ~((2u << h) - 1);
     std::vector<std::pair<int, uint32_t>> now, later, tomorrow;
     const auto put = [&](const std::pair<int, uint32_t>& c, bool hour) {
         const int n = need(c.first);
         const Under u = Weather(c.second, n, sky, h);
         if ((u.yes >> h) & 1)
             now.push_back(c);
-        else if ((u.yes & 0xffffffu) >> (h + 1))
+        else if (u.yes & ahead)
             later.push_back(c);
-        else if (!hour || !read)
-            ++w.other;
-        else if ((u.maybe >> h) & 1)
-            ++w.unsure;
-        else
-            ++(n == 4 ? w.wet : w.dry);
+        else {
+            if (hour)
+                ++((u.maybe >> h) & 1 ? w.unsure : n == 4 ? w.wet : w.dry);
+            w.open += (u.maybe & ahead) != 0;
+        }
     };
     for (const auto& c : sp.now)
         put(c, true);

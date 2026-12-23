@@ -66,7 +66,7 @@ int main() {
     Split unread = split();
     w = UnderSky(unread, {}, 15, need);
     CHECK(unread.now.size() == 2 && unread.now[1].first == 1);
-    CHECK(unread.tomorrow.size() == 2 && w.other == 1 && w.unsure == 0 && w.All() == 1);
+    CHECK(unread.tomorrow.size() == 2 && w.unsure == 1 && w.open == 1 && w.All() == 0);
 
     const uint32_t day = 0x7fff0;
     Outlook o = Look(day, 3, sky, 14);
@@ -82,7 +82,7 @@ int main() {
     for (int h = 5; h < 12; ++h)
         white_morning[static_cast<size_t>(h)] = 6;
     o = Look(day, 3, white_morning, 10);
-    CHECK(o.wait == Wait::SnowEnds && !(o.out >> 11 & 1) && (o.out >> 12 & 1));
+    CHECK(o.wait == Wait::Snow && !(o.out >> 11 & 1) && (o.out >> 12 & 1));
     o = Look(1u << 20, 3, sky, 10);
     CHECK(o.out == 1u << 20 && o.wait == Wait::None);
     CHECK(Look(day, 3, {}, 14).out == day && Look(day, 3, {}, 14).wait == Wait::None);
@@ -90,7 +90,43 @@ int main() {
     Split hidden;
     hidden.later.push_back({1, 0x1u << 15});
     w = UnderSky(hidden, sky, 10, need);
-    CHECK(hidden.later.empty() && w.other == 1);
+    CHECK(hidden.later.empty() && w.All() == 0 && w.open == 0);
+
+    Split dawn;
+    dawn.now.push_back({0, 0xffffffu});
+    dawn.later.push_back({1, 0x7ffe0u});
+    w = UnderSky(dawn, std::vector<int>(24, 1), 4, need);
+    CHECK(w.All() == 0 && w.open == 1);
+    Split blind;
+    blind.now.push_back({2, 0xffffffu});
+    w = UnderSky(blind, {}, 20, need);
+    CHECK(blind.now.empty() && w.All() == 0 && w.unsure == 1);
+    Split shut;
+    shut.now.push_back({1, 0xffffffu});
+    w = UnderSky(shut, std::vector<int>(24, 4), 10, need);
+    CHECK(shut.now.empty() && w.dry == 1 && w.All() == 1);
+
+    std::vector<int> wet_dawn(24, 1);
+    for (int h = 5; h < 10; ++h)
+        wet_dawn[static_cast<size_t>(h)] = 4;
+    const uint32_t cricket = 0xfe00ffu;
+    o = Look(cricket, 3, wet_dawn, 6);
+    CHECK((o.out >> 17 & 1) && !(o.out >> 7 & 1) && o.wait == Wait::None);
+    CHECK(Look(0x3ffu, 3, wet_dawn, 6).wait == Wait::None);
+    CHECK(Look(0x7ffu, 3, wet_dawn, 6).wait == Wait::RainEnds);
+    std::vector<int> wet_noon(24, 1);
+    for (int h = 15; h < 19; ++h)
+        wet_noon[static_cast<size_t>(h)] = 4;
+    CHECK(Look(0xfe0000u, 3, wet_noon, 15).wait == Wait::RainEnds);
+    std::vector<int> white_dawn(24, 1);
+    for (int h = 5; h < 10; ++h)
+        white_dawn[static_cast<size_t>(h)] = 6;
+    CHECK(Look(cricket, 3, white_dawn, 6).wait == Wait::None);
+    std::vector<int> wet_night(24, 1);
+    for (int h = 14; h < 24; ++h)
+        wet_night[static_cast<size_t>(h)] = 4;
+    CHECK(Look(cricket, 4, wet_night, 7).wait == Wait::None);
+    CHECK(Look(0xffffffu, 4, wet_night, 7).wait == Wait::Rain);
 
     std::printf("%s\n", fails ? "FAIL" : "acnh_crit_sky_test ok");
     return fails ? 1 : 0;

@@ -577,6 +577,11 @@ std::string From(const Names& n, int64_t at) {
     return n.tongue == Tongue::Ja ? d + "から" : n.Say("from ", "ab ", "dès le ", "") + d;
 }
 
+std::string Span(const Names& n, int64_t from, int64_t to) {
+    const Date a = DateOf(from), b = DateOf(to);
+    return n.date(a.m, a.d) + n.Say(" - ", " - ", " - ", "〜") + n.date(b.m, b.d);
+}
+
 std::string YourBirthday(const Names& n) {
     return n.Say("Your birthday", "Dein Geburtstag", "Ton anniversaire", "あなたのたんじょうび");
 }
@@ -687,7 +692,7 @@ struct Mark {
     bool tip = false;
     bool dated = false;
     bool after = false;
-    int64_t to = 0;
+    int64_t from = 0, to = 0;
     std::string note;
     int64_t began = 0;
 };
@@ -704,14 +709,14 @@ Mark MarkOf(const Entry& e, const Names& n) {
         const std::string_view lab = i.label;
         const char* pic = lab == "XmasEve" ? "icon/menu/Present" : lab == "Countdown" ? "icon/menu/Cracker" : i.pic;
         const std::string name = n.Say(i.en, i.de, i.fr, i.ja);
-        return {pic, name, std::string{"e:"} + i.en, name, false, true, false, e.to};
+        return {pic, name, std::string{"e:"} + i.en, name, false, true, false, e.from, e.to};
     }
     case Kind::Season: {
         const SeasonInfo& i = Seasons[e.id];
         const std::string sign = SignPic(i.item);
         std::string pic = !sign.empty() ? sign : i.item == 5730 ? "icon/menu/ChristmasOrnamentA" : "icon/item/" + std::to_string(i.item);
         const std::string name = n.Say(i.en, i.de, i.fr, i.ja);
-        return {pic, name, std::string{"s:"} + i.en, name, false, true, false, e.to};
+        return {pic, name, std::string{"s:"} + i.en, name, false, true, false, e.from, e.to};
     }
     default:
         return {};
@@ -998,7 +1003,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     for (const auto& [mk, d] : legend) {
         const int64_t gap = (mk.began ? mk.began : first + d - 1) - today;
         const std::string sub = !mk.note.empty() ? mk.note
-                              : mk.to > 0 && gap <= 0 ? Until(n, mk.to)
+                              : mk.to > 0 && gap <= 0 ? mk.to < today ? Span(n, mk.from, mk.to) : Until(n, mk.to)
                               : !mk.dated ? ""
                               : gap >= 0  ? InDays(n, gap)
                                           : n.date(mo.m, d);

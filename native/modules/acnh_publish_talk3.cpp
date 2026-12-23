@@ -280,7 +280,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
         for (const auto& r : s.residents)
             key = Mix(key, (uint64_t(r.present) << 16) | (uint64_t(r.species) << 8) | r.variant);
         const auto& w = fw.Counts();
-        key = Mix(key, (uint64_t(s.kabu_ok) << 50) | (uint64_t(s.kabu[2 + std::clamp(Weekday(today) - 1, 0, 5) * 2]) << 16) |
+        key = Mix(key, (uint64_t(s.kabu_ok) << 50) | (uint64_t(TurnipPrice(s)) << 16) |
                            (uint64_t(xs.field_ok) << 12) | (uint64_t(w.ok_fossils) << 11) | (uint64_t(w.ok_rocks) << 10) |
                            (uint64_t(w.ok_spot) << 9) | (uint64_t(w.money) << 8) | (uint64_t(w.spot) << 4) | uint64_t(w.fossils));
         key = Mix(key, uint64_t(s.bank));
@@ -335,27 +335,16 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
                        early ? (de ? "Rübenpreis vormittags" : "Turnips this morning")
                              : (de ? "Rübenpreis nachmittags" : "Turnips this afternoon")});
     }
-    {
-        live::LiveSnapshot c = s;
-        for (int k = 0; k < 7; ++k) {
-            const Ymd d = CivilFromDays(today + k);
-            c.y = d.y, c.mo = d.m, c.d = d.d, c.h = 12;
-            const int kk = KkDay(c, xs);
-            if (kk < 0)
-                break;
-            if (kk > 0) {
-                rows.push_back({npc + "tkkA?s=80",
-                                Msg("String/Npc/STR_SNpcName", "tkkA", "K.K. Slider") + ": " + DLong(today + k),
-                                InDays(k, true) + ", on the plaza in the evening"});
-                if (k == 0)
-                    now.push_back({npc + "tkkA?s=96", Msg("String/Npc/STR_SNpcName", "tkkA", "K.K. Slider"),
-                                   de ? "Heute Abend auf dem Platz" : "On the plaza tonight"});
-                else
-                    soon.push_back({today + k, npc + "tkkA?s=64",
-                                    Msg("String/Npc/STR_SNpcName", "tkkA", "K.K. Slider")});
-                break;
-            }
-        }
+    if (const int k = NextKk(s); k >= 0 && k < 7) {
+        rows.push_back({npc + "tkkA?s=80",
+                        Msg("String/Npc/STR_SNpcName", "tkkA", "K.K. Slider") + ": " + DLong(today + k),
+                        InDays(k, true) + ", on the plaza in the evening"});
+        if (k == 0)
+            now.push_back({npc + "tkkA?s=96", Msg("String/Npc/STR_SNpcName", "tkkA", "K.K. Slider"),
+                           de ? "Heute Abend auf dem Platz" : "On the plaza tonight"});
+        else
+            soon.push_back({today + k, npc + "tkkA?s=64",
+                            Msg("String/Npc/STR_SNpcName", "tkkA", "K.K. Slider")});
     }
     if (s.visitor_ok && s.visitor_today > 0 && !s.visitor_label.empty() && s.visitor_label != "boc" && visit::Here(s.visitor_label, Weekday(today), s.h))
         rows.push_back({npc + s.visitor_label + "?s=80",

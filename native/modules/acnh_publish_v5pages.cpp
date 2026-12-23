@@ -68,8 +68,10 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     static const char* const KindEn[] = {"insects", "fish", "sea creatures"};
     static const char* const KindDe[] = {"Insekten", "Fische", "Meerestiere"};
     const int left = static_cast<int>(todo.size());
-    const std::string sub = de ? "Noch " + std::to_string(left) + " " + KindDe[k] + " zu fangen"
-                               : std::to_string(left) + " " + KindEn[k] + " still to catch";
+    static const char* const OneEn[] = {"insect", "fish", "sea creature"};
+    static const char* const OneDe[] = {"Insekt", "Fisch", "Meerestier"};
+    const std::string sub = de ? "Noch " + std::to_string(left) + " " + (left == 1 ? OneDe : KindDe)[k] + " zu fangen"
+                               : std::to_string(left) + " " + (left == 1 ? OneEn : KindEn)[k] + " still to catch";
     o_crit.T("crit.v5.left", sub);
     const int subw = sub.empty() ? 0 : DrawnW(widths, sub, 26);
     o_crit.I("crit.v5.tipx", 430 + (subw > 0 ? subw + 10 : 0) + 23);
@@ -101,8 +103,8 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
             de ? say("Ab 5 Uhr weg", "ab 5 Uhr weg") : say("Gone at 5 AM", "gone at 5 AM");
         else if (!here && look.wait == critday::Wait::RainEnds)
             de ? say("Nach dem Regen", "nach dem Regen") : say("After the rain", "after the rain");
-        else if (!here && look.wait == critday::Wait::SnowEnds)
-            de ? say("Nach dem Schnee", "nach dem Schnee") : say("After the snow", "after the snow");
+        else if (!here && look.wait == critday::Wait::Snow)
+            de ? say("Schnee: unsicher", "bei Schnee unsicher") : say("Unsure in snow", "unsure in snow");
         else if (!here && look.wait == critday::Wait::Rain)
             de ? say("Wenn es regnet", "wenn es regnet") : say("When it rains", "when it rains");
         else if (!here && turning && !old)
@@ -182,8 +184,10 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     const int nd = static_cast<int>(now.size());
     // WHY: patch_r1223fu30.py draws a third later row over the Tomorrow strip's place, on a card that has moved up by a row
     const int LaterRows = nd < HereRows && nl > 2 && nt == 0 ? 3 : 2;
-    const int waiting = nh ? waits.All() : waits.other;
-    o_crit.T("crit.v5.hn", (!s.clock_ok     ? std::string{}
+    const int waiting = nh ? waits.All() : 0;
+    const bool sky_read = sky.size() == 24;
+    o_crit.T("crit.v5.hn", (!s.clock_ok || s.hemi < 0 ? std::string{}
+                           : nm == 0        ? std::string{de ? "Diesen Monat nichts zu fangen" : "Nothing to catch this month"}
                            : nh <= HereRows ? (de ? N(nh) + " von " + N(nm) + " diesen Monat"
                                                   : N(nh) + " of the " + N(nm) + " to catch this month")
                            : de             ? N(HereRows) + " von " + N(nh) + " jetzt da  ·  " + N(nm) + " diesen Monat"
@@ -215,13 +219,14 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     o_crit.I("crit.t.n", std::min(nl, LaterRows));
     o_crit.T("crit.h.empty", nh ? ""
                              : !s.clock_ok ? (de ? "Die Inselzeit ist nicht zu sehen" : "The island's time can't be seen")
+                             : waits.unsure && !sky_read ? (de ? "Was da ist, hängt vom Wetter ab" : "What is out depends on the weather")
                              : waits.unsure ? (de ? "Bei Schnee unsicher, was da ist" : "Not sure what is out in the snow")
                              : waits.dry    ? (de ? "Der Rest wartet auf trockenes Wetter" : "The rest wait for dry weather")
                              : de          ? "Gerade ist nichts Neues draußen"
                                            : "Nothing new is out right now");
     o_crit.I("crit.clk", s.clock_ok ? 1 : 0);
     const int dry_at = facts::Read(sky, s.h).next < 0 ? 5 : facts::Read(sky, s.h).next;
-    o_crit.T("crit.h.empty2", s.clock_ok && nh == 0 && (waits.dry || waits.unsure)
+    o_crit.T("crit.h.empty2", s.clock_ok && nh == 0 && sky_read && (waits.dry || waits.unsure)
                                   ? (waits.unsure ? (de ? "Es schneit bis " : "It snows till ") : (de ? "Es regnet bis " : "It rains till ")) +
                                         Clock(dry_at, de)
                               : s.clock_ok ? (de ? "Schau in der nächsten Stunde wieder" : "Check again next hour")
@@ -230,6 +235,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
                              : !s.clock_ok ? (de ? "Später heute: auch mit der Inselzeit" : "Later today shows with it too")
                              : waiting > 0 ? (de ? N(waiting) + (waiting == 1 ? " weiteres hängt" : " weitere hängen") + " vom Wetter ab"
                                                  : N(waiting) + (waiting == 1 ? " more waits" : " more wait") + " for other weather")
+                             : waits.unsure || waits.open ? (de ? "Je nach Wetter kommt noch etwas dazu" : "More may come, depending on the weather")
                              : de          ? "Vor Mitternacht kommt nichts mehr dazu"
                                            : "Nothing more comes out before midnight");
     const auto water = [&](const CritterInfo& info) {
@@ -289,9 +295,11 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     // WHY: the empty tile (pe.crit) is 136 px tall, one row is 86 px: the card holds the tile when nothing is out
     const int here_dy = -(HereRows - std::clamp(nd, 1, HereRows)) * 86 + (nd == 0 ? 50 : 0);
     o_crit.I("crit.v5.dy", here_dy);
-    o_crit.I("crit.v5.hf0", 399 + here_dy);
-    o_crit.I("crit.v5.hf1", 402 + here_dy);
-    o_crit.I("crit.v5.hf2", 412 + here_dy + (here_dy < 0 ? 1 : 0)); // WHY: a cut fill loses one row to rounding, which shows as a line under the card's head
+    // WHY: the runtime cuts height x value / max to whole pixels, so the value is in tenths of a pixel, half a pixel up (max: patch_r1223fu30.py)
+    const auto fill = [&](const char* key, int px) { o_crit.I(key, px * 10 + 5); };
+    fill("crit.v5.hf0", 399 + here_dy);
+    fill("crit.v5.hf1", 402 + here_dy);
+    fill("crit.v5.hf2", 412 + here_dy);
     o_crit.I("crit.gone.r", phase ? hole >= 0 ? hole : std::min(crit_gone_r, nd - 1) : -1);
     o_crit.I("crit.caught.ms", phase ? chk_pop::Stamp(crit_caught_ms, live::NowMs(), motion::ListOutMs + motion::CaughtBandMs, 0) : 0);
     o_crit.I("crit.band.on", hole >= 0 ? 1 : 0);
@@ -415,7 +423,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         for (int d = 1; d < 12 && nx.empty(); ++d) {
             nmo = (s.mo - 1 + d) % 12 + 1;
             for (const int i : todo)
-                if (!CritterHours(*cat, k, all[i].item, s.mo, s.hemi) &&
+                if (!CritterToday(*cat, k, all[i].item, s) &&
                     CritterHours(*cat, k, all[i].item, nmo, s.hemi))
                     nx.push_back(i);
         }
@@ -448,8 +456,8 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         // WHY: the manifest's card (patch_r1221fu22.py LATER_CUT) drops two of its 20 px tiles when it holds one line only
         const int end_dy = tm || LaterRows == 3 ? 86 : nl == 0 && nn == 0 ? -40 : 0;
         o_crit.I("crit.v5.tdy", here_dy + end_dy);
-        o_crit.I("crit.v5.tf0", 176 + end_dy);
-        o_crit.I("crit.v5.tf1", 183 + end_dy);
+        fill("crit.v5.tf0", 176 + end_dy);
+        fill("crit.v5.tf1", 183 + end_dy);
         tag("crit.tm.tag", de ? "Morgen" : "Tomorrow");
         if (tm) {
             const int i = tmr[0].first;
@@ -512,9 +520,9 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         const int ldy = -(LaterRowsC - slots) * 86;
         o_crit.I("crit.v5.nxdy", here_dy + (nlc <= 1 ? -86 : 0));
         o_crit.I("crit.v5.ldy", here_dy + ldy);
-        o_crit.I("crit.v5.lf0", 261 + ldy);
-        o_crit.I("crit.v5.lf1", 260 + ldy);
-        o_crit.I("crit.v5.lf2", 266 + ldy);
+        fill("crit.v5.lf0", 261 + ldy);
+        fill("crit.v5.lf1", 260 + ldy);
+        fill("crit.v5.lf2", 266 + ldy);
     }
     for (int r = 0; r < LaterRowsC; ++r) {
         const std::string p = "crit.l." + std::to_string(r) + ".";
@@ -585,13 +593,12 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
                                  : (de ? "Eugen braucht es noch" : "Blathers still needs it"));
     const std::string hrs = HoursText(cr->hours, de);
     o_crit.T("crit.c.hours", hrs);
+    // WHY: patch_r1223fu30.py _card_bar: the hours start at x 542, their bar at 784
+    constexpr int CardBarW = 336, CardBarX = 784;
     {
         char mask[8];
         std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(cr->out & 0xffffff));
-        o_crit.T("crit.c.h.bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=360&h=24&wrap=1");
-        o_crit.I("crit.c.bar.on", (cr->out & 0xffffff) != 0xffffff && cr->status.empty() ? 1 : 0);
-        o_crit.I("crit.c.bar.sh", !word.empty() && cr->status.empty() ? 1 : 0);
-        o_crit.I("crit.c.now.x", 12 + static_cast<int>((s.h + s.mi / 60.0) * (360 - 24) / 24.0) - 5);
+        o_crit.T("crit.c.h.bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(CardBarW) + "&h=24&wrap=1");
     }
     const std::string& pill = cr->status;
     o_crit.T("crit.c.leave", pill);
@@ -608,6 +615,10 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         end += 522;
         const bool box = end <= 870 && s.clock_ok;
         o_crit.I("crit.c.box.on", box ? 1 : 0);
+        const bool bar = !box && cr->status.empty() && 542 + tw(hrs, 5) + 12 <= CardBarX;
+        o_crit.I("crit.c.bar.on", bar && (cr->out & 0xffffff) != 0xffffff ? 1 : 0);
+        o_crit.I("crit.c.bar.sh", bar && !word.empty() ? 1 : 0);
+        o_crit.I("crit.c.now.x", 12 + static_cast<int>((s.h + s.mi / 60.0) * ((box ? 220 : CardBarW) - 24) / 24.0) - 5);
         const uint32_t m = cr->out & 0xffffff;
         const auto at = [&](int h) {
             h %= 24;
@@ -643,7 +654,6 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         char mk[8];
         std::snprintf(mk, sizeof mk, "%06x", static_cast<unsigned>(m));
         o_crit.T("crit.c.bar", std::string{Key} + "ui/crit/hours?m=" + mk + "&w=220&h=24&wrap=1");
-        o_crit.I("crit.c.now.x", 12 + static_cast<int>((s.h + s.mi / 60.0) * (220 - 24) / 24.0) - 5);
     }
     for (int mo = 1; mo <= 12; ++mo) {
         o_crit.I("crit.c.mo." + std::to_string(mo), CritterHours(*cat, k, all[cr->i].item, mo, s.hemi) ? 1 : 0);
