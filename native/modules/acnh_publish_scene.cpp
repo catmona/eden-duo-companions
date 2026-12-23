@@ -132,6 +132,8 @@ void Publisher::BuildScene(const live::LiveSnapshot& s, bool ready, Out& o) {
     BuildEvents(s);
     talk.Keep(std::find(ev_live_who.begin(), ev_live_who.end(), talk.who) != ev_live_who.end());
     bool up = talk.Shown() && talk.who != "fox" && talk.who != "sza";
+    if (up && talk.phase == TalkSession::Phase::Talk)
+        up = ShopTalkRead(talk.who, s) && MomentTalkRead(talk.who, s) && VisitorRead(talk.who, s);
 #if EDEN_ACNH_DIAGNOSTICS
     PollCardPreview(now);
     up = up || (!pv.who.empty() && pv.who != "sza");

@@ -1,0 +1,59 @@
+// SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "acnh_live_save.h"
+
+namespace acnh::hold {
+namespace {
+template <class T>
+void Number(Last<T>& h, bool source, T& v, uint64_t now) {
+    if (Held(h, source, v >= 0, v, now, SaveGapMs))
+        v = h.value;
+}
+template <class... T>
+void Keep(Last<std::tuple<T...>>& h, bool source, bool& ok, uint64_t now, T&... v) {
+    if (ok && source) {
+        h.value = std::tie(v...);
+        h.ms = now ? now : 1;
+    } else if (Held(h, source, false, h.value, now, SaveGapMs)) {
+        std::tie(v...) = h.value;
+        ok = true;
+    }
+}
+}
+
+void SaveValues::Step(live::LiveSnapshot& s, uint64_t now) {
+    if (!s.save_ok || s.main_dat != main_dat || s.personal_at != personal_at || s.player_no != player) {
+        *this = {};
+        main_dat = s.main_dat, personal_at = s.personal_at, player = s.player_no;
+    }
+    const bool me = s.personal_ok, land = s.save_ok;
+    Number(wallet, me, s.wallet, now);
+    Number(miles, me, s.miles, now);
+    Number(bank, me, s.bank, now);
+    Number(level, me, s.house_level, now);
+    Number(loan, me, s.house_loan, now);
+    Number(paid, me, s.house_paid, now);
+    Number(cap, me, s.chest_cap, now);
+    Number(wish, me, s.wish, now);
+    Keep(pockets, me, s.pockets_ok, now, s.pocket_slots, s.pockets);
+    Keep(flags, me, s.flags_ok, now, s.event_flags);
+    Keep(kabu, land, s.kabu_ok, now, s.kabu_sun, s.kabu, s.kabu_pat);
+    Keep(shelf, land, s.cranny_ok, now, s.stock_cranny);
+    Keep(stock, land, s.stock_ok, now, s.stock_catalog, s.stock_leif, s.stock_redd, s.stock_tailor);
+    Keep(museum, land, s.donated_ok, now, s.donated);
+}
+
+void ExtraValues::Step(const live::LiveSnapshot& s, live::ExtraSnapshot& x, uint64_t now) {
+    if (!s.save_ok || s.main_dat != main_dat || s.personal_at != personal_at) {
+        *this = {};
+        main_dat = s.main_dat, personal_at = s.personal_at;
+    }
+    if (Held(rating, s.save_ok, x.rating[live::ExtraSnapshot::REvalUnlock] >= 0, x.rating, now, SaveGapMs))
+        x.rating = rating.value;
+    if (Held(collect, s.personal_ok, x.collect_ok, x.collect_bits, now, SaveGapMs)) {
+        x.collect_bits = collect.value;
+        x.collect_ok = true;
+    }
+}
+
+} // namespace acnh::hold

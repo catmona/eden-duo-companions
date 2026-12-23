@@ -39,9 +39,11 @@
 #include "acnh_collection.h"
 #include "acnh_live.h"
 #include "acnh_live_extra.h"
+#include "acnh_live_save.h"
 #include "acnh_map_layout.h"
 #include "acnh_note_page.h"
 #include "acnh_page_priority.h"
+#include "acnh_page_read.h"
 #include "acnh_notebook.h"
 #include "acnh_sheet_gate.h"
 #include "acnh_statelog.h"
@@ -568,7 +570,13 @@ private:
     bool craft_pg = false;     ///< the craft list is up: the DIY page shows in place of the page the player picked
     int m2_was = 0, m2_scr = 0; ///< the moment asked for last tick; the one up (WhatToRead reads for it)
     std::string m2_who;        ///< the speaker of the talk that is up (BuildCard), "" none
+    int MomentAt(const live::LiveSnapshot& s) const;
     int Moment2Of(const live::LiveSnapshot& s) const;
+    bool MomentRead(int moment, const live::LiveSnapshot& s) const;
+    bool MomentTalkRead(const std::string& who, const live::LiveSnapshot& s) const;
+    bool ShopTalkRead(const std::string& who, const live::LiveSnapshot& s) const;
+    bool VisitorHere(const std::string& who);
+    bool VisitorRead(const std::string& who, const live::LiveSnapshot& s);
     void BuildMoments2(const live::LiveSnapshot& s);
     Out o_s2;
     bool s2_dismissed = false; ///< the Island button sent it away until the talk ends
@@ -793,6 +801,7 @@ private:
     std::unordered_map<std::string, int> flag_uid; ///< "<table>/<key>" -> UniqueID
     live::ExtraReader extra; ///< data lane: Critterpedia mirror, NM+ x5, special visitors
     live::ExtraSnapshot xs;
+    hold::ExtraValues xs_hold;
     /// the lab (acnh_lab.h): when set, the data lane takes this instead of reading the game; null on a normal run
     const live::ExtraSnapshot* lab_xs = nullptr;
     uint32_t lab_field_rev = 0; ///< the lab island layer last handed to the flower watch (field_rev + 1)

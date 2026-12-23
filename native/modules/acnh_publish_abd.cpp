@@ -67,9 +67,9 @@ void Publisher::BuildAbd(const live::LiveSnapshot& s) {
     const bool inside = ForcedAbd() || live::SceneStructure(s.stage_name) == 20;
     if (!inside)
         abd_dismissed = false;
-    abd_in = inside;
+    abd_in = inside && page_read::Savings(s);
     o_abd.Clear();
-    const bool on = inside && !abd_dismissed && lang >= 0;
+    const bool on = abd_in && !abd_dismissed && lang >= 0;
     o_abd.I("abd.on", on ? 1 : 0);
     const bool de = lang == static_cast<int>(Lang::EUde);
     const bool save = on && s.bank >= 0, wal = on && s.wallet >= 0, mil = on && s.miles >= 0;

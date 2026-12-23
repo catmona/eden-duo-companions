@@ -173,8 +173,8 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         o_pmo.I("pmo.band.on", museum && s.donated_ok ? 1 : 0);
         o_pmo.I("pmo.band.done", donated ? 1 : 0);
         o_pmo.I("pmo.band.todo", museum && s.donated_ok && !donated ? 1 : 0);
-        o_pmo.I("pmo.band.none", museum && s.donated_ok ? 0 : 1);
-        o_pmo.T("txt.pmo.band", !museum ? "Not for the museum" : s.donated_ok ? "" : "The museum is not read yet");
+        o_pmo.I("pmo.band.none", museum ? 0 : 1);
+        o_pmo.T("txt.pmo.band", museum ? "" : "Not for the museum");
         const int64_t e = each(it.id);
         int held = 0, stor = 0;
         count_of(it.id, held, stor);

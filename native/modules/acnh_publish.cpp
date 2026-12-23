@@ -1340,7 +1340,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     {
         live::ExtraReader::Need xn;
         const bool card = !card_who.empty();
-        xn.book = page == 3 || warm || card || pg2_scr == 5;
+        xn.book = page == 3 || warm || card || pg2_scr == 5 || MomentAt(s) == 7;
         xn.today = page == 5 || page == 1 || page == 2 || warm || card;
         xn.map = page == 1 || page == 5 || warm || s.stage_name.rfind("NpcHouse", 0) == 0;
         xn.daily = true;
@@ -1406,6 +1406,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                 const live::Guest g{host};
                 extra.Sample(g, s, xn, xs);
             }
+            xs_hold.Step(s, xs, live::NowMs());
         }
         if (fw_loaded && s.clock_ok &&
             (lab_xs ? (std::exchange(lab_field_rev, xs.field_rev + 1) != xs.field_rev + 1 ? (lab_field_n = 1) : lab_field_n++ < 2)

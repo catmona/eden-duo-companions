@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "acnh_live.h"
+#include "acnh_live_save.h"
 #include "acnh_ui_theme.h"
 
 #include <algorithm>
@@ -1562,6 +1563,7 @@ public:
     Services services;
     live::Reader reader;
     live::LiveSnapshot snap;
+    hold::SaveValues save_hold;
     Publisher publisher;
     bag::Writer bag;
     std::mutex jpeg_mutex;
@@ -1641,6 +1643,7 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
             std::destroy_at(&live.publisher);
             [&]() noexcept { ::new (static_cast<void*>(&live.publisher)) Publisher{live.services}; }();
             live.publisher.LabGatesSet(gates);
+            live.save_hold = {};
             live.lab_retry.clear();
             LabActions(live);
         }
@@ -1713,6 +1716,7 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
 #endif
     if (!lab_on)
         live->reader.Sample(g, need, live->snap);
+    live->save_hold.Step(live->snap, live::NowMs());
 #if EDEN_ACNH_LAB
     if (!live->lab_press.empty() && live->publisher.Action("pr_f", live->lab_press.front()))
         live->lab_press.erase(live->lab_press.begin());
