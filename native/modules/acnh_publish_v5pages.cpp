@@ -381,9 +381,11 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         const bool slot1 = nl >= LaterRows || nn > 0;
         const bool tm = here_dy <= -86 && nt > 0 && slot1;
         o_crit.I("crit.tm.on", tm ? 1 : 0);
-        o_crit.I("crit.v5.tdy", here_dy + (tm ? 86 : 0));
-        o_crit.I("crit.v5.tf0", 176 + (tm ? 86 : 0));
-        o_crit.I("crit.v5.tf1", 183 + (tm ? 86 : 0));
+        // WHY: the manifest's card (patch_r1221fu22.py LATER_CUT) drops two of its 20 px tiles when it holds one line only
+        const int end_dy = tm ? 86 : nl == 0 && nn == 0 ? -40 : 0;
+        o_crit.I("crit.v5.tdy", here_dy + end_dy);
+        o_crit.I("crit.v5.tf0", 176 + end_dy);
+        o_crit.I("crit.v5.tf1", 183 + end_dy);
         tag("crit.tm.tag", de ? "Morgen" : "Tomorrow");
         if (tm) {
             const int i = tmr[0].first;

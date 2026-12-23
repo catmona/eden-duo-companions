@@ -7,6 +7,7 @@
 #include "acnh_publish_detail.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <string>
 #include <string_view>
@@ -155,7 +156,8 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
         {"fox", "Redd"}};
     cal::Names n;
     const Lang l = static_cast<Lang>(lang);
-    n.de = l == Lang::EUde;
+    n.tongue = cal::TongueOf(l);
+    const bool fr = n.tongue == cal::Tongue::Fr, ja = n.tongue == cal::Tongue::Ja;
     n.year = cal::DateOf(today).y;
     n.villager = [cat, l](const std::string& label) { return cat->VillagerName(l, label); };
     n.npc = [this](const std::string& label) {
@@ -166,22 +168,30 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
         std::string name = Msg("String/Npc/STR_SNpcName", label);
         return name.empty() ? Msg("String/Npc/STR_SNpcName", label.substr(0, 3), en) : name;
     };
-    n.month = [this](int m) {
+    n.month = [this, ja](int m) {
         char lab[16];
         std::snprintf(lab, sizeof lab, "%03d", m);
-        return Msg("String/STR_Month", lab, Full[m - 1]);
+        return ja ? std::to_string(m) + "月" : Msg("String/STR_Month", lab, Full[m - 1]);
     };
-    n.weekday = [this, l](int d) -> std::string {
+    n.weekday = [this, l, fr](int d) -> std::string {
         if (l == Lang::USen || l == Lang::EUen || l == Lang::EUde)
             return Week[l == Lang::EUde][d];
         char lab[16];
-        std::snprintf(lab, sizeof lab, "%03d", (d + 6) % 7 + 1);
+        // WHY: STR_Week holds the short names at 001 (Monday) to 007 and the whole names at 008 (Monday) to 014
+        std::snprintf(lab, sizeof lab, "%03d", (d + 6) % 7 + (fr ? 8 : 1));
         return Msg("String/STR_Week", lab, WeekEn[d]);
     };
-    n.date = [this, l](int m, int d) -> std::string {
+    n.date = [this, l, fr, ja](int m, int d) -> std::string {
+        if (ja)
+            return std::to_string(m) + "月" + std::to_string(d) + "日";
         char lab[16];
         std::snprintf(lab, sizeof lab, "%04d", 200 + m);
-        const std::string mon = Msg("LayoutMsg/MenuBookDetail", lab, std::string{MonthShort[m - 1]} + ".");
+        std::string mon = Msg("LayoutMsg/MenuBookDetail", lab, std::string{MonthShort[m - 1]} + ".");
+        if (fr) {
+            // WHY: the game writes its French month alone ("Déc."); inside a date it is lower case
+            mon[0] = static_cast<char>(std::tolower(static_cast<unsigned char>(mon[0])));
+            return std::to_string(d) + (d == 1 ? "er " : " ") + mon;
+        }
         return l == Lang::EUde ? std::to_string(d) + ". " + mon : mon + " " + std::to_string(d);
     };
     n.me = [&s] { return Utf16ToUtf8(s.player_name); };
@@ -196,14 +206,8 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     after.reminders = {};
     const cal::Month later = cal::Compute(after);
     if (const int64_t nd = cal_view.ym == today_ym ? cal::NextMarkDay(mo, later, today) : -1; nd > today) {
-        const cal::Date g = cal::DateOf(nd);
-        const int64_t k = nd - today;
-        const std::string when = n.de ? (k == 1 ? "morgen" : "in " + std::to_string(k) + " Tagen")
-                                    : (k == 1 ? "tomorrow" : "in " + std::to_string(k) + " days");
-        std::string what = cal::NextMark(mo, later, today, n);
-        const size_t at = what.rfind(", ");
-        what = at == std::string::npos ? cal::NextLead(n) + n.date(g.m, g.d) : what.substr(0, at);
-        const std::string line = what + ", " + when;
+        const std::string what = cal::NextMark(mo, later, today, n);
+        const std::string line = what + cal::List(n) + cal::InDays(n, nd - today);
         f.T("cal.v.now", DrawnW(widths, line, 34) <= NameFits(NowLineW) ? line : what);
     } else {
         f.T("cal.v.now", "");
@@ -211,11 +215,15 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     if (s.mo >= 1 && s.mo <= 12) {
         const int h12 = s.h % 12 == 0 ? 12 : s.h % 12;
         char t[16];
-        if (n.de)
-            std::snprintf(t, sizeof t, "%d:%02d Uhr", s.h, s.mi);
+        if (n.tongue != cal::Tongue::En)
+            std::snprintf(t, sizeof t, n.tongue == cal::Tongue::De ? "%d:%02d Uhr" : "%d:%02d", s.h, s.mi);
         else
             std::snprintf(t, sizeof t, "%d:%02d %s", h12, s.mi, s.h < 12 ? "AM" : "PM");
-        f.T("cal.v.next", n.weekday(((s.wday % 7) + 7) % 7) + ", " + n.date(s.mo, s.d) + ", " + t);
+        std::string wd = n.weekday(((s.wday % 7) + 7) % 7);
+        if (fr)
+            wd[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(wd[0])));
+        const std::string date = n.date(s.mo, s.d);
+        f.T("cal.v.next", ja ? date + "(" + wd + ") " + t : wd + (fr ? " " : ", ") + date + ", " + t);
     } else {
         f.T("cal.v.next", "");
     }
