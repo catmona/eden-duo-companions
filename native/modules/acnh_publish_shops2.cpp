@@ -511,12 +511,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             segs.push_back({1, "", false});
             segs.push_back({0, Num(lk->each * 3 / 2), false});
         } else {
-            kind = std::string{"In your pockets"};
             nrt = std::string{"No "} + what + " in your pockets";
             nr = std::string{"Hold "} + (id == 3 ? "a fish" : "a bug") + " to see what " + who + " pays";
-            segs.push_back({0, std::string{who} + " pays", true});
-            segs.push_back({2, "", false});
-            segs.push_back({0, "Nook's Cranny", true});
         }
         s1 = id == 3 ? 3 : 4;
         int nkeep = 0;
@@ -781,7 +777,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                sec1 = !t1.empty() && s1 >= 0 && !(id == 1 && nookstop_in && big);
     // WHY: the sections sit at fixed places (look card 134, section 1 452, section 2 756); a missing one lifts the rest
     const bool compact = !cat_page && (band < 0 || band_txt.empty());
-    const bool tiny = compact && segs.empty() && kind.empty();
+    const bool tiny = compact && segs.empty() && kind.empty() && nr.empty();
     // WHY: the merchant stands framed in the looking-at card, as the villager card frames its poster (photo, pins, name plate)
     const bool mf = id >= 2 && id != 11 && !cat_page && !look_icon.empty();
     const bool mf_disc = mf && look_icon.find("npcphoto") == std::string::npos;

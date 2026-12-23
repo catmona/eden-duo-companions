@@ -50,6 +50,7 @@ struct Scenario {
     live::LiveSnapshot later_snap;
     std::vector<Step> steps;
     bool forget = false;
+    int gap = 0;
     /// "force":{bind:value}: module outputs the scenario pins after every publish (a whole number -> i64, else text),
     /// for runtime-owned states no snapshot field reaches (ui.phone.*, acnh.build_ok, ui.nav).
     std::map<std::string, std::string> force;

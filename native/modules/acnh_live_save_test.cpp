@@ -165,6 +165,26 @@ void TheRecipesHoldToo() {
     CHECK(!s.recipes_ok);
 }
 
+void AShortGapKeepsTheWholeSave() {
+    hold::SaveGap h;
+    auto s = Read();
+    s.island_name = u"Marlowe", s.stage_name = "MainField", s.h = 10;
+    CHECK(&h.Step(s, T0) == &s && !s.save_held);
+    live::LiveSnapshot gone;
+    gone.stage_name = "PlayerHouse0", gone.h = 11;
+    const live::LiveSnapshot& a = h.Step(gone, T0 + Gap);
+    CHECK(a.save_ok && a.personal_ok && a.save_held && a.wallet == 500 && a.island_name == u"Marlowe");
+    CHECK(a.stage_name == "PlayerHouse0" && a.h == 11 && !gone.save_ok);
+    CHECK(!h.Step(gone, T0 + Gap + 1).save_ok);
+    s = Read();
+    s.wallet = 1;
+    CHECK(h.Step(s, T0 + 1000).wallet == 1);
+    gone.stage_name = "Title";
+    CHECK(!h.Step(gone, T0 + 1016).save_ok);
+    gone.stage_name = "MainField";
+    CHECK(!h.Step(gone, T0 + 1032).save_ok);
+}
+
 void APageWithNothingReadStaysAway() {
     const live::LiveSnapshot none = Failed();
     CHECK(!page_read::Cranny(none) && !page_read::Office(none) && !page_read::Savings(none));
@@ -202,6 +222,7 @@ int main() {
     ARatingLeftInPlaceIsNotAFreshOne();
     AnUnreadPlaceKeepsTheLastOne();
     TheRecipesHoldToo();
+    AShortGapKeepsTheWholeSave();
     APageWithNothingReadStaysAway();
     APageWithOneValueShows();
     std::printf(fails ? "%d checks failed\n" : "acnh_live_save_test: all passed\n", fails);

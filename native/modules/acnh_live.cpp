@@ -1568,6 +1568,7 @@ public:
     live::Reader reader;
     live::LiveSnapshot snap;
     hold::SaveValues save_hold;
+    hold::SaveGap save_gap;
     hold::Last<std::string> lab_stage;
     Publisher publisher;
     bag::Writer bag;
@@ -1649,6 +1650,7 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
             [&]() noexcept { ::new (static_cast<void*>(&live.publisher)) Publisher{live.services}; }();
             live.publisher.LabGatesSet(gates);
             live.save_hold = {};
+            live.save_gap = {};
             live.lab_stage.Reset();
             live.lab_retry.clear();
             LabActions(live);
@@ -1726,7 +1728,8 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
     if (lab_on)
         hold::KeepStage(live->lab_stage, live->snap, true, live::NowMs());
 #endif
-    live->save_hold.Step(live->snap, live::NowMs());
+    live::LiveSnapshot& shown = live->save_gap.Step(live->snap, live::NowMs());
+    live->save_hold.Step(shown, live::NowMs());
 #if EDEN_ACNH_LAB
     if (!live->lab_press.empty() && live->publisher.Action("pr_f", live->lab_press.front()))
         live->lab_press.erase(live->lab_press.begin());
@@ -1759,7 +1762,7 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
 #else
     constexpr int64_t us = 0;
 #endif
-    live->publisher.Publish(host, live->snap, us);
+    live->publisher.Publish(host, shown, us);
 #if EDEN_ACNH_LAB
     live->lab_active = lab_on;
     if (lab_on)

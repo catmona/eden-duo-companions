@@ -451,6 +451,8 @@ int main(int argc, char** argv) {
         acnh::Live* live = acnh::LiveCreate(api, services);
         acnh::LiveLabSet(live, scn);
         bool kept = false;
+        acnh::live::LiveSnapshot shown = scn.snap;
+        acnh::live::ExtraSnapshot shown_xs = scn.xs;
         for (const auto& [name, arg] : scn.actions)
             kept = kept || name.starts_with("note_");
         for (int ms = 0; ms < scn.settle_ms; ms += scn.step_ms) {
@@ -469,6 +471,7 @@ int main(int argc, char** argv) {
                     if (scn.later_has_snap)
                         now.snap = scn.later_snap;
                     now.actions.clear();
+                    shown = now.snap, shown_xs = now.xs;
                     acnh::LiveLabSet(live, now);
                 }
             }
@@ -478,6 +481,7 @@ int main(int argc, char** argv) {
                     now.snap = st.snap;
                     now.xs = st.xs;
                     now.actions = st.actions;
+                    shown = now.snap, shown_xs = now.xs;
                     acnh::LiveLabSet(live, now);
                 }
             if (scn.forget)
@@ -491,6 +495,19 @@ int main(int argc, char** argv) {
                 if (slot && *slot > 0)
                     acnh::LiveAction(live, "kf_next", 0);
             }
+        }
+        for (int k = 0; k < scn.gap; ++k) {
+            if (k == 0) {
+                acnh::lab::Scenario now = scn;
+                now.snap = shown, now.xs = shown_xs;
+                static_cast<acnh::live::SaveData&>(now.snap) = {};
+                now.actions.clear();
+                acnh::LiveLabSet(live, now);
+            }
+            g_host.out = seeded;
+            acnh::lab::AdvanceMs(scn.step_ms);
+            acnh::LiveSample(live, api);
+            acnh::LiveTick(live, api);
         }
         // WHY: render.py --pics reads <id>.pics.txt ("key<TAB>file", file = int w, int h, RGBA rows) before its art2.exe pictures; art2.exe has no map code, so every map/ key goes through MapLoadImage here as on the Thor (01006F8002326000.cpp)
         {

@@ -26,6 +26,17 @@ void KeepStage(Last<std::string>& name, live::LiveSnapshot& s, bool source, uint
     s.stage_name = name.value;
 }
 
+live::LiveSnapshot& SaveGap::Step(live::LiveSnapshot& s, uint64_t now) {
+    const bool read = s.save_ok && s.personal_ok;
+    const live::SaveData& data = s;
+    if (!Held(save, s.stage_name != "Title", read, data, now, SaveGapMs) || read)
+        return s;
+    shown = s;
+    static_cast<live::SaveData&>(shown) = save.value;
+    shown.save_held = true;
+    return shown;
+}
+
 void SaveValues::Step(live::LiveSnapshot& s, uint64_t now) {
     if (!s.save_ok || s.main_dat != main_dat || s.personal_at != personal_at || s.player_no != player) {
         *this = {};

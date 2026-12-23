@@ -1057,7 +1057,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         const uint64_t now = live::NowMs();
         if (!ready_edge_ms)
             ready_edge_ms = now;
-        if (s.stage_name == "Title" ||
+        if (!data_ready || s.stage_name == "Title" ||
             now - ready_edge_ms >= (raw_ready ? ReadyUpMs : ReadyDownMs)) {
             ready_shown = raw_ready;
             ready_edge_ms = 0;
@@ -1404,13 +1404,13 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                 extra.flag_kk_count = FlagUid("EventFlagsPlayerParam", "TotakekeLiveCount");
             if (lab_xs) {
                 xs = *lab_xs;
-            } else {
+            } else if (!s.save_held) {
                 const live::Guest g{host};
                 extra.Sample(g, s, xn, xs);
             }
             xs_hold.Step(s, xs, live::NowMs());
         }
-        if (fw_loaded && s.clock_ok &&
+        if (fw_loaded && s.clock_ok && !s.save_held &&
             (lab_xs ? (std::exchange(lab_field_rev, xs.field_rev + 1) != xs.field_rev + 1 ? (lab_field_n = 1) : lab_field_n++ < 2)
                     : extra.SampleField(live::Guest{host}, s, 2000, xs))) {
             const bool ok = xs.field_ok;

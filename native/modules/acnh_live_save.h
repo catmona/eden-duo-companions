@@ -14,6 +14,15 @@ namespace acnh::hold {
 
 void KeepStage(Last<std::string>& name, live::LiveSnapshot& s, bool source, uint64_t now);
 
+class SaveGap {
+public:
+    live::LiveSnapshot& Step(live::LiveSnapshot& s, uint64_t now);
+
+private:
+    Last<live::SaveData> save;
+    live::LiveSnapshot shown;
+};
+
 class SaveValues {
 public:
     void Step(live::LiveSnapshot& s, uint64_t now);
