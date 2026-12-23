@@ -145,11 +145,11 @@ bool Lines(TextWidth& w, const std::string& t, int px, int fit, int left, NameCu
     if (left <= 1)
         return false;
     for (size_t i = t.size(); i-- > 1;) {
-        if ((t[i] != ' ' && t[i] != '-') || (t[i] == ' ' && i + 1 < t.size() && t[i + 1] == '-'))
+        if ((t[i] != ' ' && t[i] != '-') || (i + 1 < t.size() && (t[i + 1] == ' ' || (t[i] == ' ' && t[i + 1] == '-'))))
             continue;
-        const std::string a = t.substr(0, t[i] == '-' ? i + 1 : i), b = t.substr(i + 1);
+        const std::string a = t.substr(0, t.find_last_not_of(' ', i) + 1), b = t.substr(i + 1);
         std::vector<std::string> rest;
-        if (!b.empty() && DrawnW(w, a, px) <= fit && Lines(w, b, px, fit, left - 1, how, unspaced, &rest)) {
+        if (!a.empty() && !b.empty() && DrawnW(w, a, px) <= fit && Lines(w, b, px, fit, left - 1, how, unspaced, &rest)) {
             out->push_back(a), out->insert(out->end(), rest.begin(), rest.end());
             return true;
         }
@@ -233,8 +233,10 @@ std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int*
             }
     if (!done) {
         *extra = 1;
-        const size_t sp = t.find(' ');
-        return sp == std::string::npos ? t : t.substr(0, sp) + "\n" + t.substr(sp + 1);
+        size_t sp = t.find(' ');
+        while (sp != std::string::npos && (sp + 1 >= t.size() || t[sp + 1] == ' ' || t[sp + 1] == '-'))
+            sp = t.find(' ', sp + 1);
+        return sp == std::string::npos ? t : t.substr(0, t.find_last_not_of(' ', sp) + 1) + "\n" + t.substr(sp + 1);
     }
     std::string out;
     for (const std::string& l : lines)

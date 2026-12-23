@@ -398,8 +398,10 @@ int main(int argc, char** argv) {
                 const std::string line = b.substr(a, e - a);
                 if (acnh::pub::LineW(widths, line, px) > room)
                     fault("OVER", tag, px, t, b);
-                if (a > 0 && line.starts_with('-'))
+                if (a > 0 && (line.starts_with('-') || line.starts_with(' ')))
                     fault("START", tag, px, t, b);
+                if (e < b.size() && line.ends_with(' '))
+                    fault("END", tag, px, t, b);
                 if (a > 0 && line.size() >= 3 && static_cast<unsigned char>(line[0]) >= 0xe0 &&
                     NoStart.find(line.substr(0, 3)) != std::string_view::npos)
                     fault("START", tag, px, t, b);
@@ -450,7 +452,8 @@ int main(int argc, char** argv) {
             }
         for (const char* t : {"\u6728\u88fd\u306etablecloth", "\u6728\u88fd\u306e\u30c6\u30fc\u30d6\u30ebtablecloth", "\uac00\uad6c\uc138\ud2b8tablecloth", "\u30ac\u30fc\u30c7\u30f3-\u30c6\u30fc\u30d6\u30eb\u30bb\u30c3\u30c8", "\u6728\u88fd-tablecloth",
                               "\u30ab\u3099\u30fc\u30c6\u3099\u30f3\u30c6\u30fc\u30d5\u3099\u30eb\u30bb\u30c3\u30c8", "\uff7a\uff9e\uff70\uff99\uff83\uff9e\uff9d\uff84\uff9b\uff8c\uff68\uff70\uff7a\uff9e\uff70\uff99\uff83\uff9e\uff9d\uff84\uff9b\uff8c\uff68\uff70",
-                              "Bernsteinrosenkamelienanemone Weihnachtsbaumkugelanemone Kamelienanemonenspross Bernsteinrosen"})
+                              "Bernsteinrosenkamelienanemone Weihnachtsbaumkugelanemone Kamelienanemonenspross Bernsteinrosen",
+                              "Kamelie - Bernsteinrosen", "Rose - Anemone - Tulpen", "Blaue Rose - Anemone"})
             for (int room : {120, 150, 188, 204}) {
                 const std::string b = acnh::pub::FitName(widths, t, 26, room, 3, false);
                 if (!b.empty())

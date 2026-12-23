@@ -39,6 +39,10 @@ inline size_t Letters(const std::string& t) {
     return static_cast<size_t>(std::count_if(t.begin(), t.end(), [](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }));
 }
 
+inline std::string BeforeSpace(const std::string& t, size_t at) {
+    return t.substr(0, t.find_last_not_of(' ', at) + 1);
+}
+
 struct Broken {
     int cost = 0;
     std::string text;
@@ -59,11 +63,14 @@ inline Broken EvenBreaks(TextWidth& w, const std::string& name, int px, int room
     };
     for (size_t at = name.find_first_of(" -"); at != std::string::npos; at = name.find_first_of(" -", at + 1)) {
         const bool space = name[at] == ' ';
-        const std::string a = name.substr(0, space ? at : at + 1), b = name.substr(at + 1);
+        const std::string a = space ? BeforeSpace(name, at) : name.substr(0, at + 1), b = name.substr(at + 1);
+        if (a.empty() || b.starts_with(' '))
+            continue;
+        const bool after_dash = space && a.ends_with(" -");
         const size_t last = Letters(a.substr(0, at)) - (at == 0 ? 0 : Letters(a.substr(0, a.find_last_of(" -", at - 1) + 1)));
         const bool dash = !space && at > 0 && name[at - 1] == ' ';
         if (space ? !b.starts_with('-') : dash || (last >= 3 && Letters(b.substr(0, b.find_first_of(" -"))) >= 4))
-            part(a, b, (space || dash ? 0 : 500) + (space && last < 3 ? 1000 : 0) - (space && b.starts_with('(') ? 2000 : 0));
+            part(a, b, (space || dash ? 0 : 500) + (space && last < 3 && !after_dash ? 1000 : 0) - (space && b.starts_with('(') ? 2000 : 0));
     }
     for (const WordCut& c : WordStarts(name))
         part(name.substr(0, c.at), name.substr(c.at), c.clear ? 100 : 300);
@@ -122,7 +129,7 @@ int GoodsTiles(O& o, TextWidth& w, const std::string& pre, const std::vector<Goo
     const int n = std::min(GoodsMax, static_cast<int>(goods.size()));
     for (const GoodsForm& f : forms)
         o.I(pre + ".n." + f.id, std::string_view(form.id) == f.id ? n : 0);
-    std::vector<std::string> big(GoodsMax);
+    std::vector<std::string> big(GoodsMax), shown(GoodsMax);
     bool fits = true;
     for (int k = 0; k < n; ++k) {
         const Good& g = goods[static_cast<size_t>(k)];
@@ -131,10 +138,13 @@ int GoodsTiles(O& o, TextWidth& w, const std::string& pre, const std::vector<Goo
     }
     if (!fits)
         std::fill(big.begin(), big.end(), std::string{});
+    for (int k = 0; k < n; ++k)
+        shown[static_cast<size_t>(k)] = fits ? big[static_cast<size_t>(k)] : FitName(w, goods[static_cast<size_t>(k)].name, 20, form.room, 2, true);
+    o.I(pre + ".up", std::any_of(goods.begin(), goods.begin() + n, [](const Good& g) { return !g.tag.empty(); }) ? 0 : -4);
     const bool trims = std::any_of(forms.begin(), forms.end(), [](const GoodsForm& f) { return f.trim > 0; });
     const auto low = [&](int row) {
         for (int k = row * form.cols; k < std::min(n, (row + 1) * form.cols); ++k)
-            if (std::count(big[static_cast<size_t>(k)].begin(), big[static_cast<size_t>(k)].end(), '\n') >=
+            if (std::count(shown[static_cast<size_t>(k)].begin(), shown[static_cast<size_t>(k)].end(), '\n') >=
                 (goods[static_cast<size_t>(k)].tag.empty() ? 2 : 1))
                 return false;
         return form.trim > 0;
@@ -146,7 +156,7 @@ int GoodsTiles(O& o, TextWidth& w, const std::string& pre, const std::vector<Goo
         const std::string& name = big[static_cast<size_t>(k)];
         o.T(p + "icon", g.icon);
         o.T(p + "name", name);
-        o.T(p + "small", name.empty() ? FitName(w, g.name, 20, form.room, 2, true) : std::string{});
+        o.T(p + "small", name.empty() ? shown[static_cast<size_t>(k)] : std::string{});
         o.T(p + "price", g.price);
         o.I(p + "on", k < n && !g.price.empty() ? 1 : 0);
         o.I(p + "x", g.price.empty() ? 0 : -(coin_w + 8 + DrawnW(w, g.price, 26)) / 2);
