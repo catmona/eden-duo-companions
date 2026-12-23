@@ -933,10 +933,8 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
                      [](const auto& a, const auto& b) { return (a.first.key == "bday") > (b.first.key == "bday"); });
     constexpr size_t LegendTwoLine = 6, LegendSlots = 8;
     const auto KeyPic = [](const std::string& k) { return Pic(k, 40) + "&trim=1"; };
-    const std::string seller = turnips ? Tell(Entry{Kind::Daisy}, day, n, 40).name : "";
     o.T("cal.wk.pic", turnips ? KeyPic(FaceOf(Kind::Daisy)) : "");
-    o.T("cal.wk.t", seller);
-    o.I("cal.wk.x", -n.width(seller));
+    o.T("cal.wk.t", turnips ? Tell(Entry{Kind::Daisy}, day, n, 40).name : "");
     if (concert && legend.size() < LegendTwoLine) {
         const Say t = Tell(Entry{Kind::Kk}, day, n, 40);
         Mark mk;
@@ -952,7 +950,9 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         const int64_t gap = first + d - 1 - today;
         const std::string sub = !mk.note.empty() ? mk.note
                               : mk.to > 0 ? Until(n, mk.to)
-                              : mk.dated && gap >= 0 ? InDays(n, gap) : "";
+                              : !mk.dated  ? ""
+                              : gap >= 0   ? InDays(n, gap)
+                                           : n.date(mo.m, d);
         krows.push_back({mk.pic.empty() ? "" : KeyPic(mk.pic), mk.legend, sub});
         tips.push_back(mk.tip);
         after.push_back(mk.after);
