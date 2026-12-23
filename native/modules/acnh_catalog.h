@@ -89,6 +89,9 @@ public:
     bool HasModel(std::string_view archive);
     /// kind 0 insects, 1 fish, 2 sea creatures (StatusParam row order).
     const std::vector<Critter>& Critters(int kind);
+    /// Only the creatures of the Critterpedia: ItemKind Insect, Fish or DiveFish. WHY: the status tables also hold
+    /// trash, stones, snowflakes, petals, spirit pieces, the pearl and the communicator part
+    const std::vector<Critter>& Book(int kind);
     const Critter* FindCritter(int kind, uint16_t uid);
     const std::vector<Villager>& Villagers();
     const Villager* FindVillager(std::string_view label);
@@ -138,7 +141,7 @@ private:
     bool loaded = false;
     std::vector<Item> items;
     std::unordered_map<uint16_t, size_t> item_index;
-    std::array<std::vector<Critter>, 3> critters;
+    std::array<std::vector<Critter>, 3> critters, book;
     std::vector<Villager> villagers;
     std::vector<SpecialNpc> special_npcs; ///< optional table: empty when SpNpcParam is missing
     std::vector<Recipe> recipes;

@@ -133,6 +133,7 @@ constexpr EventInfo Events[] = {
     {"Fireworks5", "Fireworks Show", "Feuerwerk", "Feux d'artifice", "花火大会", "icon/npc/rco", false},
     {"Easter", "Bunny Day", "Häschentag", "Fête des œufs", "イースター", "icon/npc/pyn", false},
     {"NewYear", "New Year's Day", "Neujahr", "Jour de l'an", "正月", "ui/cal/party", false},
+    {"Carnival", "Festivale", "Karneval", "Carnaval", "カーニバル", "icon/npc/pck", false},
     {"LunarNewYear", "Lunar New Year", "Mondneujahr", "Nouvel an lunaire", "春節", "ui/cal/party", false},
     {"MayDay", "May Day", "Maifeiertag", "1er mai", "メーデー", "icon/menu/PlaneTicket", true},
     {"EarthDay", "Nature Day", "Tag der Natur", "Jour de la nature", "アースデー", "icon/npc/slo", true},
@@ -380,7 +381,12 @@ Month Compute(const Input& in) {
                 continue;
             }
             e.kind = Kind::Term;
-            EventRun(*ev, r, day, in.hemi == 1 ? "South" : "North", e.from, e.to);
+            // WHY: the game's table splits one season over rows of different years; the season is all of them
+            const char* H = in.hemi == 1 ? "South" : "North";
+            EventRun(*ev, r, day, H, e.from, e.to);
+            for (size_t q = r + 1; q < info.size(); ++q)
+                if (int64_t from = 0, to = 0; info[q] == info[r] && EventOn(*ev, q, day, in.hemi) && EventRun(*ev, q, day, H, from, to))
+                    e.from = std::min(e.from, from), e.to = std::max(e.to, to);
             if (d == 1 || day == e.from)
                 o.seasons.push_back(e);
             if (day == e.from)

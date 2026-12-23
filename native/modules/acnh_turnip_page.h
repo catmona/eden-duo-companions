@@ -34,6 +34,7 @@ struct PageInput {
     bool de = false;
     std::string week; ///< "Week of Nov. 29"
     int hour = 0;         ///< the game's hour, 0-23
+    int close = -1;       ///< Nook's Cranny today: the clock hour it closes, 0 = closed for today, -1 = not read
     std::string spoil;    ///< "Sun. Dec. 13, 5 AM": when the turnips bought this week spoil
     int last = -1;           ///< last week's pattern from the turnip book, -1 = not seen
     std::vector<PastWeek> past; ///< the turnip book's last weeks, newest first, at most 3

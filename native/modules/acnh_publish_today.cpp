@@ -26,6 +26,7 @@
 #include "acnh_msbt.h"
 #include "acnh_nm_short.h"
 #include "acnh_romfs.h"
+#include "acnh_visit.h"
 
 namespace acnh {
 using namespace pub;
@@ -162,16 +163,8 @@ void Publisher::UpdateDaily(const live::LiveSnapshot& s) {
     add("react", xs.daily[D::React] > 0);
     add("stop", xs.daily[D::Stop] > 0);
     add("kicks", xs.daily[D::KicksTalk] > 0 || xs.daily[D::KicksBuy] > 0);
-    // WHY: rain waters every flower; the pattern belongs to the game day, snow does not count
-    bool rained = false;
-    if (gd > 0 && services.catalog && s.weather_today >= 0 && SeasonColumn(s, "Snow") < 1) {
-        const auto hours = services.catalog->WeatherHours(s.weather_today);
-        for (int k = 0; hours.size() == 24 && k <= (s.h + 19) % 24; ++k) {
-            const int t = hours[static_cast<size_t>((5 + k) % 24)];
-            rained = rained || t == 4 || t == 5;
-        }
-    }
-    add("water", field::Watered(xs.field_ok, chk_field, rained));
+    // WHY: rain and snow both water every flower, also when they fell earlier in the game day
+    add("water", field::Watered(xs.field_ok, chk_field, facts::Read(WeatherDay(s), s.h).fell));
     add("star", PlayerFlag(s, "PrayStarToday") > 0);
     add("trip", PlayerFlag(s, "KppTakeTourTodayFlag") > 0 || PlayerFlag(s, "DodSingleFlightToday") > 0);
 }
@@ -479,7 +472,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         std::vector<Hit> in, out;
         for (int k = 0; k < 3; ++k) {
             const auto& got = s.caught[k];
-            for (const auto& c : cat->Critters(k)) {
+            for (const auto& c : cat->Book(k)) {
                 if (!CritterHours(*cat, k, c.item, gdt.m, s.hemi))
                     continue;
                 const bool g = std::find(got.begin(), got.end(), c.item) != got.end();
@@ -534,7 +527,8 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     }
     // WHY: TodayVisitor 0x27d6b0c; names String/Npc/STR_SNpcName, faces Layout_NpcIcon_<label>; special visitors VisitorSpNpcList 0x24aa590: Celeste, K.K. (not decoded), Daisy Mae, Harvey
     std::vector<std::string> vis;
-    if (s.visitor_ok && s.visitor_today > 0 && !s.visitor_label.empty())
+    const auto gone = [&](const std::string& v) { return s.clock_ok && visit::Gone(v, s.h); };
+    if (s.visitor_ok && s.visitor_today > 0 && !s.visitor_label.empty() && !gone(s.visitor_label))
         vis.push_back(s.visitor_label);
     // WHY: Celeste and Harvey both call 0x27d4550 first and return 0 on a K.K. day
     const int kk = KkDay(s, xs);
@@ -544,7 +538,8 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                 continue;
             if (kk > 0 && v == "boc")
                 vis.push_back("tkkA");
-            vis.push_back(v);
+            if (!gone(v))
+                vis.push_back(v);
         }
     if (kk > 0 && std::find(vis.begin(), vis.end(), "tkkA") == vis.end())
         vis.push_back("tkkA");

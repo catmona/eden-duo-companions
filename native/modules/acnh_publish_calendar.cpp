@@ -129,13 +129,9 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     // WHY: after dark the game's sunny and clear read alike ("Clear")
     const auto same = [](int t, int h) { return (h < 6 || h >= 19) && t == 1 ? 0 : t; };
     if (wx.now >= 0) {
-        const auto hours = cat->WeatherHours(s.weather_today);
-        const bool snow = SeasonColumn(s, "Snow") >= 1;
-        const int end = s.h <= 4 ? 5 : 24; // WHY: the weather pattern changes with the game day at 5 AM
-        for (int h = s.h + 1; h < end && h < static_cast<int>(hours.size()); ++h) {
-            int t = hours[static_cast<size_t>(h)];
-            if (snow && (t == 4 || t == 5))
-                t += 2;
+        const auto hours = WeatherDay(s);
+        for (int k = facts::DayHour(s.h) + 1; k < 24 && hours.size() == 24; ++k) {
+            const int h = (k + 5) % 24, t = hours[static_cast<size_t>(h)];
             if (same(t, h) != same(wx.now, s.h)) {
                 wx.next = t;
                 wx.hour = h;

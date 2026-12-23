@@ -63,9 +63,8 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     // WHY: the pockets, wallet and shelf are read on every page every tick, so a failed read is absent, never an earlier copy
 
     if (s.clock_ok) {
-        const auto at = shops::At(shops::HoursOf(0, shops::kOrdinance), s.h, s.mi);
-        // WHY: an ordinance keeps the shop open past the fixed table's close, so inside it the line only says it is open now
-        o_shop.T("shop.hours", at.open ? "Open until " + Clock(at.hour) : std::string{"Open now"});
+        const auto at = shops::Now(0, Ordinance(), s.h, s.mi);
+        o_shop.T("shop.hours", at && at->open ? "Open until " + Clock(at->hour) : std::string{"Open now"});
     } else {
         o_shop.T("shop.hours", "");
     }
@@ -78,12 +77,12 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     // WHY: ItemParam.ItemKind is the CRC32 of the bare word ("Fruit"); the fish table's art-less rows (uid 136 "Stone") are junk, not a catch
     static const uint32_t kFruit = Crc32("Fruit");
     const auto kind_of = [&](uint16_t id) -> int {
-        for (int k = 0; k < 2; ++k)
+        for (int k = 0; k < 3; ++k)
             for (const auto& c : cat->Critters(k))
                 if (c.item == id && !c.res.empty())
                     return k;
         const auto* ci = cat->FindItem(id);
-        return ci && ci->kind == kFruit ? 2 : -1;
+        return ci && ci->kind == kFruit ? 3 : -1;
     };
     const auto unit = [&](uint16_t id) -> int64_t {
         const auto* ci = cat->FindItem(id);

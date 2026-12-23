@@ -757,7 +757,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         look(rec ? art(rec->id, 190) : "", "", "",
              own_ok ? "Song  \xC2\xB7  not in your music yet" : "Song  \xC2\xB7  a K.K. record",
              rec ? name_of(rec->id) : own_ok && songs > 0 ? "You have every K.K. song" : "K.K.'s songs are not read");
-        const bool sat = s.clock_ok && s.wday == 6;
+        const int days = NextKk(s);
+        const bool sat = days == 0;
         band_face = true;
         band_kk = true;
         band(3, std::string{Key} + "icon/npc/tkkA?s=40",
@@ -767,24 +768,14 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         hty = 50;
         bdy = 50;
         pill("p1", "Your music", "");
-        const int days = s.clock_ok ? (6 - s.wday + 7) % 7 : -1;
         std::string when;
         if (days >= 0) {
             static const char* const mon[] = {"Jan.", "Feb.", "Mar.", "Apr.", "May", "June",
                                               "July", "Aug.", "Sep.", "Oct.", "Nov.", "Dec."};
-            int y = s.y, mo = s.mo, d = s.d + days;
-            const auto dim = [](int yy, int mm) {
-                static const int n[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-                return mm == 2 && (yy % 4 == 0 && (yy % 100 != 0 || yy % 400 == 0)) ? 29 : n[(mm - 1) % 12];
-            };
-            if (mo >= 1 && mo <= 12) {
-                while (d > dim(y, mo)) {
-                    d -= dim(y, mo);
-                    if (++mo > 12)
-                        mo = 1, ++y;
-                }
-                when = "Sat. " + std::string{mon[mo - 1]} + " " + std::to_string(d);
-            }
+            static const char* const week[] = {"Sun.", "Mon.", "Tue.", "Wed.", "Thu.", "Fri.", "Sat."};
+            const int64_t at = pub::GameDay(s) + days;
+            const pub::Ymd g = pub::CivilFromDays(at);
+            when = std::string{week[((at % 7) + 11) % 7]} + " " + mon[g.m - 1] + " " + std::to_string(g.d);
         }
         const std::string note = rec && !rec->menu_icon.empty() && rec->menu_icon.rfind("Layout_MenuIcon_", 0) == 0
                                      ? std::string{Key} + "icon/menu/" + rec->menu_icon.substr(16) + "?s=44&trim=1"

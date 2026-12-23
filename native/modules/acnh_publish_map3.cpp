@@ -13,6 +13,7 @@
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
+#include "acnh_crit_sky.h"
 #include "acnh_critters.h"
 #include "acnh_lang.h"
 
@@ -257,6 +258,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     key = Mix(key, (uint64_t(ok) << 1) | uint64_t(clk) | (uint64_t(force) << 2) | (uint64_t(here) << 3) |
                        (uint64_t(mm_visit) << 4));
     key = Mix(key, clk ? (uint64_t(s.mo) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
+    key = Mix(key, static_cast<uint64_t>(s.weather_today + 2));
     key = Mix(key, mus_key);
     key = Mix(key, xs.collect_ok ? MixBytes(1, xs.collect_bits.data(), xs.collect_bits.size()) : 0);
     if (o_mm.key == key)
@@ -318,10 +320,15 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         uint32_t hrs;
     };
     std::vector<Row> now, later, rare;
+    int unsure = 0;
+    const std::vector<int> sky = WeatherDay(s);
     if (clk)
         for (int k = 0; k < 3; ++k)
-            for (const auto& c : cat->Critters(k)) {
-                const uint32_t hrs = CritterHours(*cat, k, c.item, s.mo, s.hemi);
+            for (const auto& c : cat->Book(k)) {
+                const critday::Under out = critday::Weather(CritterToday(*cat, k, c.item, s),
+                                                            CritterWeather(*cat, k, c.item), sky, s.h);
+                const uint32_t hrs = out.yes;
+                unsure += !donated.contains(c.item) && (out.maybe >> s.h & 1);
                 if (!hrs)
                     continue;
                 const auto* it = cat->FindItem(c.item);
@@ -350,6 +357,8 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         std::string t;
         if (clk && (nb || ns)) {
             t = (de ? "Museum: " : "Museum: ") + std::to_string(nb + ns) + (de ? " jetzt zu fangen" : " to catch now");
+        } else if (clk && unsure) {
+            t = de ? "Museum: bei Schnee unsicher, was da ist" : "Museum: not sure what is out in the snow";
         } else if (clk) {
             t = de ? "Museum: alle Insekten und Meerestiere von jetzt gespendet"
                : "Museum: all bugs and sea creatures out now donated";
@@ -503,19 +512,20 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         int64_t price;
     };
     std::vector<Row> kind_rows[3], kind_finds[3];
+    const auto in_book = [&](int k, uint16_t item) {
+        const auto& book = cat->Book(k);
+        return std::any_of(book.begin(), book.end(), [&](const auto& c) { return c.item == item; });
+    };
     for (int k = 0; k < 3; ++k) {
         std::vector<Row>& rows = kind_rows[k];
         std::vector<Row>& finds = kind_finds[k];
         if (ok)
             for (const auto& c : cat->Critters(k)) {
-                if (xs.Collected(c.item) || !(CritterHours(*cat, k, c.item, s.mo, s.hemi) & (1u << s.h)))
+                if (xs.Collected(c.item) || !(CritterToday(*cat, k, c.item, s) & (1u << s.h)))
                     continue;
-                // WHY: the rod's junk is in the fish table, and the two dived ones are sea creatures
-                if (k == 1) {
-                    const std::string en = cat->ItemName(Lang::USen, c.item);
-                    if (en == "boot" || en == "old tire" || en == "empty can" || en == "squid" || en == "sea butterfly")
-                        continue;
-                }
+                // WHY: the tour island's own weather is not read, so what needs rain is not promised there
+                if (k < 2 && (!in_book(k, c.item) || CritterWeather(*cat, k, c.item) == 4))
+                    continue;
                 const auto* it = cat->FindItem(c.item);
                 // WHY: the dive table (SeafoodStatusParam) also holds the Pearl (UnitIconPearl) and the communicator part (UnitIconPirateQuest); ItemParam names the 40 creatures "FtrDiveFish.."
                 if (k == 2 && it && !it->res_name.starts_with("FtrDiveFish")) {

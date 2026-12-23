@@ -153,7 +153,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             if (s.visitor_ok && s.visitor_today > 0 && !lab.empty() && s.visitor_label == lab) {
                 r.sub = "on your plaza today", r.v = "closed", r.dim = 1, order = 100000;
             } else if (s.clock_ok) {
-                const auto st = shops::At(shops::HoursOf(k.shop, shops::kOrdinance), s.h, s.mi);
+                const auto st = shops::At(shops::kHours[static_cast<size_t>(k.shop)], s.h, s.mi);
                 if (st.open)
                     r.v = HourWord(st.hour), r.sub = k.shop == 7 ? std::string{k.sub} : "until " + HourWord(st.hour),
                     r.bell = k.shop == 7 ? 1 : 0, order = st.left;
@@ -244,10 +244,9 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         } kShop[] = {{0, kLeaf, "Nook's Cranny"}, {1, kTailor, "Able Sisters"}};
         for (const auto& k : kShop) {
             Row r{k.pic, k.name};
-            if (s.clock_ok) {
-                const auto st = shops::At(shops::HoursOf(k.shop, shops::kOrdinance), s.h, s.mi);
-                r.sub = ShopLine(st);
-                if (!st.open)
+            if (const auto st = s.clock_ok ? shops::Now(k.shop, Ordinance(), s.h, s.mi) : std::nullopt) {
+                r.sub = ShopLine(*st);
+                if (!st->open)
                     r.v = "closed", r.dim = 1;
             }
             a.push_back(std::move(r));

@@ -80,14 +80,16 @@ void Publisher::BuildAbd(const live::LiveSnapshot& s) {
     o_abd.I("abd.wallet.on", wal ? 1 : 0);
     o_abd.T("abd.wallet", wal ? Num(s.wallet) : "");
     const bool next = on && s.clock_ok && s.mo >= 1 && s.mo <= 12 && s.d >= 1;
+    const pub::Ymd g = next ? pub::GameDate(s) : pub::Ymd{};
+    const facts::NextFirst first = next ? facts::FirstAfter(g.m, g.d, MonthDays(g.y, g.m)) : facts::NextFirst{1, 0};
     o_abd.I("abd.next.on", next ? 1 : 0);
     if (next) {
         static const char* en[12] = {"Jan.", "Feb.", "Mar.", "Apr.", "May", "June",
                                      "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."};
         static const char* dm[12] = {"Januar", "Februar", "M\xC3\xA4rz", "April", "Mai", "Juni",
                                      "Juli", "August", "September", "Oktober", "November", "Dezember"};
-        const int nm = s.mo % 12;
-        const int days = MonthDays(s.y, s.mo) - s.d + 1;
+        const int nm = first.month - 1;
+        const int days = first.days;
         o_abd.T("abd.next", de ? std::string{"am 1. "} + dm[nm] : std::string{"on "} + en[nm] + " 1");
         const std::string in = de ? (days == 1 ? std::string{"morgen"} : "in " + std::to_string(days) + " Tagen")
                                   : (days == 1 ? std::string{"tomorrow"} : "in " + std::to_string(days) + " days");
@@ -102,7 +104,7 @@ void Publisher::BuildAbd(const live::LiveSnapshot& s) {
     }
     const bool intr = save && next;
     o_abd.I("abd.int.on", intr ? 1 : 0);
-    o_abd.T("abd.int", intr ? (de ? "etwa " + Num(s.bank / 2000) + " Sternis" : "about " + Num(s.bank / 2000) + " Bells")
+    o_abd.T("abd.int", intr ? (de ? "etwa " + Num(facts::Interest(s.bank)) + " Sternis" : "about " + Num(facts::Interest(s.bank)) + " Bells")
                             : "");
     o_abd.I("abd.put.on", 0);
     o_abd.I("abd.miles.on", mil ? 1 : 0);

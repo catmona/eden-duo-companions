@@ -18,7 +18,9 @@
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
+#include "acnh_facts.h"
 #include "acnh_lang.h"
+#include "acnh_visit.h"
 
 namespace acnh {
 using namespace pub;
@@ -55,10 +57,10 @@ int SeasonOn(int64_t day) {
         return 3;
     if (c.m == 11 && NthWeekday(c.y, 11, 4, 4) == day)
         return 4;
-    if (c.m == 5 && c.d == 1)
-        return 5;
     return 0;
 }
+constexpr const char* SeasonRow[] = {"", "XmasEve", "Countdown", "Halloween", "HarvestFestival", "MayDay"};
+constexpr const char* TourneyRow[] = {"", "FishingConventionSpring", "InsectConvention1"};
 const char* const WdDe[] = {"So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"};
 const char* const WdLongEn[] = {"Sunday",   "Monday", "Tuesday", "Wednesday",
                                 "Thursday", "Friday", "Saturday"};
@@ -66,13 +68,13 @@ const char* const WdLongDe[] = {"Sonntag",    "Montag",  "Dienstag", "Mittwoch",
                                 "Donnerstag", "Freitag", "Samstag"};
 const char* const MonDe[] = {"Jan.", "Feb.", "März", "Apr.", "Mai",  "Juni",
                              "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."};
-std::string DateTxt(int64_t day, int64_t gd, int h, bool de) {
+std::string DateTxt(int64_t day, int64_t gd, int h, int until, bool de) {
     const Ymd c = CivilFromDays(day);
     const int w = WeekdayOf(day);
     const std::string m = de ? std::string{MonDe[c.m - 1]} : std::string{MonthShort[c.m - 1]} + (c.m == 5 ? "" : ".");
     if (day == gd && h < 5) // WHY: the game's day: hours 0-4 belong to the day before
-        return de ? std::string{WdDe[w]} + "., " + std::to_string(c.d) + ". " + m + ", bis 5 Uhr"
-                  : std::string{WdLongEn[w], 3} + "., " + m + " " + std::to_string(c.d) + ", until 5 AM";
+        return de ? std::string{WdDe[w]} + "., " + std::to_string(c.d) + ". " + m + ", bis " + std::to_string(until) + " Uhr"
+                  : std::string{WdLongEn[w], 3} + "., " + m + " " + std::to_string(c.d) + ", until " + std::to_string(until) + " AM";
     return de ? std::string{WdLongDe[w]} + ", " + std::to_string(c.d) + ". " + m
               : std::string{WdLongEn[w]} + ", " + m + " " + std::to_string(c.d);
 }
@@ -112,9 +114,9 @@ constexpr Vis Visits[] = {
     {"slo", "Selling plants", "Verkauft Pflanzen",
      "At his stall in the plaza", "An seinem Stand auf dem Platz"},
     {"cml", "Rugs, walls and floors", "Teppiche, Tapeten, Böden",
-     "Walking around the plaza", "Läuft beim Platz herum"},
+     "Walking around the island", "Läuft über die Insel"},
     {"cmlB", "Rugs, walls and floors", "Teppiche, Tapeten, Böden",
-     "Walking around the plaza", "Läuft beim Platz herum"},
+     "Walking around the island", "Läuft über die Insel"},
     {"hgc", "Fashion challenges", "Mode-Aufgaben", "Walking around the plaza",
      "Läuft beim Platz herum"},
     {"bey", "Buys fish for more", "Kauft Fische teurer", "Walking around the island",
@@ -183,9 +185,11 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             bday = static_cast<int>(res.size());
         res.push_back(std::move(e));
     }
-    // WHY: the tourney runs 5 AM-8 PM: the round ends at 6 PM and the host stays in the plaza till 8 PM
+    // WHY: the host is in the plaza 5 AM-8 PM (the event table's NpcBegin and NpcEnd), the rounds are inside those hours
     int tourney = s.clock_ok && s.hemi >= 0 && s.h >= 5 && s.h < 20 ? TourneyOn(gd, s.hemi) : 0;
-    int tour_state = tourney ? (s.h >= 18 ? 2 : 1) : 0;
+    int tour_end = 18;
+    const facts::Part rounds = EventPart(TourneyRow[tourney], s.h, &tour_end);
+    int tour_state = !tourney ? 0 : rounds == facts::Part::Before ? 3 : rounds == facts::Part::On ? 1 : 2;
     const bool ows = xs.visitors_ok &&
                      std::find(xs.visitors.begin(), xs.visitors.end(), "ows") != xs.visitors.end();
     const bool celeste_soon = ows && s.clock_ok && evcard::CelesteSoon(s.h);
@@ -196,11 +200,19 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         kk_state = s.h >= kk_start_h ? 3 : gw == 0 ? 4 : 2;
     else if (s.clock_ok && kk == 0 && gw >= 1 && gw <= 5)
         kk_state = 1;
-    int season = 0, season_in = -1;
+    int season = 0, season_in = -1, season_end = 5;
+    const auto season_on = [&](int64_t day) {
+        const int v = SeasonOn(day);
+        return v ? v : EventDay(SeasonRow[5], day, s.hemi) ? 5 : 0;
+    };
     if (s.clock_ok)
         for (int k = 0; k <= 14 && !season; ++k)
-            if ((season = SeasonOn(gd + k)) != 0)
+            if ((season = season_on(gd + k)) != 0) {
                 season_in = k;
+                if (EventPart(SeasonRow[season], s.h, &season_end) == facts::Part::Over && k == 0)
+                    season = 0, season_in = -1;
+            }
+    const bool season_last = s.h < 5 && season_in == 0 && season && season_on(gd + 1) != season;
     UpdateMuseum(s);
     const bool away = (place_kind >= 2 && place_kind <= 7);
     bool museum = !mus_give.empty() && !away;
@@ -208,7 +220,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     const auto in_hours = [&](const std::string& v) {
         if (v.rfind("boc", 0) == 0)
             return s.clock_ok && gw == 0 && s.h >= 5 && s.h < 12;
-        return true;
+        return !s.clock_ok || !visit::Gone(v, s.h);
     };
     std::string vis;
     if (s.visitor_ok && s.visitor_today > 0 && !s.visitor_label.empty() && in_hours(s.visitor_label))
@@ -240,7 +252,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     if (const SheetFake f = ReadSheetFake(); f.sheet) {
         const auto on = [&f](int sh) { return f.sheet == 1 || f.sheet == sh; };
         if (f.sheet == 3)
-            tourney = std::clamp(f.variant, 1, 2), tour_state = std::clamp(f.state, 1, 2);
+            tourney = std::clamp(f.variant, 1, 2), tour_state = std::clamp(f.state, 1, 3);
         if (on(4))
             celeste = true;
         if (f.sheet == 5)
@@ -286,22 +298,9 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         }
     int wx_now = -1, wx_to = -1, wx_h = -1;
     if (cat && s.clock_ok && s.weather_today >= 0) {
-        wx_now = WeatherNow(s);
-        const auto hours = cat->WeatherHours(s.weather_today);
-        const bool snow = SeasonColumn(s, "Snow") >= 1;
-        const auto wet = [](int t) { return t >= 4; };
-        const int end = s.h <= 4 ? 5 : 24;
-        if (wx_now >= 0)
-            for (int h = s.h + 1; h < end && h < static_cast<int>(hours.size()); ++h) {
-                int t = hours[static_cast<size_t>(h)];
-                if (snow && (t == 4 || t == 5))
-                    t += 2;
-                if (wet(t) != wet(wx_now)) {
-                    wx_to = t, wx_h = h;
-                    break;
-                }
-            }
-        if (wx_h >= 0 || wet(wx_now)) {
+        const facts::Sky sky = facts::Read(WeatherDay(s), s.h);
+        wx_now = sky.now, wx_to = sky.next_type, wx_h = sky.next;
+        if (wx_h >= 0 || facts::Wet(wx_now)) {
             live.push_back(11);
             live_vis.emplace_back();
         }
@@ -310,12 +309,15 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     const int wx_m = wx_h >= 0 ? wx_h * 60 + (wx_h < 5 ? 1440 : 0) : 1440 + 5 * 60;
     const auto ends_v = [&](int sh, const std::string& who) -> int {
         switch (sh) {
-        case 2: return who == "boc" ? 12 * 60 : 1440 + 5 * 60;
+        case 2: {
+            const int until = visit::Of(who).until;
+            return until < 0 ? 1 << 28 : until * 60 + (until <= 5 ? 1440 : 0);
+        }
         case 11: return wx_m;
-        case 3: return tour_state == 2 ? 20 * 60 : 18 * 60;
+        case 3: return tour_state == 2 ? 20 * 60 : tour_end * 60;
         case 4: return 1440 + 4 * 60;
         case 5: return 1440;
-        case 6: return (std::max(season_in, 0) + 1) * 1440 + 5 * 60;
+        case 6: return (std::max(season_in, 0) + 1) * 1440 + season_end * 60;
         case 9: case 10: return 1440 + 5 * 60;
         default: return 1 << 28;
         }
@@ -381,6 +383,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         ev.bday = who_of(9);
     ev.vis = vis, ev.kat = kat, ev.tourney = tourney, ev.tour_state = tour_state, ev.kk_state = kk_state;
     ev.season = season, ev.season_in = season_in, ev.gd = gd;
+    ev.season_end = season_last ? season_end : -1, ev.tour_end = tour_end;
     if (season)
         ev.host = who_of(6);
     ev.wish = s.wish;
@@ -485,12 +488,15 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
                                             "Erntedankfest", "Maifeiertag"};
     const auto where = [&](const std::string& v) -> std::string {
         const std::string b = v.substr(0, 3);
-        if (b == "slo") return L(": in the plaza", ": auf dem Platz");
-        if (b == "hgh" || b == "skk" || b == "cml" || b == "hgc") return L(": in the plaza", ": auf dem Platz");
-        if (b == "bey" || b == "chy") return L(": around the island", ": auf der Insel");
-        if (b == "gul") return L(": on the beach", ": am Strand");
-        if (b == "gst") return s.clock_ok && (s.h >= 19 || s.h < 5) ? L(": out tonight", ": heute Nacht da")
-                                                                    : L(": from 7 PM", ": ab 19 Uhr");
+        switch (visit::Of(v).where) {
+        case visit::Where::Plaza: return L(": in the plaza", ": auf dem Platz");
+        case visit::Where::Island: return L(": around the island", ": auf der Insel");
+        case visit::Where::Beach: return L(": on the beach", ": am Strand");
+        case visit::Where::Night:
+            return s.clock_ok && (s.h >= 20 || s.h < 5) ? L(": out tonight", ": heute Nacht da")
+                                                        : L(": from 8 PM", ": ab 20 Uhr");
+        default: break;
+        }
         if (b == "kpp" || b == "spn") return L(": in the plaza", ": auf dem Platz");
         return {};
     };
@@ -527,8 +533,13 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             break;
         }
         case 3:
-            lab = tourney == 1 ? L("Fishing Tourney: in the plaza", "Angelturnier: auf dem Platz")
-                               : L("Bug-Off: in the plaza", "Insektenturnier: auf dem Platz");
+            lab = tourney == 1 ? L("Fishing Tourney", "Angelturnier") : L("Bug-Off", "Insektenturnier");
+            if (tour_state == 3)
+                lab += L(": from 9 AM", ": ab 9 Uhr"), no_left = true;
+            else if (tour_state == 2)
+                lab += L(": it is over", ": vorbei"), no_left = true;
+            else
+                lab += L(": in the plaza", ": auf dem Platz");
             ic = std::string{Key} + "icon/item/" + (tourney == 1 ? "2377" : "2376") + "?s=48";
             break;
         case 4:
@@ -555,7 +566,9 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         }
         case 6:
             lab = !de ? season_en[season] : season == 4 ? "Erntedank" : season_de[season];
-            if (season_in == 0)
+            if (season_last)
+                lab += L(": until ", ": bis ") + clock_text(season_end), no_left = true;
+            else if (season_in == 0)
                 lab += L(": today", ": heute");
             else if (season_in == 1)
                 lab += L(": tomorrow", ": morgen");
@@ -593,9 +606,9 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             ic = face(res[bday].label, 48);
             break;
         case 11: {
-            const bool now_wet = wx_now >= 4;
+            const bool now_wet = facts::Wet(wx_now);
             const int t = now_wet ? wx_now : wx_to;
-            lab = wx_word(t) + (wx_h < 0 ? L(" all day", " den ganzen Tag")
+            lab = wx_word(t) + (wx_h < 0 ? (s.h >= 5 && s.h < 18 ? L(" all day", " den ganzen Tag") : L(" till ", " bis ") + clock_text(5))
                                          : (now_wet ? L(" till ", " bis ") : L(" from ", " ab ")) + clock_text(wx_h));
             ic = std::string{Key} + "ui/today/wx/" + std::to_string(t) + "?s=48&sky=1" +
                  (s.h < 6 || s.h >= 19 ? "&n=1" : "");
@@ -638,7 +651,7 @@ void Publisher::UpdateMuseum(const live::LiveSnapshot& s) {
                 items = book_items[k];
             if (k < 3) {
                 if (items.empty())
-                    for (const auto& c : cat->Critters(k))
+                    for (const auto& c : cat->Book(k))
                         items.push_back(static_cast<uint16_t>(c.item));
                 continue;
             }
@@ -713,12 +726,16 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
     }
     if (ev.tourney && who == (ev.tourney == 1 ? "bey" : "chy")) {
         kick = ev.tourney == 1 ? L("Fishing Tourney", "Angelturnier") : L("Bug-Off", "Insektenturnier");
-        if (ev.tour_state == 2) {
+        if (ev.tour_state == 3) {
+            clock(9, L("Starts today", "Beginnt heute"));
+            add(4, L("In the plaza", "Auf dem Platz"));
+            add(11, L("Trophies 100 · 200 · 300", "Pokale 100 · 200 · 300"));
+        } else if (ev.tour_state == 2) {
             add(7, L("The tourney is over", "Das Turnier ist vorbei"));
             add(21, L("Trade your points for prizes", "Tausch Punkte gegen Preise"));
             clock(20, L("In the plaza", "Auf dem Platz"), L("until 8 PM", "bis 20 Uhr"));
         } else {
-            clock(18, L("Ends today", "Endet heute"));
+            clock(ev.tour_end, L("Ends today", "Endet heute"));
             if (ev.tourney == 1)
                 add(28, L("1 a fish, +2 for 3 or more", "1 je Fisch, +2 ab 3 Fischen"));
             add(11, L("Trophies 100 · 200 · 300", "Pokale 100 · 200 · 300"));
@@ -794,9 +811,12 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
                                          : "In " + std::to_string(ev.season_in) + " days"),
                  de ? WdLongDe[w] : WdLongEn[w]);
         }
-        if (ev.season_in == 0 && s.h < 5)
-            add(3, DateTxt(ev.gd, ev.gd, s.h, de));
-        add(what_icon[ev.season], L(what_en[ev.season], what_de[ev.season]));
+        if (ev.season_end >= 0)
+            add(3, DateTxt(ev.gd, ev.gd, s.h, ev.season_end, de));
+        if (ev.season_end >= 0 && ev.season == 2)
+            add(11, L("Happy New Year!", "Frohes neues Jahr!"));
+        else
+            add(what_icon[ev.season], L(what_en[ev.season], what_de[ev.season]));
         if (diys) {
             progress(20, L("Festive DIYs", "Festliche DIYs"), ev3_learned, ev3_total);
             if (ev3_craft > 0)
@@ -893,10 +913,12 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
             }
         }
         add(who.rfind("gul", 0) == 0 ? 11 : 21, mine);
-        if (who == "boc")
-            clock(12, L("Leaves today", "Geht heute"));
-        else
-            clock(5, L("Leaves tomorrow", "Geht morgen"));
+        if (const visit::Stay stay = visit::Of(who); stay.where == visit::Where::Night && stay.from >= 0 && s.h >= 5 && s.h < stay.from)
+            clock(stay.from, L("Comes tonight", "Kommt heute Abend"));
+        else if (stay.until > 5)
+            clock(stay.until, stay.until == 12 ? L("Leaves today", "Geht heute") : L("Leaves tonight", "Geht heute Abend"));
+        else if (stay.until >= 0)
+            clock(stay.until, s.h < 5 ? L("Leaves today", "Geht heute") : L("Leaves tomorrow", "Geht morgen"));
         return true;
     }
     return false;

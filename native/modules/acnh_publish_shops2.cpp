@@ -20,7 +20,7 @@
 #include "acnh_field.h"
 #include "acnh_lang.h"
 #include "acnh_lang_grammar.h"
-#include "acnh_shops.h"
+#include "acnh_visit.h"
 
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
 #include <sys/system_properties.h>
@@ -170,11 +170,11 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         return n;
     };
     const int64_t today = s.clock_ok ? GameDay(s) : 0;
-    const auto hours = [&](int shop) -> std::string {
+    const auto hours = [&](std::string_view who) -> std::string {
         if (!s.clock_ok)
             return "";
-        const auto at = shops::At(shops::HoursOf(shop, shops::kOrdinance), s.h, s.mi);
-        return at.open ? "until " + Clock(at.hour) : "closed, opens " + Clock(at.hour);
+        const int until = visit::Of(who).until;
+        return until > 0 ? "until " + Clock(until) : "";
     };
 
     std::string fact, kind, name, look_icon, look_bg, band_txt, band_icon, band_face;
@@ -437,7 +437,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         const char* who = id == 3 ? "C.J." : "Flick";
         const char* what = id == 3 ? "fish" : "bugs";
         const auto is_kind = [&](uint16_t it) {
-            for (const auto& c : cat->Critters(ck))
+            for (const auto& c : cat->Book(ck))
                 if (c.item == it)
                     return true;
             return false;
@@ -670,9 +670,9 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     case 6:
     case 7:
     case 8: { // WHY: the visitors' stall stock is not read
-        const int shop = id == 6 ? 5 : id == 7 ? 2 : 3;
-        fact = std::string{"On the plaza today"} + kDot + hours(shop);
-        look_icon = std::string{Key} + "ui/npcphoto?who=" + (id == 6 ? "slo" : id == 7 ? "skk" : "cml") + "&s=190";
+        const std::string who = id == 6 ? "slo" : id == 7 ? "skk" : "cml", until = hours(who);
+        fact = visit::Today(visit::Of(who).where).en + (until.empty() ? "" : kDot + until);
+        look_icon = std::string{Key} + "ui/npcphoto?who=" + who + "&s=190";
         name = id == 6 ? "Shrubs and seeds" : id == 7 ? "Shoes and bags" : kTitles[id];
         s1 = 5;
         if (id == 6 && s.stock_ok) // WHY: Leif's stall is Land.Shop 0x490B38; Kicks' and Saharah's stock is not found
@@ -695,7 +695,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             if (grid_on && all > 0) {
                 const int n = static_cast<int>(grid.size());
                 note = "all " + std::to_string(n) + " for " + Num(all) + " Bells";
-                fact = hours(shop);
+                fact = until;
                 not_owned(grid);
                 const Slot* fresh = nullptr;
                 for (const auto& g : grid)

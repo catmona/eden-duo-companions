@@ -41,15 +41,13 @@ struct CardRole {
     const char *a1_en, *a1_de;
 };
 constexpr CardRole CardRoles[] = {
-    {"rcm", 2, "Shopkeeper", "Ladeninhaber", 2, "Nook's Cranny", "Nooks Laden", 3, "8 AM - 10 PM",
-     "8 - 22 Uhr"},
-    {"rct", 2, "Shopkeeper", "Ladeninhaber", 2, "Nook's Cranny", "Nooks Laden", 3, "8 AM - 10 PM",
-     "8 - 22 Uhr"},
+    {"rcm", 2, "Shopkeeper", "Ladeninhaber", 2, "Nook's Cranny", "Nooks Laden", 0, "", ""},
+    {"rct", 2, "Shopkeeper", "Ladeninhaber", 2, "Nook's Cranny", "Nooks Laden", 0, "", ""},
     {"rco", 3, "Resident Services", "Bürgerservice", 5, "Home loans and island plans",
      "Hauskredite und Inselpläne", 0, "", ""},
     {"doc", 3, "Airport", "Flughafen", 22, "Flights and mail", "Flüge und Post", 0, "", ""},
     {"hgh", 2, "Able Sisters", "Schneiderei", 17, "Clothes and accessories",
-     "Kleidung und Accessoires", 3, "9 AM - 9 PM", "9 - 21 Uhr"},
+     "Kleidung und Accessoires", 0, "", ""},
     {"hgs", 2, "Able Sisters", "Schneiderei", 19, "Custom designs", "Eigene Designs", 0, "", ""},
     {"hgc", 2, "Able Sisters", "Schneiderei", 9, "Fashion challenges", "Mode-Aufgaben", 0, "", ""},
     {"pge", 2, "The Roost", "Café", 23, "Coffee in the museum", "Kaffee im Museum", 0, "", ""},
@@ -427,6 +425,14 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 if (!has_day && role) {
                     text_row(role->i0, L(role->a0_en, role->a0_de));
                     text_row(role->i1, L(role->a1_en, role->a1_de));
+                    const std::string_view r = role->lab;
+                    if (const int shop = r == "rcm" || r == "rct" ? 0 : r == "hgh" ? 1 : -1;
+                        shop >= 0 && Ordinance() != shops::Ordinance::Unknown) {
+                        const shops::Hours w = shops::HoursOf(shop, Ordinance());
+                        const auto pm = [](int h) { return std::to_string(h > 12 ? h - 12 : h) + (h < 12 ? " AM" : " PM"); };
+                        text_row(3, de ? std::to_string(w.open) + " - " + std::to_string(w.close) + " Uhr"
+                                       : pm(w.open) + " - " + pm(w.close));
+                    }
                 }
             } else {
                 Catalog* cat = services.catalog;

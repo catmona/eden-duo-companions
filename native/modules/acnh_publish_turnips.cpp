@@ -38,13 +38,15 @@ void Publisher::BuildTurnips(const live::LiveSnapshot& s) {
     }
     in.de = static_cast<Lang>(lang) == Lang::EUde;
     in.hour = s.h;
+    if (const auto shop = shops::Now(0, Ordinance(), s.h, s.mi))
+        in.close = shop->open || shops::DayMinute(s.h, s.mi) < shop->a ? shops::HoursOf(0, Ordinance()).close : 0;
     in.width = [this](const std::string& t, int scale) { return widths.Measure(t) * scale / 10; };
 
     const int64_t ms = static_cast<int64_t>(live::NowMs());
     const bool still = turn_seen == 0 || ms - turn_seen > 1500;
     turn_seen = ms;
     uint64_t key = Mix(static_cast<uint64_t>(today), static_cast<uint64_t>(lang));
-    for (const int v : {in.now, in.buy, in.owned, in.stored, in.hour >= 12 ? 1 : 0})
+    for (const int v : {in.now, in.buy, in.owned, in.stored, in.hour >= 12 ? 1 : 0, in.close})
         key = Mix(key, static_cast<uint64_t>(v));
     key = MixBytes(key, in.price.data(), sizeof in.price);
     in.last = book.LastPattern();

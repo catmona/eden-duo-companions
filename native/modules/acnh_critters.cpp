@@ -149,8 +149,8 @@ CritterInfo FindCritterInfo(Catalog& cat, int kind, uint16_t item) {
         o.place[0] = "On the sea floor";
         o.place[1] = "Auf dem Meeresgrund";
     } else if (item == Coelacanth) {
-        o.place[0] = "Sea, only in rain or snow";
-        o.place[1] = "Meer, nur bei Regen oder Schnee";
+        o.place[0] = "Sea, only in the rain";
+        o.place[1] = "Meer, nur bei Regen";
     } else if (t->Has(ColFishPlace)) {
         for (const auto& p : FishPlaces)
             if (t->U(row, ColFishPlace) == Crc32(p.value)) {
@@ -159,6 +159,12 @@ CritterInfo FindCritterInfo(Catalog& cat, int kind, uint16_t item) {
             }
     }
     return o;
+}
+
+int CritterWeather(Catalog& cat, int kind, uint16_t item) {
+    if (kind == 0)
+        return FindCritterInfo(cat, kind, item).weather;
+    return kind == 1 && item == Coelacanth ? 4 : 7;
 }
 
 }

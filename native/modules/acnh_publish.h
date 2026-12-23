@@ -28,9 +28,11 @@
 #include "acnh_motion.h"
 #include "acnh_chk_pop.h"
 #include "acnh_ev_new.h"
+#include "acnh_facts.h"
 #include "acnh_home_bar.h"
 #include "acnh_kept.h"
 #include "acnh_seen.h"
+#include "acnh_shops.h"
 #include "acnh_sold_best.h"
 #include "acnh_ribbon.h"
 #include "acnh_turnip_book.h"
@@ -53,6 +55,8 @@ namespace acnh {
 /// Clock hours (bit h) critter `item` of `kind` (0 insect, 1 fish, 2 sea) appears in month `mo`
 /// (1-12), hemisphere `hemi`: 0 = not this month (acnh_publish_pages.cpp ActiveHours)
 uint32_t CritterHours(Catalog& cat, int kind, uint16_t item, int mo, int hemi);
+/// The same for the clock's own day, the old month until 5 AM on the 1st.
+uint32_t CritterToday(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s);
 
 /// Width the runtime measures for `text` at text_scale 10 with the package font ("ui:40":
 /// Seurat-B + ParkExt from the player's romfs), i.e. Canvas::MeasureText(text, 10).
@@ -298,6 +302,7 @@ private:
     struct EvDay {
         std::string bday, vis, kat, host; ///< labels: birthday resident, visitor, Katrina, season host
         int tourney = 0, tour_state = 0, kk_state = 0, season = 0, season_in = -1, wish = -1;
+        int season_end = -1, tour_end = 18; ///< clock hours; season_end only after midnight of its last day
         int64_t gd = 0, kk_on = 0;
     } ev;
     struct CardLine {
@@ -354,22 +359,38 @@ private:
     int PlayerFlag(const live::LiveSnapshot& s, std::string_view name);
     /// one bit per row of DropFlags (acnh_publish_today.cpp): that visit is done today
     uint32_t DropMask(const live::LiveSnapshot& s);
+    /// The island's ordinance in effect, Unknown while the land flags are not read.
+    shops::Ordinance Ordinance() const {
+        return shops::OrdinanceOf(xs.early_bird, xs.night_owl);
+    }
     /// UniqueID of an EventFlags<table> key ("EventFlagsPlayerParam" / "EventFlagsLandParam"), -1.
     int FlagUid(std::string_view table, std::string_view name);
     /// SeasonCalendar column `name` (_N/_S by hemisphere) of the game day (hours 0-4 = the day
     /// before): the first row whose Month/Day is on or after that day (0x98ae20); -1 unknown.
     int SeasonColumn(const live::LiveSnapshot& s, const char* name);
+    /// The game day's 24 weather types by clock hour, rain as snow on a snow day; empty = not read.
+    std::vector<int> WeatherDay(const live::LiveSnapshot& s);
     /// The game's weather type at the current hour (GetWeatherType 0x98d8a8), -1 unknown.
     int WeatherNow(const live::LiveSnapshot& s);
     /// Calendar-event day test of the event manager (CalendarEventParam), for IsSeasonal's
     /// SelectCalendarEvent rows: `label` on the game day (or within its ReadyDays before it).
     bool EventOn(const live::LiveSnapshot& s, std::string_view label, bool with_ready);
+    /// Is the event on that day by any of its CalendarEventParam rows?
+    bool EventDay(std::string_view label, int64_t day, int hemi) const;
+    /// The event's part of the game day at clock hour `h`, by the table's EventBegin and EventEnd;
+    /// `until` gets EventEnd. Not in the table: on all day.
+    facts::Part EventPart(std::string_view label, int h, int* until = nullptr) const;
     /// The event manager's date test for one CalendarEventParam row on `day` (days since
     /// 1970-01-01; 0x775530 without the label dispatch): year rule, date columns, Term span.
     bool RowOn(const Bcsv& t, size_t row, int64_t day, int hemi) const;
     /// K.K. Slider's concert on the game day (0x27d4550): 0 none, 1 NormalLive,
     /// 2 BirthdayLive, 3 FirstLive, -1 unknown (inputs not read).
     int KkDay(const live::LiveSnapshot& s, const live::ExtraSnapshot& x);
+    /// Game days until K.K.'s next show, 0 = today's is not over yet; -1 = none in 14 days, or not read.
+    int NextKk(const live::LiveSnapshot& s);
+    /// What Nook's Cranny pays now: a quarter of the item's price, a twentieth for the island's own
+    /// fruit, this half day's turnip price; 0 = it does not buy it now, or not read.
+    int64_t NookPays(const live::LiveSnapshot& s, uint16_t item);
     /// The DIY app's Seasonal Recipes rule for one recipe (today, hemisphere).
     bool SeasonalRecipe(const live::LiveSnapshot& s, const Catalog::Recipe& r);
     /// `text` as the game writes it into message `path`/`label`: when the label starts with the

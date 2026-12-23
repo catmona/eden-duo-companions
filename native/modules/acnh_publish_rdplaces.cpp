@@ -607,8 +607,8 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         if (s.bank >= 0 && s.clock_ok && s.mo >= 1 && s.mo <= 12) {
             static const char* const mon[] = {"Jan.", "Feb.", "Mar.",  "Apr.", "May",  "June",
                                               "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."};
-            itxt = std::string{"Interest on "} + mon[s.mo % 12] + " 1: about " +
-                   Num(s.bank / 2000) + " Bells";
+            itxt = std::string{"Interest on "} + mon[pub::GameDate(s).m % 12] + " 1: about " +
+                   Num(facts::Interest(s.bank)) + " Bells";
         }
         hero(ui + "pockets/savings?s=190&bare=1", "Savings",
              s.bank >= 0 ? Num(s.bank) + " Bells" : "Not read", 1, bell34, itxt,
@@ -914,7 +914,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                     all ? got * 1000 / all : -1, {}, {}, "");
         } else if (who == "ows") {
             title(name, "Tonight");
-            feature(pic, "", until(4).empty() ? "Visiting tonight" : until(4),
+            feature(pic, "", "Visiting tonight",
                     ui + "icon/timer?s=56", s.wish >= 0 ? Num(s.wish) + " wishes made tonight" : "",
                     -1,
                     {{"Gave you a recipe tonight", PlayerFlag(s, "OwsPresentTodayRecipe") > 0},
@@ -943,13 +943,13 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             const std::string wl = NpcLabel("Wisp");
             title(Msg("String/Npc/STR_SNpcName", wl.empty() ? who : wl, "Wisp"), "Tonight");
             hero(ui + "npcphoto?who=" + who + "&s=220", "",
-                 until(4).empty() ? "Visiting tonight" : until(4), 0, "", "", {});
+                 until(5).empty() ? "Visiting tonight" : until(5), 0, "", "", {});
             sh_pic = ui + "npcphoto?who=" + who + "&s=340";
-            std::string until4 = until(4);
-            if (const size_t e = until4.rfind(" left"); e != std::string::npos)
-                until4.resize(e);
+            std::string left = until(5);
+            if (const size_t e = left.rfind(" left"); e != std::string::npos)
+                left.resize(e);
             sh_kind = Msg("String/Npc/STR_SNpcName", wl.empty() ? who : wl, "Wisp") + " leaves in";
-            sh_big = until4.empty() ? "Visiting tonight" : until4;
+            sh_big = left.empty() ? "Visiting tonight" : left;
         }
         break;
     }

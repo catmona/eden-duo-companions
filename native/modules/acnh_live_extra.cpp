@@ -186,6 +186,8 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
             out.tailor_count = land(land_shop_gate[1]);
             out.tailor_ready = land(land_shop_gate[2]);
             out.hgh_bought = land(land_shop_gate[3]);
+            out.early_bird = land(land_early_bird);
+            out.night_owl = land(land_night_owl);
             for (size_t k = 0; k < out.rating.size(); ++k)
                 out.rating[k] = land(land_rating[k]);
             out.bridge_plus2 = land(land_bridge_plus2);

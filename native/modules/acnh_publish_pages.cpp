@@ -19,6 +19,7 @@
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
 #include "acnh_crit_caught.h"
+#include "acnh_crit_sky.h"
 #include "acnh_critters.h"
 #include "acnh_lang.h"
 #include "acnh_lang_grammar.h"
@@ -184,6 +185,11 @@ uint32_t CritterHours(Catalog& cat, int kind, uint16_t item, int mo, int hemi) {
     return ActiveHours(cat, kind, item, mo, hemi);
 }
 
+uint32_t CritterToday(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s) {
+    const uint32_t m = ActiveHours(cat, kind, item, s.mo, s.hemi);
+    return s.d == 1 && s.h < 5 ? critday::OverFirst(ActiveHours(cat, kind, item, (s.mo + 10) % 12 + 1, s.hemi), m) : m;
+}
+
 void Publisher::BuildBag(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     uint64_t key = Mix(0xba9, static_cast<uint64_t>(lang + 1));
@@ -202,7 +208,7 @@ void Publisher::BuildBag(const live::LiveSnapshot& s) {
     key = Mix(key, (uint64_t(s.donated.size()) << 32) | s.fruit);
     for (uint16_t id : s.donated)
         key = Mix(key, id);
-    key = Mix(key, (uint64_t(s.kabu_sun) << 8) | uint64_t(s.clock_ok ? s.wday * 2 + (s.h >= 12) : 99));
+    key = Mix(key, (uint64_t(s.kabu_sun) << 8) | uint64_t(s.clock_ok ? s.wday * 3 + (s.h >= 12 ? 2 : s.h >= 5) : 99));
     key = MixBytes(key, reinterpret_cast<const uint8_t*>(s.kabu.data()), sizeof s.kabu);
     if (o_bag.key == key)
         return;
@@ -277,15 +283,11 @@ void Publisher::BagRows(const live::LiveSnapshot& s, Catalog& cat) {
     if (bag_sel >= 0) {
         const live::Item& it = s.pockets[bag_sel];
         // WHY: sell price is ItemParam.Price / 4; the island's own fruit sells for a fifth of the foreign price (LEAD)
-        const auto* ci = cat.FindItem(it.id);
-        if (ci && ci->price > 0) {
-            const int64_t v = it.id == s.fruit ? ci->price / 20 : ci->price / 4;
-            if (v > 0)
-                row("d", nd, "sell", Num(v) + bells);
-        }
+        if (const int64_t v = NookPays(s, it.id); v > 0)
+            row("d", nd, "sell", Num(v) + bells);
         bool critter = false;
         for (int k = 0; k < 3 && !critter; ++k)
-            for (const auto& c : cat.Critters(k))
+            for (const auto& c : cat.Book(k))
                 if (c.item == it.id) {
                     critter = true;
                     break;
@@ -430,7 +432,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     key = Mix(key, (uint64_t(s.mo) << 8) | uint64_t(s.hemi + 1));
     key = Mix(key, s.order_ok);
     key = Mix(key, s.case_table != nullptr);
-    key = Mix(key, static_cast<uint64_t>(s.h));
+    key = Mix(key, (static_cast<uint64_t>(s.weather_today + 2) << 8) | static_cast<uint64_t>(s.h));
     key = Mix(key, s.clock_ok);
     key = Mix(key, crit_caught::Key(crit_caught_ms, live::NowMs()));
     if (o_crit.key == key)
@@ -1119,7 +1121,7 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
         o_bag.T("pk.v.name", ItemTitle(s, it.id, it.free, false));
         int kind = -1;
         for (int k = 0; k < 3 && kind < 0; ++k)
-            for (const auto& c : cat.Critters(k))
+            for (const auto& c : cat.Book(k))
                 if (c.item == it.id) {
                     kind = k;
                     break;
@@ -1189,8 +1191,7 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
         o_bag.I("pk.v.bandk", band.empty() ? 0 : kind == 0 ? 3 : kind > 0 ? 1 : 2);
         o_bag.I("pk.v.band.qa", kind == 0 ? 1 : 0);
         o_bag.I("pk.v.band.qx", widths.Measure(band) * 4 / 10 + 28);
-        const auto* ci = cat.FindItem(it.id);
-        const int64_t sell = ci && ci->price > 0 ? (it.id == s.fruit ? ci->price / 20 : ci->price / 4) : 0;
+        const int64_t sell = NookPays(s, it.id);
         int held = 0, stor = 0;
         for (int i = 0; i < s.pocket_slots && i < 40; ++i)
             if (!s.pockets[i].Empty() && s.pockets[i].id == it.id)
@@ -1214,8 +1215,7 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
         const int n = it.Empty() ? 0 : StackCount(cat, it);
         if (n <= 0)
             continue;
-        const auto* ci = cat.FindItem(it.id);
-        const int64_t v = ci && ci->price > 0 ? (it.id == s.fruit ? ci->price / 20 : ci->price / 4) : 0;
+        const int64_t v = NookPays(s, it.id);
         total += v * n;
         if (v > 0 && (low < 0 || v * n < low)) {
             low = v * n;

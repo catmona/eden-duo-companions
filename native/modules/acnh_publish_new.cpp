@@ -276,7 +276,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
         o.T("nx.count", "");
         o.I("nx.gy.bar", total ? have * 1000 / total : 0);
     } else if (scr == 3) {
-        const int wd = s.clock_ok ? std::clamp(s.wday, 0, 6) : 1;
+        const int wd = s.clock_ok ? static_cast<int>(((GameDay(s) % 7) + 11) % 7) : 1; // WHY: 1970-01-01 was a Thursday
         const Bcsv* prog = cat->Table("TVProgram");
         const Bcsv* day = cat->Table(WeekTables[wd]);
         const auto word_of = [&](uint32_t id) {
@@ -583,13 +583,10 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
     // ahead come from the island's weather seed through code the module does not have
     std::vector<std::pair<int, int>> seg;
     if (cat && s.clock_ok && s.weather_today >= 0) {
-        const auto hours = cat->WeatherHours(s.weather_today);
-        const bool snow = SeasonColumn(s, "Snow") >= 1;
+        const auto hours = WeatherDay(s);
         const int end = s.h <= 4 ? 5 : 29;
         for (int h = s.h; h < end && hours.size() == 24; ++h) {
-            int t = hours[static_cast<size_t>(h % 24)];
-            if (snow && (t == 4 || t == 5))
-                t += 2;
+            const int t = hours[static_cast<size_t>(h % 24)];
             const bool night = h % 24 < 6 || h % 24 >= 19;
             const int shown = t <= 1 ? (night ? 0 : 1) : t;
             // WHY: clear (0) and sunny (1) are one weather; the game draws sunny as the moon after

@@ -6,13 +6,19 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 
 namespace acnh::shops {
 
-/// The island's ordinance as far as it moves hours. Not read from the game yet: kOrdinance is the one place a
-/// later reading replaces.
-enum class Ordinance { None, EarlyBird, NightOwl };
-inline constexpr Ordinance kOrdinance = Ordinance::None;
+/// The ordinance in effect as far as it moves hours; Unknown = not read, so no hours are named.
+enum class Ordinance { Unknown, None, EarlyBird, NightOwl };
+
+/// From the land flags RegulationType2 and RegulationType3 (-1 not read).
+constexpr Ordinance OrdinanceOf(int early_bird, int night_owl) {
+    if (early_bird < 0 || night_owl < 0)
+        return Ordinance::Unknown;
+    return early_bird ? Ordinance::EarlyBird : night_owl ? Ordinance::NightOwl : Ordinance::None;
+}
 
 struct Hours {
     int open, close; ///< hours from midnight of the game day, 5..29
@@ -47,6 +53,13 @@ constexpr State At(Hours w, int h, int mi) {
     const bool open = t >= a && t < b;
     const int hr = open ? w.close : w.open;
     return {open, open ? b - t : 0, hr > 24 ? hr - 24 : hr, a, b};
+}
+
+/// The shop's state on the clock; none while the island's ordinance is not read (Harv's plaza has none).
+constexpr std::optional<State> Now(int shop, Ordinance o, int h, int mi) {
+    if (shop < 2 && o == Ordinance::Unknown)
+        return std::nullopt;
+    return At(HoursOf(shop, o), h, mi);
 }
 
 }

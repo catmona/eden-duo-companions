@@ -13,6 +13,7 @@
 #include "acnh_catalog.h"
 #include "acnh_crit_caught.h"
 #include "acnh_crit_day.h"
+#include "acnh_crit_sky.h"
 #include "acnh_critters.h"
 #include "acnh_lang.h"
 
@@ -88,10 +89,17 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     std::vector<Row> now, later;
     int nm = 0, nt = 0;
     std::vector<std::pair<int, uint32_t>> tmr;
+    critday::Waits waits;
     if (s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12) {
-        const auto hours = [&](int i, int mo) { return CritterHours(*cat, k, all[i].item, mo, s.hemi); };
-        const critday::Split sp = critday::Classify(todo, s.mo, s.h, s.d >= cal::MonthDays(s.y, s.mo), hours);
-        const auto leaving = [&](int i) { return !hours(i, s.mo % 12 + 1); };
+        const bool last_day = s.d >= cal::MonthDays(s.y, s.mo);
+        const auto hours = [&](int i, int mo) {
+            return mo == s.mo ? CritterToday(*cat, k, all[i].item, s)
+                              : critday::OverFirst(CritterHours(*cat, k, all[i].item, s.mo, s.hemi),
+                                                   CritterHours(*cat, k, all[i].item, mo, s.hemi));
+        };
+        critday::Split sp = critday::Classify(todo, s.mo, s.h, last_day, hours);
+        waits = critday::UnderSky(sp, WeatherDay(s), s.h, [&](int i) { return CritterWeather(*cat, k, all[i].item); });
+        const auto leaving = [&](int i) { return !CritterHours(*cat, k, all[i].item, s.mo % 12 + 1, s.hemi); };
         for (const auto& [i, m] : sp.now)
             now.push_back({i, m, leaving(i)});
         for (const auto& [i, m] : sp.later)
@@ -143,10 +151,16 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     o_crit.I("crit.t.n", std::min(nl, LaterRows));
     o_crit.T("crit.h.empty", nh ? ""
                              : !s.clock_ok ? (de ? "Die Inselzeit ist nicht zu sehen" : "The island's time can't be seen")
+                             : waits.unsure ? (de ? "Bei Schnee unsicher, was da ist" : "Not sure what is out in the snow")
+                             : waits.dry    ? (de ? "Der Rest wartet auf trockenes Wetter" : "The rest wait for dry weather")
                              : de          ? "Gerade ist nichts Neues draußen"
                                            : "Nothing new is out right now");
     o_crit.I("crit.clk", s.clock_ok ? 1 : 0);
-    o_crit.T("crit.h.empty2", s.clock_ok ? (de ? "Schau in der nächsten Stunde wieder" : "Check again next hour")
+    const int dry_at = facts::Read(WeatherDay(s), s.h).next < 0 ? 5 : facts::Read(WeatherDay(s), s.h).next;
+    o_crit.T("crit.h.empty2", s.clock_ok && nh == 0 && (waits.dry || waits.unsure)
+                                  ? (waits.unsure ? (de ? "Es schneit bis " : "It snows till ") : (de ? "Es regnet bis " : "It rains till ")) +
+                                        Clock(dry_at, de)
+                              : s.clock_ok ? (de ? "Schau in der nächsten Stunde wieder" : "Check again next hour")
                                          : (de ? "Die Liste kommt mit der Inselzeit" : "The list comes back with the island's time"));
     o_crit.T("crit.t.empty", !later.empty() ? ""
                              : !s.clock_ok ? (de ? "Später heute: auch mit der Inselzeit" : "Later today shows with it too")
@@ -218,7 +232,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
             crit_gone_r = gone;
             crit_gone_h = s.h;
             crit_gone_mi = s.mi;
-            crit_gone_hours = CritterHours(*cat, k, all[crit_gone_i].item, s.mo, s.hemi);
+            crit_gone_hours = CritterToday(*cat, k, all[crit_gone_i].item, s);
             crit_gone_leaving = !CritterHours(*cat, k, all[crit_gone_i].item, s.mo % 12 + 1, s.hemi);
             crit_caught_ms = live::NowMs();
         }
@@ -405,10 +419,10 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
             if (!fits(line))
                 line = day + one + hrs;
             o_crit.T("crit.tm.names", line);
-            o_crit.T("crit.v5.tn", nl <= 0           ? (de ? "Heute nichts mehr · dann morgen" : "None more tonight · then tomorrow")
-                                   : nl <= LaterRows ? (de ? N(nl) + " noch heute · dann morgen" : N(nl) + " more tonight · then tomorrow")
+            o_crit.T("crit.v5.tn", nl <= 0           ? (de ? "Heute nichts mehr · dann morgen" : "None more today · then tomorrow")
+                                   : nl <= LaterRows ? (de ? N(nl) + " noch heute · dann morgen" : N(nl) + " more today · then tomorrow")
                                    : de ? N(LaterRows) + " von " + N(nl) + " heute · dann morgen"
-                                        : N(LaterRows) + " of " + N(nl) + " tonight · then tomorrow");
+                                        : N(LaterRows) + " of " + N(nl) + " today · then tomorrow");
         } else {
             o_crit.T("crit.tm.head", "");
             o_crit.T("crit.tm.pic", "");

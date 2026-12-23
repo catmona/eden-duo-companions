@@ -58,6 +58,9 @@ struct ExtraSnapshot {
     /// the build conditions met (EnableTailorBuild), someone bought from Mabel on this visit
     /// (HghPeddlerPurchaceToday)
     int market_days = -1, tailor_count = -1, tailor_ready = -1, hgh_bought = -1;
+    /// Land.EventFlag RegulationType2 and RegulationType3: the Early Bird or Night Owl ordinance is in effect
+    /// (-1 not read)
+    int early_bird = -1, night_owl = -1;
     /// map page residents (mapzoom lane): the island's players = Land.PlayerVillagerAccountTable
     /// entries with a non-zero AccountUid (main.dat 0x1e34c0 + 0x48 k), name from that entry's
     /// PlayerId, PastDaysFromMade (personal.dat 0x1352e) from the player's loaded personal data
@@ -143,6 +146,7 @@ public:
     int land_museum_c[3] = {-1, -1, -1}; ///< land MuseumConstruction1/2/3
     /// land CountMarket1AfterBuild, CountTailorBuild, EnableTailorBuild, HghPeddlerPurchaceToday
     int land_shop_gate[4] = {-1, -1, -1, -1};
+    int land_early_bird = -1, land_night_owl = -1; ///< land RegulationType2 / RegulationType3
     std::array<int, ExtraSnapshot::DailyCount> flag_daily = {-1, -1, -1, -1, -1, -1, -1, -1};
     std::array<int, ExtraSnapshot::PlaceCount> land_place = {-1, -1, -1, -1, -1, -1};
     std::array<int, ExtraSnapshot::RateCount> land_rating = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};

@@ -27,6 +27,7 @@
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
 #include "acnh_cover.h"
+#include "acnh_facts.h"
 #include "acnh_held.h"
 #include "acnh_lang.h"
 #include "acnh_lang_grammar.h"
@@ -513,17 +514,21 @@ int Publisher::SeasonColumn(const live::LiveSnapshot& s, const char* name) {
     return -1;
 }
 
-int Publisher::WeatherNow(const live::LiveSnapshot& s) {
+std::vector<int> Publisher::WeatherDay(const live::LiveSnapshot& s) {
     // WHY: GetWeatherType 0x98d8a8: the game day's pattern (offline: the save's TodayWeatherPattern), its mWeatherType at the clock hour; on a snow day (SeasonCalendar Snow >= 1, 0x98ae20) rain -> snow, heavy rain -> heavy snow
     if (!services.catalog || !s.clock_ok || s.weather_today < 0)
-        return -1;
-    const auto hours = services.catalog->WeatherHours(s.weather_today);
-    if (hours.size() != 24 || s.h < 0 || s.h > 23)
-        return -1;
-    int t = hours[s.h];
-    if ((t == 4 || t == 5) && SeasonColumn(s, "Snow") >= 1)
-        t = t == 4 ? 6 : 7;
-    return t;
+        return {};
+    auto hours = services.catalog->WeatherHours(s.weather_today);
+    if (hours.size() != 24)
+        return {};
+    const bool snow = SeasonColumn(s, "Snow") >= 1;
+    for (int& t : hours)
+        t = facts::Fallen(t, snow);
+    return hours;
+}
+
+int Publisher::WeatherNow(const live::LiveSnapshot& s) {
+    return facts::Read(WeatherDay(s), s.h).now;
 }
 
 // WHY: gen_manifest's phone_pager anim is 250 ms ease_in_out, plus one runtime tick of publish latency
@@ -569,6 +574,34 @@ bool Publisher::RowOn(const Bcsv& t, size_t row, int64_t day, int hemi) const {
     return false;
 }
 
+bool Publisher::EventDay(std::string_view label, int64_t day, int hemi) const {
+    const Bcsv* t = services.catalog ? services.catalog->Table("CalendarEventParam") : nullptr;
+    if (!t)
+        return false;
+    const uint32_t klab = Bcsv::Key("LabelLong", "string64");
+    for (size_t r = 0; r < t->Rows(); ++r)
+        if (t->Str(r, klab) == label && RowOn(*t, r, day, hemi))
+            return true;
+    return false;
+}
+
+facts::Part Publisher::EventPart(std::string_view label, int h, int* until) const {
+    if (until)
+        *until = 5;
+    const Bcsv* t = services.catalog ? services.catalog->Table("CalendarEventParam") : nullptr;
+    const uint32_t klab = Bcsv::Key("LabelLong", "string64");
+    const uint32_t kb = Bcsv::Key("EventBegin", "u8"), ke = Bcsv::Key("EventEnd", "u8");
+    if (t && t->Has(kb) && t->Has(ke))
+        for (size_t r = 0; r < t->Rows(); ++r)
+            if (t->Str(r, klab) == label) {
+                const int end = static_cast<int>(t->U(r, ke)) % 24;
+                if (until)
+                    *until = end;
+                return facts::PartOf(static_cast<int>(t->U(r, kb)) % 24, end, h);
+            }
+    return facts::Part::On;
+}
+
 bool Publisher::EventOn(const live::LiveSnapshot& s, std::string_view label, bool with_ready) {
     // WHY: Ready (0x77a8f0): the event day is 1..ReadyDays days after the game day
     if (!services.catalog || !s.clock_ok)
@@ -576,24 +609,46 @@ bool Publisher::EventOn(const live::LiveSnapshot& s, std::string_view label, boo
     const Bcsv* t = services.catalog->Table("CalendarEventParam");
     if (!t)
         return false;
-    const uint32_t klab = Bcsv::Key("LabelLong", "string64");
-    size_t row = t->Rows();
-    for (size_t r = 0; r < t->Rows(); ++r)
-        if (t->Str(r, klab) == label) {
-            row = r;
-            break;
-        }
-    if (row == t->Rows())
-        return false;
     const int64_t today = GameDay(s);
-    if (RowOn(*t, row, today, s.hemi))
+    if (EventDay(label, today, s.hemi))
         return true;
-    const uint32_t kready = Bcsv::Key("ReadyDays", "u8");
-    const int ready = with_ready && t->Has(kready) ? static_cast<int>(t->U(row, kready)) : 0;
-    for (int k = 1; k <= ready; ++k)
-        if (RowOn(*t, row, today + k, s.hemi))
-            return true;
+    if (!with_ready)
+        return false;
+    const uint32_t klab = Bcsv::Key("LabelLong", "string64"), kready = Bcsv::Key("ReadyDays", "u8");
+    if (!t->Has(kready))
+        return false;
+    for (size_t r = 0; r < t->Rows(); ++r) {
+        if (t->Str(r, klab) != label)
+            continue;
+        for (int k = 1; k <= static_cast<int>(t->U(r, kready)); ++k)
+            if (RowOn(*t, r, today + k, s.hemi))
+                return true;
+    }
     return false;
+}
+
+int Publisher::NextKk(const live::LiveSnapshot& s) {
+    if (!s.clock_ok)
+        return -1;
+    live::LiveSnapshot c = s;
+    for (int k = facts::PartOf(5, 0, s.h) == facts::Part::Over ? 1 : 0; k < 14; ++k) {
+        const Ymd d = CivilFromDays(GameDay(s) + k);
+        c.y = d.y, c.mo = d.m, c.d = d.d, c.h = 12;
+        const int kk = KkDay(c, xs);
+        if (kk != 0)
+            return kk > 0 ? k : -1;
+    }
+    return -1;
+}
+
+int64_t Publisher::NookPays(const live::LiveSnapshot& s, uint16_t item) {
+    if (const int n = field::Turnips(item); n > 0) {
+        const int wd = s.clock_ok ? static_cast<int>(((GameDay(s) % 7) + 11) % 7) : 0; // WHY: 1970-01-01 was a Thursday
+        const uint32_t v = s.kabu_ok && wd >= 1 ? s.kabu[static_cast<size_t>(2 + (wd - 1) * 2 + (facts::DayHour(s.h) >= 7))] : 0;
+        return v < 10000 ? int64_t{v} * n : 0;
+    }
+    const auto* it = services.catalog ? services.catalog->FindItem(item) : nullptr;
+    return !it || it->price <= 0 ? 0 : item == s.fruit ? it->price / 20 : it->price / 4;
 }
 
 int Publisher::KkDay(const live::LiveSnapshot& s, const live::ExtraSnapshot& x) {
@@ -1408,6 +1463,10 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             for (int k = 0; k < 4; ++k)
                 if (extra.land_shop_gate[k] < 0)
                     extra.land_shop_gate[k] = FlagUid("EventFlagsLandParam", Gates[k]);
+            if (extra.land_early_bird < 0)
+                extra.land_early_bird = FlagUid("EventFlagsLandParam", "RegulationType2");
+            if (extra.land_night_owl < 0)
+                extra.land_night_owl = FlagUid("EventFlagsLandParam", "RegulationType3");
             static const char* const Rates[] = {"IslandEvaluationUnlock",
                                                 "IslandEvaluationClearTkkLive",
                                                 "SzaIslandEvaluationBeforeLife",
