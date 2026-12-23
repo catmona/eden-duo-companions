@@ -778,13 +778,15 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
             int room, pad = 40, most = 480;
         };
         for (const auto& [n, room, pad, most] :
-             {PlateRoom{"turn", 400}, PlateRoom{"trees", 220}, PlateRoom{"dig", 232}, PlateRoom{"rocks", 232},
+             {PlateRoom{"turn", 400}, PlateRoom{"trees", 220}, PlateRoom{"dig", 232, 40, 212},
+              PlateRoom{"rocks", 232, 40, 212},
               PlateRoom{"talk", 450}, PlateRoom{"extra", 380}, PlateRoom{"todo", 370}, PlateRoom{"drop", 256, 20, 152}})
-            if (k == std::string{"chk."} + n)
-                o_static.T(std::string{"chk.plate."} + n,
-                           std::string{Key} + "ui/sec/plate?k=" + n + "&w=" +
-                               std::to_string(std::min({static_cast<int>(widths.Measure(v)) / 2 + pad, room, most})) +
-                               "&cw=" + std::to_string(room) + "&h=36");
+            if (k == std::string{"chk."} + n) {
+                const int w = std::min({static_cast<int>(widths.Measure(v)) / 2 + pad, room, most});
+                o_static.T(std::string{"chk.plate."} + n, std::string{Key} + "ui/sec/plate?k=" + n + "&w=" +
+                                                              std::to_string(w) + "&cw=" + std::to_string(room) + "&h=36");
+                o_static.I(std::string{"chk.plate."} + n + ".w", w);
+            }
         if (k == "chk.title")
             plate("title", v, 44, 56, "2d8260");
         if (k == "turn.sell")
@@ -795,14 +797,11 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
             o_static.T("flow.plate", std::string{Key} + "ui/day/plate?w=" +
                                          std::to_string(static_cast<int>(widths.Measure(v)) / 2 + 40) +
                                          "&cw=366&h=36&c=e5edd5");
-        if (k == "flow.v5.pairs" || k == "flow.v5.goal")
-            o_static.T(k + ".plate", std::string{Key} + "ui/nameplate?w=" +
-                                         std::to_string(std::min(static_cast<int>(widths.Measure(v)) / 2 + 48, 394)) +
-                                         "&cw=394&h=56&c=2f7a5e");
-        if (k == "art.v5.rf")
-            o_static.T("art.v5.rf.plate", std::string{Key} + "ui/nameplate?w=" +
-                                              std::to_string(std::min(static_cast<int>(widths.Measure(v)) / 2 + 48, 394)) +
-                                              "&cw=394&h=56&c=2f7a5e");
+        if (k == "flow.v5.pairs" || k == "flow.v5.goal" || k == "art.v5.rf") {
+            const int w = std::min(static_cast<int>(widths.Measure(v)) / 2 + 48, 394);
+            o_static.T(k + ".plate", std::string{Key} + "ui/nameplate?w=" + std::to_string(w) + "&cw=394&h=56&c=2f7a5e");
+            o_static.I(k + ".plate.w", w);
+        }
     }
     const std::string nmp = Msg("LayoutMsg/MenuPointTopBar", "0001", "Nook Miles+");
     plate("nmp", nmp, 0, 44, "e4edd2");

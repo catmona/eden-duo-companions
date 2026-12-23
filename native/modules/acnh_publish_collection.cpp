@@ -223,12 +223,11 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
     o_artv5.T("art.v5.f1b", join(haunt));
     const bool here = s.visitor_ok && s.visitor_label == "fox";
     o_artv5.I("art.v5.redd", here);
-    const std::string left = de ? num(N - done - mine) + " Werke fehlen dem Museum noch" : num(N - done - mine) + " works still to find";
+    const std::string left = de ? num(N - done - mine) + " Werke fehlen noch" : num(N - done - mine) + " works still to find";
     const std::string f2 = here ? (de ? "Reiner ist heute da" : "Redd is here today")
-                           : s.visitor_ok ? (de ? "Reiner ist nicht da" : "Redd is not here")
-                                          : num(N - done - mine) + (de ? " Werke fehlen" : " works to find");
+                           : s.visitor_ok ? (de ? "Reiner ist heute weg" : "Redd isn't here today")
+                                          : left;
     o_artv5.T("art.v5.f2", f2);
-    o_artv5.I("art.v5.f2.w", widths.Measure(f2) * 4 / 10);
     o_artv5.T("art.v5.f2b", s.visitor_ok ? left : "");
     o_artv5.T("art.v5.f3", "");
     o_artv5.T("art.v5.f3b", "");
