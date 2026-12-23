@@ -903,7 +903,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             t.pic += "&trim=1";
             more.erase(more.begin());
         }
-        o.T("cal.t.head", here ? n.Say("Today", "Heute", "Aujourd'hui", "今日") : n.Say("In ", "Im ", "", "") + n.month(mo.m));
+        o.T("cal.t.head", here ? n.Say("Today", "Heute", "Aujourd'hui", "今日") : n.month(mo.m));
         o.T("cal.t.pic", t.pic);
         o.T("cal.t.name", t.name);
         o.T("cal.t.sub", t.sub);
@@ -974,6 +974,8 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     for (auto& [mk, d] : legend)
         if (mk.key == "bday" && !born.empty())
             mk.note = born;
+        else if ((today < first || today >= first + mo.days) && mk.key.starts_with("s:"))
+            mk.note = From(n, first + d - 1);
     std::vector<std::array<std::string, 3>> krows;
     std::vector<bool> tips, after;
     for (const auto& [mk, d] : legend) {

@@ -845,8 +845,11 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
                             ? "0902"
                         : cdef.rule == DiyRule::Seasonal ? "0905"
                                                          : "0904";
-    o_diy.T("diy.empty.txt", diy_rows.empty() ? Msg("LayoutMsg/MenuRecipe", empty) : "");
     const bool no_fav = diy_rows.empty() && std::string_view{empty} == "0901";
+    // WHY: the German message 0901 says "no recipes", not "no favourites"
+    o_diy.T("diy.empty.txt", !diy_rows.empty() ? ""
+                             : no_fav && lang == static_cast<int>(Lang::EUde) ? "Du hast noch keine Favoriten"
+                                                                             : Msg("LayoutMsg/MenuRecipe", empty));
     // WHY: the DIY app's tutorial (Dialog/DIALOG_Msg 5031) and its key guide's word (LayoutMsg/KeyGuide 3001)
     o_diy.T("diy.empty.how",
             !no_fav ? std::string{}
@@ -855,7 +858,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
                       Msg("LayoutMsg/KeyGuide", "3001", "Favorit") + "“ steht."
                 : "Open DIY Recipes on your NookPhone, choose a recipe and press the button marked \"" +
                       Msg("LayoutMsg/KeyGuide", "3001", "Favorite") + "\".");
-    o_diy.I("diy.empty.dy", no_fav ? -30 : 0);
+    o_diy.I("diy.empty.dy", no_fav ? -42 : 0);
     o_diy.T("diy.empty.icon", diy_rows.empty() ? std::string{Key} + "icon/menu/BookRecipe?s=132" : "");
     const std::string cname = Msg("String/STR_CategoryName", cdef.label);
     o_diy.T("diy.cat.sel.name", cname);

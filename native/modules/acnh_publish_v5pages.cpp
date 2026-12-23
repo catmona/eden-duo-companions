@@ -545,7 +545,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     o_crit.T("crit.c.leave", pill);
     o_crit.I("crit.c.leave.on", pill.empty() ? 0 : 1);
     // WHY: the card's right text edge and its title's line (patch_r1223fu32.py); beside the hours the pill lay on the time bar
-    const int pw = tw(pill, 5) + 28, px = barred ? 1118 - pw : 522 + tw(hrs, 5) + 16;
+    const int pw = tw(pill, 5) + 28, px = barred ? 1118 - pw : 542 + tw(hrs, 5) + 16;
     o_crit.I("crit.c.leave.dy", !barred ? 0 : word.empty() ? -288 : -306);
     o_crit.I("crit.c.leave.x", px);
     o_crit.I("crit.c.leave.w", pill.empty() ? 0 : pw);
