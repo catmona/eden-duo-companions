@@ -44,6 +44,7 @@
 #include "acnh_note_page.h"
 #include "acnh_page_priority.h"
 #include "acnh_page_read.h"
+#include "acnh_phone_drive.h"
 #include "acnh_notebook.h"
 #include "acnh_sheet_gate.h"
 #include "acnh_statelog.h"
@@ -162,7 +163,7 @@ public:
         return bag_sel;
     }
     bool PhoneDriveBusy() const {
-        return pdrv_target >= 0;
+        return pdrv.Busy();
     }
     /// The lab (acnh_lab.h): the data lane takes `xs` instead of reading the game; null = normal run.
     void LabExtra(const live::ExtraSnapshot* xs) {
@@ -343,7 +344,7 @@ private:
     void BuildScene(const live::LiveSnapshot& s, bool ready, Out& o);
     /// Talk card (tc.*), one per speaker, acnh_publish_scene.cpp; its pictures are the routes ui/t* (acnh_ui_tcard.cpp)
     void BuildCard(const live::LiveSnapshot& s, Out& o, bool up);
-    void DrivePhone(const live::Now& s, bool may_press, Out& o);
+    void DrivePhone(const live::Now& s, Out& o);
     /// acnh.diag.* (hidden overlay ui.diag, 5 taps on the phone clock) + one log line per change
     void BuildDiag(const EdenDsmodHostApi& host, const live::LiveSnapshot& s, int64_t sample_us);
     bool DiagAction(std::string_view action);
@@ -689,15 +690,7 @@ private:
     int64_t rib_name_w = 0; ///< island.name.w, for the band's width
     void PublishRibbonPick(Out& o);
 
-    int pdrv_target = -1; ///< app id (0..17), -1 = idle
-    bool pdrv_pressed_a = false;
-    int pdrv_settle = 0, pdrv_waiting = 0, pdrv_steps = 0;
-    uint64_t pdrv_start_ms = 0;
-    uint64_t pdrv_home_ms =
-        0; ///< first sample the home grid was up during this drive (0 = not yet)
-    uint64_t pdrv_press_ms = 0; ///< time of the last press
-    bool pdrv_last_dpad = false;
-    std::string pdrv_seen;
+    PhoneDrive pdrv;
     std::vector<int> apps; ///< published app ids (phone order)
     bool diag_on = false;
     int diag_taps = 0;

@@ -171,8 +171,11 @@ int Weekday(int y, int m, int d) {
 bool Reader::CheckPins(const Guest& g, std::string& diag) {
     dead_domains = 0;
     dead_pins.clear();
+    pins_read = true;
     for (const Pin* p : AllPins) {
-        if (!PinMatches(g, *p)) {
+        const PinState pin = ReadPin(g, *p);
+        pins_read = pins_read && pin != PinState::Unread;
+        if (pin != PinState::Same) {
             dead_domains |= PinDomains(p);
             if (dead_pins.size() < 200)
                 dead_pins += std::string{dead_pins.empty() ? "" : ","} + p->name;
@@ -1167,6 +1170,8 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
             chest_source = 0;
             return;
         }
+    } else if (!pins_read) {
+        CheckPins(g, out.diag);
     }
     // WHY: the host keeps the addresses of a game that is closing, and every read of it fails from then on; a running game's code word can fail for a tick
     uint32_t code = 0;
@@ -1611,6 +1616,8 @@ Live* LiveCreate(const EdenDsmodHostApi& host, const Services& services) {
 }
 
 void LiveDestroy(Live* live) {
+    if (live)
+        live->bag.Release();
     delete live;
 }
 

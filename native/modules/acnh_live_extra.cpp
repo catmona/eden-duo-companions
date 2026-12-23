@@ -61,14 +61,23 @@ const struct {
 
 bool ExtraReader::Resolve(const Guest& g) {
     resolved = false;
-    dead = 0;
     main_base = g.Base();
     main_size = g.host.main_size;
     houses_ms = daily_ms = 0;
     if (!main_base)
         return false;
+    CheckPins(g);
+    resolved = true;
+    return true;
+}
+
+void ExtraReader::CheckPins(const Guest& g) {
+    dead = 0;
+    pins_read = true;
     for (const auto& x : XPins) {
-        if (!PinMatches(g, *x.pin))
+        const PinState pin = ReadPin(g, *x.pin);
+        pins_read = pins_read && pin != PinState::Unread;
+        if (pin != PinState::Same)
             dead |= x.parts;
     }
     const auto at = [&](const XPin& p, size_t a, size_t o) { return PinData(g, p, a, o); };
@@ -78,11 +87,25 @@ bool ExtraReader::Resolve(const Guest& g) {
         dead |= XSave | XVisit;
     if (!session)
         dead |= XVisit;
-    if ((dead & XVisit) && g.host.log)
+    if (pins_read && (dead & XVisit) && g.host.log)
         g.host.log(g.host.userdata, EDEN_DSMOD_LOG_INFO,
                    "ACNH extra: visitor pins unmatched: visitors unread, no event row ever breathes as new");
-    resolved = true;
-    return true;
+}
+
+void ExtraReader::Forget(ExtraSnapshot& out) {
+    houses_ms = daily_ms = 0;
+    out.houses_ok = out.rating_ok = false;
+    out.npc_houses.clear();
+    ++out.houses_rev;
+    out.hotel_state = out.office_construction1 = out.market_construction2 = out.bridge_plus2 = -1;
+    out.shop_level_map = out.tailor_level = out.museum_level = out.camp_level = out.recipes = -1;
+    std::fill(std::begin(out.museum_construction), std::end(out.museum_construction), -1);
+    out.players.clear();
+    for (auto* list : {&out.talked, &out.friendship, &out.moving, &out.gave})
+        list->fill(-1);
+    out.rating.fill(-1);
+    out.daily.fill(-1);
+    out.place.fill(-1);
 }
 
 bool ExtraReader::MainDat(const Guest& g, uint64_t& mgr, uint64_t& set, uint64_t& data) const {
@@ -104,6 +127,8 @@ bool ExtraReader::SampleField(const Guest& g, const LiveSnapshot& s, uint64_t ev
     field_ms = now;
     if (!resolved || g.Base() != main_base || g.host.main_size != main_size)
         Resolve(g);
+    else if (!pins_read)
+        CheckPins(g);
     out.field.resize(field::LayerSize);
     uint64_t mgr = 0, set = 0, data = 0;
     uint8_t made[4] = {};
@@ -125,6 +150,8 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
                          ExtraSnapshot& out) {
     if (!resolved || g.Base() != main_base || g.host.main_size != main_size)
         Resolve(g);
+    else if (!pins_read)
+        CheckPins(g);
     const auto q = [&](uint64_t a, uint64_t& v) { return a && g.Get(a, v); };
 
     bool other = false;
@@ -139,7 +166,7 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
     known(slow_land, s.land_id, uint32_t{0});
     known(slow_player, s.player_no, -1);
     if (other)
-        houses_ms = daily_ms = 0;
+        Forget(out);
 
     // WHY: caught critters: ItemCollectBit at personal 0x49938
     out.collect_ok = false;

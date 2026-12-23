@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "acnh_goods.h"
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -262,25 +263,33 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     const int nm = std::min<int>(3, static_cast<int>(groups.size()));
     o_pmo.I("pmo.m.n", nm);
     o_pmo.I("pmo.m.none", nm == 0 ? 1 : 0);
+    constexpr int NameRoom = 158;
+    std::array<std::string, 3> big, small;
+    bool fits = true;
+    for (int j = 0; j < nm; ++j) {
+        const Group& g = groups[static_cast<size_t>(j)];
+        small[static_cast<size_t>(j)] = ItemTitle(s, g.id, g.free, g.n > 1);
+        big[static_cast<size_t>(j)] = FitName(widths, small[static_cast<size_t>(j)], 26, NameRoom, 1, false);
+        fits = fits && !big[static_cast<size_t>(j)].empty();
+    }
+    for (std::string& name : small)
+        name = fits || name.empty() ? std::string{} : FitName(widths, name, 20, NameRoom, 2, true);
+    if (!fits)
+        big.fill({});
+    o_pmo.I("pmo.m.two", std::any_of(small.begin(), small.end(), [](const std::string& n) { return n.find('\n') != std::string::npos; }) ? 1 : 0);
     for (int j = 0; j < 3; ++j) {
         const std::string p = "pmo.m" + std::to_string(j) + ".";
+        o_pmo.T("txt." + p + "name", big[static_cast<size_t>(j)]);
+        o_pmo.T("txt." + p + "small", small[static_cast<size_t>(j)]);
         if (j >= nm) {
             o_pmo.I(p + "on", 0);
             o_pmo.T(p + "icon", "");
-            o_pmo.T("txt." + p + "name", "");
             o_pmo.T("txt." + p + "v", "");
-            o_pmo.I(p + "two", 0);
             continue;
         }
         const Group& g = groups[static_cast<size_t>(j)];
         o_pmo.I(p + "on", 1);
         o_pmo.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(g.id) + "?s=96&trim=1");
-        const std::string name = ItemTitle(s, g.id, g.free, g.n > 1);
-        o_pmo.T("txt." + p + "name", name);
-        int letters = 0;
-        for (const char ch : name)
-            letters += (static_cast<unsigned char>(ch) & 0xC0) != 0x80 ? 1 : 0;
-        o_pmo.I(p + "two", letters > 10 ? 1 : 0);
         o_pmo.T("txt." + p + "v", Num(g.v));
     }
 }

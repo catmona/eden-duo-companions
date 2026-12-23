@@ -252,6 +252,7 @@ public:
     bool DriveBusy() const {
         return drive.state != Drive::Idle;
     }
+    void Release();
 
 private:
     enum class Kind { None, Move, Equip, Unequip, Fav, RingMove, RecipeFav };
@@ -286,6 +287,8 @@ private:
         bool req_owned = false; ///< this drive successfully placed the pending request
         bool cancelled = false; ///< only owned cleanup may run after a gate closes
         uint64_t personal = 0, actor = 0, record = 0; ///< identity at drive acceptance
+        int player_no = -1;
+        bool readable = false;
         Item8 displaced{};        ///< original item in the temporary first-class slot
         bool req_swapped = false; ///< the swap is in the pockets now (swap back before finishing)
         bool req_withdrawn =
@@ -320,6 +323,8 @@ private:
     bool ApplyAbs(uint64_t at, const uint8_t* expect, const uint8_t* value, uint8_t size);
     void StepDrive(const live::Guest& g, const live::Now& s, const View& v, bool view_ok,
                    bool forward_allowed, std::string& press);
+    bool Unswap(const View& v, bool with_record = true, bool with_request = true);
+    bool Undo(const live::Guest& g, const View& v, bool last_try);
     void StartMenuDrive();
     void Finish(int result, std::string msg);
     void PublishNow(); ///< bag.msg / card / ring.open in the current tick (Action)

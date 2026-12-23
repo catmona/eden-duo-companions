@@ -161,10 +161,14 @@ struct Writer::View {
 bool Writer::CheckPins(const live::Guest& g) {
     if (pins_base == g.Base())
         return pins_ok;
-    pins_base = g.Base();
+    pins_base = 0;
     pins_ok = true;
-    for (const BagPin* p : AllPins)
-        pins_ok = PinMatches(g, *p) && pins_ok;
+    bool read = true;
+    for (const BagPin* p : AllPins) {
+        const PinState pin = ReadPin(g, *p);
+        read = read && pin != PinState::Unread;
+        pins_ok = pins_ok && pin == PinState::Same;
+    }
     const std::pair<const BagPin*, std::pair<size_t, size_t>> at[ACount] = {
         {&PinHoldCmd, {92, 93}},   {&PinHoldF2, {127, 128}},  {&PinHoldF2, {138, 140}},
         {&PinSession, {0, 1}},     {&PinCycleRec, {4, 6}},    {&PinWrapColor, {5, 6}},
@@ -177,6 +181,8 @@ bool Writer::CheckPins(const live::Guest& g) {
         if (!addr[i])
             pins_ok = false;
     }
+    if (read)
+        pins_base = g.Base();
     return pins_ok;
 }
 
@@ -492,6 +498,21 @@ bool Writer::OverrideActive(const live::Guest& g, const View& v, int player_no, 
     ok = true;
     // WHY: after the NookPhone offline the record holds {FE FF.., flags 0x100}: no row, so not active
     return f.row && (StorageIsHandTool(f.storage) || f.cls == 0x1c);
+}
+
+void Writer::Release() {
+    if (drive.req_owned && drive.readable && have_host) {
+        const live::Guest g{host_copy};
+        live::Now s;
+        s.personal_ok = true;
+        s.personal_at = drive.personal;
+        s.actor_at = drive.actor;
+        s.player_no = drive.player_no;
+        View v;
+        if (ReadView(g, s, 0, v) && v.rec == drive.record)
+            Undo(g, v, true);
+    }
+    drive = {};
 }
 
 bool Writer::Apply(const View& v, const std::vector<Op>& ops) {
@@ -1007,6 +1028,7 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
             drive.personal = v.per;
             drive.actor = v.actor;
             drive.record = v.rec;
+            drive.player_no = s.player_no;
         }
         const bool forward = have_write && enabled && code && view && s.phone_ok && s.player_ok && !s.loading &&
                              equipment_allowed && v.session_ok && !v.online && v.override_ok &&
@@ -1085,6 +1107,63 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
     }
 }
 
+bool Writer::Unswap(const View& v, bool with_record, bool with_request) {
+    if (!drive.req_swapped)
+        return true;
+    Slot target, first;
+    if (!SlotOf(v.p, drive.target, target) || !SlotOf(v.p, drive.req_first, first) ||
+        v.p.ItemAt(target.holder, target.index) != drive.displaced ||
+        v.p.ItemAt(first.holder, first.index) != drive.item)
+        return false;
+    std::vector<Op> ops;
+    std::string w;
+    const bool taken = with_record && v.req == 0 && v.comp_ok && v.comp_item == drive.item &&
+                       v.p.tool == drive.item && LinkedSlot(v.p) == drive.req_first;
+    if (taken) {
+        if (!BuildReqSwapBack(v.p, drive.target, drive.req_first, v.cursor_rec, ops, w) &&
+            (w != "cursor" || !BuildMove(v.p, drive.target, drive.req_first, ops, w)))
+            return false;
+    } else {
+        if (!BuildMove(v.p, drive.target, drive.req_first, ops, w))
+            return false;
+        if (with_record && with_request && v.req == drive.req_cls) {
+            Op op;
+            op.base = Op::Rec;
+            op.off = RecRequest;
+            op.size = 4;
+            std::memcpy(op.expect.data(), &drive.req_cls, 4);
+            ops.push_back(op);
+        }
+    }
+    if (!Apply(v, ops))
+        return false;
+    drive.req_swapped = false;
+    if (!taken) {
+        drive.req_first = -1;
+        drive.req_withdrawn = true;
+    }
+    return true;
+}
+
+bool Writer::Undo(const live::Guest& g, const View& v, bool last_try) {
+    const bool same_player = v.per == drive.personal, same_record = v.rec == drive.record;
+    // WHY: another save or a new table of records leaves the old addresses to other data, so the old request is only taken back in the same table, and not from another player's record at the same place
+    const int64_t apart = static_cast<int64_t>(drive.record) - static_cast<int64_t>(v.rec);
+    const bool same_table = apart % int64_t{RecStride} == 0 && std::abs(apart) < int64_t{RecStride} * 8;
+    const uint32_t zero = 0;
+    uint32_t left = 0;
+    bool request = true;
+    if (drive.req_owned && same_table && (same_player || !same_record) &&
+        g.Get(drive.record + RecRequest, left) && left == drive.req_cls) {
+        if (ApplyAbs(drive.record + RecRequest, reinterpret_cast<const uint8_t*>(&drive.req_cls),
+                     reinterpret_cast<const uint8_t*>(&zero), 4))
+            request = false;
+        else if (!last_try)
+            return false;
+    }
+    return !same_player || Unswap(v, same_record, request) || last_try;
+}
+
 // WHY: the game's D-pad tool cycle searches from the record's cursor (0x2480808..0x2480a38): the target slot written there plus one DRight makes the game pull it out (0x2435300 -> cToolPullout)
 void Writer::StepDrive(const live::Guest& g, const live::Now& s, const View& v,
                        bool view_ok, bool forward_allowed, std::string& press) {
@@ -1095,48 +1174,15 @@ void Writer::StepDrive(const live::Guest& g, const live::Now& s, const View& v,
         drive = {};
         Finish(r, m);
     };
-    auto unswap = [&](bool with_record = true) -> bool {
-        if (!drive.req_swapped)
-            return true;
-        Slot target, first;
-        if (!SlotOf(v.p, drive.target, target) || !SlotOf(v.p, drive.req_first, first) ||
-            v.p.ItemAt(target.holder, target.index) != drive.displaced ||
-            v.p.ItemAt(first.holder, first.index) != drive.item)
-            return false;
-        std::vector<Op> ops;
-        std::string w;
-        const bool taken = with_record && v.req == 0 && v.comp_ok && v.comp_item == drive.item &&
-                           v.p.tool == drive.item && LinkedSlot(v.p) == drive.req_first;
-        if (taken) {
-            if (!BuildReqSwapBack(v.p, drive.target, drive.req_first, v.cursor_rec, ops, w) &&
-                (w != "cursor" || !BuildMove(v.p, drive.target, drive.req_first, ops, w)))
-                return false;
-        } else {
-            if (!BuildMove(v.p, drive.target, drive.req_first, ops, w))
-                return false;
-            if (with_record && v.req == drive.req_cls) {
-                Op op;
-                op.base = Op::Rec;
-                op.off = RecRequest;
-                op.size = 4;
-                std::memcpy(op.expect.data(), &drive.req_cls, 4);
-                ops.push_back(op);
-            }
-        }
-        if (!Apply(v, ops))
-            return false;
-        drive.req_swapped = false;
-        if (!taken) {
-            drive.req_first = -1;
-            drive.req_withdrawn = true;
-        }
-        return true;
-    };
     const uint64_t now = live::NowMs(), age = now - drive.start_ms;
-    if (!view_ok || (drive.record && !v.rec)) {
+    const bool expired = age >= TimeoutMs + UndoMs;
+    drive.readable = view_ok && (!drive.record || v.rec);
+    if (!drive.readable) {
         drive.cancelled = true;
         drive.undo_ms = 0;
-        if (!drive.req_owned)
+        if (expired && view_ok && v.per == drive.personal)
+            Unswap(v, false, false);
+        if (!drive.req_owned || expired)
             stop(3, "save");
         return;
     }
@@ -1144,24 +1190,13 @@ void Writer::StepDrive(const live::Guest& g, const live::Now& s, const View& v,
         drive.record = v.rec;
     if (!forward_allowed || v.actor != drive.actor || age > TimeoutMs || drive.steps > 60)
         drive.cancelled = true;
-    const bool same_player = v.per == drive.personal, same_record = v.rec == drive.record;
-    if (drive.cancelled || !same_player || !same_record) {
+    const bool same = v.per == drive.personal && v.rec == drive.record;
+    if (drive.cancelled || !same) {
         if (!drive.undo_ms)
             drive.undo_ms = now;
-        const bool last_try = now - drive.undo_ms >= UndoMs && age >= TimeoutMs + UndoMs;
-        if (same_player && !unswap(same_record) && !last_try)
+        if (!Undo(g, v, expired && now - drive.undo_ms >= UndoMs))
             return;
-        // WHY: another save or a new table of records leaves the old addresses to other data, so the old request is only taken back in the same table
-        const int64_t apart = static_cast<int64_t>(drive.record) - static_cast<int64_t>(v.rec);
-        const bool same_table = apart % int64_t{RecStride} == 0 && std::abs(apart) < int64_t{RecStride} * 8;
-        uint32_t left = 0;
-        const uint32_t zero = 0;
-        if (drive.req_owned && same_table && g.Get(drive.record + RecRequest, left) && left == drive.req_cls &&
-            !ApplyAbs(drive.record + RecRequest, reinterpret_cast<const uint8_t*>(&drive.req_cls),
-                      reinterpret_cast<const uint8_t*>(&zero), 4) &&
-            !last_try)
-            return;
-        if (!same_player || !same_record || (v.actor && v.actor != drive.actor))
+        if (!same || (v.actor && v.actor != drive.actor))
             stop(3, "player changed");
         else
             stop(2, age > TimeoutMs ? "timeout" : "equipment unavailable");
@@ -1252,7 +1287,7 @@ void Writer::StepDrive(const live::Guest& g, const live::Now& s, const View& v,
         }
         if (drive.req_swapped && v.req == 0 && v.comp_ok && v.comp_item == drive.item &&
             v.p.tool == drive.item && LinkedSlot(v.p) == drive.req_first) {
-            unswap();
+            Unswap(v);
             return;
         }
         if (++drive.waiting <= ReqWaitMax)
@@ -1263,7 +1298,7 @@ void Writer::StepDrive(const live::Guest& g, const live::Now& s, const View& v,
             return;
         }
         if (drive.req_swapped) {
-            unswap();
+            Unswap(v);
             return;
         }
         if (v.req == drive.req_cls) {

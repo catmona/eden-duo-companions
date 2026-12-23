@@ -146,9 +146,11 @@ public:
 
 private:
     bool Resolve(const Guest& g);
+    void CheckPins(const Guest& g);
+    void Forget(ExtraSnapshot& out);
     /// The save manager, its set of save objects and the main.dat bytes of the running game.
     bool MainDat(const Guest& g, uint64_t& mgr, uint64_t& set, uint64_t& data) const;
-    bool resolved = false;
+    bool resolved = false, pins_read = false;
     uint64_t main_base = 0, main_size = 0;
     uint32_t dead = 0; ///< parts whose pins did not match
     uint64_t houses_ms = 0, houses_source = 0, field_ms = 0;

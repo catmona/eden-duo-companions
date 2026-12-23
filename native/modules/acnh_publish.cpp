@@ -359,7 +359,7 @@ live::Need Publisher::WhatToRead() const {
     n.residents = page == 1 || page == 5 || page == 2;
     n.scene = true;
     // WHY: the phone's app (cExecContent) is told by the home grid's cursor, so the grid is read on every page while the phone is up
-    n.phone = page == 4 || page == 6 || pdrv_target >= 0 || phone_was_open;
+    n.phone = page == 4 || page == 6 || pdrv.Busy() || phone_was_open;
     n.recipes = n.recipes || n.phone;
     n.pockets = n.money = n.recipes = n.chest = n.today = n.kabu = n.profile = true;
     n.residents = n.museum = n.wish = true;
@@ -1634,7 +1634,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     BuildPmo(s);
     Emit(host, o_pmo);
     Out drive;
-    DrivePhone(read, read.MayPressPhone(phone_available), drive);
+    DrivePhone(read, drive);
     Emit(host, drive);
     {
         const uint64_t now = live::NowMs();
@@ -1947,15 +1947,9 @@ bool Publisher::Action(const char* action, int64_t a) {
     if (n == "phone_open") {
         if (phone_pg_ms && live::NowMs() - phone_pg_ms < PhoneSlideMs)
             return false;
-        if (!phone_available || pdrv_target >= 0 || v < 0 || v >= static_cast<int>(apps.size()))
+        if (!phone_available || pdrv.Busy() || v < 0 || v >= static_cast<int>(apps.size()))
             return false;
-        pdrv_target = apps[v];
-        pdrv_pressed_a = false;
-        pdrv_settle = pdrv_waiting = pdrv_steps = 0;
-        pdrv_home_ms = pdrv_press_ms = 0;
-        pdrv_last_dpad = false;
-        pdrv_seen.clear();
-        pdrv_start_ms = live::NowMs();
+        pdrv.Start(apps[v], live::NowMs());
         return true;
     }
     return false;

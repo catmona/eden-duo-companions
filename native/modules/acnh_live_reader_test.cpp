@@ -69,6 +69,13 @@ struct Game {
     void Player(uint8_t no) {
         w.Set(PinData(g, live::PinLocalPlayerNo, 0, 1), no);
     }
+    void Visitors() {
+        w.Set(Tree + 0x70 + 0x1bf240, Data + live::M::VisitorNpc);
+        w.Set(Tree + 0x70 + 0x1a0b50, Data + 0x48DA30);
+        w.Set(Data + 0x48DA30, int32_t{2});
+        w.Set(Tree + 0x70 + 0xe75f0, Data + 0x22ED00);
+        w.Set(PinData(g, live::XPinCeleste, 0, 1), uint64_t{0});
+    }
     void Land(uint32_t id) {
         w.Set(Data + 0x1E34C0 + 0x10, id);
     }
@@ -131,17 +138,55 @@ void AClosedGameIsGone() {
     CHECK(!a.Tick().game_gone && a.snap.save_ok);
 }
 
-void ATickThatReadsNoPlaceSaysSo() {
+void OneFailedReadOfAPinKeepsTheReaders() {
+    const auto check = [](const CodePin& pin) {
+        Game a;
+        a.Visitors();
+        a.w.broken = {Main + pin.offset};
+        a.Extra(a.Tick());
+        a.w.broken.clear();
+        a.Extra(a.Tick());
+        const bool own = a.snap.code_ok && a.snap.dead_pins.empty() && a.snap.save_ok && a.snap.clock_ok;
+        if (!own || !a.xs.visitors_ok || !a.xs.houses_ok) {
+            std::printf("FAIL the code at %s could not be read in the first tick: reader %d, visitors %d, map %d\n",
+                        pin.name, own, a.xs.visitors_ok, a.xs.houses_ok);
+            ++fails;
+        }
+    };
+    for (const CodePin* pin : live::AllPins)
+        check(*pin);
+    for (const auto& x : live::XPins)
+        check(*x.pin);
+    Game b;
+    b.w.Set(Main + live::PinClock.offset, uint32_t{0});
+    for (int i = 0; i < 3; ++i)
+        b.Tick();
+    CHECK(!b.snap.code_ok && !b.snap.clock_ok && b.snap.save_ok);
+}
+
+void AnotherIslandForgetsTheOldOne() {
     Game a;
-    a.Tick();
-    CHECK(live::Now{a.snap}.stage_name == "MainField");
-    a.w.broken = {PinData(a.g, live::PinStageName, 0, 2)};
-    live::Need need;
-    a.reader.Sample(a.g, need, a.snap);
-    CHECK(live::Now{a.snap}.stage_name.empty());
-    a.w.broken.clear();
-    a.reader.Sample(a.g, need, a.snap);
-    CHECK(live::Now{a.snap}.stage_name == "MainField");
+    a.extra.flag_daily[0] = 5;
+    a.extra.land_hotel_built = 1, a.extra.land_hotel_work = 2, a.extra.land_place[0] = 3;
+    a.w.Set(Data + 0x22ED00 + 2, uint16_t{1});
+    a.w.Set(Data + 0x48DA30, int32_t{2});
+    a.w.Set(Data + 0x1E34C0, uint8_t{1});
+    a.Extra(a.Tick());
+    CHECK(a.xs.hotel_state == 2 && a.xs.shop_level_map == 2 && a.xs.players.size() == 1 && a.xs.place[0] == 0);
+    a.Land(78);
+    const auto& s = a.Tick();
+    live::ExtraReader::Need none;
+    a.held.Undo(a.xs);
+    a.extra.Sample(a.g, s, none, a.xs);
+    a.held.Step(s, a.xs, live::NowMs());
+    CHECK(a.xs.hotel_state == -1);
+    CHECK(a.xs.shop_level_map == -1 && a.xs.tailor_level == -1 && a.xs.museum_level == -1 && a.xs.camp_level == -1);
+    CHECK(a.xs.players.empty());
+    CHECK(a.xs.npc_houses.empty());
+    CHECK(a.xs.rating[0] == -1 && a.xs.bridge_plus2 == -1 && a.xs.museum_construction[0] == -1);
+    CHECK(a.xs.daily[0] == -1 && a.xs.place[0] == -1 && a.xs.talked[0] == -1 && a.xs.recipes == -1);
+    a.Extra(a.Tick());
+    CHECK(a.xs.hotel_state == 2 && a.xs.players.size() == 1 && a.xs.place[0] == 0);
 }
 
 void AnotherPlayerIsReadAtOnce() {
@@ -183,11 +228,7 @@ void AnotherPlayerIsReadAtOnce() {
 
 void AHeldClockFindsNoVisitors() {
     Game a;
-    a.w.Set(Tree + 0x70 + 0x1bf240, Data + live::M::VisitorNpc);
-    a.w.Set(Tree + 0x70 + 0x1a0b50, Data + 0x48DA30);
-    a.w.Set(Data + 0x48DA30, int32_t{2});
-    a.w.Set(Tree + 0x70 + 0xe75f0, Data + 0x22ED00);
-    a.w.Set(PinData(a.g, live::XPinCeleste, 0, 1), uint64_t{0});
+    a.Visitors();
     a.Extra(a.Tick());
     CHECK(a.xs.visitors_ok && a.xs.visitors == std::vector<std::string>{"boc"} && a.xs.online_ok);
     a.w.broken = {PinData(a.g, live::PinClock, 0, 1)};
@@ -211,7 +252,8 @@ int main() {
     AGameThatStartsLateIsRead();
     OneFailedReadOfTheCodeEndsNothing();
     AClosedGameIsGone();
-    ATickThatReadsNoPlaceSaysSo();
+    OneFailedReadOfAPinKeepsTheReaders();
+    AnotherIslandForgetsTheOldOne();
     AnotherPlayerIsReadAtOnce();
     AHeldClockFindsNoVisitors();
     std::printf(fails ? "%d checks failed\n" : "acnh_live_reader_test: all passed\n", fails);

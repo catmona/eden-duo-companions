@@ -609,6 +609,7 @@ if(BUILD_TESTING AND NOT ANDROID)
     dsmod_add_test(dsmod-acnh-lab KEEP_ASSERTS SOURCES acnh_lab_test.cpp acnh_lab.cpp)
     dsmod_add_test(dsmod-acnh-live-save SOURCES acnh_live_save_test.cpp acnh_live_save.cpp acnh_live_scene.cpp)
     dsmod_add_test(dsmod-acnh-live-reader SOURCES acnh_live_reader_test.cpp acnh_live_save.cpp acnh_live_scene.cpp acnh_talk.cpp)
+    dsmod_add_test(dsmod-acnh-phone-drive SOURCES acnh_phone_drive_test.cpp acnh_phone_drive.cpp acnh_live_scene.cpp)
     dsmod_add_test(dsmod-acnh-bag-live SOURCES acnh_bag_live_test.cpp acnh_bag_live.cpp acnh_bag.cpp acnh_live_scene.cpp acnh_bcsv.cpp)
 endif()
 

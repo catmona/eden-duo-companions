@@ -260,7 +260,8 @@ struct Now {
     Now() = default;
     explicit Now(const LiveSnapshot& s);
     bool MayPressPhone(bool menu_flag) const {
-        return menu_flag && flags_ok && save_ok && personal_ok && !stage_name.empty();
+        return menu_flag && flags_ok && save_ok && personal_ok && !stage_name.empty() && player_ok &&
+               !loading;
     }
 };
 
@@ -382,7 +383,7 @@ private:
     std::vector<LiveSnapshot::AppDef> app_defs; ///< cached once valid
     bool app_defs_sent = false;                 ///< app_defs copied into the snapshot
 
-    bool resolved = false;
+    bool resolved = false, pins_read = false;
     uint32_t dead_domains = 0; ///< domains whose pins did not match
     std::string dead_pins;     ///< their names (diagnostics)
     uint64_t main_base = 0, main_size = 0;
