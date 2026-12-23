@@ -234,22 +234,20 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
     const uint64_t now_ms = NowMs();
     if (need.daily && (!daily_ms || now_ms - daily_ms >= 1000)) {
         daily_ms = now_ms;
-        for (size_t i = 0; i < out.daily.size(); ++i) {
+        bool failed = !s.save_ok || !s.main_dat || !s.personal_at;
+        const auto flag = [&](uint64_t base, int uid, int n) {
             uint16_t v = 0;
-            const int uid = flag_daily[i];
-            out.daily[i] = s.personal_at && uid >= 0 && uid <= 0x7ff &&
-                                   g.Get(s.personal_at + P::EventFlag + static_cast<uint64_t>(uid) * 2, v)
-                               ? v
-                               : -1;
-        }
-        for (size_t i = 0; i < out.place.size(); ++i) {
-            uint16_t v = 0;
-            const int uid = land_place[i];
-            out.place[i] = s.save_ok && s.main_dat && uid >= 0 && uid < 640 &&
-                                   g.Get(s.main_dat + 0x22ED00 + static_cast<uint64_t>(uid) * 2, v)
-                               ? v
-                               : -1;
-        }
+            if (!base || uid < 0 || uid >= n)
+                return -1;
+            if (g.Get(base + static_cast<uint64_t>(uid) * 2, v))
+                return int{v};
+            failed = true;
+            return -1;
+        };
+        for (size_t i = 0; i < out.daily.size(); ++i)
+            out.daily[i] = flag(s.personal_at ? s.personal_at + P::EventFlag : 0, flag_daily[i], 0x800);
+        for (size_t i = 0; i < out.place.size(); ++i)
+            out.place[i] = flag(s.save_ok && s.main_dat ? s.main_dat + 0x22ED00 : 0, land_place[i], 640);
         // WHY: villager memory: 10 x 0x13230 from main.dat 0x120, 8 records of 0x5F0 from +4 = the player it is about (PlayerId, as personal 0xC248), then one byte per EventFlagsNpcMemoryParam id
         constexpr size_t IdSize = 0x38;
         std::array<uint8_t, IdSize> me{};
@@ -263,6 +261,8 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
             uint8_t mt = 0; // WHY: MoveType (NHSE Villager2 0x1267a; MovingOut = bit 2)
             if (s.save_ok && s.main_dat && g.Get(s.main_dat + 0x120 + v * 0x13230 + 0x1267a, mt))
                 out.moving[v] = (mt & 2) != 0;
+            else
+                failed = true;
             for (int k = 0; id_ok && k < 8; ++k) {
                 std::array<uint8_t, IdSize + 0x80> r;
                 if (!g.Read(s.main_dat + 0x120 + v * 0x13230 + 4 + k * 0x5F0u, r.data(), r.size())) {
@@ -280,6 +280,9 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
             }
         }
         out.recipes = all ? got : -1;
+        // WHY: a value that failed is held for hold::SaveGapMs only, so it is read again before the hold ends
+        if (failed || !all)
+            daily_ms = now_ms - 900;
     }
 
     out.visitors_ok = false;
@@ -304,8 +307,9 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
         uint64_t sess = 0, s28 = 0;
         int32_t s80 = 0;
         ok = ok && g.Get(visit + 0x74, cel) && g.Get(shop, level);
-        out.online = q(session, sess) && sess && q(sess + 0x28, s28) && s28 &&
-                     g.Get(sess + 0x80, s80) && s80 == 1;
+        out.online_ok = session && g.Get(session, sess) &&
+                        (!sess || (g.Get(sess + 0x28, s28) && (!s28 || g.Get(sess + 0x80, s80))));
+        out.online = out.online_ok && sess && s28 && s80 == 1;
         out.online_players = -1;
         uint64_t sobj = 0;
         uint8_t np = 0;

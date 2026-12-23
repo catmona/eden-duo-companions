@@ -101,7 +101,7 @@ void Publisher::BuildPhone(const live::LiveSnapshot& s) {
     o_phone.I("app.sel", app_sel);
 }
 
-void Publisher::DrivePhone(const live::LiveSnapshot& s, Out& o) {
+void Publisher::DrivePhone(const live::Now& s, Out& o) {
     // WHY: the phone's first open (ZL -> cChangeSmartPhone -> cExecDevice) takes well over 10 s headless and the grid ignores the D-pad while it animates, so presses are re-sent after 700 ms (A / B / ZL after 1.5 s) within a 20 s cursor budget and a 60 s guard
     constexpr int Settle = 3;
     constexpr uint64_t TotalMs = 60000, GridMs = 20000, HomeQuietMs = 700, DpadRetryMs = 700,
@@ -129,6 +129,7 @@ void Publisher::DrivePhone(const live::LiveSnapshot& s, Out& o) {
         if (now - pdrv_start_ms > TotalMs || (pdrv_home_ms && now - pdrv_home_ms > GridMs) ||
             pdrv_steps > 60) {
             finish();
+        } else if (s.phone_ui_torn) {
         } else if (pdrv_pressed_a && !home && s.phone_open) {
             finish();
         } else if (pdrv_settle < Settle) {

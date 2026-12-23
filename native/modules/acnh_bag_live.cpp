@@ -208,7 +208,7 @@ uint32_t Writer::ReqClassFor(const Pockets& p, int s, int& first) const {
     return static_cast<uint32_t>(slot_cls[s]);
 }
 
-bool Writer::ReadView(const live::Guest& g, const live::LiveSnapshot& s, uint64_t ui_root,
+bool Writer::ReadView(const live::Guest& g, const live::Now& s, uint64_t ui_root,
                       View& v) {
     v = {};
     v.per = s.personal_ok ? s.personal_at : 0;
@@ -469,7 +469,9 @@ bool Writer::OverrideActive(const live::Guest& g, const View& v, int player_no, 
     uint64_t gp = 0;
     if (!addr[AOverride] || !g.Get(addr[AOverride], gp))
         return false;
-    if (!gp || player_no < 0 || player_no > 7) {
+    if (player_no < 0)
+        return false;
+    if (!gp || player_no > 7) {
         ok = true;
         return false;
     }
@@ -721,7 +723,7 @@ bool Writer::Action(std::string_view name, int64_t arg, bool& handled) {
     return false;
 }
 
-void Writer::ReqFallback(const live::LiveSnapshot& s, const View& v) {
+void Writer::ReqFallback(const live::Now& s, const View& v) {
     if (!s.free || v.req != 0)
         return;
 
@@ -766,7 +768,7 @@ void Writer::StartMenuDrive() {
     drive.start_ms = start;
 }
 
-void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const live::LiveSnapshot& s,
+void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const live::Now& s,
                     uint64_t ui_root, bool page_open, bool phone_drive_busy, int selected) {
     host_copy = host;
     have_host = true;
@@ -783,7 +785,7 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
         why = "code";
     else if (!view)
         why = "save";
-    else if (!s.scene_ok || s.loading)
+    else if (!s.phone_ok || !s.player_ok || s.loading)
         why = "loading";
     else if (s.bag_open ||
              (!v.menu_state.empty() && v.menu_state != "cIdle" && v.menu_state != "cInit"))
@@ -827,7 +829,7 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
     // WHY: scene attribute bit 0x19 ([GOT 0x4ac39f8][scene s16], 0x307f8xx): the menu offers no Favorite there
     ring_scene = view && v.scene_ok && v.scene >= 0 && ((v.scene_mask >> 0x19) & 1) == 0;
     tool_out = v.comp_ok && !IsEmpty(v.comp_item) && static_cast<int8_t>(v.p.link[1]) >= 0;
-    equipment_allowed = !s.stage_name.empty() && live::SceneStructure(s.stage_name) == 0;
+    equipment_allowed = s.stage_read && !s.stage_name.empty() && live::SceneStructure(s.stage_name) == 0;
     can_equip = equipment_allowed && can_write && tool_out;
     can_drive = equipment_allowed && can_write && v.comp_ok;
     linked = view ? LinkedSlot(v.p) : -1;
@@ -1005,7 +1007,7 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
             drive.actor = v.actor;
             drive.record = v.rec;
         }
-        const bool forward = have_write && enabled && code && view && s.scene_ok && !s.loading &&
+        const bool forward = have_write && enabled && code && view && s.phone_ok && s.player_ok && !s.loading &&
                              equipment_allowed && v.session_ok && !v.online && v.override_ok &&
                              !v.override_on && v.comp_ok && !s.phone_open && !phone_drive_busy &&
                              (drive.state >= Drive::Open || !s.bag_open);
@@ -1083,7 +1085,7 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
 }
 
 // WHY: the game's D-pad tool cycle searches from the record's cursor (0x2480808..0x2480a38): the target slot written there plus one DRight makes the game pull it out (0x2435300 -> cToolPullout)
-void Writer::StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const View& v,
+void Writer::StepDrive(const live::Guest& g, const live::Now& s, const View& v,
                        bool view_ok, bool forward_allowed, std::string& press) {
     (void)g;
     constexpr int Settle = 3, Retry = 45, RetryOpen = 240,

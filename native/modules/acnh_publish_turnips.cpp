@@ -94,9 +94,9 @@ void Publisher::BuildTurnips(const live::LiveSnapshot& s) {
 }
 
 void Publisher::TurnipBook(const live::LiveSnapshot& s, Out& o) {
-    if (xs.field_ok)
+    if (whole_read && xs.field_ok)
         book.Island(turnips::Book::IslandOf(xs.land_id));
-    if (s.clock_ok && s.kabu_ok) {
+    if (whole_read && s.clock_ok && s.kabu_ok) {
         const int64_t today = GameDay(s);
         const int wday = static_cast<int>((today + 4) % 7);
         const int now = wday == 0 ? -1 : (wday - 1) * 2 + (s.h >= 12 || s.h <= 4 ? 1 : 0);

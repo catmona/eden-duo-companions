@@ -126,7 +126,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     // WHY: inside the Able Sisters (structure 24) the shop screen shows what is sold; a talk there keeps it unless the talker has a screen
     const bool tailor_here = live::SceneStructure(s.stage_name) == 24;
     const int at = forced ? forced : nookstop_in ? 1 : talk_id ? talk_id : tailor_here ? 12 : 0;
-    if (at == 0)
+    if (at == 0 && s.SceneKnown())
         s2_dismissed = false;
     const int id = page_read::ShopTalk(at, s, xs.daily[live::ExtraSnapshot::Stop]) ? at : 0;
     nookstop_in = nookstop_in && id != 0;

@@ -185,6 +185,150 @@ void AShortGapKeepsTheWholeSave() {
     CHECK(!h.Step(gone, T0 + 1032).save_ok);
 }
 
+live::LiveSnapshot Gone(const char* stage = "MainField") {
+    live::LiveSnapshot s;
+    s.stage_name = stage, s.player_no = 0;
+    return s;
+}
+live::LiveSnapshot At(const char* stage) {
+    auto s = Read();
+    s.stage_name = stage, s.save_at = 0x1000, s.land_id = 77, s.main_base = 0x8000;
+    s.player_ok = s.camera_ok = s.phone_ok = s.scene_ok = s.free = true;
+    s.player.name = "cDemoSitSpeak", s.camera.name = "cNormalTalk", s.phone.name = "Closed";
+    return s;
+}
+
+void AHeldValueIsNoNewRead() {
+    hold::Shown h;
+    hold::ExtraValues extra;
+    auto s = At("MainField");
+    s.tool_ok = true, s.tool_id = 42;
+    live::ExtraSnapshot x;
+    x.rating[live::ExtraSnapshot::RStars] = 4, x.rating_ok = true;
+    x.collect_ok = true, x.collect_bits = {1, 2};
+    x.place[0] = 3;
+    extra.Step(h.Step(s, T0), x, T0);
+    CHECK(!s.held && !x.held);
+    for (uint64_t ms = 16; ms <= Gap; ms += 16) {
+        auto gone = Gone();
+        gone.main_base = 0x8000;
+        extra.Undo(x);
+        x.rating_ok = x.collect_ok = false, x.place[0] = -1;
+        const auto& a = h.Step(gone, T0 + ms);
+        extra.Step(a, x, T0 + ms);
+        CHECK(a.held && a.save_held && a.wallet == 500 && a.tool_ok && x.held && x.rating_ok && x.collect_ok && x.place[0] == 3);
+    }
+    auto part = Failed();
+    part.stage_name = "MainField", part.main_base = 0x8000;
+    extra.Undo(x);
+    x.rating_ok = x.collect_ok = false, x.place[0] = -1;
+    const auto& b = h.Step(part, T0 + Gap + 1);
+    extra.Step(b, x, T0 + Gap + 1);
+    CHECK(b.wallet == -1 && !b.tool_ok && !b.kabu_ok && !b.pockets_ok && !b.held);
+    CHECK(!x.held && !x.rating_ok && !x.collect_ok && x.place[0] == -1 && x.rating[live::ExtraSnapshot::RStars] < 0);
+}
+
+void AnUndoneValueIsUnread() {
+    hold::ExtraValues h;
+    auto s = Read();
+    live::ExtraSnapshot x;
+    x.recipes = 9, x.houses_ok = true, x.npc_houses.resize(2);
+    h.Step(s, x, T0);
+    h.Undo(x);
+    CHECK(x.recipes == 9 && x.houses_ok);
+    x.recipes = -1, x.houses_ok = false, x.npc_houses.clear();
+    h.Step(s, x, T0 + 16);
+    CHECK(x.recipes == 9 && x.houses_ok && x.npc_houses.size() == 2 && x.held);
+    h.Undo(x);
+    CHECK(x.recipes == -1 && !x.houses_ok && !x.held);
+    h.Step(s, x, T0 + Gap + 1);
+    CHECK(x.recipes == -1 && !x.houses_ok && !x.held);
+}
+
+void AnotherSaveEndsTheGapAtOnce() {
+    for (int k = 0; k < 8; ++k) {
+        hold::Shown h;
+        auto s = At("MainField");
+        h.Step(s, T0);
+        auto gone = Gone();
+        gone.main_base = 0x8000;
+        CHECK(h.Step(gone, T0 + 16).save_held);
+        gone = Gone(k == 5 ? "Title" : "MainField");
+        gone.main_base = 0x8000;
+        if (k == 0)
+            gone.save_at = 0x9000;
+        else if (k == 1)
+            gone.player_no = 1;
+        else if (k == 2)
+            gone.land_id = 78;
+        else if (k == 3)
+            gone.personal_at = 0x9000;
+        else if (k == 4)
+            gone.game_gone = true;
+        else if (k == 6)
+            gone.main_base = 0x18000;
+        else if (k == 7)
+            gone.save_at = 0x1000, gone.player_no = 0, gone.land_id = 77;
+        const auto& a = h.Step(gone, T0 + 32);
+        CHECK(a.save_ok == (k == 7) && (a.wallet == 500) == (k == 7) && a.save_held == (k == 7));
+        gone = Gone();
+        gone.main_base = 0x8000;
+        CHECK(h.Step(gone, T0 + 48).save_ok == (k == 7));
+    }
+}
+
+void AnUnreadPartOfTheKeyIsNotForgotten() {
+    for (int gap = 0; gap < 2; ++gap) {
+        hold::Shown h;
+        auto s = At("MainField");
+        h.Step(s, T0);
+        s = At("MainField");
+        s.land_id = 0, s.player_no = -1;
+        h.Step(s, T0 + 16);
+        auto other = gap ? Gone() : Failed();
+        other.stage_name = "MainField", other.main_base = 0x8000, other.land_id = 78;
+        CHECK(h.Step(other, T0 + 32).wallet == -1);
+    }
+}
+
+void AClosingGameHoldsNothing() {
+    hold::Shown h;
+    auto s = At("IdrOffice01");
+    h.Step(s, T0);
+    live::LiveSnapshot off;
+    off.game_gone = true;
+    const auto& a = h.Step(off, T0 + 16);
+    CHECK(&a == &off && a.stage_name.empty() && !a.save_ok && !a.player_ok && !a.phone_ok && !a.held);
+    live::LiveSnapshot none;
+    CHECK(h.Step(none, T0 + 32).stage_name.empty());
+}
+
+void ThePlaceHoldsWhatIsDoneThere() {
+    hold::Shown h;
+    auto s = At("IdrOffice01");
+    h.Step(s, T0);
+    s = At("IdrOffice01");
+    s.player_ok = s.camera_ok = s.phone_ok = false, s.player = {}, s.camera = {}, s.phone = {}, s.stage_name.clear();
+    const live::Now read{s};
+    const auto& a = h.Step(s, T0 + hold::SceneGapMs);
+    CHECK(a.held && a.player_ok && a.camera_ok && a.phone_ok && a.SceneKnown() && a.player.name == "cDemoSitSpeak");
+    CHECK(a.stage_name == "IdrOffice01" && !a.stage_read);
+    CHECK(!read.stage_read && read.stage_name.empty() && !read.player_ok && !read.camera_ok && !read.phone_ok);
+    s = At("IdrOffice01");
+    s.player_ok = false, s.player = {};
+    CHECK(!h.Step(s, T0 + hold::SceneGapMs + 1).player_ok && !s.SceneKnown());
+    s = At("IdrOffice01");
+    h.Step(s, T0 + 1000);
+    s = At("MainField");
+    s.player_ok = s.camera_ok = false, s.player = {}, s.camera = {};
+    CHECK(!h.Step(s, T0 + 1016).player_ok && !s.camera_ok && s.stage_read);
+    s = At("IdrOffice01");
+    h.Step(s, T0 + 2000);
+    s = At("IdrOffice01");
+    s.player_ok = s.camera_ok = false, s.player = {}, s.camera = {}, s.player_gone = true;
+    CHECK(!h.Step(s, T0 + 2016).player_ok && s.SceneKnown());
+}
+
 void APageWithNothingReadStaysAway() {
     const live::LiveSnapshot none = Failed();
     CHECK(!page_read::Cranny(none) && !page_read::Office(none) && !page_read::Savings(none));
@@ -223,6 +367,12 @@ int main() {
     AnUnreadPlaceKeepsTheLastOne();
     TheRecipesHoldToo();
     AShortGapKeepsTheWholeSave();
+    AHeldValueIsNoNewRead();
+    AnUndoneValueIsUnread();
+    AnotherSaveEndsTheGapAtOnce();
+    AnUnreadPartOfTheKeyIsNotForgotten();
+    AClosingGameHoldsNothing();
+    ThePlaceHoldsWhatIsDoneThere();
     APageWithNothingReadStaysAway();
     APageWithOneValueShows();
     std::printf(fails ? "%d checks failed\n" : "acnh_live_save_test: all passed\n", fails);

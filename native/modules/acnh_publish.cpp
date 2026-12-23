@@ -1019,8 +1019,9 @@ void Publisher::StepTabs(Out& o, int page, bool warm, bool under) {
 }
 
 void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& s_read,
-                        int64_t sample_us) {
+                        const live::Now& read, int64_t sample_us) {
     const live::LiveSnapshot& s = SoldView(s_read);
+    whole_read = !s.held && !xs.held;
     LogState(host, s);
     if (press_ms && !press_run.empty() && live::NowMs() - press_ms >= acnh::press::DownMs) {
         const std::string run = std::move(press_run);
@@ -1246,7 +1247,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     const int native_app = s.phone_ui.ok && s.phone_ui.cursor >= 0 &&
                                    s.phone_ui.cursor < static_cast<int>(s.phone_ui.ids.size())
                                ? s.phone_ui.ids[s.phone_ui.cursor] : -1;
-    phone_was_open = s.phone_open;
+    if (s.phone_ok)
+        phone_was_open = s.phone_open;
     status.I("scene.diy", s.phone_open && s.phone.name == "cExecContent" &&
                               (native_app == 3 || native_app == 4));
     status.I("scene.ok", s.scene_ok);
@@ -1402,6 +1404,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                 extra.land_bridge_plus2 = FlagUid("EventFlagsLandParam", "RcoUnlockBridgeSlopePlus2");
             if (extra.flag_kk_count < 0)
                 extra.flag_kk_count = FlagUid("EventFlagsPlayerParam", "TotakekeLiveCount");
+            xs_hold.Undo(xs);
             if (lab_xs) {
                 xs = *lab_xs;
             } else if (!s.save_held) {
@@ -1409,8 +1412,9 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                 extra.Sample(g, s, xn, xs);
             }
             xs_hold.Step(s, xs, live::NowMs());
+            whole_read = !s.held && !xs.held;
         }
-        if (fw_loaded && s.clock_ok && !s.save_held &&
+        if (fw_loaded && s.clock_ok && whole_read &&
             (lab_xs ? (std::exchange(lab_field_rev, xs.field_rev + 1) != xs.field_rev + 1 ? (lab_field_n = 1) : lab_field_n++ < 2)
                     : extra.SampleField(live::Guest{host}, s, 2000, xs))) {
             const bool ok = xs.field_ok;
@@ -1482,6 +1486,11 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_pg2);
     BuildPlacesRd(s);
     Emit(host, o_rp);
+    {
+        Out card;
+        CardSend(card);
+        Emit(host, card);
+    }
     const bool panel_over_home = HomeUnder();
     {
         Out tabs;
@@ -1600,7 +1609,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     BuildPmo(s);
     Emit(host, o_pmo);
     Out drive;
-    DrivePhone(s, drive);
+    DrivePhone(read, drive);
     Emit(host, drive);
     {
         const uint64_t now = live::NowMs();

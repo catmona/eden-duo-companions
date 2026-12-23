@@ -500,7 +500,8 @@ int main(int argc, char** argv) {
             if (k == 0) {
                 acnh::lab::Scenario now = scn;
                 now.snap = shown, now.xs = shown_xs;
-                static_cast<acnh::live::SaveData&>(now.snap) = {};
+                for (const std::string& part : scn.gap_parts)
+                    acnh::lab::Unread(part, now.snap, now.xs);
                 now.actions.clear();
                 acnh::LiveLabSet(live, now);
             }

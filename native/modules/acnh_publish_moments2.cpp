@@ -135,9 +135,11 @@ int Publisher::Moment2Of(const live::LiveSnapshot& s) {
 
 void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     const int at = MomentAt(s);
-    if (at != m2_was)
-        m2_dismissed = false;
-    m2_was = at;
+    if (s.SceneKnown()) {
+        if (at != m2_was)
+            m2_dismissed = false;
+        m2_was = at;
+    }
     const int want = Moment2Of(s);
     Catalog* cat = services.catalog;
     const bool on = want > 0 && !m2_dismissed && cat && lang >= 0;

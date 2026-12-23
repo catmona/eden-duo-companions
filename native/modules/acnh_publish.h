@@ -145,7 +145,7 @@ public:
 
     /// Which parts the next sample has to read (the open page).
     live::Need WhatToRead() const;
-    void Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& s, int64_t sample_us);
+    void Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& s, const live::Now& read, int64_t sample_us);
     bool Action(const char* action, int64_t argument);
     /// A tap's press stamp (acnh_press.h). Queue: a page change waits for the dip (true = taken, ok =
     /// the answer); Stamp: any other tap that ran.
@@ -341,7 +341,7 @@ private:
     void BuildScene(const live::LiveSnapshot& s, bool ready, Out& o);
     /// Talk card (tc.*), one per speaker, acnh_publish_scene.cpp; its pictures are the routes ui/t* (acnh_ui_tcard.cpp)
     void BuildCard(const live::LiveSnapshot& s, Out& o, bool up);
-    void DrivePhone(const live::LiveSnapshot& s, Out& o);
+    void DrivePhone(const live::Now& s, Out& o);
     /// acnh.diag.* (hidden overlay ui.diag, 5 taps on the phone clock) + one log line per change
     void BuildDiag(const EdenDsmodHostApi& host, const live::LiveSnapshot& s, int64_t sample_us);
     bool DiagAction(std::string_view action);
@@ -597,6 +597,9 @@ private:
     int Pg2Of(const live::LiveSnapshot& s) const;
     void BuildProgress2(const live::LiveSnapshot& s);
     Out o_rp;
+    struct {
+        bool up = false, at_home = false, who = false;
+    } card_in; ///< BuildCard's part of what CardSend decides
     int tk_on_last = 0;
     int tk_sent = 0;
     void StepTabs(Out& o, int page, bool warm, bool under);
@@ -773,6 +776,7 @@ private:
     std::array<std::pair<int, int>, CardPieceCount> tc_base{}; ///< each piece's settled (x, y)
     /// Advances the clock for `wanted` (a card is wanted now) and publishes the piece binds, the
     /// labels and tc.on into `o`.
+    void CardSend(Out& o);
     void CardAnim(Out& o, bool wanted);
     /// Diagnostics only: the card forced by the property debug.acnh.card (PollCardPreview).
     struct CardPreview {
@@ -808,6 +812,7 @@ private:
     live::ExtraReader extra; ///< data lane: Critterpedia mirror, NM+ x5, special visitors
     live::ExtraSnapshot xs;
     hold::ExtraValues xs_hold;
+    bool whole_read = false; ///< no value of this tick is held: the ticks that a record (a week's book, a sale, an automatic check) may be written in
     /// the lab (acnh_lab.h): when set, the data lane takes this instead of reading the game; null on a normal run
     const live::ExtraSnapshot* lab_xs = nullptr;
     uint32_t lab_field_rev = 0; ///< the lab island layer last handed to the flower watch (field_rev + 1)

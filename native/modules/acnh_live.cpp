@@ -287,21 +287,33 @@ bool Reader::PersonalData(const Guest& g, int player_no, uint64_t& personal, int
 
 int Reader::LocalPlayerNo(const Guest& g) const {
     uint8_t v = 0xff;
-    if (roots.pno_override && g.Get(roots.pno_override, v) && v < 8)
+    // WHY: the game takes the first of three bytes that is set, so one that is not readable must not pass the turn to the next: it names another player
+    if (roots.pno_override && !g.Get(roots.pno_override, v))
+        return -1;
+    if (roots.pno_override && v < 8)
         return v;
     uint64_t session = 0, x = 0;
-    if (roots.pno_session && g.Get(roots.pno_session, session) && IsHeapPtr(session) &&
-        g.Get(session, x) && IsHeapPtr(x)) {
+    if (roots.pno_session && !g.Get(roots.pno_session, session))
+        return -1;
+    if (IsHeapPtr(session) && !g.Get(session, x))
+        return -1;
+    if (IsHeapPtr(session) && IsHeapPtr(x)) {
         int8_t idx = -1;
         uint64_t from = roots.pno_local; // WHY: the pin's GOT slot holds this same byte's address
-        if (g.Get(x + 0x473, idx) && idx != -1) {
+        if (!g.Get(x + 0x473, idx))
+            return -1;
+        if (idx != -1) {
             const uint64_t ent =
                 x + 0x48 + (static_cast<uint8_t>(idx) < 8 ? uint64_t(uint8_t(idx)) << 7 : 0);
             uint32_t flags = 0;
-            if (g.Get(ent, flags) && (flags & 8))
+            if (!g.Get(ent, flags))
+                return -1;
+            if (flags & 8)
                 from = x + 0x471;
         }
-        if (from && g.Get(from, v) && v < 8)
+        if (from && !g.Get(from, v))
+            return -1;
+        if (from && v < 8)
             return v;
     }
     if (roots.pno_local && g.Get(roots.pno_local, v) && v < 8)
@@ -486,7 +498,7 @@ bool Reader::StateOf(const Guest& g, uint64_t sm, StateName& out) const {
     return g.Get(sm + 8, again) && again == cur;
 }
 
-uint64_t Reader::FindPlayerActor(const Guest& g, std::string& why) const {
+uint64_t Reader::FindPlayerActor(const Guest& g, std::string& why, bool& gone) const {
     // WHY: ActorList: mgr = [g]; head [mgr+0x10], count [mgr+0x20], node offset [mgr+0x24]; an entry is comp+0x290 of a component whose owner actor is at comp+0x48; the player's class name accessor (vtable slot 2) is the pinned PlayerActor one
     uint64_t mgr = 0, node = 0;
     int32_t count = 0, nodeoff = 0;
@@ -523,6 +535,7 @@ uint64_t Reader::FindPlayerActor(const Guest& g, std::string& why) const {
         for (int k = 0; whole && k < count; ++k)
             whole = g.Get(n, n);
         whole = whole && (n == 0 || n == end);
+        gone = whole && !players;
         why = players ? "several players" : (whole ? "no player in this scene" : "no player actor");
         return 0;
     }
@@ -936,12 +949,12 @@ void Reader::ReadScene(const Guest& g, LiveSnapshot& out) {
     uint64_t dev = 0;
     out.phone_ok = !(dead_domains & DPhone) && roots.device_mgr && g.Get(roots.device_mgr, dev) &&
                    IsHeapPtr(dev) && StateOf(g, dev + 0x440, out.phone);
-    out.player_ok = out.camera_ok = false;
+    out.player_ok = out.camera_ok = out.player_gone = false;
     out.actor_at = 0;
     const std::string was_talk = std::exchange(out.talk_label, {});
     if (!(dead_domains & DPlayer)) {
         std::string why;
-        const uint64_t actor = FindPlayerActor(g, why);
+        const uint64_t actor = FindPlayerActor(g, why, out.player_gone);
         out.actor_at = actor;
         uint64_t holder = 0;
         if (actor && g.Get(actor + 0x70, holder) && IsHeapPtr(holder))
@@ -1005,10 +1018,9 @@ void Reader::ReadScene(const Guest& g, LiveSnapshot& out) {
 
 void Reader::ReadPhone(const Guest& g, LiveSnapshot& out) {
     out.phone_ui = {};
-    if (dead_domains & DApps) {
-        phone_hold.Reset();
+    out.phone_ui_torn = false;
+    if (dead_domains & DApps)
         return;
-    }
     // WHY: the app table (static initializer 0x2e59b80) is read once the initializer has run (18 distinct ids 0..17)
     if (app_defs.empty() && roots.app_table && roots.app_order && roots.app_frames) {
         int32_t order[18];
@@ -1064,14 +1076,9 @@ void Reader::ReadPhone(const Guest& g, LiveSnapshot& out) {
     // WHY: home seq = [[root]+0x90] with the pinned vtable, present while the home grid is built
     uint64_t root = 0, seq = 0, vt = 0, arr = 0;
     if (!roots.phone_root || !g.Get(roots.phone_root, root) || !IsHeapPtr(root) ||
-        !g.Get(root + 0x90, seq) || !IsHeapPtr(seq) || !g.Get(seq, vt) || vt != roots.phone_seq_vt) {
-        phone_hold.Reset();
+        !g.Get(root + 0x90, seq) || !IsHeapPtr(seq) || !g.Get(seq, vt) || vt != roots.phone_seq_vt)
         return;
-    }
-    const auto torn = [&] {
-        if (phone_hold.Step(false, {}, NowMs(), hold::PhoneGapMs))
-            out.phone_ui = phone_hold.value;
-    };
+    const auto torn = [&] { out.phone_ui_torn = true; };
     int32_t v[4] = {};
     if (!g.Get(seq + 0x228, v[0]) || !g.Get(seq + 0x308, v[1]) || !g.Get(seq + 0x30c, v[2]) ||
         !g.Get(seq + 0x2b4, v[3]) || v[0] < 0 || v[0] > 18 || !g.Get(seq + 0x230, arr) ||
@@ -1094,7 +1101,6 @@ void Reader::ReadPhone(const Guest& g, LiveSnapshot& out) {
     }
     p.count = v[0], p.cursor = v[1], p.page = v[2], p.pages = v[3];
     p.ok = true;
-    phone_hold.Step(true, p, NowMs(), hold::PhoneGapMs);
 }
 
 void Reader::ReadIsland(const Guest& g, uint64_t main_dat, LiveSnapshot& out) {
@@ -1144,24 +1150,26 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     out.structures.clear();
     if (!resolved || g.host.main_base != main_base || g.host.main_size != main_size) {
         clock_hold.Reset();
-        tool_hold.Reset();
-        phone_hold.Reset();
-        stage_hold.Reset();
-        tool_personal = 0;
         if (!Resolve(g, out.diag)) {
+            out.game_gone = true;
             out.code_ok = out.save_ok = out.personal_ok = out.clock_ok = out.lang_ok = false;
             out.pos_ok = out.scene_ok = out.phone_ok = out.player_ok = out.camera_ok = false;
             out.order_ok = false;
             out.scene_id = -1;
             out.stage_name.clear();
-            out.stage_ok = false;
-            out.personal_at = out.actor_at = 0;
+            out.stage_ok = out.clock_held = false;
+            out.personal_at = out.actor_at = out.save_at = 0;
             out.player_no = -1;
             out.chest.clear();
             out.chest_hash = 0;
             chest_source = 0;
             return;
         }
+    }
+    // WHY: the host keeps the addresses of a game that is closing, and every read of it fails from then on
+    if (uint32_t code = 0; !g.Get(main_base + PinSaveSlotData.offset, code)) {
+        out.game_gone = true;
+        clock_hold.Reset();
     }
     out.code_ok = dead_domains == 0;
     if (dead_domains)
@@ -1194,6 +1202,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
             const ClockRead& c = clock_hold.value;
             out.y = c.y, out.mo = c.mo, out.d = c.d, out.h = c.h, out.mi = c.mi, out.s = c.s, out.wday = c.wday;
         }
+        out.clock_held = out.clock_ok && !read;
     }
     out.lang_ok = !(dead_domains & DLang) && ReadLanguage(g, out);
     out.player_no = (dead_domains & DSave) && (dead_domains & DPos) ? -1 : LocalPlayerNo(g);
@@ -1216,7 +1225,6 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     out.pos_ok = !(dead_domains & DPos) && ReadPosition(g, out.player_no, out);
     if (out.scene_id != named_scene)
         out.stage_name.clear();
-    hold::KeepStage(stage_hold, out, !(dead_domains & DPos), NowMs());
     out.tour_id = -1;
     if (!(dead_domains & DTour) && out.stage_name.starts_with("MysteryTour")) {
         uint64_t object = 0;
@@ -1244,6 +1252,9 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
 
     uint64_t main_dat = 0;
     out.save_ok = !(dead_domains & DSave) && SaveData(g, main_dat, out.diag);
+    out.save_at = main_dat;
+    if (!main_dat || !g.Get(main_dat + 0x1E34C0 + 0x10, out.land_id))
+        out.land_id = 0;
     if (out.save_ok) {
         // WHY: the main.dat header's version words (GSaveMain.Version) start the blob
         uint32_t ver[2] = {};
@@ -1342,17 +1353,8 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     uint64_t per = 0;
     out.personal_ok = out.save_ok && PersonalData(g, out.player_no, per, out.personal_slot);
     out.personal_at = out.personal_ok ? per : 0;
-    const auto held_tool = [&](bool read, uint16_t id) {
-        out.tool_ok = hold::Held(tool_hold, out.personal_ok && per == tool_personal, read, id, NowMs(),
-                                 hold::ToolGapMs);
-        out.tool_id = out.tool_ok ? tool_hold.value : uint16_t{0xFFFE};
-    };
-    if (!out.personal_ok || per != tool_personal) {
-        tool_hold.Reset();
-        tool_personal = out.personal_ok ? per : 0;
-    }
     if (!out.personal_ok) {
-        held_tool(false, 0);
+        out.tool_id = 0xFFFE;
         if (out.save_ok)
             AddDiag(out.diag, "personal");
         out.chest.clear();
@@ -1368,7 +1370,8 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     {
         uint8_t a[8] = {}, b2[8] = {};
         const bool read = g.Read(per + P::ToolItem, a, 8) && g.Read(per + P::ToolItem, b2, 8) && std::memcmp(a, b2, 8) == 0;
-        held_tool(read, static_cast<uint16_t>(a[0] | a[1] << 8));
+        out.tool_ok = read;
+        out.tool_id = read ? static_cast<uint16_t>(a[0] | a[1] << 8) : uint16_t{0xFFFE};
     }
     if (need.pockets || need.money || need.recipes) {
         constexpr uint32_t span = P::ExpandBaggage + 1 - P::ItemBag;
@@ -1567,9 +1570,7 @@ public:
     Services services;
     live::Reader reader;
     live::LiveSnapshot snap;
-    hold::SaveValues save_hold;
-    hold::SaveGap save_gap;
-    hold::Last<std::string> lab_stage;
+    hold::Shown shown;
     Publisher publisher;
     bag::Writer bag;
     std::mutex jpeg_mutex;
@@ -1649,9 +1650,7 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
             std::destroy_at(&live.publisher);
             [&]() noexcept { ::new (static_cast<void*>(&live.publisher)) Publisher{live.services}; }();
             live.publisher.LabGatesSet(gates);
-            live.save_hold = {};
-            live.save_gap = {};
-            live.lab_stage.Reset();
+            live.shown = {};
             live.lab_retry.clear();
             LabActions(live);
         }
@@ -1724,12 +1723,8 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
 #endif
     if (!lab_on)
         live->reader.Sample(g, need, live->snap);
-#if EDEN_ACNH_LAB
-    if (lab_on)
-        hold::KeepStage(live->lab_stage, live->snap, true, live::NowMs());
-#endif
-    live::LiveSnapshot& shown = live->save_gap.Step(live->snap, live::NowMs());
-    live->save_hold.Step(shown, live::NowMs());
+    const live::Now read{live->snap};
+    live::LiveSnapshot& shown = live->shown.Step(live->snap, live::NowMs());
 #if EDEN_ACNH_LAB
     if (!live->lab_press.empty() && live->publisher.Action("pr_f", live->lab_press.front()))
         live->lab_press.erase(live->lab_press.begin());
@@ -1762,14 +1757,14 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
 #else
     constexpr int64_t us = 0;
 #endif
-    live->publisher.Publish(host, shown, us);
+    live->publisher.Publish(host, shown, read, us);
 #if EDEN_ACNH_LAB
     live->lab_active = lab_on;
     if (lab_on)
         LabForce(*live, host);
 #endif
     if (!lab_on)
-        live->bag.Sample(host, g, live->snap, live->reader.roots.phone_root,
+        live->bag.Sample(host, g, read, live->reader.roots.phone_root,
                          live->publisher.Page() == 2, live->publisher.PhoneDriveBusy(),
                          live->publisher.BagSel());
 }

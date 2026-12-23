@@ -607,7 +607,8 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 if(BUILD_TESTING AND NOT ANDROID)
     dsmod_add_test(dsmod-acnh-lab KEEP_ASSERTS SOURCES acnh_lab_test.cpp acnh_lab.cpp)
-    dsmod_add_test(dsmod-acnh-live-save SOURCES acnh_live_save_test.cpp acnh_live_save.cpp)
+    dsmod_add_test(dsmod-acnh-live-save SOURCES acnh_live_save_test.cpp acnh_live_save.cpp acnh_live_scene.cpp)
+    dsmod_add_test(dsmod-acnh-bag-live SOURCES acnh_bag_live_test.cpp acnh_bag_live.cpp acnh_bag.cpp acnh_live_scene.cpp acnh_bcsv.cpp)
 endif()
 
 

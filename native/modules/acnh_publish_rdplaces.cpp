@@ -186,7 +186,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
     if (scr != rp_was)
         rp_t0 = live::NowMs();
     rp_was = scr;
-    for (int k = 0; k < Count; ++k)
+    for (int k = 0; k < Count && s.SceneKnown(); ++k)
         if (rp_closed >> k & 1 && k != scr && !PlaceHeld(k, who, s))
             rp_closed &= ~(1u << k);
     const bool on = scr != None && !(rp_closed >> scr & 1);

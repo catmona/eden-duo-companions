@@ -571,6 +571,52 @@ namespace {
 
 }
 
+void Unread(std::string_view part, live::LiveSnapshot& s, live::ExtraSnapshot& xs) {
+    const auto player_off = [&] {
+        s.player_ok = s.free = false;
+        s.loading = true;
+        s.talk_label.clear();
+        s.talk_near.clear();
+    };
+    const auto camera_off = [&] {
+        s.camera_ok = s.free = s.bag_open = s.worn_open = false;
+        s.bag_cursor = -1;
+    };
+    if (part == "save" || part == "gone")
+        static_cast<live::SaveData&>(s) = {};
+    if (part == "gone") {
+        player_off();
+        camera_off();
+        s.phone_ok = s.phone_open = s.scene_ok = s.pos_ok = false;
+        s.stage_name.clear();
+        s.game_gone = true;
+    }
+    if (part == "extra") {
+        live::ExtraSnapshot off;
+        off.others = xs.others;
+        off.field_ok = xs.field_ok, off.field = xs.field, off.field_rev = xs.field_rev;
+        off.field_y = xs.field_y, off.field_m = xs.field_m, off.field_d = xs.field_d, off.land_id = xs.land_id;
+        off.online_ok = false;
+        xs = off;
+    }
+    if (part == "player_no") {
+        s.player_no = -1;
+        s.personal_ok = s.pos_ok = false;
+        s.personal_at = 0;
+    }
+    if (part == "player")
+        player_off();
+    if (part == "camera")
+        camera_off();
+    if (part == "phone") {
+        s.phone_ok = s.phone_open = false;
+        s.phone_ui_torn = s.phone_ui.ok;
+        s.phone_ui = {};
+    }
+    if (part == "stage")
+        s.stage_name.clear(), s.scene_id = -1;
+}
+
 bool Parse(std::string_view json, Scenario& out, std::string& why) {
     J doc;
     if (!Parser{json}.Doc(doc, why))
@@ -585,6 +631,11 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
         out.settle_ms = static_cast<int>(v->I());
     if (const J* v = doc.Get("gap"))
         out.gap = static_cast<int>(v->I());
+    if (const J* v = doc.Get("gap_parts")) {
+        out.gap_parts.clear();
+        for (const J& p : v->a)
+            out.gap_parts.push_back(p.s);
+    }
     if (const J* v = doc.Get("forget"))
         out.forget = v->I() != 0;
     if (const J* v = doc.Get("step_ms"))
@@ -664,6 +715,9 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
                 for (const auto& [k, x] : s->o)
                     if (const Field<live::ExtraSnapshot>* f = Find(xf::ExtraFields, k))
                         f->set(st.xs, x);
+            if (const J* u = v.Get("unread"))
+                for (const J& p : u->a)
+                    Unread(p.s, st.snap, st.xs);
             if (const J* ac = v.Get("actions"))
                 for (const J& a : ac->a)
                     if (a.t == J::Arr && !a.a.empty() && a.a[0].t == J::Str)

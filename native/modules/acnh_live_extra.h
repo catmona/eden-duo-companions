@@ -28,6 +28,8 @@ struct ExtraSnapshot {
 
     bool visitors_ok = false;
     std::vector<std::string> visitors; ///< NPC labels: "ows" Celeste, "boc" Daisy Mae, "spn" Harvey
+    bool held = false; ///< a value in here is not the last read's own (acnh_live_save.h)
+    bool online_ok = true;
     bool online = false;
     /// players in the online session, the host included: u8 [[[main+0x527d558]]+0x476], the count the pocket
     /// menu refuses on (0x307c33c, acnh_bag_pins.inc:47); read only while `online`, else -1 (unread shows nothing)

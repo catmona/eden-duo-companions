@@ -429,7 +429,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         rd.away = away;
         rd.place = !place_bar_lab.empty();
         rd.residents = s.residents_ok;
-        const bool real = ev_new::Complete(rd);
+        const bool real = whole_read && ev_new::Complete(rd);
         const int64_t at = ev_new.Step(keys, real, now_full);
         o.I("ev.new.ms", at == ev_new::None ? at
                                             : chk_pop::Stamp(static_cast<uint64_t>(at), static_cast<uint64_t>(now_full),

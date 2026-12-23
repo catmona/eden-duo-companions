@@ -28,7 +28,7 @@ const std::array<std::string, 3> kFactWords{"Sells for", "With you", "In storage
 void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     pmo_bag = s.bag_open;
-    if (!s.bag_open)
+    if (!s.bag_open && s.CameraKnown())
         pmo_dismissed = false;
     const int slots = std::clamp(s.pocket_slots, 0, std::min<int>(40, static_cast<int>(s.pockets.size())));
     const bool worn = s.bag_open && s.worn_open;

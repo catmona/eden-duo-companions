@@ -51,6 +51,7 @@ struct Scenario {
     std::vector<Step> steps;
     bool forget = false;
     int gap = 0;
+    std::vector<std::string> gap_parts = {"save"}; ///< "gap_parts": what the ticks of `gap` cannot read (Unread)
     /// "force":{bind:value}: module outputs the scenario pins after every publish (a whole number -> i64, else text),
     /// for runtime-owned states no snapshot field reaches (ui.phone.*, acnh.build_ok, ui.nav).
     std::map<std::string, std::string> force;
@@ -64,6 +65,9 @@ struct Scenario {
 
 /// Parses one scenario. False (and `why`) on malformed JSON or a non-object; unknown keys and wrong types are skipped.
 bool Parse(std::string_view json, Scenario& out, std::string& why);
+/// Makes one part of a tick unread, as the reader leaves it: save, extra, player_no, player, camera, phone, stage, gone.
+/// A step names its own with "unread":[part,..].
+void Unread(std::string_view part, live::LiveSnapshot& s, live::ExtraSnapshot& xs);
 /// The device switch directory ("<files>/acnh-lab/") when it exists, else empty. Android only; empty elsewhere.
 std::string SwitchDir();
 /// The lab step the device asks for (prop debug.acnh.lab), -1 none.

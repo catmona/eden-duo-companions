@@ -48,7 +48,7 @@ int Publisher::CpediaKind(const live::LiveSnapshot& s) {
     int app = -1;
     if (s.phone_ui.ok && s.phone_ui.cursor >= 0 && s.phone_ui.cursor < static_cast<int>(s.phone_ui.ids.size()))
         app = s.phone_ui.ids[static_cast<size_t>(s.phone_ui.cursor)];
-    if (!s.phone_open)
+    if (!s.phone_open && s.phone_ok)
         phone_app_last = -1;
     else if (s.phone.name != "cExecContent" && app >= 0)
         phone_app_last = app; // WHY: the home grid can be gone inside the app, so the app under its cursor is remembered
@@ -58,7 +58,7 @@ int Publisher::CpediaKind(const live::LiveSnapshot& s) {
             if (a >= 0 && d.id == a && d.label == "0005")
                 v = crit_kind >= 0 && crit_kind <= 2 ? crit_kind + 1 : 1;
     }
-    if (!v)
+    if (!v && s.phone_ok)
         cpedia_dismissed = false;
     return cpedia_dismissed || lang < 0 ? 0 : v;
 }

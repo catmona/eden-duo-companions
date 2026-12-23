@@ -127,7 +127,9 @@ bool Publisher::TalkNamed(const std::string& who) {
 
 void Publisher::BuildScene(const live::LiveSnapshot& s, bool ready, Out& o) {
     const uint64_t now = live::NowMs();
-    talk.Step({.player = s.player_ok ? std::string_view{s.player.name} : std::string_view{},
+    // WHY: a scene that is not read is not left: the talk waits and its page stays away until the player or the camera is read again
+    if (s.SceneKnown() || !ready || s.stage_name == "Title")
+        talk.Step({.player = s.player_ok ? std::string_view{s.player.name} : std::string_view{},
                .free = s.free,
                .away = !ready || s.loading || (s.phone_open && !PhoneDriveBusy()) || s.stage_name == "Title" || xs.online,
                .talker = s.talk_label,
@@ -136,7 +138,7 @@ void Publisher::BuildScene(const live::LiveSnapshot& s, bool ready, Out& o) {
                .now = now});
     BuildEvents(s);
     talk.Keep(std::find(ev_live_who.begin(), ev_live_who.end(), talk.who) != ev_live_who.end());
-    bool up = talk.Shown() && talk.who != "fox" && talk.who != "sza";
+    bool up = s.SceneKnown() && talk.Shown() && talk.who != "fox" && talk.who != "sza";
     // WHY: a shopkeeper gets no talk screen of their own (DESIGN.md, owner 12-16): Mabel in the plaza keeps Home
     if (up && talk.phase == TalkSession::Phase::Talk)
         up = talk.who != "hgh" && TalkNamed(talk.who) && ShopTalkRead(talk.who, s) && MomentTalkRead(talk.who, s) && VisitorRead(talk.who, s);
@@ -159,7 +161,8 @@ void Publisher::BuildScene(const live::LiveSnapshot& s, bool ready, Out& o) {
             }
         }
     }
-    if (house_who.empty())
+    const bool house_unread = !up && s.stage_name.starts_with("NpcHouse") && !(xs.houses_ok && s.residents_ok);
+    if (house_who.empty() && !house_unread)
         house_closed.clear();
     else if (house_who == house_closed)
         house_who.clear();
@@ -881,9 +884,14 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
         }
     }
     tk_live = up && !at_home && !who.empty() && tk_mode > 0;
-    const bool house_up = at_home && !who.empty() && !page_priority::Yields(page_priority::Pg::TalkHouse, claims);
-    const bool card_wanted = (up || at_home) && !rs_up;
-    const bool panel_up = card_wanted && !at_home && !who.empty() && tk_mode == 0 && talk.phase == TalkSession::Phase::Talk &&
+    card_in = {up, at_home, !who.empty()};
+    lang = game_lang;
+}
+
+void Publisher::CardSend(Out& o) {
+    const bool house_up = card_in.at_home && card_in.who && !page_priority::Yields(page_priority::Pg::TalkHouse, claims);
+    const bool card_wanted = (card_in.up || card_in.at_home) && !rs_up;
+    const bool panel_up = card_wanted && !card_in.at_home && card_in.who && tk_mode == 0 && talk.phase == TalkSession::Phase::Talk &&
                           !page_priority::Yields(page_priority::Pg::TalkPanel, claims);
     const bool card_closing = cc.phase == 3 || (!card_wanted && (cc.phase == 1 || cc.phase == 2));
     const int tk_now = tk_live || house_up ? tk_mode : panel_up ? 2 : 0;
@@ -891,7 +899,6 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
         tk_on_last = tk_now;
     tk_sent = card_wanted ? tk_now : card_closing ? tk_on_last : 0;
     o.I("tk.on", tk_sent);
-    lang = game_lang;
     CardAnim(o, card_wanted);
     for (const auto& [n, v] : tc_out.ints)
         o.I(n, v);

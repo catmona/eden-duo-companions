@@ -18,6 +18,7 @@ inline constexpr uint64_t ActorGapMs = 500;
 inline constexpr uint64_t PhoneGapMs = 250;
 inline constexpr uint64_t SaveGapMs = 500;
 inline constexpr uint64_t StageGapMs = 500;
+inline constexpr uint64_t SceneGapMs = 500;
 
 template <class T>
 struct Last {
