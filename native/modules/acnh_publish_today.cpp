@@ -675,7 +675,10 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
         rows.push_back({de ? "Steine schlagen" : "Hit rocks", of(rd, rn), "icon/menu/OreStone", rd >= rn});
         const auto [fd, fn] = count("fos");
         rows.push_back({de ? "Fossilien ausgraben" : "Dig up fossils", of(fd, fn), "icon/menu/Fossil", fd >= fn});
-        const auto [td, tn] = count("furn");
+        auto [td, tn] = count("furn");
+        const auto [nd, nn] = count("nest");
+        td += nd;
+        tn += nn;
         rows.push_back({de ? "Bäume schütteln" : "Shake trees", of(td, tn), "icon/menu/Pear", td >= tn});
         const auto [wd, wn] = count("water");
         std::string ws;
@@ -683,29 +686,19 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
             ws = of(chk_field.watered, chk_field.flowers);
         rows.push_back({de ? "Blumen gießen" : "Water flowers", ws, "icon/menu/Watering", wd > 0});
     }
-    int done = 0;
-    for (size_t i = 0; i < rows.size(); ++i) {
-        const std::string p = "td.v." + std::to_string(i) + ".";
-        o_today.T(p + "t", rows[i].t);
-        o_today.T(p + "s", rows[i].sub);
-        o_today.T(p + "pic", std::string{Key} + rows[i].pic + "?s=48&trim=1");
-        o_today.I(p + "done", rows[i].done);
-        done += rows[i].done;
-    }
-    o_today.I("td.v.n", static_cast<int64_t>(rows.size()));
-    o_today.T("td.v.head", rows.empty() ? "" : of(done, static_cast<int>(rows.size())) + (de ? " heute erledigt" : " done today"));
-    std::vector<Row> own;
+    // WHY: the page's Today card has six places: the day's four jobs and two for who is here and whose birthday is near
+    const size_t room = rows.empty() ? 0 : rows.size() + 2;
+    bool gift = false;
     for (const auto& [day, who] : bd)
-        if (!who.empty() && gm >= 1 && gm <= 12 && day - gdd <= 7 && own.empty()) {
+        if (!who.empty() && gm >= 1 && gm <= 12 && day - gdd <= 7 && !gift && rows.size() < room) {
             char ml[16];
             std::snprintf(ml, sizeof ml, "%04d", 200 + gm);
             const std::string mon = Msg("LayoutMsg/MenuBookDetail", ml, std::string{MonthShort[gm - 1]} + ".");
             const std::string nm = cat ? cat->VillagerName(l, who) : std::string{};
             if (nm.empty()) continue;
-            own.push_back({de ? "Geschenk schicken" : "Send a gift",
-                           nm + (de ? " hat Geburtstag, " : "'s birthday, ") + (de ? std::to_string(day) + ". " + mon
-                                                                                  : mon + " " + std::to_string(day)),
-                           "icon/menu/WPaperGreen", false});
+            rows.push_back({(de ? "Geschenk für " : "A gift for ") + nm, de ? std::to_string(day) + ". " + mon : mon + " " + std::to_string(day),
+                            "icon/menu/WPaperGreen", false});
+            gift = true;
         }
     struct V {
         const char* who;
@@ -720,7 +713,7 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
                         {"gst", "", "", true},
                         {"gul", "", "", true}};
     for (const auto& v : Vs)
-        if (own.size() < 3 && here(v.who)) {
+        if (rows.size() < room && here(v.who)) {
             const std::string lab = *std::find_if(vis.begin(), vis.end(), [&](const std::string& x) { return x.starts_with(v.who); });
             // WHY: in STR_SNpcName gst is Wisp, gul is Gulliver and gulB his pirate Gullivarrr
             std::string nm = Msg("String/Npc/STR_SNpcName", lab, v.named ? std::string{} : lab);
@@ -731,18 +724,20 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
             }
             if (nm.empty())
                 continue;
-            own.push_back({v.named ? (de ? nm + " helfen" : "Help " + nm) : std::string{de ? v.de : v.en}, nm,
-                           "icon/npc/" + lab, talked(lab)});
+            rows.push_back({v.named ? (de ? nm + " helfen" : "Help " + nm) : std::string{de ? v.de : v.en}, "",
+                            "icon/npc/" + lab, talked(lab)});
         }
-    for (size_t j = 0; j < own.size(); ++j) {
-        const std::string p = "td.o." + std::to_string(j) + ".";
-        o_today.T(p + "t", own[j].t);
-        o_today.T(p + "s", own[j].sub);
-        o_today.T(p + "pic", std::string{Key} + own[j].pic + "?s=48&trim=1");
-        o_today.I(p + "done", own[j].done);
+    int done = 0;
+    for (size_t i = 0; i < rows.size(); ++i) {
+        const std::string p = "td.v." + std::to_string(i) + ".";
+        o_today.T(p + "t", rows[i].t);
+        o_today.T(p + "s", rows[i].sub);
+        o_today.T(p + "pic", std::string{Key} + rows[i].pic + "?s=48&trim=1");
+        o_today.I(p + "done", rows[i].done);
+        done += rows[i].done;
     }
-    o_today.I("td.o.n", static_cast<int64_t>(own.size()));
-    o_today.I("td.o.none", own.empty());
+    o_today.I("td.v.n", static_cast<int64_t>(rows.size()));
+    o_today.T("td.v.head", rows.empty() ? "" : of(done, static_cast<int>(rows.size())) + (de ? " erledigt" : " done"));
 }
 
 }

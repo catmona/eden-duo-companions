@@ -437,6 +437,8 @@ private:
     int64_t chk_day = 0;
     std::unordered_map<std::string, chk_pop::Auto> chk_auto;
     int64_t chk_auto_day = 0;
+    std::array<std::string, 12> todo_what;  ///< the words of txt.chk.td.1 to 12
+    std::array<std::string, 3> todo_often; ///< every day, once, every week
     int64_t ChkAutoMs(const std::string& key, bool on);
     /// every checklist row the game decides, by its name in chk.auto.<name>; 1 = done, 0 = open or
     /// not known (then the saved tap stands). UpdateDaily runs on each sample, on any page.

@@ -33,6 +33,7 @@
 #include "acnh_map.h"
 #include "acnh_msbt.h"
 #include "acnh_romfs.h"
+#include "acnh_todo.h"
 #include "core/mods/modules/dsmod_module_sdk.h"
 
 namespace acnh {
@@ -327,6 +328,17 @@ const OwnWord Own[] = {
     {"chk.td.10", "Buy tickets", "Tickets kaufen"},
     {"chk.td.11", "Send a gift", "Verschenken"},
     {"chk.td.12", "Craft a DIY", "DIY basteln"},
+    {"td.today", "Today", "Heute"},
+    {"help.turn", "Dark bars are the prices Timmy and Tommy paid this week. A light bar shows the lowest and the highest price that can still come. Above the dashed line you earn more than you paid Daisy Mae. True prices shows what will really come.",
+     "Dunkle Balken sind die Preise von Nepp und Schlepp in dieser Woche. Ein heller Balken zeigt den niedrigsten und den höchsten Preis, der noch kommen kann. Über der gestrichelten Linie bekommst du mehr, als du Jorna bezahlt hast. Echte Preise zeigt, was wirklich kommt."},
+    {"help.crit", "Only critters you have never caught are listed. Here now: out at this hour. Later today: still to come before midnight. A date beside a name is the last day you can find it this season.",
+     "Hier stehen nur Tiere, die du noch nie gefangen hast. Gerade da: zu dieser Uhrzeit unterwegs. Später heute: kommt noch vor Mitternacht. Das Datum neben dem Namen ist der letzte Tag der Saison."},
+    {"help.art", "Redd sells real and fake works. Look closely at the one in his shop and compare it with these words: the museum takes only the real one. Tap a work above to see how to tell it.",
+     "Reiner verkauft echte und gefälschte Werke. Sieh dir das Werk in seinem Laden genau an und vergleiche es mit diesen Worten: Das Museum nimmt nur das echte. Tippe oben ein Werk an, um den Unterschied zu sehen."},
+    {"help.flow", "Plant the two flowers side by side and water them. The chance is for each new flower. The parents are the ones from seed bags: a flower that grew on your island can give other colors.",
+     "Pflanze die beiden Blumen nebeneinander und gieße sie. Die Chance gilt für jede neue Blume. Als Eltern zählen Blumen aus der Samentüte: Selbst gezüchtete können andere Farben geben."},
+    {"help.diy", "These are the recipes you have learned. Can make now counts what you carry and what is in your storage at home. Tap a recipe to see what it needs.",
+     "Das sind die Anleitungen, die du gelernt hast. Jetzt machbar zählt, was du dabeihast und was zu Hause im Lager ist. Tippe eine Anleitung an, um das Material zu sehen."},
 };
 
 const char* const MonthFull[] = {"January",   "February", "March",    "April",
@@ -779,6 +791,10 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
         const std::string v = own(t);
         o_static.T(std::string{"txt."} + t.key, v);
         o_static.I(std::string{"txt."} + t.key + ".w", widths.Measure(v));
+        if (const std::string_view k = t.key; k.starts_with("chk.td."))
+            todo_what[static_cast<size_t>(std::atoi(t.key + 7) - 1) % todo_what.size()] = v;
+        else if (k == "chk.every" || k == "chk.once" || k == "chk.week")
+            todo_often[k == "chk.every" ? 0 : k == "chk.once" ? 1 : 2] = v;
     }
     for (const auto& t : fortune::Words) {
         const std::string v = de ? t.de : t.en;
@@ -1229,6 +1245,22 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         status.I("pg.pics", pics_in);
         status.I("chk.stamp", acnh::pop::Stamp(chk_day, ms));
         status.I("chk.unstamp", acnh::pop::Unstamp(chk_day, ms));
+        if (host.get_i64) {
+            // WHY: the player's to-dos live in the package's kept flags, which the runtime answers live to get_i64 (runtime 22+)
+            std::array<int64_t, todo::Slots> slot{}, tick{};
+            for (int k = 0; k < todo::Slots; ++k) {
+                const std::string flag = "@flag:td." + std::to_string(k);
+                slot[k] = host.get_i64(host.userdata, flag.c_str(), 0);
+                tick[k] = host.get_i64(host.userdata, (flag + ".ck").c_str(), 0);
+            }
+            int i = 0;
+            for (const todo::Own& own : todo::List(slot, tick, chk_day)) {
+                const std::string p = "td.o." + std::to_string(i++) + ".";
+                status.T(p + "t", todo_what[own.what - 1]);
+                status.T(p + "s", todo_often[std::min(own.repeat, 2)]);
+                status.T(p + "pic", std::string{Key} + todo::Icons[own.what - 1] + "?s=48&trim=1");
+            }
+        }
     }
     status.T("acnh.lang", s.lang_ok ? s.lang_folder : "");
     status.T("acnh.err", s.diag);
