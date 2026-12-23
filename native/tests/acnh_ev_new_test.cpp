@@ -175,6 +175,9 @@ static void AClosedBarComesBackForNewEventsOnly() {
     CHECK(a.n == closed);
     a.Step({"4:", "7:"}, 100);
     CHECK(a.n == closed + 1);
+    a.Step({"4:", "7:"}, 0);
+    a.Step({"4:", "7:"}, 100);
+    CHECK(a.n == closed + 1);
     a.Step({"7:"}, 101);
     CHECK(a.n > closed + 1);
 }

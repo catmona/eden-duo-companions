@@ -39,6 +39,7 @@ struct Host {
     std::map<std::string, Value> out;
     const acnh::lab::Scenario* scn = nullptr;
     std::map<std::string, std::string> props;
+    std::map<std::string, double> now;
 };
 Host g_host;
 
@@ -114,12 +115,16 @@ void Log(void*, uint32_t level, const char* msg) {
         std::fprintf(stderr, "  log %u %s\n", level, msg);
 }
 int64_t GetI(void*, const char* name, int64_t fallback) {
+    if (auto it = g_host.now.find(name); it != g_host.now.end())
+        return static_cast<int64_t>(it->second);
     if (g_host.scn)
         if (auto it = g_host.scn->f64.find(name); it != g_host.scn->f64.end())
             return static_cast<int64_t>(it->second);
     return fallback;
 }
 double GetF(void*, const char* name, double fallback) {
+    if (auto it = g_host.now.find(name); it != g_host.now.end())
+        return it->second;
     if (g_host.scn)
         if (auto it = g_host.scn->f64.find(name); it != g_host.scn->f64.end())
             return it->second;
@@ -448,6 +453,7 @@ int main(int argc, char** argv) {
         const auto seeded = g_host.out;
         g_host.props = scn.props;
         g_host.scn = &scn;
+        g_host.now.clear();
         acnh::Live* live = acnh::LiveCreate(api, services);
         acnh::LiveLabSet(live, scn);
         bool kept = false;
@@ -478,6 +484,7 @@ int main(int argc, char** argv) {
                     now.snap = st.snap;
                     now.xs = st.xs;
                     now.actions = st.actions;
+                    g_host.now = st.f64;
                     acnh::LiveLabSet(live, now);
                 }
             if (scn.forget)

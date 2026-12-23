@@ -663,6 +663,9 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
                 for (const auto& [k, x] : s->o)
                     if (const Field<live::ExtraSnapshot>* f = Find(xf::ExtraFields, k))
                         f->set(st.xs, x);
+            if (const J* h = v.Get("f64"))
+                for (const auto& [k, x] : h->o)
+                    st.f64[k] = x.n;
             if (const J* ac = v.Get("actions"))
                 for (const J& a : ac->a)
                     if (a.t == J::Arr && !a.a.empty() && a.a[0].t == J::Str)

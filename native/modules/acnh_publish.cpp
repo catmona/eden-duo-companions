@@ -137,7 +137,10 @@ const JaFrWord OwnJaFr[] = {
     {"cal.list", {"リマインダー", "Rappels"}},
     {"cal.more", {"ほかにも追加", "En ajouter"}},
     {"cal.hold", {"リマインダーを長おしすると消えます", "Maintenir un rappel pour l'effacer"}},
-    {"cal.all", {"くりかえしのものは、すべての日から消えます", "Un rappel qui se répète s'efface de tous les jours"}},
+    {"cal.all", {"くりかえしは、すべての日から消えます", "Un rappel répété s'efface de tous les jours"}},
+    {"cal.none", {"この日のリマインダーはありません", "Aucun rappel ce jour-là"}},
+    {"cal.gone", {"消しました", "Effacé"}},
+    {"cal.undo", {"もどす", "Annuler"}},
     {"cal.day", {"日を長おしするとリマインダー", "Maintenir un jour pour ses rappels"}},
 };
 
@@ -321,7 +324,10 @@ const OwnWord Own[] = {
     {"cal.list", "Reminders", "Erinnerungen"},
     {"cal.more", "Add another", "Noch eine"},
     {"cal.hold", "Hold a reminder to remove it", "Erinnerung gedrückt halten zum Löschen"},
-    {"cal.all", "One that repeats goes from all its days", "Was sich wiederholt, verschwindet an allen Tagen"},
+    {"cal.all", "Repeating reminders are removed from every day", "Wiederholte Erinnerungen verschwinden an jedem Tag"},
+    {"cal.none", "No reminders left on this day", "Keine Erinnerungen an diesem Tag"},
+    {"cal.gone", "Removed", "Gelöscht"},
+    {"cal.undo", "Undo", "Rückgängig"},
     {"cal.day", "Hold a day for its reminders", "Tag gedrückt halten für Erinnerungen"},
     {"chk.hold", "Hold a to-do to remove it", "Aufgabe gedrückt halten zum Löschen"},
     {"chk.full", "Up to 3 to-dos. Hold to remove.", "Höchstens 3. Halten zum Löschen."},
@@ -1239,7 +1245,6 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                       ms - page_ms >= motion::PicsMaxMs || ms < page_ms;
         status.I("pg.pics", pics_in);
         status.I("chk.stamp", acnh::pop::Stamp(chk_day, ms));
-        status.I("chk.me.stamp", acnh::pop::Stamp(chk_me, ms));
         status.I("chk.unstamp", acnh::pop::Unstamp(chk_day, ms));
     }
     status.T("acnh.lang", s.lang_ok ? s.lang_folder : "");
@@ -1477,7 +1482,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         Out cp;
         cp.I("cpedia.on", ck > 0 ? 1 : 0);
         if (ck > 0) {
-            crit_kind = ck - 1;
+            if (crit_kind != ck - 1)
+                CritKind(ck - 1);
             BuildCritters(s);
             Emit(host, o_crit);
         }
@@ -1700,6 +1706,13 @@ void Publisher::PublishRibbonPick(Out& o) {
     o.I("rib.dip", rib.dip_ms ? ribbon::Dip(now - rib.dip_ms) : 1000);
 }
 
+void Publisher::CritKind(int kind) {
+    crit_kind = kind;
+    crit_sel = 0;
+    crit_card.at = -1;
+    ++crit_list;
+}
+
 bool Publisher::Action(const char* action, int64_t a) {
     const std::string_view n{action};
     int v = static_cast<int>(std::clamp<int64_t>(a, -1, 100000));
@@ -1756,12 +1769,12 @@ bool Publisher::Action(const char* action, int64_t a) {
         return home_bar.Close(live::NowMs());
     if (n == "ev_close") {
         talk.Dismiss();
-        house_closed = house_in;
+        house_closed = house_stage;
         return true;
     }
     if (n == "ui_open" && talk.Shown()) {
         talk.Dismiss();
-        house_closed = house_in;
+        house_closed = house_stage;
     }
     if (n == "ui_open" && pmo_shown) {
         pmo_dismissed = true;
@@ -1802,12 +1815,9 @@ bool Publisher::Action(const char* action, int64_t a) {
             if (v == 2)
                 bag_sel = -2;
             if (v == 3) {
-                crit_kind = 0;
+                CritKind(0);
                 crit_quiet = true;
                 crit_filter = 0;
-                crit_sel = 0;
-                crit_card.at = -1;
-                ++crit_list;
             }
             if (v == 4)
                 diy_sel = 0;
@@ -1876,10 +1886,7 @@ bool Publisher::Action(const char* action, int64_t a) {
         return true;
     }
     if (n == "crit_kind" || n == "crit_kind_step") {
-        crit_kind = n == "crit_kind" ? std::clamp(v, 0, 2) : (crit_kind + 3 + (v < 0 ? -1 : 1)) % 3;
-        crit_sel = 0;
-        crit_card.at = -1;
-        ++crit_list;
+        CritKind(n == "crit_kind" ? std::clamp(v, 0, 2) : (crit_kind + 3 + (v < 0 ? -1 : 1)) % 3);
         return true;
     }
     if (n == "crit_filter") {

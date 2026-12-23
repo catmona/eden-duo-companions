@@ -226,6 +226,10 @@ struct LiveSnapshot {
     std::string talk_probe;
     bool scene_ok = false;
     bool free = false, phone_open = false, bag_open = false, loading = false;
+
+    bool SceneKnown() const {
+        return player_ok && camera_ok;
+    }
 };
 
 /// Which parts a sample needs (lazy publishing).

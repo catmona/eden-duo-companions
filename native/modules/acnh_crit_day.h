@@ -41,8 +41,6 @@ Split Classify(const std::vector<int>& todo, int mo, int h, bool last_day, Hours
     return out;
 }
 
-/// The rows of the creatures a player can tap, and the creature the open card is about (an index into the
-/// Critterpedia's own list): it stays on that creature while rows come and go, and shuts once it is caught.
 struct Card {
     static constexpr int Rows = 7;
     int at = -1;

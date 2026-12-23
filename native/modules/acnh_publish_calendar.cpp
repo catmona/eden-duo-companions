@@ -51,6 +51,14 @@ void Publisher::CalStatus(Out& o) {
     o.I("cal.plate", m.plate);
     o.I("cal.press", m.press);
     o.I("cal.pick", m.pick);
+    const auto told = [this](const char* what) {
+        return host.get_f64 ? host.get_f64(host.userdata, (std::string{"@view_touch_"} + what + ":cal_pad").c_str(), 0.0) : 0.0;
+    };
+    const int ring = cal_view.Finger(told("down") > 0, told("x"), told("y"), static_cast<int64_t>(live::NowMs()));
+    const auto& at = cal_view.tile_at[static_cast<size_t>(std::max(cal_view.touch, 0))];
+    o.I("cal.ring", ring);
+    o.I("cal.ring.x", at[0]);
+    o.I("cal.ring.y", at[1]);
 }
 
 void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
@@ -58,14 +66,7 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
         return;
     const int64_t today = GameDay(s);
     cal_today = today;
-    const cal::Date tg = cal::DateOf(today);
-    const int today_ym = tg.y * 12 + tg.m - 1;
-    if ((cal_view.ym == 0 || today_ym != cal_today_ym) && cal_view.ym != today_ym) {
-        cal_view.ym = today_ym;
-        cal_view.sel = tg.d;
-        ++cal_view.change;
-    }
-    cal_today_ym = today_ym;
+    cal_view.Turn(today, static_cast<int64_t>(live::NowMs()));
 
     uint64_t key = Mix(cal_view.change, static_cast<uint64_t>(today));
     for (const int v : {int(s.h), int(s.mi), int(s.d), int(lang), int(s.hemi), int(s.weather_today), int(s.birth_m), int(s.birth_d)})

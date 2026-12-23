@@ -724,7 +724,9 @@ landed on it travels at least `swipe_px` (default 60) along one axis and lifts.
 **Hold and drag on one widget (runtime 16).** A hold can now arm on a draggable widget, either its
 own `on_hold` or an `on_hold` widget drawn above it. If the finger leaves the tap slop before
 `hold_ms`, the hold is cancelled and the drag starts. If the hold fires first, that touch does
-not drag and its lift is no tap. `on_hold` carries no payload; use `{i}` for per-item actions.
+not drag and its lift is no tap. Since runtime 22 `on_hold` passes the widget's `payload`, as it was when
+the finger came down, to a `"$payload"` argument; through runtime 21 a hold carries none and such an
+action does nothing, so use `{i}` for per-item actions there.
 
 ```json
 {"type":"image","rect":[40,200,96,96],"repeat":20,"repeat_dx":100,"draggable":true,

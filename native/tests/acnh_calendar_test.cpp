@@ -130,16 +130,27 @@ void HoldingADay(const Bcsv& t) {
     CHECK(o.at("cal.d") == 0 && o.at("cal.v." + std::to_string(cell(9)) + ".ra1") == 1);
     CHECK(o.at("cal.v." + std::to_string(cell(23)) + ".ra1") == 1 && o.at("cal.v." + std::to_string(cell(10)) + ".ra1") == 0);
 
-    v.Do("cal_hold", cell(16), today, 0);
+    const auto hold = [&](View& w, int c, int64_t now = 0) { w.Do("cal_hold", c, today, now); };
+    hold(v, cell(16));
     o = Look(v, t, today, &words);
-    CHECK(v.sel == 16 && !v.sheet && o.at("cal.d") == 1 && o.at("cal.d.n") == 2 && o.at("cal.d.rep") == 1);
+    CHECK(v.sel == 16 && !v.sheet && o.at("cal.d") == 1 && o.at("cal.d.n") == 2 && o.at("cal.d.rep") == 1 && o.at("cal.d.rows") == 1);
     CHECK(words.at("cal.d.0.sub") == "Every week" && words.at("cal.d.1.sub") == "Once" && words.at("cal.d.2.name").empty());
-    v.Do("cal_drop", 1, today, 0);
-    CHECK(v.slot[1] == 0 && v.slot[0] == weekly && v.list);
+    CHECK(o.at("cal.d.0.x") == TileX + TileDx && o.at("cal.d.1.x") == TileX + 2 * TileDx && o.at("cal.d.0.y") == o.at("cal.d.1.y"));
+    CHECK(o.at("cal.v." + std::to_string(cell(16)) + ".ra2") == 1 && words.at("cal.v." + std::to_string(cell(16)) + ".rc") == "2");
+    CHECK(o.at("cal.v." + std::to_string(cell(23)) + ".ra2") == 0 && words.at("cal.v." + std::to_string(cell(23)) + ".rc").empty());
+
     v.Do("cal_drop", 0, today, 0);
+    CHECK(v.slot[0] == 0 && v.slot[1] == once && v.list);
+    o = Look(v, t, today, &words);
+    CHECK(o.at("cal.d") == 1 && o.at("cal.d.n") == 1 && o.at("cal.d.rep") == 0);
+    CHECK(o.at("cal.d.0.on") == 0 && o.at("cal.d.0.gone") == 1 && o.at("cal.d.0.x") == TileX + TileDx);
+    v.Do("cal_drop", 0, today, 0);
+    v.Do("cal_drop", 7, today, 0);
+    v.Do("cal_undo", 1, today, 0);
+    v.Do("cal_undo", 7, today, 0);
+    CHECK(v.slot[0] == 0 && v.slot[1] == once);
+    v.Do("cal_undo", 0, today, 0);
     CHECK(v.slot[0] == weekly);
-    o = Look(v, t, today);
-    CHECK(o.at("cal.d.n") == 1);
 
     v.Do("cal_sheet", 1, today, 0);
     o = Look(v, t, today);
@@ -147,34 +158,113 @@ void HoldingADay(const Bcsv& t) {
     v.Do("cal_drop", 0, today, 0);
     CHECK(v.slot[0] == weekly);
     v.Do("cal_sheet", 0, today, 0);
-    o = Look(v, t, today);
-    CHECK(o.at("cal.sh") == 0 && o.at("cal.d") == 1);
     v.Do("cal_drop", 0, today, 0);
+    v.Do("cal_drop", 1, today, 0);
     o = Look(v, t, today);
-    CHECK(v.slot[0] == 0 && !v.list && o.at("cal.d") == 0);
+    CHECK(v.slot[0] == 0 && v.slot[1] == 0 && o.at("cal.d") == 1 && o.at("cal.d.n") == 0 && o.at("cal.d.1.gone") == 1);
     for (int i = 0; i < 42; ++i)
         CHECK(o.at("cal.v." + std::to_string(i) + ".ra1") == 0);
+    v.Do("cal_sheet", 1, today, 0);
+    v.Do("cal_pick", 10, today, 0);
+    v.Do("cal_add", 0, today, 0);
+    CHECK(v.slot[1] == once && v.slot[0] == 0 && v.slot[2] == 0);
+    v.Do("cal_sheet", 1, today, 0);
+    v.Do("cal_add", 0, today, 0);
+    v.Do("cal_undo", 0, today, 0);
+    CHECK(v.slot[0] == weekly);
+    v.Do("cal_list", 0, today, 0);
+    v.Do("cal_undo", 0, today, 0);
 
-    v.Do("cal_hold", cell(12), today, 0);
+    hold(v, cell(12));
     CHECK(v.sheet && !v.list && v.date == DayOf(2026, 12, 12));
     v.Do("cal_sheet", 0, today, 0);
-    v.Do("cal_hold", cell(3), today, 0);
+    hold(v, cell(3));
     CHECK(v.sheet && v.date == today);
     v.Do("cal_sheet", 0, today, 0);
-    v.Do("cal_hold", 0, today, 0);
+    hold(v, 0);
     CHECK(!v.sheet && !v.list);
 
     std::vector<int64_t> full;
     for (int i = 0; i < Slots; ++i)
-        full.push_back(Pack(today, i % 2 ? Weekly : Once, SheetTodos[i / 2]));
+        full.push_back(Pack(today, i < Todos ? Once : Weekly, i % Todos + 1));
     View all;
     all.Do("cal_open", 0, today, 0);
     Load(all, full);
-    all.Do("cal_hold", cell(7), today, 0);
-    o = Look(all, t, today);
-    CHECK(o.at("cal.d.n") == Slots && o.at("cal.d.rows") == 6 && o.at("cal.d.cut") == 0 && o.at("cal.sh.full") == 1);
+    hold(all, cell(7));
+    o = Look(all, t, today, &words);
+    CHECK(o.at("cal.d.n") == Slots && o.at("cal.d.rows") == 4 && o.at("cal.d.cut") == 0 && o.at("cal.sh.full") == 1);
+    CHECK(o.at("cal.d.15.x") == TileX + 3 * TileDx && o.at("cal.d.15.y") == TileY + 3 * TileDy);
+    std::map<std::string, int> pics;
+    for (int i = 0; i < Todos; ++i) {
+        std::string pic = words.at("cal.d." + std::to_string(i) + ".pic");
+        pic = pic.substr(0, pic.find('?'));
+        CHECK(!pic.empty() && ++pics[pic.substr(pic.rfind('/') + 1)] == 1);
+        CHECK(pic.find("bells") == std::string::npos);
+    }
+    all.Do("cal_drop", 3, today, 0);
+    all.Do("cal_drop", 9, today, 0);
+    CHECK(all.FreeSlot(today) == 3);
     all.Do("cal_close", 0, today, 0);
     CHECK(!all.list);
+}
+
+void TheDayTurns(const Bcsv& t) {
+    const int64_t eve = DayOf(2026, 12, 31), next = eve + 1, old = Pack(eve, Once, 10), fresh = Pack(next, Weekly, 12);
+    View v;
+    v.Turn(eve, 0);
+    v.Do("cal_open", 0, eve, 0);
+    Load(v, {old, fresh});
+    v.Do("cal_hold", 32, eve, 1000);
+    CHECK(Look(v, t, eve).at("cal.d.0.on") == 1 && v.list);
+    v.Turn(next, 1300);
+    CHECK(!v.list && v.sel == 1 && v.ym == 2027 * 12);
+    v.Do("cal_drop", 0, next, 1500);
+    v.Do("cal_drop", 1, next, 1500);
+    v.Do("cal_undo", 0, next, 1500);
+    CHECK(v.slot[0] == old && v.slot[1] == fresh);
+    v.Do("cal_hold", 5, next, 1600);
+    CHECK(!v.list && !v.sheet);
+    v.Do("cal_hold", 5, next, 1900);
+    CHECK(v.list && !v.sheet);
+    v.Turn(next, 2000);
+    CHECK(v.list);
+
+    View w;
+    w.Turn(eve - 3, 0);
+    w.Do("cal_open", 0, eve - 3, 0);
+    Load(w, {old});
+    w.Do("cal_hold", 32, eve - 3, 1000);
+    CHECK(w.list);
+    w.Turn(eve - 2, 5000);
+    CHECK(!w.list && w.sel == 31 && w.ym == 2026 * 12 + 11);
+}
+
+void TheRing(const Bcsv& t) {
+    const int64_t today = DayOf(2026, 12, 7);
+    View v;
+    v.Turn(today, 0);
+    v.Do("cal_open", 0, today, 0);
+    Load(v, {Pack(today, Once, 10), Pack(today, Once, 12)});
+    CHECK(v.Finger(true, 400, 500, 900) == 0);
+    v.Finger(false, 0, 0, 950);
+    v.Do("cal_hold", 8, today, 1000);
+    Look(v, t, today);
+    const double x = v.tile_at[1][0] + 40, y = v.tile_at[1][1] + 40;
+    CHECK(v.Finger(true, x, y, 2000) == 0 && v.touch == 1);
+    CHECK(v.Finger(true, x + 5, y, 2350) == 50);
+    CHECK(v.Finger(true, x, y, 2600) == 100);
+    v.Do("cal_drop", 1, today, 2600);
+    CHECK(v.Finger(true, x, y, 2700) == 0 && v.slot[1] == 0);
+    v.Finger(false, 0, 0, 2800);
+    CHECK(v.Finger(true, x, y, 3000) == 0 && v.Finger(true, x, y, 3400) == 0);
+    v.Finger(false, 0, 0, 3500);
+    v.Do("cal_undo", 1, today, 3500);
+    v.Finger(true, x, y, 4000);
+    CHECK(v.Finger(true, x, y, 4350) == 50);
+    CHECK(v.Finger(true, x + 13, y, 4400) == 0 && v.Finger(true, x, y, 4500) == 0);
+    v.Finger(false, 0, 0, 4600);
+    v.Finger(true, 20, 20, 5000);
+    CHECK(v.Finger(true, 20, 20, 5400) == 0);
 }
 
 int Listed(const Page& p, const std::string& name) {
@@ -225,6 +315,8 @@ int main() {
     CHECK(Listed(Show(t, 2026, 8, DayOf(2026, 8, 2)), "Fireworks Show") == 1);
 
     HoldingADay(t);
+    TheDayTurns(t);
+    TheRing(t);
 
     std::printf("%s\n", fails ? "FAIL" : "acnh_calendar_test ok");
     return fails ? 1 : 0;

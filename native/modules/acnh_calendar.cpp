@@ -225,9 +225,9 @@ constexpr Todo TodoList[Todos + 1] = {
     {"", "", "", "", ""},
     {"Breed flowers", "Blumenzucht", "Croiser des fleurs", "花の交配", "icon/menu/Rose7"},
     {"Shake trees", "Bäume schütteln", "Secouer les arbres", "木をゆする", "icon/menu/Pear"},
-    {"Buy a rug", "Teppich kaufen", "Acheter un tapis", "ラグを買う", "icon/menu/cml"},
+    {"Buy a rug", "Teppich kaufen", "Acheter un tapis", "ラグを買う", "icon/menu/Carpet"},
     {"Shooting stars", "Sterne gucken", "Étoiles filantes", "流れ星", "icon/menu/StarPiece"},
-    {"Buy something", "Etwas kaufen", "Faire un achat", "お買いもの", "ui/cal/bells"},
+    {"Buy something", "Etwas kaufen", "Faire un achat", "お買いもの", "icon/npc/rcm"},
     {"Dig up fossils", "Fossilien graben", "Fossiles", "化石ほり", "ui/cal/fossil"},
     {"Buy art", "Kunst kaufen", "Acheter de l'art", "美術品を買う", "icon/npc/fox"},
     {"K.K. Slider", "K.K. Slider", "Kéké", "とたけけ", "icon/npc/tkkA"},
@@ -417,15 +417,76 @@ Month Compute(const Input& in) {
 }
 
 int View::FreeSlot(int64_t today) const {
-    int old = -1;
+    int old = -1, undo = -1;
     for (int i = 0; i < Slots; ++i) {
         const int64_t p = slot[static_cast<size_t>(i)];
-        if (p <= 0)
+        if (p <= 0 && tile[static_cast<size_t>(i)] == 0)
             return i;
+        if (p <= 0) {
+            undo = undo < 0 ? i : undo;
+            continue;
+        }
         if (p / 100 % 10 == Once && p / 1000 < today && (old < 0 || p < slot[static_cast<size_t>(old)]))
             old = i;
     }
-    return old;
+    return undo >= 0 ? undo : old;
+}
+
+void View::Turn(int64_t game_day, int64_t now) {
+    if (game_day == today)
+        return;
+    const Date t = DateOf(game_day), was = DateOf(today);
+    const int to = t.y * 12 + t.m - 1;
+    const bool month = !today || was.y != t.y || was.m != t.m;
+    if ((ym == 0 || month) && ym != to) {
+        ym = to;
+        sel = t.d;
+    }
+    if (today)
+        turn_ms = now;
+    today = game_day;
+    date = std::max(date, game_day);
+    list = false;
+    Tiles(true);
+    ++change;
+}
+
+void View::Tiles(bool fresh) {
+    if (fresh) {
+        tile.fill(0);
+        touch = -1;
+    }
+    if (!list)
+        return;
+    const std::vector<int> on = On(Day());
+    for (size_t i = 0; i < slot.size(); ++i)
+        if (std::find(on.begin(), on.end(), static_cast<int>(i)) != on.end())
+            tile[i] = slot[i];
+        else if (slot[i] > 0)
+            tile[i] = 0;
+}
+
+int View::Finger(bool down, double x, double y, int64_t now) {
+    if (!down || !list || sheet) {
+        touch = -1;
+        touch_ms = 0;
+        return 0;
+    }
+    if (!touch_ms) {
+        touch_ms = now;
+        touch_x = static_cast<int>(x);
+        touch_y = static_cast<int>(y);
+        for (int i = 0; i < Slots; ++i) {
+            const auto& at = tile_at[static_cast<size_t>(i)];
+            if (tile[static_cast<size_t>(i)] > 0 && x >= at[0] && x < at[0] + TileW && y >= at[1] && y < at[1] + TileH)
+                touch = i;
+        }
+    }
+    if (std::hypot(x - touch_x, y - touch_y) > HoldSlop)
+        touch = -1;
+    if (touch < 0 || slot[static_cast<size_t>(touch)] != tile[static_cast<size_t>(touch)])
+        return 0;
+    return static_cast<int>(std::clamp<int64_t>((now - touch_ms - RingFromMs) * 100 / (HoldTileMs - RingFromMs), 0, 100));
 }
 
 int64_t View::Day() const {
@@ -447,6 +508,10 @@ bool View::Do(std::string_view n, int64_t a, int64_t today, int64_t now) {
         return false;
     n.remove_prefix(4);
     ++change;
+    const auto shown = [&](bool there) {
+        return list && !sheet && a >= 0 && a < Slots && tile[static_cast<size_t>(a)] > 0 &&
+               slot[static_cast<size_t>(a)] == (there ? tile[static_cast<size_t>(a)] : 0);
+    };
     if (n.substr(0, 5) == "load_") {
         int i = 0;
         for (const char c : n.substr(5))
@@ -499,13 +564,13 @@ bool View::Do(std::string_view n, int64_t a, int64_t today, int64_t now) {
     } else if (n == "day" || n == "hold") {
         const int y = ym / 12, m = ym % 12 + 1;
         const int d = static_cast<int>(a) - WeekdayOf(DayOf(y, m, 1)) + 1;
-        if (d < 1 || d > MonthDays(y, m))
+        if (d < 1 || d > MonthDays(y, m) || (n == "hold" && turn_ms && now - turn_ms < HoldDayMs))
             return true;
         sel = d;
         sel_ms = press_ms = now;
         if (n == "hold") {
-            list_slot.fill(-1);
             list = !On(Day()).empty();
+            Tiles(true);
             if (!list)
                 form();
         }
@@ -516,12 +581,13 @@ bool View::Do(std::string_view n, int64_t a, int64_t today, int64_t now) {
             sheet = false;
     } else if (n == "list") {
         list = false;
+        Tiles(true);
     } else if (n == "drop") {
-        const int i = list && !sheet && a >= 0 && a < Slots ? list_slot[static_cast<size_t>(a)] : -1;
-        if (i >= 0)
-            slot[static_cast<size_t>(i)] = 0;
-        list_slot.fill(-1);
-        list = !On(Day()).empty();
+        if (shown(true))
+            slot[static_cast<size_t>(a)] = 0;
+    } else if (n == "undo") {
+        if (shown(false))
+            slot[static_cast<size_t>(a)] = tile[static_cast<size_t>(a)];
     } else if (n == "pick") {
         pick = static_cast<int>(std::clamp<int64_t>(a, 1, Todos));
         pick_ms = now;
@@ -530,15 +596,19 @@ bool View::Do(std::string_view n, int64_t a, int64_t today, int64_t now) {
     } else if (n == "rep") {
         rep = static_cast<int>(std::clamp<int64_t>(a, Once, Yearly));
     } else if (n == "add") {
-        const int at = FreeSlot(today);
         const int64_t p = Pack(date, rep, pick);
+        const auto same = std::find(tile.begin(), tile.end(), p);
+        const bool again = same != tile.end() && slot[static_cast<size_t>(same - tile.begin())] == 0;
+        const int at = again ? static_cast<int>(same - tile.begin()) : FreeSlot(today);
         const bool twice = std::find(slot.begin(), slot.end(), p) != slot.end();
         if (!sheet || !Loaded() || (at < 0 && !twice))
             return true;
         if (!twice)
             slot[static_cast<size_t>(at)] = p;
         sheet = false;
+        const int64_t shown = Day();
         go(date);
+        Tiles(Day() != shown);
     } else if (n == "remove") {
         const int i = a == 99 ? plate_slot : a >= 0 && a < 6 ? row_slot[static_cast<size_t>(a)] : -1;
         if (i >= 0)
@@ -881,45 +951,45 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     o.I("cal.sh.full", v.Loaded() && !room);
 
     {
-        // WHY: the manifest's list sheet (patch_r1223fu29.py LIST_*) has rows of three, 341 px apart in 1022 px, each 80 px high; names are 26 px and start 66 px in
-        constexpr int Cols = 3, ColPx = 341, WidePx = 1022, RowPx = 80, RowsMax = 6, NamePx = 66;
-        const std::vector<int> on = v.list ? v.On(day) : std::vector<int>{};
-        const int k = static_cast<int>(on.size()), cols = std::min(k, Cols), rows = (k + Cols - 1) / Cols;
-        v.list_slot.fill(-1);
-        int last = 0;
+        const int k = static_cast<int>(std::count_if(v.tile.begin(), v.tile.end(), [](int64_t r) { return r > 0; }));
+        const int rows = (k + TileCols - 1) / TileCols, cut = TileDy * (TileRows - std::clamp(rows, 1, TileRows));
+        int at = 0, live = 0;
         bool again = false;
         for (int i = 0; i < Slots; ++i) {
             const std::string p = "cal.d." + std::to_string(i) + ".";
+            const int64_t r = v.tile[static_cast<size_t>(i)];
+            const bool here = r > 0 && v.slot[static_cast<size_t>(i)] == r;
             Say t;
-            if (i < k) {
-                const int64_t r = v.slot[static_cast<size_t>(on[static_cast<size_t>(i)])];
-                Entry e{Kind::Reminder, static_cast<int>(r % 100), on[static_cast<size_t>(i)]};
+            int x = 0, y = 0;
+            if (r > 0) {
+                Entry e{Kind::Reminder, static_cast<int>(r % 100), i};
                 e.from = r / 100 % 10;
-                t = Tell(e, day, n, 46);
-                v.list_slot[static_cast<size_t>(i)] = e.slot;
-                again = again || e.from != Once;
-                if (i % Cols == cols - 1)
-                    last = std::max({last, n.width(t.name), n.width(t.sub) * 3 / 4});
+                t = Tell(e, day, n, 60);
+                const int row = at / TileCols, in = std::min(k - row * TileCols, TileCols);
+                x = TileX + at % TileCols * TileDx + (TileCols - in) * TileDx / 2;
+                y = TileY + cut / 2 + row * TileDy;
+                ++at;
+                live += here;
+                again = again || (here && e.from != Once);
             }
-            o.T(p + "pic", t.pic);
+            v.tile_at[static_cast<size_t>(i)] = {x, y};
+            o.I(p + "x", x);
+            o.I(p + "y", y);
+            o.I(p + "on", here);
+            o.I(p + "gone", r > 0 && !here);
+            o.T(p + "pic", t.pic.empty() ? "" : t.pic + "&trim=1");
             o.T(p + "name", t.name);
             o.T(p + "sub", t.sub);
         }
-        const int cut = RowPx * (RowsMax - std::clamp(rows, 1, RowsMax));
         o.I("cal.d", v.list && !v.sheet && k > 0);
-        o.I("cal.d.n", k);
+        o.I("cal.d.n", live);
         o.I("cal.d.rows", rows);
         o.I("cal.d.cut", cut);
         o.I("cal.d.top", cut / 2);
         o.I("cal.d.end", -cut / 2);
-        o.I("cal.d.dx", (WidePx - ColPx * (cols - 1) - NamePx - last) / 2);
         o.I("cal.d.rep", again ? 1 : 0);
         o.T("cal.d.date", ja ? n.date(mo.m, v.sel) + "(" + n.weekday(WeekdayOf(day)) + ")"
                              : n.weekday(WeekdayOf(day)) + ", " + n.date(mo.m, v.sel));
-        const int tail = mo.rows * 7 - mo.lead - mo.days, run = std::max(mo.lead, tail);
-        const int at_col = mo.lead > tail ? 0 : 7 - std::min(tail, 7), row = mo.lead > tail ? 0 : mo.rows - 1;
-        o.I("cal.hint.x", 44 + at_col * 166 + (std::min(run, 7) * 166 - 10) / 2);
-        o.I("cal.hint.y", 254 + row * (six ? 72 : 88) + (six ? 32 : 40));
     }
 
     {
@@ -987,6 +1057,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         o.I(p + "now", now);
         Mark mk;
         std::string face, rem;
+        int rems = 0;
         if (in) {
             const auto& list = mo.day[static_cast<size_t>(d)];
             if (const Entry* e = FirstLabelled(list)) {
@@ -1000,6 +1071,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             for (const Entry& e : list) {
                 if (rem.empty() && e.kind == Kind::Reminder)
                     rem = Tell(e, 0, n, 34).pic;
+                rems += e.kind == Kind::Reminder;
                 if (face.empty() && (e.kind == Kind::Daisy || e.kind == Kind::Kk) && mk.key.empty()) {
                     face = Pic(FaceOf(e.kind), 44);
                     (e.kind == Kind::Daisy ? turnips : concert) = true;
@@ -1015,6 +1087,9 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         o.T(p + "rb", alone ? "" : rem);
         o.I(p + "ra1", alone && !rem.empty());
         o.I(p + "rb1", !alone && !rem.empty());
+        o.T(p + "rc", rems > 1 ? std::to_string(rems) : "");
+        o.I(p + "ra2", alone && rems > 1);
+        o.I(p + "rb2", !alone && rems > 1);
     }
     std::stable_sort(legend.begin(), legend.end(),
                      [](const auto& a, const auto& b) { return (a.first.key == "bday") > (b.first.key == "bday"); });

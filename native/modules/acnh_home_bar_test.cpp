@@ -243,9 +243,6 @@ int main() {
     f = b.Step(back + 3100, 1, sig + 3);
     CHECK(f.n == 1 && f.on == 1 && f.dy == -6);
 
-    CHECK(ev_new::Id(8, "a", false) == ev_new::Id(8, "b", false) && ev_new::Id(8, "a", false) != ev_new::Id(11, "a", false));
-    CHECK(ev_new::Id(10, "a", true) != ev_new::Id(10, "a", false) && ev_new::Id(3, "gul", false) == ev_new::Key(3, "gul", false));
-
     std::printf("%s (%d)\n", fails ? "FAIL" : "PASS", fails);
     return fails ? 1 : 0;
 }

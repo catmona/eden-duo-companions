@@ -28,6 +28,7 @@ struct Step {
     std::vector<std::pair<std::string, int64_t>> actions;
     live::LiveSnapshot snap;
     live::ExtraSnapshot xs;
+    std::map<std::string, double> f64;
 };
 
 struct Scenario {

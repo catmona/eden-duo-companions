@@ -124,7 +124,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     const bool tailor_here = live::SceneStructure(s.stage_name) == 24;
     const int id = forced ? forced : nookstop_in ? 1 : talk_id == 10 && tailor_here ? 12 : talk_id ? talk_id : tailor_here ? 12 : 0;
     const auto bit = [](int i) { return i ? uint32_t{1} << i : 0u; };
-    s2_closed.Step(bit(id) | bit(talk_id) | bit(!forced && tailor_here ? 12 : 0));
+    if (s.SceneKnown() && !s.stage_name.empty())
+        s2_closed.Step(bit(id) | bit(talk_id) | bit(!forced && tailor_here ? 12 : 0));
     s2_in = id != 0;
     s2_id = id;
     Catalog* cat = services.catalog;

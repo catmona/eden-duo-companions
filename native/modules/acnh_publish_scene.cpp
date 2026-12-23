@@ -137,7 +137,7 @@ void Publisher::BuildScene(const live::LiveSnapshot& s, bool ready, Out& o) {
     up = up || (!pv.who.empty() && pv.who != "sza");
 #endif
     // WHY: inside NpcHouse<N>, NpcHouseList.HouseList[N].NpcList[0] (s8 at +0x1C4 of the N-th 0x12E8 record) is the owner's resident slot
-    house_in.clear();
+    std::string house_in;
     const bool in_house = s.stage_name.size() == 9 && s.stage_name.compare(0, 8, "NpcHouse") == 0 &&
                           s.stage_name[8] >= '0' && s.stage_name[8] <= '9';
     if (in_house && xs.houses_ok && xs.npc_houses.size() == 10 * 0x12E8) {
@@ -152,9 +152,11 @@ void Publisher::BuildScene(const live::LiveSnapshot& s, bool ready, Out& o) {
             }
         }
     }
-    if (!in_house)
+    if (s.SceneKnown() && !s.stage_name.empty())
+        house_stage = in_house ? s.stage_name : std::string{};
+    if (house_closed != house_stage)
         house_closed.clear();
-    house_who = up || house_in == house_closed ? std::string{} : house_in;
+    house_who = up || (in_house && s.stage_name == house_closed) ? std::string{} : house_in;
     conv_sheet = up ? 1 : 0;
     if (up)
         sheet_held = 1;

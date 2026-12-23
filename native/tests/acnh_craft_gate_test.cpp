@@ -95,6 +95,18 @@ constexpr bool A_picked_page_stays_until_the_bench_is_left() {
     return up && shut && still && back && p.Shown();
 }
 static_assert(A_picked_page_stays_until_the_bench_is_left());
+constexpr bool A_second_page_picked_while_the_list_is_down_keeps_it_shut() {
+    acnh::CraftPage p;
+    p.Step(true, true);
+    p.Pick(5);
+    p.Step(false, true);
+    p.Pick(2);
+    p.Step(true, true);
+    const bool shut = !p.Shown();
+    p.Pick(4);
+    return shut && p.Shown();
+}
+static_assert(A_second_page_picked_while_the_list_is_down_keeps_it_shut());
 constexpr bool A_page_picked_before_the_list_does_not_shut_it() {
     acnh::CraftPage p;
     p.Pick(5);

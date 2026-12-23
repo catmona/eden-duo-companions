@@ -6,7 +6,6 @@
 
 namespace acnh::new_day {
 
-/// "Good morning!": it opens when the island's day goes forward (5 AM) and is over at noon.
 struct Morning {
     int64_t day = -1;
     int visit = 0;

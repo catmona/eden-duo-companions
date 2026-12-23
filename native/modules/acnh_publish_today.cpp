@@ -418,13 +418,12 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         const int64_t gd = s.clock_ok ? pub::GameDay(s) : 0;
         const int gw = s.clock_ok ? static_cast<int>(((gd % 7) + 11) % 7) : -1; // WHY: 1970-01-01 was a Thursday
         chk_day = gd;
-        if (gd != chk_auto_day) {
+        if (gd > 0 && gd != chk_auto_day) {
             chk_auto.clear();
             chk_auto_day = gd;
         }
-        chk_me = gd > 0 && chk_who >= 0 ? gd * 8 + chk_who : 0;
         o_today.I("chk.day", gd);
-        o_today.I("chk.me", chk_me);
+        o_today.I("chk.bit", gd > 0 && chk_who >= 0 && chk_who < 8 ? 1 << chk_who : 0);
         o_today.I("chk.gw", gw);
         o_today.I("chk.nmp.n", n);
         o_today.I("chk.nmp.done", nmp_done);
