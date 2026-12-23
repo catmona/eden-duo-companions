@@ -20,6 +20,7 @@
 #include "acnh_catalog.h"
 #include "acnh_flavor.h"
 #include "acnh_font.h"
+#include "acnh_goods.h"
 #include "acnh_lab.h"
 #include "acnh_lang_grammar.h"
 #include "acnh_map.h"
@@ -371,6 +372,100 @@ int main(int argc, char** argv) {
         std::printf("LAB NMTITLES titles=%d two_lines=%d %s\n", n, two, n && !two ? "PASS" : "FAIL");
         return n && !two ? 0 : 1;
     }
+    if (std::string{argv[3]} == "--goods") {
+        catalog.Load();
+        acnh::TextWidth widths{&romfs, &fonts};
+        constexpr std::string_view NoStart =
+            "\u3041\u3043\u3045\u3047\u3049\u3063\u3083\u3085\u3087\u308e\u30a1\u30a3\u30a5\u30a7\u30a9\u30c3\u30e3\u30e5\u30e7\u30ee\u30f5\u30f6\u30fc\u30fb"
+            "\u3001\u3002\u3005\u3099\u309a\u309d\u309e\u30fd\u30fe\uff61\uff63\uff64\uff65\uff67\uff68\uff69\uff6a\uff6b\uff6c\uff6d\uff6e\uff6f\uff70\uff9e\uff9f";
+        static constexpr std::pair<acnh::Lang, const char*> All[] = {
+            {acnh::Lang::USen, "USen"}, {acnh::Lang::EUde, "EUde"}, {acnh::Lang::EUfr, "EUfr"}, {acnh::Lang::EUru, "EUru"},
+            {acnh::Lang::JPja, "JPja"}, {acnh::Lang::CNzh, "CNzh"}, {acnh::Lang::TWzh, "TWzh"}, {acnh::Lang::KRko, "KRko"}};
+        const auto wide_script = [](const std::string& x) {
+            return std::any_of(x.begin(), x.end(), [](char ch) { return static_cast<unsigned char>(ch) >= 0xe3 && static_cast<unsigned char>(ch) <= 0xed; });
+        };
+        int bad = 0;
+        std::map<std::string, int> told;
+        const auto fault = [&](const char* what, const char* tag, int px, const std::string& t, std::string b) {
+            ++bad;
+            std::replace(b.begin(), b.end(), '\n', '|');
+            if (++told[std::string{what} + tag] <= 6)
+                std::printf("LAB GOODS %s %s %d \"%s\" -> \"%s\"\n", what, tag, px, t.c_str(), b.c_str());
+        };
+        const auto look = [&](const char* tag, const std::string& t, const std::string& b, int px, int room) {
+            for (size_t a = 0, e; a <= b.size(); a = e + 1) {
+                e = std::min(b.find('\n', a), b.size());
+                const std::string line = b.substr(a, e - a);
+                if (acnh::pub::LineW(widths, line, px) > room)
+                    fault("OVER", tag, px, t, b);
+                if (a > 0 && (line.starts_with('-') || line.starts_with(' ')))
+                    fault("START", tag, px, t, b);
+                if (e < b.size() && line.ends_with(' '))
+                    fault("END", tag, px, t, b);
+                if (a > 0 && line.size() >= 3 && static_cast<unsigned char>(line[0]) >= 0xe0 &&
+                    NoStart.find(line.substr(0, 3)) != std::string_view::npos)
+                    fault("START", tag, px, t, b);
+                if (e < b.size() && line.ends_with('-') && wide_script(t) && t.find(line) == std::string::npos)
+                    fault("HYPHEN", tag, px, t, b);
+            }
+        };
+        struct Box {
+            const char* id;
+            int room, lines;
+        };
+        std::vector<Box> all_boxes;
+        using namespace acnh::pub;
+        for (const GoodsForm& form : {GoodsBig3, GoodsTall3, GoodsTickets3, GoodsBig5, GoodsMid5, GoodsWide3, GoodsLow3, GoodsShelf4}) {
+            all_boxes.push_back({form.id, form.room, form.lines});
+            if (form.lines_tagged != form.lines)
+                all_boxes.push_back({"tagged", form.room, form.lines_tagged});
+        }
+        const std::vector<Box> counted{{GoodsWide3.id, GoodsWide3.room, GoodsWide3.lines}, {GoodsLow3.id, GoodsLow3.room, GoodsLow3.lines}};
+        for (const auto& [l, tag] : All)
+            for (const char* count : {"", " x10"}) {
+                const std::vector<Box>& boxes = *count ? counted : all_boxes;
+                int n = 0;
+                std::vector<int> big(boxes.size());
+                for (const auto& it : catalog.Items()) {
+                    const std::string name = catalog.PocketItemName(l, it.id, 0, false);
+                    if (name.empty())
+                        continue;
+                    ++n;
+                    const std::string t = name + count;
+                    std::map<std::pair<int, int>, bool> known;
+                    for (size_t k = 0; k < boxes.size(); ++k) {
+                        const auto [at, fresh] = known.try_emplace({boxes[k].room, boxes[k].lines}, false);
+                        if (fresh) {
+                            const std::string b = FitName(widths, t, 26, boxes[k].room, boxes[k].lines, false);
+                            at->second = !b.empty();
+                            if (std::count(b.begin(), b.end(), '\n') >= boxes[k].lines)
+                                fault("LINES", tag, 26, t, b);
+                            look(tag, t, b.empty() ? FitName(widths, t, 20, boxes[k].room, 2, true) : b, b.empty() ? 20 : 26, boxes[k].room);
+                        }
+                        big[k] += at->second ? 1 : 0;
+                    }
+                }
+                std::printf("LAB GOODS %s%s names=%d at 26 px in", tag, count, n);
+                for (size_t k = 0; k < boxes.size(); ++k)
+                    std::printf(" %s(%dx%d):%.1f%%", boxes[k].id, boxes[k].room, boxes[k].lines, 100.0 * big[k] / std::max(1, n));
+                std::printf("\n");
+            }
+        for (const char* t : {"\u6728\u88fd\u306etablecloth", "\u6728\u88fd\u306e\u30c6\u30fc\u30d6\u30ebtablecloth", "\uac00\uad6c\uc138\ud2b8tablecloth", "\u30ac\u30fc\u30c7\u30f3-\u30c6\u30fc\u30d6\u30eb\u30bb\u30c3\u30c8", "\u6728\u88fd-tablecloth",
+                              "\u30ab\u3099\u30fc\u30c6\u3099\u30f3\u30c6\u30fc\u30d5\u3099\u30eb\u30bb\u30c3\u30c8", "\uff7a\uff9e\uff70\uff99\uff83\uff9e\uff9d\uff84\uff9b\uff8c\uff68\uff70\uff7a\uff9e\uff70\uff99\uff83\uff9e\uff9d\uff84\uff9b\uff8c\uff68\uff70",
+                              "Bernsteinrosenkamelienanemone Weihnachtsbaumkugelanemone Kamelienanemonenspross Bernsteinrosen",
+                              "Kamelie - Bernsteinrosen", "Rose - Anemone - Tulpen", "Blaue Rose - Anemone"})
+            for (int room : {120, 150, 188, 204}) {
+                const std::string b = acnh::pub::FitName(widths, t, 26, room, 3, false);
+                if (!b.empty())
+                    look("made-up", t, b, 26, room);
+                int extra = 0;
+                const std::string c = acnh::BreakName(widths, t, 20, room, &extra, acnh::NameCuts::Syllables);
+                if (wide_script(t))
+                    look("made-up", t, c, 20, room * 106 / 100);
+            }
+        std::printf("LAB GOODS %s faults=%d\n", bad ? "FAIL" : "PASS", bad);
+        return bad ? 1 : 0;
+    }
     if (std::string{argv[3]} == "--names") {
         catalog.Load();
         acnh::TextWidth widths{&romfs, &fonts};
@@ -383,7 +478,11 @@ int main(int argc, char** argv) {
             return n;
         };
         for (const auto& [l, tag] : {std::pair{acnh::Lang::EUde, "EUde"}, std::pair{acnh::Lang::EUfr, "EUfr"},
-                                     std::pair{acnh::Lang::USfr, "USfr"}, std::pair{acnh::Lang::USen, "USen"}}) {
+                                     std::pair{acnh::Lang::USfr, "USfr"}, std::pair{acnh::Lang::USen, "USen"},
+                                     std::pair{acnh::Lang::JPja, "JPja"},
+                                     std::pair{acnh::Lang::CNzh, "CNzh"}, std::pair{acnh::Lang::TWzh, "TWzh"},
+                                     std::pair{acnh::Lang::KRko, "KRko"}}) {
+            const bool cjk = l == acnh::Lang::JPja || l == acnh::Lang::CNzh || l == acnh::Lang::TWzh || l == acnh::Lang::KRko;
             int n = 0, two = 0, hyph = 0, widest = 0;
             for (int k = 0; k < 3; ++k)
                 for (const auto& c : catalog.Critters(k)) {
@@ -393,11 +492,12 @@ int main(int argc, char** argv) {
                     if (t[0] >= 'a' && t[0] <= 'z')
                         t[0] = static_cast<char>(t[0] - 'a' + 'A');
                     int tw = 0;
-                    const std::string b = acnh::BreakName(widths, t, 20, acnh::MzNameW, &tw, true);
+                    const std::string b = acnh::BreakName(widths, t, 20, acnh::MzNameW, &tw, acnh::NameCuts::Syllables);
                     const size_t nl = b.find('\n');
                     const bool cut = nl != std::string::npos && nl > 0 && b[nl - 1] == '-' &&
                                      t.find(b.substr(0, nl)) == std::string::npos;
                     ++n, two += tw, hyph += cut;
+                    frag += cjk && cut ? 1 : 0;
                     if (cut)
                         std::printf("LAB NAME HYPH %s \"%s\" / \"%s\"\n", tag, b.substr(0, nl).c_str(), b.substr(nl + 1).c_str());
                     for (size_t a = 0, e; a <= b.size(); a = e + 1) {
@@ -410,7 +510,7 @@ int main(int argc, char** argv) {
                             ++over;
                             std::printf("LAB NAME OVER %s \"%s\" %d > %d\n", tag, line.c_str(), w, fit);
                         }
-                        if (tw && letters(line) < 3) {
+                        if (tw && letters(line) < (cjk ? 2 : 3)) {
                             ++frag;
                             std::printf("LAB NAME FRAGMENT %s \"%s\"\n", tag, line.c_str());
                         }

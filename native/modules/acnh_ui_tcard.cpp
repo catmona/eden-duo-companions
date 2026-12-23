@@ -446,7 +446,7 @@ bool Poster(Art& art, const ArtKey& key, const Pal& p, Image& out, std::string& 
         const Image tx = gameicons::From(art).text("ui", key.Int("de", 0) ? "Heute gesprochen" : "Talked today", 26, Cream);
         if (tx.Empty())
             return;
-        const int sw = tx.w + 40 + 34, sh = 48, x0 = B + 14, y0 = B + 14;
+        const int sw = tx.w + 40 + 34, sh = 48, x0 = B + 14, y0 = h - B - 14 - sh;
         Plate(art, out, x0, y0 + 4, x0 + sw, y0 + sh + 4, sh / 2, Th(Shade));
         Plate(art, out, x0, y0, x0 + sw, y0 + sh, sh / 2, Th(p.acc));
         Glyph(art, out, 11, x0 + 20 + 13, y0 + sh / 2.0, 26, Cream);

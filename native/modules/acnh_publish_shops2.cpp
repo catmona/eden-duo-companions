@@ -18,6 +18,7 @@
 #include "acnh_collection_data.h"
 #include "acnh_critters.h"
 #include "acnh_field.h"
+#include "acnh_goods.h"
 #include "acnh_lang.h"
 #include "acnh_lang_grammar.h"
 #include "acnh_shops.h"
@@ -82,7 +83,6 @@ const char* const kSec2[] = {"Orders today", "Selling them", "Sells best to C.J.
                              "Nearest to done", "Done today"};
 constexpr int kNS1 = sizeof(kSec1) / sizeof(kSec1[0]);
 constexpr int kNS2 = sizeof(kSec2) / sizeof(kSec2[0]);
-constexpr int kGridN = 10;
 
 const char* const kWday[] = {"Sun.", "Mon.", "Tue.", "Wed.", "Thu.", "Fri.", "Sat."};
 std::string DayWord(int64_t day) {
@@ -232,6 +232,13 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             segs.push_back({1, "", false});
             segs.push_back({0, Num(wallet), false});
         }
+    };
+    const auto price_segs = [&](const std::string& whose, int64_t each) {
+        if (each <= 0)
+            return;
+        segs.push_back({0, whose, true});
+        segs.push_back({1, "", false});
+        segs.push_back({0, Num(each), false});
     };
     const Tile wallet_tile{"Wallet after", "", wallet_ok ? "from " + Num(wallet) : "", 1, ""};
 
@@ -507,9 +514,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                 band_txt = band ? "Keep one for the museum - not donated yet" : "Donated to the museum";
                 band_face = std::string{Key} + "icon/npc/owl?s=36&trim=1";
             }
-            segs.push_back({0, std::string{who} + " pays", true});
-            segs.push_back({1, "", false});
-            segs.push_back({0, Num(lk->each * 3 / 2), false});
+            price_segs(std::string{who} + " pays", lk->each * 3 / 2);
         } else {
             nrt = std::string{"No "} + what + " in your pockets";
             nr = std::string{"Hold "} + (id == 3 ? "a fish" : "a bug") + " to see what " + who + " pays";
@@ -606,10 +611,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             name = name_of(pick->id, pick->free);
             const bool need = s.donated_ok && pick->tag == "real";
             kind = std::string{"Real"} + (s.donated_ok ? std::string{kDot} + (need ? "not in the museum yet" : "in the museum") : "");
-            kicon = std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit";
-            segs.push_back({0, "Redd's price", true});
-            segs.push_back({1, "", false});
-            segs.push_back({0, Num(pick->each), false});
+            kicon = s.donated_ok && !need ? std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit" : std::string{};
+            price_segs("Redd's price", pick->each);
         } else if (fake > 0) {
             name = "No real art today";
             wallet_segs();
@@ -659,11 +662,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                     name = name_of(g.id, g.free);
                     kind = "You never owned it";
                     kicon = std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit";
-                    if (g.each > 0) {
-                        segs.push_back({0, "Mabel's price", true});
-                        segs.push_back({1, "", false});
-                        segs.push_back({0, Num(g.each), false});
-                    }
+                    price_segs("Mabel's price", g.each);
                     break;
                 }
         }
@@ -709,9 +708,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                     kind = "You never owned it";
                     kicon = std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit";
                     segs.clear();
-                    segs.push_back({0, "His price", true});
-                    segs.push_back({1, "", false});
-                    segs.push_back({0, Num(fresh->each), false});
+                    price_segs("His price", fresh->each);
                 }
             }
         }
@@ -793,7 +790,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     if (mf && band >= 0 && !band_txt.empty()) {
         kind = band_txt;
         kicon = !band_icon.empty()                               ? band_icon
-                : band_face.find("npc/owl") != std::string::npos ? std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit"
+                : band == 0 && band_face.find("npc/owl") != std::string::npos ? std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit"
                                                                  : std::string{};
         band = -1;
         band_txt.clear();
@@ -801,10 +798,10 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     const bool mf_k = mf && !kind.empty(), mf_p = mf && !segs.empty();
     o_s2.I("s2.mf.k", mf_k ? 1 : 0);
     o_s2.I("s2.mf.d", mf_disc ? 1 : 0);
-    o_s2.I("s2.mf.fx", mf && !mf_disc ? -69 : 0);
+    o_s2.I("s2.mf.fx", mf && !mf_disc ? -75 : 0);
     o_s2.I("s2.mf.p", mf_p ? 1 : 0);
     o_s2.I("s2.mf.ty", !mf_k && !mf_p ? 80 : !mf_k ? 20 : !mf_p ? 10 : 0);
-    o_s2.I("s2.mf.ky", mf_p ? 0 : 30);
+    o_s2.I("s2.mf.ky", mf_p ? 3 : 30);
     o_s2.I("s2.mf.py", mf_k ? 0 : -36);
     o_s2.I("s2.look.card", cat_page ? 0 : 1);
     o_s2.I("s2.mf", mf ? 1 : 0);
@@ -910,135 +907,48 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.I("s2.t.n3", sec1 && t1.size() == 3 ? 1 : 0);
     tiles("s2.t2.", t1.size() <= 2 ? t1 : std::vector<Tile>{}, 2);
     tiles("s2.t3.", t1.size() == 3 ? t1 : std::vector<Tile>{}, 3);
-    o_s2.T("s2.note", note);
     o_s2.I("s2.u.on", u.empty() ? 0 : 1);
     tiles("s2.u.", u, 2);
     o_s2.I("s2.g.on", grid_on ? 1 : 0);
-    const int ng = grid_on ? std::min<int>(big ? kGridN : 6, static_cast<int>(grid.size())) : 0;
-    std::vector<int> row_two(kGridN / 3 + 1, 0), row_low(kGridN / 3 + 1, 0);
-    for (int i = 0; i < ng; ++i) {
+    const int ng = grid_on ? static_cast<int>(grid.size()) : 0;
+    std::vector<pub::Good> goods;
+    for (int i = 0; i < ng && i < (big ? pub::GoodsMax : 6); ++i) {
         const Slot& g = grid[static_cast<size_t>(i)];
-        const std::string nm = name_of(g.id, g.free), ct = !g.tag.empty() ? g.tag : "x" + std::to_string(g.count);
-        const int nmw = DrawnW(widths, nm, 26), cw = DrawnW(widths, ct, 26);
-        const bool cnt = (g.count > 1 || !g.tag.empty()) && nmw > 0, two = nmw > NameFits(GridNameW);
-        if (two) row_two[static_cast<size_t>(i / 3)] = 1;
-        if (cnt && (two || nmw + 10 + cw > NameFits(GridNameW))) row_low[static_cast<size_t>(i / 3)] = 1;
+        std::string tag = g.tag;
+        if (tag.find("new to you") != std::string::npos)
+            tag = "New";
+        else if (tag.find("owned") != std::string::npos)
+            tag = "Owned";
+        else if (tag.starts_with("real"))
+            tag = "Real";
+        else if (tag == "+1 kept")
+            tag = ng > 3 ? "" : "1 kept";
+        else if (tag == "fake")
+            tag = "Fake";
+        const std::string count = g.count > 1 ? " x" + std::to_string(g.count) : std::string{};
+        goods.push_back({ItemArt(*cat, g.id, 96), name_of(g.id, g.free) + count,
+                         g.each > 0 ? Num(g.each * g.count) : std::string{}, tag, tag == "Real", g.tag == "real, donated", false});
     }
-    const int rows_n = (ng + 2) / 3;
-    bool two_any = false;
-    for (int r = 0; r < rows_n; ++r) two_any = two_any || (!big && row_two[static_cast<size_t>(r)] != 0);
-    // WHY: Nook Shopping stands as Nook Stop's medallions (manifest rows 97 apart, Nook Stop's 99); a caption row takes 20 more
-    const bool tight = id == 1 && !nookstop_in && big;
-    std::vector<int> row_cap(kGridN / 3 + 1, 0), row_at(kGridN / 3 + 2, 0);
-    for (int i = 0; tight && i < ng; ++i) {
-        const Slot& g = grid[static_cast<size_t>(i)];
-        if ((g.count > 1 || !g.tag.empty()) && DrawnW(widths, name_of(g.id, g.free), 26) > 0)
-            row_cap[static_cast<size_t>(i / 3)] = 1;
-    }
-    for (int r = 0; r < rows_n; ++r)
-        row_at[static_cast<size_t>(r + 1)] = row_at[static_cast<size_t>(r)] + 99 + (row_cap[static_cast<size_t>(r)] ? 20 : 0) +
-                                             (row_two[static_cast<size_t>(r)] ? 10 : 0);
-    const int last = std::max(rows_n, 1) - 1;
-    const int last_bottom = row_cap[static_cast<size_t>(last)] ? 100 : row_two[static_cast<size_t>(last)] ? 78 : 68;
-    // WHY: Redd's boat and the Able Sisters' racks stand as a shelf of tiles (5 or 3 to a row, 248 px tall), the card closing under one or two rows
-    const bool shelf = (id == 5 || id == 12) && grid_on;
-    const int shelf_cols = ng <= 6 ? 3 : 5, shelf_rows = (ng + shelf_cols - 1) / shelf_cols;
-    const int bgn = shelf   ? (shelf_rows <= 1 ? 14 : 27)
-                    : tight ? std::min(27, (48 + row_at[static_cast<size_t>(last)] + last_bottom + 19) / 20)
-                            : std::min(27, 6 * std::max(rows_n, 1) + (big ? 2 : 3)),
-              sgn = rows_n == 1 ? 6 : 11;
-    o_s2.I("s2.shelf3", shelf && shelf_cols == 3 ? 1 : 0);
-    o_s2.I("s2.shelf5", shelf && shelf_cols == 5 ? 1 : 0);
-    o_s2.I("s2.noshelf", shelf ? 0 : 1);
-    o_s2.I("s2.bgn", bgn);
+    const pub::GoodsForm form = !big ? (ng <= 3 ? pub::GoodsWide3 : pub::GoodsLow3)
+                                : id == 1 || (ng > 6 && ng < 10) ? pub::GoodsListForm(widths, goods)
+                                : ng <= 6 ? pub::GoodsPick(widths, goods, pub::GoodsBig3, pub::GoodsTall3)
+                                          : pub::GoodsBig5;
+    const int cut_px = pub::GoodsTiles(o_s2, widths, "s2.g",
+                    {pub::GoodsBig3, pub::GoodsTall3, pub::GoodsBig5, pub::GoodsWide3, pub::GoodsMid5, pub::GoodsLow3},
+                    form, pub::BellW, goods, lift_px);
+    // WHY: the manifest (patch_r1223fu25.visitor_shops) starts the tiles at y 847 and the 20 px slices at 794; the foot piece ends 37 px down
+    const int n_goods = static_cast<int>(goods.size());
+    const int foot = grid_on ? 847 + form.Height(n_goods) - cut_px + 18 - 37 : 1014;
+    const int slices = grid_on ? (foot - 794 + 19) / 20 : 11;
+    const bool alone = grid_on && !big && n_goods < 3 && s2 != 9;
+    o_s2.I("s2.bgn", slices);
     o_s2.I("s2.bgt", big ? lift_px + 320 : 0);
-    o_s2.I("s2.bgy", (bgn - 27) * 20 + (big ? lift_px + 320 : 0));
-    o_s2.I("s2.sgn", sgn);
+    o_s2.I("s2.bgy", foot - 1014 + (big ? lift_px : 0));
+    o_s2.I("s2.sgn", slices);
     o_s2.I("s2.sgt", big ? 0 : lift_px);
-    o_s2.I("s2.sgy", (sgn - 11) * 20 + (big ? 0 : lift_px));
-    // WHY: the cart marks the pieces never owned only when they are the fewer, so a new player's racks are not one mark repeated
-    int n_new = 0;
-    for (int i = 0; i < ng; ++i)
-        n_new += xs.collect_ok && !xs.Collected(grid[static_cast<size_t>(i)].id) ? 1 : 0;
-    const bool few_new = xs.collect_ok && n_new * 2 <= ng;
-    for (int i = 0; i < kGridN; ++i) {
-        const std::string p = "s2.g." + std::to_string(i) + ".";
-        if (i >= ng) {
-            o_s2.I(p + "on", 0);
-            o_s2.T(p + "icon", "");
-            o_s2.T(p + "name", "");
-            o_s2.T(p + "count", "");
-            o_s2.T(p + "txt", "");
-            o_s2.I(p + "cx", 0);
-            o_s2.I(p + "cx2", 0);
-            o_s2.I(p + "l2", 0);
-            o_s2.I(p + "y", 0);
-            o_s2.I(p + "yn", 0);
-            o_s2.I(p + "yp", 0);
-            o_s2.T(p + "pt", "");
-            o_s2.I(p + "ptx", 0);
-            o_s2.I(p + "ny", 0);
-            o_s2.I(p + "new", 0);
-            o_s2.T(p + "kicon", "");
-            o_s2.I(p + "fake", 0);
-            continue;
-        }
-        const Slot& g = grid[static_cast<size_t>(i)];
-        const std::string nm = name_of(g.id, g.free);
-        o_s2.I(p + "on", 1);
-        o_s2.T(p + "icon", ItemArt(*cat, g.id, 96));
-        // WHY: a name measured as two lines (l2) gets its break where the lines are most even, so the device never draws it as one
-        std::string shown = nm;
-        if (DrawnW(widths, nm, 26) > (shelf ? (shelf_cols == 5 ? 186 : 330) : NameFits(GridNameW))) {
-            size_t best = std::string::npos;
-            int worst = 1 << 30;
-            for (size_t sp = nm.find(' '); sp != std::string::npos; sp = nm.find(' ', sp + 1)) {
-                const int a = DrawnW(widths, nm.substr(0, sp), 26), b = DrawnW(widths, nm.substr(sp + 1), 26);
-                if (std::max(a, b) < worst)
-                    worst = std::max(a, b), best = sp;
-            }
-            // WHY: a word too wide for a shelf tile's line (Magic-academy) breaks after its hyphen, as the game's names do; a name that splits at a space within the label's wrap width (tile - 8) never does
-            size_t hy = std::string::npos;
-            const bool space_fits = best != std::string::npos && worst <= (shelf_cols == 5 ? 210 : 364);
-            for (size_t h = nm.find('-'); shelf && !space_fits && h != std::string::npos; h = nm.find('-', h + 1)) {
-                const int a = DrawnW(widths, nm.substr(0, h + 1), 26), b = DrawnW(widths, nm.substr(h + 1), 26);
-                if (std::max(a, b) < worst)
-                    worst = std::max(a, b), hy = h;
-            }
-            if (hy != std::string::npos)
-                shown.insert(hy + 1, "\n");
-            else if (best != std::string::npos)
-                shown[best] = '\n';
-        }
-        o_s2.T(p + "name", shown);
-        const std::string tx = Num(g.each * g.count), ct = !g.tag.empty() ? g.tag : "x" + std::to_string(g.count);
-        const int nmw = DrawnW(widths, nm, 26), cw = DrawnW(widths, ct, 26), tw = DrawnW(widths, tx, 34);
-        const bool cnt = (g.count > 1 || !g.tag.empty()) && nmw > 0, two = nmw > NameFits(GridNameW),
-                   low = cnt && (tight || row_low[static_cast<size_t>(i / 3)] || two || nmw + 10 + cw > NameFits(GridNameW));
-        o_s2.I(p + "cx", cnt && !low ? nmw + 10 : 0);
-        o_s2.I(p + "cx2", low && tw > 0 ? tw + 10 : 0);
-        o_s2.I(p + "l2", two ? 1 : 0);
-        const bool rtwo = row_two[static_cast<size_t>(i / 3)] != 0;
-        const int y = lift_px + (tight ? row_at[static_cast<size_t>(i / 3)] - (i / 3) * 97 : big ? (i / 3) * 23 : two_any ? -8 : 0);
-        o_s2.I(p + "y", y);
-        
-        const bool leif = id == 6 && big && std::find(row_two.begin(), row_two.end(), 1) != row_two.end();
-                o_s2.I(p + "yn", leif ? y + (two ? -16 : 10) : y - (rtwo ? (two ? 16 : -16) : 0));
-        o_s2.I(p + "yp", y + (rtwo || leif ? 10 : 0));
-        const std::string bullet = "\xC2\xB7 ";
-        o_s2.T(p + "count", !cnt ? std::string{} : low && ct.starts_with(bullet) ? ct.substr(bullet.size()) : ct);
-        o_s2.T(p + "txt", tx);
-        const std::string pt = tx;
-        o_s2.T(p + "pt", pt);
-        o_s2.I(p + "ptx", -(31 + DrawnW(widths, pt, shelf ? 26 : 34)) / 2);
-        o_s2.I(p + "ny", shelf && shelf_cols == 5 && shown.find('\n') == std::string::npos ? 15 : 0);
-        const bool fresh = id == 12 && few_new && !xs.Collected(g.id), real = id == 5 && g.tag.starts_with("real");
-        o_s2.I(p + "new", fresh || real ? 1 : 0);
-        o_s2.I(p + "fake", id == 5 && g.tag == "fake" ? 1 : 0);
-        o_s2.T(p + "kicon", real    ? std::string{Key} + "ui/check?d=44"
-                            : fresh ? std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit"
-                                    : std::string{});
-    }
+    o_s2.I("s2.sgy", foot - 1014 + (big ? 0 : lift_px));
+    o_s2.I("s2.nw", alone ? n_goods : 0);
+    o_s2.T("s2.note", alone ? std::string{} : note);
     const bool m_on = !grid_on && u.empty() && !msg.empty();
     o_s2.I("s2.m.on", m_on ? 1 : 0);
     o_s2.T("s2.m.txt", m_on ? msg : "");

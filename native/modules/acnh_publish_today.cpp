@@ -590,9 +590,9 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
             o_today.T(p + ".name", Msg("String/Npc/STR_SNpcName", who, who));
             const int col = static_cast<int>(j) % cols, row = static_cast<int>(j) / cols;
             o_today.I(p + ".x", std::lround(158 + (col - ((row ? nd - cols : cols) - 1) / 2.0) * step));
-            o_today.I(p + ".y", nd == 1 ? 226 : (nd == 2 ? 222 : 182 + row * 109));
+            o_today.I(p + ".y", nd == 1 ? 226 : (nd == 2 ? 222 : 190 + row * 105));
             o_today.I(p + ".nm", nd >= 3);
-            o_today.I(p + ".ny", nd >= 3 ? 182 + row * 109 + (nd <= 4 ? 99 : 94) : 0);
+            o_today.I(p + ".ny", nd >= 3 ? 190 + row * 105 + (nd <= 4 ? 99 : 94) : 0);
             o_today.I(p + ".done", on);
             o_today.I(p + ".dms", ChkAutoMs("drop." + who, on));
             done += on;

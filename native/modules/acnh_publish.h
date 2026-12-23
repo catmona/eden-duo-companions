@@ -84,9 +84,6 @@ inline int DrawnW(TextWidth& w, const std::string& text, int px) {
     return w.Measure(text) * TypeScale(px) / 10;
 }
 
-/// The three-column item grids (shops2 s2.g.#, the Cranny's shop.b.#): the width a name may take on its line, the
-/// pipeline's patch_v5shop9.py NAME_W. A wider name takes two lines (".l2"), its price line moves down under them.
-inline constexpr int GridNameW = 285;
 // WHY: the pipeline's patch_r1220sold.py NAME_W wraps the Sold! receipt's names at this width
 inline constexpr int SoldNameW = 272;
 /// The runtime wraps at the drawn size, where glyph advances round up, so a name past 94 % of its line already takes two lines.
@@ -106,9 +103,14 @@ NmTitle NmFitTitle(Catalog& cat, TextWidth& widths, Lang l, const std::string& l
                    const std::vector<uint16_t>* case_table);
 /// The mystery tour's critter name column (pipeline patch_r1220map2.py NAME_W).
 inline constexpr int MzNameW = 138;
-/// `t` on one line, or two broken after a space or hyphen, every line inside NameFits(wrap) at `px`; with `hyphenate`
-/// next two lines with a word split by a hyphen (3 letters or more each side), then three lines; *extra = lines - 1.
-std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* extra, bool hyphenate);
+enum class NameCuts { None, Seams, Syllables };
+std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* extra, NameCuts cuts);
+bool WithoutSpaces(const std::string& t);
+struct WordCut {
+    size_t at;
+    bool clear;
+};
+std::vector<WordCut> WordStarts(const std::string& t);
 
 // WHY: critic 12-20/21 (D1): facts as plates sharing one row, icon, word and number on one centred line; pipeline patch_r1220pages.py tags() places the widgets
 constexpr int TagRow = 872, TagGap2 = 34, TagIcon = 40, TagGap = 10;

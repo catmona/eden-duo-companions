@@ -442,6 +442,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
     }
     static constexpr const char* Wx[] = {"Clear", "Sunny",      "Cloudy", "Overcast",
                                          "Rain",  "Heavy rain", "Snow",   "Heavy snow"};
+    const cal::Tongue tongue = cal::TongueOf(static_cast<Lang>(lang));
     for (int k = 0; k < 6; ++k) {
         const std::string p = "nx.wx." + std::to_string(k) + ".";
         const bool on = k < static_cast<int>(seg.size());
@@ -452,7 +453,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
         o.T(p + "pic", on ? std::string{Key} + "ui/today/wx/" + std::to_string(t) + "?s=72&sky=1" +
                                 (night ? "&n=1" : "")
                           : "");
-        o.T(p + "t", on ? (k == 0 ? std::string{"Now"} : ClockHour(h)) : "");
+        o.T(p + "t", on ? (k == 0 ? cal::NowWord(tongue) : cal::HourWord(h, tongue)) : "");
         o.T(p + "n", on ? Wx[t] : "");
     }
     o.I("nx.wx.n", static_cast<int64_t>(std::min<size_t>(seg.size(), 6)));

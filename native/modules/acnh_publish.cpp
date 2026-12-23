@@ -121,6 +121,19 @@ const JaFrWord OwnJaFr[] = {
     {"v5.pages", {"ページ", "Pages"}},
     {"chk.balloon", {"ふうせん", "Ballon"}},
     {"chk.bottle", {"ボトル", "Flacon"}},
+    {"cal.title", {"カレンダー", "Calendrier"}},
+    {"cal.island", {"島", "Île"}},
+    {"cal.marks", {"マークの意味", "Légende"}},
+    {"cal.once", {"一度だけ", "Une fois"}},
+    {"cal.back", {"もどる", "Retour"}},
+    {"cal.ok", {"追加", "Ajouter"}},
+    {"cal.add", {"リマインダーを追加", "Ajouter un rappel"}},
+    {"cal.when", {"いつ", "Quand"}},
+    {"cal.week", {"まいしゅう", "Chaque semaine"}},
+    {"cal.mon", {"まいつき", "Chaque mois"}},
+    {"cal.yearly", {"まいとし", "Chaque année"}},
+    {"cal.repeat", {"くりかえし", "Répéter"}},
+    {"cal.full", {"16件すべて使用中", "Les 16 rappels sont utilisés"}},
 };
 
 const OwnWord Own[] = {
@@ -142,8 +155,8 @@ const OwnWord Own[] = {
     {"map.fhome", "At home", "Zu Hause"},
     {"map.fvis", "Visitors", "Besucher"},
     {"chk.entry", "Checklist", "Checkliste"},
-    {"chk.title", "Daily checklist", "Tages-Checkliste"},
-    {"chk.resets", "New day at 5:00 AM", "Neuer Tag um 5:00 Uhr"},
+    {"chk.title", "Daily checklist", "Checkliste"},
+    {"chk.resets", "New day at 5:00 AM", "Neuer Tag um 5 Uhr"},
     {"chk.left", "left", "offen"},
     {"chk.turn", "Turnips", "Rüben"},
     {"turn.buy", "Bought at", "Gekauft für"},
@@ -228,7 +241,7 @@ const OwnWord Own[] = {
     {"v5.mom.vfor", "For you today", "Heute für dich"},
     {"v5.mom.vnone", "No visitors today", "Heute kein Besuch"},
     {"v5.mom.mpk", "Donate now", "Jetzt spenden"},
-    {"v5.mom.mout", "Out now, not donated", "Jetzt da, nicht gespendet"},
+    {"v5.mom.mout", "Out now, not donated", "Jetzt da, fehlt noch"},
     {"v5.mom.mfos", "Fossils to finish", "Offene Fossilien"},
     {"v5.mom.mrare", "Rare, not caught", "Selten, nicht gefangen"},
     {"v5.mom.mpk0", "Nothing in your pockets the museum lacks", "Nichts in der Tasche, das dem Museum fehlt"},
@@ -280,11 +293,18 @@ const OwnWord Own[] = {
     {"chk.pm", "PM", "Nachm."},
     {"chk.pick", "Tap one to add it", "Zum Hinzufügen tippen"},
     {"chk.add", "Add a to-do", "Aufgabe hinzufügen"},
+    {"chk.new", "Add a to-do", "Neue Aufgabe"},
     {"chk.ok", "Add", "Hinzufügen"},
     {"chk.icon", "Pick one", "Auswählen"},
     {"chk.repeat", "How often", "Wie oft"},
     {"chk.every", "Every day", "Jeden Tag"},
     {"chk.once", "Once", "Einmal"},
+    {"cal.title", "Calendar", "Kalender"},
+    {"cal.island", "Island", "Insel"},
+    {"cal.marks", "Calendar marks", "Kalender-Symbole"},
+    {"cal.once", "Once", "Einmal"},
+    {"cal.back", "Back", "Zurück"},
+    {"cal.ok", "Add", "Hinzufügen"},
     {"cal.add", "Add a reminder", "Erinnerung hinzufügen"},
     {"cal.when", "When", "Wann"},
     {"cal.week", "Every week", "Jede Woche"},
@@ -292,21 +312,21 @@ const OwnWord Own[] = {
     {"cal.yearly", "Every year", "Jedes Jahr"},
     {"cal.repeat", "Repeat", "Wiederholen"},
     {"chk.week", "Every week", "Jede Woche"},
-    {"cal.full", "All 16 reminders are in use", "Alle 16 Erinnerungen sind belegt"},
+    {"cal.full", "All 16 reminders are in use", "Alle 16 Erinnerungen belegt"},
     {"chk.hold", "Hold a to-do to remove it", "Aufgabe gedrückt halten zum Löschen"},
     {"chk.full", "Up to 3 to-dos. Hold to remove.", "Höchstens 3. Halten zum Löschen."},
-    {"chk.td.1", "Breed flowers", "Blumen züchten"},
+    {"chk.td.1", "Breed flowers", "Blumenzucht"},
     {"chk.td.2", "Decorate", "Einrichten"},
     {"chk.td.3", "Buy a rug", "Teppich kaufen"},
-    {"chk.td.4", "Shooting stars", "Sterne beobachten"},
+    {"chk.td.4", "Shooting stars", "Sterne gucken"},
     {"chk.td.5", "Rare fish", "Seltene Fische"},
-    {"chk.td.6", "Plant and dig", "Pflanzen & graben"},
+    {"chk.td.6", "Plant and dig", "Gartenarbeit"},
     {"chk.td.7", "Plant a tree", "Baum pflanzen"},
     {"chk.td.8", "Gold roses", "Goldrosen"},
     {"chk.td.9", "Island trip", "Inselausflug"},
     {"chk.td.10", "Buy tickets", "Tickets kaufen"},
-    {"chk.td.11", "Send a gift", "Geschenk senden"},
-    {"chk.td.12", "Craft a DIY", "Anleitung basteln"},
+    {"chk.td.11", "Send a gift", "Verschenken"},
+    {"chk.td.12", "Craft a DIY", "DIY basteln"},
 };
 
 const char* const MonthFull[] = {"January",   "February", "March",    "April",
@@ -775,14 +795,20 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
     };
     for (const auto& t : Own) {
         const std::string k = t.key, v = own(t);
-        for (const auto& [n, room] : {std::pair{"turn", 400}, std::pair{"trees", 220}, std::pair{"dig", 232},
-                                      std::pair{"rocks", 232}, std::pair{"talk", 450}, std::pair{"extra", 380},
-                                      std::pair{"todo", 370}, std::pair{"drop", 256}})
-            if (k == std::string{"chk."} + n)
-                o_static.T(std::string{"chk.plate."} + n,
-                           std::string{Key} + "ui/sec/plate?k=" + n + "&w=" +
-                               std::to_string(std::min(static_cast<int>(widths.Measure(v)) / 2 + 40, room)) +
-                               "&cw=" + std::to_string(room) + "&h=36");
+        struct PlateRoom {
+            const char* n;
+            int room, pad = 40, most = 480;
+        };
+        for (const auto& [n, room, pad, most] :
+             {PlateRoom{"turn", 400}, PlateRoom{"trees", 220}, PlateRoom{"dig", 232, 40, 212},
+              PlateRoom{"rocks", 232, 40, 212},
+              PlateRoom{"talk", 450}, PlateRoom{"extra", 380}, PlateRoom{"todo", 370}, PlateRoom{"drop", 256, 20, 152}})
+            if (k == std::string{"chk."} + n) {
+                const int w = std::min({static_cast<int>(widths.Measure(v)) / 2 + pad, room, most});
+                o_static.T(std::string{"chk.plate."} + n, std::string{Key} + "ui/sec/plate?k=" + n + "&w=" +
+                                                              std::to_string(w) + "&cw=" + std::to_string(room) + "&h=36");
+                o_static.I(std::string{"chk.plate."} + n + ".w", w);
+            }
         if (k == "chk.title")
             plate("title", v, 44, 56, "2d8260");
         if (k == "turn.sell")
@@ -793,14 +819,11 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
             o_static.T("flow.plate", std::string{Key} + "ui/day/plate?w=" +
                                          std::to_string(static_cast<int>(widths.Measure(v)) / 2 + 40) +
                                          "&cw=366&h=36&c=e5edd5");
-        if (k == "flow.v5.pairs" || k == "flow.v5.goal")
-            o_static.T(k + ".plate", std::string{Key} + "ui/nameplate?w=" +
-                                         std::to_string(std::min(static_cast<int>(widths.Measure(v)) / 2 + 48, 394)) +
-                                         "&cw=394&h=56&c=2f7a5e");
-        if (k == "art.v5.rf")
-            o_static.T("art.v5.rf.plate", std::string{Key} + "ui/nameplate?w=" +
-                                              std::to_string(std::min(static_cast<int>(widths.Measure(v)) / 2 + 48, 394)) +
-                                              "&cw=394&h=56&c=2f7a5e");
+        if (k == "flow.v5.pairs" || k == "flow.v5.goal" || k == "art.v5.rf") {
+            const int w = std::min(static_cast<int>(widths.Measure(v)) / 2 + 48, 394);
+            o_static.T(k + ".plate", std::string{Key} + "ui/nameplate?w=" + std::to_string(w) + "&cw=394&h=56&c=2f7a5e");
+            o_static.I(k + ".plate.w", w);
+        }
     }
     const std::string nmp = Msg("LayoutMsg/MenuPointTopBar", "0001", "Nook Miles+");
     plate("nmp", nmp, 0, 44, "e4edd2");
@@ -823,6 +846,8 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
         std::snprintf(lab, sizeof lab, "%03d", (d + 6) % 7 + 1); // WHY: STR_Week 001 = Monday
         const std::string w = Msg("String/STR_Week", lab, WeekEn[d]);
         o_static.T("txt.week." + std::to_string(d), w);
+        if (d == 0)
+            o_static.I("txt.week.0.w", widths.Measure(w));
         std::string s = w;
         while (!s.empty() && (s.back() == '.' || s.back() == ' ')) s.pop_back();
         o_static.T("txt.week.s." + std::to_string(d), s);

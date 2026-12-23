@@ -303,7 +303,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.I(p + "bellx", Right - tw(pr, 4) - 24 - 15);
         o_crit.I(p + "bellx5", Right - DrawnW(widths, pr, 34) - 10 - 30);
         o_crit.I(p + "bellx6", Right - tw(pr, TypeScale(34)) - 10 - 34);
-        o_crit.T(p + "pic", pic(row->i, info, 150, 68));
+        o_crit.T(p + "pic", pic(row->i, info, 150, 56));
         const std::string hrs = HoursText(row->hours, de);
         const bool tight = tw(short_place(info) + sep + hrs + (row->leaving ? std::string{} : sep + months(row->i)), 4) > 918;
         const std::string sep = tight ? std::string{" · "} : sep0;
@@ -367,7 +367,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
             when += sep + "+" + N(nn - 2) + (de ? " weitere" : " more");
         o_crit.T("crit.nx.head", names);
         o_crit.T("crit.nx.names", when);
-        o_crit.T("crit.nx.pic", nn ? pic(nx[0], FindCritterInfo(*cat, k, all[nx[0]].item), 150, 68) : "");
+        o_crit.T("crit.nx.pic", nn ? pic(nx[0], FindCritterInfo(*cat, k, all[nx[0]].item), 150, 56) : "");
     }
     const auto tag = [&](const std::string& p, const std::string& t) {
         const int w = DrawnW(widths, t, 26) + 32;
@@ -381,15 +381,17 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         const bool slot1 = nl >= LaterRows || nn > 0;
         const bool tm = here_dy <= -86 && nt > 0 && slot1;
         o_crit.I("crit.tm.on", tm ? 1 : 0);
-        o_crit.I("crit.v5.tdy", here_dy + (tm ? 86 : 0));
-        o_crit.I("crit.v5.tf0", 176 + (tm ? 86 : 0));
-        o_crit.I("crit.v5.tf1", 183 + (tm ? 86 : 0));
+        // WHY: the manifest's card (patch_r1221fu22.py LATER_CUT) drops two of its 20 px tiles when it holds one line only
+        const int end_dy = tm ? 86 : nl == 0 && nn == 0 ? -40 : 0;
+        o_crit.I("crit.v5.tdy", here_dy + end_dy);
+        o_crit.I("crit.v5.tf0", 176 + end_dy);
+        o_crit.I("crit.v5.tf1", 183 + end_dy);
         tag("crit.tm.tag", de ? "Morgen" : "Tomorrow");
         if (tm) {
             const int i = tmr[0].first;
             const CritterInfo info = FindCritterInfo(*cat, k, all[i].item);
             o_crit.T("crit.tm.head", name(i));
-            o_crit.T("crit.tm.pic", pic(i, info, 150, 68));
+            o_crit.T("crit.tm.pic", pic(i, info, 150, 56));
             const std::string hrs = HoursText(tmr[0].second, de), place = short_place(info), one = " · ";
             const std::string day = de ? "Morgen" : "Tomorrow";
             const int room = Right - 24 - 228;
@@ -471,7 +473,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         const std::string pr = price(row.i);
         o_crit.T(p + "price", pr);
         o_crit.I(p + "bellx5", Right - DrawnW(widths, pr, 34) - 10 - 30);
-        o_crit.T(p + "pic", pic(row.i, info, 150, 68));
+        o_crit.T(p + "pic", pic(row.i, info, 150, 56));
         o_crit.T(p + "mline", mline(row, info));
         const std::string word = mshadow(info);
         o_crit.T(p + "msh", word);

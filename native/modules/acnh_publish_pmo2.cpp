@@ -256,6 +256,7 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
     o_sold.I("sold.best.kx", best_k.empty() ? 0 : DrawnW(widths, best_k, 26) + 10);
     o_sold.I("sold.best.bx", sold_before <= 0 ? 0 : -(static_cast<int64_t>(widths.Measure(Num(sold_before))) * 4 * 106 / 1000));
     o_sold.I("sold.n", shown);
+    int lone_x = 0;
     for (int j = 0; j < 4; ++j) {
         const std::string p = "sold.r" + std::to_string(j) + ".";
         if (j >= shown) {
@@ -279,12 +280,20 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
         o_sold.T(p + "name", lines.text);
         o_sold.I(p + "l2", lines.two);
         o_sold.I(p + "sm", lines.small);
-        // WHY: a lone row is the whole sale, so its value is the total even when today's unit price is not read (turnips after 10 PM)
-        const int64_t rv = r.v > 0 ? r.v : nr == 1 ? total : 0;
-        const bool v_on = rv > 0;
-        o_sold.T(p + "v", v_on ? Num(rv) : "");
+        const bool v_on = r.v > 0 && nr > 1;
+        o_sold.T(p + "v", v_on ? Num(r.v) : "");
         o_sold.I(p + "vb", v_on ? 1 : 0);
+        if (j == shown - 1) {
+            const size_t cut = lines.text.find('\n');
+            const int px = lines.small ? 20 : 26;
+            const int name_w = std::max(DrawnW(widths, lines.text.substr(0, cut), px),
+                                        cut == std::string::npos ? 0 : DrawnW(widths, lines.text.substr(cut + 1), px));
+            const int text_w = std::max(name_w, v_on ? 31 + DrawnW(widths, Num(r.v), 26) : 0) * 103 / 100;
+            // WHY: the manifest (patch_r1220sold.items) starts a row's ring at x 258 and its words at 334; the receipt's middle is x 620
+            lone_x = 620 - (258 + 334 + text_w) / 2;
+        }
     }
+    o_sold.I("sold.lx", lone_x);
     const int rest = nr - shown;
     const std::string more = rest ? "and " + std::to_string(rest) + " more" : "";
     int64_t rest_v = 0;

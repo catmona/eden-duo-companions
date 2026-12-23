@@ -12,6 +12,7 @@
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
+#include "acnh_goods.h"
 #include "acnh_lang.h"
 #include "acnh_shops.h"
 
@@ -142,15 +143,27 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             o.I(p + "cx", -((f.i.empty() ? 0 : 44) + DrawnW(widths, f.v.empty() ? std::string{"-"} : f.v, 34)) / 2);
             o.I(p + "on", f.l.empty() ? 0 : 1);
         }
+        const bool one = want == 5 && fs.size() == 1 && !fs[0].v.empty();
+        const int lw = one ? DrawnW(widths, fs[0].l, 34) : 0, vw = one ? DrawnW(widths, fs[0].v, 34) : 0;
+        const int x = -(lw + 14 + 34 + 8 + vw) / 2;
+        o.I("pg2.one", one ? 1 : 0);
+        o.I("pg2.one.lx", x);
+        o.I("pg2.one.ix", x + lw + 14);
+        o.I("pg2.one.vx", x + lw + 14 + 34 + 8);
     };
+    static constexpr char kSections[] = {'A', 'B', 'C', 'T'};
+    bool told[std::size(kSections)] = {};
     const auto section = [&](char X, int rows, const std::string& t, const std::string& note) {
+        for (size_t k = 0; k < std::size(kSections); ++k)
+            told[k] = told[k] || kSections[k] == X;
         const std::string p = std::string{"pg2.p"} + X;
         for (int k = 0; k <= 4; ++k)
             o.I(std::string{"pg2."} + X + "h" + std::to_string(k), k == rows ? 1 : 0);
+        const int pw = std::clamp(w30(t) + 64, 120, 700);
         o.T(p, t.empty() ? std::string{}
-                         : ui + "nameplate?w=" + std::to_string(std::clamp(w30(t) + 64, 120, 700)) + "&h=56&c=" +
-                               kGreen + "&cw=700");
+                         : ui + "nameplate?w=" + std::to_string(pw) + "&h=56&c=" + kGreen + "&cw=700");
         o.T(p + "t", t);
+        o.I(p + "c", pw / 2);
         o.T(p + "n", note);
     };
     struct Row {
@@ -416,8 +429,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 if (!s.pockets[i].Empty() && s.pockets[i].id == tid)
                     have += StackCount(*cat, s.pockets[i]);
         }
-        const int64_t designs = (tickets_price + 199) / 200;
-        std::vector<Fact> fs{{have < 0 && tickets_price > 0 ? Num(designs) + (designs == 1 ? " room design" : " room designs") : "Price",
+        std::vector<Fact> fs{{have < 0 ? "Hotel's price" : "Price",
                               ticket34, tickets_price > 0 ? Num(tickets_price) : ""}};
         if (have >= 0)
             fs.push_back({"Your tickets", ticket34, Num(have)});
@@ -440,17 +452,16 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         const bool same = known == 3 && (listed == 0 || listed == 3);
         section('T', 0, cheaper == 3 ? "For fewer tickets" : "Also at the desk",
                 same ? (listed == 0 ? "none in your catalog yet" : "all three in your catalog") : "");
-        for (int k = 0; k < 3; ++k) {
-            const uint16_t id = by_label(kOther[k]);
+        std::vector<pub::Good> others;
+        for (const char* label : kOther) {
+            const uint16_t id = by_label(label);
             const auto* ci = id ? cat->FindItem(id) : nullptr;
-            o.T("pg2.t" + std::to_string(k) + ".n", id ? name_of(id) : "");
-            o.T("pg2.t" + std::to_string(k) + ".v", ci && ci->price > 0 ? Num(ci->price / 100) : "");
-            o.I("pg2.t" + std::to_string(k) + ".vx", ci && ci->price > 0 ? -(42 + DrawnW(widths, Num(ci->price / 100), 26)) / 2 : 0);
-            o.T("pg2.t" + std::to_string(k) + ".i",
-                id ? ItemArt(*cat, id, 120) : std::string{});
-            o.T("pg2.t" + std::to_string(k) + ".c",
-                id && xs.collect_ok && !same ? (xs.Collected(id) ? "In your catalog" : "Not in catalog") : "");
+            if (!ci)
+                continue;
+            others.push_back({ItemArt(*cat, id, 120), name_of(id), ci->price > 0 ? Num(ci->price / 100) : std::string{},
+                              xs.collect_ok && !same && xs.Collected(id) ? "Owned" : ""});
         }
+        pub::GoodsTiles(o, widths, "pg2.t", {pub::GoodsTickets3}, pub::GoodsTickets3, pub::TicketW, others);
         // WHY: the open rooms are Land.EventFlag HotelUnlockNormalRoomNumber (EventFlagsLandParam uid 558, 0..8); which rooms are designed is in no known save layout
         const int open = xs.place[live::ExtraSnapshot::HotelRooms];
         // WHY: a design earns 200 tickets, up to 2 rooms a day
@@ -471,6 +482,9 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     default:
         break;
     }
+    for (size_t k = 0; k < std::size(kSections); ++k)
+        for (int r = 0; r <= 4 && !told[k]; ++r)
+            o.I(std::string{"pg2."} + kSections[k] + "h" + std::to_string(r), 0);
     o.I("pg2.fy", fy);
     o.I("pg2.hty", hty);
 }

@@ -61,6 +61,12 @@ USen|wait.4.s|All of them open from the bar below…
 USen|ver.t|Dodo Airlines Flight Delayed
 USen|ver.s|Your island needs Ver. 3.0.3 to take off!
 USen|ver.have|(you have Ver. {v})
+USen|ver.no|This copy of the game can't take off yet!
+USen|ver.need|Your island needs Ver. 3.0.3 without mods.
+USen|ver.b|Turn off game mods,\nor reinstall the update.
+USen|ver.u|Turn off game mods,\nor update this companion.
+USen|ver.upd|Update Animal Crossing: New Horizons\nfrom the HOME Menu, then start it again.
+USen|ver.wait|Your island waits here until then.
 USen|card.1.t|Morning Broadcast On Air
 USen|card.1.s|Isabelle is speaking! Watch the main screen.
 USen|card.2.t|Pockets Open on the Big Screen
@@ -87,6 +93,12 @@ EUen|wait.4.s|All of them open from the bar below…
 EUen|ver.t|Dodo Airlines Flight Delayed
 EUen|ver.s|Your island needs Ver. 3.0.3 to take off!
 EUen|ver.have|(you have Ver. {v})
+EUen|ver.no|This copy of the game can't take off yet!
+EUen|ver.need|Your island needs Ver. 3.0.3 without mods.
+EUen|ver.b|Turn off game mods,\nor reinstall the update.
+EUen|ver.u|Turn off game mods,\nor update this companion.
+EUen|ver.upd|Update Animal Crossing: New Horizons\nfrom the HOME Menu, then start it again.
+EUen|ver.wait|Your island waits here until then.
 EUen|card.1.t|Morning Broadcast On Air
 EUen|card.1.s|Isabelle is speaking! Watch the main screen.
 EUen|card.2.t|Pockets Open on the Big Screen
@@ -111,8 +123,14 @@ USes|wait.3.s|Revisando el buzón de la\noficina de gestión vecinal…
 USes|wait.4.t|Comprobando el PIN Dodo
 USes|wait.4.s|Calentando los motores del hidroavión…
 USes|ver.t|Vuelo de Dodo Airlines retrasado
-USes|ver.s|¡Tu isla necesita la Ver. 3.0.3 para despegar!
+USes|ver.s|¡Tu isla necesita la Ver. 3.0.3!
 USes|ver.have|(tienes la Ver. {v})
+USes|ver.no|¡Este juego aún no puede despegar!
+USes|ver.need|Tu isla necesita la Ver. 3.0.3 sin mods.
+USes|ver.b|Desactiva los mods del juego\no reinstala la actualización.
+USes|ver.u|Desactiva los mods del juego\no actualiza este complemento.
+USes|ver.upd|Actualiza el juego desde el menú HOME\ny vuelve a iniciarlo.
+USes|ver.wait|Tu isla te espera aquí hasta entonces.
 USes|card.1.t|Anuncio matutino al aire
 USes|card.1.s|¡Canela está hablando! Mira la pantalla principal.
 USes|card.2.t|Bolsillos abiertos en la pantalla grande
@@ -137,8 +155,14 @@ EUes|wait.3.s|Revisando el buzón de la\noficina de gestión vecinal…
 EUes|wait.4.t|Comprobando el PIN Dodo
 EUes|wait.4.s|Calentando los motores del hidroavión…
 EUes|ver.t|Vuelo de Dodo Airlines retrasado
-EUes|ver.s|¡Tu isla necesita la Ver. 3.0.3 para despegar!
+EUes|ver.s|¡Tu isla necesita la Ver. 3.0.3!
 EUes|ver.have|(tienes la Ver. {v})
+EUes|ver.no|¡Este juego aún no puede despegar!
+EUes|ver.need|Tu isla necesita la Ver. 3.0.3 sin mods.
+EUes|ver.b|Desactiva los mods del juego\no reinstala la actualización.
+EUes|ver.u|Desactiva los mods del juego\no actualiza este complemento.
+EUes|ver.upd|Actualiza el juego desde el menú HOME\ny vuelve a iniciarlo.
+EUes|ver.wait|Tu isla te espera aquí hasta entonces.
 EUes|card.1.t|Anuncio matinal en directo
 EUes|card.1.s|¡Canela está hablando! Mira la pantalla principal.
 EUes|card.2.t|Bolsillos abiertos en la pantalla grande
@@ -163,8 +187,14 @@ USfr|wait.3.s|On vérifie la boîte du bureau des résidents…
 USfr|wait.4.t|Vérification du Dodo Code
 USfr|wait.4.s|On réchauffe les moteurs de l'hydravion…
 USfr|ver.t|Vol de Dodo Airlines retardé
-USfr|ver.s|Votre île a besoin de la Ver. 3.0.3\npour décoller!
+USfr|ver.s|Votre île a besoin de la Ver. 3.0.3!
 USfr|ver.have|(vous avez la Ver. {v})
+USfr|ver.no|Ce jeu ne peut pas encore décoller!
+USfr|ver.need|Votre île requiert la Ver. 3.0.3 sans mods.
+USfr|ver.b|Désactivez les mods du jeu\nou réinstallez la mise à jour.
+USfr|ver.u|Désactivez les mods du jeu\nou mettez à jour ce compagnon.
+USfr|ver.upd|Mettez le jeu à jour depuis le menu HOME,\npuis relancez-le.
+USfr|ver.wait|Votre île vous attend ici.
 USfr|card.1.t|Annonce du matin en ondes
 USfr|card.1.s|Marie a la parole! Regardez l'écran principal.
 USfr|card.2.t|Poches ouvertes sur le grand écran
@@ -189,8 +219,14 @@ EUfr|wait.3.s|On vérifie la boîte du bureau des résidents…
 EUfr|wait.4.t|Vérification du Dodo Code
 EUfr|wait.4.s|On réchauffe les moteurs de l'hydravion…
 EUfr|ver.t|Vol de Dodo Airlines retardé
-EUfr|ver.s|Votre île a besoin de la Ver. 3.0.3\npour décoller\_!
+EUfr|ver.s|Votre île a besoin de la Ver. 3.0.3\_!
 EUfr|ver.have|(vous avez la Ver. {v})
+EUfr|ver.no|Ce jeu ne peut pas encore décoller\_!
+EUfr|ver.need|Votre île requiert la Ver. 3.0.3 sans mods.
+EUfr|ver.b|Désactivez les mods du jeu\nou réinstallez la mise à jour.
+EUfr|ver.u|Désactivez les mods du jeu\nou mettez à jour ce compagnon.
+EUfr|ver.upd|Mettez le jeu à jour depuis le menu HOME,\npuis relancez-le.
+EUfr|ver.wait|Votre île vous attend ici.
 EUfr|card.1.t|Annonce du matin en direct
 EUfr|card.1.s|Marie a la parole\_! Regardez l'écran principal.
 EUfr|card.2.t|Poches ouvertes sur le grand écran
@@ -215,8 +251,14 @@ EUde|wait.3.s|Der Briefkasten im Servicecenter\nwird geprüft…
 EUde|wait.4.t|Dodo-Code wird geprüft
 EUde|wait.4.s|Die Motoren des Wasserflugzeugs\nwerden angewärmt…
 EUde|ver.t|Dodo-Airlines-Flug verspätet
-EUde|ver.s|Deine Insel braucht Ver. 3.0.3 zum Abheben!
+EUde|ver.s|Deine Insel braucht Ver. 3.0.3!
 EUde|ver.have|(du hast Ver. {v})
+EUde|ver.no|Dieses Spiel kann noch nicht abheben!
+EUde|ver.need|Deine Insel braucht Ver. 3.0.3 ohne Mods.
+EUde|ver.b|Schalte die Mods im Spiel aus\noder installiere das Update neu.
+EUde|ver.u|Schalte die Mods im Spiel aus\noder aktualisiere diesen Begleiter.
+EUde|ver.upd|Aktualisiere das Spiel im HOME-Menü\nund starte es dann neu.
+EUde|ver.wait|Deine Insel wartet hier so lange.
 EUde|card.1.t|Morgendurchsage läuft
 EUde|card.1.s|Melinda spricht! Schau auf den Hauptbildschirm.
 EUde|card.2.t|Tasche auf dem großen Bildschirm offen
@@ -241,8 +283,14 @@ EUit|wait.3.s|Controllo della cassetta del centro servizi…
 EUit|wait.4.t|Verifica del PIN Dodo
 EUit|wait.4.s|Riscaldamento dei motori dell'idrovolante…
 EUit|ver.t|Volo Dodo Airlines in ritardo
-EUit|ver.s|La tua isola ha bisogno della\nVer. 3.0.3 per decollare!
+EUit|ver.s|La tua isola ha bisogno della Ver. 3.0.3!
 EUit|ver.have|(hai la Ver. {v})
+EUit|ver.no|Questo gioco non può ancora decollare!
+EUit|ver.need|La tua isola vuole la Ver. 3.0.3 senza mod.
+EUit|ver.b|Disattiva le mod del gioco\no reinstalla l’aggiornamento.
+EUit|ver.u|Disattiva le mod del gioco\no aggiorna questo companion.
+EUit|ver.upd|Aggiorna il gioco dal menu HOME,\npoi avvialo di nuovo.
+EUit|ver.wait|La tua isola ti aspetta qui.
 EUit|card.1.t|Annuncio del mattino in onda
 EUit|card.1.s|Sta parlando Fuffi!\nGuarda lo schermo principale.
 EUit|card.2.t|Tasche aperte sullo schermo grande
@@ -267,8 +315,14 @@ EUnl|wait.3.s|De brievenbus van de servicebalie\nwordt gecheckt…
 EUnl|wait.4.t|Dodo-code controleren
 EUnl|wait.4.s|De motoren van het watervliegtuig\nwarmen op…
 EUnl|ver.t|Vlucht van Dodo Airlines vertraagd
-EUnl|ver.s|Je eiland heeft Ver. 3.0.3 nodig\nom op te stijgen!
+EUnl|ver.s|Je eiland heeft Ver. 3.0.3 nodig!
 EUnl|ver.have|(jij hebt Ver. {v})
+EUnl|ver.no|Deze spelversie kan nog niet opstijgen!
+EUnl|ver.need|Je eiland wil Ver. 3.0.3 zonder mods.
+EUnl|ver.b|Zet de mods van het spel uit\nof installeer de update opnieuw.
+EUnl|ver.u|Zet de mods van het spel uit\nof werk deze companion bij.
+EUnl|ver.upd|Werk het spel bij via het HOME-menu\nen start het opnieuw.
+EUnl|ver.wait|Je eiland wacht hier zolang.
 EUnl|card.1.t|Ochtendomroep in de lucht
 EUnl|card.1.s|Isabelle is aan het woord!\nKijk naar het hoofdscherm.
 EUnl|card.2.t|Zakken open op het grote scherm
@@ -293,8 +347,14 @@ EUru|wait.3.s|Проверяем почтовый ящик бюро услуг�
 EUru|wait.4.t|Проверяем Додо-код
 EUru|wait.4.s|Прогреваем двигатели гидросамолета…
 EUru|ver.t|Рейс Dodo Airlines задерживается
-EUru|ver.s|Твоему острову нужна Вер. 3.0.3 для взлета!
+EUru|ver.s|Твоему острову нужна Вер. 3.0.3!
 EUru|ver.have|(у тебя Вер. {v})
+EUru|ver.no|Эта версия пока не может взлететь!
+EUru|ver.need|Острову нужна Вер. 3.0.3 без модов.
+EUru|ver.b|Отключи моды игры\nили переустанови обновление.
+EUru|ver.u|Отключи моды игры\nили обнови этот компаньон.
+EUru|ver.upd|Обнови игру через меню HOME\nи запусти ее снова.
+EUru|ver.wait|Твой остров подождет здесь.
 EUru|card.1.t|Утренний эфир
 EUru|card.1.s|Говорит Изабель! Смотри на главный экран.
 EUru|card.2.t|Карманы открыты на большом экране
@@ -321,6 +381,12 @@ JPja|wait.4.s|飛行機のエンジンを温めています…
 JPja|ver.t|ドードー・エアラインズ 遅延のお知らせ
 JPja|ver.s|島から飛び立つには Ver. 3.0.3 が必要です！
 JPja|ver.have|（現在のバージョン：Ver. {v}）
+JPja|ver.no|このゲームは まだ飛び立てません！
+JPja|ver.need|島には MODなしの Ver. 3.0.3 が必要です。
+JPja|ver.b|MODをオフにするか、\n更新データを入れ直してください。
+JPja|ver.u|MODをオフにするか、\nこのコンパニオンを更新してください。
+JPja|ver.upd|HOMEメニューからゲームを更新して、\nもう一度はじめてください。
+JPja|ver.wait|島は ここで待っています。
 JPja|card.1.t|朝の放送中
 JPja|card.1.s|しずえさんがお話し中！メイン画面を見てね。
 JPja|card.2.t|大きな画面でポケットを開いています
@@ -347,6 +413,12 @@ KRko|wait.4.s|비행기 엔진을 예열하고 있어요…
 KRko|ver.t|도도항공 항공편 지연 안내
 KRko|ver.s|섬이 이륙하려면 Ver. 3.0.3이 필요해요!
 KRko|ver.have|(현재 버전: Ver. {v})
+KRko|ver.no|이 게임은 아직 이륙할 수 없어요!
+KRko|ver.need|섬에는 MOD 없는 Ver. 3.0.3이 필요해요.
+KRko|ver.b|MOD를 끄거나\n업데이트를 다시 설치해 주세요.
+KRko|ver.u|MOD를 끄거나\n이 컴패니언을 업데이트해 주세요.
+KRko|ver.upd|HOME 메뉴에서 게임을 업데이트한 다음\n다시 시작해 주세요.
+KRko|ver.wait|섬은 여기서 기다리고 있을게요.
 KRko|card.1.t|아침 방송 중
 KRko|card.1.s|여울이 말하고 있어요! 메인 화면을 봐 주세요.
 KRko|card.2.t|큰 화면에서 주머니가 열려 있어요
@@ -373,6 +445,12 @@ CNzh|wait.4.s|正在为飞机引擎预热…
 CNzh|ver.t|DodoAirLines 航班延误
 CNzh|ver.s|你的岛需要 Ver. 3.0.3 才能起飞！
 CNzh|ver.have|（当前版本：Ver. {v}）
+CNzh|ver.no|这个游戏版本还不能起飞！
+CNzh|ver.need|你的岛需要没有模组的 Ver. 3.0.3。
+CNzh|ver.b|请关闭游戏模组，\n或重新安装更新数据。
+CNzh|ver.u|请关闭游戏模组，\n或更新这个伴侣应用。
+CNzh|ver.upd|请在HOME菜单更新游戏，\n然后重新启动。
+CNzh|ver.wait|你的岛会在这里等你。
 CNzh|card.1.t|早间广播进行中
 CNzh|card.1.s|西施惠正在讲话！请看主画面。
 CNzh|card.2.t|大画面上正打开着口袋
@@ -399,6 +477,12 @@ TWzh|wait.4.s|正在為飛機引擎預熱…
 TWzh|ver.t|DodoAirLines 航班延誤
 TWzh|ver.s|你的島需要 Ver. 3.0.3 才能起飛！
 TWzh|ver.have|（目前版本：Ver. {v}）
+TWzh|ver.no|這個遊戲版本還不能起飛！
+TWzh|ver.need|你的島需要沒有模組的 Ver. 3.0.3。
+TWzh|ver.b|請關閉遊戲模組，\n或重新安裝更新資料。
+TWzh|ver.u|請關閉遊戲模組，\n或更新這個伴侶應用程式。
+TWzh|ver.upd|請在HOME選單更新遊戲，\n然後重新啟動。
+TWzh|ver.wait|你的島會在這裡等你。
 TWzh|card.1.t|早晨廣播進行中
 TWzh|card.1.s|西施惠正在講話！請看主畫面。
 TWzh|card.2.t|大畫面上正開著口袋
