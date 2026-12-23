@@ -192,6 +192,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         int count;
         int64_t each;
         std::string tag = {};
+        std::string fact = {};
     };
     std::vector<Slot> grid;
     bool grid_on = false;
@@ -411,7 +412,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             }
             s1 = 1;
             if (price > 0)
-                t1.push_back({"Your Bells buy", Num(n), "costs " + Num(n * price), 2, icon(kabu, 44)});
+                t1.push_back({"Enough Bells for", Num(n), "costs " + Num(n * price), 2, icon(kabu, 44)});
             t1.push_back({cash > wallet ? "Bells after" : "Wallet after", price > 0 && wallet_ok ? Num(cash - n * price) : "",
                           price > 0 && wallet_ok ? "if you buy them all" : "", 1, ""});
         } else {
@@ -578,8 +579,13 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                 twin = ci;
                 g.tag = "real", ++real;
             } else {
-                // WHY: Redd names his own price for furniture in the talk; no table holds it, and the catalogue price is not his
+                // WHY: his price for furniture is not found in the tables, the save or the shop's memory; the catalogue price is not his
                 g.each = 0;
+                const bool has = count_in(g.id, false) + count_in(g.id, true) > 0;
+                g.fact = has                       ? "You have one"
+                         : !xs.collect_ok          ? ""
+                         : xs.Collected(g.id)      ? "You owned one before"
+                                                   : "You never owned it";
                 continue;
             }
             g.each = twin->price > 0 ? twin->price : 0;
@@ -938,7 +944,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             tag = "Fake";
         const std::string count = g.count > 1 ? " x" + std::to_string(g.count) : std::string{};
         goods.push_back({ItemArt(*cat, g.id, 96), name_of(g.id, g.free) + count,
-                         g.each > 0 ? Num(g.each * g.count) : std::string{}, tag, tag == "Real", g.tag == "real, donated", false});
+                         g.each > 0 ? Num(g.each * g.count) : std::string{}, tag, tag == "Real", g.tag == "real, donated", false, g.fact});
     }
     const pub::GoodsForm form = !big ? (ng <= 3 ? pub::GoodsWide3 : pub::GoodsLow3)
                                 : id == 1 || (ng > 6 && ng < 10) ? pub::GoodsListForm(widths, goods)

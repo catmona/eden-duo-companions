@@ -566,6 +566,14 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     char lab[8];
     std::snprintf(lab, sizeof lab, "%04d", 1001 + k);
     o_crit.I("crit.cat.w", widths.Measure(Msg("String/STR_CategoryName", lab)));
+    // WHY: patch_r1223fu31.critter_tabs: the tabs' own room for words; one name that does not fit gives all three the wide tabs
+    constexpr std::array<int, 3> TabWrap{114, 76, 209};
+    bool wide_tabs = false;
+    for (int t = 0; t < 3; ++t) {
+        std::snprintf(lab, sizeof lab, "%04d", 1001 + t);
+        wide_tabs = wide_tabs || DrawnW(widths, Msg("String/STR_CategoryName", lab), 26) > NameFits(TabWrap[static_cast<size_t>(t)]);
+    }
+    o_crit.I("crit.tabw", wide_tabs ? 1 : 0);
     for (size_t j = 0; j < crit_rows.size(); ++j) {
         const auto& c = all[crit_rows[j]];
         const std::string p = "crit." + std::to_string(j) + ".";

@@ -577,14 +577,41 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         const int nd = static_cast<int>(drop.size()), cols = nd <= 2 ? std::max(nd, 1) : (nd + 1) / 2;
         const double step = cols == 1 ? 0 : (cols == 2 ? (nd == 2 ? 118 : 104) : 76);
         int done = 0;
+        std::vector<long> at(drop.size());
+        for (int j = 0; j < nd; ++j) {
+            const int row = j / cols, in_row = row ? nd - cols : cols;
+            at[static_cast<size_t>(j)] = std::lround(158 + (j % cols - (in_row - 1) / 2.0) * step);
+        }
+        // WHY: six faces stand 76 px apart; names wider than that would run into each other, so their row takes the card's width
+        constexpr int CardRoom = 256, Face = 72, Air = 8;
+        for (int first = 0; cols == 3 && first < nd; first += cols) {
+            std::vector<int> wide;
+            int sum = 0;
+            bool meet = false;
+            for (int j = first; j < std::min(nd, first + cols); ++j) {
+                const auto& who = drop[static_cast<size_t>(j)].first;
+                wide.push_back(std::max(Face, DrawnW(widths, Msg("String/Npc/STR_SNpcName", who, who), 20) * 106 / 100));
+                sum += wide.back();
+                meet = meet || (wide.size() > 1 && (wide[wide.size() - 2] + wide.back()) / 2 + Air > step);
+            }
+            const int n = static_cast<int>(wide.size());
+            if (!meet || n < 2)
+                continue;
+            const int air = std::clamp((CardRoom - sum) / (n - 1), 0, Air);
+            int x = 158 - (sum + air * (n - 1)) / 2;
+            for (int k = 0; k < n; ++k) {
+                at[static_cast<size_t>(first + k)] = x + wide[static_cast<size_t>(k)] / 2;
+                x += wide[static_cast<size_t>(k)] + air;
+            }
+        }
         for (size_t j = 0; j < drop.size(); ++j) {
             const std::string p = "chk.drop." + std::to_string(j);
             const auto& [who, on] = drop[j];
             o_today.T(p + ".icon", std::string{Key} + "icon/npc/" + who +
                                       (nd == 1 ? "?s=131" : (nd == 2 ? "?s=106" : (nd <= 4 ? "?s=86" : "?s=72"))));
             o_today.T(p + ".name", Msg("String/Npc/STR_SNpcName", who, who));
-            const int col = static_cast<int>(j) % cols, row = static_cast<int>(j) / cols;
-            o_today.I(p + ".x", std::lround(158 + (col - ((row ? nd - cols : cols) - 1) / 2.0) * step));
+            const int row = static_cast<int>(j) / cols;
+            o_today.I(p + ".x", at[j]);
             o_today.I(p + ".y", nd == 1 ? 226 : (nd == 2 ? 222 : 190 + row * 105));
             o_today.I(p + ".nm", nd >= 3);
             o_today.I(p + ".ny", nd >= 3 ? 190 + row * 105 + (nd <= 4 ? 99 : 94) : 0);

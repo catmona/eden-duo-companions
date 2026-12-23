@@ -16,6 +16,7 @@ namespace acnh::pub {
 struct Good {
     std::string icon, name, price, tag;
     bool real = false, donated = false, dim = false;
+    std::string fact = {}; ///< what a pale plate says where no price is known
 };
 
 struct GoodsForm {
@@ -159,6 +160,8 @@ int GoodsTiles(O& o, TextWidth& w, const std::string& pre, const std::vector<Goo
         o.T(p + "small", name.empty() ? shown[static_cast<size_t>(k)] : std::string{});
         o.T(p + "price", g.price);
         o.I(p + "on", k < n && !g.price.empty() ? 1 : 0);
+        o.T(p + "fact", g.price.empty() ? g.fact : std::string{});
+        o.I(p + "fon", g.price.empty() && !g.fact.empty() ? 1 : 0);
         o.I(p + "x", g.price.empty() ? 0 : -(coin_w + 8 + DrawnW(w, g.price, 26)) / 2);
         o.T(p + "tag", g.donated ? std::string{} : g.tag);
         o.T(p + "owl", g.donated ? g.tag : std::string{});

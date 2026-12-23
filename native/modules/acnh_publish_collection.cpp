@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "acnh_goods.h"
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -129,7 +130,11 @@ void Publisher::BuildCollection(const live::LiveSnapshot& s) {
     if (t[0].empty())
         t = {a.title, "", a.artist};
     const auto& hint = a.hint[std::clamp<int>(lang, 0, 13)];
-    o_art.T("art.name", ItemTitle(s, a.id));
+    // WHY: patch_r1223fu31.art_card: a name wider than its line takes a second one, 30 px high, and the lines under it move down
+    constexpr int NameW = 264, NameLine = 30;
+    const std::string title = pub::FitName(widths, ItemTitle(s, a.id), 26, NameW, 2, true);
+    o_art.T("art.name", title);
+    o_art.I("art.ndy", title.find('\n') != std::string::npos ? NameLine : 0);
     o_art.T("art.title", t[0]);
     o_art.T("art.title2", t[1]);
     o_art.T("art.artist", t[2]);
@@ -204,6 +209,12 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
         o_artv5.T(p + "pic", "module:acnh/ui/coll/icon?id=" + num(w.id) + "&w=104&h=76" + (d ? "" : "&off=1"));
     }
     o_artv5.I("art.v5.n", N);
+    // WHY: patch_r1223fu31.art_title: the title pill is 100 px wider where the page's own word does not fit
+    constexpr int TitleW = 115, TitleMore = 100;
+    const std::string word = OwnWords[0].by[static_cast<size_t>(std::clamp<int>(lang, 0, static_cast<int>(Langs) - 1))];
+    const bool wide = DrawnW(widths, word, 34) > NameFits(TitleW);
+    o_artv5.I("art.v5.hw", wide ? 1 : 0);
+    o_artv5.I("art.v5.hx", wide ? TitleMore : 0);
     o_artv5.I("art.v5.sel", at);
     o_artv5.I("art.v5.sel.x", at % 9 * 129);
     o_artv5.I("art.v5.sel.y", at / 9 * 92);
@@ -231,7 +242,14 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
     o_artv5.T("art.v5.f0b", f0b);
     o_artv5.T("art.v5.f1", de ? num(static_cast<int64_t>(haunt.size())) + " Fälschungen ändern sich nachts"
                               : num(static_cast<int64_t>(haunt.size())) + " fakes change at night");
-    o_artv5.T("art.v5.f1b", join("", haunt, 658));
+    // WHY: patch_r1223fu31.art_card: a list wider than its line takes a second one, and both lines of the card move up for it
+    constexpr int HauntW = 658, HauntUp = 16;
+    std::string all_haunt;
+    for (const auto& n : haunt)
+        all_haunt += (all_haunt.empty() ? "" : ", ") + n;
+    const bool two = DrawnW(widths, all_haunt, 20) > NameFits(HauntW);
+    o_artv5.T("art.v5.f1b", two ? join("", haunt, HauntW * 9 / 5) : all_haunt);
+    o_artv5.I("art.v5.fy", two ? -HauntUp : 0);
     const bool here = s.visitor_ok && s.visitor_label == "fox";
     o_artv5.I("art.v5.redd", here);
     const std::string left = de ? num(N - done - mine) + " Werke fehlen noch" : num(N - done - mine) + " works still to find";

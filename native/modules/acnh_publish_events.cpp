@@ -121,8 +121,8 @@ constexpr Vis Visits[] = {
      "Läuft über die Insel"},
     {"chy", "Buys bugs for more", "Kauft Insekten teurer", "Walking around the island",
      "Läuft über die Insel"},
-    {"boc", "Selling turnips", "Verkauft Rüben", "Walking around the island, until noon",
-     "Auf der Insel, bis 12 Uhr"},
+    {"boc", "Selling turnips", "Verkauft Rüben", "Walking around the island",
+     "Läuft über die Insel"},
     {"gul", "Washed ashore", "Am Strand angespült",
      "Wake him, then dig up his phone parts", "Weck ihn, grab seine Teile aus"},
     {"gulB", "Washed ashore", "Am Strand angespült",
@@ -871,7 +871,7 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
             kick = Num(s.kabu_sun) + L(" Bells a turnip", " Sternis pro Rübe");
             if (const int64_t cash = Cash(s); cash >= 0) {
                 const int64_t buy = cash / (int64_t(s.kabu_sun) * 10) * 10;
-                mine = L("Your Bells buy ", "Dein Geld reicht für ") + Num(buy) + L(" turnips", " Rüben");
+                mine = L("Enough Bells for ", "Dein Geld reicht für ") + Num(buy) + L(" turnips", " Rüben");
             }
         }
         add(4, v ? L(v->where_en, v->where_de) : L("Look on the beach and in the plaza", "Schau am Strand und auf dem Platz"));
@@ -892,7 +892,8 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
                 mine.clear();
             }
         }
-        add(who.rfind("gul", 0) == 0 ? 11 : 21, mine);
+        constexpr int Turnip = 2632;
+        add(who.rfind("gul", 0) == 0 ? 11 : who == "boc" ? -Turnip : 21, mine);
         if (who == "boc")
             clock(12, L("Leaves today", "Geht heute"));
         else

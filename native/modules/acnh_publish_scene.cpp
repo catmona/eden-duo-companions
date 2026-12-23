@@ -854,6 +854,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     src += num("&g=", r.got) + num("&n=", r.all) + (r.icon < 0 ? num("&it=", -r.icon) : std::string{});
                     label(f + ".a", r.a, CardInk, piece, x, y + h / 2 - 39, 6);
                 } else {
+                    src += r.icon < 0 ? num("&it=", -r.icon) : std::string{};
                     label(f + ".a", r.a, CardInk, piece, x, r.type == 2 ? y + h / 2 - 41 : y + h / 2 - (panel_tap ? 17 : 15),
                           6);
                 }

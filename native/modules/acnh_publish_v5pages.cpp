@@ -356,6 +356,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
                     nx.push_back(i);
         }
     const int nn = static_cast<int>(nx.size());
+    std::string next_names;
     o_crit.I("crit.nx.on", nn > 0 && nl < LaterRows ? 1 : 0);
     o_crit.I("crit.nx.onc", nn > 0 && nl < LaterRowsC ? 1 : 0);
     {
@@ -366,6 +367,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         if (nn > 2)
             when += sep + "+" + N(nn - 2) + (de ? " weitere" : " more");
         o_crit.T("crit.nx.head", names);
+        next_names = names;
         o_crit.T("crit.nx.names", when);
         o_crit.T("crit.nx.pic", nn ? pic(nx[0], FindCritterInfo(*cat, k, all[nx[0]].item), 150, 56) : "");
     }
@@ -448,6 +450,24 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     }
     const int nlc = std::min(nl, LaterRowsC);
     o_crit.I("crit.l.n", nlc);
+    {
+        // WHY: patch_r1223fu31.critter_names: one label for each size, so every name on the page has the size the widest one needs
+        constexpr int BigWrap = 330, MidWrap = 338;
+        const bool next = nn > 0 && nl < LaterRowsC;
+        std::vector<std::pair<std::string, std::string>> shown;
+        for (int r = 0; r < HereRows; ++r)
+            shown.emplace_back("crit.h." + std::to_string(r) + ".name", r < nd && r != hole ? name(now[r].i) : std::string{});
+        for (int r = 0; r < LaterRowsC; ++r)
+            shown.emplace_back("crit.l." + std::to_string(r) + ".name", r < nlc ? name(later[r].i) : std::string{});
+        const auto fit = [&](int px, int wrap) {
+            return std::all_of(shown.begin(), shown.end(), [&](const auto& n) { return DrawnW(widths, n.second, px) <= NameFits(wrap); });
+        };
+        const int px = fit(34, BigWrap) ? 34 : fit(26, MidWrap) ? 26 : 20;
+        shown.emplace_back("crit.nx.name", next ? next_names : std::string{});
+        for (const auto& [bind, text] : shown)
+            for (const int at : {34, 26, 20})
+                o_crit.T(bind + std::to_string(at), at == px ? text : std::string{});
+    }
     {
         const int onc = nn > 0 && nlc < LaterRowsC ? 1 : 0;
         const int slots = std::min(std::max(nlc, 1) + onc, LaterRowsC);

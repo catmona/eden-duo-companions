@@ -580,7 +580,7 @@ bool Fact(Art& art, const ArtKey& key, const Pal& p, Image& out) {
         Pin(art, out, W / 2.0 - 12, 0, 24 / 36.0, p.acc, true);
         return true;
     }
-    const int item = type == 9 ? key.Int("it", 0) : 0;
+    const int item = key.Int("it", 0);
     Disc(art, out, 18, dy, 64, type == 6 ? theme::IconPlate(p.light) : Th(p.acc));
     bool item_drawn = false;
     if (Image img; item > 0 && art.Load("icon/item/" + std::to_string(item), img) && !img.Empty()) {
