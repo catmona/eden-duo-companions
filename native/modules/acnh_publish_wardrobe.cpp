@@ -262,7 +262,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     for (int j = 0; j < MaxBig + 1; ++j) {
         const std::string p = "ward.w" + std::to_string(j) + ".";
         const bool on = j < nb;
-        o_ward.I(p + "cx", on ? Left + (1112 / std::max(nb, 3)) / 2 + j * (1112 / std::max(nb, 3)) : 2000);
+        o_ward.I(p + "cx", on ? Left + (1144 / std::max(nb, 3)) / 2 + j * (1144 / std::max(nb, 3)) : 2000);
         o_ward.T(p + "face", on ? "module:acnh/icon/npc/" + big[j]->label + "?s=120" : std::string{});
         o_ward.T("txt." + p + "name", on ? big[j]->name : std::string{});
         std::string st;
@@ -278,6 +278,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     const bool wide = ns > 0 && ns <= 3 && nb <= 3;
     const int cell = !ns ? 0 : wide ? 1112 / 3 : 1112 / std::max({nb, ns, 3});
     o_ward.I("ward.obig", wide ? 1 : 0);
+    o_ward.I("ward.sy", wide ? 5 : 0);
     o_ward.I("ward.osm", ns > 0 && !wide ? 1 : 0);
     for (int k = 0; k < MaxRest; ++k) {
         const std::string p = "ward.o" + std::to_string(k) + ".";

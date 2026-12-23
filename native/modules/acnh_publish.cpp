@@ -773,13 +773,17 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
     };
     for (const auto& t : Own) {
         const std::string k = t.key, v = own(t);
-        for (const auto& [n, room] : {std::pair{"turn", 400}, std::pair{"trees", 220}, std::pair{"dig", 232},
-                                      std::pair{"rocks", 232}, std::pair{"talk", 450}, std::pair{"extra", 380},
-                                      std::pair{"todo", 370}, std::pair{"drop", 256}})
+        struct PlateRoom {
+            const char* n;
+            int room, pad = 40, most = 480;
+        };
+        for (const auto& [n, room, pad, most] :
+             {PlateRoom{"turn", 400}, PlateRoom{"trees", 220}, PlateRoom{"dig", 232}, PlateRoom{"rocks", 232},
+              PlateRoom{"talk", 450}, PlateRoom{"extra", 380}, PlateRoom{"todo", 370}, PlateRoom{"drop", 256, 20, 152}})
             if (k == std::string{"chk."} + n)
                 o_static.T(std::string{"chk.plate."} + n,
                            std::string{Key} + "ui/sec/plate?k=" + n + "&w=" +
-                               std::to_string(std::min(static_cast<int>(widths.Measure(v)) / 2 + 40, room)) +
+                               std::to_string(std::min({static_cast<int>(widths.Measure(v)) / 2 + pad, room, most})) +
                                "&cw=" + std::to_string(room) + "&h=36");
         if (k == "chk.title")
             plate("title", v, 44, 56, "2d8260");
