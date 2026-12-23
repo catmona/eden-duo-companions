@@ -13,6 +13,7 @@
 
 #include "acnh_catalog.h"
 #include "acnh_lang.h"
+#include "acnh_ward_keep.h"
 
 namespace acnh {
 
@@ -40,7 +41,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     if (s.bag_open && s.bag_cursor >= 0 && s.bag_cursor < static_cast<int>(s.pockets.size()) &&
         cloth_at(s.pockets[static_cast<size_t>(s.bag_cursor)].id))
         id = s.pockets[static_cast<size_t>(s.bag_cursor)].id;
-    else if (cloth_at(ward_last_id))
+    else if (ward::Keeps(ward_last_id, s) && cloth_at(ward_last_id))
         id = ward_last_id;
     else
         for (const auto& pk : s.pockets)

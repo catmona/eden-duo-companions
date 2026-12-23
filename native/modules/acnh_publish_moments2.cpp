@@ -14,6 +14,7 @@
 #include "acnh_lang.h"
 #include "acnh_msbt.h"
 #include "acnh_remake.h"
+#include "acnh_stack_key.h"
 
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
 #include <sys/system_properties.h>
@@ -317,18 +318,23 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         // then what can be filled from storage and the storage meter (Pockets' bottom row form)
         title(kTitles[1], "");
         struct Have {
+            uint32_t key;
             uint16_t id;
             uint32_t free;
             int pockets, room, home;
         };
         std::vector<Have> hv;
+        const auto key_of = [&](const live::Item& it) {
+            const auto* ci = cat->FindItem(it.id);
+            return StackKey(it.id, it.free, ci ? std::string_view{ci->label} : std::string_view{});
+        };
         for (int i = 0; i < slots; ++i) {
             const live::Item& it = s.pockets[i];
             if (it.Empty())
                 continue;
-            auto h = std::find_if(hv.begin(), hv.end(), [&](const Have& x) { return x.id == it.id; });
+            auto h = std::find_if(hv.begin(), hv.end(), [&](const Have& x) { return x.key == key_of(it); });
             if (h == hv.end())
-                hv.push_back({it.id, it.free, 0, 0, 0}), h = hv.end() - 1;
+                hv.push_back({key_of(it), it.id, it.free, 0, 0, 0}), h = hv.end() - 1;
             const auto* ci = cat->FindItem(it.id);
             const int mx = ci ? ci->stack_max : 0;
             const int n = StackCount(*cat, it);
@@ -338,16 +344,16 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         for (const live::Item& it : s.chest)
             if (!it.Empty())
                 for (auto& h : hv)
-                    if (h.id == it.id)
+                    if (h.key == key_of(it))
                         h.home += StackCount(*cat, it);
         const bool chest_read = !s.chest.empty();
         int chest_n = 0;
         for (const live::Item& it : s.chest)
             chest_n += it.Empty() ? 0 : 1;
         const int chest_cap = house::Cap(s);
-        const auto have_of = [&](uint16_t id) -> const Have* {
+        const auto have_of = [&](const live::Item& it) -> const Have* {
             for (const Have& h : hv)
-                if (h.id == id)
+                if (h.key == key_of(it))
                     return &h;
             return nullptr;
         };
@@ -357,7 +363,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             for (int i = 0; i < slots && cur < 0; ++i) {
                 if (s.pockets[i].Empty())
                     continue;
-                const Have* h = have_of(s.pockets[i].id);
+                const Have* h = have_of(s.pockets[i]);
                 if (pass == 2 || (h && h->room > 0 && (pass == 1 || h->home > 0)))
                     cur = i;
             }
@@ -370,7 +376,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             const bool in = i < slots;
             const live::Item& it = s.pockets[i];
             const int n = in && !it.Empty() ? StackCount(*cat, it) : 0;
-            const Have* h = n > 0 ? have_of(it.id) : nullptr;
+            const Have* h = n > 0 ? have_of(it) : nullptr;
             o.I(p + "in", in ? 1 : 0);
             o.T(p + "icon", n > 0 ? std::string{Key} + "icon/item/" + std::to_string(it.id) + "?s=96&trim=1" : "");
             o.I(p + "n", n);
@@ -386,7 +392,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             facts({});
         } else {
             const live::Item& it = s.pockets[cur];
-            const Have& h = *have_of(it.id);
+            const Have& h = *have_of(it);
             const int take = chest_read ? std::min(h.room, h.home) : 0;
             band_flat = true;
             // WHY: critic round 5: one pocket mark: the kicker takes the With you bag (icon/menu/Bag)
@@ -416,7 +422,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         list(3, {}, "");
         std::vector<const Have*> fill;
         for (const Have& h : hv)
-            if (chest_read && h.room > 0 && h.home > 0 && !(cur >= 0 && h.id == s.pockets[cur].id))
+            if (chest_read && h.room > 0 && h.home > 0 && !(cur >= 0 && h.key == key_of(s.pockets[cur])))
                 fill.push_back(&h);
         // WHY: final critic 12-16: with nothing to fill, no "Fill from storage" line: the storage meter takes the row
         o.T("m2.f.l", chest_read && !fill.empty() ? "Fill from storage" : "");

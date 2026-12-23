@@ -10,6 +10,7 @@
 #include "acnh_catalog.h"
 #include "acnh_msbt.h"
 #include "acnh_romfs.h"
+#include "acnh_stack_key.h"
 #include "acnh_tex.h"
 
 #include <algorithm>
@@ -219,7 +220,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     if (!ci)
                         continue;
                     const bool card = ci->label == "DIYRecipe";
-                    const uint32_t k = uint32_t(it.id) << 16 | (card ? it.free & 0xFFFF : 0);
+                    const uint32_t k = StackKey(it.id, it.free, ci->label);
                     auto f = std::find_if(c.begin(), c.end(), [k](const auto& p) { return p.first == k; });
                     (f == c.end() ? c.emplace_back(k, 0) : *f).second += card ? 1 : pub::StackCount(*cat, it);
                 }

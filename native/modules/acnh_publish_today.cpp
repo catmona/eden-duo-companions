@@ -26,6 +26,7 @@
 #include "acnh_msbt.h"
 #include "acnh_nm_short.h"
 #include "acnh_romfs.h"
+#include "acnh_visit_done.h"
 
 namespace acnh {
 using namespace pub;
@@ -213,6 +214,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         key = Mix(key, static_cast<uint64_t>(r.second) + 1);
     const uint32_t drop_mask = DropMask(s);
     key = Mix(key, drop_mask + 1ull);
+    key = Mix(key, visit::Mask([&](const char* f) { return PlayerFlag(s, f); }) + 1ull);
     for (const int p : xs.place)
         key = Mix(key, static_cast<uint64_t>(p + 2));
     for (const int t : xs.talked)
@@ -653,11 +655,8 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
     const auto of = [&](int a, int b) {
         return std::to_string(a) + (de ? " von " : " of ") + std::to_string(b);
     };
-    const auto talked = [&](std::string_view who) {
-        for (size_t k = 0; k < std::size(DropFlags); ++k)
-            if (who.starts_with(DropFlags[k].label))
-                return chk_day > 0 && (drop_mask >> k & 1) != 0;
-        return false;
+    const auto did = [&](std::string_view who) {
+        return chk_day > 0 && visit::Done(who, [&](const char* f) { return PlayerFlag(s, f); });
     };
     const auto here = [&](std::string_view who) {
         return std::any_of(vis.begin(), vis.end(), [&](const std::string& v) { return v.starts_with(who); });
@@ -713,7 +712,7 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
         const char* de;
         bool named;
     };
-    constexpr V Vs[] = {{"fox", "Buy art from Redd", "Kunst bei Reiner kaufen", false},
+    constexpr V Vs[] = {{"fox", "Shop at Redd's", "Bei Reiner einkaufen", false},
                         {"cml", "Buy a rug from Saharah", "Teppich bei Saharah kaufen", false},
                         {"skk", "See Kicks", "Schuhe bei Schubert", false},
                         {"tkk", "K.K. plays tonight", "K.K. spielt heute Abend", false},
@@ -732,7 +731,7 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
             if (nm.empty())
                 continue;
             own.push_back({v.named ? (de ? nm + " helfen" : "Help " + nm) : std::string{de ? v.de : v.en}, nm,
-                           "icon/npc/" + lab, talked(lab)});
+                           "icon/npc/" + lab, did(lab)});
         }
     for (size_t j = 0; j < own.size(); ++j) {
         const std::string p = "td.o." + std::to_string(j) + ".";

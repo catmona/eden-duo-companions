@@ -25,6 +25,7 @@
 #include "acnh_lab.h"
 #include "acnh_lang.h"
 #include "acnh_nav.h"
+#include "acnh_photo_keep.h"
 #include "acnh_pins.h"
 #include "acnh_publish.h"
 #include "acnh_talk.h"
@@ -1565,8 +1566,7 @@ public:
     Publisher publisher;
     bag::Writer bag;
     std::mutex jpeg_mutex;
-    std::vector<uint8_t> jpeg;
-    uint64_t jpeg_rev = 0, jpeg_hash = 0, jpeg_last_ms = 0;
+    PhotoKeep photo;
     std::atomic<int> lang{-1};
 #if EDEN_ACNH_LAB
     std::string lab_dir = lab::SwitchDir();
@@ -1723,19 +1723,20 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
         live->lang.store(l == Lang::Count ? -1 : static_cast<int>(l));
     }
     if (need.profile && live->snap.personal_ok && !lab_on) {
-        const uint64_t now = live::NowMs();
-        if (now - live->jpeg_last_ms > 5000) {
-            live->jpeg_last_ms = now;
-            std::vector<uint8_t> j;
-            if (live->reader.PassportJpeg(g, j)) {
-                const uint64_t h = dsmod_sdk::Fnv1a64(j.data(), j.size());
-                std::lock_guard lock{live->jpeg_mutex};
-                if (h != live->jpeg_hash) {
-                    live->jpeg_hash = h;
-                    live->jpeg = std::move(j);
-                    ++live->jpeg_rev;
-                }
-            }
+        const live::LiveSnapshot& sn = live->snap;
+        const uint64_t who = dsmod_sdk::Fnv1a64(sn.player_name.data(), sn.player_name.size() * 2) ^
+                             dsmod_sdk::Fnv1a64(sn.island_name.data(), sn.island_name.size() * 2) * 31 ^ static_cast<uint64_t>(sn.player_no + 1);
+        bool due = false;
+        {
+            std::lock_guard lock{live->jpeg_mutex};
+            live->photo.For(who);
+            due = live->photo.Due(live::NowMs());
+        }
+        std::vector<uint8_t> j;
+        if (due && live->reader.PassportJpeg(g, j)) {
+            const uint64_t h = dsmod_sdk::Fnv1a64(j.data(), j.size());
+            std::lock_guard lock{live->jpeg_mutex};
+            live->photo.Take(std::move(j), h);
         }
     }
 #if EDEN_ACNH_DIAGNOSTICS
@@ -1792,10 +1793,10 @@ bool LivePassportJpeg(Live* live, std::vector<uint8_t>& jpeg, uint64_t& revision
     if (!live)
         return false;
     std::lock_guard lock{live->jpeg_mutex};
-    if (live->jpeg.empty())
+    if (live->photo.jpeg.empty())
         return false;
-    jpeg = live->jpeg;
-    revision = live->jpeg_rev;
+    jpeg = live->photo.jpeg;
+    revision = live->photo.rev;
     return true;
 }
 

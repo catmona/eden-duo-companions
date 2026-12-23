@@ -264,6 +264,36 @@ int main(int argc, char** argv) {
         std::printf("LAB tables %zu items\n", catalog.Items().size());
         return 0;
     }
+    if (std::string{argv[3]} == "--texts") {
+        catalog.Load();
+        std::ofstream o(out_dir, std::ios::binary);
+        int n = 0;
+        const auto put = [&](std::string_view folder, const std::string& where, std::string t) {
+            std::replace(t.begin(), t.end(), '\n', '|');
+            std::replace(t.begin(), t.end(), '\r', '|');
+            o << folder << '\t' << where << '\t' << t << '\n';
+            ++n;
+        };
+        for (int li = 0; li < static_cast<int>(acnh::Lang::Count); ++li) {
+            const auto l = static_cast<acnh::Lang>(li);
+            const std::string_view folder = acnh::LangFolder(l);
+            for (const char* group : {"String", "LayoutMsg", "System"})
+                for (const std::string& path : catalog.MessagePaths(l, group))
+                    if (const auto m = catalog.Message(l, path))
+                        for (const auto& [label, raw] : m->All())
+                            put(folder, path + ":" + label, m->Text(label));
+            acnh::Catalog::Outfit of;
+            for (const auto& it : catalog.Items()) {
+                const std::string id = std::to_string(it.id);
+                put(folder, "name:" + id, catalog.PocketItemName(l, it.id, 0, false));
+                put(folder, "names:" + id, catalog.PocketItemName(l, it.id, 0, true));
+                if (catalog.OutfitOf(l, it.id, of))
+                    put(folder, "colour:" + id, of.colour);
+            }
+        }
+        std::printf("LAB texts %d lines\n", n);
+        return n ? 0 : 1;
+    }
     if (std::string{argv[3]} == "--plates") {
         catalog.Load();
         static constexpr const char* Labels[] = {"1001_00", "1002_00", "1002_01", "1002_02", "1003_00", "1003_01", "1003_02",
@@ -450,6 +480,21 @@ int main(int argc, char** argv) {
                     std::printf(" %s(%dx%d):%.1f%%", boxes[k].id, boxes[k].room, boxes[k].lines, 100.0 * big[k] / std::max(1, n));
                 std::printf("\n");
             }
+        for (int li = 0; li < static_cast<int>(acnh::Lang::Count); ++li) {
+            const auto l = static_cast<acnh::Lang>(li);
+            const std::string_view folder = acnh::LangFolder(l);
+            std::printf("LAB GOODS %.*s souvenirs in %s:", static_cast<int>(folder.size()), folder.data(), GoodsTickets3.id);
+            for (const char* label : {"FtrHotelMug", "FtrHotelClockW", "FtrHotelTowelrackWall"}) {
+                const auto it = std::find_if(catalog.Items().begin(), catalog.Items().end(), [&](const auto& x) { return x.label == label; });
+                const std::string t = it == catalog.Items().end() ? std::string{} : catalog.PocketItemName(l, it->id, 0, false);
+                std::printf(" \"%s\" %d", t.c_str(), t.empty() ? 0 : LineW(widths, t, 26));
+                if (t.empty())
+                    fault("NO NAME", "souvenir", 26, label, "");
+                else if (FitName(widths, t, 26, GoodsTickets3.room, GoodsTickets3.lines_tagged, false).empty())
+                    fault("TWO LINES UNDER A TAG", "souvenir", 20, t, FitName(widths, t, 20, GoodsTickets3.room, 2, true));
+            }
+            std::printf(" of %d\n", GoodsTickets3.room);
+        }
         for (const char* t : {"\u6728\u88fd\u306etablecloth", "\u6728\u88fd\u306e\u30c6\u30fc\u30d6\u30ebtablecloth", "\uac00\uad6c\uc138\ud2b8tablecloth", "\u30ac\u30fc\u30c7\u30f3-\u30c6\u30fc\u30d6\u30eb\u30bb\u30c3\u30c8", "\u6728\u88fd-tablecloth",
                               "\u30ab\u3099\u30fc\u30c6\u3099\u30f3\u30c6\u30fc\u30d5\u3099\u30eb\u30bb\u30c3\u30c8", "\uff7a\uff9e\uff70\uff99\uff83\uff9e\uff9d\uff84\uff9b\uff8c\uff68\uff70\uff7a\uff9e\uff70\uff99\uff83\uff9e\uff9d\uff84\uff9b\uff8c\uff68\uff70",
                               "Bernsteinrosenkamelienanemone Weihnachtsbaumkugelanemone Kamelienanemonenspross Bernsteinrosen",

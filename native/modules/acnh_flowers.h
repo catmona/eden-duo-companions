@@ -64,8 +64,13 @@ int ColourAt(char letter);
 char ColourOf(int species, int genotype);
 /// The chance (0 to 1) of every genotype among the children of two plants.
 std::array<double, 81> Children(int a, int b);
-/// The chance of what a step is after, in percent.
-double Percent(const data::StepRow& step);
+struct Odds {
+    int k = 0, n = 1;
+    bool right = false; ///< only some flowers of that colour will do
+};
+/// The chance of the plant the species' step `step` (0 = first) is after: the one a later step needs, else any of its colour.
+Odds OddsOf(int species, int step);
+std::string OddsLine(const Odds& odds, char colour, bool comma);
 /// "50%", below 3 with one decimal.
 std::string PercentText(double percent, bool comma);
 

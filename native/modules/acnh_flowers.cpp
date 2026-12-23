@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
+#include <numeric>
 #include <vector>
 
 namespace acnh::flowers {
@@ -99,9 +100,18 @@ std::pair<bool, bool> Here(const data::StepRow& r, const Island& is) {
     return {a > 0, b > 0};
 }
 
-bool Done(const data::StepRow& r, const Island& is) {
+bool Strict(const Steps& st, int i) {
+    for (int k = i + 1; st.p[i].special && k < st.n; ++k)
+        for (const data::Parent& p : {st.p[k].a, st.p[k].b})
+            if (p.special && Makes(st.p[i], p.gene))
+                return true;
+    return false;
+}
+
+bool Done(const Steps& st, int i, const Island& is) {
+    const data::StepRow& r = st.p[i];
     const int order = is.Order();
-    if (!r.special || order < 0)
+    if (!Strict(st, i) || order < 0)
         return is.colour[r.species][ColourAt(r.colour)] > 0;
     for (const int8_t* g = r.gene; *g >= 0; ++g)
         if (is.by[order][r.species][*g])
@@ -156,13 +166,28 @@ std::array<double, 81> Children(int a, int b) {
     return out;
 }
 
-double Percent(const data::StepRow& r) {
+Odds OddsOf(int species, int step) {
+    const Steps st = Of(species);
+    const data::StepRow& r = st.p[step];
     const std::array<double, 81> kids = Children(r.a.gene, r.b.gene);
-    double sum = 0;
-    for (int g = 0; g < 81; ++g)
-        if (kids[g] > 0 && (r.special ? Makes(r, g) : ColourOf(r.species, g) == r.colour))
-            sum += kids[g];
-    return sum * 100;
+    const bool strict = Strict(st, step);
+    double colour = 0, sum = 0;
+    for (int g = 0; g < 81; ++g) {
+        const bool same = ColourOf(species, g) == r.colour;
+        colour += same ? kids[g] : 0;
+        sum += (strict ? Makes(r, g) : same) ? kids[g] : 0;
+    }
+    const int k = static_cast<int>(std::lround(sum * 256)), by = std::gcd(k, 256);
+    return {k / by, 256 / by, sum < colour};
+}
+
+std::string OddsLine(const Odds& o, char colour, bool comma) {
+    const Word& w = Words[ColourAt(colour)];
+    const std::string name = comma ? w.de : w.en;
+    if (o.k == o.n)
+        return (comma ? "Immer " : "Always ") + name;
+    const std::string in = std::to_string(o.k) + (comma ? " von " : " in ") + std::to_string(o.n);
+    return in + (o.right ? (comma ? ": das richtige " : " is the right ") : (comma ? " wird " : " will be ")) + name;
 }
 
 std::string PercentText(double v, bool comma) {
@@ -188,7 +213,7 @@ void Page::Set(int sp, bool read, const Island& next, bool com, int64_t ms, bool
             if (next.colour[sp][ColourAt(order[i])] > island.colour[sp][ColourAt(order[i])])
                 bump[i] = ms;
         for (int i = 0; i < st.n; ++i)
-            if (Done(st.p[i], next) && !Done(st.p[i], island))
+            if (Done(st, i, next) && !Done(st, i, island))
                 ticked[i] = ms;
     }
     any = true;
@@ -235,7 +260,7 @@ void Page::Facts(int64_t ms) {
         const data::StepRow& r = st.p[i];
         const std::string c = "s." + std::to_string(i) + ".";
         const auto [a, b] = ok ? Here(r, island) : std::pair{true, true};
-        const bool done = ok && Done(r, island);
+        const bool done = ok && Done(st, i, island);
         const int row = std::min(i, 6);
         const double in = static_cast<double>(ms - start - First - Each * row);
         I(c + "x", std::lround(Out * (1 - Settle(in / Slide))));
@@ -251,7 +276,8 @@ void Page::Facts(int64_t ms) {
         T(c + "c", Pic(species, r.colour, true, 84, 84));
         I(c + "pop", Milli(Spring((in - 240) / Pop)));
         T(c + "name", ColourKey[ColourAt(r.colour)]);
-        T(c + "pct", PercentText(Percent(r), comma));
+        const Odds odds = OddsOf(species, i);
+        T(c + "pct", PercentText(100.0 * odds.k / odds.n, comma));
         I(c + "done", done);
         I(c + "tick", Milli(!done       ? 0
                             : ticked[i] ? motion::Curve(motion::MarkPopCurve, static_cast<double>(ms - ticked[i])) / 1000.0
@@ -293,16 +319,16 @@ void Page::Facts(int64_t ms) {
     for (const bool pass : {true, false})
         for (int i = 0; i < st.n && shown < 3; ++i) {
             const data::StepRow& r = st.p[i];
-            if ((ok && Done(r, island)) || bought(r.colour) != !pass)
+            if ((ok && Done(st, i, island)) || bought(r.colour) != !pass)
                 continue;
             pick[shown++] = i;
         }
     int ahead = 0;
     for (int i = st.n - 1; i >= 0 && goal < 0; --i)
-        if (!(ok && Done(st.p[i], island)) && !bought(st.p[i].colour))
+        if (!(ok && Done(st, i, island)) && !bought(st.p[i].colour))
             goal = i;
     for (int i = 0; i <= goal; ++i)
-        ahead += !(ok && Done(st.p[i], island)) && !bought(st.p[i].colour);
+        ahead += !(ok && Done(st, i, island)) && !bought(st.p[i].colour);
     bool seeds = true;
     for (int k = 0; k < shown; ++k) {
         const data::StepRow& r = st.p[pick[k]];
@@ -312,12 +338,7 @@ void Page::Facts(int64_t ms) {
         T(c + "a", crop(Pic(species, r.a.colour, true, 76, 76)));
         T(c + "b", crop(Pic(species, r.b.colour, true, 76, 76)));
         T(c + "c", crop(Pic(species, r.colour, true, 76, 76)));
-        const std::array<double, 81> kids = Children(r.a.gene, r.b.gene);
-        double pct = 0;
-        for (int g = 0; g < 81; ++g)
-            pct += ColourOf(species, g) == r.colour ? kids[g] * 100 : 0;
-        const long in = pct > 0 ? std::max(1L, std::lround(100 / pct)) : 0;
-        T(c + "line", (comma ? "1 von " : "1 in ") + std::to_string(in) + (comma ? " wird " : " will be ") + word(r.colour, false));
+        T(c + "line", OddsLine(OddsOf(species, pick[k]), r.colour, comma));
         const bool sa = seed(r.a), sb = seed(r.b);
         seeds &= sa && sb;
         std::string note;
@@ -342,7 +363,7 @@ void Page::Facts(int64_t ms) {
     I("v5.goal", goal >= 0 ? 1 : 0);
     std::vector<int> path;
     for (int i = 0; i <= goal; ++i)
-        if (!(ok && Done(st.p[i], island)) && !bought(st.p[i].colour))
+        if (!(ok && Done(st, i, island)) && !bought(st.p[i].colour))
             path.push_back(i);
     constexpr size_t PathMax = 5;
     const size_t skip = path.size() > PathMax ? path.size() - PathMax : 0;
