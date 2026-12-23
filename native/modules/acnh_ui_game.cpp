@@ -547,14 +547,14 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
     if (g == "cal") {
         if (n == "page") {
             square(key.Num("s", 38), 100);
-            p.Put(p.Mask("LCatalogShoppingOnlineCatBtn", "IconCat_LimitedTime^s", key.Col("c", Cream)), 50, 50, 96);
+            Image page = p.Mask("LCatalogShoppingOnlineCatBtn", "IconCat_LimitedTime^s", key.Col("c", Cream));
             if (key.params.contains("top")) {
                 Image t = p.Mask("LCatalogShoppingOnlineCatBtn", "IconCat_LimitedTime^s", key.Col("top", Cream));
-                for (int y = t.h * 3 / 10; y < t.h; ++y)
-                    for (int x = 0; x < t.w; ++x)
-                        t.At(x, y)[3] = 0;
-                p.Put(t, 50, 50, 96);
+                for (int y = 0; y < std::min(t.h, page.h) * 3 / 10; ++y)
+                    for (int x = 0; x < std::min(t.w, page.w); ++x)
+                        std::copy_n(t.At(x, y), 4, page.At(x, y));
             }
+            p.Put(page, 50, 50, 96);
             return true;
         }
         if (n == "crit") {

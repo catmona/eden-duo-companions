@@ -156,10 +156,11 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         const std::string p = std::string{"pg2.p"} + X;
         for (int k = 0; k <= 4; ++k)
             o.I(std::string{"pg2."} + X + "h" + std::to_string(k), k == rows ? 1 : 0);
+        const int pw = std::clamp(w30(t) + 64, 120, 700);
         o.T(p, t.empty() ? std::string{}
-                         : ui + "nameplate?w=" + std::to_string(std::clamp(w30(t) + 64, 120, 700)) + "&h=56&c=" +
-                               kGreen + "&cw=700");
+                         : ui + "nameplate?w=" + std::to_string(pw) + "&h=56&c=" + kGreen + "&cw=700");
         o.T(p + "t", t);
+        o.I(p + "c", pw / 2);
         o.T(p + "n", note);
     };
     struct Row {
