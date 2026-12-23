@@ -101,16 +101,9 @@ NmTitle NmFitTitle(Catalog& cat, TextWidth& widths, Lang l, const std::string& l
                    const std::vector<uint16_t>* case_table);
 /// The mystery tour's critter name column (pipeline patch_r1220map2.py NAME_W).
 inline constexpr int MzNameW = 138;
-/// Where a name may break besides its spaces and hyphens. Seams: between the parts of a compound, with a hyphen.
-/// Syllables: seams first, then any syllable. A name with Japanese, Chinese or Korean in it takes no hyphen in any case,
-/// it breaks between two characters.
 enum class NameCuts { None, Seams, Syllables };
-/// `t` on one line, or on two or three (three only with cuts), every line inside NameFits(wrap) at `px`; *extra = lines - 1.
 std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* extra, NameCuts cuts);
-/// Whether a name holds Japanese, Chinese or Korean, which are written without spaces.
 bool WithoutSpaces(const std::string& t);
-/// Where a new word starts in a name written without spaces, as byte offsets: clear where the script changes, not clear
-/// where only the "of" sign before it says so.
 struct WordCut {
     size_t at;
     bool clear;

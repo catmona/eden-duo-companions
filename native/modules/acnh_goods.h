@@ -21,14 +21,14 @@ struct Good {
 struct GoodsForm {
     const char* id;
     int cols, room, lines, lines_tagged;
-    int h, row;
+    int h, row, trim = 0;
     constexpr int Height(int n) const { return h + (n - 1) / cols * row; }
 };
 
 constexpr int GoodsMax = 10, BellW = 23, TicketW = 34;
 constexpr GoodsForm GoodsBig3{"f3", 3, 340, 1, 1, 242, 260}, GoodsTall3{"g3", 3, 340, 2, 2, 260, 276},
-    GoodsTickets3{"t3", 3, 340, 1, 1, 242, 260}, GoodsBig5{"f5", 5, 204, 3, 2, 262, 274}, GoodsMid5{"m5", 5, 204, 2, 2, 232, 246},
-    GoodsWide3{"h3", 3, 228, 2, 2, 142, 160}, GoodsLow3{"p3", 3, 254, 1, 1, 100, 110}, GoodsShelf4{"s4", 4, 254, 2, 2, 210, 228};
+    GoodsTickets3{"t3", 3, 340, 1, 1, 242, 260}, GoodsBig5{"f5", 5, 204, 3, 2, 262, 274, 20}, GoodsMid5{"m5", 5, 204, 2, 2, 232, 246},
+    GoodsWide3{"h3", 3, 228, 2, 2, 142, 160}, GoodsLow3{"p3", 3, 254, 1, 1, 98, 108}, GoodsShelf4{"s4", 4, 254, 2, 2, 214, 232};
 
 inline int LineW(TextWidth& w, const std::string& t, int px) {
     // WHY: the device draws a line up to 6 % wider than TextWidth measures it
@@ -61,20 +61,27 @@ inline Broken EvenBreaks(TextWidth& w, const std::string& name, int px, int room
         const bool space = name[at] == ' ';
         const std::string a = name.substr(0, space ? at : at + 1), b = name.substr(at + 1);
         const size_t last = Letters(a.substr(0, at)) - (at == 0 ? 0 : Letters(a.substr(0, a.find_last_of(" -", at - 1) + 1)));
-        if (space || (last >= 3 && Letters(b.substr(0, b.find_first_of(" -"))) >= 4))
-            part(a, b, (space ? 0 : 500) + (space && last < 3 ? 1000 : 0) - (space && b.starts_with('(') ? 2000 : 0));
+        const bool dash = !space && at > 0 && name[at - 1] == ' ';
+        if (space ? !b.starts_with('-') : dash || (last >= 3 && Letters(b.substr(0, b.find_first_of(" -"))) >= 4))
+            part(a, b, (space || dash ? 0 : 500) + (space && last < 3 ? 1000 : 0) - (space && b.starts_with('(') ? 2000 : 0));
     }
     for (const WordCut& c : WordStarts(name))
         part(name.substr(0, c.at), name.substr(c.at), c.clear ? 100 : 300);
-    if (!hyphens && !WithoutSpaces(name))
+    const bool unspaced = WithoutSpaces(name);
+    if (!hyphens && !unspaced)
         return best;
     for (const auto& [cuts, extra_cost] : {std::pair{NameCuts::Seams, 600}, std::pair{NameCuts::Syllables, 2000}}) {
         int extra = 0;
         const std::string cut = BreakName(w, name, px, room, &extra, cuts);
         const size_t nl = cut.find('\n');
-        if (extra != 1 || nl == std::string::npos || (cut[nl - 1] == '-' && name.starts_with(cut.substr(0, nl))))
+        if ((unspaced && cuts == NameCuts::Seams) || extra < 1 || extra >= lines || nl == std::string::npos ||
+            (cut[nl - 1] == '-' && name.starts_with(cut.substr(0, nl))))
             continue;
-        const int wide = std::max(LineW(w, cut.substr(0, nl), px), LineW(w, cut.substr(nl + 1), px));
+        int wide = 0;
+        for (size_t a = 0, e; a <= cut.size(); a = e + 1) {
+            e = std::min(cut.find('\n', a), cut.size());
+            wide = std::max(wide, LineW(w, cut.substr(a, e - a), px));
+        }
         if (wide <= room && (best.text.empty() || wide + extra_cost < best.cost))
             best = {wide + extra_cost, cut};
     }
@@ -110,8 +117,8 @@ inline GoodsForm GoodsListForm(TextWidth& w, const std::vector<Good>& goods) {
 }
 
 template <class O>
-void GoodsTiles(O& o, TextWidth& w, const std::string& pre, const std::vector<GoodsForm>& forms, const GoodsForm& form,
-                int coin_w, const std::vector<Good>& goods) {
+int GoodsTiles(O& o, TextWidth& w, const std::string& pre, const std::vector<GoodsForm>& forms, const GoodsForm& form,
+               int coin_w, const std::vector<Good>& goods, int lift = 0) {
     const int n = std::min(GoodsMax, static_cast<int>(goods.size()));
     for (const GoodsForm& f : forms)
         o.I(pre + ".n." + f.id, std::string_view(form.id) == f.id ? n : 0);
@@ -124,6 +131,15 @@ void GoodsTiles(O& o, TextWidth& w, const std::string& pre, const std::vector<Go
     }
     if (!fits)
         std::fill(big.begin(), big.end(), std::string{});
+    const bool trims = std::any_of(forms.begin(), forms.end(), [](const GoodsForm& f) { return f.trim > 0; });
+    const auto low = [&](int row) {
+        for (int k = row * form.cols; k < std::min(n, (row + 1) * form.cols); ++k)
+            if (std::count(big[static_cast<size_t>(k)].begin(), big[static_cast<size_t>(k)].end(), '\n') >=
+                (goods[static_cast<size_t>(k)].tag.empty() ? 2 : 1))
+                return false;
+        return form.trim > 0;
+    };
+    int cut = 0;
     for (int k = 0; k < GoodsMax; ++k) {
         const std::string p = pre + "." + std::to_string(k) + ".";
         const Good g = k < n ? goods[static_cast<size_t>(k)] : Good{};
@@ -140,7 +156,18 @@ void GoodsTiles(O& o, TextWidth& w, const std::string& pre, const std::vector<Go
         o.I(p + "brown", !g.tag.empty() && !g.real ? 1 : 0);
         o.I(p + "green", !g.tag.empty() && g.real ? 1 : 0);
         o.I(p + "dim", k < n && g.dim ? 1 : 0);
+        if (!trims)
+            continue;
+        const int less = k < n && low(k / form.cols) ? form.trim : 0;
+        o.I(p + "low", less > 0 ? 1 : 0);
+        o.I(p + "tall", k < n && less == 0 ? 1 : 0);
+        o.I(p + "y", lift - cut);
+        o.I(p + "ny", lift - cut - less / 2);
+        o.I(p + "py", lift - cut - less);
+        if ((k + 1) % form.cols == 0 || k + 1 == n)
+            cut += less;
     }
+    return cut;
 }
 
 }

@@ -79,6 +79,7 @@ constexpr std::string_view Tails[] = {
     "schwert", "brett", "waschbecken", "trennwand", "kamera", "fernseher", "kommode", "aufsteller", "tafel", "gerät",
     "kostüm", "anlage", "jeanshose", "pullover", "robe", "hocker", "geschenk", "shorts", "weste", "trägertop",
     "strickmütze", "laterne", "kissen", "kanne", "skulptur", "hängelampe", "kuchen", "dose", "werkzeugkasten",
+    "hortensienspross",
 };
 struct Cp {
     size_t at;
@@ -130,7 +131,7 @@ size_t Seam(const std::vector<Cp>& c, size_t s, size_t e, const std::string& t) 
     }
     size_t best = 0;
     for (const std::string_view tail : Tails)
-        if (tail.size() > best && word.ends_with(tail))
+        if (tail.size() > best && tail.size() < word.size() && word.ends_with(tail))
             best = tail.size();
     for (size_t p = s + 3; best && p < e; ++p)
         if (c[p].at - c[s].at == word.size() - best)
@@ -144,7 +145,7 @@ bool Lines(TextWidth& w, const std::string& t, int px, int fit, int left, NameCu
     if (left <= 1)
         return false;
     for (size_t i = t.size(); i-- > 1;) {
-        if (t[i] != ' ' && t[i] != '-')
+        if ((t[i] != ' ' && t[i] != '-') || (t[i] == ' ' && i + 1 < t.size() && t[i + 1] == '-'))
             continue;
         const std::string a = t.substr(0, t[i] == '-' ? i + 1 : i), b = t.substr(i + 1);
         std::vector<std::string> rest;
@@ -211,7 +212,7 @@ std::vector<WordCut> WordStarts(const std::string& t) {
     for (size_t p = 1; p < c.size(); ++p) {
         const uint32_t a = c[p - 1].c, b = c[p].c;
         const bool clear = WordStart(a, b);
-        if (a != ' ' && a != '-' && b != ' ' && (clear || (AfterOf(a) && MayPart(a, b))))
+        if (a != ' ' && a != '-' && b != ' ' && b != '-' && (clear || (AfterOf(a) && MayPart(a, b))))
             out.push_back({c[p].at, clear});
     }
     return out;

@@ -398,6 +398,8 @@ int main(int argc, char** argv) {
                 const std::string line = b.substr(a, e - a);
                 if (acnh::pub::LineW(widths, line, px) > room)
                     fault("OVER", tag, px, t, b);
+                if (a > 0 && line.starts_with('-'))
+                    fault("START", tag, px, t, b);
                 if (a > 0 && line.size() >= 3 && static_cast<unsigned char>(line[0]) >= 0xe0 &&
                     NoStart.find(line.substr(0, 3)) != std::string_view::npos)
                     fault("START", tag, px, t, b);
@@ -405,28 +407,48 @@ int main(int argc, char** argv) {
                     fault("HYPHEN", tag, px, t, b);
             }
         };
-        constexpr int Rooms[] = {204, 228, 254, 340};
-        for (const auto& [l, tag] : All) {
-            int n = 0, big[std::size(Rooms)] = {};
-            for (const auto& it : catalog.Items()) {
-                const std::string t = catalog.PocketItemName(l, it.id, 0, false);
-                if (t.empty())
-                    continue;
-                ++n;
-                for (size_t k = 0; k < std::size(Rooms); ++k) {
-                    const std::string b = acnh::pub::FitName(widths, t, 26, Rooms[k], Rooms[k] == 204 ? 3 : 2, false);
-                    if (!b.empty())
-                        ++big[k], look(tag, t, b, 26, Rooms[k]);
-                    else
-                        look(tag, t, acnh::pub::FitName(widths, t, 20, Rooms[k], 2, true), 20, Rooms[k]);
-                }
-            }
-            std::printf("LAB GOODS %s names=%d at 26 px in", tag, n);
-            for (size_t k = 0; k < std::size(Rooms); ++k)
-                std::printf(" %d:%.1f%%", Rooms[k], 100.0 * big[k] / std::max(1, n));
-            std::printf("\n");
+        struct Box {
+            const char* id;
+            int room, lines;
+        };
+        std::vector<Box> all_boxes;
+        using namespace acnh::pub;
+        for (const GoodsForm& form : {GoodsBig3, GoodsTall3, GoodsTickets3, GoodsBig5, GoodsMid5, GoodsWide3, GoodsLow3, GoodsShelf4}) {
+            all_boxes.push_back({form.id, form.room, form.lines});
+            if (form.lines_tagged != form.lines)
+                all_boxes.push_back({"tagged", form.room, form.lines_tagged});
         }
-        for (const char* t : {"\u6728\u88fd\u306etablecloth", "\u6728\u88fd\u306e\u30c6\u30fc\u30d6\u30ebtablecloth", "\uac00\uad6c\uc138\ud2b8tablecloth",
+        const std::vector<Box> counted{{GoodsWide3.id, GoodsWide3.room, GoodsWide3.lines}, {GoodsLow3.id, GoodsLow3.room, GoodsLow3.lines}};
+        for (const auto& [l, tag] : All)
+            for (const char* count : {"", " x10"}) {
+                const std::vector<Box>& boxes = *count ? counted : all_boxes;
+                int n = 0;
+                std::vector<int> big(boxes.size());
+                for (const auto& it : catalog.Items()) {
+                    const std::string name = catalog.PocketItemName(l, it.id, 0, false);
+                    if (name.empty())
+                        continue;
+                    ++n;
+                    const std::string t = name + count;
+                    std::map<std::pair<int, int>, bool> known;
+                    for (size_t k = 0; k < boxes.size(); ++k) {
+                        const auto [at, fresh] = known.try_emplace({boxes[k].room, boxes[k].lines}, false);
+                        if (fresh) {
+                            const std::string b = FitName(widths, t, 26, boxes[k].room, boxes[k].lines, false);
+                            at->second = !b.empty();
+                            if (std::count(b.begin(), b.end(), '\n') >= boxes[k].lines)
+                                fault("LINES", tag, 26, t, b);
+                            look(tag, t, b.empty() ? FitName(widths, t, 20, boxes[k].room, 2, true) : b, b.empty() ? 20 : 26, boxes[k].room);
+                        }
+                        big[k] += at->second ? 1 : 0;
+                    }
+                }
+                std::printf("LAB GOODS %s%s names=%d at 26 px in", tag, count, n);
+                for (size_t k = 0; k < boxes.size(); ++k)
+                    std::printf(" %s(%dx%d):%.1f%%", boxes[k].id, boxes[k].room, boxes[k].lines, 100.0 * big[k] / std::max(1, n));
+                std::printf("\n");
+            }
+        for (const char* t : {"\u6728\u88fd\u306etablecloth", "\u6728\u88fd\u306e\u30c6\u30fc\u30d6\u30ebtablecloth", "\uac00\uad6c\uc138\ud2b8tablecloth", "\u30ac\u30fc\u30c7\u30f3-\u30c6\u30fc\u30d6\u30eb\u30bb\u30c3\u30c8", "\u6728\u88fd-tablecloth",
                               "\u30ab\u3099\u30fc\u30c6\u3099\u30f3\u30c6\u30fc\u30d5\u3099\u30eb\u30bb\u30c3\u30c8", "\uff7a\uff9e\uff70\uff99\uff83\uff9e\uff9d\uff84\uff9b\uff8c\uff68\uff70\uff7a\uff9e\uff70\uff99\uff83\uff9e\uff9d\uff84\uff9b\uff8c\uff68\uff70",
                               "Bernsteinrosenkamelienanemone Weihnachtsbaumkugelanemone Kamelienanemonenspross Bernsteinrosen"})
             for (int room : {120, 150, 188, 204}) {

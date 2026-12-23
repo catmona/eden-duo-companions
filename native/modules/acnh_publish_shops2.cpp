@@ -609,7 +609,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             name = name_of(pick->id, pick->free);
             const bool need = s.donated_ok && pick->tag == "real";
             kind = std::string{"Real"} + (s.donated_ok ? std::string{kDot} + (need ? "not in the museum yet" : "in the museum") : "");
-            kicon = std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit";
+            kicon = s.donated_ok && !need ? std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit" : std::string{};
             price_segs("Redd's price", pick->each);
         } else if (fake > 0) {
             name = "No real art today";
@@ -798,7 +798,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     if (mf && band >= 0 && !band_txt.empty()) {
         kind = band_txt;
         kicon = !band_icon.empty()                               ? band_icon
-                : band_face.find("npc/owl") != std::string::npos ? std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit"
+                : band == 0 && band_face.find("npc/owl") != std::string::npos ? std::string{Key} + "ui/tex/LBookDetail/IconMuseum^s?w=34&h=34&fill=fit"
                                                                  : std::string{};
         band = -1;
         band_txt.clear();
@@ -809,7 +809,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.I("s2.mf.fx", mf && !mf_disc ? -75 : 0);
     o_s2.I("s2.mf.p", mf_p ? 1 : 0);
     o_s2.I("s2.mf.ty", !mf_k && !mf_p ? 80 : !mf_k ? 20 : !mf_p ? 10 : 0);
-    o_s2.I("s2.mf.ky", mf_p ? 0 : 30);
+    o_s2.I("s2.mf.ky", mf_p ? 3 : 30);
     o_s2.I("s2.mf.py", mf_k ? 0 : -36);
     o_s2.I("s2.look.card", cat_page ? 0 : 1);
     o_s2.I("s2.mf", mf ? 1 : 0);
@@ -943,12 +943,12 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                                 : id == 1 || (ng > 6 && ng < 10) ? pub::GoodsListForm(widths, goods)
                                 : ng <= 6 ? pub::GoodsPick(widths, goods, pub::GoodsBig3, pub::GoodsTall3)
                                           : pub::GoodsBig5;
-    pub::GoodsTiles(o_s2, widths, "s2.g",
+    const int cut_px = pub::GoodsTiles(o_s2, widths, "s2.g",
                     {pub::GoodsBig3, pub::GoodsTall3, pub::GoodsBig5, pub::GoodsWide3, pub::GoodsMid5, pub::GoodsLow3},
-                    form, pub::BellW, goods);
+                    form, pub::BellW, goods, lift_px);
     // WHY: the manifest (patch_r1223fu25.visitor_shops) starts the tiles at y 847 and the 20 px slices at 794; the foot piece ends 37 px down
     const int n_goods = static_cast<int>(goods.size());
-    const int foot = grid_on ? 847 + form.Height(n_goods) + 18 - 37 : 1014;
+    const int foot = grid_on ? 847 + form.Height(n_goods) - cut_px + 18 - 37 : 1014;
     const int slices = grid_on ? (foot - 794 + 19) / 20 : 11;
     const bool alone = grid_on && !big && n_goods < 3 && s2 != 9;
     o_s2.I("s2.bgn", slices);
