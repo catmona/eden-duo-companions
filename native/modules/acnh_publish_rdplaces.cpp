@@ -97,10 +97,12 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                               w == NpcLabel("Wisp"));
     };
     if (!forced && cat && lang >= 0) {
+        using page_priority::Pg;
         const std::string sza = NpcLabel("Isabelle");
-        if (!who.empty() && who == sza && xs.rating[live::ExtraSnapshot::REvalUnlock] >= 0)
+        const bool talk_shows = !page_priority::Yields(Pg::TalkLive, claims);
+        if (talk_shows && !who.empty() && who == sza && xs.rating[live::ExtraSnapshot::REvalUnlock] >= 0)
             scr = Rating;
-        else if (visitor(who))
+        else if (talk_shows && visitor(who))
             scr = Visitor;
         else if (m2_scr == 6)
             scr = Office, base = kHome2;
@@ -116,7 +118,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             scr = Stamps, base = kPg2;
         else if (abd_in)
             scr = Abd, base = kAbd;
-        else if (place_kind == 5 && pg2_scr == 0)
+        else if (place_kind == 5 && pg2_scr == 0 && !page_priority::Yields(Pg::OwnHouse, claims))
             scr = Hotel;
         else if (!who.empty() && s.stage_name.find("MysteryTour") != std::string::npos)
             scr = Dreamie;

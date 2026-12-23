@@ -27,11 +27,12 @@
 //    6    TalkMoment   Airport, Resident Services, K.K., Gulliver (m2)  own house, tailor
 //    7    Cpedia       phone Critterpedia app (cpedia.on)               own house, tailor, talk-at-home
 //    8    Wardrobe     wardrobe furniture, Pages tile (ward.on)         own house, tailor
-//    9    TalkLive     a talk or a villager's card (tk.on, up)          own house, tailor
+//    9    TalkLive     a talk or a villager's card (tk.on, up), a       own house, tailor
+//                      character's own page (rp Rating, Visitor)
 //    -- moments above, standing pages below --
 //   10    Tailor       Able Sisters (tailor.on)                         every above
 //   11    TalkHouse    a villager's house, "At home on" (tk.on)         every above
-//   12    OwnHouse     own house, hotel (pg2.on)                        every above
+//   12    OwnHouse     own house, hotel (pg2.on, rp Hotel)              every above
 //   13    Abd          Resident Services stage (abd.on)                 every above
 //
 // Not in the table (manifest only, acnh_publish.cpp / h/patch_v5map.py): v5.mappg (the museum page the player opened
