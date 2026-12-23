@@ -104,12 +104,14 @@ inline PgPick Decide(const Inputs& i) {
             return {30, "abd.on"};
         if (i.cpedia)
             return {31, "cpedia.on"};
-        if (i.tk >= 1)
+        if (i.tk == 1)
             return {22, "tk.on"};
         if (i.ward == 1)
             return {21, "ward.on"};
         if (i.shop)
             return {20, "shop.on"};
+        if (i.tk == 2)
+            return {5, "tk.on"};
     }
     if (i.title)
         return {9, "title"};

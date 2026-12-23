@@ -345,6 +345,8 @@ live::Need Publisher::WhatToRead() const {
     n.residents = n.museum = n.wish = true;
     if (pg2_scr > 0)
         n.phone = n.island = true;
+    if (HomeUnder())
+        n.today = n.island = n.villagers = true;
     if (tailor_in)
         n.villagers = true;
     return n;
@@ -1101,7 +1103,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                 tab_sim.Snap(dm, db);
             else
                 tab_sim.Go(dm, db, now);
-        } else if (!tab_sim.init)
+        } else if (!tab_sim.init || HomeUnder())
             tab_sim.Snap(0, 0);
         tab_slide = false;
         const auto t = tab_sim.At(now);
@@ -1183,7 +1185,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         }
         status.I("td.pics", td_pics);
         if (!first_in) {
-            if (warm || (shown != 1 && shown != 2 && shown != 5))
+            if (warm || (shown != 1 && shown != 2 && shown != 5 && !HomeUnder()))
                 first_ms = -1;
             else {
                 if (first_ms < 0)
@@ -1332,6 +1334,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         off.I("scene.sheet", 0);
         cc.phase = 0;
         tc_on = 0;
+        tk_sent = 0;
         card_who.clear();
         off.I("tc.on", 0);
         Emit(host, off);
@@ -1342,7 +1345,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         const bool card = !card_who.empty();
         xn.book = page == 3 || warm || card || pg2_scr == 5 || MomentAt(s) == 7;
         xn.today = page == 5 || page == 1 || page == 2 || warm || card;
-        xn.map = page == 1 || page == 5 || warm || s.stage_name.rfind("NpcHouse", 0) == 0;
+        xn.map = page == 1 || page == 5 || HomeUnder() || warm || s.stage_name.rfind("NpcHouse", 0) == 0;
         xn.daily = true;
         if (xn.daily) {
             static const char* const Today[] = {"GetEmoticonTodayFlag", "RcoGotLoginBonusToday",
@@ -1516,7 +1519,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         Emit(host, o_turn);
         Emit(host, o_note);
     }
-    if ((tab_leaves[2] || page == 5) && host.publish_text) {
+    const bool home_under = page != 1 && page != 2 && page != 5 && HomeUnder();
+    if ((tab_leaves[2] || page == 5 || home_under) && host.publish_text) {
         host.publish_text(host.userdata, "island.name", Utf16ToUtf8(s.island_name).c_str());
         host.publish_text(host.userdata, "player.name", Utf16ToUtf8(s.player_name).c_str());
     }
@@ -1570,6 +1574,15 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         break;
     default:
         break;
+    }
+    if (home_under) {
+        BuildMap(s);
+        Emit(host, o_map);
+        BuildShops(s);
+        Emit(host, o_shops);
+        PublishVillagerFocus(host, s);
+        BuildToday(s);
+        Emit(host, o_today);
     }
     }
     BuildWardrobe(s);

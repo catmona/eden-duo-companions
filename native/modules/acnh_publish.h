@@ -598,6 +598,9 @@ private:
     void BuildProgress2(const live::LiveSnapshot& s);
     Out o_rp;
     int tk_on_last = 0;
+    int tk_sent = 0; ///< tk.on as sent
+    /// Home stands under a character's panel or a one-fact sheet, whatever tab is open.
+    bool HomeUnder() const { return rs_up || tk_sent == 2; }
     bool rs_up = false; ///< the one-fact sheet is over Home (acnh_publish_rdplaces.cpp); the talk card stays away under it
     bool rp_dismissed = false; ///< the Island button closed the places screen until it changes
     int rp_was = 0;
