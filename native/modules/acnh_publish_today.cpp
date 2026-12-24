@@ -185,11 +185,7 @@ std::vector<guest::Guest> Publisher::GuestsToday(const live::LiveSnapshot& s, co
 }
 
 std::string Publisher::NpcName(const std::string& lab) {
-    std::string nm = lab.empty() ? std::string{} : Msg("String/Npc/STR_SNpcName", lab);
-    // WHY: the table keeps Wisp as gstB only, the save names him gstA
-    if (nm.empty() && lab.size() == 4 && lab.back() == 'A')
-        nm = Msg("String/Npc/STR_SNpcName", lab.substr(0, 3) + "B");
-    return nm.empty() ? lab : nm;
+    return lab.empty() ? std::string{} : Msg("String/Npc/STR_SNpcName", lab, lab);
 }
 
 void Publisher::HomeTile(const std::vector<guest::Guest>& all, int hour) {
