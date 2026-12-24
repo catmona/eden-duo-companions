@@ -384,6 +384,9 @@ constexpr Field<S> SnapFields[] = {
                  s.chest.push_back(ItemOf(x));
              while (s.chest.size() < live::P::ChestCount)
                  s.chest.push_back(live::Item{});
+             s.chest_hash = 1;
+             for (const live::Item& it : s.chest)
+                 s.chest_hash = (s.chest_hash ^ (uint64_t{it.id} << 32 | it.free)) * 1099511628211ull;
          }},
         {"caught",
          [](LiveSnapshot& s, const J& v) {
@@ -471,7 +474,7 @@ namespace xf {
 using S = ExtraSnapshot;
 constexpr Field<S> ExtraFields[] = {
         LAB_B(collect_ok), LAB_B(nmp_ok), LAB_B(visitors_ok), LAB_B(online), LAB_B(kk_ok), LAB_I(online_players),
-        LAB_B(houses_ok), LAB_B(field_ok),
+        LAB_B(houses_ok), LAB_B(field_ok), LAB_I(home),
         LAB_I(five_quest), LAB_I(houses_rev), LAB_I(hotel_state), LAB_I(office_construction1),
         LAB_I(market_construction2), LAB_I(shop_level_map), LAB_I(tailor_level), LAB_I(museum_level),
         LAB_I(camp_level), LAB_I(field_rev), LAB_I(field_y), LAB_I(field_m), LAB_I(field_d),

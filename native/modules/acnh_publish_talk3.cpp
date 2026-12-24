@@ -123,7 +123,7 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
     key = Mix(key, (uint64_t(on) << 40) | uint64_t(today & 0xFFFFFFFF));
     if (on) {
         key = MixItems(key, s.pockets);
-        key = MixItems(key, s.chest);
+        key = Mix(MixItems(key, s.chest), StorageServes(s) ? 1 : 0);
         key = MixBytes(key, s.recipe_collect.data(), s.recipe_collect.size() * sizeof(s.recipe_collect[0]));
     }
     if (o_ev3.key == key)
@@ -185,7 +185,7 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
     for (const auto& it : s.chest)
         if (!it.Empty())
             have_s[it.id] += StackCount(*cat, it);
-    const bool storage = PlayerFlag(s, "HasLookMyHouseExplain") > 0;
+    const bool storage = StorageServes(s);
     constexpr size_t EvRows = 5;
     const size_t n = std::min<size_t>(set.size(), EvRows);
     o.I("ev3.n", static_cast<int64_t>(n));

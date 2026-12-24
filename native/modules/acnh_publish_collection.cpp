@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "acnh_goods.h"
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -129,7 +130,11 @@ void Publisher::BuildCollection(const live::LiveSnapshot& s) {
     if (t[0].empty())
         t = {a.title, "", a.artist};
     const auto& hint = a.hint[std::clamp<int>(lang, 0, 13)];
-    o_art.T("art.name", ItemTitle(s, a.id));
+    // WHY: patch_r1223fu31.art_card: a name wider than its line takes a second one, 30 px high, and the lines under it move down
+    constexpr int NameW = 264, NameLine = 30;
+    const std::string title = pub::FitName(widths, ItemTitle(s, a.id), 26, NameW, 2, true);
+    o_art.T("art.name", title);
+    o_art.I("art.ndy", title.find('\n') != std::string::npos ? NameLine : 0);
     o_art.T("art.title", t[0]);
     o_art.T("art.title2", t[1]);
     o_art.T("art.artist", t[2]);
@@ -169,12 +174,19 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
     const auto name = [&](uint16_t id) {
         return ItemTitle(s, id);
     };
-    const auto join = [](const std::vector<std::string>& v) {
-        std::string o;
-        for (const auto& x : v)
-            o += (o.empty() ? "" : ", ") + x;
+    // WHY: a list wider than its line ends in "+2", not in half a name
+    const auto join = [&](const std::string& head, const std::vector<std::string>& v, int room) {
+        std::string o = head;
+        for (size_t i = 0; i < v.size(); ++i) {
+            const std::string t = o + (i ? ", " : "") + v[i];
+            const size_t rest = v.size() - i - 1;
+            if (i > 0 && DrawnW(widths, t + (rest ? " +" + num(static_cast<int64_t>(rest)) : ""), 20) > NameFits(room))
+                return o + " +" + num(static_cast<int64_t>(rest + 1));
+            o = t;
+        }
         return o;
     };
+    constexpr int HeldLineW = 258, HeldUp = 16;
     // WHY: these works' fakes change at night
     constexpr std::array<uint16_t, 5> Haunted{1337, 6, 12535, 66, 28};
     const auto first = [](const std::string& n) { return n.substr(0, n.find(' ')); };
@@ -197,6 +209,12 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
         o_artv5.T(p + "pic", "module:acnh/ui/coll/icon?id=" + num(w.id) + "&w=104&h=76" + (d ? "" : "&off=1"));
     }
     o_artv5.I("art.v5.n", N);
+    // WHY: patch_r1223fu31.art_title: the title pill is 100 px wider where the page's own word does not fit
+    constexpr int TitleW = 115, TitleMore = 100;
+    const std::string word = OwnWords[0].by[static_cast<size_t>(std::clamp<int>(lang, 0, static_cast<int>(Langs) - 1))];
+    const bool wide = DrawnW(widths, word, 34) > NameFits(TitleW);
+    o_artv5.I("art.v5.hw", wide ? 1 : 0);
+    o_artv5.I("art.v5.hx", wide ? TitleMore : 0);
     o_artv5.I("art.v5.sel", at);
     o_artv5.I("art.v5.sel.x", at % 9 * 129);
     o_artv5.I("art.v5.sel.y", at / 9 * 92);
@@ -213,14 +231,47 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
                            : de ? "Du hast " + num(static_cast<int64_t>(own.size() + fakes.size())) + " Werke"
                                 : "You hold " + num(static_cast<int64_t>(own.size() + fakes.size())) + " works");
     std::string f0b = own.empty() && fakes.empty() ? (de ? "Weder in den Taschen noch im Lager" : "None in your pockets or storage") : "";
-    if (!own.empty())
-        f0b = (de ? "Echt: " : "Real: ") + join(own);
-    if (!fakes.empty())
-        f0b += (f0b.empty() ? "" : " · ") + std::string{de ? "Fälschung: " : "Fake: "} + join(fakes);
+    const std::string real_w = de ? "Echt: " : "Real: ", fake_w = de ? "Fälschung: " : "Fake: ";
+    // WHY: patch_r1223fu31.art_card: the names take a second line, broken after a name, and both lines of the card move up for it
+    const auto lines = [&](const std::string& head, const std::vector<std::string>& v, int rows) {
+        std::vector<std::string> out{head};
+        for (size_t i = 0; i < v.size(); ++i) {
+            const size_t rest = v.size() - i - 1;
+            const std::string more = rest ? " +" + num(static_cast<int64_t>(rest)) : std::string{}, t = v[i] + (rest ? "," : "");
+            const std::string on = out.back() + (i && !out.back().empty() ? " " : "") + t;
+            const bool last = static_cast<int>(out.size()) == rows;
+            if (i == 0 || DrawnW(widths, on + (last ? more : std::string{}), 20) <= NameFits(HeldLineW))
+                out.back() = on;
+            else if (!last && DrawnW(widths, t + (rows == static_cast<int>(out.size()) + 1 ? more : std::string{}), 20) <= NameFits(HeldLineW))
+                out.push_back(t);
+            else {
+                if (out.back().ends_with(','))
+                    out.back().pop_back();
+                out.back() += " +" + num(static_cast<int64_t>(rest + 1));
+                break;
+            }
+        }
+        std::string s;
+        for (const std::string& l : out)
+            s += (s.empty() ? "" : "\n") + l;
+        return s;
+    };
+    if (!own.empty() && !fakes.empty())
+        f0b = lines(real_w, own, 1) + "\n" + lines(fake_w, fakes, 1);
+    else if (!own.empty() || !fakes.empty())
+        f0b = lines(own.empty() ? fake_w : real_w, own.empty() ? fakes : own, 2);
     o_artv5.T("art.v5.f0b", f0b);
+    o_artv5.I("art.v5.fy0", f0b.find('\n') != std::string::npos ? -HeldUp : 0);
     o_artv5.T("art.v5.f1", de ? num(static_cast<int64_t>(haunt.size())) + " Fälschungen ändern sich nachts"
                               : num(static_cast<int64_t>(haunt.size())) + " fakes change at night");
-    o_artv5.T("art.v5.f1b", join(haunt));
+    // WHY: patch_r1223fu31.art_card: a list wider than its line takes a second one, and both lines of the card move up for it
+    constexpr int HauntW = 658, HauntUp = 16;
+    std::string all_haunt;
+    for (const auto& n : haunt)
+        all_haunt += (all_haunt.empty() ? "" : ", ") + n;
+    const bool two = DrawnW(widths, all_haunt, 20) > NameFits(HauntW);
+    o_artv5.T("art.v5.f1b", two ? join("", haunt, HauntW * 9 / 5) : all_haunt);
+    o_artv5.I("art.v5.fy", two ? -HauntUp : 0);
     const bool here = s.visitor_ok && s.visitor_label == "fox";
     o_artv5.I("art.v5.redd", here);
     const std::string left = de ? num(N - done - mine) + " Werke fehlen noch" : num(N - done - mine) + " works still to find";

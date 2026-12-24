@@ -83,6 +83,7 @@ struct ExtraSnapshot {
     /// ShopTailor.TailorLevel, Museum.MuseumLevel, CampSite.CampSiteLevel (-1 = not read)
     int shop_level_map = -1, tailor_level = -1, museum_level = -1, camp_level = -1;
 
+    int home = -1;
     bool field_ok = false;             ///< the last read was whole and is the player's own island
     std::vector<uint8_t> field;        ///< main.dat 0x22F500, acnh_field.h LayerSize
     uint32_t field_rev = 0;            ///< bumps with every attempt, also a failed one

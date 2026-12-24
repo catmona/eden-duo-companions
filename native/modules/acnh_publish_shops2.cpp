@@ -3,6 +3,7 @@
 
 // WHY: read from the save (Land.Shop, acnh_live.h M::Stock*): Nook Shopping's daily selection, Redd's boat, Leif's stall, the Able Sisters' racks; not read: the catalog cursor, Kicks' and Saharah's stock, today's orders, Daisy Mae's last price, Label's theme and what the player wears
 #include "acnh_publish.h"
+#include "acnh_stack_key.h"
 #include "acnh_publish_detail.h"
 
 #include <algorithm>
@@ -140,7 +141,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         return;
     const Lang l = static_cast<Lang>(lang);
     const bool wallet_ok = s.wallet >= 0;
-    const int64_t wallet = s.wallet;
+    const int64_t wallet = s.wallet, cash = Cash(s);
     const int slots = std::clamp(s.pocket_slots, 0, static_cast<int>(s.pockets.size()));
     const auto icon = [](uint16_t it, int px) {
         return std::string{Key} + "icon/item/" + std::to_string(it) + "?s=" + std::to_string(px) + "&trim=1";
@@ -163,9 +164,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                 if (!s.pockets[i].Empty() && s.pockets[i].id == it)
                     n += StackCount(*cat, s.pockets[i]);
         } else {
-            for (const auto& c : s.chest)
-                if (!c.Empty() && c.id == it)
-                    n += StackCount(*cat, c);
+            n = StoredCount(s, StackKey(it, 0, ""));
         }
         return n;
     };
@@ -193,6 +192,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         int count;
         int64_t each;
         std::string tag = {};
+        std::string fact = {};
     };
     std::vector<Slot> grid;
     bool grid_on = false;
@@ -401,7 +401,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         int held = 0;
         for (int i = 0; i < slots; ++i)
             held += field::Turnips(s.pockets[i].id);
-        const int64_t n = price > 0 && wallet_ok ? wallet / (price * 10) * 10 : 0;
+        const int64_t n = price > 0 && wallet_ok ? cash / (price * 10) * 10 : 0;
         if (here) {
             fact = held > 0 ? Num(held) + " turnips in your pockets" : "No turnips in your pockets";
             if (price > 0) {
@@ -412,8 +412,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             }
             s1 = 1;
             if (price > 0)
-                t1.push_back({"Most you can buy", Num(n), "costs " + Num(n * price), 2, icon(kabu, 44)});
-            t1.push_back({"Wallet after", price > 0 && wallet_ok ? Num(wallet - n * price) : "",
+                t1.push_back({"Enough Bells for", Num(n), "costs " + Num(n * price), 2, icon(kabu, 44)});
+            t1.push_back({cash > wallet ? "Bells after" : "Wallet after", price > 0 && wallet_ok ? Num(cash - n * price) : "",
                           price > 0 && wallet_ok ? "if you buy them all" : "", 1, ""});
         } else {
             fact = "Sundays, 5 AM till noon";
@@ -579,6 +579,9 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                 twin = ci;
                 g.tag = "real", ++real;
             } else {
+                // WHY: his price for furniture is not found in the tables, the save or the shop's memory; the catalogue has the price other shops ask
+                g.each = 0;
+                g.fact = ci->price > 0 ? "Usual price " + Num(ci->price) : "";
                 continue;
             }
             g.each = twin->price > 0 ? twin->price : 0;
@@ -598,6 +601,11 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             return g.tag == "real" ? 0 : g.tag == "real, donated" ? 1 : g.tag.empty() ? 2 : 3;
         };
         std::stable_sort(grid.begin(), grid.end(), [&](const Slot& a, const Slot& b) { return rank(a) < rank(b); });
+        for (auto& g : grid)
+            if (!g.fact.empty()) {
+                const bool has = count_in(g.id, false) + count_in(g.id, true) > 0;
+                g.tag = has || (xs.collect_ok && xs.Collected(g.id)) ? "owned" : xs.collect_ok ? "new to you" : "";
+            }
         const Slot* pick = nullptr;
         for (const auto& g : grid)
             if (rank(g) <= 1) {
@@ -937,14 +945,14 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             tag = "Fake";
         const std::string count = g.count > 1 ? " x" + std::to_string(g.count) : std::string{};
         goods.push_back({ItemArt(*cat, g.id, 96), name_of(g.id, g.free) + count,
-                         g.each > 0 ? Num(g.each * g.count) : std::string{}, tag, tag == "Real", g.tag == "real, donated", false});
+                         g.each > 0 ? Num(g.each * g.count) : std::string{}, tag, tag == "Real", g.tag == "real, donated", false, g.fact});
     }
-    const pub::GoodsForm form = !big ? (ng <= 3 ? pub::GoodsWide3 : pub::GoodsLow3)
+    const pub::GoodsForm form = !big ? (ng <= 3 ? pub::GoodsWide3 : pub::GoodsPick(widths, goods, pub::GoodsLow3, pub::GoodsRow2))
                                 : id == 1 || (ng > 6 && ng < 10) ? pub::GoodsListForm(widths, goods)
                                 : ng <= 6 ? pub::GoodsPick(widths, goods, pub::GoodsBig3, pub::GoodsTall3)
                                           : pub::GoodsBig5;
     const int cut_px = pub::GoodsTiles(o_s2, widths, "s2.g",
-                    {pub::GoodsBig3, pub::GoodsTall3, pub::GoodsBig5, pub::GoodsWide3, pub::GoodsMid5, pub::GoodsLow3},
+                    {pub::GoodsBig3, pub::GoodsTall3, pub::GoodsBig5, pub::GoodsWide3, pub::GoodsMid5, pub::GoodsLow3, pub::GoodsRow2},
                     form, pub::BellW, goods, lift_px);
     // WHY: the manifest (patch_r1223fu25.visitor_shops) starts the tiles at y 847 and the 20 px slices at 794; the foot piece ends 37 px down
     const int n_goods = static_cast<int>(goods.size());

@@ -66,7 +66,7 @@ bool AfterOf(uint32_t a) {
 bool WordStart(uint32_t a, uint32_t b) {
     return MayPart(a, b) && !Hira(b) && (Kata(a) != Kata(b) || Hira(a) || Unspaced(a) != Unspaced(b));
 }
-// WHY: the last words the game's German ItemName lists use in 2 or more compounds; without one a name is cut at a plain syllable
+// WHY: the last words the game's German ItemName lists use in 2 or more compounds, then those of its Dutch creatures; without one a name is cut at a plain syllable
 constexpr std::string_view Tails[] = {
     "modell", "boden", "tapete", "kleid", "wand", "teppich", "spross", "setzling", "rucksack", "tisch", "brille",
     "schirm", "schuhe", "shirt", "tasche", "jacke", "stiefel", "türkranz", "gemälde", "türschild", "mütze",
@@ -80,6 +80,8 @@ constexpr std::string_view Tails[] = {
     "kostüm", "anlage", "jeanshose", "pullover", "robe", "hocker", "geschenk", "shorts", "weste", "trägertop",
     "strickmütze", "laterne", "kissen", "kanne", "skulptur", "hängelampe", "kuchen", "dose", "werkzeugkasten",
     "hortensienspross",
+    "vlinder", "sprinkhaan", "kever", "schelp", "garnaal", "kreeft", "inktvis", "pissebed", "anemoon", "komkommer",
+    "makreel", "goudvis", "schildpad", "beestje", "mandje",
 };
 struct Cp {
     size_t at;
@@ -100,7 +102,7 @@ std::vector<Cp> Points(const std::string& t) {
 }
 bool Onset(const std::vector<Cp>& c, size_t p, size_t e) {
     static constexpr std::string_view Two[] = {"ch", "ph", "th", "qu", "st", "sp", "pl", "pr", "bl", "br", "kl", "kr",
-                                               "gl", "gr", "fl", "fr", "dr", "tr", "pf", "zw", "kn", "gn", "wr", "sch",
+                                               "gl", "gr", "fl", "fr", "dr", "tr", "pf", "zw", "kn", "gn", "wr", "vl", "sch",
                                                "spr", "str", "spl", "pfl", "pfr"};
     const auto low = [&](size_t i) { return i < e && c[i].c < 0x80 ? static_cast<char>(c[i].c | 0x20) : '\0'; };
     if (p + 1 < e && Consonant(c[p].c) && Vowel(c[p + 1].c))

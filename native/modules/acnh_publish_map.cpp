@@ -537,7 +537,7 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
 #endif
     key = Mix(key, (uint64_t(xs.shop_level_map + 1) << 48) | (uint64_t(xs.tailor_level + 1) << 32) |
                        (uint64_t(xs.museum_level + 1) << 16) | uint64_t(xs.camp_level + 1));
-    key = Mix(key, static_cast<uint64_t>(s.player_no + 1));
+    key = Mix(key, (uint64_t(xs.home + 1) << 32) | uint64_t(s.player_no + 1));
     key = MixStr(key, Utf16ToUtf8(s.island_name));
     key = MixStr(key, Utf16ToUtf8(s.player_name));
     key = Mix(key, ribbon::ColourKey());
@@ -707,7 +707,8 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
             e.wz = px.second / kMapView.px_per_unit + kMapView.z0;
         };
         std::vector<live::ExtraSnapshot::MapPlayer> players = xs.players;
-        if (players.empty() && s.player_no >= 0) {
+        const bool own = xs.home != 0;
+        if (players.empty() && own && s.player_no >= 0) {
             live::ExtraSnapshot::MapPlayer me;
             me.no = s.player_no;
             me.name = s.player_name;
@@ -717,12 +718,12 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
                          [](const auto& a, const auto& b) { return a.days > b.days; });
         for (const auto& pl : players) {
             Entry e;
-            e.name = Utf16ToUtf8(pl.no == s.player_no && !s.player_name.empty() ? s.player_name
-                                                                                : pl.name);
+            e.name = Utf16ToUtf8(own && pl.no == s.player_no && !s.player_name.empty() ? s.player_name
+                                                                                       : pl.name);
             const std::string face_key =
                 pl.look_ok ? PlayerFaceKey(pl.look.data(), pl.look.size()) : std::string{};
             e.icon = !face_key.empty()      ? std::string{Key} + face_key + "?s=86"
-                     : pl.no == s.player_no ? std::string{Key} + "photo/passport?d=76&mask=1"
+                     : own && pl.no == s.player_no ? std::string{Key} + "photo/passport?d=76&mask=1"
                                             : std::string{Key} + "map/icon/playerhouse?w=60&h=42&s=86";
             e.selkey = std::string{Key} + "map/ressel?n=" + enc(e.name) + "&f=" + face + "&h=1";
             if (const auto h = player_house.find(pl.no); h != player_house.end()) {

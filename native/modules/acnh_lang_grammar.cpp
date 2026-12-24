@@ -7,6 +7,7 @@
 #include <cstdio>
 
 #include "acnh_catalog.h"
+#include "acnh_ending.h"
 #include "acnh_msbt.h"
 
 namespace acnh {
@@ -167,7 +168,7 @@ std::string ComposeItemMessage(Lang lang, std::u16string_view message, const Ite
     const Attr attr = AttrOf(name);
     Writer w{lang, case_table};
     int case_index = 0;
-    int article = 0; ///< 1 indefinite, 2 definite written before the insertion
+    ending::Article article = ending::None; ///< written before the insertion
     for (const auto& t : Tokenize(message)) {
         if (!t.tag) {
             w.Put(t.text, false);
@@ -179,7 +180,7 @@ std::string ComposeItemMessage(Lang lang, std::u16string_view message, const Ite
             case 2: // indefinite article
                 if (attr.ok) {
                     w.Put(ArticleText(articles, t.type == 2 ? attr.indef : attr.def), false);
-                    article = t.type == 2 ? 1 : 2;
+                    article = t.type == 2 ? ending::Indefinite : ending::Definite;
                 }
                 break;
             case 3:
@@ -216,9 +217,7 @@ std::string ComposeItemMessage(Lang lang, std::u16string_view message, const Ite
                     w.Put(n.text, words);
                 } else if (n.group == 50 && n.type == 22) {
                     const auto list = StringList(n.args, 0);
-                    int k = case_index;
-                    if (lang == Lang::EUnl) // adjective form by the article written (LEAD)
-                        k = article == 1 ? 0 : article == 2 ? 2 : 1;
+                    const int k = ending::Form(lang, article, case_index);
                     if (!list.empty())
                         w.Put(list[std::clamp(k, 0, static_cast<int>(list.size()) - 1)], words);
                 } else if (n.group == 50 && n.type == 29) {

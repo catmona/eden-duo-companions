@@ -3,6 +3,7 @@
 
 #include "acnh_event_card.h"
 #include "acnh_fortune.h"
+#include "acnh_on_hand.h"
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -10,6 +11,7 @@
 #include "acnh_catalog.h"
 #include "acnh_msbt.h"
 #include "acnh_romfs.h"
+#include "acnh_stack_key.h"
 #include "acnh_tex.h"
 
 #include <algorithm>
@@ -219,7 +221,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     if (!ci)
                         continue;
                     const bool card = ci->label == "DIYRecipe";
-                    const uint32_t k = uint32_t(it.id) << 16 | (card ? it.free & 0xFFFF : 0);
+                    const uint32_t k = StackKey(it.id, it.free, ci->label);
                     auto f = std::find_if(c.begin(), c.end(), [k](const auto& p) { return p.first == k; });
                     (f == c.end() ? c.emplace_back(k, 0) : *f).second += card ? 1 : pub::StackCount(*cat, it);
                 }
@@ -687,7 +689,8 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     }
                     text_row(18, t1);
                     if (rows.back().type == 2)
-                        rows.back() = R{18, 1, std::to_string(gifts.size()) + L(" gift ideas in your pockets", " Geschenkideen in den Taschen")};
+                        rows.back() = R{18, 1, std::to_string(gifts.size()) + (gifts.size() == 1 ? L(" gift idea in your pockets", " Geschenkidee in den Taschen")
+                                                                                                    : L(" gift ideas in your pockets", " Geschenkideen in den Taschen"))};
                 }
             }
             if (rows.size() > 4)
@@ -851,6 +854,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     src += num("&g=", r.got) + num("&n=", r.all) + (r.icon < 0 ? num("&it=", -r.icon) : std::string{});
                     label(f + ".a", r.a, CardInk, piece, x, y + h / 2 - 39, 6);
                 } else {
+                    src += r.icon < 0 ? num("&it=", -r.icon) : std::string{};
                     label(f + ".a", r.a, CardInk, piece, x, r.type == 2 ? y + h / 2 - 41 : y + h / 2 - (panel_tap ? 17 : 15),
                           6);
                 }
@@ -895,7 +899,9 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     const bool de = lang == static_cast<int>(Lang::EUde);
     const bool chat = tk_mode == 2, card = tk_mode == 1;
     const TalkFacts& f = tk_facts;
-    t.T("tk.sub", island.empty() || chat || tk_house || resident ? std::string{} : (de ? "Zu Besuch auf " : "Visiting ") + island);
+    const std::string sub = on_hand::AnotherIsland(s.stage_name) ? (de ? "Auf einer Geheiminsel" : "On a mystery island")
+                                                                 : (de ? "Zu Besuch auf " : "Visiting ") + island;
+    t.T("tk.sub", island.empty() || chat || tk_house || resident ? std::string{} : sub);
     t.I("tk.sub.on", !chat && !island.empty() && !resident && !tk_house ? 1 : 0);
     t.T("tk.title", tk_house ? (de ? "Zu Hause" : "At home") : (de ? "Gespräch" : "Talking"));
     t.T("tk.name", card ? name : std::string{});

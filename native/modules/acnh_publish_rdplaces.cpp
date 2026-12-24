@@ -525,6 +525,13 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             note += std::string{", next "} + Num(house::Loan(lv)) + " Bells";
         slots("S1", "Rooms", v, note);
     };
+    const auto miles_meter = [&] {
+        if (s.miles < 0)
+            return;
+        const int64_t more = 500 - s.miles % 500;
+        meter("M2", ui + "icon/milec?s=64", "Nook Miles", Num(s.miles) + " Miles",
+              Num(more) + " to the next Bell voucher", static_cast<int>((500 - more) * 2), 0);
+    };
 
     switch (scr) {
     case Office: {
@@ -534,6 +541,13 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         std::vector<Fact> fs{{"In the bank", bell34, s.bank >= 0 ? Num(s.bank) : ""},
                              {"Loans paid", bell34, paid >= 0 ? Num(paid) : ""},
                              {"In your wallet", bell34, s.wallet >= 0 ? Num(s.wallet) : ""}};
+        if (lv < 1) {
+            hero_big(pic, "Your savings", s.bank >= 0 ? Num(s.bank) + " Bells" : "One moment ...", -1,
+                     xs.home == 0 ? 1 : 0, ui + "icon/house?s=34", "Your house is on your own island",
+                     {{"In your wallet", bell34, s.wallet >= 0 ? Num(s.wallet) : ""}});
+            miles_meter();
+            break;
+        }
         if (loan > 0)
             hero_big(pic, "Home loan", Num(loan) + " Bells left", -1, s.bank >= loan ? 2 : 3, bell34,
                      s.bank >= loan
@@ -546,32 +560,19 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                          Num(house::Loan(lv)) + " Bells",
                      fs);
         else
-            hero_big(pic, "Home loan", loan == 0 ? "Paid off" : "Not read", -1, 0, "", "", fs);
+            hero_big(pic, "Home loan", loan == 0 ? "Paid off" : "One moment ...", -1, 0, "", "", fs);
         rooms(true);
         break;
     }
     case House: {
         title("Your house", "");
-        std::vector<std::pair<uint16_t, int>> kinds;
-        for (const live::Item& it : s.chest) {
-            if (it.Empty())
-                continue;
-            auto f = std::find_if(kinds.begin(), kinds.end(),
-                                  [&](const auto& k) { return k.first == it.id; });
-            if (f == kinds.end())
-                kinds.push_back({it.id, 1});
-            else
-                ++f->second;
-        }
-        std::stable_sort(kinds.begin(), kinds.end(),
-                         [](const auto& a, const auto& b) { return a.second > b.second; });
         if (cap > 0) {
             const std::string box34 = ui + "icon/box?s=34";
             const int free = std::max(cap - stored, 0);
             const bool low = free * 10 <= cap;
             std::vector<Fact> fs;
-            if (!kinds.empty() && kinds[0].second >= 2)
-                fs.push_back({"Most stored", item_icon(kinds[0].first, 34), Num(kinds[0].second)});
+            if (const HomeStock::Kind most = Stored(s).Most(); most.slots >= 2)
+                fs.push_back({"Most stored", item_icon(most.id, 34), Num(most.slots)});
             // WHY: the storage box is an icon, not a character's photo: it takes the hero that fits its lines, so no dead
             // band stands beside a 404 frame (the used count says what the bar said)
             hero(ui + "icon/box?s=190", "Home storage", Num(stored) + " of " + Num(cap) + " used", low ? 3 : 0, box34,
@@ -619,8 +620,13 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             cs.push_back({ui + "diy/cat/" + std::to_string(kKinds[q].icon) + "?s=64", kKinds[q].name,
                           Num(n) + (n == 1 ? " space" : " spaces"), ""});
         }
+        // WHY: the manifest gives a tile's number 217 px, too few for "1,207 spaces"
+        const bool wide = std::any_of(cs.begin(), cs.end(), [&](const Cell& c) { return DrawnW(widths, c.v, 34) > NameFits(217); });
+        if (wide)
+            for (Cell& c : cs)
+                c.v.resize(c.v.find(' '));
         if (!cs.empty())
-            grid("What fills it", "", cs);
+            grid(wide ? "What fills it, in spaces" : "What fills it", "", cs);
         break;
     }
     case Abd: {
@@ -645,11 +651,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                       Num(whole - loan) + " of " + Num(whole) + " paid", Num(loan) + " to go",
                       static_cast<int>((whole - loan) * 1000 / std::max<int64_t>(whole, 1)), 0);
         }
-        if (s.miles >= 0) {
-            const int64_t more = 500 - s.miles % 500;
-            meter("M2", ui + "icon/milec?s=64", "Nook Miles", Num(s.miles) + " Miles",
-                  Num(more) + " to the next Bell voucher", static_cast<int>((500 - more) * 2), 0);
-        }
+        miles_meter();
         break;
     }
     case Stop: {
@@ -678,6 +680,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
              {{"Bell vouchers", voucher_id ? item_icon(voucher_id, 34) : std::string{},
                nv > 0 ? Num(nv) : ""},
               {"Worth", bell34, nv > 0 && abd_voucher > 0 ? Num(nv * abd_voucher) : ""}});
+        const int64_t cash = Cash(s);
         std::vector<pub::Good> cs;
         for (const live::Item& it : s.stock_catalog) {
             if (it.Empty() || cs.size() >= pub::GoodsMax)
@@ -687,7 +690,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                 continue;
             const auto* ci = cat->FindItem(it.id);
             const int64_t pr = ci && ci->price > 0 ? ci->price : 0;
-            cs.push_back({item_icon(it.id, 96), nm, pr > 0 ? Num(pr) : "", "", false, s.wallet >= 0 && pr > s.wallet});
+            cs.push_back({item_icon(it.id, 96), nm, pr > 0 ? Num(pr) : "", "", false, cash >= 0 && pr > cash});
         }
         if (!cs.empty())
             goods_card("Today's selection", cs, false);
