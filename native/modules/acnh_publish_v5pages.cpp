@@ -23,37 +23,6 @@ namespace acnh {
 using namespace pub;
 
 namespace {
-std::string Clock(int h, bool de) {
-    h %= 24;
-    if (de)
-        return std::to_string(h) + " Uhr";
-    return std::to_string(h % 12 ? h % 12 : 12) + (h < 12 ? " AM" : " PM");
-}
-
-std::string HoursText(uint32_t m, bool de) {
-    m &= 0xffffff;
-    if (m == 0xffffff)
-        return de ? "Ganztägig" : "All day";
-    int start = 0;
-    while ((m >> start) & 1)
-        ++start;
-    std::string out;
-    for (int i = 0; i < 24;) {
-        const int a = (start + i) % 24;
-        if (!((m >> a) & 1)) {
-            ++i;
-            continue;
-        }
-        int n = 0;
-        while (n < 24 && ((m >> ((a + n) % 24)) & 1))
-            ++n;
-        if (!out.empty())
-            out += ", ";
-        out += Clock(a, de) + " - " + Clock(a + n, de);
-        i += n;
-    }
-    return out;
-}
 }
 
 int Publisher::CritCaughtPhase() const {
@@ -210,7 +179,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         if (nt > 0) {
             const bool night = std::all_of(tmr.begin(), tmr.end(), [](const Next& n) { return n.day.night; });
             const bool midnight = tmr[0].day.stay.from == 24;
-            const std::string at = Clock(tmr[0].day.stay.from, de), who = ItemTitle(s, all[tmr[0].i].item);
+            const std::string at = critday::ClockWord(tmr[0].day.stay.from, de), who = ItemTitle(s, all[tmr[0].i].item);
             const bool first = waits.maybe_at < 0 || waits.maybe_at >= waits.sure_at;
             t += (t.empty() ? "" : "  ·  ") +
                  (nt == 1 && midnight ? who + (de ? " ab Mitternacht" : " from midnight")
@@ -238,7 +207,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
                                   ? (dry_at < 0 ? std::string{waits.unsure ? (de ? "Es schneit gerade" : "It is snowing right now")
                                                                            : (de ? "Es regnet gerade" : "It is raining right now")}
                                                 : (waits.unsure ? (de ? "Es schneit bis " : "It snows till ") : (de ? "Es regnet bis " : "It rains till ")) +
-                                                      Clock(dry_at, de))
+                                                      critday::ClockWord(dry_at, de))
                               : s.clock_ok && !known ? std::string{}
                               : s.clock_ok ? (de ? "Schau in der nächsten Stunde wieder" : "Check again next hour")
                                          : (de ? "Die Liste kommt mit der Inselzeit" : "The list comes back with the island's time"));
@@ -351,7 +320,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         return sh >= 0 && sh < 8 ? std::string{(de ? ShDe : ShEn)[sh]} : std::string{};
     };
     const auto row_line = [&](const Row& row) {
-        const std::string place = short_place(FindCritterInfo(*cat, k, all[row.i].item)), hrs = HoursText(row.hours, de);
+        const std::string place = short_place(FindCritterInfo(*cat, k, all[row.i].item)), hrs = critday::HoursWord(row.hours, de);
         const std::string tail = row.status.empty() ? months(row.i) : std::string{};
         const bool tight = tw(place + sep + hrs + (tail.empty() ? tail : sep + tail), 4) > 918;
         const std::string dot = tight ? std::string{" · "} : sep;
@@ -367,7 +336,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     int pill_x = 0, pill_cap = Right;
     const auto pill_line = [&](const Row& row) {
         const std::string line = row_line(row);
-        return row.status.empty() || line_x(line) <= pill_cap ? line : HoursText(row.hours, de);
+        return row.status.empty() || line_x(line) <= pill_cap ? line : critday::HoursWord(row.hours, de);
     };
     const auto pill_column = [&](const std::vector<Row>& rows, int n) {
         pill_x = 0;
@@ -471,10 +440,10 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
             const CritterInfo info = FindCritterInfo(*cat, k, all[i].item);
             o_crit.T("crit.tm.head", name(i));
             o_crit.T("crit.tm.pic", pic(i, info, 150, 56));
-            const std::string hrs = HoursText(next->day.hours, de), place = short_place(info), one = " · ";
+            const std::string hrs = critday::HoursWord(next->day.hours, de), place = short_place(info), one = " · ";
             const std::string day = night ? (de ? "Nach Mitternacht" : "After midnight") : de ? "Morgen" : "Tomorrow";
             const critday::Morrow& soonest = tmr[0].day;
-            const std::string first_at = Clock(soonest.stay.from, de);
+            const std::string first_at = critday::ClockWord(soonest.stay.from, de);
             const std::string after = soonest.night ? (de ? "dann um " : "then at ") + first_at : de ? "dann morgen" : "then tomorrow";
             const int room = Right - 24 - 228;
             const auto fits = [&](const std::string& t) { return DrawnW(widths, t, 26) <= room; };
@@ -507,7 +476,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     const auto wide = [](int w) { return static_cast<int>(w * miles_pill::DeviceWide); };
     const auto mline = [&](const Row& row, const CritterInfo& info) {
         const std::string tail = row.tail.empty() ? months(row.i) : row.tail;
-        const std::string place = short_place(info), hrs = HoursText(row.hours, de);
+        const std::string place = short_place(info), hrs = critday::HoursWord(row.hours, de);
         const auto fits = [&](const std::string& t) { return wide(tw(t, 4)) <= 702; };
         std::string line = place + sep + hrs + sep + tail;
         const size_t comma = place.find(',');
@@ -608,7 +577,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     const bool given = std::find(s.donated.begin(), s.donated.end(), all[cr->i].item) != s.donated.end();
     o_crit.T("crit.c.mus", given ? (de ? "Schon im Museum" : "In the museum")
                                  : (de ? "Eugen braucht es noch" : "Blathers still needs it"));
-    const std::string hrs = HoursText(cr->hours, de);
+    const std::string hrs = critday::HoursWord(cr->hours, de);
     o_crit.T("crit.c.hours", hrs);
     // WHY: the card's columns in patch_r1223fu30.py (_card_bar, _card_label): its name, its facts, the hours' bar, its right edge
     constexpr int CardNameX = 108, CardTextX = 542, CardBarX = 784, CardBarW = 336, CardRight = CardBarX + CardBarW, LabelGap = 16;
@@ -645,10 +614,10 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         const uint32_t m = cr->out & 0xffffff;
         std::string st1, st2;
         if (const critday::Stay& c0 = cr->stay) {
-            st1 = c0.from == s.h ? (de ? "Jetzt da" : "Out now") : (de ? "Ab " : "Out at ") + Clock(c0.from, de);
+            st1 = c0.from == s.h ? (de ? "Jetzt da" : "Out now") : (de ? "Ab " : "Out at ") + critday::ClockWord(c0.from, de);
             st2 = c0.all_day  ? c0.from == s.h ? (de ? "den ganzen Tag" : "all day long") : (de ? "dann den ganzen Tag" : "then all day long")
                   : c0.by_sky ? critday::WhileText(need(cr->i), de)
-                              : (de ? "bis " : "until ") + Clock(c0.to, de);
+                              : (de ? "bis " : "until ") + critday::ClockWord(c0.to, de);
         }
         int e = s.mo, n = 0;
         while (n < 12 && CritterHours(*cat, k, all[cr->i].item, e % 12 + 1, s.hemi)) {

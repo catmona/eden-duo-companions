@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "acnh_catalog.h"
+#include "acnh_crit_sky.h"
 #include "acnh_critters.h"
 #include "acnh_lang.h"
 
@@ -27,35 +28,6 @@ namespace {
 
 constexpr uint64_t CatchShowMs = 90000;
 constexpr double StripX = 144, StripW = 332;
-
-std::string CatchHours(uint32_t m, bool de) {
-    const auto clock = [de](int h) {
-        h %= 24;
-        return de ? std::to_string(h) + " Uhr" : std::to_string(h % 12 ? h % 12 : 12) + (h < 12 ? " AM" : " PM");
-    };
-    m &= 0xffffff;
-    if (m == 0xffffff)
-        return de ? "Ganztägig" : "All day";
-    int start = 0;
-    while (start < 24 && ((m >> start) & 1))
-        ++start;
-    std::string out;
-    for (int i = 0; i < 24;) {
-        const int a = (start + i) % 24;
-        if (!((m >> a) & 1)) {
-            ++i;
-            continue;
-        }
-        int n = 0;
-        while (n < 24 && ((m >> ((a + n) % 24)) & 1))
-            ++n;
-        if (!out.empty())
-            out += ", ";
-        out += clock(a) + " - " + clock(a + n);
-        i += n;
-    }
-    return out;
-}
 
 std::string ForcedCatch() {
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
@@ -173,7 +145,7 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
         std::string w = info.place[de ? 1 : 0];
         const uint32_t hrs = s.hemi >= 0 && month ? CritterHours(*cat, k, c.item, month, s.hemi) : 0;
         if (hrs)
-            w += (w.empty() ? "" : "  ·  ") + CatchHours(hrs, de);
+            w += (w.empty() ? "" : "  ·  ") + critday::HoursWord(hrs, de);
         o_catch.T("catch.where", w);
     }
     const auto* it = cat->FindItem(c.item);

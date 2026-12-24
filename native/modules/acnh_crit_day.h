@@ -32,7 +32,7 @@ Months MonthsOn(int mo, int d, int days, Hours hours) {
 
 struct Split {
     std::vector<std::pair<int, Months>> now, later, tomorrow;
-    std::vector<int> absent;
+    std::vector<int> absent, order;
     int this_month = 0;
 };
 
@@ -62,6 +62,7 @@ Coming NextMonth(const std::vector<int>& absent, int mo, Hours hours) {
 template <class Hours>
 Split Classify(const std::vector<int>& todo, int h, Hours hours) {
     Split out;
+    out.order = todo;
     for (const int i : todo) {
         const Months m = hours(i);
         const uint32_t today = m.is & 0xffffff;

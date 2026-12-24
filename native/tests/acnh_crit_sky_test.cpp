@@ -89,6 +89,18 @@ int main() {
     w = UnderSky(hidden, sky, 10, need);
     CHECK(hidden.later.empty() && w.All() == 0 && w.open == 0);
 
+    const std::vector<int> pages{7, 3, 9, 5};
+    Split book = Classify(pages, 14, [](int i) { return i == 9 ? Months{0x4000u} : i == 3 ? Months{0u} : Months{0x10u, 0u, 0u}; });
+    UnderSky(book, sky, 14, [](int) { return 7; });
+    CHECK(book.now.size() == 1 && (book.absent == std::vector<int>{7, 3, 5}));
+    std::vector<int> clears(24, 4);
+    std::fill_n(clears.begin(), 5, 1);
+    Split week = Classify({7, 3}, 14, [](int i) { return Months{i == 7 ? 0x10u : 0x4010u}; });
+    UnderSky(week, clears, 14, [](int i) { return i; });
+    CHECK(week.now.empty() && week.tomorrow.size() == 2 && week.tomorrow.front().first == 7);
+    CHECK(HoursWord(0x7fff0u, true) == "4 - 19 Uhr" && HoursWord(0x7fff0u, false) == "4 AM - 7 PM");
+    CHECK(HoursWord(0xe0fe0fu, true) == "9 - 16, 21 - 4 Uhr" && HoursWord(0xffffffu, true) == "Ganztägig");
+
     Split dawn;
     dawn.now.push_back({0, 0xffffffu});
     dawn.later.push_back({1, 0x7ffe0u});

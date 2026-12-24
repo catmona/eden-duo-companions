@@ -122,6 +122,33 @@ inline Mark Label(const Months& m, bool next_month, int need, const std::vector<
     return next_month ? Mark::None : Mark::LastMonth;
 }
 
+inline std::string ClockWord(int h, bool de) {
+    h %= 24;
+    return de ? std::to_string(h) + " Uhr" : std::to_string(h % 12 ? h % 12 : 12) + (h < 12 ? " AM" : " PM");
+}
+
+inline std::string HoursWord(uint32_t m, bool de) {
+    m &= 0xffffff;
+    if (m == 0xffffff)
+        return de ? "Ganztägig" : "All day";
+    int start = 0;
+    while ((m >> start) & 1)
+        ++start;
+    std::string out;
+    for (int i = 0; i < 24;) {
+        const int a = (start + i) % 24;
+        int n = 0;
+        while (n < 24 && ((m >> ((a + n) % 24)) & 1))
+            ++n;
+        if (n) {
+            out += out.empty() ? "" : ", ";
+            out += de ? std::to_string(a) + " - " + std::to_string((a + n) % 24) : ClockWord(a, de) + " - " + ClockWord(a + n, de);
+        }
+        i += std::max(n, 1);
+    }
+    return de && !out.empty() ? out + " Uhr" : out;
+}
+
 inline const char* WhileText(int need, bool de) {
     return need == 4 ? (de ? "nur bei Regen" : "while it rains") : de ? "nur ohne Regen" : "while it stays dry";
 }
@@ -178,7 +205,9 @@ Waits UnderSky(Split& sp, const std::vector<int>& sky, int h, Need need) {
         put(c);
     for (const auto& c : sp.tomorrow)
         next_day(c);
-    std::sort(sp.absent.begin(), sp.absent.end());
+    const auto page = [&](int i) { return std::find(sp.order.begin(), sp.order.end(), i) - sp.order.begin(); };
+    std::stable_sort(sp.absent.begin(), sp.absent.end(), [&](int a, int b) { return page(a) < page(b); });
+    std::stable_sort(tomorrow.begin(), tomorrow.end(), [&](const auto& a, const auto& b) { return page(a.first) < page(b.first); });
     sp.now = std::move(now), sp.later = std::move(later), sp.tomorrow = std::move(tomorrow);
     return w;
 }
