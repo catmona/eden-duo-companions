@@ -22,7 +22,7 @@ struct Place {
     const char *value, *en, *de, *en_near, *de_near;
 };
 constexpr Place FishPlaces[] = {{"River", "River", "Fluss", "River", "Fluss"},
-                                {"RiverCliffTop", "River, on the clifftop", "Fluss, auf der Klippe", "Clifftop", "Klippe"},
+                                {"RiverCliffTop", "River, on the clifftop", "Fluss, auf der Klippe", "Cliff", "Klippe"},
                                 {"BrackishWater", "River mouth", "Flussmündung", "Mouth", "Mündung"},
                                 {"Pond", "Pond", "Teich", "Pond", "Teich"},
                                 {"Sea", "Sea", "Meer", "Sea", "Meer"},

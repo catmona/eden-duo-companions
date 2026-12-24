@@ -156,6 +156,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     o_crit.T("crit.v5.stc", !s.clock_ok ? "" : one ? sub + "\n" + why : sub);
     o_crit.I("crit.t.n", nt);
     o_crit.T("crit.h.empty", one ? std::string{} : why);
+    o_crit.I("crit.h.ey", why.find('\n') != std::string::npos ? -14 : 0);
     o_crit.I("crit.clk", known ? 1 : 0);
     o_crit.T("crit.t.empty", !later.empty() ? ""
                              : !known       ? std::string{}
@@ -389,7 +390,12 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     }
     const int nlc = std::clamp(nl - lo, 0, LaterRowsC);
     o_crit.I("crit.l.n", nlc);
-    o_crit.I("crit.l.ax", nlc && !one ? 1 : 0);
+    // WHY: the hours above the bars stand only where a row below them has a bar: a creature of any day has none
+    const auto barred = [](const std::vector<Row>& of, int from, int n) {
+        return std::any_of(of.begin() + from, of.begin() + from + n, [](const Row& r) { return r.out != 0; });
+    };
+    o_crit.I("crit.l.ax", !one && barred(later, lo, nlc) ? 1 : 0);
+    o_crit.I("crit.h.ax", barred(up, 0, nu) ? 1 : 0);
     {
         const int ldy = -(LaterRowsC - std::max(nlc, 1)) * 86 + (nlc ? EdgeAir : 0);
         o_crit.I("crit.v5.ldy", here_dy + ldy);

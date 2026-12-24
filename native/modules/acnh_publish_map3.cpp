@@ -657,7 +657,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     // WHY: MysteryTourParam gives some islands fewer kinds of insects and fish, and the island that is not read can be one of them
     o.T("mz.when", !ok                     ? std::string{}
                    : wild.clock && wild.open ? (de ? "Nach deiner Uhr, manche Inseln haben weniger" : "By your clock, some islands have fewer")
-                   : wild.clock              ? (de ? "Nach deiner Uhr, die Ankunft ist nicht bekannt" : "By your clock, the landing hour isn't known")
+                   : wild.clock              ? (de ? "Nach deiner Uhr, Ankunft unbekannt" : "By your clock, landing hour unknown")
                    : !stays.empty()          ? (de ? "Für die Tiere ist es " : "For critters it's ") + stays
                    : wild.open               ? (de ? "Manche Inseln haben weniger Tiere" : "Some islands have fewer critters")
                                              : std::string{});
