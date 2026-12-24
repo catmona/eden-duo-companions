@@ -363,6 +363,8 @@ struct HelpWord {
     const char* de;
 };
 constexpr HelpWord HelpWords[] = {
+    {"leave", "The red date is the last day this critter is here. After that it stays away for some months. Tap the critter to see all its months.",
+     "Das rote Datum ist der letzte Tag, an dem dieses Tier hier ist. Danach bleibt es einige Monate weg. Tippe das Tier an und du siehst alle seine Monate."},
     {"crit", "These are the critters you have never caught. \"Here now\" are out at this hour. \"Later today\" still come before midnight. Tap one to see where and when to find it.",
      "Das sind die Tiere, die du noch nie gefangen hast. „Gerade da“ sind jetzt unterwegs. „Später heute“ kommen noch vor Mitternacht. Tippe eins an, um zu sehen, wo und wann es da ist."},
     {"art", "Redd sells real works and fakes. The museum takes only real ones. Tap a work, then read \"Real\" and \"Fake\" to learn what to look for. Compare that with the work in Redd's shop before you buy it.",
@@ -1144,9 +1146,16 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     whole_read = !s.held && !xs.held;
     ++sends;
     LogState(host, s);
-    if (press_ms && !press_run.empty() && live::NowMs() - press_ms >= acnh::press::DownMs) {
+    AskAhead(host, s);
+    if (press_ms && !press_run.empty() && live::NowMs() - press_ms >= acnh::press::DownMs + (AheadReady() ? 0 : ahead::HoldMs)) {
         const std::string run = std::move(press_run);
         press_run.clear();
+        ahead_in = services.image_activity_ms && ahead_to >= 0 && AheadReady();
+        ahead_first = ahead_to >= 0 && !ahead_q.Seen(ahead_to);
+        if (services.ahead_own)
+            services.ahead_own->At(ahead_to);
+        ahead_to = ahead::None;
+        ahead_q.Opened();
         const bool open = run == "note_open" ? note_open : run == "cal_open" ? cal_view.open : run == "coll_open" && coll_open != 0;
         const bool stamp = acnh::press::LandStamp(run, press_arg, page, open);
         if (Action(run.c_str(), press_arg) && stamp)
@@ -1281,8 +1290,13 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         const bool busy = services.image_inflight && services.image_inflight->load() > 0;
         const int want = tab ? tab : shown;
         const bool changed = shown != page_at || (tab != tab_at && tab && tab_at);
-        if (changed)
+        if (changed) {
             page_ms = ms, cover_act = act, cover_enter = shown != page_at;
+            ahead_hit = ahead_in && want;
+            ahead_in = false;
+            if (ahead_hit)
+                page_seen = want, cover_capped = false;
+        }
         page_at = shown, tab_at = tab;
         status.I("ui.page.ms", page_ms);
         if (page_seen != want) {
@@ -1322,10 +1336,10 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         status.I("pg.first", first_in);
         if (want != pics_at) {
             pics_at = want;
-            pics_in = want != 2 && want != 3 && want != 4;
+            pics_in = (want != 2 && want != 3 && want != 4) || (ahead_hit && (want == 2 || !ahead_first));
         }
         if (!pics_in && page_seen == want)
-            pics_in = !cover_capped || (!busy && live::NowMs() - act >= motion::CoverQuietMs) ||
+            pics_in = (!cover_capped && !ahead_hit) || (!busy && live::NowMs() - act >= motion::CoverQuietMs && ms - page_ms >= motion::CoverHoldMs) ||
                       ms - page_ms >= motion::PicsMaxMs || ms < page_ms;
         status.I("pg.pics", pics_in);
         status.I("chk.stamp", acnh::pop::Stamp(chk_day, ms));
@@ -2088,6 +2102,37 @@ bool Publisher::Action(const char* action, int64_t a) {
     return false;
 }
 
+bool Publisher::AheadReady() const {
+    return !services.image_activity_ms || ahead_to < 0 ||
+           ahead_q.Ready(live::NowMs(), services.image_inflight && services.image_inflight->load() > 0, services.image_activity_ms->load());
+}
+
+void Publisher::AskAhead(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
+    if (!services.image_activity_ms || !services.ahead_own || !host.get_i64)
+        return;
+    const auto flag = [&](const char* k) { return host.get_i64(host.userdata, k, 0); };
+    const int look = ahead::Look(flag("@flag:panel"), flag("@flag:theme"), clock_night != 0);
+    const uint64_t now = live::NowMs();
+    if (!press_run.empty()) {
+        if (ahead_to >= 0 && !ahead_q.Pressed()) {
+            auto own = services.ahead_own->Of(ahead_to);
+            if (ahead_to == ahead::Pockets && s.personal_ok)
+                for (const live::Item& it : s.pockets)
+                    if (!it.Empty())
+                        own.push_back("icon/item/" + std::to_string(it.id) + "?s=96&trim=1");
+            ahead_q.Press(ahead_to, look, now, own);
+        }
+    } else {
+        ahead_q.Idle(look, now, prewarm_done && (page == 1 || page == 5), services.image_inflight && services.image_inflight->load() > 0,
+                     services.image_activity_ms->load(), *services.ahead_own);
+    }
+    Out o;
+    o.I("ahead.n", static_cast<int64_t>(ahead_q.now.size()));
+    for (size_t i = 0; i < ahead_q.now.size(); ++i)
+        o.T("ahead." + std::to_string(i), std::string{Key} + ahead_q.now[i]);
+    Emit(host, o);
+}
+
 bool Publisher::PressQueue(std::string_view action, int64_t argument, bool& ok) {
     if (!acnh::press::PageChange(action, argument))
         return false;
@@ -2096,6 +2141,7 @@ bool Publisher::PressQueue(std::string_view action, int64_t argument, bool& ok) 
         return true;
     }
     press_run = std::string{action};
+    ahead_to = ahead::Target(action, argument);
     press_arg = argument;
     press_key = acnh::press::Key(action, argument);
     press_name = action;

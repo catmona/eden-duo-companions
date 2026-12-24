@@ -28,6 +28,10 @@ struct EdenDsmodHostWriteApi;
 
 namespace acnh {
 
+namespace ahead {
+class Learned;
+}
+
 /// Tightly packed RGBA8, straight (not premultiplied) alpha, row-major, top row first.
 struct Image {
     int w = 0, h = 0;
@@ -68,6 +72,8 @@ struct Services {
     const std::atomic<uint64_t>* image_activity_ms = nullptr;
     /// r9 pop: load_image calls running now.
     const std::atomic<int>* image_inflight = nullptr;
+    /// The pictures each page asked for by itself; load_image tells it, the publisher reads it.
+    ahead::Learned* ahead_own = nullptr;
 };
 
 // ---- live lane seam (acnh_live.cpp) ---------------------------------------------------------

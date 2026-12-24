@@ -872,7 +872,6 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
     }
     if (left > 0)
         rows.insert(rows.end(), guests.begin(), guests.end());
-    int done = 0;
     for (size_t i = 0; i < rows.size(); ++i) {
         const std::string p = "td.v." + std::to_string(i) + ".";
         o_today.T(p + "t", rows[i].t);
@@ -880,13 +879,11 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
         o_today.T(p + "pic", std::string{Key} + rows[i].pic + "?s=48&trim=1");
         o_today.I(p + "done", rows[i].done);
         o_today.I(p + "sx", rows.size() % 2 && i + 1 == rows.size() ? 590 : 0);
-        done += rows[i].done;
     }
     o_today.I("td.v.n", static_cast<int64_t>(rows.size()));
     o_today.I("td.v.pairs", static_cast<int64_t>(rows.size() / 2 * 2));
     o_today.I("td.v.lone", rows.size() % 2);
     o_today.I("td.v.lone.y", static_cast<int64_t>(rows.size() / 2 * 96));
-    o_today.T("td.v.head", rows.empty() ? "" : of(done, static_cast<int>(rows.size())));
 }
 
 }

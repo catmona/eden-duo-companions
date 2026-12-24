@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "core/mods/dsmod_module_abi.h"
+#include "acnh_ahead.h"
 #include "acnh_pop.h"
 #include "acnh_press.h"
 #include "acnh_calendar.h"
@@ -469,7 +470,13 @@ private:
     uint64_t press_ms = 0;     ///< the last tap's press (0 = none); press_key carries its dip
     std::string press_key;     ///< acnh::press::Key of that tap
     std::string press_name;
-    std::string press_run;     ///< a page change waiting for the dip ("" = none)
+    std::string press_run;     ///< a page change waiting for the dip and for the page's pictures ("" = none)
+    ahead::Queue ahead_q;
+    int ahead_to = ahead::None;       ///< the page that press opens
+    bool AheadReady() const;
+    void AskAhead(const EdenDsmodHostApi& host, const live::LiveSnapshot& s);
+    bool ahead_in = false, ahead_hit = false; ///< its pictures were in when it opened; the page that shows opened so
+    bool ahead_first = false;                 ///< ... for the first time
     int64_t press_arg = 0;
     int press_go = 0, press_v = 0; ///< a pr_f flag tap: group + 1 and value, published once
     acnh::pop::Panels pops;
