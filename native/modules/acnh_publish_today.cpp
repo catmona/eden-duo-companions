@@ -492,7 +492,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     const long line = high(s.kabu_sun);
     o_today.I("kabu.line.bh", line);
     for (int i = 0; i < 12; ++i) {
-        const int64_t v = i <= now ? static_cast<int64_t>(s.kabu[i + 2]) : -1;
+        const int64_t v = i <= now && s.kabu[i + 2] > 0 ? static_cast<int64_t>(s.kabu[i + 2]) : -1;
         o_today.I("kabu." + std::to_string(i), v);
         const long bar = v >= 0 ? high(static_cast<double>(v)) : 0;
         o_today.I("kabu." + std::to_string(i) + ".bh", bar);
