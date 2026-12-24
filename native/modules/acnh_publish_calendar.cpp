@@ -58,8 +58,8 @@ void Publisher::CalStatus(const EdenDsmodHostApi& host, Out& o) {
     const int ring = cal_view.Finger(told("down") > 0, told("x"), told("y"), static_cast<int64_t>(live::NowMs()));
     const auto& at = cal_view.tile_at[static_cast<size_t>(std::max(cal_view.touch, 0))];
     o.I("cal.ring", ring);
-    o.I("cal.ring.x", at[0]);
-    o.I("cal.ring.y", at[1]);
+    o.I("cal.ring.x", ring > 0 ? at[0] : 0);
+    o.I("cal.ring.y", ring > 0 ? at[1] : 0);
 }
 
 void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
