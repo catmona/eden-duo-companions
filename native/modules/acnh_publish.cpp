@@ -327,8 +327,8 @@ const OwnWord Own[] = {
     {"cal.all", "Repeating reminders are removed from every day", "Wiederholte Erinnerungen verschwinden an jedem Tag"},
     {"cal.none", "No reminders left on this day", "Keine Erinnerungen an diesem Tag"},
     {"cal.gone", "Removed", "Gelöscht"},
-    {"cal.undo", "Undo", "Rückgängig"},
-    {"cal.day", "Hold a day for its reminders", "Tag gedrückt halten für Erinnerungen"},
+    {"cal.undo", "Undo", "Behalten"},
+    {"cal.day", "Hold a day\nfor its reminders", "Für Erinnerungen\nTag gedrückt halten"},
     {"chk.hold", "Hold a to-do to remove it", "Aufgabe gedrückt halten zum Löschen"},
     {"chk.full", "All 3 to-dos are in use.\nGo back and hold one to remove it.", "Alle 3 Aufgaben sind belegt.\nGeh zurück und halte eine, um sie zu löschen."},
     {"chk.td.1", "Breed flowers", "Blumenzucht"},
@@ -1709,7 +1709,7 @@ void Publisher::PublishRibbonPick(Out& o) {
 void Publisher::CritKind(int kind) {
     crit_kind = kind;
     crit_sel = 0;
-    crit_card.at = -1;
+    crit_card.NewList();
     ++crit_list;
 }
 
@@ -1902,7 +1902,7 @@ bool Publisher::Action(const char* action, int64_t a) {
     if (n == "crit_card") {
         const int was = crit_card.at;
         crit_card.Open(v);
-        if (crit_card.at >= 0 && crit_card.at != was) {
+        if (crit_card.asked >= 0 || (crit_card.at >= 0 && crit_card.at != was)) {
             crit_pop_ms = live::NowMs();
             crit_hand_dx = 0;
             crit_hand_dy = -24;

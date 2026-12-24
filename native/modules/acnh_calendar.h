@@ -141,7 +141,7 @@ struct View {
 };
 
 constexpr int HoldDayMs = 500, TurnDrawMs = 200, HoldTileMs = 600, HoldSlop = 12, RingFromMs = 100;
-constexpr int TileX = 106, TileY = 197, TileW = 245, TileH = 136, TileDx = 261, TileDy = 148, TileCols = 4, TileRows = 4;
+constexpr int TileX = 106, TileY = 198, TileW = 245, TileH = 144, TileDx = 261, TileDy = 156, TileCols = 4, TileRows = 4, HintDy = 34;
 constexpr int Pitch5 = 157, Pitch6 = 130;
 // WHY: the manifest's day-sheet event line (cal.sh.ev, checked by patch_r1221fu19.py SHEET_EV_W) is one 26 px line this wide
 inline constexpr int SheetEvW = 822;

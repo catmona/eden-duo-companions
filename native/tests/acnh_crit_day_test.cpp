@@ -61,7 +61,17 @@ int main() {
     {
         acnh::critday::Card c;
         const std::vector<int> want{4, 7, 9};
+        c.Open(1);
+        CHECK(c.at == -1);
         c.rows[0] = 4, c.rows[1] = 7, c.rows[2] = 9;
+        c.Listed();
+        CHECK(c.at == 7);
+        c.NewList();
+        c.Open(0);
+        CHECK(c.at == -1);
+        c.rows[0] = 4, c.rows[1] = 7, c.rows[2] = 9;
+        c.Listed();
+        CHECK(c.at == 4);
         c.Open(1);
         CHECK(c.at == 7);
         c.rows[0] = 7, c.rows[1] = 9, c.rows[2] = -1;

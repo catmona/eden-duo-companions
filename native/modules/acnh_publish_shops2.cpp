@@ -751,16 +751,16 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             const bool de = l == Lang::EUde;
             label_page = true;
             o_s2.T("s2.lb.h", de ? "Mode-Aufgaben" : "Fashion challenges");
-            o_s2.T("s2.lb.a", de ? "Zieh dich nach ihrem Thema an" : "Dress to her theme");
+            o_s2.T("s2.lb.a", de ? "Folge ihrem Thema" : "Dress to her theme");
             o_s2.T("s2.lb.b", de ? "Daf\xC3\xBCr gibt es ein Geschenk" : "She gives you a gift for it");
             o_s2.T("s2.lb.t.i", icon(tk, 112));
             o_s2.T("s2.lb.t.n", name_of(tk, 0));
             const std::string ps = std::to_string(p), cs = std::to_string(c);
-            o_s2.T("s2.lb.t.v", p + c == 0 ? std::string{de ? "Keins in Taschen oder Lager" : "None in pockets or storage"}
+            o_s2.T("s2.lb.t.v", p + c == 0 ? std::string{de ? "Noch keins" : "None yet"}
                                 : c == 0   ? ps + (de ? " in den Taschen" : " in your pockets")
                                 : p == 0   ? cs + (de ? " im Lager" : " in storage")
-                                : de       ? ps + " in den Taschen, " + cs + " im Lager"
-                                           : ps + " in pockets, " + cs + " in storage");
+                                : de       ? ps + " dabei, " + cs + " im Lager"
+                                           : ps + " with you, " + cs + " stored");
             o_s2.T("s2.lb.t.r", cap.empty() ? std::string{}
                                 : de        ? "Zahlt ein Teil bis " + cap + " Bells"
                                             : "Worth up to " + cap + " Bells");

@@ -133,7 +133,7 @@ void HoldingADay(const Bcsv& t) {
     const auto hold = [&](View& w, int c, int64_t now = 0) { w.Do("cal_hold", c, today, now); };
     hold(v, cell(16));
     o = Look(v, t, today, &words);
-    CHECK(v.sel == 16 && !v.sheet && o.at("cal.d") == 1 && o.at("cal.d.n") == 2 && o.at("cal.d.rep") == 1 && o.at("cal.d.rows") == 1);
+    CHECK(v.sel == 16 && !v.sheet && o.at("cal.d") == 1 && o.at("cal.d.n") == 2 && o.at("cal.d.rep") == 1 && o.at("cal.d.size") == 1);
     CHECK(words.at("cal.d.0.sub") == "Every week" && words.at("cal.d.1.sub") == "Once" && words.at("cal.d.2.name").empty());
     CHECK(o.at("cal.d.0.x") == TileX + TileDx && o.at("cal.d.1.x") == TileX + 2 * TileDx && o.at("cal.d.0.y") == o.at("cal.d.1.y"));
     CHECK(o.at("cal.v." + std::to_string(cell(16)) + ".ra2") == 1 && words.at("cal.v." + std::to_string(cell(16)) + ".rc") == "2");
@@ -192,7 +192,7 @@ void HoldingADay(const Bcsv& t) {
     Load(all, full);
     hold(all, cell(7));
     o = Look(all, t, today, &words);
-    CHECK(o.at("cal.d.n") == Slots && o.at("cal.d.rows") == 4 && o.at("cal.d.cut") == 0 && o.at("cal.sh.full") == 1);
+    CHECK(o.at("cal.d.n") == Slots && o.at("cal.d.size") == 7 && o.at("cal.d.cut") == 0 && o.at("cal.sh.full") == 1);
     CHECK(o.at("cal.d.15.x") == TileX + 3 * TileDx && o.at("cal.d.15.y") == TileY + 3 * TileDy);
     std::map<std::string, int> pics;
     for (int i = 0; i < Todos; ++i) {
@@ -208,6 +208,22 @@ void HoldingADay(const Bcsv& t) {
     CHECK(all.FreeSlot(today) == 5);
     all.Do("cal_close", 0, today, 0);
     CHECK(!all.list);
+}
+
+void TheHintStandsInEmptyCells(const Bcsv& t) {
+    for (int k = 0; k < 48; ++k) {
+        const int y = 2026 + k / 12, m = 1 + k % 12;
+        const int64_t today = DayOf(y, m, 1);
+        View v;
+        v.Do("cal_open", 0, today, 0);
+        const auto o = Look(v, t, today);
+        const int lead = WeekdayOf(today), days = MonthDays(y, m), dy = o.at("cal.n6") ? 72 : 88;
+        const int row = static_cast<int>(o.at("cal.hint.y") - 254) / dy;
+        for (const int64_t x : {o.at("cal.hint.x") - 145, o.at("cal.hint.x") + 145}) {
+            const int cell = row * 7 + static_cast<int>(x - 44) / 166;
+            CHECK(x >= 44 && x <= 44 + 7 * 166 && (cell < lead || cell >= lead + days));
+        }
+    }
 }
 
 void TheDayTurns(const Bcsv& t) {
@@ -319,6 +335,7 @@ int main() {
     CHECK(Listed(Show(t, 2026, 8, DayOf(2026, 8, 2)), "Fireworks Show") == 1);
 
     HoldingADay(t);
+    TheHintStandsInEmptyCells(t);
     TheDayTurns(t);
     TheRing(t);
 

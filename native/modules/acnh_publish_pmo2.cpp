@@ -276,7 +276,7 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
                                                         : ItemTitle(s, r.id, fr == free_of.end() ? 0 : fr->second, false);
         const std::string named = r.k >= 2 ? nm + " x" + std::to_string(r.k) : nm;
         o_sold.I(p + "on", 1);
-        o_sold.T(p + "icon", ItemArt(*cat, r.id, 96));
+        o_sold.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(r.id) + "?s=96&trim=1");
         const SoldLines lines = SoldName(widths, named);
         o_sold.T(p + "name", lines.text);
         o_sold.I(p + "l2", lines.two);
@@ -310,7 +310,7 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
     }
     o_sold.T("sold.more.v", rest_v > 0 ? Num(rest_v) : "");
     o_sold.I("sold.more.vb", rest_v > 0 ? 1 : 0);
-    o_sold.I("sold.more.bx", -(static_cast<int64_t>(widths.Measure(Num(rest_v))) * 4 * 106 / 1000));
+    o_sold.I("sold.more.bx", mw + 10 + (rest ? 8 + 46 * std::min(rest, 6) : 0));
     o_sold.T("sold.more", more);
     o_sold.I("sold.more.on", more.empty() ? 0 : 1);
     o_sold.I("sold.more.off", more.empty() ? 1 : 0);

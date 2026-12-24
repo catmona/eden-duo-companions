@@ -43,7 +43,7 @@ struct InsectPlace {
     const char *en, *de;
 };
 constexpr InsectPlace InsectPlaces[] = {
-    {"Butterfly", Dark, Yellow, "By black, blue or purple flowers", "Bei schwarzen, blauen, lila Blumen"},
+    {"Butterfly", Dark, Yellow, "By black, blue or purple flowers", "Schwarze, blaue, lila Blumen"},
     {"Butterfly", Yellow, 0, "Flying by flowers", "Fliegt bei Blumen"},
     {"Butterfly", 0, 0, "Flying about", "Fliegt umher"},
     {"HoneyBee", 0, 0, "Flying by flowers", "Fliegt bei Blumen"},
@@ -69,7 +69,7 @@ constexpr InsectPlace InsectPlaces[] = {
     {"TigerBeetle", 0, 0, "On the ground", "Auf dem Boden"},
     {"Scorpion", 0, 0, "On the ground", "Auf dem Boden"},
     {"Tumblebug", 0, 0, "Rolling a snowball", "Rollt einen Schneeball"},
-    {"MoleCricket", 0, 0, "Underground, dig where it chirps", "Unter der Erde, wo es zirpt"},
+    {"MoleCricket", 0, 0, "Dig where it chirps", "Unter der Erde, wo es zirpt"},
     {"WaterStrider", 0, 0, "On rivers and ponds", "Auf Flüssen und Teichen"},
     {"WaterBeetle", 0, 0, "On rivers and ponds", "Auf Flüssen und Teichen"},
     {"HermitCrab", 0, 0, "On the beach, looks like a shell", "Am Strand, als Muschel getarnt"},

@@ -224,11 +224,11 @@ struct Todo {
 constexpr Todo TodoList[Todos + 1] = {
     {"", "", "", "", ""},
     {"Breed flowers", "Blumenzucht", "Croiser des fleurs", "花の交配", "icon/menu/Rose7"},
-    {"Shake trees", "Bäume schütteln", "Secouer les arbres", "木をゆする", "icon/menu/Pear"},
+    {"Shake trees", "Bäume rütteln", "Secouer les arbres", "木をゆする", "icon/menu/Pear"},
     {"Buy a rug", "Teppich kaufen", "Acheter un tapis", "ラグを買う", "icon/menu/Carpet"},
     {"Shooting stars", "Sterne gucken", "Étoiles filantes", "流れ星", "icon/menu/StarPiece"},
-    {"Buy something", "Etwas kaufen", "Faire un achat", "お買いもの", "icon/npc/rcm"},
-    {"Dig up fossils", "Fossilien graben", "Fossiles", "化石ほり", "ui/cal/fossil"},
+    {"Buy something", "Etwas kaufen", "Faire un achat", "お買いもの", "ui/tglyph?k=1&i=2"},
+    {"Dig up fossils", "Fossiliensuche", "Fossiles", "化石ほり", "ui/cal/fossil"},
     {"Buy art", "Kunst kaufen", "Acheter de l'art", "美術品を買う", "icon/npc/fox"},
     {"K.K. Slider", "K.K. Slider", "Kéké", "とたけけ", "icon/npc/tkkA"},
     {"Island trip", "Inselausflug", "Excursion", "離島ツアー", "icon/menu/PlaneTicket"},
@@ -242,7 +242,7 @@ constexpr Todo TodoList[Todos + 1] = {
 };
 
 std::string Pic(const std::string& path, int s) {
-    return "module:acnh/" + path + "?s=" + std::to_string(s);
+    return "module:acnh/" + path + (path.find('?') == std::string::npos ? "?s=" : "&d=") + std::to_string(s);
 }
 
 std::string SignPic(int item) {
@@ -952,7 +952,9 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
 
     {
         const int k = static_cast<int>(std::count_if(v.tile.begin(), v.tile.end(), [](int64_t r) { return r > 0; }));
-        const int rows = (k + TileCols - 1) / TileCols, cut = TileDy * (TileRows - std::clamp(rows, 1, TileRows));
+        const int rows = std::clamp((k + TileCols - 1) / TileCols, 1, TileRows);
+        const bool two = std::any_of(v.tile.begin(), v.tile.end(), [](int64_t r) { return r > 0 && r / 100 % 10 != Once; });
+        const int cut = TileDy * (TileRows - rows) + (two ? 0 : HintDy);
         int at = 0, live = 0;
         bool again = false;
         for (int i = 0; i < Slots; ++i) {
@@ -983,13 +985,18 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         }
         o.I("cal.d", v.list && !v.sheet && k > 0);
         o.I("cal.d.n", live);
-        o.I("cal.d.rows", rows);
+        o.I("cal.d.size", (rows - 1) * 2 + (two ? 1 : 0));
         o.I("cal.d.cut", cut);
         o.I("cal.d.top", cut / 2);
         o.I("cal.d.end", -cut / 2);
+        o.I("cal.d.one", -cut / 2 - (two ? HintDy / 2 : 0));
         o.I("cal.d.rep", again ? 1 : 0);
         o.T("cal.d.date", ja ? n.date(mo.m, v.sel) + "(" + n.weekday(WeekdayOf(day)) + ")"
                              : n.weekday(WeekdayOf(day)) + ", " + n.date(mo.m, v.sel));
+        const int tail = mo.rows * 7 - mo.lead - mo.days, run = std::min(tail > 1 ? tail : mo.lead, 7);
+        const int col = tail > 1 ? 7 - run : 0, row = tail > 1 ? mo.rows - 1 : 0;
+        o.I("cal.hint.x", 44 + col * 166 + (run * 166 - 10) / 2);
+        o.I("cal.hint.y", 254 + row * (six ? 72 : 88) + (six ? 32 : 40));
     }
 
     {

@@ -495,6 +495,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     for (int r = 0; r < critday::Card::Rows; ++r)
         crit_card.rows[r] = r < HereRows ? (r < nd && r != hole ? now[r].i : -1)
                                          : r - HereRows < std::min(nl, LaterRows) ? later[r - HereRows].i : -1;
+    crit_card.Listed();
     crit_card.Step(todo);
     Row own{crit_card.at, 0, false};
     if (own.i >= 0 && s.clock_ok && s.hemi >= 0) {
@@ -523,10 +524,10 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         word = de ? std::string{"Schatten: "} + ShDe[sh] : std::string{ShEn[sh]} + " shadow";
     o_crit.T("crit.c.sh", word);
     o_crit.I("crit.c.sh.on", word.empty() ? 0 : 1);
-    o_crit.I("crit.c.y1", word.empty() ? 3 : -3);
-    o_crit.I("crit.c.y1i", word.empty() ? 3 : -3);
-    o_crit.I("crit.c.y2", word.empty() ? 12 : -6);
-    o_crit.I("crit.c.y2i", word.empty() ? 12 : -6);
+    o_crit.I("crit.c.y1", word.empty() ? 7 : 0);
+    o_crit.I("crit.c.y1i", word.empty() ? 7 : 0);
+    o_crit.I("crit.c.y2", word.empty() ? 23 : 0);
+    o_crit.I("crit.c.y2i", word.empty() ? 23 : 0);
     if (!word.empty())
         o_crit.T("crit.c.oval", std::string{Key} + "ui/crit/oval?w=60&h=18&ew=" + std::to_string(Oval[sh][0]) +
                                     "&eh=" + std::to_string(Oval[sh][1]));
@@ -549,7 +550,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     }
     o_crit.T("crit.c.leave", pill);
     o_crit.I("crit.c.leave.on", pill.empty() ? 0 : 1);
-    const int pw = tw(pill, 5) + 28, px = 522 + tw(hrs, 5) + 16;
+    const int pw = tw(pill, 5) + 28, px = 528 + tw(hrs, 5) + 16;
     o_crit.I("crit.c.leave.x", px);
     o_crit.I("crit.c.leave.w", pill.empty() ? 0 : pw);
     o_crit.I("crit.c.leave.cx", px + pw / 2);
@@ -558,8 +559,8 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
                             DrawnW(widths, info.place[de], 34), DrawnW(widths, word, 34),
                             DrawnW(widths, de ? "Eugen braucht es noch" : "Blathers still needs it", 34),
                             DrawnW(widths, hrs, 34) + (pill.empty() ? 0 : 16 + DrawnW(widths, pill, 34) + 28)});
-        end += 522;
-        const bool box = end <= 870 && s.clock_ok;
+        end += 528;
+        const bool box = end <= 864 && s.clock_ok;
         o_crit.I("crit.c.box.on", box ? 1 : 0);
         const uint32_t m = cr->hours & 0xffffff;
         const auto at = [&](int h) {

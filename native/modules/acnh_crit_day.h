@@ -43,11 +43,23 @@ Split Classify(const std::vector<int>& todo, int mo, int h, bool last_day, Hours
 
 struct Card {
     static constexpr int Rows = 7;
-    int at = -1;
+    int at = -1, asked = -1;
+    bool listed = false;
     int rows[Rows] = {-1, -1, -1, -1, -1, -1, -1};
 
     void Open(int row) {
-        at = row >= 0 && row < Rows ? rows[row] : -1;
+        const bool some = row >= 0 && row < Rows;
+        at = some && listed ? rows[row] : -1;
+        asked = some && !listed ? row : -1;
+    }
+    void NewList() {
+        *this = {};
+    }
+    void Listed() {
+        listed = true;
+        if (asked >= 0)
+            at = rows[asked];
+        asked = -1;
     }
 
     void Step(const std::vector<int>& todo) {
