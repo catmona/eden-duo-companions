@@ -231,7 +231,10 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     // WHY: a caught row fades out as the game's Post_ListOut (400 ms)
     {
         int gone = -1;
-        if (s.clock_ok && crit_shown_k == k && crit_shown_list == crit_list &&
+        const bool same = crit_shown_k == k && crit_shown_list == crit_list;
+        if (!same)
+            crit_caught_ms = 0;
+        if (s.clock_ok && same &&
             crit_shown_n == static_cast<int>(todo.size()) + 1)
             for (int r = 0; r < static_cast<int>(crit_shown.size()); ++r)
                 if (std::find(todo.begin(), todo.end(), crit_shown[r]) == todo.end())
