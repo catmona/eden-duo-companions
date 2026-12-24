@@ -349,7 +349,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
                         InDays(k, true) + ", on the plaza in the evening"});
         if (k == 0)
             now.push_back({npc + "tkkA?s=96", Msg("String/Npc/STR_SNpcName", "tkkA", "K.K. Slider"),
-                           de ? "Heute Abend auf dem Platz" : "On the plaza tonight"});
+                           de ? "Heute Abend am Platz" : "On the plaza tonight"});
         else
             soon.push_back({today + k, npc + "tkkA?s=64",
                             Msg("String/Npc/STR_SNpcName", "tkkA", "K.K. Slider")});
