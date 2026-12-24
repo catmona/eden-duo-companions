@@ -158,7 +158,7 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
                 : p.find("Sea") != std::string::npos || p.find("Pier") != std::string::npos ? 2
                                                                                              : 0;
     }
-    const int month = s.clock_ok && s.mo >= 1 && s.mo <= 12 ? CivilFromDays(GameDay(s)).m : 0;
+    const int month = s.clock_ok && s.mo >= 1 && s.mo <= 12 ? s.mo : 0;
     bool all_year = s.hemi >= 0;
     for (int mo = 1; mo <= 12 && all_year; ++mo)
         all_year = CritterHours(*cat, k, c.item, mo, s.hemi) != 0;

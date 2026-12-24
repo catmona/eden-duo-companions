@@ -244,7 +244,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
                        (uint64_t(mm_visit) << 4) | (uint64_t(s.clock_ok) << 32));
     key = Mix(key, clk ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = Mix(key, (static_cast<uint64_t>(s.y) << 16) | (static_cast<uint64_t>(s.hemi + 1) << 8) | (s.case_table ? 1 : 0));
-    key = Mix(key, static_cast<uint64_t>(s.weather_today + 2));
+    key = Mix(key, WeatherKey(s));
     key = Mix(key, mus_key);
     key = Mix(key, xs.collect_ok ? MixBytes(1, xs.collect_bits.data(), xs.collect_bits.size()) : 0);
     if (o_mm.key == key)
@@ -535,7 +535,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         std::vector<Row>& finds = kind_finds[k];
         if (ok)
             for (const auto& c : cat->Critters(k)) {
-                if (xs.Collected(c.item) || !(CritterToday(*cat, k, c.item, s) & (1u << s.h)))
+                if (xs.Collected(c.item) || !(CritterHours(*cat, k, c.item, s.mo, s.hemi) & (1u << s.h)))
                     continue;
                 // WHY: the tour island's own weather is not read, so what needs rain is not promised there
                 if (k < 2 && (!in_book(k, c.item) || CritterWeather(*cat, k, c.item) == 4)) {

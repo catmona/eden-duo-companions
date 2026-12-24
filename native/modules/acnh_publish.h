@@ -57,7 +57,6 @@ namespace acnh {
 /// (1-12), hemisphere `hemi`: 0 = not this month (acnh_publish_pages.cpp ActiveHours)
 uint32_t CritterHours(Catalog& cat, int kind, uint16_t item, int mo, int hemi);
 bool CritterHoursRead(Catalog& cat, int kind);
-uint32_t CritterToday(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s);
 critday::Months CritterMonths(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s);
 std::string CrittersUnread(const live::LiveSnapshot& s, bool de);
 inline const char* MoreDe(int n, int kind) {
@@ -375,6 +374,7 @@ private:
     /// before): the first row whose Month/Day is on or after that day (0x98ae20); -1 unknown.
     int SeasonColumn(const live::LiveSnapshot& s, const char* name);
     std::vector<int> WeatherDay(const live::LiveSnapshot& s);
+    uint64_t WeatherKey(const live::LiveSnapshot& s);
     /// The game's weather type at the current hour (GetWeatherType 0x98d8a8), -1 unknown.
     int WeatherNow(const live::LiveSnapshot& s);
     /// Calendar-event day test of the event manager (CalendarEventParam), for IsSeasonal's

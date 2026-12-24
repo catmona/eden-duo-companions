@@ -1013,7 +1013,7 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
                     CritterHoursRead(*cat, 1);
     uint64_t key = Mix(0xf15b, static_cast<uint64_t>(lang + 2));
     key = Mix(key, (static_cast<uint64_t>(s.y) << 1) | (s.case_table ? 1 : 0));
-    key = Mix(key, static_cast<uint64_t>(s.weather_today + 2));
+    key = Mix(key, WeatherKey(s));
     key = Mix(key, ok ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = MixBytes(key, s.donated.data(), s.donated.size() * 2);
     key = MixBytes(key, mus_give.data(), mus_give.size() * 2);
@@ -1204,7 +1204,7 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
     key = Mix(key, s.case_table != nullptr);
     key = Mix(key, ok ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = MixBytes(key, s.donated.data(), s.donated.size() * 2);
-    key = Mix(key, static_cast<uint64_t>(s.weather_today + 2));
+    key = Mix(key, WeatherKey(s));
     if (o.key == key)
         return;
     o.Clear();

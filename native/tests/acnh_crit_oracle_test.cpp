@@ -33,18 +33,16 @@ enum class Is { Away, Out, Unsure };
 
 // WHY: the real hours one by one from the clock on, in own code, so a mistake of the module cannot be in both; hours[mo - 1] is a month's bit mask
 struct Hour {
-    int clock, game_month, midnights, turns;
+    int clock, month, midnights, turns;
     bool own;
     Is is;
 };
 constexpr int Walk = 54;
 void RealHours(const uint32_t* hours, int need, const std::vector<int>& sky, Date t, Hour* v) {
-    int game_month = t.h >= 5 || t.d > 1 ? t.mo : t.mo == 1 ? 12 : t.mo - 1;
     int midnights = 0, turns = 0;
     for (int n = 0; n < Walk; ++n) {
-        if (n && t.h == 5)
-            game_month = t.mo, ++turns;
-        const bool own = hours[game_month - 1] >> t.h & 1;
+        turns += n && t.h == 5;
+        const bool own = hours[t.mo - 1] >> t.h & 1;
         Is is = own ? Is::Out : Is::Away;
         if (own && need != Any) {
             if (sky.empty())
@@ -57,7 +55,7 @@ void RealHours(const uint32_t* hours, int need, const std::vector<int>& sky, Dat
                 is = snow ? Is::Unsure : rain == (need == Wet) ? Is::Out : Is::Away;
             }
         }
-        v[n] = {t.h, game_month, midnights, turns, own, is};
+        v[n] = {t.h, t.mo, midnights, turns, own, is};
         const int d = t.d;
         OneHour(t);
         midnights += t.d != d;
@@ -81,7 +79,7 @@ End EndOf(const Hour* v, int from, int need) {
 }
 
 int fails = 0, asked = 0;
-const char* const Names[] = {"out now", "until", "names the clock's hour as an end", "first hour", "list", "tomorrow", "label", "museum", "over"};
+const char* const Names[] = {"out now", "until", "names the clock's hour as an end", "first hour", "list", "tomorrow", "label", "museum", "what comes next"};
 int by_kind[std::size(Names)] = {};
 void Say(int kind, const Date& t, const uint32_t* hours, int need, const char* sky, const std::string& want, const std::string& got) {
     ++fails;
@@ -95,6 +93,15 @@ std::string Text(const End& e) {
 }
 End Of(const day::Stay& s) {
     return {s.all_day, s.by_sky, s.all_day || s.by_sky ? -1 : s.to % 24};
+}
+
+const char* Says(day::Then t) {
+    return t == day::Then::Later         ? "later today"
+           : t == day::Then::Tomorrow    ? "tomorrow"
+           : t == day::Then::AtLatest    ? "tomorrow at the latest"
+           : t == day::Then::MaybeToday  ? "perhaps today"
+           : t == day::Then::MaybeTomorrow ? "perhaps tomorrow"
+                                         : "nothing";
 }
 
 uint32_t Span(int a, int b) {
@@ -149,8 +156,11 @@ void One(const uint32_t* hours, int need, const std::vector<int>& sky, const cha
                        : v[0].is == Is::Unsure  ? "unsure"
                        : v[0].own               ? (need == Wet ? "wet" : "dry")
                        : hour_open >= 0         ? "open"
-                       : next >= 0              ? "tomorrow"
-                                                : "none";
+                                                : "";
+    if (!now && today < 0 && next >= 0)
+        want += want.empty() ? "tomorrow" : "+tomorrow";
+    if (want.empty())
+        want = "none";
     day::Split sp = day::Classify({0}, t.h, [&](int) { return m; });
     const day::Waits w = day::UnderSky(sp, sky, t.h, [&](int) { return need; });
     std::string got;
@@ -166,32 +176,29 @@ void One(const uint32_t* hours, int need, const std::vector<int>& sky, const cha
         got = "none";
     if (want != got)
         bad(4, want, got);
-    if (want == "tomorrow") {
+    if (!now && today < 0 && next >= 0) {
         const day::Morrow o = day::NextDay(m, need, sky, t.h);
         const End e = EndOf(v, next, need);
         const bool night = !e.all_day && !e.by_sky && v[next].clock < 5 && e.clock > v[next].clock && e.clock <= 5;
-        const uint32_t shown = hours[v[next].game_month - 1];
+        const uint32_t shown = hours[v[next].month - 1];
         const auto say = [](int h, bool n, uint32_t mask) { return std::to_string(h) + (n ? " night " : " ") + std::to_string(mask); };
         if (say(v[next].clock, night, shown) != say(o.stay.from % 24, o.night, o.hours))
             bad(5, say(v[next].clock, night, shown), say(o.stay.from % 24, o.night, o.hours));
     }
 
-    const bool more = first([](const Hour& h, int) { return !h.midnights && h.own; }) >= 0;
-    if (day::Over(m, t.h) != (!more && !hours[t.mo - 1]))
-        bad(8, more ? "comes" : "over", day::Over(m, t.h) ? "over" : "comes");
+    const int perhaps = first([](const Hour& h, int n) { return n && h.midnights < 2 && h.is == Is::Unsure; });
+    const std::string soon = now                                  ? "nothing"
+                             : today >= 0                         ? "later today"
+                             : next >= 0                          ? (perhaps >= 0 && perhaps < next ? "tomorrow at the latest" : "tomorrow")
+                             : perhaps < 0                        ? "nothing"
+                             : v[perhaps].midnights               ? "perhaps tomorrow"
+                                                                  : "perhaps today";
+    if (soon != Says(day::Ahead(sp, w)))
+        bad(8, soon, Says(day::Ahead(sp, w)));
 
     if (want == "now" || want == "later") {
-        const bool turning = t.d == 1 && t.h < 5;
-        const uint32_t new_hours = hours[t.mo - 1], old_hours = hours[(t.mo + 10) % 12];
         std::string label;
-        if (turning && !new_hours) {
-            int last = 0;
-            for (int n = 0; !v[n].turns; ++n)
-                if (v[n].own)
-                    last = v[n].clock + 1;
-            label = "gone " + std::to_string(last);
-        }
-        if (label.empty() && !now) {
+        if (!now) {
             const int own = first([](const Hour& h, int) { return !h.midnights && h.own; });
             const int at = first([&](const Hour& h, int) { return !h.midnights && (h.is == Is::Out || (h.own && t.h < 5 && h.turns)); });
             bool kept = own >= 0 && at > own;
@@ -202,18 +209,14 @@ void One(const uint32_t* hours, int need, const std::vector<int>& sky, const cha
                 label = need == Wet ? "rain" : before == 6 || before == 7 ? "snow" : "rain ends";
             }
         }
-        if (label.empty() && !now && turning && !old_hours)
-            label = "new " + std::to_string(v[today].clock);
         if (label.empty())
             label = hours[t.mo % 12] ? "" : "last month";
-        const day::Sign g = day::Label(m, hours[t.mo % 12] != 0, need, sky, t.h, now);
-        const std::string said = g.mark == day::Mark::Gone        ? "gone " + std::to_string(g.hour)
-                                 : g.mark == day::Mark::New       ? "new " + std::to_string(g.hour)
-                                 : g.mark == day::Mark::Rain      ? "rain"
-                                 : g.mark == day::Mark::Snow      ? "snow"
-                                 : g.mark == day::Mark::RainEnds  ? "rain ends"
-                                 : g.mark == day::Mark::LastMonth ? "last month"
-                                                                  : "";
+        const day::Mark g = day::Label(m, hours[t.mo % 12] != 0, need, sky, t.h, now);
+        const std::string said = g == day::Mark::Rain        ? "rain"
+                                 : g == day::Mark::Snow      ? "snow"
+                                 : g == day::Mark::RainEnds  ? "rain ends"
+                                 : g == day::Mark::LastMonth ? "last month"
+                                                             : "";
         if (label != said)
             bad(6, label, said);
     }
@@ -247,8 +250,12 @@ int main() {
     for (const uint32_t a : kinds)
         for (const uint32_t b : kinds) {
             // WHY: south has the same hours half a year apart, so any pair of months can meet at any edge
-            std::vector<Date> days{{2027, 6, 30, 0}, {2027, 7, 1, 0}};
-            if (++turn % 5 == 0)
+            std::vector<Date> days{{2027, 6, 30, 0}};
+            if (a == kinds[0])
+                days.push_back({2027, 7, 1, 0});
+            if (++turn % 3 == 0)
+                days.push_back({2027, 6, 29, 0});
+            if (turn % 5 == 0)
                 days.push_back(Edges[turn / 5 % std::size(Edges)]);
             for (const Date& base : days) {
                 const int old_month = base.d == 1 ? (base.mo + 10) % 12 + 1 : base.mo;
@@ -277,6 +284,44 @@ int main() {
                 }
             }
         }
+    // WHY: the title names one next time for a whole list, so creatures that differ have to meet: {hours this month, next month, weather}
+    struct Mixed {
+        const char* name;
+        std::vector<std::pair<std::pair<uint32_t, uint32_t>, int>> list;
+        int d, h;
+        std::vector<int> sky;
+        const char* want;
+    };
+    const uint32_t All = 0xffffff;
+    const std::vector<int> fair(24, 1);
+    std::vector<int> wet_night(24, 1);
+    wet_night[1] = 4;
+    const Mixed lists[] = {
+        {"a dry-only bug and one new in May, April 10, 9 PM", {{{Span(8, 16), Span(8, 16)}, Dry}, {{0, All}, Any}}, 10, 21, fair, "perhaps tomorrow"},
+        {"the coelacanth waits for rain, a fish is new next month", {{{All, All}, Wet}, {{0, All}, Any}}, 10, 12, fair, "perhaps tomorrow"},
+        {"the same with the weather not read", {{{All, All}, Wet}, {{0, All}, Any}}, 10, 12, {}, "perhaps today"},
+        {"a dry-only bug at 8 AM, a sure one at 9 AM", {{{Span(8, 16), Span(8, 16)}, Dry}, {{Span(9, 16), Span(9, 16)}, Any}}, 10, 21, fair, "tomorrow at the latest"},
+        {"a sure one at 4 AM before a dry-only bug at 8 AM", {{{Span(8, 16), Span(8, 16)}, Dry}, {{Span(4, 19), Span(4, 19)}, Any}}, 10, 21, fair, "tomorrow"},
+        {"the coelacanth, rain read for 1 AM", {{{All, All}, Wet}}, 10, 12, wet_night, "tomorrow"},
+        {"only a fish that is new next month", {{{0, All}, Any}}, 10, 12, fair, "nothing"},
+        {"the same on the month's last day", {{{0, All}, Any}}, 30, 12, fair, "tomorrow"},
+        {"one more today and a dry-only bug", {{{Span(8, 16), Span(8, 16)}, Dry}, {{Span(23, 4), Span(23, 4)}, Any}}, 10, 21, fair, "later today"}};
+    for (const Mixed& x : lists) {
+        ++asked;
+        std::vector<int> todo;
+        for (size_t i = 0; i < x.list.size(); ++i)
+            todo.push_back(static_cast<int>(i));
+        day::Split sp = day::Classify(todo, x.h, [&](int i) {
+            const auto& c = x.list[static_cast<size_t>(i)].first;
+            return day::MonthsOn(4, x.d, 30, [&](int mo) { return mo == 4 ? c.first : c.second; });
+        });
+        const day::Waits w = day::UnderSky(sp, x.sky, x.h, [&](int i) { return x.list[static_cast<size_t>(i)].second; });
+        const std::string got = Says(day::Ahead(sp, w));
+        if (got != x.want) {
+            ++fails, ++by_kind[8];
+            std::printf("FAIL what comes next, %s: want %s, module %s\n", x.name, x.want, got.c_str());
+        }
+    }
     for (size_t i = 0; i < std::size(Names); ++i)
         if (by_kind[i])
             std::printf("%s: %d wrong\n", Names[i], by_kind[i]);

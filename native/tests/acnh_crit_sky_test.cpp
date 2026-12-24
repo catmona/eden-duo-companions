@@ -41,9 +41,6 @@ int main() {
     CHECK(Weather(All, 4, snow, 10).yes == 0 && Weather(All, 4, snow, 10).maybe == All);
     CHECK(Weather(All, 7, snow, 10).yes == All);
 
-    CHECK(OverFirst(All, 0) == 0x1fu);
-    CHECK(OverFirst(0, All) == (All & ~0x1fu));
-
     const auto need = [](int i) { return i == 0 ? 7 : i == 1 ? 3 : 4; };
     const auto split = [] {
         Split s;
@@ -140,7 +137,7 @@ int main() {
     CHECK(white_sky.later.size() == 1 && w.unsure == 0 && w.All() == 0);
 
     const auto till = [&](uint32_t own, const std::vector<int>& in, int n, int from, uint32_t tomorrow) {
-        const Stay st = Next(Months{own, own, tomorrow}, n, in, from, from, from + 1);
+        const Stay st = Next(Months{own, tomorrow, tomorrow}, n, in, from, from, from + 1);
         return st.all_day ? 24 : st.by_sky ? -1 : st.to % 24;
     };
     CHECK(till(All, white_noon, 3, 16, All) == -1);
@@ -155,13 +152,13 @@ int main() {
     CHECK(till(0xff00ffu, wet_dawn, 3, 22, 0xff00ffu) == -1);
 
     constexpr uint32_t Gone = 0, Char = 0xff01ffu;
-    CHECK(till(Char, wet_dawn, 7, 22, Char) == 9 && till(Char, wet_dawn, 7, 22, Gone) == 5);
-    CHECK(till(Char, wet_dawn, 3, 22, Char) == -1 && till(Char, wet_dawn, 3, 22, Gone) == 5);
+    CHECK(till(Char, wet_dawn, 7, 22, Char) == 9 && till(Char, wet_dawn, 7, 22, Gone) == 0);
+    CHECK(till(Char, wet_dawn, 3, 22, Char) == -1 && till(Char, wet_dawn, 3, 22, Gone) == 0);
     CHECK(till(Char, wet_dawn, 7, 2, Gone) == 9);
-    CHECK(till(All, wet_dawn, 7, 10, Gone) == 5 && till(All, white_noon, 3, 16, Gone) == 5);
+    CHECK(till(All, wet_dawn, 7, 10, Gone) == 0 && till(All, white_noon, 3, 16, Gone) == 0);
     CHECK(till(0x7fff0u, sky, 7, 10, Gone) == 19);
     CHECK(till(All, sky, 7, 10, All) == 24 && till(Char, sky, 7, 17, Char) == 9);
-    CHECK(till(All, sky, 7, 1, Gone) == 24 && till(All, sky, 7, 5, Gone) == 24 && till(All, sky, 7, 6, Gone) == 5);
+    CHECK(till(All, sky, 7, 0, Gone) == 24 && till(All, sky, 7, 1, Gone) == 0 && till(All, sky, 7, 6, Gone) == 0);
 
     std::printf("%s\n", fails ? "FAIL" : "acnh_crit_sky_test ok");
     return fails ? 1 : 0;

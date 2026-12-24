@@ -59,11 +59,10 @@ inline facts::May At(const Months& m, int need, const std::vector<int>& sky, int
         return facts::May::No;
     if (sky.size() != 24)
         return need == 4 ? facts::May::Unknown : facts::May::Yes;
-    // WHY: the weather is read up to the next 5 AM
+    // WHY: the weather turns at 5 AM and only one day of it is read
     return facts::MayAppear(need, x < (h < 5 ? 5 : 29) ? sky[static_cast<std::size_t>(x % 24)] : -1);
 }
 
-/// One stay of a critter, from the first hour it is out in [from, before) at a clock of h
 struct Stay {
     int from = -1, to = -1;
     bool all_day = false, by_sky = false;
@@ -93,15 +92,10 @@ inline Stay Next(const Months& m, int need, const std::vector<int>& sky, int h, 
     s.all_day = true;
     return s;
 }
-/// No hour is left today and none comes with this month
-constexpr bool Over(const Months& m, int h) {
-    return !m.is && !(h < 5 && (m.was & 0x1fu) >> h);
-}
 constexpr int GameDayEnd(int h) {
     return h < 5 ? 5 : 29;
 }
 
-/// The next stay that begins tomorrow; `night`: it is over by 5 AM
 struct Morrow {
     Stay stay;
     uint32_t hours = 0;
@@ -110,35 +104,25 @@ struct Morrow {
 inline Morrow NextDay(const Months& m, int need, const std::vector<int>& sky, int h) {
     Morrow o{Next(m, need, sky, h, 24, 48)};
     if (o.stay) {
-        o.hours = m.On(o.stay.from);
+        o.hours = m.next;
         o.night = !o.stay.all_day && !o.stay.by_sky && o.stay.to <= 29;
     }
     return o;
 }
 
-/// What the red label of a critter that is out (`here`) or comes later today says; hour: of Gone and New
-enum class Mark { None, Gone, RainEnds, Snow, Rain, New, LastMonth };
-struct Sign {
-    Mark mark = Mark::None;
-    int hour = 0;
-};
-inline Sign Label(const Months& m, bool next_month, int need, const std::vector<int>& sky, int h, bool here) {
-    if (h < 5 && !m.is) {
-        int x = 4;
-        while (x > h && !m.Out(x))
-            --x;
-        return {Mark::Gone, x + 1};
+enum class Mark { None, RainEnds, Snow, Rain, LastMonth };
+inline Mark Label(const Months& m, bool next_month, int need, const std::vector<int>& sky, int h, bool here) {
+    switch (here ? Wait::None : Look(m.is, need, sky, h).wait) {
+    case Wait::RainEnds:
+        return Mark::RainEnds;
+    case Wait::Snow:
+        return Mark::Snow;
+    case Wait::Rain:
+        return Mark::Rain;
+    case Wait::None:
+        break;
     }
-    const Wait wait = here ? Wait::None : Look(m.Today(h), need, sky, h).wait;
-    if (wait != Wait::None)
-        return {wait == Wait::Rain ? Mark::Rain : wait == Wait::Snow ? Mark::Snow : Mark::RainEnds};
-    if (!here && h < 5 && !m.was) {
-        int x = 5;
-        while (x < 24 && !m.Out(x))
-            ++x;
-        return {Mark::New, x};
-    }
-    return {next_month ? Mark::None : Mark::LastMonth};
+    return next_month ? Mark::None : Mark::LastMonth;
 }
 
 inline const char* WhileText(int need, bool de) {
@@ -147,6 +131,7 @@ inline const char* WhileText(int need, bool de) {
 
 struct Waits {
     int dry = 0, wet = 0, unsure = 0, open = 0;
+    int sure_at = -1, maybe_at = -1;
     int All() const {
         return dry + wet;
     }
@@ -156,35 +141,54 @@ Waits UnderSky(Split& sp, const std::vector<int>& sky, int h, Need need) {
     Waits w;
     const uint32_t ahead = 0xffffffu & ~((2u << h) - 1);
     std::vector<std::pair<int, Months>> now, later, tomorrow;
+    const auto sooner = [](int& at, int x) { at = at < 0 || x < at ? x : at; };
     const auto next_day = [&](const std::pair<int, Months>& c) {
-        if (Next(c.second, need(c.first), sky, h, 24, 48))
-            tomorrow.push_back(c);
-    };
-    const auto put = [&](const std::pair<int, Months>& c, bool hour) {
         const int n = need(c.first);
-        const Under u = Weather(c.second.Today(h), n, sky, h);
-        if ((u.yes >> h) & 1)
-            now.push_back(c);
-        else if (u.yes & ahead) {
-            later.push_back(c);
-            w.unsure += hour && ((u.maybe >> h) & 1);
-        } else if (hour) {
-            ++((u.maybe >> h) & 1 ? w.unsure : n == 4 ? w.wet : w.dry);
-            w.open += (u.maybe & ahead) != 0;
-        } else if (u.maybe & ahead) {
-            ++w.open;
-        } else {
-            next_day(c);
+        for (int x = h + 1; x < 48; ++x)
+            if (At(c.second, n, sky, h, x) == facts::May::Unknown) {
+                sooner(w.maybe_at, x);
+                break;
+            }
+        if (const Stay s = Next(c.second, n, sky, h, 24, 48)) {
+            tomorrow.push_back(c);
+            sooner(w.sure_at, s.from);
         }
     };
+    const auto put = [&](const std::pair<int, Months>& c) {
+        const int n = need(c.first);
+        const Under u = Weather(c.second.is, n, sky, h);
+        const bool hour = c.second.Out(h), maybe = (u.maybe >> h) & 1;
+        if ((u.yes >> h) & 1) {
+            now.push_back(c);
+            return;
+        }
+        w.unsure += maybe;
+        if (u.yes & ahead) {
+            later.push_back(c);
+            return;
+        }
+        if (hour && !maybe)
+            ++(n == 4 ? w.wet : w.dry);
+        w.open += (u.maybe & ahead) != 0;
+        next_day(c);
+    };
     for (const auto& c : sp.now)
-        put(c, true);
+        put(c);
     for (const auto& c : sp.later)
-        put(c, false);
+        put(c);
     for (const auto& c : sp.tomorrow)
         next_day(c);
     sp.now = std::move(now), sp.later = std::move(later), sp.tomorrow = std::move(tomorrow);
     return w;
+}
+
+enum class Then { Nothing, Later, Tomorrow, AtLatest, MaybeToday, MaybeTomorrow };
+inline Then Ahead(const Split& sp, const Waits& w) {
+    if (!sp.later.empty())
+        return Then::Later;
+    if (w.sure_at >= 0)
+        return w.maybe_at >= 0 && w.maybe_at < w.sure_at ? Then::AtLatest : Then::Tomorrow;
+    return w.maybe_at < 0 ? Then::Nothing : w.maybe_at < 24 ? Then::MaybeToday : Then::MaybeTomorrow;
 }
 
 } // namespace acnh::critday

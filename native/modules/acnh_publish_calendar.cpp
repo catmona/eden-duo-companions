@@ -70,7 +70,7 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     uint64_t key = Mix(cal_view.change, static_cast<uint64_t>(today));
     for (const int v : {int(s.h), int(s.mi), int(s.d), int(lang), int(s.hemi), int(s.weather_today), int(s.birth_m), int(s.birth_d)})
         key = Mix(key, static_cast<uint64_t>(v));
-    key = MixStr(key, Utf16ToUtf8(s.player_name));
+    key = MixStr(Mix(key, WeatherKey(s)), Utf16ToUtf8(s.player_name));
     for (const auto& r : s.residents)
         key = Mix(key, r.present ? static_cast<uint64_t>(r.species) * 256 + r.variant + 1 : 0);
     key = Mix(key, xs.kk_ok && !xs.online);

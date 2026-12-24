@@ -20,6 +20,7 @@
 #include "acnh_catalog.h"
 #include "acnh_crit_caught.h"
 #include "acnh_crit_sky.h"
+#include "acnh_crit_table.h"
 #include "acnh_critters.h"
 #include "acnh_lang.h"
 #include "acnh_lang_grammar.h"
@@ -124,58 +125,11 @@ const DiyCatDef DiyCats[] = {{"1801", 0, DiyRule::All},
                              {"1803", 14, DiyRule::Favorites},
                              {"1818", 16, DiyRule::DiyRequests}};
 
-/// Hours (bit h = clock hour h) a critter appears in month `mo` (1-12) in hemisphere `hemi`: any
-/// non-zero slot of its appear-table row(s). Slots -> hour pieces of the Critterpedia detail bar:
-/// insects Morning 4-8, Daytime 8-16, Evening1 16-17, Evening2 17-19, Night 19-23, Midnight 23-4;
-/// fish / sea creatures MorningAndEvening 4-9 + 16-21, Daytime 9-16, Night 21-4.
 uint32_t ActiveHours(Catalog& cat, int kind, uint16_t item, int mo, int hemi) {
-    static const char* const InsectMonth[] = {"January",   "Februay", "March",    "April",
-                                              "May",       "June",    "July",     "August",
-                                              "September", "October", "November", "December"};
-    static const char* const Short[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
-                                        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-    const auto span = [](int a, int b) { return ((1u << b) - 1) & ~((1u << a) - 1); };
-    struct Slot {
-        const char* name;
-        uint32_t hours;
-    };
-    const Slot Ins[] = {{"Morning", span(4, 8)},    {"Daytime", span(8, 16)},
-                        {"Evening1", span(16, 17)}, {"Evening2", span(17, 19)},
-                        {"Night", span(19, 23)},    {"Midnight", span(23, 24) | span(0, 4)}};
-    const Slot Fsh[] = {{"MorningAndEvening", span(4, 9) | span(16, 21)},
-                        {"Daytime", span(9, 16)},
-                        {"Night", span(21, 24) | span(0, 4)}};
-    if (mo < 1 || mo > 12)
-        return 0;
     uint32_t out = 0;
-    const auto scan = [&](const char* table, const Slot* slots, size_t n,
-                          const std::string& month) {
-        const Bcsv* t = cat.Table(table);
-        if (!t)
-            return;
-        const uint32_t area_u8 = Bcsv::Key("AppearArea", "u8"), kitem = Bcsv::Key("ItemID", "u16");
-        for (size_t r = 0; r < t->Rows(); ++r) {
-            if (t->U(r, kitem) != item)
-                continue;
-            if (t->Has(area_u8) ? static_cast<int>(t->U(r, area_u8)) != hemi
-                                : (t->Has(0x64330cb0) &&
-                                   t->U(r, 0x64330cb0) != Crc32(hemi ? "South" : "North")))
-                continue;
-            for (size_t i = 0; i < n; ++i) {
-                const uint32_t kc = Bcsv::Key("Prob" + month + slots[i].name, "u16");
-                if (t->Has(kc) && t->U(r, kc) > 0)
-                    out |= slots[i].hours;
-            }
-        }
-    };
-    if (kind == 0) {
-        scan("InsectAppearParam", Ins, std::size(Ins), InsectMonth[mo - 1]);
-    } else if (kind == 1) {
-        scan("FishAppearRiverParam", Fsh, std::size(Fsh), Short[mo - 1]);
-        scan("FishAppearSeaParam", Fsh, std::size(Fsh), Short[mo - 1]);
-    } else {
-        scan("SeafoodAppearParam", Fsh, std::size(Fsh), Short[mo - 1]);
-    }
+    for (const char* table : critday::Tables(kind))
+        if (const Bcsv* t = table ? cat.Table(table) : nullptr)
+            out |= critday::TableHours(*t, kind, item, mo, hemi);
     return out;
 }
 
@@ -186,13 +140,10 @@ uint32_t CritterHours(Catalog& cat, int kind, uint16_t item, int mo, int hemi) {
 }
 
 bool CritterHoursRead(Catalog& cat, int kind) {
-    return kind == 0   ? cat.Table("InsectAppearParam") != nullptr
-           : kind == 1 ? cat.Table("FishAppearRiverParam") && cat.Table("FishAppearSeaParam")
-                       : cat.Table("SeafoodAppearParam") != nullptr;
-}
-
-uint32_t CritterToday(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s) {
-    return CritterMonths(cat, kind, item, s).Today(s.h);
+    for (const char* table : critday::Tables(kind))
+        if (table && !cat.Table(table))
+            return false;
+    return true;
 }
 
 critday::Months CritterMonths(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s) {
@@ -446,7 +397,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     key = Mix(key, (uint64_t(s.mo) << 16) | (uint64_t(s.d) << 8) | uint64_t(s.hemi + 1));
     key = Mix(key, s.order_ok);
     key = Mix(key, s.case_table != nullptr);
-    key = Mix(key, (static_cast<uint64_t>(s.weather_today + 2) << 8) | static_cast<uint64_t>(s.h));
+    key = Mix(Mix(key, WeatherKey(s)), static_cast<uint64_t>(s.h));
     key = Mix(key, (static_cast<uint64_t>(s.y) << 8) | static_cast<uint64_t>(s.mi / 5));
     key = Mix(key, (static_cast<uint64_t>(cat && CritterHoursRead(*cat, k)) << 1) | static_cast<uint64_t>(s.clock_ok));
     key = Mix(key, crit_caught::Key(crit_caught_ms, live::NowMs()));
@@ -500,48 +451,6 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
                     illustrated[k].push_back(static_cast<int>(i));
         book = illustrated[k];
     }
-    // WHY: AppearArea 0 = north / 1 = south (LEAD)
-    std::unordered_set<uint16_t> month_ok;
-    if (crit_filter == 1 && s.clock_ok && s.hemi >= 0) {
-        static const char* const InsectMonth[] = {"January",   "Februay", "March",    "April",
-                                                  "May",       "June",    "July",     "August",
-                                                  "September", "October", "November", "December"};
-        const auto scan = [&](const char* table, const std::vector<std::string>& cols) {
-            const Bcsv* t = cat->Table(table);
-            if (!t)
-                return;
-            const uint32_t area_u8 = Bcsv::Key("AppearArea", "u8");
-            for (size_t r = 0; r < t->Rows(); ++r) {
-                if (t->Has(area_u8) && static_cast<int>(t->U(r, area_u8)) != s.hemi)
-                    continue;
-                if (!t->Has(area_u8) && t->Has(0x64330cb0) &&
-                    t->U(r, 0x64330cb0) != Crc32(s.hemi ? "South" : "North"))
-                    continue;
-                for (const auto& c : cols)
-                    if (t->Has(Bcsv::Key(c, "u16")) && t->U(r, Bcsv::Key(c, "u16")) > 0) {
-                        month_ok.insert(static_cast<uint16_t>(t->U(r, Bcsv::Key("ItemID", "u16"))));
-                        break;
-                    }
-            }
-        };
-        if (k == 0) {
-            std::vector<std::string> cols;
-            for (const char* slot :
-                 {"Morning", "Daytime", "Evening1", "Evening2", "Night", "Midnight"})
-                cols.push_back(std::string{"Prob"} + InsectMonth[s.mo - 1] + slot);
-            scan("InsectAppearParam", cols);
-        } else {
-            std::vector<std::string> cols;
-            for (const char* slot : {"MorningAndEvening", "Daytime", "Night"})
-                cols.push_back(std::string{"Prob"} + MonthShort[s.mo - 1] + slot);
-            if (k == 1) {
-                scan("FishAppearRiverParam", cols);
-                scan("FishAppearSeaParam", cols);
-            } else {
-                scan("SeafoodAppearParam", cols);
-            }
-        }
-    }
     crit_rows.clear();
     int n_caught = 0, n_donated = 0;
     for (const int i : book) {
@@ -551,7 +460,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
         n_donated += donated.contains(c.item);
         if (crit_filter == 2 && got)
             continue;
-        if (crit_filter == 1 && !month_ok.contains(c.item))
+        if (crit_filter == 1 && !(s.clock_ok && s.hemi >= 0 && ActiveHours(*cat, k, c.item, s.mo, s.hemi)))
             continue;
         crit_rows.push_back(i);
     }
@@ -623,7 +532,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     o_crit.I("crit.flt.par", crit_flt_par);
     // WHY: slot -> hours = the detail layout's bar panes (romfs Layout/LBookDetail W_InsectBar_* / W_FishBar_* and TimeOnOff groups, code 0x2e3bed0)
     {
-        const int month = s.clock_ok ? CivilFromDays(GameDay(s)).m : 0;
+        const int month = s.clock_ok ? s.mo : 0;
         uint32_t hours = 0;
         if (crit_sel >= 0 && s.clock_ok && s.hemi >= 0)
             for (int i = 0; i < 12 && !hours; ++i)

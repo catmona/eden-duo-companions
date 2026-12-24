@@ -179,7 +179,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     key = Mix(key, (uint64_t(s.kabu_sun) << 32) | static_cast<uint32_t>(s.weather_today + 1));
     key = Mix(key, (uint64_t(s.y) << 32) | (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) |
                        uint64_t(s.h));
-    key = Mix(key, s.clock_ok);
+    key = Mix(Mix(key, WeatherKey(s)), s.clock_ok);
     key = Mix(key, (uint64_t(s.birth_m) << 24) | (uint64_t(s.birth_d) << 16) | s.fruit);
     for (const auto& c : s.caught)
         key = MixBytes(key, c.data(), c.size() * sizeof(c[0]));
@@ -464,8 +464,8 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     std::erase_if(bd, [&](const auto& b) { return b.first < gdt.d; });
     if (bd.size() > 3)
         bd.resize(3);
-    if (s.clock_ok && s.hemi >= 0 && gdt.m >= 1 && gdt.m <= 12) {
-        const int prev = gdt.m == 1 ? 12 : gdt.m - 1, next = gdt.m == 12 ? 1 : gdt.m + 1;
+    if (s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12) {
+        const int prev = s.mo == 1 ? 12 : s.mo - 1, next = s.mo == 12 ? 1 : s.mo + 1;
         struct Hit {
             bool got;
             int kind;
@@ -475,7 +475,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         for (int k = 0; k < 3; ++k) {
             const auto& got = s.caught[k];
             for (const auto& c : cat->Book(k)) {
-                if (!CritterHours(*cat, k, c.item, gdt.m, s.hemi))
+                if (!CritterHours(*cat, k, c.item, s.mo, s.hemi))
                     continue;
                 const bool g = std::find(got.begin(), got.end(), c.item) != got.end();
                 if (!CritterHours(*cat, k, c.item, prev, s.hemi))
@@ -504,8 +504,8 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         std::snprintf(lab, sizeof lab, "%04d", 200 + mo);
         return Msg("LayoutMsg/MenuBookDetail", lab, std::string{MonthShort[mo - 1]} + ".");
     };
-    if (s.clock_ok && gdt.m >= 1 && gdt.m <= 12)
-        o_today.T("mon.name", month(gdt.m));
+    if (s.clock_ok && s.mo >= 1 && s.mo <= 12)
+        o_today.T("mon.name", month(s.mo));
     for (size_t j = 0; j < bd.size(); ++j) {
         const std::string p = "bday." + std::to_string(j) + ".";
         if (bd[j].second.empty()) {

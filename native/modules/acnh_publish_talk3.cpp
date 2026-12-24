@@ -279,7 +279,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     key = Mix(key, uint64_t(s.hemi + 1));
     if (on) {
         key = Mix(key, (uint64_t(s.kabu_sun) << 20) ^ uint64_t(s.weather_today + 1) ^ (uint64_t(s.visitor_today) << 12));
-        key = MixStr(key, s.visitor_label);
+        key = Mix(MixStr(key, s.visitor_label), WeatherKey(s));
         key = Mix(key, xs.kk_ok ? MixBytes(1, xs.kk_land.data(), xs.kk_land.size() * sizeof(xs.kk_land[0])) : 0);
         key = MixBytes(key, xs.kk_temp.data(), xs.kk_temp.size() * sizeof(xs.kk_temp[0]));
         for (const auto& p : xs.kk_players)

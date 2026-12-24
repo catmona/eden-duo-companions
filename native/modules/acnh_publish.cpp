@@ -526,6 +526,13 @@ std::vector<int> Publisher::WeatherDay(const live::LiveSnapshot& s) {
     return hours;
 }
 
+uint64_t Publisher::WeatherKey(const live::LiveSnapshot& s) {
+    uint64_t key = Mix(0x3ea7, static_cast<uint64_t>(s.weather_today + 2));
+    for (const int t : WeatherDay(s))
+        key = Mix(key, static_cast<uint64_t>(t + 2));
+    return key;
+}
+
 int Publisher::WeatherNow(const live::LiveSnapshot& s) {
     return facts::Read(WeatherDay(s), s.h).now;
 }
