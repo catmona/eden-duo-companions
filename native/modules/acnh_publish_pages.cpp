@@ -768,6 +768,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         return std::count_if(known.begin(), known.end(),
                              [&](int i) { return in_cat(c, recipes[i]); });
     };
+    const int cat_was = diy_cat >= 0 && diy_cat < static_cast<int>(diy_cats.size()) ? diy_cats[diy_cat] : -1;
     diy_cats.clear();
     for (size_t c = 0; c < std::size(DiyCats); ++c) {
         const auto& d = DiyCats[c];
@@ -805,6 +806,8 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         if (on)
             diy_cats.push_back(static_cast<int>(c));
     }
+    if (cat_was >= 0)
+        diy_cat = static_cast<int>(std::ranges::find(diy_cats, cat_was) - diy_cats.begin());
     if (diy_cat < 0 || diy_cat >= static_cast<int>(diy_cats.size()))
         diy_cat = 0;
     const DiyCatDef& cdef = DiyCats[diy_cats[diy_cat]];
