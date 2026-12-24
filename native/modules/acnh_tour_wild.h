@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string>
 
 #include "acnh_bcsv.h"
 #include "acnh_crit_day.h"
@@ -107,16 +108,54 @@ inline bool SameSlot(int a, int b) {
     return same(critday::InsectSlots) && same(critday::WaterSlots);
 }
 
+struct Clock {
+    int mo = 0, h = -1;
+};
+
 struct Here {
     bool tour = false, ok = true;
     int id = -1, mo = 0, h = -1;
     Rules rules;
+    bool clock = false; ///< month and hour are the island clock's: the date of departure is not read
+    bool open = false;  ///< the island's own limits are not read
 };
 
-inline Here Arrive(const Tables& t, int id, int mo, int h) {
+// WHY: a Nook tour leaves with the island's own month and hour, only Kapp'n's boat writes another month over them (0x1b5bb40, 3.0.3): the caller has a clock for the first alone
+inline Here Arrive(const Tables& t, int id, int mo, int h, Clock home = {}) {
     Here w{true, false, id, mo, h, Read(t, id)};
-    w.ok = w.rules.read && mo >= 1 && mo <= 12 && h >= 0 && h <= 23;
+    const auto dated = [](int m, int x) { return m >= 1 && m <= 12 && x >= 0 && x <= 23; };
+    w.ok = w.rules.read && dated(mo, h);
+    if (w.ok || !dated(home.mo, home.h))
+        return w;
+    if (!dated(mo, h))
+        w.clock = true, w.mo = home.mo, w.h = home.h;
+    w.open = !w.rules.read;
+    w.rules.read = true;
+    w.ok = true;
     return w;
+}
+
+/// One sentence for the kinds without anything new: 0 insects, 1 fish, 2 sea creatures; `wet` = some of them come with rain.
+inline std::string NoneLine(const bool (&none)[3], const bool (&wet)[3], bool de) {
+    static constexpr const char* En[] = {"bugs", "fish", "sea creatures"};
+    static constexpr const char* De[] = {"Insekten", "Fische", "Meerestiere"};
+    const auto list = [&](bool rain, const char* last) {
+        std::string out;
+        int left = 0;
+        for (int k = 0; k < 3; ++k)
+            left += none[k] && wet[k] == rain;
+        for (int k = 0; k < 3; ++k)
+            if (none[k] && wet[k] == rain) {
+                out += (out.empty() ? "" : left == 1 ? last : ", ") + std::string{(de ? De : En)[k]};
+                --left;
+            }
+        return out;
+    };
+    const std::string rain = list(true, de ? " und " : " and "), dry = list(false, de ? " oder " : " or ");
+    std::string out = rain.empty() ? "" : de ? "Neue " + rain + " nur bei Regen" : "New " + rain + " only if it rains";
+    if (!dry.empty())
+        out += (out.empty() ? (de ? "Gerade" : "No") : (de ? ", gerade" : ", no")) + std::string{de ? " keine neuen " : " new "} + dry + (de ? "" : " right now");
+    return out;
 }
 
 } // namespace acnh::tourwild

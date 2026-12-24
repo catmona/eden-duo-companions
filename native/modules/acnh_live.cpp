@@ -1237,7 +1237,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     if (out.scene_id != named_scene)
         out.stage_name.clear();
     out.tour_id = -1, out.tour_mo = 0, out.tour_h = -1;
-    if (!(dead_domains & DTour) && OnTour(out.stage_name)) {
+    if (!(dead_domains & DTour) && stage::OnTour(out.stage_name)) {
         uint64_t object = 0, date = 0;
         uint16_t id = 0;
         if (g.Get(roots.tour, object) && IsHeapPtr(object) && g.Get(object + 8, id)) {
@@ -1254,7 +1254,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
         ReadScene(g, out);
     out.villagers.clear();
     out.villagers_ok = false;
-    if (((need.villagers && (out.stage_name == "MainField" || out.stage_name.starts_with("MysteryTour"))) ||
+    if (((need.villagers && (out.stage_name == "MainField" || stage::NookTour(out.stage_name))) ||
          out.stage_name == "Title") &&
         !(dead_domains & DPlayer))
         ReadVillagers(g, out);

@@ -15,6 +15,7 @@
 #include "acnh_config.h"
 #include "acnh_home_island.h"
 #include "acnh_live_hold.h"
+#include "acnh_stage.h"
 #include "core/mods/dsmod_module_abi.h"
 
 namespace acnh::live {
@@ -86,10 +87,6 @@ struct StateName {
     int id = -1;
     std::string name; ///< the machine's own state name ("cNormalField"), empty when unknown
 };
-
-inline bool OnTour(std::string_view stage) {
-    return stage.starts_with("MysteryTour") || stage.starts_with("KappeiIsland");
-}
 
 struct SaveData {
     bool save_ok = false; ///< main.dat located and sane

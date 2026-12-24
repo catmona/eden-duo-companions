@@ -37,7 +37,7 @@ TourPreset pub::FindTourPreset(Catalog* cat, int tour_id) {
 }
 
 void Publisher::BuildTour(const live::LiveSnapshot& s) {
-    const int id = s.stage_name.starts_with("MysteryTour") ? s.tour_id : -1;
+    const int id = stage::OnTour(s.stage_name) ? s.tour_id : -1;
     const int look = theme::MapLook(s.h >= 19 || s.h <= 4);
     const TourPreset p = FindTourPreset(services.catalog, id);
     // WHY: the map image is 752 x 928 at the mystery page's sea panel (20, 128): patch_rdmap1.mystery_final, moved by patch_r1220map2
@@ -55,6 +55,7 @@ void Publisher::BuildTour(const live::LiveSnapshot& s) {
         }
     }
     uint64_t key = Mix(Mix(0x7041, static_cast<uint64_t>(id + 1)), static_cast<uint64_t>(look));
+    key = Mix(key, static_cast<uint64_t>(lang + 2));
     key = Mix(key, me ? (uint64_t(std::lround(me_x)) << 32 | uint64_t(std::lround(me_y))) + 1 : 0);
     key = Mix(MixStr(key, vil), vil.empty() ? 0 : (uint64_t(std::lround(vil_x)) << 32 | uint64_t(std::lround(vil_y))));
     if (o_tour.key == key)
@@ -73,6 +74,7 @@ void Publisher::BuildTour(const live::LiveSnapshot& s) {
     o_tour.I("mz.tour.field", p.field);
     o_tour.I("mz.tour.item", p.item);
     o_tour.I("mz.map.on", p.field >= 0 ? 1 : 0);
+    o_tour.T("mz.sea", p.field >= 0 ? "" : lang == static_cast<int>(Lang::EUde) ? "Die Karte dieser Insel ist nicht bekannt" : "This island's map isn't known");
     o_tour.T("mz.map", p.field >= 0 ? std::string{Key} + "map/tour/" + std::to_string(p.field) + "?w=752&h=928" +
                                           (look ? "&n=" + std::to_string(look) : std::string{})
                                     : std::string{Key} + "map/none");

@@ -155,8 +155,9 @@ critday::Months CritterMonths(Catalog& cat, int kind, uint16_t item, const live:
 }
 
 std::string CrittersUnread(const live::LiveSnapshot& s, bool de) {
-    return !s.clock_ok ? (de ? "Die Inselzeit ist nicht zu sehen" : "The island's time can't be seen")
-           : s.hemi < 0 ? (de ? "Die Jahreszeit deiner Insel ist nicht bekannt" : "Your island's season isn't known")
+    const std::string once = de ? "\nSie erscheint, sobald deine Insel geladen ist" : "\nIt shows up once your island is loaded";
+    return !s.clock_ok ? (de ? "Die Inselzeit ist nicht zu sehen" : "The island's time can't be seen") + once
+           : s.hemi < 0 ? (de ? "Die Jahreszeit deiner Insel ist nicht bekannt" : "Your island's season isn't known") + once
            : de         ? "Die Liste der Tiere ist nicht lesbar"
                         : "The list of creatures can't be read";
 }
@@ -465,8 +466,11 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
         n_donated += donated.contains(c.item);
         if (crit_filter == 2 && got)
             continue;
-        if (crit_filter == 1 && !(s.clock_ok && s.hemi >= 0 && ActiveHours(*cat, k, c.item, s.mo, s.hemi)))
-            continue;
+        if (crit_filter == 1) {
+            const critday::Months m = s.clock_ok && s.hemi >= 0 ? CritterMonths(*cat, k, c.item, s) : critday::Months{};
+            if (!m.any && !m.is)
+                continue;
+        }
         crit_rows.push_back(i);
     }
     // WHY: the game's Critterpedia lays its list out column-major, 5 rows high, scrolling sideways; display cell d = book entry 40 (d / 40) + 5 (d % 8) + (d % 40) / 8 matches one screen of it

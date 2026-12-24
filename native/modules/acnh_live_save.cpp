@@ -132,8 +132,8 @@ void SceneValues::Step(live::LiveSnapshot& s, uint64_t now) {
     KeepStage(stage, s, true, now);
     s.held |= !read && !s.stage_name.empty();
     s.held |= Put(scene_id, true, true, s.scene_id >= 0, s.scene_id, now, StageGapMs);
-    bool tour_ok = s.tour_id >= 0;
-    s.held |= PutAll(tour, live::OnTour(s.stage_name), true, tour_ok, now, StageGapMs, s.tour_id, s.tour_mo, s.tour_h);
+    bool tour_ok = stage::TourRead(s.tour_id, s.tour_mo, s.tour_h);
+    s.held |= PutAll(tour, stage::OnTour(s.stage_name), true, tour_ok, now, StageGapMs, s.tour_id, s.tour_mo, s.tour_h);
 
     bool part = false;
     const bool here = !s.player_gone;

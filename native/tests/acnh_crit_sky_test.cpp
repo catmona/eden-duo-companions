@@ -81,9 +81,21 @@ int main() {
 
     s = Sort({1}, 6, 10, sky, of(1u << 15, 0, 0), need, never);
     CHECK(is(s, {}, {}) && s.dry == 0 && s.this_month == 1);
-    // WHY: the wasp, the ant and the fly have no hour in any month of InsectAppearParam
+    // WHY: the wasp, the ant and the fly have no hour in any month of InsectAppearParam: a tree, old turnips or trash bring them, on any day
+    const Months any = MonthsOn(6, 14, 30, [](int) { return 0u; });
+    CHECK(any.any && any.Out(3) && any.Out(30) && any.Out(70) && !(any.is | any.next | any.after));
+    CHECK(!MonthsOn(6, 14, 30, [](int mo) { return mo == 1 ? 1u : 0u; }).any);
+    CHECK(Next(any, 7, sky, 14, 14, 24).any && Next(any, 7, sky, 14, 14, 24).all_day && !Next(Months{All}, 7, sky, 14, 14, 24).any);
+    s = Sort({1}, 6, 10, sky, [&](int) { return any; }, [](int) { return 7; }, never);
+    CHECK(is(s, {1}, {}) && s.this_month == 1);
     s = Sort({1}, 6, 10, sky, of(0, 0, 0), need, never);
-    CHECK(is(s, {}, {1}) && s.soon[0].when == When::NoHours && s.no_hours == 1 && s.this_month == 0);
+    CHECK(is(s, {}, {}) && s.this_month == 0);
+    // WHY: only when dry weather is all that every one of them waits for may a page say so
+    const auto dry_day = [&](int i) { return i == 2 ? Months{1u << 20} : Months{0x7fff0}; };
+    s = Sort({1}, 6, 15, sky, dry_day, [](int) { return 3; }, never);
+    CHECK(is(s, {}, {1}) && s.AllDry(1));
+    s = Sort({1, 2}, 6, 15, sky, dry_day, [](int) { return 3; }, never);
+    CHECK(is(s, {}, {1, 2}) && !s.AllDry(2));
     s = Sort({1}, 6, 10, sky, of(1u << 15, 1u << 15, 1u << 15), need, never);
     CHECK(is(s, {}, {1}) && s.soon[0].when == When::Weather && s.soon[0].at == 39);
 
@@ -172,6 +184,12 @@ int main() {
     CHECK(till(0x7fff0u, sky, 7, 10, Gone) == 19);
     CHECK(till(All, sky, 7, 10, All) == 24 && till(Char, sky, 7, 17, Char) == 9);
     CHECK(till(All, sky, 7, 0, Gone) == 24 && till(All, sky, 7, 1, Gone) == 0 && till(All, sky, 7, 6, Gone) == 0);
+
+    using acnh::critday::LeadWord;
+    using acnh::critday::Mark;
+    CHECK(LeadWord(Mark::RainEnds, 16, false).full == "When the rain stops, 4 PM" && LeadWord(Mark::RainEnds, 16, false).brief == "From 4 PM");
+    CHECK(LeadWord(Mark::Rain, 14, true).full == "Wenn der Regen beginnt, 14 Uhr" && LeadWord(Mark::Rain, 14, true).brief == "Ab 14 Uhr");
+    CHECK(LeadWord(Mark::Snow, 16, false).full == "From 4 PM, maybe sooner in snow");
 
     std::printf("%s\n", fails ? "FAIL" : "acnh_crit_sky_test ok");
     return fails ? 1 : 0;

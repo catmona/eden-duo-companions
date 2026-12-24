@@ -67,7 +67,7 @@ inline facts::May At(const Months& m, int need, const std::vector<int>& sky, int
 
 struct Stay {
     int from = -1, to = -1;
-    bool all_day = false, by_sky = false;
+    bool all_day = false, by_sky = false, any = false;
     constexpr explicit operator bool() const {
         return from >= 0;
     }
@@ -79,6 +79,7 @@ inline Stay Next(const Months& m, int need, const std::vector<int>& sky, int h, 
             s.from = x;
     if (s.from < 0)
         return s;
+    s.any = m.any;
     for (s.to = s.from + 1; s.to < s.from + 24; ++s.to) {
         // WHY: tomorrow's weather is not read, so a creature it can keep away has no end past 5 AM
         if (need != 7 && s.to % 24 == 5 && m.Out(s.to)) {
@@ -96,7 +97,7 @@ inline Stay Next(const Months& m, int need, const std::vector<int>& sky, int h, 
 }
 enum class Mark { None, RainEnds, Snow, Rain, LastMonth };
 inline Mark Label(const Months& m, bool next_month, int need, const std::vector<int>& sky, int h, bool here) {
-    switch (here ? Wait::None : Look(m.is, need, sky, h).wait) {
+    switch (here ? Wait::None : Look(m.any ? 0xffffffu : m.is, need, sky, h).wait) {
     case Wait::RainEnds:
         return Mark::RainEnds;
     case Wait::Snow:
@@ -112,6 +113,22 @@ inline Mark Label(const Months& m, bool next_month, int need, const std::vector<
 inline std::string ClockWord(int h, bool de) {
     h %= 24;
     return de ? std::to_string(h) + " Uhr" : std::to_string(h % 12 ? h % 12 : 12) + (h < 12 ? " AM" : " PM");
+}
+
+inline const char* AnyDay(bool de) {
+    return de ? "Jeden Tag" : "Any day";
+}
+
+struct Lead {
+    std::string full, brief;
+};
+inline Lead LeadWord(Mark mark, int at, bool de) {
+    const std::string clock = ClockWord(at, de), from = (de ? "Ab " : "From ") + clock;
+    return {mark == Mark::RainEnds ? (de ? "Wenn der Regen aufhört, " : "When the rain stops, ") + clock
+            : mark == Mark::Rain   ? (de ? "Wenn der Regen beginnt, " : "When the rain starts, ") + clock
+            : mark == Mark::Snow   ? from + (de ? ", bei Schnee evtl. früher" : ", maybe sooner in snow")
+                                   : from,
+            from};
 }
 
 inline std::string HoursWord(uint32_t m, bool de) {
@@ -140,8 +157,7 @@ inline const char* WhileText(int need, bool de) {
     return need == 4 ? (de ? "nur bei Regen" : "while it rains") : de ? "nur ohne Regen" : "while it stays dry";
 }
 
-// WHY: InsectAppearParam gives the wasp, the ant and the fly no hour in any month: a shaken tree, old turnips or trash bring them, not the clock
-enum class When { Today, Clock, Weather, NoHours, Month };
+enum class When { Today, Clock, Weather, Month };
 struct Soon {
     int i = 0;
     When when = When::Month;
@@ -152,7 +168,10 @@ struct Soon {
 struct Lists {
     std::vector<int> now;
     std::vector<Soon> soon;
-    int this_month = 0, unsure = 0, dry = 0, wet = 0, no_hours = 0;
+    int this_month = 0, unsure = 0, dry = 0, wet = 0, rained_out = 0;
+    bool AllDry(int left) const {
+        return left > 0 && rained_out == left;
+    }
 };
 template <class MonthsOf, class Need, class HoursIn>
 Lists Sort(const std::vector<int>& todo, int mo, int h, const std::vector<int>& sky, MonthsOf months, Need need, HoursIn hours) {
@@ -161,7 +180,7 @@ Lists Sort(const std::vector<int>& todo, int mo, int h, const std::vector<int>& 
         const Months m = months(i);
         const int n = need(i);
         const facts::May now = At(m, n, sky, h, h);
-        o.this_month += (m.is & 0xffffffu) != 0;
+        o.this_month += m.any || (m.is & 0xffffffu) != 0;
         if (now == facts::May::Yes) {
             o.now.push_back(i);
             continue;
@@ -170,6 +189,7 @@ Lists Sort(const std::vector<int>& todo, int mo, int h, const std::vector<int>& 
         c.i = i;
         c.stay = Next(m, n, sky, h, h, 24);
         o.unsure += now == facts::May::Unknown;
+        o.rained_out += now == facts::May::No && n == 3 && m.Out(h);
         if (c.stay) {
             c.when = When::Today, c.at = c.stay.from, c.hours = m.is;
             o.soon.push_back(c);
@@ -190,9 +210,7 @@ Lists Sort(const std::vector<int>& todo, int mo, int h, const std::vector<int>& 
         for (int d = 1; d <= 12 && !c.month; ++d)
             if (const int x = (mo - 1 + d) % 12 + 1; (c.hours = hours(i, x)) != 0)
                 c.month = x, c.at = 1000 * d;
-        if (!c.month && !(m.is & 0xffffffu))
-            c.when = When::NoHours, c.at = 500, ++o.no_hours;
-        if (c.month || c.when == When::NoHours)
+        if (c.month)
             o.soon.push_back(c);
     }
     std::stable_sort(o.soon.begin(), o.soon.end(), [](const Soon& a, const Soon& b) { return a.at < b.at; });
@@ -213,7 +231,6 @@ inline std::string SoonWord(const Soon& c, const Months& m, int need, const std:
     case When::Month:
         return (been == Been::Yes ? (de ? "Wieder ab " : "Back in ") : been == Been::No ? (de ? "Neu ab " : "New in ") : de ? "Ab " : "From ") + month;
     case When::Today:
-    case When::NoHours:
         break;
     }
     return {};

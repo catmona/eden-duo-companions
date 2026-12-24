@@ -120,6 +120,31 @@ int main() {
     Want("no month", 0, tourwild::Arrive(t, 1, 13, 5).ok);
     Want("no tour", 0, tourwild::Arrive(t, -1, 5, 5).ok);
     Want("no tables", 0, tourwild::Arrive({}, 1, 5, 5).ok);
+    {
+        const auto by = tourwild::Arrive(t, 2, 0, -1, {12, 21});
+        Want("no date, by the clock", 1, by.ok && by.clock && !by.open && by.mo == 12 && by.h == 21);
+        Want("no date, the island's limits stay", 1, tourwild::Allowed(by.rules, 1, 7) && !tourwild::Allowed(by.rules, 1, 1));
+        const auto lost = tourwild::Arrive(t, -1, 0, -1, {12, 21});
+        Want("nothing read, by the clock", 1, lost.ok && lost.clock && lost.open && tourwild::Allowed(lost.rules, 1, 1));
+        const auto id = tourwild::Arrive(t, -1, 7, 23, {12, 21});
+        Want("the date alone is read", 1, id.ok && !id.clock && id.open && id.mo == 7 && id.h == 23);
+        const auto all = tourwild::Arrive(t, 1, 7, 23, {12, 21});
+        Want("a read tour does not take the clock", 1, all.ok && !all.clock && !all.open && all.mo == 7 && all.h == 23);
+        Want("no clock either", 0, tourwild::Arrive(t, 1, 0, -1, {0, -1}).ok);
+    }
+    const auto line = [&](std::array<int, 3> of, bool de, const std::string& want) {
+        const bool none[3] = {of[0] > 0, of[1] > 0, of[2] > 0}, wet[3] = {of[0] > 1, of[1] > 1, of[2] > 1};
+        const std::string got = tourwild::NoneLine(none, wet, de);
+        Want("\"" + got + "\" for \"" + want + "\"", 1, got == want);
+    };
+    line({1, 1, 0}, false, "No new bugs or fish right now");
+    line({1, 0, 0}, false, "No new bugs right now");
+    line({1, 1, 1}, false, "No new bugs, fish or sea creatures right now");
+    line({2, 2, 1}, false, "New bugs and fish only if it rains, no new sea creatures right now");
+    line({2, 0, 0}, false, "New bugs only if it rains");
+    line({1, 1, 1}, true, "Gerade keine neuen Insekten, Fische oder Meerestiere");
+    line({2, 2, 1}, true, "Neue Insekten und Fische nur bei Regen, gerade keine neuen Meerestiere");
+    line({0, 0, 0}, true, "");
     Want("at home", 1, tourwild::Here{}.ok && !tourwild::Here{}.tour);
 
     std::printf(fails ? "%d FAILED\n" : "acnh_tour_wild_test ok\n", fails);

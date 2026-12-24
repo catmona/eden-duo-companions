@@ -41,9 +41,11 @@ struct Hour {
 constexpr int Walk = 54;
 void RealHours(const uint32_t* hours, int need, const std::vector<int>& sky, Date t, Hour* v) {
     int midnights = 0, turns = 0;
+    // WHY: InsectAppearParam gives the wasp, the ant and the fly no hour in any month: a tree, old turnips or trash bring them, so they are out at any hour
+    const bool any = std::all_of(hours, hours + 12, [](uint32_t m) { return !m; });
     for (int n = 0; n < Walk; ++n) {
         turns += n && t.h == 5;
-        const bool own = hours[t.mo - 1] >> t.h & 1;
+        const bool own = any || hours[t.mo - 1] >> t.h & 1;
         Is is = own ? Is::Out : Is::Away;
         if (own && need != Any) {
             if (sky.empty())
@@ -100,8 +102,6 @@ const char* Says(day::When w) {
     return w == day::When::Today ? "today " : w == day::When::Clock ? "sure " : w == day::When::Weather ? "perhaps " : "month ";
 }
 std::string Row(const day::Soon& c) {
-    if (c.when == day::When::NoHours)
-        return "no hours";
     return Says(c.when) + std::to_string(c.when == day::When::Month ? c.month : c.at) + " " + std::to_string(c.hours);
 }
 
@@ -127,8 +127,7 @@ Want WantOf(const Hour* v, const uint32_t* hours, const Date& t) {
     for (int far = 1, mo = t.mo % 12 + 1; far <= 12; ++far, mo = mo % 12 + 1)
         if (hours[mo - 1])
             return {false, "month " + std::to_string(mo) + " " + std::to_string(hours[mo - 1] & 0xffffffu), 100 + far};
-    // WHY: InsectAppearParam gives the wasp, the ant and the fly no hour in any month: they can be caught, but the clock does not bring them
-    return {false, "no hours", 99};
+    return {};
 }
 
 uint32_t Span(int a, int b) {
@@ -186,7 +185,9 @@ void One(const uint32_t* hours, int need, const std::vector<int>& sky, const cha
     const auto count = [](int unsure, int dry, int wet, int month) {
         return "unsure " + std::to_string(unsure) + " dry " + std::to_string(dry) + " wet " + std::to_string(wet) + " this month " + std::to_string(month);
     };
-    const std::string want_n = count(v[0].is == Is::Unsure, kept_in && need == Dry, kept_in && need == Wet, hours[t.mo - 1] != 0);
+    const std::string want_n = count(v[0].is == Is::Unsure, kept_in && need == Dry, kept_in && need == Wet, hours[t.mo - 1] != 0 || m.any);
+    if (const bool all = v[0].own && v[0].is == Is::Away && need == Dry; got.AllDry(1) != all)
+        bad(4, all ? "waits for dry weather" : "does not wait for dry weather", got.AllDry(1) ? "waits for dry weather" : "does not wait for dry weather");
     if (const std::string got_n = count(got.unsure, got.dry, got.wet, got.this_month); want_n != got_n)
         bad(4, want_n, got_n);
 
@@ -204,8 +205,8 @@ void One(const uint32_t* hours, int need, const std::vector<int>& sky, const cha
             }
         }
         if (label.empty())
-            label = hours[t.mo % 12] ? "" : "last month";
-        const day::Mark g = day::Label(m, hours[t.mo % 12] != 0, need, sky, t.h, now);
+            label = hours[t.mo % 12] || m.any ? "" : "last month";
+        const day::Mark g = day::Label(m, hours[t.mo % 12] != 0 || m.any, need, sky, t.h, now);
         const std::string said = g == day::Mark::Rain        ? "rain"
                                  : g == day::Mark::Snow      ? "snow"
                                  : g == day::Mark::RainEnds  ? "rain ends"
@@ -347,13 +348,13 @@ int main() {
         ++asked;
         const Date t = year[at], morning = year[at + 1];
         const auto in = [&](int mo) { return (set >> (mo - 1) & 1) != 0; };
-        std::string want = in(morning.mo) ? "sure" : "no hours";
-        for (size_t n = at + 1; n <= at + 367 && want == "no hours"; ++n)
+        std::string want = !set ? "now" : in(morning.mo) ? "sure" : "none";
+        for (size_t n = at + 1; n <= at + 367 && want == "none"; ++n)
             if (in(year[n].mo))
                 want = "month " + std::to_string(year[n].mo);
         const auto hours = [&](int, int mo) { return in(mo) ? Noon : 0; };
         const day::Lists c = day::Sort({0}, t.mo, 20, fair, [&](int) { return day::MonthsOn(t.mo, t.d, Days(t.y, t.mo), [&](int mo) { return hours(0, mo); }); }, [](int) { return 7; }, hours);
-        const std::string got = c.soon.empty() ? "none" : c.soon[0].when == day::When::Clock ? "sure" : c.soon[0].when == day::When::NoHours ? "no hours" : "month " + std::to_string(c.soon[0].month);
+        const std::string got = !c.now.empty() && !set ? "now" : c.soon.empty() ? "none" : c.soon[0].when == day::When::Clock ? "sure" : "month " + std::to_string(c.soon[0].month);
         if (want != got) {
             ++fails;
             if (++by_kind[9] <= 3)

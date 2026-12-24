@@ -179,7 +179,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         else if (place_kind == 5 && pg2_scr == 0 && !page_priority::Yields(Pg::OwnHouse, claims) &&
                  (page_read::Pockets(s) || xs.place[live::ExtraSnapshot::HotelRooms] >= 0))
             scr = Hotel;
-        else if (!who.empty() && s.stage_name.find("MysteryTour") != std::string::npos)
+        else if (!who.empty() && stage::NookTour(s.stage_name))
             scr = Dreamie;
     }
     const bool at_hotel =

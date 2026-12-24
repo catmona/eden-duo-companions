@@ -227,7 +227,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         if (at < 0) {
             look(ui + "icon/box?s=190", ui + "icon/pocket?s=34", L("Nothing \xC2\xB7 in your pockets", "Nichts \xC2\xB7 in deinen Taschen"), L("Nothing to drop off", "Nichts zu verkaufen"));
             band(0, "", "");
-            facts({{L("Box pays", "Kiste zahlt"), bell34, L("80 % of the counter price", "80 % vom Preis an der Kasse")}}, true);
+            facts({{L("Box pays", "Kiste zahlt"), bell34, L("80% of the counter price", "80 % vom Preis an der Kasse")}}, true);
             section('A', 0, "", "");
             rows('A', 2, {});
             break;
@@ -270,13 +270,14 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             kic = std::string{Key} + "map/icon/museum?s=34";
         else if (ci && ci->menu_icon.starts_with("Layout_MenuIcon_"))
             kic = std::string{Key} + "icon/menu/" + ci->menu_icon.substr(16) + "?s=34";
-        look(icon(it.id, 190), kic, std::string{word} + L("  \xC2\xB7  in your pockets", "  \xC2\xB7  in deinen Taschen"), name_of(it.id, it.free));
+        const std::string where = std::string{word} + L("  \xC2\xB7  in your pockets", "  \xC2\xB7  in deinen Taschen");
+        look(icon(it.id, 190), kic, inside ? L("In your pockets", "In deinen Taschen") : where, name_of(it.id, it.free));
         if (wanted)
             band(3, std::string{Key} + "icon/npc/owl?s=36&trim=1", L("Blathers still wants this one", "Eugen braucht es noch"));
         else if (museum && donated)
             band(2, std::string{Key} + "icon/npc/owl?s=36&trim=1", L("Blathers has this one", "Eugen hat es schon"));
         else if (inside)
-            band(1, ui + "icon/box?s=36", L("Turnips sell at the counter only", "Rüben kauft nur die Kasse"));
+            band(1, ui + "icon/box?s=36", L("Only the counter buys them", "Nur die Kasse kauft sie"));
         else if (counter > 0)
             band(1, ui + "icon/box?s=36", L("The box takes it at any hour", "Die Kiste nimmt es jederzeit"));
         else
@@ -291,7 +292,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             rs.push_back({std::string{Key} + "map/icon/museum?s=60", L("Give it to Blathers", "Gib es Eugen"), L("Donate it at the museum", "Spende es im Museum")});
         {
             int64_t all = 0, all_counter = 0;
-            int things = 0;
+            int things = 0, last = -1;
             static const uint32_t kKeep[] = {Crc32("Axe"),     Crc32("AxeStone"),  Crc32("Net"),
                                              Crc32("FishingRod"), Crc32("Shovel"), Crc32("Slingshot"),
                                              Crc32("Ladder"),  Crc32("Watering"),  Crc32("Money")};
@@ -305,9 +306,10 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 all += pays * 8 / 10;
                 all_counter += pays;
                 ++things;
+                last = i;
             }
             if (things > 0 && all > 0) {
-                rs.push_back({ui + "icon/bellr?s=64", things == 1 ? L("Your other thing", "Dein anderes Teil") : L("Your ", "Deine ") + std::to_string(things) + L(" other things", " anderen Teile"),
+                rs.push_back({ui + "icon/bellr?s=64", things == 1 ? name_of(s.pockets[last].id, s.pockets[last].free) : L("Your ", "Deine ") + std::to_string(things) + L(" other things", " anderen Teile"),
                               L("Box ", "Kiste ") + Num(all) + L(" · Counter ", " · Kasse ") + Num(all_counter)});
             }
         }

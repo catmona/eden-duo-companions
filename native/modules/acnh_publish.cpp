@@ -597,11 +597,12 @@ void Publisher::ReadWeather(const live::LiveSnapshot& s) {
 
 void Publisher::ReadWild(const live::LiveSnapshot& s) {
     wild = {};
-    if (!live::OnTour(s.stage_name))
+    if (!stage::OnTour(s.stage_name))
         return;
     Catalog* cat = services.catalog;
     const auto table = [&](const char* name) { return cat ? cat->Table(name) : nullptr; };
-    wild = tourwild::Arrive({table("MysteryTourParam"), table("MysteryTourFishParam"), table("MysteryTourInsectParam")}, s.tour_id, s.tour_mo, s.tour_h);
+    wild = tourwild::Arrive({table("MysteryTourParam"), table("MysteryTourFishParam"), table("MysteryTourInsectParam")}, s.tour_id, s.tour_mo, s.tour_h,
+                            stage::NookTour(s.stage_name) && s.clock_ok ? tourwild::Clock{s.mo, s.h} : tourwild::Clock{});
 }
 
 std::string Publisher::MonthName(int mo) {
@@ -628,7 +629,7 @@ std::string Publisher::SoonText(int kind, uint16_t item, const critday::Soon& c,
 }
 
 uint64_t Publisher::WildKey() const {
-    return Mix(Mix(Mix(0x3d1a, (wild.tour ? 2u : 0u) | (wild.ok ? 1u : 0u)), static_cast<uint64_t>(wild.id + 1)), static_cast<uint64_t>(wild.mo * 32 + wild.h + 1));
+    return Mix(Mix(Mix(0x3d1a, (wild.tour ? 2u : 0u) | (wild.ok ? 1u : 0u) | (wild.clock ? 4u : 0u) | (wild.open ? 8u : 0u)), static_cast<uint64_t>(wild.id + 1)), static_cast<uint64_t>(wild.mo * 32 + wild.h + 1));
 }
 
 // WHY: the weather of a tour island comes from a seed of its own that is not read

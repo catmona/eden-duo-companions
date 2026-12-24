@@ -266,7 +266,7 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
         }
     }
     // WHY: villagers are also read on a mystery tour for its own map; their tour-field spots must not move home's badges
-    const bool tour = s.stage_name.starts_with("MysteryTour");
+    const bool tour = stage::OnTour(s.stage_name);
     if (!island) {
         villager_last.clear();
         villager_seen.clear();
@@ -1014,7 +1014,7 @@ TileText TileFit(TextWidth& w, std::string& name, std::string& sub) {
 void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     const bool ok = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 && s.donated_ok &&
-                    CritterHoursRead(*cat, 1) && wild.ok;
+                    CritterHoursRead(*cat, 1) && wild.ok && !wild.clock;
     uint64_t key = Mix(0xf15b, static_cast<uint64_t>(lang + 2));
     key = Mix(key, (static_cast<uint64_t>(s.y) << 1) | (s.case_table ? 1 : 0));
     key = Mix(Mix(key, WeatherKey()), WildKey());
@@ -1203,7 +1203,7 @@ int ToolE(const std::vector<ToolRow>& rows) {
 void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, const char* px) {
     Catalog* cat = services.catalog;
     const bool ok = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 && s.donated_ok &&
-                    CritterHoursRead(*cat, kind) && wild.ok;
+                    CritterHoursRead(*cat, kind) && wild.ok && !wild.clock;
     uint64_t key = Mix(0x7001 + kind, static_cast<uint64_t>(lang + 2));
     key = Mix(key, s.case_table != nullptr);
     key = Mix(key, ok ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);

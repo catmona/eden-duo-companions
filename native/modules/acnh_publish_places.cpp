@@ -89,7 +89,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
     int kind = 0;
     if (!s.save_ok || s.island_name.empty())
         kind = 1;
-    else if (st.find("KappeiIsland") != std::string::npos)
+    else if (stage::BoatTour(st))
         kind = 3;
     else if (st.find("PhotoStudio") != std::string::npos)
         kind = 4;
