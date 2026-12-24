@@ -722,9 +722,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const int64_t loan = house::LoanLeft(s), paid = house::Paid(s);
         const int cap = house::Cap(s);
         const bool top = lv == house::Top;
-        look("", ui + "npcphoto?who=rco&face=1&s=256", "", lv >= 1 ? "Home loan" : "Your house",
-             lv < 1     ? std::string{xs.home == 0 ? "On your own island" : "One moment ..."}
-             : loan > 0   ? Num(loan) + " Bells to pay"
+        look("", ui + "npcphoto?who=rco&face=1&s=256", "", "Home loan",
+             loan > 0   ? Num(loan) + " Bells to pay"
              : loan == 0 ? std::string{"Loan paid off"}
                          : std::string{"Your home loan"});
         if (loan > 0)
@@ -763,7 +762,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             if (done < 6)
                 rs.push_back({ui + "icon/box?s=52", "Next storage", "", Num(house::Expansions[done]) + " items", "", ""});
         }
-        pill("p2", rs.empty() ? "" : top || lv < 1 ? "Your storage" : "The next room", "");
+        pill("p2", rs.empty() ? "" : top ? "Your storage" : "The next room", "");
         list(2, rs, "");
         break;
     }

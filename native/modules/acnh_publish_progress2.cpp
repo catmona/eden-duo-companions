@@ -307,7 +307,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         // WHY: the map's house mark is not drawn off the map page, so the game's home mark (IconCatHome) is used
         look(ui + "icon/house?s=190", std::string{Key} + "icon/npc/rco?s=34",
              "Built by Tom Nook",
-             lv >= 1 ? StageTitle(lv) : xs.home == 0 ? "On your own island" : "One moment ...");
+             lv >= 1 ? StageTitle(lv) : "Rooms not read");
         if (loan > 0)
             band(s.bank >= loan ? 2 : 3, bell34, Num(loan) + " Bells left on the loan" +
                                 (s.bank >= loan ? ": your savings cover it" : ", paid at the ATM"));
@@ -334,7 +334,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                 rs.push_back({ui + "icon/box?s=64", "Next storage", Num(house::Expansions[done]) + " items"});
         }
         section('A', static_cast<int>(std::min<size_t>(rs.size(), 3)),
-                top || lv < 1 ? "Your storage" : "Storage and the next room", "");
+                top ? "Your storage" : "Storage and the next room", "");
         rows('A', 3, rs);
         break;
     }
