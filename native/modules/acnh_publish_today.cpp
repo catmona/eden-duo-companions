@@ -136,10 +136,16 @@ uint32_t Publisher::DropMask(const live::LiveSnapshot& s) {
     return m;
 }
 
-void Publisher::UpdateDaily(const live::LiveSnapshot& s) {
-    if (!whole_read && !chk_rows.empty())
-        return;
+void Publisher::UpdateDaily(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
     const int64_t gd = s.clock_ok ? pub::GameDay(s) : 0;
+    const auto by_hand = [&](const std::string& k) {
+        return host.get_i64 && chk_pop::Ticked(host.get_i64(host.userdata, ("@flag:ck." + k).c_str(), 0), gd);
+    };
+    if (!whole_read && !chk_rows.empty()) {
+        for (ChkRow& r : chk_rows)
+            r.hand = r.counted && by_hand(r.key);
+        return;
+    }
     uint64_t save = s.save_ok ? s.main_dat : 0;
     if (save)
         save = MixBytes(save, s.island_name.data(), s.island_name.size() * sizeof(char16_t)) | 1;
@@ -150,11 +156,19 @@ void Publisher::UpdateDaily(const live::LiveSnapshot& s) {
         field::Scan(xs.field.data(), xs.field.size(), true, chk_field);
     }
     const bool gyro = chk_gyro.Update(gd, save, fresh, chk_field.gyroids);
-    chk_rows.clear();
-    const auto add = [&](const std::string& k, bool on) { chk_rows.emplace_back(k, gd > 0 && on); };
+    const std::vector<ChkRow> before = std::exchange(chk_rows, {});
+    const auto add = [&](const std::string& k, bool on) { chk_rows.push_back({k, gd > 0 && on}); };
+    const auto count = [&](const std::string& k, bool on) { chk_rows.push_back({k, gd > 0 && on, true, by_hand(k)}); };
     const auto run = [&](const char* k, int n, bool ok, int done) {
+        std::vector<bool> held, hand;
+        for (int i = 0; i < n; ++i) {
+            const std::string key = k + std::to_string(i);
+            held.push_back(std::any_of(before.begin(), before.end(), [&](const ChkRow& r) { return r.on && r.key == key; }));
+            hand.push_back(by_hand(key));
+        }
+        const std::vector<bool> on = chk_pop::Places(held, hand, ok ? done : 0);
         for (int i = 0; i < n; ++i)
-            add(k + std::to_string(i), ok && done > i);
+            count(k + std::to_string(i), on[static_cast<size_t>(i)]);
     };
     using D = live::ExtraSnapshot;
     const auto& w = fw.Counts();
@@ -162,7 +176,7 @@ void Publisher::UpdateDaily(const live::LiveSnapshot& s) {
     add("gyro", gyro);
     add("tree", w.ok_spot && w.spot > 0);
     run("rock", 5, w.ok_rocks, w.rocks - w.money);
-    add("money", (w.ok_rocks && w.money) || xs.daily[D::Money] > 0);
+    count("money", (w.ok_rocks && w.money) || xs.daily[D::Money] > 0);
     run("furn", 2, w.ok_trees, w.trees);
     run("nest", 5, w.ok_nests, w.nests);
     add("bottle", xs.daily[D::BottleGot] > 0);
@@ -182,17 +196,9 @@ void Publisher::UpdateDaily(const live::LiveSnapshot& s) {
             rained = rained || t == 4 || t == 5;
         }
     }
-    add("water", field::Watered(xs.field_ok, chk_field, rained));
+    count("water", field::Watered(xs.field_ok, chk_field, rained));
     add("star", PlayerFlag(s, "PrayStarToday") > 0);
     add("trip", PlayerFlag(s, "KppTakeTourTodayFlag") > 0 || PlayerFlag(s, "DodSingleFlightToday") > 0);
-}
-
-void Publisher::ReadHandTicks(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
-    const int64_t gd = s.clock_ok ? pub::GameDay(s) : 0;
-    chk_hand.assign(chk_rows.size(), false);
-    if (host.get_i64)
-        for (size_t i = 0; i < chk_rows.size(); ++i)
-            chk_hand[i] = chk_pop::Ticked(host.get_i64(host.userdata, ("@flag:ck." + chk_rows[i].first).c_str(), 0), gd);
 }
 
 void Publisher::BuildToday(const live::LiveSnapshot& s) {
@@ -228,10 +234,8 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                            (uint64_t(p.m) << 8) | uint64_t(p.d));
     key = Mix(key, (uint64_t(xs.visitors_ok) << 8) | static_cast<uint64_t>(s.h));
     key = Mix(key, static_cast<uint64_t>(s.hemi + 2));
-    for (const auto& r : chk_rows)
-        key = Mix(key, static_cast<uint64_t>(r.second) + 1);
-    for (const bool hand : chk_hand)
-        key = Mix(key, static_cast<uint64_t>(hand) + 1);
+    for (const ChkRow& r : chk_rows)
+        key = Mix(key, static_cast<uint64_t>(r.on) + 2 * static_cast<uint64_t>(r.hand) + 1);
     const uint32_t drop_mask = DropMask(s);
     key = Mix(key, drop_mask + 1ull);
     key = Mix(key, visit::Mask([&](const char* f) { return PlayerFlag(s, f); }) + 1ull);
@@ -475,9 +479,9 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         o_today.I("chk.turn.1.dms", ChkAutoMs("turn1", tpm != 0));
         o_today.I("chk.turn.am", gw >= 1 ? am : -1);
         o_today.I("chk.turn.pmq", gw >= 1 && !(pm_time && s.kabu[am + 3] > 0) ? am + 1 : -1);
-        for (const auto& [k, on] : chk_rows) {
-            o_today.I("chk.auto." + k, on);
-            o_today.I("chk.auto." + k + ".dms", ChkAutoMs("a." + k, on));
+        for (const ChkRow& r : chk_rows) {
+            o_today.I("chk.auto." + r.key, r.on);
+            o_today.I("chk.auto." + r.key + ".dms", ChkAutoMs("a." + r.key, r.on));
         }
         std::string water;
         if (xs.field_ok && chk_field.flowers > 0)
@@ -716,13 +720,11 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
     Catalog* cat = services.catalog;
     const auto count = [&](std::string_view pre) {
         int n = 0, done = 0;
-        for (size_t i = 0; i < chk_rows.size(); ++i) {
-            const auto& [k, on] = chk_rows[i];
-            if (k.starts_with(pre) && (k.size() == pre.size() || std::isdigit(static_cast<unsigned char>(k[pre.size()])))) {
+        for (const ChkRow& r : chk_rows)
+            if (r.key.starts_with(pre) && (r.key.size() == pre.size() || std::isdigit(static_cast<unsigned char>(r.key[pre.size()])))) {
                 ++n;
-                done += on || (i < chk_hand.size() && chk_hand[i]);
+                done += r.on || r.hand;
             }
-        }
         return std::pair{done, n};
     };
     const auto of = [&](int a, int b) {

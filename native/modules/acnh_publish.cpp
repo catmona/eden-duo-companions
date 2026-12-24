@@ -1573,8 +1573,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             fw.Update(GameDay(s), DaysFromCivil(xs.field_y, xs.field_m, xs.field_d), xs.land_id, ok,
                       ok ? field_watch::Scan(xs.field.data(), xs.field.size()) : field_watch::Tiles{});
         }
-        UpdateDaily(s);
-        ReadHandTicks(host, s);
+        UpdateDaily(host, s);
     }
     BuildPlace(s);
     Emit(host, o_place);
