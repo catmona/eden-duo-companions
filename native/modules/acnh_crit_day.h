@@ -68,4 +68,17 @@ struct Card {
     }
 };
 
+constexpr double DotAt(int h, int i) {
+    return 4 + (h - 8) / 4.0 * (1.5 + 1.5 * i);
+}
+
+constexpr unsigned UnderNow(double x, double wide, int h) {
+    unsigned bits = 0;
+    for (int i = 0; i < 3; ++i) {
+        const double l = x - DotAt(h, i), r = wide - x - DotAt(h, i);
+        bits |= (l > -5 && l < 5 ? 1u : 0u) << i | (r > -5 && r < 5 ? 1u : 0u) << (3 + i);
+    }
+    return bits;
+}
+
 } // namespace acnh::critday

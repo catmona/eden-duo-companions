@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "acnh_catalog.h"
+#include "acnh_crit_day.h"
 #include "acnh_draw.h"
 #include "acnh_shape.h"
 #include "acnh_types.h"
@@ -38,7 +39,6 @@ bool Pic(Art& art, int kind, int uid, int w, int h, int icon, Image& out) {
     return true;
 }
 
-/// skip: the end whose three dots stay away, 1 left, 2 right (the now line stands on them)
 void Hours(uint32_t mask, int w, int h, Image& out, bool wrap_ok, int skip) {
     const double cap = 12, step = (w - 2 * cap) / 24;
     out = Image(w, h);
@@ -73,9 +73,9 @@ void Hours(uint32_t mask, int w, int h, Image& out, bool wrap_ok, int skip) {
         return;
     const double d = (h - 8) / 4.0;
     for (int i = 0; i < 3; ++i)
-        for (int end = 1; end < 3; ++end) {
-            const double off = 4 + d * (1.5 + 1.5 * i), cx = end == 1 ? off : w - off;
-            if (end != skip)
+        for (int end = 0; end < 2; ++end) {
+            const double off = critday::DotAt(h, i), cx = end == 0 ? off : w - off;
+            if (!(skip >> (3 * end + i) & 1))
                 draw::FillRoundRect(out, cx - d / 2, h / 2.0 - d / 2, cx + d / 2, h / 2.0 + d / 2, d / 2, {255, 251, 233, 255});
         }
 }

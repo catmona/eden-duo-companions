@@ -3,6 +3,7 @@
 #define EDEN_ACNH_READER_ONLY 1
 #include "acnh_live.cpp"
 #include "acnh_live_extra.cpp"
+#include "acnh_page_read.h"
 #include "acnh_test_world.h"
 
 using namespace acnh;
@@ -80,10 +81,38 @@ struct Game {
     void Land(uint32_t id) {
         w.Set(Data + 0x1E34C0 + 0x10, id);
     }
+    void Actor(const char* label, float x, float z) {
+        const uint64_t mgr = Free + 0x300, comp = 0x100005000, npc = 0x100006000, at = 0x100007000;
+        const uint64_t names = 0x100008000, vt = Free + 0x380, state = Free + 0x3c0;
+        w.zeros.emplace_back(comp, 0x4000);
+        w.Set(PinData(g, live::PinActorList, 0, 1), uint64_t{0x100009000});
+        w.zeros.emplace_back(0x100009000, 0x1000);
+        w.Set(uint64_t{0x100009010}, comp + 0x290);
+        w.Set(uint64_t{0x100009020}, int32_t{1});
+        w.Set(comp, PinData(g, live::PinActorListComp, 0, 1));
+        w.Set(comp + 0x278, comp + 0x290);
+        w.Set(comp + 0x48, npc);
+        w.Set(comp + 0x290, mgr);
+        w.Set(npc, vt);
+        w.Set(vt + 0x10, Main + live::PinNpcActorName.offset);
+        w.Set(npc + 0x70, at);
+        w.Set(at + 0x278 + 8, int32_t{0});
+        w.Set(at + 0x278 + 0x38, uint32_t{1});
+        w.Set(at + 0x278 + 0x40, names);
+        w.Set(names + 8, state);
+        w.Put(state, "cWalk", 6);
+        w.Set(npc + 0x108, at);
+        w.Set(at + 0x16c, x);
+        w.Set(at + 0x174, z);
+        w.Put(npc + 0x3f4, label, std::strlen(label) + 1);
+    }
     live::LiveSnapshot& Tick(int64_t ms = 16) {
-        live::now_offset_ms += ms;
         live::Need need;
         need.chest = need.today = true;
+        return Tick(need, ms);
+    }
+    live::LiveSnapshot& Tick(const live::Need& need, int64_t ms = 16) {
+        live::now_offset_ms += ms;
         reader.Sample(g, need, snap);
         return shown.Step(snap, live::NowMs());
     }
@@ -249,6 +278,66 @@ void AHeldClockFindsNoVisitors() {
 }
 }
 
+void ATourReadsItsVillagerUnderEveryTab() {
+    for (int page = 1; page <= 6; ++page) {
+        Game a;
+        a.w.Put(Free + 0x200, "MysteryTour", 12);
+        a.Actor("cat02", 400.f, 500.f);
+        a.Tick(page_read::Wanted(page, false));
+        const auto& s = a.Tick(page_read::Wanted(page, false));
+        CHECK(s.stage_name == "MysteryTour" && s.villagers_ok);
+        CHECK(s.villagers.size() == 1 && std::string_view{s.villagers[0].label} == "cat02");
+        CHECK(!s.villagers.empty() && s.villagers[0].x == 400.f && s.villagers[0].z == 500.f);
+    }
+}
+
+std::string Read(const live::LiveSnapshot& s) {
+    std::string o;
+    for (const int64_t v : {int64_t(s.pockets_ok), int64_t(s.pocket_slots), s.wallet, s.miles, s.bank, int64_t(s.house_level),
+                            int64_t(s.chest_cap), int64_t(s.chest.size()), int64_t(s.storage_idle), int64_t(s.donated_ok),
+                            int64_t(s.donated.size()), int64_t(s.caught[1].size()), int64_t(s.wish), int64_t(s.recipes_ok),
+                            int64_t(s.flags_ok), int64_t(s.kabu_ok), int64_t(s.weather_today), int64_t(s.visitor_ok),
+                            int64_t(s.stock_ok), int64_t(s.cranny_ok), int64_t(s.nmp_order.size()), int64_t(s.fruit),
+                            int64_t(s.residents_ok), int64_t(s.structures.size()), int64_t(s.land_making.size()),
+                            int64_t(s.field_blocks.size()), int64_t(s.island_rev), int64_t(s.player_ok), int64_t(s.scene_ok),
+                            int64_t(s.actor_at), int64_t(s.villagers_ok), int64_t(s.villagers.size()), int64_t(s.phone_ui.ok)})
+        o += std::to_string(v) + ' ';
+    return o;
+}
+
+void TheLabLeavesOutWhatTheReaderLeavesAlone() {
+    bool live::Need::*const parts[] = {
+        &live::Need::pockets, &live::Need::money, &live::Need::critters, &live::Need::recipes, &live::Need::today,
+        &live::Need::island, &live::Need::residents, &live::Need::scene, &live::Need::profile, &live::Need::chest,
+        &live::Need::phone, &live::Need::kabu, &live::Need::villagers, &live::Need::museum, &live::Need::wish};
+    CHECK(sizeof(live::Need) == std::size(parts));
+    int cut = 0;
+    for (const bool alone : {false, true})
+        for (const auto& part : parts) {
+            live::Need all, need;
+            for (const auto p : parts)
+                all.*p = true, need.*p = !alone;
+            need.*part = alone;
+            Game whole, less;
+            for (Game* a : {&whole, &less}) {
+                a->Visitors();
+                a->Actor("cat02", 400.f, 500.f);
+                a->w.Set(PersonA + live::P::Fish, uint16_t{2215});
+                a->w.Set(PersonA + 0x67C75, uint8_t{1});
+                a->w.Set(Data + live::M::MuseumItems, uint16_t{2215});
+                a->Tick(a == &whole ? all : need);
+            }
+            const std::string full = Read(whole.snap);
+            need.Leave(whole.snap);
+            if (Read(whole.snap) != Read(less.snap))
+                std::printf("%d %zd\n full %s\n lab  %s\n read %s\n", alone, &part - parts, full.c_str(),
+                            Read(whole.snap).c_str(), Read(less.snap).c_str());
+            CHECK(Read(whole.snap) == Read(less.snap));
+            cut += full != Read(whole.snap);
+        }
+    CHECK(cut >= 20);
+}
+
 int main() {
     AGameThatStartsLateIsRead();
     OneFailedReadOfTheCodeEndsNothing();
@@ -257,6 +346,8 @@ int main() {
     AnotherIslandForgetsTheOldOne();
     AnotherPlayerIsReadAtOnce();
     AHeldClockFindsNoVisitors();
+    ATourReadsItsVillagerUnderEveryTab();
+    TheLabLeavesOutWhatTheReaderLeavesAlone();
     std::printf(fails ? "%d checks failed\n" : "acnh_live_reader_test: all passed\n", fails);
     return fails != 0;
 }

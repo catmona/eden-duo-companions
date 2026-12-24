@@ -7,10 +7,7 @@
 
 namespace acnh::museum {
 
-/// Blathers takes this row of a critter table (kind 0 insects, 1 fish, 2 sea creatures); res = the item's
-/// ItemParam ResName. WHY: the three StatusParam tables also hold the snowflakes, petals, leaves, feathers and
-/// a wisp piece, the rod's junk and bait, the Pearl and the communicator part; only the museum's 80, 80 and 40
-/// have a cage or tank of their own as furniture
+// WHY: the three StatusParam tables also hold junk, bait, petals and the Pearl; only what the museum takes has a tank as its ItemParam ResName
 constexpr bool Takes(int kind, std::string_view res) {
     constexpr std::array<std::string_view, 3> tank{"FtrInsect", "FtrFish", "FtrDiveFish"};
     return kind >= 0 && kind < 3 && res.starts_with(tank[static_cast<size_t>(kind)]);

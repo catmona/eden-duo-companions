@@ -87,9 +87,8 @@ public:
     std::vector<std::string> ItemIcons(uint16_t id, bool big);
     /// romfs Model/<archive>.Nin_NX_NVN.zs is there (a picture the game has; nothing is read).
     bool HasModel(std::string_view archive);
-    /// kind 0 insects, 1 fish, 2 sea creatures: the 80, 80 and 40 the museum takes (StatusParam row order).
+    /// kind 0 insects, 1 fish, 2 sea creatures (StatusParam row order).
     const std::vector<Critter>& Critters(int kind);
-    /// every row of that table: what a net, a rod or a dive can bring up, the junk and the Pearl too
     const std::vector<Critter>& CritterRows(int kind);
     const Critter* FindCritter(int kind, uint16_t uid);
     const std::vector<Villager>& Villagers();

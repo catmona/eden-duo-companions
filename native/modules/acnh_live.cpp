@@ -1261,9 +1261,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
         ReadScene(g, out);
     out.villagers.clear();
     out.villagers_ok = false;
-    if (((need.villagers && (out.stage_name == "MainField" || out.stage_name.starts_with("MysteryTour"))) ||
-         out.stage_name == "Title") &&
-        !(dead_domains & DPlayer))
+    if (need.Villagers(out.stage_name) && !(dead_domains & DPlayer))
         ReadVillagers(g, out);
     if (need.pockets && need.scene)
         ReadPocketCursor(g, out);
@@ -1620,6 +1618,7 @@ public:
     std::string lab_dir = lab::SwitchDir();
     bool lab_host = false;
     int lab_step = -1;
+    bool lab_island = false;
     lab::Scenario lab_scn;
     decltype(lab::Scenario::actions) lab_retry;
     decltype(lab::Scenario::actions) lab_note;
@@ -1690,6 +1689,7 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
             [&]() noexcept { ::new (static_cast<void*>(&live.publisher)) Publisher{live.services}; }();
             live.publisher.LabGatesSet(gates);
             live.shown = {};
+            live.lab_island = false;
             live.lab_retry.clear();
             LabActions(live);
         }
@@ -1741,6 +1741,7 @@ void LiveLabSet(Live* live, const lab::Scenario& scenario) {
         return;
     live->lab_host = true;
     live->lab_step = 0;
+    live->lab_island = false;
     live->lab_scn = scenario;
     live->lab_retry.clear();
     live->publisher.LabNewScenario();
@@ -1764,6 +1765,13 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
 #endif
     if (!lab_on)
         live->reader.Sample(g, need, live->snap);
+#if EDEN_ACNH_LAB
+    if (lab_on) {
+        live::Need kept = need;
+        kept.island = live->lab_island = live->lab_island || need.island;
+        kept.Leave(live->snap);
+    }
+#endif
     const live::Now read{live->snap};
     live::LiveSnapshot& shown = live->shown.Step(live->snap, live::NowMs());
 #if EDEN_ACNH_LAB

@@ -24,12 +24,11 @@ using namespace pub;
 namespace {
 constexpr int FactX = 548, FactPad = 20, FactGap = 12, FactBarX = 760, FactBarW = 360, FactBarMin = 200, FactBoxX = 882, FactBoxBarW = 220;
 
-/// the now line (10 px wide, its middle at x) stands on the three dots of an hours bar's end (24 px): that end goes without them; no dots unless the hours run over midnight
-std::string CoveredEnd(uint32_t hours, int x, int wide) {
-    constexpr int Reach = 24 + 5;
+std::string CoveredDots(uint32_t hours, int x, int wide) {
     if ((hours & 0x800001) != 0x800001 || (hours & 0xffffff) == 0xffffff)
         return "";
-    return x < Reach ? "&skip=1" : x > wide - Reach ? "&skip=2" : "";
+    const unsigned under = critday::UnderNow(x, wide, 24);
+    return under ? "&skip=" + std::to_string(under) : "";
 }
 
 std::string Clock(int h, bool de) {
@@ -375,7 +374,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         const int now_at = 12 + static_cast<int>((s.h + s.mi / 60.0) * bar_step);
         char mask[8];
         std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(row->hours & 0xffffff));
-        o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24&wrap=1" + (bar_left ? "&left=" + std::to_string(bar_left) : std::string{}) + CoveredEnd(row->hours, now_at, BarW - bar_left));
+        o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24&wrap=1" + (bar_left ? "&left=" + std::to_string(bar_left) : std::string{}) + CoveredDots(row->hours, now_at, BarW - bar_left));
         o_crit.I(p + "now.x", bar_left + now_at - 5);
     };
     for (int r = 0; r < HereRows; ++r)
@@ -517,7 +516,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         const int now_at = 12 + static_cast<int>((s.h + s.mi / 60.0) * bar_step);
         char mask[8];
         std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(row.hours & 0xffffff));
-        o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24&wrap=1" + (bar_left ? "&left=" + std::to_string(bar_left) : std::string{}) + CoveredEnd(row.hours, now_at, BarW - bar_left));
+        o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24&wrap=1" + (bar_left ? "&left=" + std::to_string(bar_left) : std::string{}) + CoveredDots(row.hours, now_at, BarW - bar_left));
         o_crit.I(p + "now.x", bar_left + now_at - 5);
     }
     for (int r = 0; r < critday::Card::Rows; ++r)
@@ -573,7 +572,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         char mask[8];
         std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(cr->hours & 0xffffff));
         const std::string bar = std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(from + wide) + "&h=24&wrap=1" +
-                                (from ? "&left=" + std::to_string(from) : std::string{}) + CoveredEnd(cr->hours, at, wide);
+                                (from ? "&left=" + std::to_string(from) : std::string{}) + CoveredDots(cr->hours, at, wide);
         o_crit.T("crit.c.h.bar", box ? std::string{} : bar);
         o_crit.T("crit.c.bar", box ? bar : std::string{});
         o_crit.I("crit.c.bar.on", !box && wide >= FactBarMin && (cr->hours & 0xffffff) != 0xffffff);

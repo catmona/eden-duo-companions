@@ -568,7 +568,7 @@ private:
 
     PageOut o_shop{"shop.on"};
     bool shop_dismissed = false; ///< the Island button sent it away until the next visit
-    bool shop_in = false;        ///< the player is inside Nook's Cranny (WhatToRead reads its values)
+    bool shop_in = false;        ///< the player is inside Nook's Cranny
     static bool ShopInside(const live::LiveSnapshot& s);
     void BuildShopMoment(const live::LiveSnapshot& s);
     PageOut o_catch;
@@ -607,11 +607,10 @@ private:
     bool nd_show = false, nd_was = false; ///< nd.on this tick / last tick
     int nd_mvisit = 0, nd_rows = 0;
     uint64_t nd_t0 = 0;
-    bool ev3_live = false; ///< the event page could show (WhatToRead reads its recipes and storage)
+    bool ev3_live = false; ///< the event page could show
     int ev3_learned = 0, ev3_total = 0, ev3_craft = 0;
     PageOut o_abd{"abd.on"};
     bool abd_in = false, abd_dismissed = false;
-    bool phone_was_open = false;   ///< the last sample had the phone up (WhatToRead then reads the home grid)
     int phone_app_last = -1;       ///< the app under the home cursor, kept for cExecContent if the grid is gone
     bool cpedia_dismissed = false;
     int CpediaKind(const live::LiveSnapshot& s);
@@ -621,7 +620,7 @@ private:
     bool m2_dismissed = false; ///< the Island button closed it until the moment changes
     CraftGate craft;           ///< the workbench craft screen's gate (acnh_craft_gate.h)
     CraftPage craft_pg;
-    int m2_was = 0, m2_scr = 0; ///< the moment asked for last tick; the one up (WhatToRead reads for it)
+    int m2_was = 0, m2_scr = 0; ///< the moment asked for last tick; the one up
     std::string m2_who;        ///< the speaker of the talk that is up (BuildCard), "" none
     int MomentAt(const live::LiveSnapshot& s) const;
     int Moment2Of(const live::LiveSnapshot& s);
@@ -634,7 +633,7 @@ private:
     void BuildMoments2(const live::LiveSnapshot& s);
     PageOut o_s2{"s2.on", {"s2.id"}};
     ClosedPages s2_closed;
-    bool s2_in = false;        ///< one of its screens is up (WhatToRead reads its values)
+    bool s2_in = false;        ///< one of its screens is up
     bool nookstop_in = false;  ///< the Nook Stop terminal / Nook Shopping is up (page_priority NookStop; s2 id 1)
     bool NookStopAt(const live::LiveSnapshot& s) const; ///< Resident Services, at the terminal (not a counter talk)
     void BuildShops2(const live::LiveSnapshot& s);
@@ -765,7 +764,7 @@ private:
     statelog::Logger sl_log;  ///< "ACNH state" line on a change (acnh_statelog.h)
     void LogState(const EdenDsmodHostApi& host, const live::LiveSnapshot& s);
     void UpdateClaims(const live::LiveSnapshot& s);
-    std::string card_who;  ///< whose card is up or built beforehand, "" none: what it draws from is read (WhatToRead)
+    std::string card_who;  ///< whose card is up or built beforehand, "" none
     std::string tc_key;    ///< (who, day, language) tc_out was built for
     int tc_on = 0;         ///< tc.on: the card art is up (the clock's phase is not idle)
     int tk_mode = 0;

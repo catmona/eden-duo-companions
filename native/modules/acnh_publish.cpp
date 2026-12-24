@@ -384,37 +384,7 @@ Publisher::Publisher(const Services& s) : services{s}, widths{s.romfs, s.fonts} 
 Publisher::~Publisher() = default;
 
 live::Need Publisher::WhatToRead() const {
-    live::Need n;
-    if (Prewarming()) {
-        n.pockets = n.money = n.critters = n.recipes = n.chest = n.today = n.profile = true;
-        n.island = n.residents = n.scene = n.phone = n.villagers = true;
-        return n;
-    }
-    const int page = craft_pg.Shown() ? 4 : this->page;
-    n.pockets = page == 2 || page == 4 || page == 5;
-    n.money = page == 2 || page == 5;
-    n.critters = true;
-    n.recipes = page == 4 || page == 2;
-    n.chest = page == 4 || page == 2;
-    n.today = page == 5 || page == 1 || page == 2;
-    n.kabu = page == 2;
-    n.profile = page == 5 || page == 1 || page == 2;
-    n.island = page == 1 || page == 5;
-    n.villagers = page == 1 || page == 5;
-    n.residents = page == 1 || page == 5 || page == 2;
-    n.scene = true;
-    // WHY: the phone's app (cExecContent) is told by the home grid's cursor, so the grid is read on every page while the phone is up
-    n.phone = page == 4 || page == 6 || pdrv.Busy() || phone_was_open;
-    n.recipes = n.recipes || n.phone;
-    n.pockets = n.money = n.recipes = n.chest = n.today = n.kabu = n.profile = true;
-    n.residents = n.museum = n.wish = true;
-    if (pg2_scr > 0)
-        n.phone = n.island = true;
-    if (HomeUnder())
-        n.today = n.island = n.villagers = true;
-    if (tailor_in)
-        n.villagers = true;
-    return n;
+    return page_read::Wanted(craft_pg.Shown() ? 4 : page, Prewarming() || pg2_scr > 0 || HomeUnder());
 }
 
 std::string Publisher::Msg(std::string_view path, std::string_view label, std::string_view fb) {
@@ -1413,8 +1383,6 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     const int native_app = s.phone_ui.ok && s.phone_ui.cursor >= 0 &&
                                    s.phone_ui.cursor < static_cast<int>(s.phone_ui.ids.size())
                                ? s.phone_ui.ids[s.phone_ui.cursor] : -1;
-    if (s.phone_ok)
-        phone_was_open = s.phone_open;
     diy_app = s.phone_open && s.phone.name == "cExecContent" && (native_app == 3 || native_app == 4);
     status.I("scene.diy", diy_app);
     status.I("scene.recipes", craft_pg.Shown() || diy_app);
