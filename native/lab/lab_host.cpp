@@ -519,29 +519,43 @@ int main(int argc, char** argv) {
         for (int li = 0; li < static_cast<int>(acnh::Lang::Count); ++li) {
             const auto l = static_cast<acnh::Lang>(li);
             const std::string_view folder = acnh::LangFolder(l);
-            int widest = 0, threes = 0, dishes = 0, things = 0, worded = 0;
+            int widest = 0, threes = 0, dishes = 0, whole3 = 0, whole2 = 0, unused = 0;
             std::string at;
-            const auto dish = [&](const std::string& t, int step) {
-                if (const int w = LineW(widths, t, 26) + step; w > widest)
-                    widest = w, at = t;
-                look("dish", t, t, 26, ListWrap2 - step);
+            const auto missing = [&](const std::string& dish, const std::vector<std::string>& things, int room) {
+                const MissWords b = NameMissing(widths, things, room);
+                const int wide = room - static_cast<int>(b.named) * MissStep - MissAir;
+                if (b.named == 0)
+                    fault("A MISSING THING HAS NO NAME", "dish", 26, dish, things.empty() ? "" : things[0]);
+                look("dish", dish, b.text, 26, wide);
+                if (std::count(b.text.begin(), b.text.end(), '\n') > 1)
+                    fault("THREE LINES", "dish", 26, dish, b.text);
+                return b.named == things.size();
             };
             for (const auto& r : catalog.Recipes())
                 if (r.data_type == acnh::Crc32("Cooking")) {
                     const std::string name = catalog.PocketItemName(l, r.item, 0, false);
                     const bool three = LineW(widths, name, 26) <= ListWrap3;
-                    dish(name, 0);
+                    if (const int w = LineW(widths, name, 26); w > widest)
+                        widest = w, at = name;
+                    look("dish", name, name, 26, ListWrap2);
                     if (r.materials.size() > static_cast<size_t>(MissMax))
                         fault("MORE THAN THE TILE HOLDS", "dish", 32, name, std::to_string(r.materials.size()));
-                    for (const auto& [m, count] : r.materials) {
-                        const std::string t = catalog.PocketItemName(l, m, 0, false);
-                        dish(t, MissStep + MissAir);
-                        ++things, worded += LineW(widths, t, 26) <= MissWrap3 - MissStep - MissAir ? 1 : 0;
+                    std::vector<std::string> all;
+                    for (const auto& [m, count] : r.materials)
+                        all.push_back(catalog.PocketItemName(l, m, 0, false));
+                    // WHY: the recipe table keeps dishes of older games' fruit (2524 lemon, 2526 perfect apple); most languages have no name for that fruit, and no player has it
+                    if (std::any_of(all.begin(), all.end(), [](const std::string& t) { return t.empty(); })) {
+                        ++unused;
+                    } else if (!all.empty()) {
+                        for (const std::string& t : all)
+                            missing(name, {t}, ListWrap2);
+                        whole2 += missing(name, all, ListWrap2) ? 1 : 0;
+                        whole3 += NameMissing(widths, all, MissWrap3).named == all.size() ? 1 : 0;
                     }
                     ++dishes, threes += three ? 1 : 0;
                 }
-            std::printf("LAB GOODS %.*s dishes: %d of %d fit a row of three, widest \"%s\" %d of %d, a missing thing's name beside its picture %d of %d\n", static_cast<int>(folder.size()), folder.data(), threes, dishes,
-                        at.c_str(), widest, ListWrap2, worded, things);
+            std::printf("LAB GOODS %.*s dishes: %d of %d fit a row of three, widest \"%s\" %d of %d, all they need named in rows of three %d, of two %d, %d with a thing the game has no name for\n", static_cast<int>(folder.size()), folder.data(), threes, dishes,
+                        at.c_str(), widest, ListWrap2, whole3, whole2, unused);
         }
         for (const char* t : {"\u6728\u88fd\u306etablecloth", "\u6728\u88fd\u306e\u30c6\u30fc\u30d6\u30ebtablecloth", "\uac00\uad6c\uc138\ud2b8tablecloth", "\u30ac\u30fc\u30c7\u30f3-\u30c6\u30fc\u30d6\u30eb\u30bb\u30c3\u30c8", "\u6728\u88fd-tablecloth",
                               "\u30ab\u3099\u30fc\u30c6\u3099\u30f3\u30c6\u30fc\u30d5\u3099\u30eb\u30bb\u30c3\u30c8", "\uff7a\uff9e\uff70\uff99\uff83\uff9e\uff9d\uff84\uff9b\uff8c\uff68\uff70\uff7a\uff9e\uff70\uff99\uff83\uff9e\uff9d\uff84\uff9b\uff8c\uff68\uff70",

@@ -5,6 +5,7 @@
 #include "acnh_publish_detail.h"
 
 #include <algorithm>
+#include <array>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -273,6 +274,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     int p2y = 0;
     bool band_gap = false;
     int list_n = 0, list_cols = 0;
+    std::array<bool, 6> list_two{};
+    bool dishes = false;
     const auto pill = [&](const char* n, const std::string& t, const std::string& note) {
         const std::string p = std::string{"m2."} + n;
         const int pw = std::clamp(w34(t) + 48, 120, 700);
@@ -306,6 +309,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     struct Row {
         std::string i, n, b, v, q, nc;
         std::vector<std::string> m = {};
+        bool dish = false;
     };
     const auto list = [&](int cols, std::vector<Row> rs, const std::string& empty, int cur = -1) {
         const int n = std::min<int>(6, static_cast<int>(rs.size()));
@@ -318,7 +322,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             const std::string p = "m2.g" + std::to_string(j) + ".";
             const Row r = j < n && j < cols * 2 ? rs[j] : Row{};
             o.I(p + "on", j < n && j < cols * 2 ? 1 : 0);
-            o.I("m2.c2." + std::to_string(j), cols == 2 && j < n && j < 4 ? 1 : 0);
+            o.I("m2.c2." + std::to_string(j), cols == 2 && j < n && j < 4 && !r.dish ? 1 : 0);
+            o.I("m2.d2." + std::to_string(j), cols == 2 && j < n && j < 4 && r.dish ? 1 : 0);
             o.I("m2.c3." + std::to_string(j), cols == 3 && j < n ? 1 : 0);
             o.T(p + "i", r.i);
             o.T(p + "n", r.n);
@@ -326,6 +331,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             o.T(p + "v", r.v);
             o.I(p + "vx", r.b.empty() ? -34 : 0);
             o.T(p + "q", r.q);
+            list_two[static_cast<size_t>(j)] = r.q.find('\n') != std::string::npos;
+            dishes = dishes || r.dish;
             const int miss = std::min<int>(pub::MissMax, static_cast<int>(r.m.size()));
             for (int k = 0; k < pub::MissMax; ++k)
                 o.T(p + "m." + std::to_string(k), k < miss ? r.m[static_cast<size_t>(k)] : std::string{});
@@ -589,27 +596,30 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                     chips.push_back({icon(m, 40), "needs " + Num(n) + " \xC2\xB7  has " + Num(on_hand(m))});
             }
         }
-        // WHY: every missing ingredient has its picture; their names follow where all of them fit
         const auto names = [&](const std::vector<uint16_t>& miss, int room) {
-            std::string t;
+            std::vector<std::string> things;
             for (const uint16_t m : miss)
-                t += (t.empty() ? "" : ", ") + lower(name_of(m));
-            return pub::LineW(widths, t, 26) <= room - static_cast<int>(miss.size()) * pub::MissStep - pub::MissAir ? t : std::string{};
+                things.push_back(lower(name_of(m)));
+            return pub::NameMissing(widths, things, room);
         };
-        const auto grid = pub::RowsOfDishes(mine.size() - 1, [&](size_t k) { return pub::LineW(widths, name_of(mine[k + 1]->item), 26) <= pub::ListWrap3; });
+        const auto grid = pub::RowsOfDishes(mine.size() - 1, [&](size_t k) {
+            const auto& r = *mine[k + 1];
+            const auto miss = missing(r);
+            return pub::LineW(widths, name_of(r.item), 26) <= pub::ListWrap3 && (can(r) > 0 || names(miss, pub::MissWrap3).named == miss.size());
+        });
         const bool three = grid.cols == 3;
         std::vector<Row> rs;
         for (const size_t k : grid.shown) {
             const auto& r = *mine[k + 1];
             const auto miss = missing(r);
-            Row row{art(r.item, 52), name_of(r.item), "", "", can(r) > 0 ? "Ready to cook" : names(miss, three ? pub::MissWrap3 : pub::ListWrap2)};
-            if (can(r) <= 0)
-                for (const uint16_t m : miss)
-                    row.m.push_back(icon(m, 32));
+            const pub::MissWords words = can(r) > 0 ? pub::MissWords{"Ready to cook"} : names(miss, three ? pub::MissWrap3 : pub::ListWrap2);
+            Row row{art(r.item, 52), name_of(r.item), "", "", words.text};
+            row.dish = true;
+            for (size_t k = 0; k < words.named; ++k)
+                row.m.push_back(icon(miss[k], 32));
             rs.push_back(std::move(row));
         }
-        const bool any_missing = std::any_of(rs.begin(), rs.end(), [](const Row& r) { return !r.m.empty(); });
-        pill("p2", rs.empty() ? "" : "Your other recipes", any_missing ? "small picture: what you still need" : "");
+        pill("p2", rs.empty() ? "" : "Your other recipes", "");
         list(three ? 3 : 2, rs, "");
         break;
     }
@@ -924,14 +934,21 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     o.I("m2.p2dy", p2dy);
     o.I("m2.p2dy2", p2dy);
     // WHY: critic 12-17: cooking and remake tiles had 8 px above and below their two lines; lifted pages have room under the card, so their tiles grow 16 px and the card 31 px
-    const bool c3t = (want == 2 || (want == 3 && !p1_on)) && list_cols == 3 && list_n > 0;
-    o.I("m2.c3t", c3t ? 1 : 0);
+    const bool c3t = (dishes || (want == 3 && !p1_on && list_cols == 3)) && list_n > 0;
+    // WHY: patch_r1223fu31.cooking: with a detail on two lines the tiles are 112 px high, 124 px apart, and the card ends 14 px lower
+    const bool two = c3t && std::any_of(list_two.begin(), list_two.end(), [](bool b) { return b; });
+    o.I("m2.c3t", two ? 2 : c3t ? 1 : 0);
     const int songs_dy = tag_tiles && list_cols == 3 ? 7 : 0;
     o.I("m2.c3b1", p2dy + songs_dy);
     o.I("m2.c3b2", p2dy + songs_dy);
-    o.I("m2.c3y1", p2dy + songs_dy + (c3t ? 8 : 0));
-    o.I("m2.c3y2", p2dy + songs_dy + (c3t ? 23 : 0));
-    o.I("m2.p2dyb", p2dy + songs_dy + (c3t ? 31 : 0));
+    const int row_y[] = {p2dy + songs_dy + (two ? 12 : c3t ? 8 : 0), p2dy + songs_dy + (two ? 33 : c3t ? 23 : 0)};
+    o.I("m2.c3y1", row_y[0]);
+    o.I("m2.c3y2", row_y[1]);
+    o.I("m2.p2dyb", p2dy + songs_dy + (two ? 45 : c3t ? 31 : 0));
+    for (int j = 0; j < 6; ++j) {
+        const int up = list_two[static_cast<size_t>(j)] ? 12 : 0;
+        o.I("m2.g" + std::to_string(j) + ".ny", row_y[j / std::max(1, list_cols) % 2] - up);
+    }
     o.I("m2.t2l", tiles_n == 2 && !tag_tiles && !short_tiles ? 1 : 0);
     o.I("m2.t2s", tiles_n == 2 && !tag_tiles && short_tiles ? 1 : 0);
     o.I("m2.tg", tiles_n == 2 && tag_tiles ? 1 : 0);

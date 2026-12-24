@@ -111,7 +111,40 @@ inline std::string FitName(TextWidth& w, const std::string& name, int px, int ro
 }
 
 // WHY: patch_r1223fu31.cooking: the room a dish's tile has for words in rows of three and of two; each thing it still misses is a 32 px picture, 36 px apart, the most a recipe takes is six
-constexpr int MissStep = 36, MissAir = 4, MissMax = 6, ListWrap3 = 289, ListWrap2 = 482, MissWrap3 = 268;
+constexpr int MissStep = 36, MissAir = 4, MissMax = 6, ListWrap3 = 289, ListWrap2 = 463, MissWrap3 = 268;
+
+struct MissWords {
+    std::string text;
+    size_t named = 0;
+};
+
+/// The names of the things a dish still misses, on two lines beside the pictures of the ones named; "and N more" for what the two lines cannot hold.
+inline MissWords NameMissing(TextWidth& w, const std::vector<std::string>& things, int room) {
+    for (size_t named = things.size(); named > 0; --named) {
+        const int wide = room - static_cast<int>(named) * MissStep - MissAir;
+        std::vector<std::string> parts;
+        for (size_t k = 0; k < named; ++k)
+            parts.push_back(things[k] + (k + 1 < named && (k + 2 < named || named < things.size()) ? "," : ""));
+        if (named < things.size())
+            parts.push_back("and " + std::to_string(things.size() - named) + " more");
+        else if (named > 1)
+            parts.back() = "and " + parts.back();
+        const auto joined = [&](size_t a, size_t b) {
+            std::string t;
+            for (size_t k = a; k < b; ++k)
+                t += (k > a ? " " : "") + parts[k];
+            return t;
+        };
+        if (const std::string t = joined(0, parts.size()); LineW(w, t, 26) <= wide)
+            return {t, named};
+        for (size_t cut = parts.size() - 1; cut > 0; --cut)
+            if (const std::string a = joined(0, cut), b = joined(cut, parts.size()); LineW(w, a, 26) <= wide && LineW(w, b, 26) <= wide)
+                return {a + "\n" + b, named};
+        if (const Broken b = EvenBreaks(w, joined(0, parts.size()), 26, wide, 2, things.size() == 1); !b.text.empty())
+            return {b.text, named};
+    }
+    return {};
+}
 
 inline bool AllFit(TextWidth& w, const std::vector<Good>& goods, const GoodsForm& form) {
     return std::all_of(goods.begin(), goods.end(), [&](const Good& g) {
@@ -169,7 +202,9 @@ int GoodsTiles(O& o, TextWidth& w, const std::string& pre, const std::vector<Goo
         o.T(p + "tag", g.donated ? std::string{} : g.tag);
         o.T(p + "owl", g.donated ? g.tag : std::string{});
         o.I(p + "own", g.donated ? 1 : 0);
-        o.I(p + "brown", !g.tag.empty() && !g.real ? 1 : 0);
+        o.I(p + "brown", !g.tag.empty() && !g.real && g.tag != "New" && g.tag != "Fake" ? 1 : 0);
+        o.I(p + "red", g.tag == "New" ? 1 : 0);
+        o.I(p + "grey", g.tag == "Fake" ? 1 : 0);
         o.I(p + "green", !g.tag.empty() && g.real ? 1 : 0);
         o.I(p + "dim", k < n && g.dim ? 1 : 0);
         if (!trims)

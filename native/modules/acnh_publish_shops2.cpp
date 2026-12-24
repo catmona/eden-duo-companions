@@ -419,7 +419,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             s1 = 1;
             if (price > 0 && wallet_ok)
                 t1.push_back({"Enough Bells for", Num(n), "costs " + Num(n * price), 2, icon(kabu, 44)});
-            t1.push_back({cash > wallet ? "Bells after" : "Wallet after", price > 0 && wallet_ok ? Num(cash - n * price) : "",
+            t1.push_back({cash > wallet ? "Wallet and Bell bags after" : "Wallet after", price > 0 && wallet_ok ? Num(cash - n * price) : "",
                           price > 0 && wallet_ok ? "if you buy them all" : "", 1, ""});
         } else {
             fact = "Sundays, 5 AM till noon";
