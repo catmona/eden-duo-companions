@@ -94,6 +94,7 @@ constexpr uint32_t RowBase = 0x1f8, RowCount = 0x1d8, RowArray = 0x1e0;
 constexpr uint32_t RecStride = 0x13f0, RecCursor = 0x10, RecValid = 0x13d4, RecValid2 = 0x13d6;
 // WHY: the game reads the tool request R+0x4E0 only in 0x244d010 from EnterWait 0x226a88c (next return to cWait); 1 = put away, N >= 2 = the first pocket slot of outfit class N; 0x2435300 does not clear it when it refuses, so the module does
 constexpr uint32_t RecRequest = 0x4e0;
+constexpr uint64_t TakeMs = 3000;
 constexpr int ReqWaitMax = 150;
 // WHY: held-item override record: [g]+0x284+no*0xc {item 8 B, u16 flags}, active byte +9
 constexpr uint32_t OverrideRec = 0x284, OverrideStride = 0xc;
@@ -1116,6 +1117,10 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
     }
 }
 
+bool Writer::Linked(const View& v) const {
+    return drive.req_swapped && v.p.tool == drive.item && LinkedSlot(v.p) == drive.req_first;
+}
+
 bool Writer::Unswap(const View& v, bool with_record) {
     if (!drive.req_swapped)
         return true;
@@ -1126,8 +1131,7 @@ bool Writer::Unswap(const View& v, bool with_record) {
         return false;
     std::vector<Op> ops;
     std::string w;
-    const bool taken = with_record && v.req == 0 && v.comp_ok && v.comp_item == drive.item &&
-                       v.p.tool == drive.item && LinkedSlot(v.p) == drive.req_first;
+    const bool taken = with_record && v.req == 0 && v.comp_ok && v.comp_item == drive.item && Linked(v);
     if (taken) {
         if (!BuildReqSwapBack(v.p, drive.target, drive.req_first, v.cursor_rec, ops, w) &&
             (w != "cursor" || !BuildMove(v.p, drive.target, drive.req_first, ops, w)))
@@ -1135,15 +1139,6 @@ bool Writer::Unswap(const View& v, bool with_record) {
     } else {
         if (!BuildMove(v.p, drive.target, drive.req_first, ops, w))
             return false;
-        // WHY: the game can take the tool after this tick read the pockets; the batch then fails on the link and the next tick reads again
-        const int linked = LinkedSlot(v.p);
-        if (linked != drive.target && linked != drive.req_first) {
-            Op same;
-            same.off = ToolLink, same.size = 2;
-            std::memcpy(same.expect.data(), v.p.link.data(), 2);
-            same.value = same.expect;
-            ops.push_back(same);
-        }
     }
     if (!Apply(v, ops))
         return false;
@@ -1161,9 +1156,16 @@ bool Writer::Withdraw(const live::Guest& g, uint32_t& was) {
         return true;
     if (!g.Get(drive.record + RecRequest, was))
         return false;
-    return was != drive.req_cls ||
-           ApplyAbs(drive.record + RecRequest, reinterpret_cast<const uint8_t*>(&drive.req_cls),
-                    reinterpret_cast<const uint8_t*>(&zero), 4);
+    if (was != drive.req_cls)
+        return true;
+    drive.req_zeroed = ApplyAbs(drive.record + RecRequest, reinterpret_cast<const uint8_t*>(&drive.req_cls),
+                                reinterpret_cast<const uint8_t*>(&zero), 4);
+    return drive.req_zeroed;
+}
+
+// WHY: the game clears the request first and links the tool to the slot it lay in only when its cToolChange state starts, so a swap back in between leaves the link on the other tool
+bool Writer::Taking() const {
+    return drive.req_swapped && !drive.req_zeroed && !drive.req_linked;
 }
 
 bool Writer::Undo(const live::Guest& g, const View& v, bool last_try) {
@@ -1174,8 +1176,8 @@ bool Writer::Undo(const live::Guest& g, const View& v, bool last_try) {
     // WHY: the game takes the first tool of the class for a waiting request, and after the swap back that is another tool
     if (v.table == drive.table && !Withdraw(g, was))
         return last_try;
-    if (v.rec == drive.record && was != v.req)
-        return false;
+    if (v.table == drive.table && Taking())
+        return last_try || (drive.undo_ms && live::NowMs() - drive.undo_ms >= TakeMs);
     return Unswap(v, v.rec == drive.record) || last_try;
 }
 
@@ -1192,13 +1194,14 @@ void Writer::StepDrive(const live::Guest& g, const live::Now& s, const View& v,
     const uint64_t now = live::NowMs(), age = now - drive.start_ms;
     const bool expired = age >= TimeoutMs + UndoMs;
     drive.readable = view_ok && (!drive.record || v.rec);
+    drive.req_linked = drive.req_linked || (drive.readable && v.per == drive.personal && v.req == 0 && Linked(v));
     if (!drive.readable) {
         drive.cancelled = true;
         drive.undo_ms = 0;
         uint32_t was = 0;
         if (!drive.req_owned || age >= TimeoutMs + UndoMs + RetryMs ||
             (expired && view_ok && v.per == drive.personal && v.table && v.table == drive.table &&
-             Withdraw(g, was) && Unswap(v, false)))
+             Withdraw(g, was) && (Linked(v) || !Taking()) && Unswap(v, false)))
             stop(3, "save");
         return;
     }

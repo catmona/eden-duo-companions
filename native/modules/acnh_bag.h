@@ -113,10 +113,10 @@ struct Op {
 };
 
 /// Rearrange: swap companion slots a and b (items + favourite bytes; the ToolPack link follows the
-/// held item). <= 5 ops. False (+why) when the move is not allowed.
+/// held item, and is expected unchanged when it does not move). 5 ops. False (+why) when the move is not allowed.
 bool BuildMove(const Pockets& p, int a, int b, std::vector<Op>& ops, std::string& why);
 /// Change the held tool to slot s while a tool is out (comp_item = the hand's current item):
-/// ToolPack item + link and the hand component, 3 ops. `holdable` = the SetTool test result.
+/// ToolPack item + link and the hand component, and the slot still holds the item, 4 ops. `holdable` = the SetTool test result.
 bool BuildEquip(const Pockets& p, int s, const Item8& comp_item, bool holdable,
                 std::vector<Op>& ops, std::string& why);
 // ---- any-slot silent equip through the deferred request R+0x4E0 (r7-equip.md) -----------------
@@ -287,6 +287,8 @@ private:
         int req_first =
             -1; ///< the class's first slot swapped with the target for the request (-1 none)
         bool req_owned = false; ///< this drive successfully placed the pending request
+        bool req_zeroed = false; ///< this drive took the pending request back itself
+        bool req_linked = false; ///< the game linked the requested tool to its slot
         bool cancelled = false; ///< only owned cleanup may run after a gate closes
         uint64_t personal = 0, actor = 0, record = 0, table = 0; ///< identity at drive acceptance
         int player_no = -1;
@@ -325,8 +327,10 @@ private:
     bool ApplyAbs(uint64_t at, const uint8_t* expect, const uint8_t* value, uint8_t size);
     void StepDrive(const live::Guest& g, const live::Now& s, const View& v, bool view_ok,
                    bool forward_allowed, std::string& press);
+    bool Linked(const View& v) const;
     bool Unswap(const View& v, bool with_record = true);
     bool Withdraw(const live::Guest& g, uint32_t& was);
+    bool Taking() const;
     bool Undo(const live::Guest& g, const View& v, bool last_try);
     void StartMenuDrive();
     void Release();

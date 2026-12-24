@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -27,11 +28,14 @@ constexpr uint64_t RecPtr = 0x113000000, Rec = 0x114000000, Masks = 0x115000000;
 
 std::vector<uint64_t> refused;
 int refuse_batch = 0;
+std::function<void(const EdenDsmodWriteOp&)> before_write;
 
 EdenDsmodBool WriteBatch(void* u, const EdenDsmodWriteOp* ops, uint32_t n) {
     World& w = *static_cast<World*>(u);
     if (refuse_batch > 0 && --refuse_batch == 0)
         return false;
+    if (before_write)
+        before_write(ops[0]);
     for (uint32_t i = 0; i < n; ++i)
         for (const uint64_t at : refused)
             if (ops[i].address == at)
@@ -430,42 +434,163 @@ void AReloadTakesTheDriveBack() {
     CHECK(idle.w.writes == 0);
 }
 
+void Hold(Game& a, bag::Item8 item, int slot) {
+    a.w.Put(Per + bag::ToolItem, item.data(), 8);
+    a.w.Set(Per + bag::ToolLink, static_cast<uint16_t>(slot << 8));
+    a.w.Put(Comp + bag::CompItem, item.data(), 8);
+}
+
+bool ToolInItsSlot(Game& a) {
+    return a.Pocket(a.w.Get<uint16_t>(Per + bag::ToolLink) >> 8) == a.w.Get<bag::Item8>(Per + bag::ToolItem);
+}
+
+int CountRods(Game& a) {
+    int n = 0;
+    for (int i = 0; i < 20; ++i)
+        n += (a.Pocket(i) == Rod) + (a.Pocket(i) == OldRod);
+    return n;
+}
+
+Game& Swapped(Game& a) {
+    a.Tick(Game::Outside());
+    CHECK(a.Do("bag_equip", 2));
+    for (int i = 0; i < 5; ++i)
+        a.Tick(Game::Outside());
+    CHECK(a.Request() == RodClass && a.Pocket(1) == OldRod && a.Pocket(2) == Rod);
+    return a;
+}
+
 void AToolTakenDuringTheUndoKeepsItsSlot() {
-    enum Way { Cancelled, TimedOut, Ended, Unread };
-    for (const auto& [way, read] : {std::pair{Cancelled, 1}, {Cancelled, 2}, {TimedOut, 2}, {Ended, 1}, {Ended, 2}, {Unread, 1}}) {
+    enum Way { Cancelled, TimedOut, Ended, Unread, Ways };
+    static const char* const What[Ways] = {"cancelled", "timed out", "module gone", "record unread to the end"};
+    enum When { FirstRead = 1, SecondRead = 2, Write = 3 };
+    for (int way = 0; way < Ways; ++way)
+        for (const int when : {FirstRead, SecondRead, Write})
+            for (const int later : {0, 1, 2, -1}) {
+                if ((way == TimedOut && when == FirstRead) || (way == Unread && when == SecondRead))
+                    continue;
+                Game a{true};
+                Swapped(a);
+                int reads = 0, clear_at = -1, tick = 0;
+                const auto take = [&] {
+                    clear_at = tick;
+                    a.w.Set(Rec + 0x4e0, uint32_t{0});
+                    if (later == 0)
+                        Hold(a, OldRod, 1);
+                };
+                a.w.before_read = [&](uint64_t at) {
+                    if (at == Rec + 0x4e0 && clear_at < 0 && ++reads == when)
+                        take();
+                };
+                before_write = [&](const EdenDsmodWriteOp& op) {
+                    if (op.address == Rec + 0x4e0 && clear_at < 0 && when == Write)
+                        take();
+                };
+                if (way == Unread)
+                    Valid(a, false);
+                if (way == Ended)
+                    End(a.writer);
+                for (; tick < 2500 && (a.writer.DriveBusy() || (later > 0 && clear_at >= 0 && tick <= clear_at + later)); ++tick) {
+                    if (later > 0 && clear_at >= 0 && tick == clear_at + later)
+                        Hold(a, OldRod, 1);
+                    reads = 0;
+                    a.Tick(way == Cancelled ? Game::Held() : Game::Outside(), way == Unread ? 500 : 16);
+                }
+                a.w.before_read = nullptr, before_write = nullptr;
+                const bool back = a.Pocket(1) == Rod && a.Pocket(2) == OldRod, stays = a.Pocket(1) == OldRod && a.Pocket(2) == Rod;
+                const bool may_stay = later == -1 || way == Ended || way == Unread;
+                if (clear_at < 0 || a.writer.DriveBusy() || a.Request() || !ToolInItsSlot(a) || CountRods(a) != 2 || !(back || (may_stay && stays)) ||
+                    (later == -1 && !stays)) {
+                    std::printf("FAIL %s, the game clears the request at %s %d and links the tool %d ticks later: cleared=%d busy=%d request=%u, %s, the linked slot holds %s\n", What[way],
+                                when == Write ? "write" : "read", when == Write ? 1 : when, later, clear_at >= 0, a.writer.DriveBusy(), a.Request(),
+                                back ? "swapped back" : "left swapped", ToolInItsSlot(a) ? "the tool" : "another item");
+                    ++fails;
+                }
+            }
+}
+
+void AToolPutAwayAfterTheTakeIsNotWaitedFor() {
+    Game a{true};
+    Swapped(a);
+    a.w.Set(Rec + 0x4e0, uint32_t{0});
+    Hold(a, OldRod, 1);
+    a.w.before_read = [&, n = 0](uint64_t at) mutable {
+        if (at == Rec + 0x4e0 && n++ == 0)
+            Hold(a, Net, 0);
+    };
+    int ticks = 0;
+    for (; ticks < 400 && a.writer.DriveBusy(); ++ticks) {
+        a.Tick(Game::Outside());
+        CHECK(ToolInItsSlot(a));
+    }
+    CHECK(ticks < 400 && a.Pocket(1) == Rod && a.Pocket(2) == OldRod);
+}
+
+void AMoveChecksTheHeldTool() {
+    for (const bool torn : {false, true}) {
+        Game a{true};
+        a.Tick(Game::Outside());
+        CHECK(a.Do("bag_move", 1 * 64 + 5));
+        a.w.before_read = [&, done = false](uint64_t at) mutable {
+            if (at == (torn ? Per + bag::ToolLink : Rec + 0x4e0) && !std::exchange(done, true))
+                Hold(a, Rod, 1);
+        };
+        a.Tick(Game::Outside());
+        a.w.before_read = nullptr;
+        CHECK(ToolInItsSlot(a) && CountRods(a) == 2);
+    }
+}
+
+void AFirstSwapChecksTheHeldTool() {
+    for (int at_tick = 0; at_tick < 6; ++at_tick) {
         Game a{true};
         a.Tick(Game::Outside());
         CHECK(a.Do("bag_equip", 2));
-        for (int i = 0; i < 5; ++i)
+        for (int i = 0; i < 8; ++i) {
+            a.w.before_read = [&](uint64_t at) {
+                if (at == Rec + 0x4e0 && i == at_tick && a.Hand() == Net)
+                    Hold(a, Rod, a.Pocket(1) == Rod ? 1 : 2);
+            };
             a.Tick(Game::Outside());
-        CHECK(a.Request() == RodClass && a.Pocket(1) == OldRod && a.Pocket(2) == Rod);
-        int reads = 0;
-        bool taken = false;
-        a.w.before_read = [&, at_read = read](uint64_t at) {
-            if (at != Rec + 0x4e0 || taken || ++reads != at_read)
-                return;
-            taken = true;
-            a.w.Set(Rec + 0x4e0, uint32_t{0});
-            a.w.Put(Per + bag::ToolItem, OldRod.data(), 8);
-            a.w.Set(Per + bag::ToolLink, uint16_t{0x0100});
-            a.w.Put(Comp + bag::CompItem, OldRod.data(), 8);
-        };
-        if (way == Unread)
-            Valid(a, false);
-        if (way == Ended)
-            End(a.writer);
-        for (int i = 0; i < 1200 && a.writer.DriveBusy(); ++i) {
-            reads = 0;
-            a.Tick(way == Cancelled ? Game::Held() : Game::Outside(), way == Unread ? 500 : 16);
+            a.w.before_read = nullptr;
+            CHECK(ToolInItsSlot(a) && CountRods(a) == 2);
         }
-        a.w.before_read = nullptr;
-        const int slot = a.w.Get<uint16_t>(Per + bag::ToolLink) >> 8;
-        if (!taken || a.writer.DriveBusy() || a.Request() || a.Pocket(slot) != a.w.Get<bag::Item8>(Per + bag::ToolItem) || a.Pocket(1) != Rod || a.Pocket(2) != OldRod) {
-            std::printf("FAIL the game takes the tool before read %d of the request, way %d: taken=%d busy=%d request=%u, the tool's slot %d holds %s\n", read, way,
-                        taken, a.writer.DriveBusy(), a.Request(), slot, a.Pocket(slot) == Rod ? "the other rod" : "the rod in the hand");
-            ++fails;
-        }
+        CHECK(a.Hand() == Rod);
     }
+}
+
+void ADirectEquipChecksTheSlot() {
+    Game a{true};
+    a.w.Set(Rec + 0x4e0, uint32_t{9});
+    a.Tick(Game::Outside());
+    CHECK(a.Do("bag_equip", 1));
+    a.w.before_read = [&, done = false](uint64_t at) mutable {
+        if (at == Rec + 0x4e0 && !std::exchange(done, true))
+            a.w.Put(Per + bag::ItemPocket + 8, bag::EmptyItem.data(), 8);
+    };
+    a.Tick(Game::Outside());
+    a.w.before_read = nullptr;
+    CHECK(!a.writer.DriveBusy() && ToolInItsSlot(a) && a.Hand() == Net);
+    Game b{true};
+    b.w.Set(Rec + 0x4e0, uint32_t{9});
+    b.Tick(Game::Outside());
+    CHECK(b.Do("bag_equip", 1));
+    b.Tick(Game::Outside());
+    CHECK(!b.writer.DriveBusy() && ToolInItsSlot(b) && b.Hand() == Rod);
+}
+
+void PocketsThatChangeDuringTheReadAreNotUsed() {
+    Game a{true};
+    a.Tick(Game::Outside());
+    CHECK(a.Do("bag_move", 1 * 64 + 5));
+    a.w.before_read = [&, n = 0](uint64_t at) mutable {
+        if (at == Per + bag::ItemBag && ++n == 2)
+            a.w.Put(Per + bag::ItemPocket + 8, bag::EmptyItem.data(), 8);
+    };
+    const int writes = a.w.writes;
+    a.Tick(Game::Outside());
+    a.w.before_read = nullptr;
+    CHECK(a.w.writes == writes && a.Pocket(1) == bag::EmptyItem && a.Pocket(5) == bag::EmptyItem);
 }
 
 void AnotherTableKeepsBothAtTheEnd() {
@@ -679,6 +804,11 @@ int main() {
     OneFailedReadOfTheCodeKeepsTheTools();
     AReloadTakesTheDriveBack();
     AToolTakenDuringTheUndoKeepsItsSlot();
+    AToolPutAwayAfterTheTakeIsNotWaitedFor();
+    AMoveChecksTheHeldTool();
+    AFirstSwapChecksTheHeldTool();
+    ADirectEquipChecksTheSlot();
+    PocketsThatChangeDuringTheReadAreNotUsed();
     AnotherTableKeepsBothAtTheEnd();
     ARefusedSwapBackIsTriedAgain();
     ARequestThatRefusesTheWriteKeepsTheSwap();
