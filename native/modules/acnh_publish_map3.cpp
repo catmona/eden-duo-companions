@@ -154,7 +154,7 @@ std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int*
 namespace {
 // WHY: patch_r1223fu30.py _museum_tiles draws the names this wide, "horned beetle" needs it
 constexpr int MusNameW = 208;
-constexpr int MusTextW = 198, NameLine = 22, NameRise = 28;
+constexpr int NameLine = 22, NameRise = 28;
 
 bool Prop(const char* name) {
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
@@ -393,9 +393,9 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         const std::string when = WhenText(r.stay, r.need, s.h, de);
         const auto join = [&] { return place + (place.empty() ? "" : ", ") + when; };
         // WHY: the line under the name is one line (pipeline patch_rdmap1.py MUS_W) so the price row stays level across the row
-        if (DrawnW(widths, join(), 20) > NameFits(MusTextW))
+        if (DrawnW(widths, join(), 20) > NameFits(MusNameW))
             place = place.substr(0, place.find(" ("));
-        std::string sub = DrawnW(widths, join(), 20) > NameFits(MusTextW) ? when : join();
+        std::string sub = DrawnW(widths, join(), 20) > NameFits(MusNameW) ? when : join();
         o.T(p + "icon", pic(r, 96, 58));
         o.T(p + "name", out_name[i]);
         o.I(p + "ny", row_dy[i / 2] - more_lines[i] * NameRise);
