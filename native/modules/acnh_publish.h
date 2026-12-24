@@ -651,7 +651,7 @@ private:
     void CritKind(int kind);
     int64_t cal_today = 0; ///< game day, 0 = no clock yet
     void BuildCalendar(const live::LiveSnapshot& s);
-    void CalStatus(Out& o);
+    void CalStatus(const EdenDsmodHostApi& host, Out& o);
     bool CalAction(std::string_view action, int64_t a);
 
     field_watch::Watch fw;

@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "acnh_home_bar.h"
-#include "acnh_ev_new.h"
 #include "acnh_press.h"
 
 #include <algorithm>

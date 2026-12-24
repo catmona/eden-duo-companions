@@ -39,6 +39,18 @@ int main() {
         c.Step(Shop | Label);
         CHECK(!c.Is(10));
     }
+    {
+        acnh::ClosedPages c;
+        c.Step(Shop, false);
+        c.Close();
+        CHECK(c.Is(12));
+        c.Step(0, false);
+        CHECK(c.Is(12));
+        c.Step(Shop);
+        CHECK(c.Is(12));
+        c.Step(0);
+        CHECK(!c.Is(12));
+    }
     std::printf(fails ? "closed: %d FAIL\n" : "closed: ok\n", fails);
     return fails ? 1 : 0;
 }

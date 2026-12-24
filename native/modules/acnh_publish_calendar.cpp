@@ -37,7 +37,7 @@ bool Publisher::CalAction(std::string_view action, int64_t a) {
     return ok;
 }
 
-void Publisher::CalStatus(Out& o) {
+void Publisher::CalStatus(const EdenDsmodHostApi& host, Out& o) {
     const bool leaving = close_mark::Leaving(cal_view.closed, live::NowMs(), cal_close_ms);
     o.I("ui.cal", cal_view.open ? 1 : leaving ? 2 : 0);
     o.I("ui.calp", cal_chooser);
@@ -51,7 +51,7 @@ void Publisher::CalStatus(Out& o) {
     o.I("cal.plate", m.plate);
     o.I("cal.press", m.press);
     o.I("cal.pick", m.pick);
-    const auto told = [this](const char* what) {
+    const auto told = [&host](const char* what) {
         return host.get_f64 ? host.get_f64(host.userdata, (std::string{"@view_touch_"} + what + ":cal_pad").c_str(), 0.0) : 0.0;
     };
     const int ring = cal_view.Finger(told("down") > 0, told("x"), told("y"), static_cast<int64_t>(live::NowMs()));
@@ -206,7 +206,8 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     after.y = in.y + (in.m == 12);
     after.reminders = {};
     const cal::Month later = cal::Compute(after);
-    if (const int64_t nd = cal_view.ym == today_ym ? cal::NextMarkDay(mo, later, today) : -1; nd > today) {
+    const cal::Date tg = cal::DateOf(today);
+    if (const int64_t nd = cal_view.ym == tg.y * 12 + tg.m - 1 ? cal::NextMarkDay(mo, later, today) : -1; nd > today) {
         const std::string what = cal::NextMark(mo, later, today, n);
         const std::string line = what + cal::List(n) + cal::InDays(n, nd - today);
         f.T("cal.v.now", DrawnW(widths, line, 34) <= NameFits(NowLineW) ? line : what);

@@ -330,7 +330,7 @@ const OwnWord Own[] = {
     {"cal.undo", "Undo", "Rückgängig"},
     {"cal.day", "Hold a day for its reminders", "Tag gedrückt halten für Erinnerungen"},
     {"chk.hold", "Hold a to-do to remove it", "Aufgabe gedrückt halten zum Löschen"},
-    {"chk.full", "Up to 3 to-dos. Hold to remove.", "Höchstens 3. Halten zum Löschen."},
+    {"chk.full", "All 3 to-dos are in use.\nGo back and hold one to remove it.", "Alle 3 Aufgaben sind belegt.\nGeh zurück und halte eine, um sie zu löschen."},
     {"chk.td.1", "Breed flowers", "Blumenzucht"},
     {"chk.td.2", "Decorate", "Einrichten"},
     {"chk.td.3", "Buy a rug", "Teppich kaufen"},
@@ -1170,7 +1170,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             status.I("tab.d" + ks, std::llround((t.x - tabs::Slot[k]) * 10.0));
         }
     }
-    CalStatus(status);
+    CalStatus(host, status);
     NoteStatus(status);
     note.Tick(static_cast<int64_t>(live::NowMs()));
     status.I("nb.wp", note.WriteGroup());

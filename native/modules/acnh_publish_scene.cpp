@@ -152,7 +152,7 @@ void Publisher::BuildScene(const live::LiveSnapshot& s, bool ready, Out& o) {
             }
         }
     }
-    if (s.SceneKnown() && !s.stage_name.empty())
+    if (!s.stage_name.empty() && (in_house || s.SceneKnown()))
         house_stage = in_house ? s.stage_name : std::string{};
     if (house_closed != house_stage)
         house_closed.clear();

@@ -429,7 +429,7 @@ int View::FreeSlot(int64_t today) const {
         if (p / 100 % 10 == Once && p / 1000 < today && (old < 0 || p < slot[static_cast<size_t>(old)]))
             old = i;
     }
-    return undo >= 0 ? undo : old;
+    return old >= 0 ? old : undo;
 }
 
 void View::Turn(int64_t game_day, int64_t now) {
@@ -564,7 +564,7 @@ bool View::Do(std::string_view n, int64_t a, int64_t today, int64_t now) {
     } else if (n == "day" || n == "hold") {
         const int y = ym / 12, m = ym % 12 + 1;
         const int d = static_cast<int>(a) - WeekdayOf(DayOf(y, m, 1)) + 1;
-        if (d < 1 || d > MonthDays(y, m) || (n == "hold" && turn_ms && now - turn_ms < HoldDayMs))
+        if (d < 1 || d > MonthDays(y, m) || (n == "hold" && turn_ms && now - turn_ms < HoldDayMs + TurnDrawMs))
             return true;
         sel = d;
         sel_ms = press_ms = now;

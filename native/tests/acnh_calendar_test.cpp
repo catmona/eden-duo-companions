@@ -204,6 +204,8 @@ void HoldingADay(const Bcsv& t) {
     all.Do("cal_drop", 3, today, 0);
     all.Do("cal_drop", 9, today, 0);
     CHECK(all.FreeSlot(today) == 3);
+    all.slot[5] = Pack(today - 1, Once, 6);
+    CHECK(all.FreeSlot(today) == 5);
     all.Do("cal_close", 0, today, 0);
     CHECK(!all.list);
 }
@@ -224,9 +226,11 @@ void TheDayTurns(const Bcsv& t) {
     CHECK(v.slot[0] == old && v.slot[1] == fresh);
     v.Do("cal_hold", 5, next, 1600);
     CHECK(!v.list && !v.sheet);
-    v.Do("cal_hold", 5, next, 1900);
+    v.Do("cal_hold", 5, next, 1990);
+    CHECK(!v.list && !v.sheet);
+    v.Do("cal_hold", 5, next, 2010);
     CHECK(v.list && !v.sheet);
-    v.Turn(next, 2000);
+    v.Turn(next, 2100);
     CHECK(v.list);
 
     View w;

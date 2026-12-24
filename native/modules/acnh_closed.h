@@ -10,9 +10,10 @@ struct ClosedPages {
     uint32_t here = 0;
     uint32_t shut = 0;
 
-    void Step(uint32_t ids) {
-        here = ids;
-        shut &= ids;
+    void Step(uint32_t ids, bool known = true) {
+        here = known ? ids : here | ids;
+        if (known)
+            shut &= ids;
     }
 
     void Close() {

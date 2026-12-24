@@ -124,8 +124,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     const bool tailor_here = live::SceneStructure(s.stage_name) == 24;
     const int id = forced ? forced : nookstop_in ? 1 : talk_id == 10 && tailor_here ? 12 : talk_id ? talk_id : tailor_here ? 12 : 0;
     const auto bit = [](int i) { return i ? uint32_t{1} << i : 0u; };
-    if (s.SceneKnown() && !s.stage_name.empty())
-        s2_closed.Step(bit(id) | bit(talk_id) | bit(!forced && tailor_here ? 12 : 0));
+    s2_closed.Step(bit(id) | bit(talk_id) | bit(!forced && tailor_here ? 12 : 0), s.SceneKnown() && !s.stage_name.empty());
     s2_in = id != 0;
     s2_id = id;
     Catalog* cat = services.catalog;
@@ -196,7 +195,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         std::string tag = {};
     };
     std::vector<Slot> grid;
-    bool grid_on = false;
+    bool grid_on = false, label_page = false;
     const auto stock_grid = [&](const live::Item* it, size_t n) {
         for (size_t i = 0; i < n; ++i) {
             if (it[i].Empty())
@@ -749,11 +748,33 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             }
         }
         if (tk) {
-            look_icon = icon(tk, 190);
-            name = name_of(tk, 0);
-            kind = p + c == 0 ? "None in your pockets or storage"
-                              : std::to_string(p + c) + (p + c == 1 ? " ticket, " : " tickets, ") + std::to_string(p) +
-                                    " in your pockets";
+            const bool de = l == Lang::EUde;
+            label_page = true;
+            o_s2.T("s2.lb.h", de ? "Mode-Aufgaben" : "Fashion challenges");
+            o_s2.T("s2.lb.a", de ? "Zieh dich nach ihrem Thema an" : "Dress to her theme");
+            o_s2.T("s2.lb.b", de ? "Daf\xC3\xBCr gibt es ein Geschenk" : "She gives you a gift for it");
+            o_s2.T("s2.lb.t.i", icon(tk, 112));
+            o_s2.T("s2.lb.t.n", name_of(tk, 0));
+            const std::string ps = std::to_string(p), cs = std::to_string(c);
+            o_s2.T("s2.lb.t.v", p + c == 0 ? std::string{de ? "Keins in Taschen oder Lager" : "None in pockets or storage"}
+                                : c == 0   ? ps + (de ? " in den Taschen" : " in your pockets")
+                                : p == 0   ? cs + (de ? " im Lager" : " in storage")
+                                : de       ? ps + " in den Taschen, " + cs + " im Lager"
+                                           : ps + " in pockets, " + cs + " in storage");
+            o_s2.T("s2.lb.t.r", cap.empty() ? std::string{}
+                                : de        ? "Zahlt ein Teil bis " + cap + " Bells"
+                                            : "Worth up to " + cap + " Bells");
+            const auto* sp = cat->FindSpecialNpc("hgc");
+            const int keep[2] = {sp ? sp->photo : -1, sp ? sp->poster : -1};
+            for (int k = 0; k < 2; ++k) {
+                const bool have = xs.collect_ok && keep[k] >= 0 && xs.Collected(static_cast<uint16_t>(keep[k])),
+                           lack = xs.collect_ok && keep[k] >= 0 && !have;
+                const std::string at = "s2.lb.k" + std::to_string(k);
+                o_s2.T(at, std::string{Key} + "ui/tkeep?k=1&w=272&h=308&t=" + std::to_string(k) + "&s=" + (have ? "2" : "1") + "&who=hgc");
+                o_s2.T(at + ".l", k == 0 ? lack ? de ? "Noch kein Foto" : "No photo yet" : de ? "Foto" : "Photo"
+                                  : lack ? de ? "Noch kein Poster" : "No poster yet"
+                                         : "Poster");
+            }
         } else {
             nr = "Label's ticket is not read from the game";
         }
@@ -780,8 +801,9 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         fact[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(fact[0])));
 
     o_s2.T("s2.fact", fact);
+    o_s2.I("s2.lb", label_page ? 1 : 0);
     const bool cat_page = (id == 1 && !nookstop_in) || (id == 6 && grid_on && look_icon.find("npcphoto") != std::string::npos) ||
-                          (id == 12 && look_icon.empty()),
+                          (id == 12 && look_icon.empty()) || label_page,
                big = (id == 1 || id == 6 || id == 5 || id == 12) && grid_on,
                sec1 = !t1.empty() && s1 >= 0 && !(id == 1 && nookstop_in && big);
     // WHY: the sections sit at fixed places (look card 134, section 1 452, section 2 756); a missing one lifts the rest

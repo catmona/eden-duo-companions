@@ -288,10 +288,18 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
         o_sold.I(p + "vb", v_on ? 1 : 0);
     }
     const int rest = nr - shown;
-    const std::string more = rest ? "and " + std::to_string(rest) + " more" : "";
-    int64_t rest_v = 0;
-    for (int j = shown; j < nr; ++j)
-        rest_v += rows[static_cast<size_t>(j)].v;
+    int64_t rest_v = 0, unlisted = total;
+    bool priced = true;
+    for (int j = 0; j < nr; ++j) {
+        const int64_t v = rows[static_cast<size_t>(j)].v;
+        unlisted -= v;
+        priced = priced && v > 0;
+        rest_v += j < shown ? 0 : v;
+    }
+    const bool tail = rest == 0 && nr > 2 && priced && unlisted > 0;
+    if (tail)
+        rest_v = unlisted;
+    const std::string more = rest ? "and " + std::to_string(rest) + " more" : tail ? "and more" : "";
     const int mw = DrawnW(widths, more, 26);
     o_sold.I("sold.more.ix", mw > 0 ? mw + 18 : 0);
     for (int j = 0; j < 6; ++j) {
@@ -301,11 +309,11 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
         o_sold.I(p + ".on", rest && mw > 0 && at < nr ? 1 : 0);
     }
     o_sold.T("sold.more.v", rest_v > 0 ? Num(rest_v) : "");
-    o_sold.I("sold.more.vb", rest && rest_v > 0 ? 1 : 0);
+    o_sold.I("sold.more.vb", rest_v > 0 ? 1 : 0);
     o_sold.I("sold.more.bx", -(static_cast<int64_t>(widths.Measure(Num(rest_v))) * 4 * 106 / 1000));
     o_sold.T("sold.more", more);
-    o_sold.I("sold.more.on", rest ? 1 : 0);
-    o_sold.I("sold.more.off", rest ? 0 : 1);
+    o_sold.I("sold.more.on", more.empty() ? 0 : 1);
+    o_sold.I("sold.more.off", more.empty() ? 1 : 0);
     o_sold.I("sold.none", shown == 0 ? 1 : 0);
 }
 
