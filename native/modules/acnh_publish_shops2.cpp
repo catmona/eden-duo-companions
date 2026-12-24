@@ -773,7 +773,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                                 : de       ? ps + " dabei, " + cs + " im Lager"
                                            : ps + " with you, " + cs + " stored");
             o_s2.T("s2.lb.t.r", cap.empty() ? std::string{}
-                                : de        ? "Zahlt ein Teil bis " + cap + " Sternis"
+                                : de        ? "Bis " + cap + " Sternis wert"
                                             : "Worth up to " + cap + " Bells");
             const auto* sp = cat->FindSpecialNpc("hgc");
             const int keep[2] = {sp ? sp->photo : -1, sp ? sp->poster : -1};
