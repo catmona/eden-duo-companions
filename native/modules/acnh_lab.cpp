@@ -380,6 +380,9 @@ constexpr Field<S> SnapFields[] = {
         {"chest",
          [](LiveSnapshot& s, const J& v) {
              s.chest.clear();
+             s.chest_hash = 0;
+             if (v.t != J::Arr)
+                 return;
              for (const J& x : v.a)
                  s.chest.push_back(ItemOf(x));
              while (s.chest.size() < live::P::ChestCount)

@@ -20,30 +20,39 @@ using acnh::pub::ThingsThatFit;
 
 int main() {
     using All = std::vector<size_t>;
-    constexpr int Room = 900;
+    constexpr int Room = 900, More = 60;
     for (int w : {180, 260, 460})
-        for (size_t ready = 0; ready <= 6; ++ready)
+        for (size_t ready = 0; ready <= 14; ++ready)
             for (size_t missing = 0; missing <= 6; ++missing) {
-                const auto r = RowsOfDishes(std::vector<int>(ready, w), missing, Room);
-                CHECK(r.ready.size() + r.missing + r.left == ready + missing);
+                std::vector<int> wide;
+                for (size_t k = 0; k < ready; ++k)
+                    wide.push_back(w - static_cast<int>(k * 37 % 90));
+                const auto r = RowsOfDishes(wide, missing, Room, More);
+                CHECK(r.ready.size() + r.ready_left == ready && r.missing + r.missing_left == missing);
                 CHECK(r.lines + static_cast<int>(r.missing) <= 3);
-                CHECK(r.Height() <= 212);
+                CHECK(r.Height() <= 218);
                 CHECK((r.Height() == 0) == (ready + missing == 0));
                 CHECK((r.lines == 0) == (ready == 0));
                 CHECK(ready == 0 || !r.ready.empty());
                 CHECK(missing == 0 || r.missing > 0);
                 CHECK(missing < 2 || ready == 0 || r.missing == 2);
+                CHECK(r.ready_left == 0 || r.ready_end + acnh::pub::DishReadyGap + More <= Room);
+                size_t cols = 0;
+                while (cols < r.ready.size() && r.ready[cols].line == 0)
+                    ++cols;
                 for (size_t k = 0; k < r.ready.size(); ++k) {
-                    CHECK(r.ready[k].k == k);
-                    CHECK(r.ready[k].x + w <= Room);
-                    CHECK(k == 0 || r.ready[k].line > r.ready[k - 1].line || r.ready[k].x >= r.ready[k - 1].x + w + acnh::pub::DishReadyGap);
+                    CHECK(r.ready[k].k == k && r.ready[k].x + wide[k] <= Room);
+                    CHECK(r.ready[k].x == r.ready[k % cols].x && r.ready[k].line == static_cast<int>(k / cols));
+                    CHECK(k % cols == 0 || r.ready[k].x >= r.ready[k - 1].x + wide[k - 1] + acnh::pub::DishReadyGap);
                 }
             }
-    const auto six = RowsOfDishes({200, 200, 200, 200, 200, 200}, 0, Room);
-    CHECK(six.lines == 2 && six.left == 0 && six.Height() == 116);
-    const auto mixed = RowsOfDishes({200, 200, 200, 200, 200}, 5, Room);
-    CHECK(mixed.lines == 1 && mixed.ready.size() == 4 && mixed.missing == 2 && mixed.left == 4 && mixed.MissingY() == 74 && mixed.Height() == 212);
-    CHECK(RowsOfDishes({200, 200, 200, 200, 200}, 1, Room).left == 0);
+    const auto six = RowsOfDishes({200, 200, 200, 200, 200, 200}, 0, Room, More);
+    CHECK(six.lines == 2 && six.ready_left == 0 && six.Height() == 118);
+    const auto uneven = RowsOfDishes({200, 300, 250, 260}, 0, 600, More);
+    CHECK(uneven.lines == 2 && uneven.ready[1].x == 278 && uneven.ready[3].x == 278);
+    const auto mixed = RowsOfDishes({200, 200, 200, 200, 200}, 5, Room, More);
+    CHECK(mixed.lines == 1 && mixed.ready.size() == 3 && mixed.ready_left == 2 && mixed.ready_end == 656 && mixed.missing == 2 && mixed.missing_left == 3);
+    CHECK(mixed.MissingY() == 76 && mixed.Height() == 218);
     CHECK(ThingsThatFit({100, 100}, 222, 90) == All({0, 1}));
     CHECK(ThingsThatFit({100, 100}, 221, 90) == All({0}));
     CHECK(ThingsThatFit({100, 100}, 211, 90).empty());
