@@ -58,11 +58,12 @@ int main() {
     const std::vector<Column> tour_cols{{Bcsv::Key("FishPattern", "s16"), 2}, {Bcsv::Key("InsectPattern", "s16"), 2},
                                         {Bcsv::Key("UniqueID", "u16"), 2}, {Bcsv::Key("StatusPattern", "u8"), 1}};
     const Bcsv tours = Table(tour_cols, {tour(1, -1, -1, 0), tour(2, 5, -1, 0), tour(3, -1, 6, 0), tour(4, 7, 6, 0), tour(5, -1, -1, 3), tour(6, -1, -1, 1)});
-    const Bcsv fishes = Table({{Bcsv::Key("UniqueID", "u16"), 2}, {Bcsv::Key("TargetShadow", "u16"), 2}},
+    // WHY: the two pattern columns' keys as the game's own tables have them (3.0.3): 0xc35f78ed is two bytes wide, 0xd086a528 twelve
+    const Bcsv fishes = Table({{Bcsv::Key("UniqueID", "u16"), 2}, {0xc35f78edu, 2}},
                               {{Le(5, 2), Le(0x180, 2)}, {Le(7, 2), Le(0, 2)}});
     std::vector<uint8_t> mask(12, 0);
     mask[1] = 0x02;
-    const Bcsv insects = Table({{Bcsv::Key("TargetInsect", "u8"), 12}, {Bcsv::Key("UniqueID", "u16"), 2}}, {{mask, Le(6, 2)}});
+    const Bcsv insects = Table({{0xd086a528u, 12}, {Bcsv::Key("UniqueID", "u16"), 2}}, {{mask, Le(6, 2)}});
     const tourwild::Tables t{&tours, &fishes, &insects};
 
     const auto may = [&](int id, int kind, int bit) { return tourwild::Allowed(tourwild::Read(t, id), kind, bit) ? 1 : 0; };

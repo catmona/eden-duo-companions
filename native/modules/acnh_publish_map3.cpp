@@ -659,7 +659,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             more += (more.empty() ? "" : ", ") + (de ? "bei Regen noch " + std::to_string(wet[k]) : std::to_string(wet[k]) + " more if it rains");
         if (pn && dry[k]) {
             const std::string all = std::to_string(rows.size()), some = std::to_string(dry[k]);
-            const std::string need = de ? some + " von " + all + " nur ohne Regen" : some + " of " + all + " need dry weather";
+            const std::string need = de ? some + " von " + all + " nur ohne Regen" : some + " of " + all + (dry[k] == 1 ? " needs" : " need") + " dry weather";
             const std::string both = more.empty() ? need : more + ", " + need;
             more = DrawnW(widths, both, 20) <= MzMoreW ? both : need;
         }

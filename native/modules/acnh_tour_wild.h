@@ -33,7 +33,7 @@ inline Rules Read(const Tables& t, int tour_id) {
     Rules out;
     const uint32_t uid = Bcsv::Key("UniqueID", "u16"), status = Bcsv::Key("StatusPattern", "u8"),
                    fish = Bcsv::Key("FishPattern", "s16"), insect = Bcsv::Key("InsectPattern", "s16"),
-                   shadow = Bcsv::Key("TargetShadow", "u16"), target = Bcsv::Key("TargetInsect", "u8");
+                   shadow = Bcsv::Key("TargetShadow", "u8"), target = Bcsv::Key("TargetInsect", "u8");
     if (tour_id < 0 || !t.tour || !t.fish || !t.insect || !t.tour->Has(uid) || !t.tour->Has(status) || !t.tour->Has(fish) ||
         !t.tour->Has(insect) || !t.fish->Has(shadow) || !t.insect->Has(target))
         return out;
