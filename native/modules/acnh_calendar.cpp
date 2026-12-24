@@ -989,14 +989,15 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         std::vector<Say> lines;
         for (const Entry& e : more)
             lines.push_back(tell(e, 44));
-        if (k == 1 && tl[0].kind != Kind::Season && tday == today && wx.now >= 0)
+        const bool sky = k == 1 && tl[0].kind != Kind::Season && tday == today && wx.now >= 0;
+        if (sky)
             lines.insert(lines.begin() + static_cast<ptrdiff_t>(own), WeatherSay(n, wx, 44));
         const size_t rn = std::min<size_t>(lines.size(), CardRows - 1);
-        if (const size_t off = lines.size() - rn; here && off > 0) {
-            const bool one = off == 1;
-            const std::string more = n.Say("and ", "und ", "et ", "ほか") + std::to_string(off) + n.Say(" more", one ? " weiteres" : " weitere", one ? " autre" : " autres", "件");
-            lines[rn - 1].sub += (lines[rn - 1].sub.empty() ? "" : "  ·  ") + more;
-        }
+        const size_t off = lines.size() - rn - (sky && own >= rn ? 1 : 0);
+        const bool one = off == 1;
+        o.T("cal.t.more", !here || off == 0 ? std::string{}
+                                            : n.Say("", "", "", "ほか") + std::to_string(off) +
+                                                  n.Say(" more", one ? " weiteres" : " weitere", one ? " autre" : " autres", "件"));
         o.I("cal.t.rn", static_cast<int64_t>(rn));
         for (size_t j = 0; j < 2; ++j) {
             const Say r = j < rn ? lines[j] : Say{};

@@ -148,6 +148,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
                            : nm == 0 ? std::string{de ? "Diesen Monat keine mehr" : "None to catch this month"}
                            : de      ? here + N(nm) + " diesen Monat"
                                      : here + N(nm) + " this month");
+    o_crit.T("crit.v5.more", !known || one || nh <= HereRows ? std::string{} : (de ? "und " : "and ") + N(nh - HereRows) + (de ? MoreDe(nh - HereRows, k) : " more"));
     o_crit.T("crit.v5.tn", one ? std::string{}
                             : nl > LaterRows ? (de ? N(LaterRows) + " von " + N(nl) + " kommen noch" : N(LaterRows) + " of " + N(nl) + " to come")
                             : nl > 0     ? N(nl) + (!de ? " to come" : nl == 1 ? " kommt noch" : " kommen noch")

@@ -17,6 +17,7 @@
 #include "acnh_crit_sky.h"
 #include "acnh_critters.h"
 #include "acnh_lang.h"
+#include "acnh_tour_list.h"
 
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
 #include <sys/system_properties.h>
@@ -628,7 +629,9 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     if (on && !mz_was)
         ++mz_visit;
     mz_was = on;
+    const bool bare = on && FindTourPreset(cat, stage::OnTour(s.stage_name) ? s.tour_id : -1, stage::BoatTour(s.stage_name)).field < 0;
     uint64_t key = Mix(0x3157, static_cast<uint64_t>(lang + 2));
+    key = Mix(key, bare);
     key = Mix(key, (uint64_t(on) << 1) | uint64_t(clk) | (uint64_t(mz_visit) << 2));
     key = Mix(key, s.case_table != nullptr);
     key = Mix(key, WildKey());
@@ -705,124 +708,112 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             }
         std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.price > b.price; });
     }
-    // WHY: the column beside the map is 881 px from the first pill, 18 px under the card's frame, to 18 px above it; rows fill it
-    constexpr int PerRow = 2, MaxRows = 6, HeadH = 72, RowH = 80, RowGap = 18, BandGap = 31, NoneH = 24, MoreGap = 18, MoreH = 20,
-                  ColumnH = 881, CardH = 928, CardBox = 934, WideW = 360, Disc = 48;
-    constexpr int Slots = PerRow * MaxRows, Free = -1, Taken = -2;
-    std::string names_k[3][Slots];
-    int extra_k[3][Slots] = {}, slot_k[3][Slots];
-    std::vector<int> row_h[3], row_at[3];
+    // WHY: patch_r1223fu30.py: the column beside the map is 881 px from the first pill, 18 px under the card's frame, to 18 px above it, 416 px wide from x 786;
+    // without a map the card runs from x 20 to x 1226 and the kinds stand side by side in it
+    constexpr int ListX = 786, ListW = 416, WideX = 44, WideW = 1158, ColGap = 24, Icon = 56, ColumnH = 881, CardFoot = 47, CardH = ColumnH + CardFoot, CardBox = 934,
+                  SeaH = 42, NoneH = 24, MoreGap = 18, MoreH = 20, Pool = 36, Disc = 48, Free = -1, Taken = -2;
+    const int kinds = static_cast<int>(!kind_rows[0].empty()) + static_cast<int>(!kind_rows[1].empty()) + static_cast<int>(!kind_rows[2].empty());
+    const int block_w = bare && kinds ? (WideW - ColGap * (kinds - 1)) / kinds : ListW;
+    tourlist::Sizes sizes;
+    sizes.per = !bare ? 2 : kinds == 3 ? 1 : kinds == 2 ? 2 : 4;
+    sizes.room = ColumnH - (bare ? SeaH : 0);
+    sizes.pool = Pool;
+    sizes.side = bare;
+    static_assert(ListW / 2 - Icon == MzNameW);
+    const int per = sizes.per, cell_w = block_w / per, name_w = cell_w - Icon;
+    std::vector<std::string> names_k[3];
+    std::vector<int> extra_k[3], slot_k[3];
+    tourlist::Kind lists[3];
     for (int k = 0; k < 3; ++k) {
-        std::fill(std::begin(slot_k[k]), std::end(slot_k[k]), Free);
-        int used = 0, next = 0;
-        // WHY: a name with a word that has no seam and is longer than its half of the row takes the whole row; a half left open before it stays open, because the rows go down by price
+        lists[k].all = static_cast<int>(kind_rows[k].size());
+        // WHY: a name with a word that has no seam and is longer than its part of the row takes the whole row; a place left open before it stays open, because the rows go down by price
         for (size_t i = 0; i < kind_rows[k].size(); ++i) {
             const std::string title = ItemTitle(s, kind_rows[k][i].item);
             int extra = 0;
-            std::string name = BreakName(widths, title, 20, MzNameW, &extra, NameCuts::Seams);
+            std::string name = BreakName(widths, title, 20, name_w, &extra, NameCuts::Seams);
             bool wide = false;
             for (size_t a = 0, e = 0; e != std::string::npos; a = e + 1) {
                 e = name.find('\n', a);
-                wide |= DrawnW(widths, name.substr(a, e - a), 20) > NameFits(MzNameW);
+                wide |= DrawnW(widths, name.substr(a, e - a), 20) > NameFits(name_w);
             }
+            wide = wide && per > 1;
+            if (wide) {
+                name = BreakName(widths, title, 20, block_w - Icon, &extra, NameCuts::None);
+                slot_k[k].resize((slot_k[k].size() + static_cast<size_t>(per) - 1) / static_cast<size_t>(per) * static_cast<size_t>(per), Free);
+            }
+            slot_k[k].push_back(static_cast<int>(i));
+            names_k[k].resize(slot_k[k].size()), extra_k[k].resize(slot_k[k].size());
+            names_k[k].back() = name, extra_k[k].back() = extra;
             if (wide)
-                name = BreakName(widths, title, 20, WideW, &extra, NameCuts::None);
-            const int at = wide ? (next + PerRow - 1) / PerRow * PerRow : next;
-            if (at >= Slots)
-                break;
-            next = at + (wide ? PerRow : 1);
-            used = std::max(used, at / PerRow + 1);
-            slot_k[k][at] = static_cast<int>(i);
-            if (wide)
-                slot_k[k][at + 1] = Taken;
-            names_k[k][at] = name;
-            extra_k[k][at] = extra;
+                slot_k[k].resize(slot_k[k].size() + static_cast<size_t>(per) - 1, Taken);
         }
-        int at = 0;
-        for (int r = 0; r < used; ++r) {
-            const int h = std::max(52, 40 + NameLine * std::max(extra_k[k][r * PerRow], extra_k[k][r * PerRow + 1]));
-            row_h[k].push_back(h);
-            row_at[k].push_back(at);
-            at += h + RowGap;
+        for (size_t at = 0; at < slot_k[k].size(); at += static_cast<size_t>(per)) {
+            int more = 0, n = 0;
+            for (size_t i = at; i < std::min(at + static_cast<size_t>(per), slot_k[k].size()); ++i)
+                if (slot_k[k][i] >= 0)
+                    more = std::max(more, extra_k[k][i]), ++n;
+            lists[k].height.push_back(std::max(52, 40 + NameLine * more));
+            lists[k].names.push_back(n);
         }
     }
-    const auto shown = [&](int k, int rows) {
-        return static_cast<int>(std::count_if(slot_k[k], slot_k[k] + rows * PerRow, [](int i) { return i >= 0; }));
-    };
     bool none_k[3], wet_k[3];
     for (int k = 0; k < 3; ++k)
         none_k[k] = ok && kind_rows[k].empty(), wet_k[k] = none_k[k] && wet[k] > 0;
     const std::string none = tourwild::NoneLine(none_k, wet_k, de);
-    // WHY: patch_r1223fu30.py wraps this line at MzMoreW on up to three lines; a line ends at a word, so about a tenth of each stays empty
-    const int none_line = NameFits(MzMoreW) * 9 / 10;
-    const bool solo = !none.empty() && kind_rows[0].empty() && kind_rows[1].empty() && kind_rows[2].empty();
-    const int none_fit = solo ? none_line - (MzMoreW - WideW) : none_line;
-    const int none_text = none.empty() ? 0 : NoneH * std::clamp((DrawnW(widths, none, 20) + none_fit - 1) / none_fit, 1, 3);
+    const bool solo = !none.empty() && kinds == 0;
+    // WHY: patch_r1223fu30.py wraps this line at MzMoreW, and beside its picture at ListW - Icon, on up to three lines
+    const int none_fit = NameFits(solo ? ListW - Icon : MzMoreW);
+    int none_lines = none.empty() ? 0 : 1;
+    for (size_t a = 0, end = 0; end < none.size();) {
+        const size_t next = std::min(none.find(' ', end + 1), none.size());
+        if (DrawnW(widths, none.substr(a, next - a), 20) > none_fit && end > a)
+            ++none_lines, a = end + 1;
+        end = next;
+    }
+    const int none_text = NoneH * std::min(none_lines, 3);
     const int none_h = solo ? std::max(none_text, Disc) : none_text;
-    int band_rows[3] = {};
-    for (int k = 0; k < 3; ++k)
-        band_rows[k] = kind_rows[k].empty() ? 0 : 1;
+    sizes.below = none_h;
     // WHY: patch_r1223fu30.py gives this line two rows: how many stand in no row above it, and how many of all of them the rain keeps away
-    const auto more_of = [&](int k) {
-        const int all = static_cast<int>(kind_rows[k].size()), pn = shown(k, band_rows[k]), left = all - pn;
+    const int more_w = NameFits(std::min(MzMoreW, block_w));
+    const auto more_of = [&](int k, int rows) {
+        const int all = lists[k].all, pn = tourlist::NamesIn(lists[k], rows), left = all - pn;
         std::string more = left ? (de ? "und " : "and ") + std::to_string(left) + (de ? MoreDe(left, k) : " more") : std::string{};
         if (pn && wet[k])
             more += (more.empty() ? "" : ", ") + (de ? "bei Regen noch " + std::to_string(wet[k]) : std::to_string(wet[k]) + " more if it rains");
         if (!pn || !dry[k])
             return more;
         const std::string of = std::to_string(dry[k]) + (de ? " von " : " of ") + std::to_string(all);
-        const std::string need = of + (de ? " nur ohne Regen" : " not if it rains");
+        const std::string need = of + (de ? " nur ohne Regen" : dry[k] == 1 ? " hides from rain" : " hide from rain");
         if (more.empty())
             return need;
-        return DrawnW(widths, more + ", " + need, 20) <= NameFits(MzMoreW) ? more + ", " + need : more + "\n" + need;
+        return DrawnW(widths, more + ", " + need, 20) <= more_w ? more + ", " + need : more + "\n" + need;
     };
-    auto more_h = [&](int k) {
-        const std::string more = more_of(k);
+    const auto under = [&](int k, int rows) {
+        const std::string more = more_of(k, rows);
         return more.empty() ? 0 : MoreGap + MoreH + (more.find('\n') != std::string::npos ? NoneH : 0);
     };
-    auto last_top = [&](int k) { return row_at[k][band_rows[k] - 1]; };
-    auto band_h = [&](int k) {
-        return band_rows[k] ? HeadH + last_top(k) + row_h[k][band_rows[k] - 1] + more_h(k) + BandGap : 0;
-    };
-    auto total = [&] { return band_h(0) + band_h(1) + band_h(2) + (none.empty() ? -BandGap : none_h); };
-    for (;;) {
-        int best = -1, most = 0;
-        for (int k = 0; k < 3; ++k) {
-            const int hidden = static_cast<int>(kind_rows[k].size()) - shown(k, band_rows[k]);
-            if (band_rows[k] == 0 || band_rows[k] >= static_cast<int>(row_h[k].size()) || hidden <= most)
-                continue;
-            ++band_rows[k];
-            if (total() <= ColumnH)
-                best = k, most = hidden;
-            --band_rows[k];
-        }
-        if (best < 0)
-            break;
-        ++band_rows[best];
-    }
-    for (;;) {
-        int most = 1, cut = -1;
-        for (int k = 0; k < 3; ++k)
-            if (band_rows[k] > most)
-                most = band_rows[k], cut = k;
-        if (total() <= ColumnH || cut < 0)
-            break;
-        --band_rows[cut];
-    }
-    // WHY: patch_r1223fu30.py draws the card from this address, its rect is CardBox tall
-    const int card_h = !ok || total() > ColumnH - 80 ? CardH : total() + CardH - ColumnH;
-    o.T("mz.card", std::string{Key} + "ui/card?w=464&h=" + std::to_string(card_h) + "&r=26&c=fffbe8&e=e2d3a6&t=2&sd=6&box=" + std::to_string(CardBox));
-    int band_y = 0;
+    const tourlist::Fill fill = tourlist::Fit(lists, sizes, under);
+    const int tall = fill.tall + (bare ? SeaH : 0);
+    const int card_h = !ok || (!bare && fill.tall > ColumnH - sizes.slack) ? CardH : tall + CardFoot;
+    o.I("mz.wide", ok && bare ? 1 : 0);
+    o.T("mz.card", std::string{Key} + "ui/card?w=" + (bare ? "1206" : "464") + "&h=" + std::to_string(card_h) + "&r=26&c=fffbe8&e=e2d3a6&t=2&sd=6&box=" + std::to_string(CardBox));
+    o.T("mz.sea", !ok || !bare ? "" : de ? "Die Karte dieser Insel ist nicht bekannt" : "This island's map isn't known");
+    o.I("mz.sea.y", fill.tall + MoreGap);
+    int band_y = 0, block = 0, at_slot = 0;
     for (int k = 0; k < 3; ++k) {
         const std::vector<Row>& rows = kind_rows[k];
         const std::vector<Row>& finds = kind_finds[k];
         const std::string p = "mz." + std::to_string(k) + ".";
-        o.I(p + "y", band_y);
-        const int top_y = band_y;
-        o.I(p + "rows", band_rows[k]);
-        o.I(p + "dash", band_rows[k] && top_y ? 1 : 0);
-        o.I(p + "my", band_rows[k] > 0 ? top_y + last_top(k) + row_h[k][band_rows[k] - 1] + MoreGap - RowH : top_y);
-        band_y += band_h(k);
+        const int top_y = band_y, rows_k = fill.rows[k], rows_h = tourlist::RowsH(lists[k], rows_k, fill.gap);
+        const int x = bare && rows_k ? WideX + block * (block_w + ColGap) - ListX : 0;
+        block += rows_k ? 1 : 0;
+        o.I(p + "x", x);
+        o.I(p + "y", top_y);
+        o.I(p + "rows", rows_k);
+        o.I(p + "dash", rows_k && top_y ? 1 : 0);
+        o.I(p + "my", top_y + rows_h + MoreGap);
+        if (!bare && rows_k)
+            band_y += sizes.head + rows_h + under(k, rows_k) + sizes.band;
         o.I(p + "n", ok ? static_cast<int64_t>(rows.size()) : -1);
         static const char* const En[] = {"bugs", "fish", "sea creatures"};
         static const char* const De[] = {"Insekten", "Fische", "Meerestiere"};
@@ -853,30 +844,36 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
                 break;
         }
         o.T(p + "names", names);
-        const size_t pn = static_cast<size_t>(shown(k, band_rows[k]));
-        o.I(p + "pn", static_cast<int64_t>(pn));
-        o.T(p + "more", more_of(k));
-        for (int i = 0; i < Slots; ++i) {
-            const std::string q = p + std::to_string(i) + ".";
-            const Row* it = i < band_rows[k] * PerRow && slot_k[k][i] >= 0 ? &rows[static_cast<size_t>(slot_k[k][i])] : nullptr;
+        o.I(p + "pn", tourlist::NamesIn(lists[k], rows_k));
+        o.T(p + "more", more_of(k, rows_k));
+        const int cells = rows_k * per;
+        o.I(p + "at", at_slot);
+        o.I(p + "cells", cells);
+        int row_y = top_y;
+        for (int i = 0; i < cells; ++i) {
+            if (i && i % per == 0)
+                row_y += lists[k].height[static_cast<size_t>(i / per - 1)] + fill.gap;
+            const std::string q = "mz.s." + std::to_string(at_slot + i) + ".";
+            const size_t c = static_cast<size_t>(i);
+            const Row* it = c < slot_k[k].size() && slot_k[k][c] >= 0 ? &rows[static_cast<size_t>(slot_k[k][c])] : nullptr;
             o.I(q + "on", it ? 1 : 0);
             o.T(q + "pic", it ? std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" + std::to_string(it->uid) + "?w=72&h=72" : std::string{});
-            const int at = top_y + (i / PerRow < static_cast<int>(row_at[k].size()) ? row_at[k][i / PerRow] : 0) - i / PerRow * RowH;
-            o.T(q + "name", it ? names_k[k][i] : std::string{});
-            o.I(q + "ny", at);
-            o.I(q + "dy", at);
-            o.I(q + "py", at + (it ? extra_k[k][i] * NameLine : 0));
-            const std::string price = it && it->price > 0 ? Num(it->price) : std::string{};
-            o.T(q + "price", price);
-            o.I(q + "bx", price.empty() ? 0 : -DrawnW(widths, price, 26));
+            o.T(q + "name", it ? names_k[k][c] : std::string{});
+            o.I(q + "x", x + i % per * cell_w);
+            o.I(q + "dy", row_y);
+            o.I(q + "py", row_y + (it ? extra_k[k][c] * NameLine : 0));
+            o.I(q + "paid", it && it->price > 0 ? 1 : 0);
+            o.T(q + "price", it && it->price > 0 ? Num(it->price) : std::string{});
         }
-        // WHY: trim=1 drops each menu icon texture's own margin, which differs between tools
-        static const char* const Tool[] = {"Net", "Fishingrod", "ShellFishAsari"};
-        o.T(p + "icon", ok ? std::string{Key} + "icon/menu/" + Tool[k] + "?s=58&trim=1" : std::string{});
+        at_slot += cells;
     }
+    for (int i = at_slot; i < Pool; ++i)
+        for (const char* f : {".on", ".paid"})
+            o.I("mz.s." + std::to_string(i) + f, 0);
     o.T("mz.none", none);
     o.I("mz.none.on", none.empty() ? 0 : 1);
-    o.I("mz.none.y", band_y + (none_h - none_text) / 2);
+    o.I("mz.none.x", bare ? WideX - ListX : 0);
+    o.I("mz.none.y", (bare ? fill.tall - none_h : band_y) + (none_h - none_text) / 2);
     o.I("mz.none.solo", solo ? 1 : 0);
     o.I("mz.none.dy", (none_h - Disc) / 2);
     o.T("mz.home.icon", std::string{Key} + "icon/npc/" + NpcLabel("Wilbur") + "?s=96");
