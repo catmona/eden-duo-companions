@@ -653,6 +653,7 @@ struct Mark {
     bool after = false;
     int64_t to = 0;
     std::string note;
+    bool told = false;
 };
 
 Mark MarkOf(const Entry& e, const Names& n) {
@@ -846,30 +847,49 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     o.I("cal.sh.ok", room);
     o.I("cal.sh.full", v.Loaded() && !room);
 
-    {
-        const bool here = today >= first && today < first + mo.days;
+    constexpr size_t CardRows = 3;
+    const bool here = today >= first && today < first + mo.days;
+    struct Dated {
+        Entry e;
         std::vector<int64_t> on;
+    };
+    std::vector<Dated> all;
+    const auto find = [&](const Entry& e) {
+        return std::find_if(all.begin(), all.end(), [&](const Dated& x) {
+            return x.e.kind == e.kind && x.e.who == e.who &&
+                   (x.e.id == e.id || (e.kind == Kind::Event && std::string_view{Events[x.e.id].en} == Events[e.id].en));
+        });
+    };
+    if (!here)
+        for (const bool season : {false, true})
+            for (int d = 1; d <= mo.days; ++d)
+                for (const Entry& e : mo.day[static_cast<size_t>(d)])
+                    if (Labelled(e.kind) && (e.kind == Kind::Season) == season) {
+                        const auto at = find(e);
+                        (at == all.end() ? all.emplace_back(Dated{e, {}}) : *at).on.push_back(first + d - 1);
+                    }
+    const auto when = [&](const Dated& x) {
+        if (x.e.kind == Kind::Season && x.on.front() == first)
+            return Tell(x.e, first, n, 44).sub;
+        if (x.on.size() > 1 && std::all_of(x.on.begin(), x.on.end(), [](int64_t at) { return WeekdayOf(at) == 0; }))
+            return n.Say("Every Sunday", "Jeden Sonntag", "Chaque dimanche", "毎週日曜日");
+        std::string days;
+        for (const int64_t at : x.on)
+            days += (days.empty() ? "" : ", ") + n.date(DateOf(at).m, DateOf(at).d);
+        return days;
+    };
+    {
         const int64_t tday = here ? today : first;
-        std::vector<Entry> all;
-        if (!here)
-            for (const bool season : {false, true})
-                for (int d = 1; d <= mo.days; ++d)
-                    for (const Entry& e : mo.day[static_cast<size_t>(d)])
-                        if (Labelled(e.kind) && (e.kind == Kind::Season) == season &&
-                            std::none_of(all.begin(), all.end(), [&](const Entry& x) { return x.kind == e.kind && x.id == e.id && x.who == e.who; })) {
-                            all.push_back(e);
-                            on.push_back(first + d - 1);
-                        }
-        const auto& tl = here ? mo.day[static_cast<size_t>(tday - first + 1)] : all;
+        std::vector<Entry> tl;
+        if (here)
+            tl = mo.day[static_cast<size_t>(tday - first + 1)];
+        else
+            for (const Dated& x : all)
+                tl.push_back(x.e);
         const auto tell = [&](const Entry& e, int px) {
             Say r = Tell(e, tday, n, px);
-            if (here)
-                return r;
-            const auto at = std::find_if(all.begin(), all.end(), [&](const Entry& x) { return x.kind == e.kind && x.id == e.id && x.who == e.who; });
-            const int64_t when = at == all.end() ? tday : on[static_cast<size_t>(at - all.begin())];
-            const Date g = DateOf(when);
-            if (e.kind != Kind::Season || when > first)
-                r.sub = n.date(g.m, g.d);
+            if (const auto at = find(e); at != all.end())
+                r.sub = when(*at);
             return r;
         };
         Say t;
@@ -908,7 +928,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         o.T("cal.t.pic", t.pic);
         o.T("cal.t.name", t.name);
         o.T("cal.t.sub", t.sub);
-        const size_t rn = std::min<size_t>(more.size(), 2);
+        const size_t rn = std::min<size_t>(more.size(), CardRows - 1);
         o.I("cal.t.rn", static_cast<int64_t>(rn));
         for (size_t j = 0; j < 2; ++j) {
             const Say r = j < rn ? tell(more[j], 44) : Say{};
@@ -921,7 +941,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
 
     std::vector<std::pair<Mark, int>> legend;
     bool turnips = false, concert = false;
-    std::string born, who;
+    std::vector<std::pair<Entry, int>> born;
     for (int i = 0; i < 42; ++i) {
         const std::string p = "cal.v." + std::to_string(i) + ".";
         const int d = i - mo.lead + 1, w = i % 7;
@@ -944,11 +964,8 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
                     *known = {mk, d};
             }
             for (const Entry& e : list) {
-                if (e.kind == Kind::Birthday || e.kind == Kind::MyBirthday) {
-                    const std::string name = MarkOf(e, n).sub;
-                    born += (born.empty() ? "" : ", ") + name + " " + n.date(mo.m, d);
-                    who += (who.empty() ? "" : ", ") + name;
-                }
+                if (e.kind == Kind::Birthday || e.kind == Kind::MyBirthday)
+                    born.emplace_back(e, d);
                 if (face.empty() && (e.kind == Kind::Daisy || e.kind == Kind::Kk) && mk.key.empty()) {
                     face = Pic(FaceOf(e.kind), 44);
                     (e.kind == Kind::Daisy ? turnips : concert) = true;
@@ -959,6 +976,11 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         o.T(p + "pic", mk.pic.empty() ? "" : Pic(mk.pic, 44) + "&trim=1");
         o.I(p + "tip", mk.tip);
         o.T(p + "face", face);
+    }
+    for (const Dated& x : all) {
+        const Mark mk = MarkOf(x.e, n);
+        if (std::none_of(legend.begin(), legend.end(), [&](const auto& l) { return l.first.key == mk.key; }))
+            legend.emplace_back(mk, DateOf(x.on.front()).d);
     }
     std::stable_sort(legend.begin(), legend.end(),
                      [](const auto& a, const auto& b) { return (a.first.key == "bday") > (b.first.key == "bday"); });
@@ -975,9 +997,42 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         mk.note = t.sub;
         legend.emplace_back(mk, 0);
     }
-    for (auto& [mk, d] : legend)
-        if (mk.key == "bday" && !born.empty())
-            mk.note = born;
+    const auto on_card = [&](const Entry& e) { return find(e) - all.begin() < static_cast<ptrdiff_t>(CardRows); };
+    const auto births = [&](bool card, bool dated) {
+        const auto say = [&](bool brief) {
+            std::string t;
+            for (const auto& [e, d] : born)
+                if (here || card || !on_card(e))
+                    t += (t.empty() ? "" : ", ") + MarkOf(e, n).sub +
+                         (!dated ? "" : " " + (brief ? std::to_string(d) + n.Say("", ".", "", "日") : n.date(mo.m, d)));
+            return t;
+        };
+        const std::string t = say(false);
+        return n.width(t) * 3 / 4 <= LegendW * 94 / 100 ? t : say(true);
+    };
+    const bool all_on_card = std::all_of(born.begin(), born.end(), [&](const auto& b) { return on_card(b.first); });
+    if (!here) {
+        for (auto& [mk, d] : legend) {
+            if (mk.key == "bday") {
+                mk.note = all_on_card ? births(true, false) : births(false, true);
+                mk.told = all_on_card;
+                continue;
+            }
+            const auto at = std::find_if(all.begin(), all.end(), [&](const Dated& x) { return MarkOf(x.e, n).key == mk.key; });
+            if (at == all.end())
+                continue;
+            mk.told = on_card(at->e);
+            mk.note = mk.told ? "" : when(*at);
+            mk.dated = false;
+            mk.to = 0;
+        }
+        if (legend.size() > LegendTwoLine)
+            legend.erase(std::remove_if(legend.begin(), legend.end(), [](const auto& l) { return l.first.told; }), legend.end());
+    } else if (!born.empty()) {
+        for (auto& [mk, d] : legend)
+            if (mk.key == "bday")
+                mk.note = births(true, true);
+    }
     std::vector<std::array<std::string, 3>> krows;
     std::vector<bool> tips, after;
     for (const auto& [mk, d] : legend) {
@@ -991,9 +1046,6 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         tips.push_back(mk.tip);
         after.push_back(mk.after);
     }
-    if (today < first || today >= first + mo.days)
-        for (size_t i = 0; i < krows.size(); ++i)
-            krows[i][2] = legend[i].first.key == "bday" ? who : "";
     const size_t kn = std::min(krows.size(), LegendSlots);
     // WHY: the manifest's legend (patch_v5pagesA, patch_rdpages1) has rows of two marks 74 px apart, the name 15 px above the icon's centre line
     constexpr int64_t LegendRowPx = 74, LegendLinePx = 15;
