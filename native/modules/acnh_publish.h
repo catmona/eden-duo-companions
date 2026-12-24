@@ -345,7 +345,7 @@ private:
     void BuildScene(const live::LiveSnapshot& s, bool ready, Out& o);
     /// Talk card (tc.*), one per speaker, acnh_publish_scene.cpp; its pictures are the routes ui/t* (acnh_ui_tcard.cpp)
     void BuildCard(const live::LiveSnapshot& s, Out& o, bool up);
-    void DrivePhone(const live::Now& s, Out& o);
+    void DrivePhone(const live::Now& s, bool data_ready, Out& o);
     /// acnh.diag.* (hidden overlay ui.diag, 5 taps on the phone clock) + one log line per change
     void BuildDiag(const EdenDsmodHostApi& host, const live::LiveSnapshot& s, int64_t sample_us);
     bool DiagAction(std::string_view action);

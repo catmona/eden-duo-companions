@@ -163,7 +163,29 @@ void AButtonIsSentWithPending() {
     CHECK(pressed == 3);
 }
 
+void EveryTickHasAnAnswer() {
+    Drive a;
+    const auto tick = [&](const live::LiveSnapshot& s, bool ready, bool available) {
+        a.now += 100;
+        const std::string press = a.drive.Press(live::Now{s}, ready, available, a.now);
+        Buttons(press);
+        return press;
+    };
+    for (int i = 0; i < 4; ++i)
+        tick(Closed(), true, true);
+    for (int i = 0; i < 10; ++i)
+        CHECK(tick(Grid(2), false, false).empty());
+    CHECK(a.drive.Busy());
+    std::string after;
+    for (int i = 0; i < 12; ++i)
+        after += tick(Grid(2), true, true);
+    CHECK(after == "a");
+    a.drive.Start(App, a.now);
+    CHECK(tick(Grid(2), true, false).empty() && !a.drive.Busy());
+}
+
 int main() {
+    EveryTickHasAnAnswer();
     AReadTickPresses();
     AButtonIsSentWithPending();
     NoPressWhileAGateIsUnread();

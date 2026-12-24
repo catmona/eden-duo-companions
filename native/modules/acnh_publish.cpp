@@ -1424,6 +1424,11 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_static);
     BuildClock(s);
     Emit(host, o_clock);
+    {
+        Out drive;
+        DrivePhone(read, data_ready, drive);
+        Emit(host, drive);
+    }
     if (!data_ready) {
         const uint64_t now = live::NowMs();
         talk.Step({.away = true, .now = now});
@@ -1702,9 +1707,6 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_ward);
     BuildPmo(s);
     Emit(host, o_pmo);
-    Out drive;
-    DrivePhone(read, drive);
-    Emit(host, drive);
     {
         const uint64_t now = live::NowMs();
         const bool quiet = page != pops_page;

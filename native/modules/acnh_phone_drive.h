@@ -34,6 +34,14 @@ public:
         target = -1;
     }
     std::string Step(const live::Now& s, bool may_press, uint64_t now);
+    // WHY: the manifest's enforce_gate reads pdrv.pending near its front and a missing value hides the rest of it (mod_expr.cpp Op::Or), so the caller sends this answer in every tick, also in one without the save
+    std::string Press(const live::Now& s, bool data_ready, bool phone_available, uint64_t now) {
+        if (!data_ready)
+            return {};
+        if (!phone_available)
+            Drop();
+        return Step(s, s.MayPressPhone(phone_available), now);
+    }
 
 private:
     int target = -1;
