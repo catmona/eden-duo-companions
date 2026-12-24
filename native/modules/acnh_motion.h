@@ -15,6 +15,7 @@ namespace acnh::motion {
 inline constexpr int TabMs = 260;        ///< tab layers slide (main: tab_map, tab_bag), ease_in_out
 inline constexpr int TabTailMs = 100;    ///< a tab stays sent this long after it left the sim's screen
 inline constexpr int PageTailMs = 2000;  ///< the values of a page that was left stand this long after the runtime turned it
+inline constexpr int PageWaitMs = 10000; ///< and this long at most while the runtime has not turned it (a finger is down)
 inline constexpr int PageOpenMs = 267;   ///< every page that fades in or back (a game moment, Home, art / flowers),
                                          ///< ease_in_out: MOTION-SPEC MenuBook_In / Post_ListIn / Fade_In, 8 frames
 inline constexpr int GrowMs = 280;       ///< a card or Pages tile grows into its page (DIY, Critterpedia too), ease_out

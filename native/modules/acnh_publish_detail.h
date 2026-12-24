@@ -120,6 +120,11 @@ inline int64_t GameDay(const live::LiveSnapshot& s) {
     return DaysFromCivil(s.y, s.mo, s.d) - (s.h <= 4 ? 1 : 0);
 }
 
+/// The day the ticks of the checklist belong to, 0 while the clock is not read.
+inline int64_t ChecklistDay(const live::LiveSnapshot& s) {
+    return s.clock_ok ? GameDay(s) : 0;
+}
+
 struct Ymd {
     int y = 0, m = 0, d = 0;
 };

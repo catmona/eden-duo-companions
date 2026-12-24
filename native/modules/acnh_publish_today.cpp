@@ -137,7 +137,7 @@ uint32_t Publisher::DropMask(const live::LiveSnapshot& s) {
 }
 
 void Publisher::UpdateDaily(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
-    const int64_t gd = s.clock_ok ? pub::GameDay(s) : 0;
+    const int64_t gd = ChecklistDay(s);
     const auto by_hand = [&](const std::string& k) {
         return host.get_i64 && chk_pop::Ticked(host.get_i64(host.userdata, ("@flag:ck." + k).c_str(), 0), gd);
     };
@@ -449,7 +449,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     }
     // WHY: the game day turns at 5:00 AM; the package stores a manual tick as the game day number, so an old tick reads unticked without a write
     {
-        const int64_t gd = s.clock_ok ? pub::GameDay(s) : 0;
+        const int64_t gd = ChecklistDay(s);
         const int gw = s.clock_ok ? static_cast<int>(((gd % 7) + 11) % 7) : -1; // WHY: 1970-01-01 was a Thursday
         chk_day = gd;
         if (gd != chk_auto_day) {

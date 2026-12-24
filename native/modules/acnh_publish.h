@@ -237,7 +237,8 @@ private:
     // WHY: the runtime turns a page only while no finger is down (mod_pages.cpp:88) and draws the left one once more from the values of its next free publish, which a map raster holds up (mod_redraw.cpp:775-801), so these stand until motion::PageTailMs after "__page" changed; the gate and `never`, which ui.pg reads, turn at once
     struct PageOut : Out {
         PageOut() = default;
-        explicit PageOut(std::string_view g, std::initializer_list<std::string_view> n = {}) : gate(g), never(n) {}
+        explicit PageOut(std::string_view g, std::initializer_list<std::string_view> n = {}, const PageOut* page = nullptr)
+            : gate(g), never(n), of(page) {}
         PageOut& operator=(Out o) {
             Out::operator=(std::move(o));
             return *this;
@@ -245,6 +246,8 @@ private:
         void Leave(double now, bool off);
         std::string_view gate;
         std::vector<std::string_view> never;
+        const PageOut* of = nullptr; ///< the page this group is a part of: while that one is up nothing stands, and the gate goes with the page
+        bool over_home = false;      ///< live marks over Home, which stays up when they go
         Out was;
         bool open = false;
         double left = -1.0; ///< when it was left; below 0 nothing stands
@@ -257,6 +260,7 @@ private:
     double page_before = 0.0; ///< when it changed the time before: a page left two turns ago is not drawn again
     bool Stands(PageOut& p, double now) const;
     void Send(const EdenDsmodHostApi& host, const Out& o); ///< what is sent in every tick, whatever page is up
+    void Send(const EdenDsmodHostApi& host, const PageOut& p) = delete;
     void Emit(const EdenDsmodHostApi& host, PageOut& p);
     std::vector<PageOut*> pages_out; ///< every PageOut that was sent once
     void Give(const EdenDsmodHostApi& host, const Out& o);
@@ -599,7 +603,7 @@ private:
     PageOut o_mz{"mz.on", {"mz.visit"}}; ///< map-mystery: mz.* on a mystery tour island, what is worth catching there
     void BuildMystery(const live::LiveSnapshot& s);
     bool mz_was = false;
-    PageOut o_tour{"mz.tour.on"}; ///< map-mystery: mz.tour.* which tour island (MysteryTourParam UniqueID) and its preset ids
+    PageOut o_tour{"mz.tour.on", {}, &o_mz}; ///< map-mystery: mz.tour.* which tour island (MysteryTourParam UniqueID) and its preset ids
     void BuildTour(const live::LiveSnapshot& s);
     bool mm_was = false;
     int mm_visit = 0;
@@ -659,8 +663,8 @@ private:
     int Pg2Of(const live::LiveSnapshot& s) const;
     void BuildProgress2(const live::LiveSnapshot& s);
     PageOut o_rp{"rp.on", {"rp.base"}};
-    PageOut o_rs{"rs.on"}, o_rv{"rv.on"}; ///< the one-fact sheet over Home; the villager on the mystery island
-    PageOut o_scene, o_card, o_pin, o_npc{"npc.on"}, o_slide, o_names;
+    PageOut o_rs{"rs.on"}, o_rv{"rv.on", {}, &o_mz}; ///< the one-fact sheet over Home; the villager on the mystery island
+    PageOut o_scene, o_card, o_pin{"pin.on"}, o_npc{"npc.on"}, o_slide, o_names;
     Out o_focus;
     struct {
         bool up = false, at_home = false, who = false;
@@ -687,7 +691,7 @@ private:
     bool pmo_dismissed = false; ///< the Island button closed it until the pockets close
     bool pmo_bag = false, pmo_shown = false;
     void BuildPmo(const live::LiveSnapshot& s);
-    PageOut o_sold{"sold.in"};
+    PageOut o_sold{"sold.in", {}, &o_shop};
     bool sold_on = false, sold_base_ok = false;
     std::unordered_map<uint16_t, int> sold_base, sold_from; ///< pockets counts before the last wallet change, before the sale
     std::vector<std::pair<uint16_t, int>> sold_rows;

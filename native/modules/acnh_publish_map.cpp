@@ -93,33 +93,40 @@ void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapsho
         o.I("player.water", water);
         Send(host, o);
     };
-    const auto no_edge = [&] {
+    if (!host.publish_f64)
+        return edge(false, kWaterDry);
+    const EdgeFrame frame = CardFrameAt(bar_rows, rib_w_px, map_dy_now, bar_sink_now);
+    o_pin.Clear();
+    o_pin.F("map.edge.vx0", frame.x0);
+    o_pin.F("map.edge.vx1", frame.x1);
+    o_pin.F("map.edge.vy0", -frame.card_z1);
+    o_pin.F("map.edge.vy1", -frame.z0);
+    const auto nowhere = [&] {
         swim_pin = SwimPin{};
         edge(false, kWaterDry);
+        o_pin.I("pin.on", 0);
+        for (const char* const n : {"player.x", "player.z", "player.hx", "player.hz"})
+            o_pin.F(n, -9999.0);
+        Emit(host, o_pin);
     };
-    if (!s.pos_ok || !host.publish_f64)
-        return no_edge();
+    if (!s.pos_ok)
+        return nowhere();
     const std::string_view scene = s.stage_name;
     double x = s.px, z = s.pz;
     if (scene != "MainField") {
         const auto a = pin_anchor.find(live::SceneStructure(scene));
         if (a == pin_anchor.end())
-            return no_edge();
+            return nowhere();
         x = a->second.first, z = a->second.second;
     }
-    const EdgeFrame frame = CardFrameAt(bar_rows, rib_w_px, map_dy_now, bar_sink_now);
     const auto at = PlayerPinSpot(x, z);
-    o_pin.Clear();
+    o_pin.I("pin.on", 1);
     o_pin.F("player.x", at[0]);
     o_pin.F("player.z", at[1]);
     const auto home = scene == "MainField" ? PlayerHomeSpot(x, z, frame) : at;
     o_pin.F("player.hx", home[0]);
     o_pin.F("player.hz", home[1]);
     swim_pin.Update(x, z, scene == "MainField" && s.player_ok ? WaterOf(s.player.name) : kWaterDry, live::NowMs(), frame);
-    o_pin.F("map.edge.vx0", frame.x0);
-    o_pin.F("map.edge.vx1", frame.x1);
-    o_pin.F("map.edge.vy0", -frame.card_z1);
-    o_pin.F("map.edge.vy1", -frame.z0);
     edge(swim_pin.edge, swim_pin.water);
     o_pin.I("player.edge.a", swim_pin.angle);
     if (swim_pin.edge) {

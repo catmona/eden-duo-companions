@@ -362,7 +362,9 @@ const char* const MonthFull[] = {"January",   "February", "March",    "April",
 
 }
 
-Publisher::Publisher(const Services& s) : services{s}, widths{s.romfs, s.fonts} {}
+Publisher::Publisher(const Services& s) : services{s}, widths{s.romfs, s.fonts} {
+    o_pin.over_home = o_npc.over_home = true;
+}
 Publisher::~Publisher() = default;
 
 live::Need Publisher::WhatToRead() const {
@@ -815,7 +817,7 @@ void Publisher::LabOwn(const EdenDsmodHostApi& host, const Out& o, const PageOut
 void Publisher::PageOut::Leave(double now, bool off) {
     open = false;
     left = now;
-    const auto turns = [&](const auto& e) { return e.first == gate || std::ranges::find(never, e.first) != never.end(); };
+    const auto turns = [&](const auto& e) { return (!of && e.first == gate) || std::ranges::find(never, e.first) != never.end(); };
     if (!off)
         std::erase_if(was.ints, turns);
     else
@@ -831,8 +833,10 @@ bool Publisher::Stands(PageOut& p, double now) const {
         p.left = -1.0;
         return false;
     }
-    const double from = page_id.empty() ? p.left : page_turned >= p.left ? page_turned : now;
-    if (now - from < motion::PageTailMs)
+    const bool turned = page_turned >= p.left;
+    const bool stays = !turned && p.of && p.of->open;
+    const double end = page_id.empty() || p.over_home ? motion::PageTailMs : motion::PageWaitMs;
+    if (!stays && (turned ? now - page_turned < motion::PageTailMs : now - p.left < end))
         return true;
     p.left = -1.0;
     return false;
@@ -878,14 +882,16 @@ void Publisher::SendLeft(const EdenDsmodHostApi& host) {
         if (p->sent == sends)
             continue;
         if (p->sent + 1 == sends) {
-            if (!p->open && !Stands(*p, now)) {
+            const bool stands = Stands(*p, now);
+            if (!p->open && !stands) {
                 p->was = *p;
                 if (p->top) {
                     p->was.ints.insert(p->was.ints.end(), p->top->ints.begin(), p->top->ints.end());
                     p->was.texts.insert(p->was.texts.end(), p->top->texts.begin(), p->top->texts.end());
                 }
             }
-            p->Leave(now, true);
+            if (p->open || !stands)
+                p->Leave(now, true);
         }
         if (Stands(*p, now))
             Give(host, p->was);
@@ -1405,8 +1411,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             pics_in = !cover_capped || (!busy && live::NowMs() - act >= motion::CoverQuietMs) ||
                       ms - page_ms >= motion::PicsMaxMs || ms < page_ms;
         status.I("pg.pics", pics_in);
-        status.I("chk.stamp", acnh::pop::Stamp(chk_day, ms));
-        status.I("chk.unstamp", acnh::pop::Unstamp(chk_day, ms));
+        status.I("chk.stamp", acnh::pop::Stamp(ChecklistDay(s), ms));
+        status.I("chk.unstamp", acnh::pop::Unstamp(ChecklistDay(s), ms));
         if (host.get_i64) {
             // WHY: the player's to-dos live in the package's kept flags, which the runtime answers live to get_i64 (runtime 22+)
             std::array<int64_t, todo::Slots> slot{}, tick{};
@@ -1727,7 +1733,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         o_names.Clear();
         o_names.T("island.name", Utf16ToUtf8(s.island_name));
         o_names.T("player.name", Utf16ToUtf8(s.player_name));
-        o_names.I("chk.day", s.clock_ok ? GameDay(s) : 0);
+        o_names.I("chk.day", ChecklistDay(s));
         if (s.miles >= 0)
             o_names.T("miles.txt", Num(s.miles));
         Emit(host, o_names);
@@ -2072,6 +2078,7 @@ bool Publisher::Action(const char* action, int64_t a) {
     if (n == "rs_close") {
         rp_closed |= 1u << rp_was;
         o_rp.key = ~uint64_t{0};
+        o_rs.never = {"rs.in"};
         return true;
     }
     if (n == "rp_close") {
