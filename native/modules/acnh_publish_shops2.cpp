@@ -773,7 +773,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                                 : de       ? ps + " dabei, " + cs + " im Lager"
                                            : ps + " with you, " + cs + " stored");
             o_s2.T("s2.lb.t.r", cap.empty() ? std::string{}
-                                : de        ? "Zahlt ein Teil bis " + cap + " Bells"
+                                : de        ? "Zahlt ein Teil bis " + cap + " Sternis"
                                             : "Worth up to " + cap + " Bells");
             const auto* sp = cat->FindSpecialNpc("hgc");
             const int keep[2] = {sp ? sp->photo : -1, sp ? sp->poster : -1};
@@ -787,7 +787,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                                          : "Poster");
             }
         } else {
-            nr = "Label's ticket is not read from the game";
+            nr = l == Lang::EUde ? "Ihr Ticket ist gerade nicht zu sehen" : "Her ticket cannot be shown right now";
         }
         s1 = -1;
         s2 = -1;

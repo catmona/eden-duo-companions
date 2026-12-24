@@ -90,7 +90,6 @@ struct Names {
     std::function<int(const std::string&)> width;
 };
 
-/// The picture (an icon path) and the name a day of this event (its table label) or season (its English name) has on every page.
 struct DaySign {
     std::string pic, name;
 };

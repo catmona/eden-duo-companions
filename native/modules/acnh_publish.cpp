@@ -1362,7 +1362,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     diy_app = s.phone_open && s.phone.name == "cExecContent" && (native_app == 3 || native_app == 4);
     status.I("scene.diy", diy_app);
     status.I("scene.recipes", craft_pg.up || diy_app);
-    const bool at_bench = CraftGate::Visit(s.player_ok && s.camera_ok, s.player.name, s.phone_open);
+    const bool at_bench = craft.here;
     if (diy_pick.Bench(craft_pg.up || diy_app || (diy_pick.bench && at_bench)))
         bench_filter = 0;
     status.I("scene.ok", s.scene_ok);

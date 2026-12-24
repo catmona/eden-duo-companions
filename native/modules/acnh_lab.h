@@ -40,7 +40,7 @@ struct Scenario {
     std::vector<std::pair<std::string, int64_t>> actions;  ///< module actions, in order, once (ui_open 5, ...)
     int own = -1;
     std::map<std::string, double> f64;                      ///< host get_f64 answers ("@view_zoom:acnh_map")
-    std::map<int, int64_t> kept;                            ///< "kept":{"2":value}: what the runtime's kept flags hold at the start, by their slot (acnh_publish.cpp KeptIn)
+    std::map<int, int64_t> kept;
     int settle_ms = 3000; ///< simulated time the host runs (10 samples a second) before it takes the frame
     int step_ms = 100;    ///< "step_ms": the host's sample step (a finer one for in-between animation frames)
     int tap_ms = -1;

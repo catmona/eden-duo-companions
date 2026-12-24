@@ -85,6 +85,20 @@ constexpr bool A_craft_is_one_visit() {
            !CraftGate::Visit(true, "cWait", false) && !CraftGate::Visit(true, "cFtrWorkbenchThinking", true) && !CraftGate::Visit(false, "cFtrWorkbenchThinking", false);
 }
 static_assert(A_craft_is_one_visit());
+constexpr bool An_unread_state_keeps_the_last_word() {
+    CraftGate g;
+    g.Step(true, "cFtrWorkbenchThinking", "cTalkFtrAction", false, 0);
+    const auto up = g.Step(true, "cFtrWorkbenchThinking", "cTalkFtrAction", false, D);
+    const auto unread = g.Step(false, "", "", false, D + 600);
+    const auto again = g.Step(true, "cFtrWorkbenchThinking", "cTalkFtrAction", false, D + 700);
+    const auto phone = g.Step(false, "", "", true, D + 800);
+    g.Step(true, "cFtrWorkbenchMaking", "cTalkFtrAction", false, D + 900);
+    const auto left = g.Step(true, "cWait", "cNormalRoom", false, D + 1000);
+    const auto after = g.Step(false, "", "", false, D + 1100);
+    return up == CraftGate::Craft && unread == CraftGate::Craft && again == CraftGate::Craft && phone == CraftGate::None &&
+           left == CraftGate::None && after == CraftGate::None;
+}
+static_assert(An_unread_state_keeps_the_last_word());
 
 constexpr bool A_picked_page_stays_until_the_bench_is_left() {
     acnh::CraftPage p;

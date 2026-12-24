@@ -718,8 +718,8 @@ private:
     uint64_t talk_trace_key = 0;
     Out tc_out;           ///< the card's binds, kept through the close fade
     std::string house_stage;
-    std::string house_who; ///< the owner whose house card shows, "" while a talk is up or once it was closed
-    std::string house_closed; ///< the stage whose house card was closed with its Island button (cleared when the house is left)
+    std::string house_who;
+    std::string house_closed;
     bool tk_house = false;  ///< the talk page is up for the house, not for a talk
     bool tk_live = false;   ///< the talk page is up for a talk or a villager's card (not the house): a moment (acnh_page_priority.h)
     uint32_t claims = 0;    ///< the pages that want the screen (page_priority::Bit), set once a tick by UpdateClaims
