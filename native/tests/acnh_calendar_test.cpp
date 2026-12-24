@@ -208,6 +208,12 @@ int main() {
         CHECK(Told(q, "A birthday") == "Ann 2, Bob 3, Cid 4, Dan 25");
     }
 
+    const std::vector<Birthday> july = {{7, 8, "Jeremiah"}, {7, 10, "Toby"}, {7, 31, "Julianna"}};
+    const auto cakes = [&](int64_t day) { return When(Show(Table({}), 2026, 7, day, 1, july), "A birthday"); };
+    CHECK(cakes(DayOf(2026, 7, 10)) == "Toby Jul 10, Julianna Jul 31");
+    CHECK(cakes(DayOf(2026, 7, 1)) == "Jeremiah 8, Toby 10, 1 more");
+    CHECK(cakes(DayOf(2026, 7, 31)) == "Julianna Jul 31");
+
     const std::vector<int> now = {2, 3, 4, 5, 6, 10, 12};
     const Page p = Show(october(now), 2026, 10, DayOf(2026, 10, 1));
     const Subs said = {"tomorrow", "in 2 days", "in 3 days", "in 4 days", "in 5 days", "Oct 10", ""};

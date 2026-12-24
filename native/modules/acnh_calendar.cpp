@@ -1064,16 +1064,33 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     o.T("cal.wk.t", turnips ? Tell(Entry{Kind::Daisy}, day, n, 40).name : "");
     const auto on_card = [&](const Entry& e) { return find(e) - all.begin() < static_cast<ptrdiff_t>(CardRows); };
     const auto births = [&](bool card, bool dated) {
+        const auto fits = [&](const std::string& s) { return n.width(s) * 3 / 4 <= LegendW * 94 / 100; };
+        auto told = born;
+        if (!here && !card)
+            std::erase_if(told, [&](const auto& b) { return on_card(b.first); });
+        size_t off = 0;
         const auto say = [&](bool brief) {
             std::string t;
-            for (const auto& [e, d] : born)
-                if (here || card || !on_card(e))
-                    t += (t.empty() ? "" : ", ") + MarkOf(e, n).sub +
-                         (!dated ? "" : " " + (brief ? std::to_string(d) + n.Say("", ".", "", "日") : n.date(mo.m, d)));
+            for (const auto& [e, d] : told)
+                t += (t.empty() ? "" : ", ") + MarkOf(e, n).sub +
+                     (!dated ? "" : " " + (brief ? std::to_string(d) + n.Say("", ".", "", "日") : n.date(mo.m, d)));
+            if (off > 0)
+                t += List(n) + n.Say("", "", "", "ほか") + std::to_string(off) +
+                     n.Say(" more", off == 1 ? " weiterer" : " weitere", off == 1 ? " autre" : " autres", "人");
             return t;
         };
-        const std::string t = say(false);
-        return n.width(t) * 3 / 4 <= LegendW * 94 / 100 ? t : say(true);
+        const auto best = [&] {
+            const std::string t = say(false);
+            return fits(t) ? t : say(true);
+        };
+        std::string t = best();
+        if (here && dated && !fits(t) && std::erase_if(told, [&](const auto& b) { return first + b.second - 1 < today; }) > 0)
+            t = best();
+        for (; !fits(t) && told.size() > 1; t = best()) {
+            told.pop_back();
+            ++off;
+        }
+        return t;
     };
     const bool all_on_card = std::all_of(born.begin(), born.end(), [&](const auto& b) { return on_card(b.first); });
     if (!here) {
