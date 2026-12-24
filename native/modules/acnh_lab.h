@@ -43,6 +43,7 @@ struct Scenario {
     int settle_ms = 3000; ///< simulated time the host runs (10 samples a second) before it takes the frame
     int step_ms = 100;    ///< "step_ms": the host's sample step (a finer one for in-between animation frames)
     int tap_ms = -1;
+    std::vector<std::pair<int, std::string>> pages; ///< "pages":[[ms, id],..]: the page the runtime turns to in the tick at ms, as its "__page" says it from the next tick on (none: a host without it)
     std::vector<std::pair<std::string, int64_t>> tap_actions;
     int later_ms = -1;    ///< "later":{"ms":..,"props":{..}}: at this simulated time the host adds later_props (-1 none)
     std::map<std::string, std::string> later_props; ///< props that change partway through the run (a read that fails)

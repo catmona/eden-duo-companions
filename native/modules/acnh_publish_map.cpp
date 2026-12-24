@@ -87,12 +87,15 @@ void Publisher::PublishHomeBar(const EdenDsmodHostApi& host) {
 
 // WHY: inside a building the position is in room coordinates, so the pin goes on the building's icon, where the game's Map app puts it
 void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
+    const auto edge = [&](bool on, int water) {
+        Out o;
+        o.I("player.edge", on ? 1 : 0);
+        o.I("player.water", water);
+        Send(host, o);
+    };
     const auto no_edge = [&] {
         swim_pin = SwimPin{};
-        Out off;
-        off.I("player.edge", 0);
-        off.I("player.water", kWaterDry);
-        Emit(host, off);
+        edge(false, kWaterDry);
     };
     if (!s.pos_ok || !host.publish_f64)
         return no_edge();
@@ -117,9 +120,8 @@ void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapsho
     o_pin.F("map.edge.vx1", frame.x1);
     o_pin.F("map.edge.vy0", -frame.card_z1);
     o_pin.F("map.edge.vy1", -frame.z0);
-    o_pin.I("player.edge", swim_pin.edge ? 1 : 0);
+    edge(swim_pin.edge, swim_pin.water);
     o_pin.I("player.edge.a", swim_pin.angle);
-    o_pin.I("player.water", swim_pin.water);
     if (swim_pin.edge) {
         o_pin.F("player.edge.gx", swim_pin.gx);
         o_pin.F("player.edge.gz", swim_pin.gz);
@@ -484,7 +486,7 @@ void Publisher::PublishVillagerFocus(const EdenDsmodHostApi& host, const live::L
         o_focus.T(q + "pk", e < mres_sel.size() && !mres_sel[e].empty() ? mres_sel[e] + "&part=2&mid=1"
                                                                        : std::string{Key} + "map/none");
     }
-    Emit(host, o_focus);
+    EmitTop(host, o_map, o_focus);
 }
 
 void Publisher::BuildMap(const live::LiveSnapshot& s) {
@@ -552,7 +554,6 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
         o_map.Clear();
         o_map.key = key;
         const std::string island = Utf16ToUtf8(s.island_name);
-        o_map.T("island.name", island);
         rib_name_w = widths.Measure(island);
         o_map.I("island.name.w", rib_name_w);
         PublishRibbon(island, static_cast<int>(rib_name_w),
@@ -587,7 +588,6 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
                         std::lround(kZoomZ0 + kZoomTile * static_cast<float>(t / kZoomTilesX)));
             }
         }
-        o_map.T("player.name", Utf16ToUtf8(s.player_name));
         IslandInput in;
         in.structures = s.structures;
         in.field_blocks = s.field_blocks;

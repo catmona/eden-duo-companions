@@ -312,7 +312,7 @@ void Publisher::BuildDiag(const EdenDsmodHostApi& host, const live::LiveSnapshot
     o.I("acnh.diag.n", static_cast<int64_t>(l.size()));
     for (size_t i = 0; i < l.size(); ++i)
         o.T("acnh.diag." + std::to_string(i), l[i]);
-    Emit(host, o);
+    Send(host, o);
 }
 
 #else

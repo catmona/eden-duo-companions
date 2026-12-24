@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "core/mods/dsmod_module_abi.h"
+#include "acnh_lab.h"
 #include "acnh_pop.h"
 #include "acnh_press.h"
 #include "acnh_calendar.h"
@@ -233,8 +234,7 @@ private:
             texts.emplace_back(n, std::move(v));
         }
     };
-    /// The values of one page. They stand for TabTailMs once its gate turns 0 or it is not sent; the gate and `never`, the names ui.pg reads, turn at once
-    // WHY: the runtime draws a page once more in the tick it leaves it, or a tick or two later while a raster runs (mod_pages.cpp DrivePageTransition)
+    // WHY: the runtime turns a page only while no finger is down (mod_pages.cpp:88) and draws the left one once more from the values of its next free publish, which a map raster holds up (mod_redraw.cpp:775-801), so these stand until motion::PageTailMs after "__page" changed; the gate and `never`, which ui.pg reads, turn at once
     struct PageOut : Out {
         PageOut() = default;
         explicit PageOut(std::string_view g, std::initializer_list<std::string_view> n = {}) : gate(g), never(n) {}
@@ -242,19 +242,30 @@ private:
             Out::operator=(std::move(o));
             return *this;
         }
-        void Leave(double now);
+        void Leave(double now, bool off);
         std::string_view gate;
         std::vector<std::string_view> never;
         Out was;
         bool open = false;
-        double until = 0.0;
+        double left = -1.0; ///< when it was left; below 0 nothing stands
         uint64_t sent = 0;
+        const Out* top = nullptr; ///< what EmitTop sent over it
     };
     uint64_t sends = 0;
-    void Emit(const EdenDsmodHostApi& host, const Out& o);
+    std::string page_id;      ///< the page the runtime shows ("__page"), empty on a host that does not say it
+    double page_turned = 0.0; ///< when it changed
+    double page_before = 0.0; ///< when it changed the time before: a page left two turns ago is not drawn again
+    bool Stands(PageOut& p, double now) const;
+    void Send(const EdenDsmodHostApi& host, const Out& o); ///< what is sent in every tick, whatever page is up
     void Emit(const EdenDsmodHostApi& host, PageOut& p);
     std::vector<PageOut*> pages_out; ///< every PageOut that was sent once
+    void Give(const EdenDsmodHostApi& host, const Out& o);
+    void EmitTop(const EdenDsmodHostApi& host, PageOut& p, const Out& top); ///< live values over the kept ones of a group, right after it
     void SendLeft(const EdenDsmodHostApi& host);
+#if EDEN_ACNH_LAB
+    void LabOwn(const EdenDsmodHostApi& host, const Out& o, const PageOut* who);
+    std::unordered_map<std::string, const PageOut*> lab_own; ///< which group sends a name; null: Send
+#endif
 
     void BuildStatic(const live::LiveSnapshot& s); ///< txt.* in the game language
     void BuildClock(const live::LiveSnapshot& s);
@@ -647,9 +658,10 @@ private:
     int pg2_was = 0, pg2_scr = 0;
     int Pg2Of(const live::LiveSnapshot& s) const;
     void BuildProgress2(const live::LiveSnapshot& s);
-    Out rs_words;
-    PageOut o_rp{"rp.on", {"rp.base", "rs.on"}};
-    PageOut o_scene, o_card, o_pin, o_npc{"npc.on"}, o_focus, o_slide, o_names;
+    PageOut o_rp{"rp.on", {"rp.base"}};
+    PageOut o_rs{"rs.on"}, o_rv{"rv.on"}; ///< the one-fact sheet over Home; the villager on the mystery island
+    PageOut o_scene, o_card, o_pin, o_npc{"npc.on"}, o_slide, o_names;
+    Out o_focus;
     struct {
         bool up = false, at_home = false, who = false;
     } card_in;
@@ -675,7 +687,7 @@ private:
     bool pmo_dismissed = false; ///< the Island button closed it until the pockets close
     bool pmo_bag = false, pmo_shown = false;
     void BuildPmo(const live::LiveSnapshot& s);
-    PageOut o_sold;
+    PageOut o_sold{"sold.in"};
     bool sold_on = false, sold_base_ok = false;
     std::unordered_map<uint16_t, int> sold_base, sold_from; ///< pockets counts before the last wallet change, before the sale
     std::vector<std::pair<uint16_t, int>> sold_rows;

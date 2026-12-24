@@ -260,8 +260,6 @@ void Publisher::BuildBag(const live::LiveSnapshot& s) {
     o_bag.T("bag.sel.img", bag_sel >= 0 ? std::string{Key} + "ui/paper/balloon?w=" + std::to_string(body) +
                                               "&h=66&tip=" + std::to_string(middle - left)
                                         : "");
-    if (s.miles >= 0)
-        o_bag.T("miles.txt", Num(s.miles));
     if (s.bank >= 0)
         o_bag.T("bank.txt", Num(s.bank));
     if (s.wallet >= 0)

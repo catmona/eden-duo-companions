@@ -191,15 +191,18 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
     const bool on = scr != None && !(rp_closed >> scr & 1);
     o.I("rp.on", on ? scr : 0);
     o.I("rp.base", base);
-    o.I("rs.on", 0);
-    for (const auto& [n, v] : rs_words.texts)
-        o.T(n, v);
+    if (!rs_up)
+        o_rs.never = page_id == "main" ? std::vector<std::string_view>{"rs.in"} : std::vector<std::string_view>{};
     rs_up = false;
-    o.I("rv.on", 0);
-    o.T("rv.pic", "");
-    o.T("rv.name", "");
-    o.T("rv.state", "");
-    o.T("rv.head", "");
+    o_rs.Clear();
+    o_rs.I("rs.on", 0);
+    o_rs.I("rs.in", 0);
+    o_rv.Clear();
+    o_rv.I("rv.on", 0);
+    o_rv.T("rv.pic", "");
+    o_rv.T("rv.name", "");
+    o_rv.T("rv.state", "");
+    o_rv.T("rv.head", "");
     if (on && scr == Dreamie) {
         // WHY: the villager is part of the mystery island screen (owner 12-16: "just keep the mystery island screen
         // and work the villager being there into it"); patch_v5rdplaces.mystery_villager draws it there
@@ -211,11 +214,11 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                 residents += r.present ? 1 : 0;
         }
         const std::string nm = Msg("String/Npc/STR_NNpcName", who, who);
-        o.SetI("rv.on", 1);
-        o.T("rv.head", "On this island");
-        o.T("rv.pic", std::string{Key} + "ui/npcphoto?who=" + who + "&s=288");
-        o.T("rv.name", nm);
-        o.T("rv.state", residents < 0 ? std::string{}
+        o_rv.SetI("rv.on", 1);
+        o_rv.T("rv.head", "On this island");
+        o_rv.T("rv.pic", std::string{Key} + "ui/npcphoto?who=" + who + "&s=288");
+        o_rv.T("rv.name", nm);
+        o_rv.T("rv.state", residents < 0 ? std::string{}
                         : residents < 10
                             ? Num(10 - residents) + (10 - residents == 1 ? " plot free" : " plots free")
                             : std::string{"Your island is full"});
@@ -1059,15 +1062,13 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
 
     if (!sh_big.empty()) {
         o.SetI("rp.on", 0);
-        o.SetI("rs.on", 1);
         rs_up = true;
-        rs_words.Clear();
-        rs_words.T("rs.pic", sh_pic);
-        rs_words.T("rs.kind", sh_kind);
-        rs_words.T("rs.big", sh_big);
-        rs_words.T("rs.sub", sh_sub);
-        for (const auto& [n, v] : rs_words.texts)
-            o.SetT(n, v);
+        o_rs.SetI("rs.on", 1);
+        o_rs.SetI("rs.in", 1);
+        o_rs.T("rs.pic", sh_pic);
+        o_rs.T("rs.kind", sh_kind);
+        o_rs.T("rs.big", sh_big);
+        o_rs.T("rs.sub", sh_sub);
         o.T("rp.row", kRow[scr]);
         o.key = Mix(Mix(Mix(0x5ee7, static_cast<uint64_t>(scr)), std::hash<std::string>{}(sh_big)),
                     std::hash<std::string>{}(sh_kind + "|" + sh_sub));

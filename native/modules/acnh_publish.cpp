@@ -773,7 +773,14 @@ bool Publisher::SeasonalRecipe(const live::LiveSnapshot& s, const Catalog::Recip
     return false;
 }
 
-void Publisher::Emit(const EdenDsmodHostApi& host, const Out& o) {
+void Publisher::Send(const EdenDsmodHostApi& host, const Out& o) {
+#if EDEN_ACNH_LAB
+    LabOwn(host, o, nullptr);
+#endif
+    Give(host, o);
+}
+
+void Publisher::Give(const EdenDsmodHostApi& host, const Out& o) {
     if (host.publish_i64)
         for (const auto& [n, v] : o.ints) {
             host.publish_i64(host.userdata, n.c_str(), v);
@@ -787,30 +794,82 @@ void Publisher::Emit(const EdenDsmodHostApi& host, const Out& o) {
             host.publish_text(host.userdata, n.c_str(), v.c_str());
 }
 
-void Publisher::PageOut::Leave(double now) {
+#if EDEN_ACNH_LAB
+void Publisher::LabOwn(const EdenDsmodHostApi& host, const Out& o, const PageOut* who) {
+    if (!lab_xs || !host.log)
+        return;
+    const auto see = [&](const std::string& n) {
+        const auto [at, first] = lab_own.try_emplace(n, who);
+        if (!first && at->second != who)
+            host.log(host.userdata, EDEN_DSMOD_LOG_ERROR, ("ACNH two groups send " + n).c_str());
+    };
+    for (const auto& [n, v] : o.ints)
+        see(n);
+    for (const auto& [n, v] : o.floats)
+        see(n);
+    for (const auto& [n, v] : o.texts)
+        see(n);
+}
+#endif
+
+void Publisher::PageOut::Leave(double now, bool off) {
     open = false;
-    until = now + TabTailMs;
-    std::erase_if(was.ints, [&](const auto& e) { return e.first == gate || std::ranges::find(never, e.first) != never.end(); });
+    left = now;
+    const auto turns = [&](const auto& e) { return e.first == gate || std::ranges::find(never, e.first) != never.end(); };
+    if (!off)
+        std::erase_if(was.ints, turns);
+    else
+        for (auto& e : was.ints)
+            if (turns(e))
+                e.second = 0;
+}
+
+bool Publisher::Stands(PageOut& p, double now) const {
+    if (p.left < 0)
+        return false;
+    if (page_before > p.left) {
+        p.left = -1.0;
+        return false;
+    }
+    const double from = page_id.empty() ? p.left : page_turned >= p.left ? page_turned : now;
+    if (now - from < motion::PageTailMs)
+        return true;
+    p.left = -1.0;
+    return false;
 }
 
 void Publisher::Emit(const EdenDsmodHostApi& host, PageOut& p) {
     const Out& o = p;
-    Emit(host, o);
+#if EDEN_ACNH_LAB
+    LabOwn(host, o, &p);
+#endif
+    Give(host, o);
     if (p.sent == 0)
         pages_out.push_back(&p);
     p.sent = sends;
-    if (p.gate.empty())
+    if (p.gate.empty()) {
+        p.left = -1.0;
         return;
+    }
     if (std::ranges::any_of(o.ints, [&](const auto& e) { return e.first == p.gate && e.second != 0; })) {
         p.was = o;
         p.open = true;
+        p.left = -1.0;
         return;
     }
     const double now = live::NowMsFine();
     if (p.open)
-        p.Leave(now);
-    if (now < p.until)
-        Emit(host, p.was);
+        p.Leave(now, false);
+    if (Stands(p, now))
+        Give(host, p.was);
+}
+
+void Publisher::EmitTop(const EdenDsmodHostApi& host, PageOut& p, const Out& top) {
+#if EDEN_ACNH_LAB
+    LabOwn(host, top, &p);
+#endif
+    p.top = &top;
+    Give(host, top);
 }
 
 void Publisher::SendLeft(const EdenDsmodHostApi& host) {
@@ -819,12 +878,17 @@ void Publisher::SendLeft(const EdenDsmodHostApi& host) {
         if (p->sent == sends)
             continue;
         if (p->sent + 1 == sends) {
-            if (!p->open && (p->gate.empty() || now >= p->until))
+            if (!p->open && !Stands(*p, now)) {
                 p->was = *p;
-            p->Leave(now);
+                if (p->top) {
+                    p->was.ints.insert(p->was.ints.end(), p->top->ints.begin(), p->top->ints.end());
+                    p->was.texts.insert(p->was.texts.end(), p->top->texts.begin(), p->top->texts.end());
+                }
+            }
+            p->Leave(now, true);
         }
-        if (now < p->until)
-            Emit(host, p->was);
+        if (Stands(*p, now))
+            Give(host, p->was);
     }
 }
 
@@ -1153,6 +1217,13 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     const live::LiveSnapshot& s = SoldView(s_read);
     whole_read = !s.held && !xs.held;
     ++sends;
+    {
+        const char* const at = host.get_text ? host.get_text(host.userdata, "__page") : nullptr;
+        if (page_id != (at ? at : "")) {
+            page_id = at ? at : "";
+            page_before = std::exchange(page_turned, live::NowMsFine());
+        }
+    }
     LogState(host, s);
     if (press_ms && !press_run.empty() && live::NowMs() - press_ms >= acnh::press::DownMs) {
         const std::string run = std::move(press_run);
@@ -1386,7 +1457,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                            (title_ms && scene_now - title_ms >= TitleMaxMs));
     if (ready && !warm && !been_ms)
         been_ms = scene_now;
-    status.I("boot.been", been_ms && scene_now - been_ms > 1000);
+    status.I("boot.been", been_ms && scene_now - been_ms > motion::PageTailMs);
     const int native_app = s.phone_ui.ok && s.phone_ui.cursor >= 0 &&
                                    s.phone_ui.cursor < static_cast<int>(s.phone_ui.ids.size())
                                ? s.phone_ui.ids[s.phone_ui.cursor] : -1;
@@ -1466,7 +1537,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     PublishHomeBar(host);
     PublishPin(host, s);
     PublishVillagers(host, s);
-    Emit(host, status);
+    Send(host, status);
 #if EDEN_ACNH_DIAGNOSTICS
     BuildDiag(host, s, sample_us);
 #else
@@ -1474,13 +1545,13 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
 #endif
 
     BuildStatic(s);
-    Emit(host, o_static);
+    Send(host, o_static);
     BuildClock(s);
-    Emit(host, o_clock);
+    Send(host, o_clock);
     {
         Out drive;
         DrivePhone(read, data_ready, drive);
-        Emit(host, drive);
+        Send(host, drive);
     }
     if (!data_ready) {
         const uint64_t now = live::NowMs();
@@ -1488,15 +1559,13 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         conv_sheet = 0;
         SendLeft(host);
         Out off;
-        off.I("scene.sheet", 0);
         cc.phase = 0;
         tc_on = 0;
         tk_sent = 0;
         rs_up = false;
         card_who.clear();
-        off.I("tc.on", 0);
         StepTabs(off, page, warm, false);
-        Emit(host, off);
+        Send(host, off);
         return;
     }
     {
@@ -1606,7 +1675,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             BuildCritters(s);
             Emit(host, o_crit);
         }
-        Emit(host, cp);
+        Send(host, cp);
     }
     BuildFishWanted(s);
     Emit(host, o_fw);
@@ -1641,6 +1710,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_pg2);
     BuildPlacesRd(s);
     Emit(host, o_rp);
+    Emit(host, o_rs);
+    Emit(host, o_rv);
     {
         o_card.Clear();
         CardSend(o_card);
@@ -1650,14 +1721,17 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     {
         Out tabs;
         StepTabs(tabs, page, warm, panel_over_home);
-        Emit(host, tabs);
+        Send(host, tabs);
     }
-    const auto names = [&] {
+    {
         o_names.Clear();
         o_names.T("island.name", Utf16ToUtf8(s.island_name));
         o_names.T("player.name", Utf16ToUtf8(s.player_name));
+        o_names.I("chk.day", s.clock_ok ? GameDay(s) : 0);
+        if (s.miles >= 0)
+            o_names.T("miles.txt", Num(s.miles));
         Emit(host, o_names);
-    };
+    }
     if (warm) {
         BuildMap(s);
         Emit(host, o_map);
@@ -1678,7 +1752,6 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         BuildTurnips(s);
         Emit(host, o_turn);
         BuildNotebook(host);
-        names();
         BuildPhone(s);
         Emit(host, o_phone);
     } else {
@@ -1697,8 +1770,6 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         Emit(host, o_note);
     }
     const bool home_under = page != 1 && page != 5 && panel_over_home;
-    if (tab_leaves[2] || page == 5 || home_under)
-        names();
     switch (page) {
     case 1:
         BuildMap(s);
@@ -1778,7 +1849,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         Out pop;
         for (auto& [k, v] : pops.Values(now))
             pop.I(std::move(k), v);
-        Emit(host, pop);
+        Send(host, pop);
     }
     SendLeft(host);
 }

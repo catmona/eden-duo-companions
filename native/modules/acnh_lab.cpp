@@ -677,6 +677,10 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
                 if (a.t == J::Arr && !a.a.empty() && a.a[0].t == J::Str)
                     out.later_actions.emplace_back(a.a[0].s, a.a.size() > 1 ? a.a[1].I() : 0);
     }
+    if (const J* v = doc.Get("pages"))
+        for (const J& p : v->a)
+            if (p.a.size() == 2)
+                out.pages.emplace_back(static_cast<int>(p.a[0].I()), p.a[1].s);
     if (const J* v = doc.Get("f64"))
         for (const auto& [k, x] : v->o)
             out.f64[k] = x.n;

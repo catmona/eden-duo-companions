@@ -125,6 +125,7 @@ const live::LiveSnapshot& Publisher::SoldView(const live::LiveSnapshot& s) {
 void Publisher::BuildSold(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     o_sold.Clear();
+    o_sold.I("sold.in", shop_in && cat && lang >= 0 ? 1 : 0);
     const auto off = [&] {
         o_sold.I("sold.on", 0);
         o_sold.I("sold.n", 0);
