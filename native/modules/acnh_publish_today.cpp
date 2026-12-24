@@ -156,29 +156,26 @@ void Publisher::UpdateDaily(const EdenDsmodHostApi& host, const live::LiveSnapsh
         field::Scan(xs.field.data(), xs.field.size(), true, chk_field);
     }
     const bool gyro = chk_gyro.Update(gd, save, fresh, chk_field.gyroids);
-    const std::vector<ChkRow> before = std::exchange(chk_rows, {});
+    chk_rows.clear();
     const auto add = [&](const std::string& k, bool on) { chk_rows.push_back({k, gd > 0 && on}); };
     const auto count = [&](const std::string& k, bool on) { chk_rows.push_back({k, gd > 0 && on, true, by_hand(k)}); };
-    const auto run = [&](const char* k, int n, bool ok, int done) {
-        std::vector<bool> held, hand;
-        for (int i = 0; i < n; ++i) {
-            const std::string key = k + std::to_string(i);
-            held.push_back(std::any_of(before.begin(), before.end(), [&](const ChkRow& r) { return r.on && r.key == key; }));
-            hand.push_back(by_hand(key));
-        }
-        const std::vector<bool> on = chk_pop::Places(held, hand, ok ? done : 0);
+    const auto run = [&](const char* k, int first, int n, bool ok, int done) {
+        std::vector<bool> hand;
+        for (int i = 0; i < n; ++i)
+            hand.push_back(by_hand(k + std::to_string(i)));
+        const std::vector<bool> on = chk_kept.Fill(gd, first, hand, ok, done);
         for (int i = 0; i < n; ++i)
             count(k + std::to_string(i), on[static_cast<size_t>(i)]);
     };
     using D = live::ExtraSnapshot;
     const auto& w = fw.Counts();
-    run("fos", 4, w.ok_fossils, w.fossils);
+    run("fos", 0, 4, w.ok_fossils, w.fossils);
     add("gyro", gyro);
     add("tree", w.ok_spot && w.spot > 0);
-    run("rock", 5, w.ok_rocks, w.rocks - w.money);
+    run("rock", 4, 5, w.ok_rocks, w.rocks - w.money);
     count("money", (w.ok_rocks && w.money) || xs.daily[D::Money] > 0);
-    run("furn", 2, w.ok_trees, w.trees);
-    run("nest", 5, w.ok_nests, w.nests);
+    run("furn", 9, 2, w.ok_trees, w.trees);
+    run("nest", 11, 5, w.ok_nests, w.nests);
     add("bottle", xs.daily[D::BottleGot] > 0);
     // WHY: the game's own flag EventFlagsNpcMemoryParam 60 GotRecipeorMaterial, cleared at the day roll; the recipe count also rises from bottles and balloons
     add("diy", xs.recipes > 0);

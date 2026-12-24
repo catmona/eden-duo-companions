@@ -1053,7 +1053,6 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         }
         mats = static_cast<int64_t>(std::min<size_t>(r.materials.size(), 6));
         const diy::Form& form = diy::FormOf(static_cast<int>(mats));
-        const diy::Form bench{.have_px = 20, .have_room = mats > 0 ? diy::BenchRoom[static_cast<size_t>(mats - 1)] : 0};
         for (int j = 0; j < mats; ++j) {
             const auto [m, need] = r.materials[j];
             const std::string p = "diy.v5.m" + num(j) + ".";
@@ -1076,6 +1075,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             o_diy.T(p + "small", listed && small ? name.text : "");
             o_diy.T(p + "need", (de ? "braucht " : "needs ") + num(need));
             o_diy.T(p + "short", got < need ? (de ? "noch " + num(need - got) + " nötig" : num(need - got) + " more needed") : "");
+            const diy::Form bench{.have_px = 20, .have_room = diy::BenchRoomAt(static_cast<int>(mats), j)};
             o_diy.T(p + "have", pub::HaveWords(widths, listed ? form : bench, de, num(hp), storage && hs > 0 ? num(hs) : "", num(got)));
         }
         {

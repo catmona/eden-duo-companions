@@ -489,6 +489,7 @@ private:
         bool hand = false;    ///< ticked by hand today
     };
     std::vector<ChkRow> chk_rows;
+    chk_pop::Kept chk_kept;
     field::Count chk_field;
     uint32_t chk_field_rev = 0;
     field::Bottle chk_gyro;

@@ -12,7 +12,7 @@ namespace acnh::pub {
 
 // WHY: the package's manifest draws these places: a row is DishRowH high, the next one DishRowDy lower, a second line of ready dishes DishLineDy lower
 constexpr int DishRowH = 66, DishRowDy = 76, DishLineDy = 52, DishRowsMax = 3, DishReadyMax = 12, DishThingsMax = 6;
-constexpr int DishReadyGap = 28, DishThingGap = 22;
+constexpr int DishReadyGap = 28, DishThingGap = 22, DishPicGap = 14;
 
 struct DishSpot {
     size_t k = 0;
@@ -69,20 +69,51 @@ inline DishRows RowsOfDishes(const std::vector<int>& ready, size_t missing, int 
     return out;
 }
 
-inline std::vector<size_t> ThingsThatFit(const std::vector<int>& things, int room, int more) {
-    std::vector<size_t> out(things.size());
-    std::iota(out.begin(), out.end(), size_t{0});
-    int all = 0;
-    for (const int w : things)
-        all += w + DishThingGap;
-    if (all - DishThingGap <= room)
-        return out;
-    std::stable_sort(out.begin(), out.end(), [&](size_t a, size_t b) { return things[a] < things[b]; });
-    size_t n = 0;
-    for (int x = 0; n < out.size() && x + things[out[n]] + DishThingGap + more <= room; ++n)
-        x += things[out[n]] + DishThingGap;
-    out.resize(n);
-    std::sort(out.begin(), out.end());
+struct DishLack {
+    int makes = 0, units = 0;
+    size_t kinds = 0;
+
+    bool Before(const DishLack& o) const {
+        return makes != o.makes ? makes > o.makes : units != o.units ? units < o.units : kinds < o.kinds;
+    }
+};
+
+struct DishThing {
+    int full = 0, bare = 0;
+    bool first = false;
+};
+
+struct DishThings {
+    std::vector<size_t> named, bare;
+    size_t left = 0;
+};
+
+inline DishThings ThingsOfDish(const std::vector<DishThing>& things, int room, int more) {
+    size_t shown = things.size();
+    std::vector<char> named(shown, 0);
+    const auto wide = [&] {
+        int x = shown < things.size() ? more : 0, end = 0;
+        for (size_t k = 0; k < shown; ++k) {
+            const int gap = named[k] ? DishThingGap : DishPicGap;
+            x += (named[k] ? things[k].full : things[k].bare) + gap;
+            end = named[k] ? end : DishPicGap;
+        }
+        return x - (shown < things.size() || shown == 0 ? 0 : end ? end : DishThingGap);
+    };
+    while (shown > 0 && wide() > room)
+        --shown;
+    std::vector<size_t> order(shown);
+    std::iota(order.begin(), order.end(), size_t{0});
+    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+        return things[a].first != things[b].first ? things[a].first : things[a].full - things[a].bare < things[b].full - things[b].bare;
+    });
+    for (const size_t k : order)
+        if (named[k] = 1; wide() > room)
+            named[k] = 0;
+    DishThings out;
+    out.left = things.size() - shown;
+    for (size_t k = 0; k < shown; ++k)
+        (named[k] ? out.named : out.bare).push_back(k);
     return out;
 }
 

@@ -31,6 +31,7 @@ live::LiveSnapshot Read() {
     s.cranny_ok = true, s.stock_cranny[2][1].id = 11;
     s.stock_ok = true, s.stock_redd[0].id = 12;
     s.donated_ok = true, s.donated = {5, 6};
+    s.chest.resize(3), s.chest[1].id = 2570, s.chest_hash = 99;
     return s;
 }
 live::LiveSnapshot Failed() {
@@ -182,6 +183,25 @@ void TheRecipesHoldToo() {
     s = Failed();
     h.Step(s, T0 + Gap + 1);
     CHECK(!s.recipes_ok);
+}
+
+void TheStorageHoldsToo() {
+    hold::SaveValues h;
+    auto s = Read();
+    h.Step(s, T0);
+    CHECK(!s.held);
+    s = Failed();
+    h.Step(s, T0 + Gap);
+    CHECK(s.chest.size() == 3 && s.chest[1].id == 2570 && s.chest_hash == 99 && s.held);
+    s = Failed();
+    h.Step(s, T0 + Gap + 1);
+    CHECK(s.chest.empty() && s.chest_hash == 0);
+    s = Read();
+    h.Step(s, T0 + 2000);
+    s = Failed();
+    s.player_no = 1;
+    h.Step(s, T0 + 2016);
+    CHECK(s.chest.empty() && s.chest_hash == 0);
 }
 
 void AShortGapKeepsTheWholeSave() {
@@ -402,6 +422,7 @@ int main() {
     ARatingLeftInPlaceIsNotAFreshOne();
     AnUnreadPlaceKeepsTheLastOne();
     TheRecipesHoldToo();
+    TheStorageHoldsToo();
     AShortGapKeepsTheWholeSave();
     AHeldValueIsNoNewRead();
     AnUndoneValueIsUnread();

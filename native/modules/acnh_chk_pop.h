@@ -13,7 +13,7 @@ inline constexpr int64_t None = -1000000000;
 inline constexpr uint64_t OpenMs = 3000;
 inline constexpr uint64_t Wrap = 100000000;
 
-// WHY: the manifest's longest curve on a check stamp is n.o<i> = n.a<i> < 700 (patch_v5restore11.py)
+// WHY: the manifest's longest curve on a check stamp is n.o<i> = n.a<i> < 700
 inline constexpr uint64_t PopMs = 700;
 
 // WHY: chk.ms wraps at 1e8, so a stamp is published as chk.ms minus its age
@@ -31,7 +31,6 @@ inline bool Ticked(int64_t kept, int64_t today) {
     return today > 0 && kept / static_cast<int64_t>(Wrap) == today;
 }
 
-/// Which places of a row show what the game reports: the ones it held, then the ones ticked by hand, then the empty ones from the left.
 inline std::vector<bool> Places(const std::vector<bool>& held, const std::vector<bool>& hand, int done) {
     std::vector<bool> on(hand.size(), false);
     int left = std::max(done, 0);
@@ -45,6 +44,37 @@ inline std::vector<bool> Places(const std::vector<bool>& held, const std::vector
     fill([](size_t) { return true; });
     return on;
 }
+
+// WHY: the runtime keeps one number per flag, so the places the day's reports filled stand in it as 16 bits under their game day
+struct Kept {
+    static constexpr int Slot = 365, Bits = 16;
+    int64_t day = 0;
+    int64_t bits = 0;
+
+    int64_t Save() const { return bits ? day << Bits | bits : 0; }
+    void Load(int64_t kept) {
+        const int64_t of = kept >> Bits;
+        if (kept <= 0 || (day && day != of))
+            return;
+        day = of;
+        bits |= kept & ((int64_t{1} << Bits) - 1);
+    }
+    std::vector<bool> Fill(int64_t today, int first, const std::vector<bool>& hand, bool known, int done) {
+        if (day != today)
+            day = today, bits = 0;
+        if (!known || today <= 0)
+            return std::vector<bool>(hand.size(), false);
+        std::vector<bool> held;
+        for (size_t i = 0; i < hand.size(); ++i)
+            held.push_back(bits >> (static_cast<size_t>(first) + i) & 1);
+        const std::vector<bool> on = Places(held, hand, done);
+        for (size_t i = 0; i < on.size(); ++i) {
+            const int64_t bit = int64_t{1} << (static_cast<size_t>(first) + i);
+            bits = on[i] ? bits | bit : bits & ~bit;
+        }
+        return on;
+    }
+};
 
 struct Auto {
     bool on = false;

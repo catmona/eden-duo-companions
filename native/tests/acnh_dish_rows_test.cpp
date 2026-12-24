@@ -16,7 +16,9 @@ static int fails = 0;
     } while (0)
 
 using acnh::pub::RowsOfDishes;
-using acnh::pub::ThingsThatFit;
+using acnh::pub::DishLack;
+using acnh::pub::DishThing;
+using acnh::pub::ThingsOfDish;
 
 int main() {
     using All = std::vector<size_t>;
@@ -53,11 +55,22 @@ int main() {
     const auto mixed = RowsOfDishes({200, 200, 200, 200, 200}, 5, Room, More);
     CHECK(mixed.lines == 1 && mixed.ready.size() == 3 && mixed.ready_left == 2 && mixed.ready_end == 656 && mixed.missing == 2 && mixed.missing_left == 3);
     CHECK(mixed.MissingY() == 76 && mixed.Height() == 218);
-    CHECK(ThingsThatFit({100, 100}, 222, 90) == All({0, 1}));
-    CHECK(ThingsThatFit({100, 100}, 221, 90) == All({0}));
-    CHECK(ThingsThatFit({100, 100}, 211, 90).empty());
-    CHECK(ThingsThatFit({100, 100, 100}, 334, 90) == All({0, 1}));
-    CHECK(ThingsThatFit({300, 100, 100}, 334, 90) == All({1, 2}));
+    const auto things = [&](std::vector<DishThing> t, int room, const All& named, const All& bare, size_t left) {
+        const auto r = ThingsOfDish(t, room, 30);
+        return r.named == named && r.bare == bare && r.left == left;
+    };
+    CHECK(things({{100, 32}, {100, 32}}, 222, {0, 1}, {}, 0));
+    CHECK(things({{100, 32}, {100, 32}}, 221, {0}, {1}, 0));
+    CHECK(things({{100, 32}, {100, 32}}, 154, {0}, {1}, 0));
+    CHECK(things({{100, 32}, {100, 32}}, 153, {}, {0, 1}, 0));
+    CHECK(things({{300, 32}, {100, 32}, {100, 70}}, 334, {1, 2}, {0}, 0));
+    CHECK(things({{300, 32}, {100, 32, true}, {40, 32}}, 220, {1, 2}, {0}, 0));
+    CHECK(things({{100, 32}, {90, 32, true}, {80, 32}}, 190, {1}, {0, 2}, 0));
+    CHECK(things({{100, 32}, {100, 32}, {100, 32}}, 122, {}, {0, 1}, 1));
+    CHECK(things({}, 100, {}, {}, 0));
+    CHECK((DishLack{0, 2, 2}.Before({0, 3, 1})) && !(DishLack{0, 3, 1}.Before({0, 2, 2})));
+    CHECK((DishLack{0, 3, 1}.Before({0, 3, 2})) && !(DishLack{0, 3, 2}.Before({0, 3, 1})) && !(DishLack{0, 3, 1}.Before({0, 3, 1})));
+    CHECK((DishLack{1, 0, 0}.Before({0, 1, 1})) && (DishLack{3, 0, 0}.Before({1, 0, 0})));
     std::printf(fails ? "FAIL %d\n" : "PASS\n", fails);
     return fails ? 1 : 0;
 }

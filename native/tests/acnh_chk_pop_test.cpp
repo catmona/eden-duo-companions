@@ -101,6 +101,35 @@ static void AReportFillsTheHandTicksFirst() {
     CHECK(Places({}, {}, 1).empty());
 }
 
+static void ARestartKeepsTheFilledPlaces() {
+    using acnh::chk_pop::Kept;
+    using Row = std::vector<bool>;
+    const int64_t day = 20794;
+    const Row none(5, false), fourth{false, false, false, true, false}, both{true, false, false, true, false};
+    Kept before;
+    CHECK(before.Save() == 0);
+    CHECK(before.Fill(day, 11, none, true, 1) == Row{true, false, false, false, false});
+    CHECK(before.Fill(day, 11, fourth, false, 0) == none);
+    CHECK(before.Fill(day, 11, fourth, true, 1) == Row{true, false, false, false, false});
+    Kept after;
+    after.Load(before.Save());
+    CHECK(after.Fill(day, 11, fourth, true, 1) == Row{true, false, false, false, false});
+    CHECK(after.Fill(day, 11, fourth, true, 2) == both);
+    CHECK(after.Fill(day, 4, none, true, 1) == Row{true, false, false, false, false});
+    CHECK(after.Fill(day, 11, none, true, 2) == both);
+    CHECK(after.Save() > 0 && after.Save() < (int64_t{1} << 51));
+    Kept next;
+    next.Load(after.Save());
+    CHECK(next.Fill(day + 1, 11, fourth, true, 1) == fourth);
+    next.Load(after.Save());
+    CHECK(next.Fill(day + 1, 11, none, true, 1) == fourth);
+    Kept late;
+    CHECK(late.Fill(day, 11, fourth, true, 1) == fourth);
+    late.Load(before.Save());
+    CHECK(late.Fill(day, 11, fourth, true, 1) == Row{true, false, false, false, false});
+    CHECK(late.Fill(0, 11, fourth, true, 1) == none);
+}
+
 int main() {
     DonePopsOnce();
     PopNeverReplaysAfterTheWrap();
@@ -110,6 +139,7 @@ int main() {
     PopAcrossTheWrapChangesItsKey();
     HandTickCountsOnItsOwnDay();
     AReportFillsTheHandTicksFirst();
+    ARestartKeepsTheFilledPlaces();
     if (fails)
         return 1;
     std::printf("acnh_chk_pop_test: ok\n");
