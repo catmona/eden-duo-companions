@@ -357,7 +357,6 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
                        (uint64_t(mm_visit) << 4));
     key = Mix(key, clk ? (uint64_t(s.mo) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = Mix(key, mus_key);
-    key = Mix(key, xs.collect_ok ? MixBytes(1, xs.collect_bits.data(), xs.collect_bits.size()) : 0);
     if (o_mm.key == key)
         return;
     o_mm.Clear();
@@ -417,7 +416,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         int64_t price;
         uint32_t hrs;
     };
-    std::vector<Row> now, later, rare;
+    std::vector<Row> now, later;
     if (clk)
         for (int k = 0; k < 3; ++k)
             for (const auto& c : cat->Critters(k)) {
@@ -434,12 +433,9 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
                     else if (today)
                         later.push_back(r);
                 }
-                if (xs.collect_ok && today && !xs.Collected(c.item))
-                    rare.push_back(r);
             }
     const auto by_price = [](const Row& a, const Row& b) { return a.price > b.price; };
     std::stable_sort(now.begin(), now.end(), by_price);
-    std::stable_sort(rare.begin(), rare.end(), by_price);
     const auto pic = [](const Row& r, int w, int h) {
         return std::string{Key} + "ui/crit/pic/" + std::to_string(r.k) + "/" + std::to_string(r.uid) +
                "?w=" + std::to_string(w) + "&h=" + std::to_string(h);
@@ -457,11 +453,6 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         o.T("mm.bar", t);
         o.I("mm.bar.ok", t.empty() ? 0 : 1);
     }
-    const size_t rr = xs.collect_ok ? std::min<size_t>(rare.size(), 3) : 0;
-    std::erase_if(now, [&](const Row& r) {
-        return std::any_of(rare.begin(), rare.begin() + static_cast<std::ptrdiff_t>(rr),
-                           [&](const Row& q) { return q.item == r.item; });
-    });
     const size_t rows = std::min<size_t>(now.size(), 5);
     for (size_t i = 0; i < 5; ++i) {
         const std::string p = "mm.out." + std::to_string(i) + ".";
@@ -553,21 +544,6 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     o.T("mm.fos.more", sets.size() > fos ? (de ? "und " : "and ") + std::to_string(sets.size() - fos) +
                                                (de ? " weitere" : " more")
                                          : "");
-    for (size_t i = 0; i < 3; ++i) {
-        const std::string p = "mm.rare." + std::to_string(i) + ".";
-        if (i >= rr) {
-            for (const char* f : {"icon", "name", "sub"})
-                o.T(p + f, "");
-            continue;
-        }
-        const Row& r = rare[i];
-        bool on = false;
-        const std::string when = WhenText(r.hrs, s.h, de, &on);
-        o.T(p + "icon", pic(r, 96, 58));
-        o.T(p + "name", name(r.item));
-        o.T(p + "sub", std::string{KindWord(r.k, de)} + ", " + when);
-    }
-    o.I("mm.rare.n", clk && xs.collect_ok ? static_cast<int64_t>(rr) : -1);
 }
 
 // WHY: a mystery island's layout, name, rocks, fruit, dig spots and bottles have no reader

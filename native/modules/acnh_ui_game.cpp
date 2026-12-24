@@ -387,11 +387,14 @@ bool Critter(Pen& p, const std::string& n) {
             const Image disc = draw::CropAlpha(p.src.tex("LPocketBtn", "Maru128_00^s"));
             if (disc.Empty())
                 return false;
+            const int skip = key.Int("skip", 0);
             const double d = (h - 8) / 4.0;
             const Image dot = draw::MaskTint(draw::Resize(disc, std::lround(d), std::lround(d)), Cream);
             for (int i = 0; i < 3; ++i) {
-                draw::PasteC(p.out, dot, 4 + d * (1.5 + 1.5 * i), h / 2.0);
-                draw::PasteC(p.out, dot, w - 4 - d * (1.5 + 1.5 * i), h / 2.0);
+                if (skip != 1)
+                    draw::PasteC(p.out, dot, 4 + d * (1.5 + 1.5 * i), h / 2.0);
+                if (skip != 2)
+                    draw::PasteC(p.out, dot, w - 4 - d * (1.5 + 1.5 * i), h / 2.0);
             }
         }
         if (left) {

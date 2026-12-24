@@ -764,7 +764,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             o_s2.T("s2.lb.h", de ? "Mode-Aufgaben" : "Fashion challenges");
             o_s2.T("s2.lb.a", de ? "Folge ihrem Thema" : "Dress to her theme");
             o_s2.T("s2.lb.b", de ? "Daf\xC3\xBCr gibt es ein Geschenk" : "She gives you a gift for it");
-            o_s2.T("s2.lb.t.i", icon(tk, 112));
+            o_s2.T("s2.lb.t.i", icon(tk, 96));
             o_s2.T("s2.lb.t.n", name_of(tk, 0));
             const std::string ps = std::to_string(p), cs = std::to_string(c);
             o_s2.T("s2.lb.t.v", p + c == 0 ? std::string{s.chest.empty() ? de ? "Keins dabei" : "None with you" : de ? "Noch keins" : "None yet"}
