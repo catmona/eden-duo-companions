@@ -635,6 +635,11 @@ int main(int argc, char** argv) {
             std::printf("LAB %s BAD a value sent once is still there after the next tick\n", scn.id.c_str());
             ++bad;
         }
+        if (const auto ok = scn.force.find("acnh.build_ok"); ok != scn.force.end() && ok->second == "0") {
+            // WHY: with another game version the module makes no Live and sends only what its Sample does (01006F8002326000.cpp)
+            std::erase_if(g_host.out, [&](const auto& x) { return !seeded.contains(x.first) && !scn.force.contains(x.first); });
+            g_host.out["clock.night"] = int64_t{0};
+        }
         std::ofstream o(out_dir + "/" + scn.id + ".values.json", std::ios::binary);
         o << Json(g_host.out);
         const auto pg = g_host.out.find("ui.pg");

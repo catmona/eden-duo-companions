@@ -171,6 +171,8 @@ public:
 #endif
         if (live)
             acnh::LiveSample(live, h);
+        else
+            Publish("clock.night", 0); // WHY: the runtime drops every value that reads a missing one, and each theme colour reads this one
 #if EDEN_ACNH_DIAGNOSTICS
         const auto us = std::chrono::duration_cast<std::chrono::microseconds>(
                             std::chrono::steady_clock::now() - t0)
