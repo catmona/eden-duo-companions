@@ -22,6 +22,7 @@ namespace M {
 inline constexpr uint32_t Size = 0x9B0E90;
 inline constexpr uint32_t Villager = 0x120, VillagerStride = 0x13230, VillagerCount = 10;
 inline constexpr uint32_t VillagerBirthDate = 0x12674; // WHY: Animal.BirthDate GSaveDate {u16 y,u8 m,d}
+inline constexpr uint32_t LandId = 0x1E34D0;
 inline constexpr uint32_t IslandName = 0x1E393C;       // WHY: Land.LandId.Name char16[10]
 inline constexpr uint32_t Weather = 0x1E3700;          // WHY: Land.Weather
 inline constexpr uint32_t WeatherToday = Weather + 0xC, WeatherArea = Weather + 0x14;

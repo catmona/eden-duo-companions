@@ -7,9 +7,11 @@
 #include <algorithm>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "acnh_bcsv.h"
+#include "acnh_goods.h"
 #include "acnh_catalog.h"
 #include "acnh_lang.h"
 #include "acnh_msbt.h"
@@ -272,8 +274,6 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             o.T(p + "s", t.s);
         }
     };
-    // WHY: patch_r1223fu31.cooking: a 32 px picture and 8 px of room before the words of a list tile
-    constexpr int MissStep = 40, ListWrap = 289;
     struct Row {
         std::string i, n, b, v, q, nc, m, s;
     };
@@ -298,7 +298,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             o.T(p + "q", r.q);
             o.T(p + "m", r.m);
             o.T(p + "s", r.s);
-            o.I(p + "qx", r.m.empty() ? 0 : MissStep);
+            o.I(p + "qx", r.m.empty() ? 0 : pub::MissStep);
             o.T(p + "nc", r.nc);
             o.I("m2.r2." + std::to_string(j), cols == 2 && j < n && j < 4 && j == cur ? 1 : 0);
             o.I("m2.r3." + std::to_string(j), cols == 3 && j < n && j == cur ? 1 : 0);
@@ -563,26 +563,29 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             }
         }
         std::vector<Row> rs;
-        bool any_missing = false, small = false;
+        bool small = false, three = true;
         for (size_t k = 1; k < mine.size() && k <= 6; ++k) {
             const auto& r = *mine[k];
             const int c = can(r);
             Row row{art(r.item, 52), name_of(r.item), "", "", c > 0 ? "Ready to cook" : ""};
-            if (c == 0) {
-                const auto miss = missing(r);
+            if (const auto miss = missing(r); c == 0 && !miss.empty()) {
                 const std::string more = miss.size() > 1 ? " +" + Num(static_cast<int64_t>(miss.size() - 1)) : "";
                 row.q = lower(name_of(miss[0])) + more, row.m = icon(miss[0], 32);
-                any_missing = true;
-                small = small || w26(row.q) > NameFits(ListWrap - MissStep);
+                small = small || pub::LineW(widths, row.q, 26) > pub::ListWrap3 - pub::MissStep;
+                three = three && pub::LineW(widths, row.q, 20) <= pub::ListWrap3 - pub::MissStep;
             }
+            three = three && pub::LineW(widths, row.n, 26) <= pub::ListWrap3;
             rs.push_back(std::move(row));
         }
+        if (!three)
+            rs.resize(std::min<size_t>(rs.size(), 4));
+        const bool any_missing = std::any_of(rs.begin(), rs.end(), [](const Row& r) { return !r.m.empty(); });
         // WHY: patch_r1223fu31.cooking: one size for the second line of all tiles, 20 px where the widest one needs it
         for (Row& r : rs)
-            if (small)
+            if (small && three)
                 r.s = std::exchange(r.q, {});
         pill("p2", rs.empty() ? "" : "Your other recipes", any_missing ? "small picture: what you still need" : "");
-        list(3, rs, "");
+        list(three ? 3 : 2, rs, "");
         break;
     }
     case 3: {
@@ -901,6 +904,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     o.I("m2.c3y1", p2dy + (c3t ? 8 : 0));
     o.I("m2.c3y2", p2dy + (c3t ? 23 : 0));
     o.I("m2.p2dyb", p2dy + (c3t ? 31 : 0));
+    o.I("m2.t2l", tiles_n == 2 && !tag_tiles && !short_tiles ? 1 : 0);
+    o.I("m2.t2s", tiles_n == 2 && !tag_tiles && short_tiles ? 1 : 0);
     o.I("m2.tg", tiles_n == 2 && tag_tiles ? 1 : 0);
     o.I("m2.tg1", tiles_n == 1 && tag_tiles ? 1 : 0);
     o.I("m2.t3l", tiles_n == 3 && !short_tiles ? 1 : 0);

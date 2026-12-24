@@ -357,6 +357,7 @@ private:
     bool StorageServes(const live::LiveSnapshot& s);
     int64_t Cash(const live::LiveSnapshot& s) const;
     uint32_t KeyOf(const live::Item& it) const;
+    const HomeStock& Stored(const live::LiveSnapshot& s);
     int StoredCount(const live::LiveSnapshot& s, uint32_t key);
     HomeStock home_stock;
     /// one bit per row of DropFlags (acnh_publish_today.cpp): that visit is done today

@@ -505,14 +505,16 @@ uint32_t Publisher::KeyOf(const live::Item& it) const {
     return StackKey(it.id, it.free, ci ? std::string_view{ci->label} : std::string_view{});
 }
 
+const HomeStock& Publisher::Stored(const live::LiveSnapshot& s) {
+    if (Catalog* cat = services.catalog)
+        home_stock.Update(s.chest, Mix(s.chest_hash, cat->Items().size()), [&](const live::Item& it) {
+            return std::pair{KeyOf(it), pub::StackCount(*cat, it)};
+        });
+    return home_stock;
+}
+
 int Publisher::StoredCount(const live::LiveSnapshot& s, uint32_t key) {
-    Catalog* cat = services.catalog;
-    if (!cat)
-        return 0;
-    home_stock.Update(s.chest, Mix(s.chest_hash, cat->Items().size()), [&](const live::Item& it) {
-        return std::pair{KeyOf(it), pub::StackCount(*cat, it)};
-    });
-    return home_stock.Of(key);
+    return Stored(s).Of(key);
 }
 
 int64_t Publisher::Cash(const live::LiveSnapshot& s) const {

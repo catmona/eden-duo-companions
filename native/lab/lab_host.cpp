@@ -496,6 +496,32 @@ int main(int argc, char** argv) {
             }
             std::printf(" of %d\n", GoodsTickets3.room);
         }
+        for (int li = 0; li < static_cast<int>(acnh::Lang::Count); ++li) {
+            const auto l = static_cast<acnh::Lang>(li);
+            const std::string_view folder = acnh::LangFolder(l);
+            int widest = 0, threes = 0, dishes = 0;
+            std::string at;
+            const auto dish = [&](const std::string& t, int step) {
+                if (const int w = LineW(widths, t, 26) + step; w > widest)
+                    widest = w, at = t;
+                look("dish", t, t, 26, ListWrap2 - step);
+            };
+            for (const auto& r : catalog.Recipes())
+                if (r.data_type == acnh::Crc32("Cooking")) {
+                    const std::string name = catalog.PocketItemName(l, r.item, 0, false);
+                    bool three = LineW(widths, name, 26) <= ListWrap3;
+                    dish(name, 0);
+                    for (size_t m = 0; m < r.materials.size(); ++m) {
+                        const std::string t = catalog.PocketItemName(l, r.materials[m].first, 0, false) +
+                                              (m + 1 < r.materials.size() ? " +" + std::to_string(r.materials.size() - m - 1) : std::string{});
+                        dish(t, MissStep);
+                        three = three && LineW(widths, t, 20) <= ListWrap3 - MissStep;
+                    }
+                    ++dishes, threes += three ? 1 : 0;
+                }
+            std::printf("LAB GOODS %.*s dishes: %d of %d fit a row of three, widest \"%s\" %d of %d\n", static_cast<int>(folder.size()), folder.data(), threes, dishes,
+                        at.c_str(), widest, ListWrap2);
+        }
         for (const char* t : {"\u6728\u88fd\u306etablecloth", "\u6728\u88fd\u306e\u30c6\u30fc\u30d6\u30ebtablecloth", "\uac00\uad6c\uc138\ud2b8tablecloth", "\u30ac\u30fc\u30c7\u30f3-\u30c6\u30fc\u30d6\u30eb\u30bb\u30c3\u30c8", "\u6728\u88fd-tablecloth",
                               "\u30ab\u3099\u30fc\u30c6\u3099\u30f3\u30c6\u30fc\u30d5\u3099\u30eb\u30bb\u30c3\u30c8", "\uff7a\uff9e\uff70\uff99\uff83\uff9e\uff9d\uff84\uff9b\uff8c\uff68\uff70\uff7a\uff9e\uff70\uff99\uff83\uff9e\uff9d\uff84\uff9b\uff8c\uff68\uff70",
                               "Bernsteinrosenkamelienanemone Weihnachtsbaumkugelanemone Kamelienanemonenspross Bernsteinrosen",

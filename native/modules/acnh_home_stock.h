@@ -9,29 +9,45 @@
 
 namespace acnh {
 
-/// What the home storage holds, counted by StackKey once for each storage that was read.
 class HomeStock {
 public:
-    /// `look(item)` gives {StackKey, count}; it runs for each stored item only when the storage changed.
+    struct Kind {
+        uint16_t id = 0xFFFE;
+        int count = 0, slots = 0;
+        size_t first = 0;
+    };
+
     template <class Items, class Look>
     void Update(const Items& chest, uint64_t mark, Look look) {
         if (known && mark == seen && chest.size() == size)
             return;
         known = true, seen = mark, size = chest.size();
         held.clear();
-        for (const auto& it : chest)
-            if (!it.Empty()) {
-                const auto [key, n] = look(it);
-                held[key] += n;
-            }
+        size_t at = 0;
+        for (const auto& it : chest) {
+            ++at;
+            if (it.Empty())
+                continue;
+            const auto [key, n] = look(it);
+            Kind& k = held.try_emplace(key, Kind{it.id, 0, 0, at}).first->second;
+            k.count += n;
+            ++k.slots;
+        }
     }
     int Of(uint32_t key) const {
         const auto f = held.find(key);
-        return f == held.end() ? 0 : f->second;
+        return f == held.end() ? 0 : f->second.count;
+    }
+    Kind Most() const {
+        Kind most;
+        for (const auto& [key, k] : held)
+            if (k.slots > most.slots || (k.slots == most.slots && k.first < most.first))
+                most = k;
+        return most;
     }
 
 private:
-    std::unordered_map<uint32_t, int> held;
+    std::unordered_map<uint32_t, Kind> held;
     uint64_t seen = 0;
     size_t size = 0;
     bool known = false;

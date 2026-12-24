@@ -7,6 +7,7 @@
 #include <cstring>
 
 #include "acnh_field.h"
+#include "acnh_home_island.h"
 #include "acnh_pins.h"
 
 namespace acnh::live {
@@ -131,8 +132,8 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
     out.home = -1;
     if (uint32_t mine = 0, land = 0;
         s.save_ok && s.main_dat && s.personal_at && g.Get(s.personal_at + P::PlayerId, mine) &&
-        g.Get(s.main_dat + 0x1E34C0 + 0x10, land) && mine && land)
-        out.home = mine == land ? 1 : 0;
+        g.Get(s.main_dat + M::LandId, land))
+        out.home = home_island::Of(mine, land);
 
     // WHY: caught critters: ItemCollectBit at personal 0x49938
     out.collect_ok = false;

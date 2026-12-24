@@ -13,7 +13,6 @@ inline bool AnotherIsland(std::string_view stage) {
     return stage.starts_with("MysteryTour") || stage.find("KappeiIsland") != std::string_view::npos;
 }
 
-/// `home` as live::ExtraSnapshot::home: the loaded island is the player's own 1, someone else's 0, not read -1
 inline bool StorageHere(std::string_view stage, int home) {
     return home != 0 && !AnotherIsland(stage);
 }

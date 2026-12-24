@@ -56,6 +56,19 @@ int main() {
     CHECK(home.Of(acnh::StackKey(8, 5, "Wood")) == wood && wood > 0);
     CHECK(home.Of(acnh::StackKey(9999, 0, "")) == 0);
 
+    std::vector<Thing> mixed(30, Thing{7, 0});
+    for (size_t i = 0; i < mixed.size(); ++i)
+        mixed[i].free = static_cast<uint32_t>(i);
+    mixed.insert(mixed.end(), {{9, 4}, {8, 1}, {8, 2}, {9, 4}, {8, 3}});
+    acnh::HomeStock kinds;
+    CHECK(kinds.Most().slots == 0);
+    kinds.Update(mixed, 1, look);
+    looks -= static_cast<int>(mixed.size());
+    CHECK(kinds.Most().id == 8 && kinds.Most().slots == 3);
+    kinds.Update(std::vector<Thing>{{9, 1}, {8, 1}, {8, 1}, {9, 1}}, 2, look);
+    looks -= 4;
+    CHECK(kinds.Most().id == 9 && kinds.Most().slots == 2);
+
     chest[0] = {8, 29};
     home.Update(chest, 2, look);
     CHECK(looks == 2 * 8999);

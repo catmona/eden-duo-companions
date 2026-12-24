@@ -66,7 +66,7 @@ char ColourOf(int species, int genotype);
 std::array<double, 81> Children(int a, int b);
 struct Odds {
     int k = 0, n = 1;
-    bool right = false; ///< only some flowers of that colour will do
+    bool right = false;
 };
 /// The chance of the plant the species' step `step` (0 = first) is after: the one a later step needs, else any of its colour.
 Odds OddsOf(int species, int step);

@@ -22,6 +22,7 @@
 
 #include "acnh_bag.h"
 #include "acnh_config.h"
+#include "acnh_home_island.h"
 #include "acnh_lab.h"
 #include "acnh_lang.h"
 #include "acnh_nav.h"
@@ -1439,6 +1440,9 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
                 out.house_paid = DecodeEncryptedInt(h + 0x18, v) && v >= 0 && v < 100000000 ? v : -1;
             }
         }
+        uint32_t mine = 0, land = 0;
+        if (g.Get(per + P::PlayerId, mine) && g.Get(main_dat + M::LandId, land))
+            home_island::House(out, home_island::Of(mine, land));
         if (uint32_t cap = 0; g.Get(per + P::ChestOpen, cap) && cap >= 1 && cap <= P::ChestCount)
             out.chest_cap = static_cast<int>(cap);
     }
@@ -1666,6 +1670,7 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
     }
     const uint64_t serial = live.snap.serial;
     live.snap = live.lab_scn.snap;
+    home_island::House(live.snap, live.lab_scn.xs.home);
     live.snap.serial = serial + 1;
     live.publisher.LabExtra(&live.lab_scn.xs);
     return true;

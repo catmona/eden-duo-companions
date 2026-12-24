@@ -16,7 +16,7 @@ namespace acnh::pub {
 struct Good {
     std::string icon, name, price, tag;
     bool real = false, donated = false, dim = false;
-    std::string fact = {}; ///< what a pale plate says where no price is known
+    std::string fact = {};
 };
 
 struct GoodsForm {
@@ -109,6 +109,9 @@ inline std::string FitName(TextWidth& w, const std::string& name, int px, int ro
     const bool fits = extra == 1 && nl != std::string::npos && LineW(w, cut.substr(0, nl), px) <= room && LineW(w, cut.substr(nl + 1), px) <= room;
     return fits ? cut : name;
 }
+
+// WHY: patch_r1223fu31.cooking: the room a dish's tile has for words in rows of three and of two, a 32 px picture and 8 px of air before what it still misses
+constexpr int MissStep = 40, ListWrap3 = 289, ListWrap2 = 482;
 
 inline bool AllFit(TextWidth& w, const std::vector<Good>& goods, const GoodsForm& form) {
     return std::all_of(goods.begin(), goods.end(), [&](const Good& g) {
