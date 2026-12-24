@@ -19,7 +19,6 @@ struct CraftGate {
 
     constexpr void Reset() { *this = CraftGate{}; }
 
-    /// The player is at the bench: the question, the list, a craft or a customizing. Step() has gaps between them.
     static constexpr bool Visit(bool ok, std::string_view player, bool phone_open) {
         constexpr std::string_view Bench = "cFtrWorkbench";
         return ok && !phone_open && player.substr(0, Bench.size()) == Bench;
