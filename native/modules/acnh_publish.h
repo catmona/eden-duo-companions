@@ -234,7 +234,7 @@ private:
             texts.emplace_back(n, std::move(v));
         }
     };
-    // WHY: the runtime turns a page only while no finger is down (mod_pages.cpp:88) and draws the left one once more from the values of its next free publish, which a map raster holds up (mod_redraw.cpp:775-801), so these stand until motion::PageTailMs after "__page" changed; the gate and `never`, which ui.pg reads, turn at once
+    // WHY: the runtime turns a page only while no finger is down (mod_pages.cpp:88) and draws the left one once more from the values of its next free publish, which a map raster holds up (mod_redraw.cpp:775-801), so these stand until motion::PageTailMs after "__page" changed; the gate and `never`, which ui.pg reads, turn at once; the host does not say that a finger is down, so without a turn they end after motion::PageWaitMs, marks over Home after PageTailMs, and a part `of` a page that is still up at once
     struct PageOut : Out {
         PageOut() = default;
         explicit PageOut(std::string_view g, std::initializer_list<std::string_view> n = {}, const PageOut* page = nullptr)
@@ -246,8 +246,8 @@ private:
         void Leave(double now, bool off);
         std::string_view gate;
         std::vector<std::string_view> never;
-        const PageOut* of = nullptr; ///< the page this group is a part of: while that one is up nothing stands, and the gate goes with the page
-        bool over_home = false;      ///< live marks over Home, which stays up when they go
+        const PageOut* of = nullptr;
+        bool over_home = false;
         Out was;
         bool open = false;
         double left = -1.0; ///< when it was left; below 0 nothing stands
