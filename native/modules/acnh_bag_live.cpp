@@ -1118,7 +1118,16 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
 }
 
 bool Writer::Linked(const View& v) const {
-    return drive.req_swapped && v.p.tool == drive.item && LinkedSlot(v.p) == drive.req_first;
+    if (drive.req_cls == 1)
+        return v.comp_ok && IsEmpty(v.comp_item) && LinkedSlot(v.p) < 0;
+    const int slot = drive.req_swapped ? drive.req_first : drive.target;
+    return v.p.tool == drive.item && LinkedSlot(v.p) == slot;
+}
+
+void Writer::SeeLink(const View& v) {
+    if (drive.req_owned && v.per == drive.personal && v.rec && v.rec == drive.record &&
+        v.req == 0 && Linked(v))
+        drive.req_linked = true;
 }
 
 bool Writer::Unswap(const View& v, bool with_record) {
@@ -1165,7 +1174,7 @@ bool Writer::Withdraw(const live::Guest& g, uint32_t& was) {
 
 // WHY: the game clears the request first and links the tool to the slot it lay in only when its cToolChange state starts, so a swap back in between leaves the link on the other tool
 bool Writer::Taking() const {
-    return drive.req_swapped && !drive.req_zeroed && !drive.req_linked;
+    return drive.req_owned && !drive.req_zeroed && !drive.req_linked;
 }
 
 bool Writer::Undo(const live::Guest& g, const View& v, bool last_try) {
@@ -1176,6 +1185,7 @@ bool Writer::Undo(const live::Guest& g, const View& v, bool last_try) {
     // WHY: the game takes the first tool of the class for a waiting request, and after the swap back that is another tool
     if (v.table == drive.table && !Withdraw(g, was))
         return last_try;
+    SeeLink(v);
     if (v.table == drive.table && Taking())
         return last_try || (drive.undo_ms && live::NowMs() - drive.undo_ms >= TakeMs);
     return Unswap(v, v.rec == drive.record) || last_try;
@@ -1194,7 +1204,8 @@ void Writer::StepDrive(const live::Guest& g, const live::Now& s, const View& v,
     const uint64_t now = live::NowMs(), age = now - drive.start_ms;
     const bool expired = age >= TimeoutMs + UndoMs;
     drive.readable = view_ok && (!drive.record || v.rec);
-    drive.req_linked = drive.req_linked || (drive.readable && v.per == drive.personal && v.req == 0 && Linked(v));
+    if (drive.readable)
+        SeeLink(v);
     if (!drive.readable) {
         drive.cancelled = true;
         drive.undo_ms = 0;
@@ -1304,13 +1315,17 @@ void Writer::StepDrive(const live::Guest& g, const live::Now& s, const View& v,
             ReqFallback(s, v);
             return;
         }
-        if (drive.req_swapped && v.req == 0 && v.comp_ok && v.comp_item == drive.item &&
-            v.p.tool == drive.item && LinkedSlot(v.p) == drive.req_first) {
-            Unswap(v);
+        if (drive.req_linked && (!Linked(v) || (v.comp_ok && v.comp_item == drive.item))) {
+            if (Unswap(v))
+                stop(1, "");
             return;
         }
         if (++drive.waiting <= ReqWaitMax)
             return;
+        if (v.req == 0 && Taking()) {
+            drive.cancelled = true;
+            return;
+        }
         if (v.req == drive.req_cls && s.free && drive.req_tries < 2) {
             drive.state =
                 Drive::ReqPress;
@@ -1320,12 +1335,8 @@ void Writer::StepDrive(const live::Guest& g, const live::Now& s, const View& v,
             Undo(g, v, false);
             return;
         }
-        if (v.req == drive.req_cls) {
-            const uint32_t zero = 0;
-            if (!ApplyAbs(v.rec + RecRequest, reinterpret_cast<const uint8_t*>(&drive.req_cls),
-                          reinterpret_cast<const uint8_t*>(&zero), 4))
-                return;
-        }
+        if (uint32_t was = 0; v.req == drive.req_cls && !Withdraw(g, was))
+            return;
         ReqFallback(s, v);
         return;
     case Drive::CycleSet: {
