@@ -561,8 +561,10 @@ int main(int argc, char** argv) {
             acnh::theme::Sentinel("ui/th?n=" + std::to_string(static_cast<int>(n->second)), dot);
         }
         acnh::Live* live = acnh::LiveCreate(api, services);
-        acnh::lab::Scenario start = scn;
-        start.actions.clear();
+        // WHY: the page a row opens is there before the first publish: opened later, ui_open closes the scene page that is up (acnh_publish.cpp ward_shown, pmo_shown) and slides the page in
+        acnh::lab::Scenario start = scn, rest = scn;
+        std::erase_if(start.actions, [](const auto& x) { return x.first != "ui_open"; });
+        std::erase_if(rest.actions, [](const auto& x) { return x.first == "ui_open"; });
         acnh::LiveLabSet(live, start);
         // WHY: the runtime runs the manifest's enforce rules every tick (mod_state.cpp:1481) and so hands over one kept flag a tick; a page at rest stands after the last one
         const auto hand_over = [&] {
@@ -580,7 +582,7 @@ int main(int argc, char** argv) {
             acnh::LiveTick(live, api);
         }
         stand();
-        acnh::LiveLabSet(live, scn);
+        acnh::LiveLabSet(live, rest);
         int ticks = 0;
         for (int ms = 0; ms < scn.settle_ms; ms += scn.step_ms, ++ticks) {
             if (ms == scn.tap_ms)
