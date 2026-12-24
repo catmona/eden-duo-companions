@@ -56,6 +56,7 @@ private:
         stock;
     Last<std::tuple<std::vector<uint16_t>>> museum;
     Last<std::tuple<decltype(Snap::recipe_collect)>> recipes;
+    Last<std::tuple<decltype(Snap::chest), decltype(Snap::chest_hash)>> storage;
 };
 
 class SceneValues {
