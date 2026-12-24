@@ -1223,15 +1223,18 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
         int from;
     };
     std::vector<Row> now, later;
+    bool any_out = false;
     if (ok) {
         std::unordered_set<uint16_t> donated(s.donated.begin(), s.donated.end());
         const std::vector<int> sky = WildSky();
         for (const auto& c : cat->Book(kind)) {
-            if (donated.contains(c.item))
-                continue;
             const critday::Months m = WildMonths(kind, c.uid, c.item, s);
             const int need = CritterWeather(*cat, kind, c.item);
-            const bool maybe = critday::At(m, need, sky, s.h, s.h) == facts::May::Unknown;
+            const facts::May here = critday::At(m, need, sky, s.h, s.h);
+            any_out |= here != facts::May::No;
+            if (donated.contains(c.item))
+                continue;
+            const bool maybe = here == facts::May::Unknown;
             unsure += sky.size() == 24 && maybe;
             open += maybe;
             const auto* it = cat->FindItem(c.item);
@@ -1272,8 +1275,11 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
         } else if (i >= shown) {
         } else if (card == 0 && total == 0) {
             nm = unsure ? (de ? "Es schneit" : "It's snowing")
-                 : open ? (de ? "Je nach Wetter" : "It depends") : de ? "Alles gespendet" : "All donated";
-            sub = open        ? (de ? "was da ist, hängt vom Wetter ab" : "the weather decides which bugs are out")
+                 : open ? (de ? "Je nach Wetter" : "It depends")
+                 : !any_out ? (de ? "Gerade keine da" : "None out now") : de ? "Alles gespendet" : "All donated";
+            sub = !any_out    ? (de ? (kind == 0 ? "keine Insekten um diese Zeit" : "keine Meerestiere um diese Zeit")
+                                    : (kind == 0 ? "no bugs at this hour" : "no sea creatures at this hour"))
+                  : open      ? (de ? "was da ist, hängt vom Wetter ab" : "the weather decides which bugs are out")
                   : kind == 0 ? (de ? "jedes Insekt, das jetzt da ist" : "every bug out at this hour")
                               : (de ? "jedes Meerestier, das jetzt da ist" : "every sea creature out now");
         } else if (i == shown - 1 && total > shown) {

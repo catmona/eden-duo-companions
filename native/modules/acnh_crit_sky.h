@@ -119,6 +119,15 @@ inline const char* AnyDay(bool de) {
     return de ? "Jeden Tag" : "Any day";
 }
 
+/// How long a creature of its last month is still there, by the days after today; empty while that is more than a week off.
+inline std::string LastDays(int left, bool de) {
+    if (left < 0 || left > 6)
+        return {};
+    if (left == 0)
+        return de ? "Heute letzter Tag" : "Last day today";
+    return (de ? "noch " : "") + std::to_string(left) + (de ? (left == 1 ? " Tag" : " Tage") : left == 1 ? " day left" : " days left");
+}
+
 struct Lead {
     std::string full, brief;
 };

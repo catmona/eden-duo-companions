@@ -222,6 +222,11 @@ int main() {
     CHECK(Told(nine, "Fishing Tourney") == "in 28 days" && Told(nine, "Sagittarius") == "in 21 days");
     CHECK(Listed(Show(t, 2026, 8, DayOf(2026, 8, 2)), "Fireworks Show") == 1);
 
+    const auto last = [&](const std::vector<Birthday>& born) { return Show(t, 2026, 6, DayOf(2026, 6, 10), 1, born).at("cal.t.1.sub"); };
+    CHECK(last({{6, 10, "Ann"}}).find("more") == std::string::npos);
+    CHECK(last({{6, 10, "Ann"}, {6, 10, "Bob"}}) == "until Jun 21  ·  and 1 more");
+    CHECK(last({{6, 10, "Ann"}, {6, 10, "Bob"}, {6, 10, "Cid"}}) == "Birthday  ·  and 2 more");
+
     std::printf("%s\n", fails ? "FAIL" : "acnh_calendar_test ok");
     return fails ? 1 : 0;
 }

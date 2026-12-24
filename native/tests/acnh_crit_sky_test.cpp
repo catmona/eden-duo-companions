@@ -191,6 +191,10 @@ int main() {
     CHECK(LeadWord(Mark::Rain, 14, true).full == "Wenn der Regen beginnt, 14 Uhr" && LeadWord(Mark::Rain, 14, true).brief == "Ab 14 Uhr");
     CHECK(LeadWord(Mark::Snow, 16, false).full == "From 4 PM, maybe sooner in snow");
 
+    using acnh::critday::LastDays;
+    CHECK(LastDays(7, false).empty() && LastDays(-1, true).empty() && LastDays(6, false) == "6 days left" && LastDays(3, true) == "noch 3 Tage");
+    CHECK(LastDays(1, false) == "1 day left" && LastDays(1, true) == "noch 1 Tag" && LastDays(0, false) == "Last day today" && LastDays(0, true) == "Heute letzter Tag");
+
     std::printf("%s\n", fails ? "FAIL" : "acnh_crit_sky_test ok");
     return fails ? 1 : 0;
 }

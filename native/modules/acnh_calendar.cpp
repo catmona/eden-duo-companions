@@ -992,6 +992,11 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         if (k == 1 && tl[0].kind != Kind::Season && tday == today && wx.now >= 0)
             lines.insert(lines.begin() + static_cast<ptrdiff_t>(own), WeatherSay(n, wx, 44));
         const size_t rn = std::min<size_t>(lines.size(), CardRows - 1);
+        if (const size_t off = lines.size() - rn; here && off > 0) {
+            const bool one = off == 1;
+            const std::string more = n.Say("and ", "und ", "et ", "ほか") + std::to_string(off) + n.Say(" more", one ? " weiteres" : " weitere", one ? " autre" : " autres", "件");
+            lines[rn - 1].sub += (lines[rn - 1].sub.empty() ? "" : "  ·  ") + more;
+        }
         o.I("cal.t.rn", static_cast<int64_t>(rn));
         for (size_t j = 0; j < 2; ++j) {
             const Say r = j < rn ? lines[j] : Say{};

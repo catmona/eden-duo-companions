@@ -68,7 +68,7 @@ bool AfterOf(uint32_t a) {
 bool WordStart(uint32_t a, uint32_t b) {
     return MayPart(a, b) && !Hira(b) && (Kata(a) != Kata(b) || Hira(a) || Unspaced(a) != Unspaced(b));
 }
-// WHY: the last words the game's German ItemName lists use in 2 or more compounds, then those of its Dutch creatures; without one a name is cut at a plain syllable
+// WHY: the last words the game's German ItemName lists use in 2 or more compounds, then those of its German and its Dutch creatures; without one a name is cut at a plain syllable
 constexpr std::string_view Tails[] = {
     "modell", "boden", "tapete", "kleid", "wand", "teppich", "spross", "setzling", "rucksack", "tisch", "brille",
     "schirm", "schuhe", "shirt", "tasche", "jacke", "stiefel", "türkranz", "gemälde", "türschild", "mütze",
@@ -82,8 +82,14 @@ constexpr std::string_view Tails[] = {
     "kostüm", "anlage", "jeanshose", "pullover", "robe", "hocker", "geschenk", "shorts", "weste", "trägertop",
     "strickmütze", "laterne", "kissen", "kanne", "skulptur", "hängelampe", "kuchen", "dose", "werkzeugkasten",
     "hortensienspross",
+    "schwanz", "schrecke", "anbeterin", "mantis", "larvenhaut", "jungfer", "grille", "käfer", "hirschkäfer", "wanze",
+    "skarabäus", "schneeflocke", "fragment", "feder", "schildkröte", "krabbe", "schmerle", "barsch", "fisch", "hecht",
+    "kopf", "flosser", "schnapper", "makrele", "alge", "muschel", "wurm", "strudelwurm", "schreckenkrebs", "schwamm",
+    "tintenfisch",
     "vlinder", "sprinkhaan", "kever", "schelp", "garnaal", "kreeft", "inktvis", "pissebed", "anemoon", "komkommer",
     "makreel", "goudvis", "schildpad", "beestje", "mandje",
+    "page", "rijder", "waterwants", "schildwants", "hertkever", "blaadje", "bloesemblaadje", "veer", "ooggoudvis", "kruiper", "grondel",
+    "kopvis", "doopvontschelp",
 };
 struct Cp {
     size_t at;
@@ -699,9 +705,9 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             }
         std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.price > b.price; });
     }
-    // WHY: the column beside the map is 892 px from the first pill to 18 px above the card's bottom; rows fill it
-    constexpr int PerRow = 2, MaxRows = 6, HeadH = 72, RowH = 80, RowGap = 18, BandGap = 35, NoneH = 24, MoreGap = 18, MoreH = 20,
-                  ColumnH = 892, CardH = 928, CardBox = 934, WideW = 332;
+    // WHY: the column beside the map is 881 px from the first pill, 18 px under the card's frame, to 18 px above it; rows fill it
+    constexpr int PerRow = 2, MaxRows = 6, HeadH = 72, RowH = 80, RowGap = 18, BandGap = 31, NoneH = 24, MoreGap = 18, MoreH = 20,
+                  ColumnH = 881, CardH = 928, CardBox = 934, WideW = 360, Disc = 48;
     constexpr int Slots = PerRow * MaxRows, Free = -1, Taken = -2;
     std::string names_k[3][Slots];
     int extra_k[3][Slots] = {}, slot_k[3][Slots];
@@ -709,11 +715,11 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     for (int k = 0; k < 3; ++k) {
         std::fill(std::begin(slot_k[k]), std::end(slot_k[k]), Free);
         int used = 0, next = 0;
-        // WHY: a name whose word is longer than its half of the row takes the whole row; a half left open before it stays open, because the rows go down by price
+        // WHY: a name with a word that has no seam and is longer than its half of the row takes the whole row; a half left open before it stays open, because the rows go down by price
         for (size_t i = 0; i < kind_rows[k].size(); ++i) {
             const std::string title = ItemTitle(s, kind_rows[k][i].item);
             int extra = 0;
-            std::string name = BreakName(widths, title, 20, MzNameW, &extra, NameCuts::None);
+            std::string name = BreakName(widths, title, 20, MzNameW, &extra, NameCuts::Seams);
             bool wide = false;
             for (size_t a = 0, e = 0; e != std::string::npos; a = e + 1) {
                 e = name.find('\n', a);
@@ -749,7 +755,10 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     const std::string none = tourwild::NoneLine(none_k, wet_k, de);
     // WHY: patch_r1223fu30.py wraps this line at MzMoreW on up to three lines; a line ends at a word, so about a tenth of each stays empty
     const int none_line = NameFits(MzMoreW) * 9 / 10;
-    const int none_h = none.empty() ? 0 : NoneH * std::clamp((DrawnW(widths, none, 20) + none_line - 1) / none_line, 1, 3);
+    const bool solo = !none.empty() && kind_rows[0].empty() && kind_rows[1].empty() && kind_rows[2].empty();
+    const int none_fit = solo ? none_line - (MzMoreW - WideW) : none_line;
+    const int none_text = none.empty() ? 0 : NoneH * std::clamp((DrawnW(widths, none, 20) + none_fit - 1) / none_fit, 1, 3);
+    const int none_h = solo ? std::max(none_text, Disc) : none_text;
     int band_rows[3] = {};
     for (int k = 0; k < 3; ++k)
         band_rows[k] = kind_rows[k].empty() ? 0 : 1;
@@ -762,7 +771,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         if (!pn || !dry[k])
             return more;
         const std::string of = std::to_string(dry[k]) + (de ? " von " : " of ") + std::to_string(all);
-        const std::string need = of + (de ? " nur ohne Regen" : dry[k] == 1 ? " needs dry weather" : " need dry weather");
+        const std::string need = of + (de ? " nur ohne Regen" : " not if it rains");
         if (more.empty())
             return need;
         return DrawnW(widths, more + ", " + need, 20) <= NameFits(MzMoreW) ? more + ", " + need : more + "\n" + need;
@@ -802,7 +811,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     }
     // WHY: patch_r1223fu30.py draws the card from this address, its rect is CardBox tall
     const int card_h = !ok || total() > ColumnH - 80 ? CardH : total() + CardH - ColumnH;
-    o.T("mz.card", std::string{Key} + "ui/card?w=436&h=" + std::to_string(card_h) + "&r=26&c=fffbe8&e=e2d3a6&t=2&sd=6&box=" + std::to_string(CardBox));
+    o.T("mz.card", std::string{Key} + "ui/card?w=464&h=" + std::to_string(card_h) + "&r=26&c=fffbe8&e=e2d3a6&t=2&sd=6&box=" + std::to_string(CardBox));
     int band_y = 0;
     for (int k = 0; k < 3; ++k) {
         const std::vector<Row>& rows = kind_rows[k];
@@ -867,7 +876,9 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     }
     o.T("mz.none", none);
     o.I("mz.none.on", none.empty() ? 0 : 1);
-    o.I("mz.none.y", band_y);
+    o.I("mz.none.y", band_y + (none_h - none_text) / 2);
+    o.I("mz.none.solo", solo ? 1 : 0);
+    o.I("mz.none.dy", (none_h - Disc) / 2);
     o.T("mz.home.icon", std::string{Key} + "icon/npc/" + NpcLabel("Wilbur") + "?s=96");
     o.T("mz.home.name", Msg("String/Npc/STR_SNpcName", NpcLabel("Wilbur"), "Wilbur"));
     int free = 0;

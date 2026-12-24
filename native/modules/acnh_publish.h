@@ -114,9 +114,9 @@ struct NmTitle {
 };
 NmTitle NmFitTitle(Catalog& cat, TextWidth& widths, Lang l, const std::string& lab, uint32_t item, const std::string& reward,
                    const std::vector<uint16_t>* case_table);
-/// The mystery tour's critter name column (pipeline patch_r1220map2.py NAME_W).
-inline constexpr int MzNameW = 138;
-inline constexpr int MzMoreW = 372;
+/// The mystery tour's critter name column (pipeline patch_r1223fu30.py _tour).
+inline constexpr int MzNameW = 152;
+inline constexpr int MzMoreW = 400;
 enum class NameCuts { None, Seams, Syllables };
 std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* extra, NameCuts cuts,
                       bool words_first = false);
