@@ -287,8 +287,8 @@ private:
         int req_first =
             -1; ///< the class's first slot swapped with the target for the request (-1 none)
         bool req_owned = false; ///< this drive successfully placed the pending request
-        bool req_zeroed = false; ///< this drive took the pending request back itself
-        bool req_linked = false; ///< the game linked the requested tool to its slot
+        bool req_zeroed = false;
+        bool req_linked = false;
         bool cancelled = false; ///< only owned cleanup may run after a gate closes
         uint64_t personal = 0, actor = 0, record = 0, table = 0; ///< identity at drive acceptance
         int player_no = -1;
@@ -328,6 +328,7 @@ private:
     void StepDrive(const live::Guest& g, const live::Now& s, const View& v, bool view_ok,
                    bool forward_allowed, std::string& press);
     bool Linked(const View& v) const;
+    void SeeLink(const View& v);
     bool Unswap(const View& v, bool with_record = true);
     bool Withdraw(const live::Guest& g, uint32_t& was);
     bool Taking() const;

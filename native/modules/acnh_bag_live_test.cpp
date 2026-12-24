@@ -498,7 +498,7 @@ void AToolTakenDuringTheUndoKeepsItsSlot() {
                 }
                 a.w.before_read = nullptr, before_write = nullptr;
                 const bool back = a.Pocket(1) == Rod && a.Pocket(2) == OldRod, stays = a.Pocket(1) == OldRod && a.Pocket(2) == Rod;
-                const bool may_stay = later == -1 || way == Ended || way == Unread;
+                const bool may_stay = later == -1 || (way == Ended && later != 0);
                 if (clear_at < 0 || a.writer.DriveBusy() || a.Request() || !ToolInItsSlot(a) || CountRods(a) != 2 || !(back || (may_stay && stays)) ||
                     (later == -1 && !stays)) {
                     std::printf("FAIL %s, the game clears the request at %s %d and links the tool %d ticks later: cleared=%d busy=%d request=%u, %s, the linked slot holds %s\n", What[way],
@@ -524,6 +524,63 @@ void AToolPutAwayAfterTheTakeIsNotWaitedFor() {
         CHECK(ToolInItsSlot(a));
     }
     CHECK(ticks < 400 && a.Pocket(1) == Rod && a.Pocket(2) == OldRod);
+    for (int i = 0; i < 300; ++i)
+        a.Tick(Game::Outside());
+    CHECK(a.Hand() == Net && ToolInItsSlot(a));
+}
+
+struct Change {
+    const char* what;
+    const char* name;
+    int slot;
+    uint32_t request;
+};
+const Change Changes[] = {{"swap", "bag_equip", 2, RodClass}, {"no swap", "bag_equip", 1, RodClass}, {"put away", "bag_unequip", 0, 1}};
+
+void AChangeThatNeverLinksEndsSoon() {
+    for (const Change& c : Changes)
+        for (const bool cancel : {false, true}) {
+            Game a{true};
+            a.Tick(Game::Outside());
+            CHECK(a.Do(c.name, c.slot));
+            for (int i = 0; i < 5; ++i)
+                a.Tick(Game::Outside());
+            CHECK(a.Request() == c.request);
+            a.w.Set(Rec + 0x4e0, uint32_t{0});
+            int ticks = 0;
+            for (; ticks < 2500 && a.writer.DriveBusy(); ++ticks)
+                a.Tick(cancel ? Game::Held() : Game::Outside());
+            const int least = 180, most = cancel ? 200 : 400;
+            if (ticks < least || ticks > most || a.Hand() != Net || !ToolInItsSlot(a) || CountRods(a) != 2) {
+                std::printf("FAIL %s, the game never links, cancelled=%d: busy for %d ticks, hand %s\n", c.what, cancel, ticks, a.Hand() == Net ? "as before" : "changed");
+                ++fails;
+            }
+        }
+}
+
+void ACancelledChangeWaitsForItsLink() {
+    for (const Change& c : Changes) {
+        Game a{true};
+        a.Tick(Game::Outside());
+        CHECK(a.Do(c.name, c.slot));
+        for (int i = 0; i < 5; ++i)
+            a.Tick(Game::Outside());
+        a.w.Set(Rec + 0x4e0, uint32_t{0});
+        a.Tick(Game::Held());
+        a.Tick(Game::Outside());
+        const bool waits = a.writer.DriveBusy(), refused_move = !waits || !a.Do("bag_move", 1 * 64 + 5);
+        if (c.request == 1) {
+            Hold(a, bag::EmptyItem, 0xff);
+        } else {
+            Hold(a, a.Pocket(1), 1);
+        }
+        for (int i = 0; i < 3; ++i)
+            a.Tick(Game::Outside());
+        if (!waits || !refused_move || a.writer.DriveBusy() || a.Pocket(1) != Rod || a.Pocket(2) != OldRod || (c.request != 1 && !ToolInItsSlot(a))) {
+            std::printf("FAIL %s, cancelled before the link: waits=%d, busy after the link=%d\n", c.what, waits, a.writer.DriveBusy());
+            ++fails;
+        }
+    }
 }
 
 void AMoveChecksTheHeldTool() {
@@ -805,6 +862,8 @@ int main() {
     AReloadTakesTheDriveBack();
     AToolTakenDuringTheUndoKeepsItsSlot();
     AToolPutAwayAfterTheTakeIsNotWaitedFor();
+    AChangeThatNeverLinksEndsSoon();
+    ACancelledChangeWaitsForItsLink();
     AMoveChecksTheHeldTool();
     AFirstSwapChecksTheHeldTool();
     ADirectEquipChecksTheSlot();
