@@ -24,6 +24,11 @@ inline uint64_t Key(bool live, uint64_t now) {
     return live ? 1 + 2 * (now / Wrap) : 0;
 }
 
+// WHY: the manifest keeps a tick by hand as the game day times 1e8 plus the milliseconds (chk.stamp), and chk.on.<row> reads it with this rule
+inline bool Ticked(int64_t kept, int64_t today) {
+    return today > 0 && kept / static_cast<int64_t>(Wrap) == today;
+}
+
 struct Auto {
     bool on = false;
     bool pop = false;

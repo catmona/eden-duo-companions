@@ -453,10 +453,12 @@ private:
     /// every checklist row the game decides, by its name in chk.auto.<name>; 1 = done, 0 = open or
     /// not known (then the saved tap stands). UpdateDaily runs on each sample, on any page.
     std::vector<std::pair<std::string, bool>> chk_rows;
+    std::vector<bool> chk_hand; ///< one per chk_rows: ticked by hand today
     field::Count chk_field;
     uint32_t chk_field_rev = 0;
     field::Bottle chk_gyro;
     void UpdateDaily(const live::LiveSnapshot& s);
+    void ReadHandTicks(const EdenDsmodHostApi& host, const live::LiveSnapshot& s);
     // WHY: the prewarm ends once no load_image has run for PrewarmIdleMs, which means the host's asset queue is empty
     static constexpr uint64_t PrewarmMinMs = 800, PrewarmIdleMs = 400, PrewarmMaxMs = 6000;
     bool prewarm_done = false;

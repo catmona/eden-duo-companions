@@ -1528,6 +1528,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                       ok ? field_watch::Scan(xs.field.data(), xs.field.size()) : field_watch::Tiles{});
         }
         UpdateDaily(s);
+        ReadHandTicks(host, s);
     }
     BuildPlace(s);
     Emit(host, o_place);

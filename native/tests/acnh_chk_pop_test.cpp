@@ -77,6 +77,15 @@ static void PopAcrossTheWrapChangesItsKey() {
     CHECK(Key(c.Live(t + 800), t + 800) == 0);
 }
 
+static void HandTickCountsOnItsOwnDay() {
+    using acnh::chk_pop::Ticked;
+    CHECK(Ticked(20794LL * 100000000 + 86403000, 20794));
+    CHECK(Ticked(20794LL * 100000000, 20794));
+    CHECK(!Ticked(20793LL * 100000000 + 99999999, 20794));
+    CHECK(!Ticked(0, 20794));
+    CHECK(!Ticked(0, 0));
+}
+
 int main() {
     DonePopsOnce();
     PopNeverReplaysAfterTheWrap();
@@ -84,6 +93,7 @@ int main() {
     FlipTooSoonAfterOpenDoesNotPop();
     StampEndsAfterItsCurve();
     PopAcrossTheWrapChangesItsKey();
+    HandTickCountsOnItsOwnDay();
     if (fails)
         return 1;
     std::printf("acnh_chk_pop_test: ok\n");

@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "acnh_diy_panel.h"
 #include "acnh_publish.h"
 
 namespace acnh::pub {
@@ -108,6 +109,42 @@ inline std::string FitName(TextWidth& w, const std::string& name, int px, int ro
     const size_t nl = cut.find('\n');
     const bool fits = extra == 1 && nl != std::string::npos && LineW(w, cut.substr(0, nl), px) <= room && LineW(w, cut.substr(nl + 1), px) <= room;
     return fits ? cut : name;
+}
+
+struct SizedName {
+    std::string text;
+    int px = 0, lines = 0;
+};
+
+inline std::vector<std::pair<int, int>> NameSizes(const diy::Form& f) {
+    std::vector<std::pair<int, int>> out{{f.name.px, f.name.lines}};
+    if (f.small.px)
+        out.emplace_back(f.small.px, f.small.lines);
+    return out;
+}
+
+/// The name at the largest of the sizes at which it stands in the room; at the last one an uneven cut is taken too.
+inline SizedName FitSizes(TextWidth& w, const std::string& name, const std::vector<std::pair<int, int>>& sizes, int room) {
+    for (size_t k = 0; k < sizes.size(); ++k) {
+        const auto [px, lines] = sizes[k];
+        std::string t = FitName(w, name, px, room, lines, false);
+        if (t.empty() && k + 1 == sizes.size())
+            t = FitName(w, name, px, room, 2, true);
+        if (!t.empty())
+            return {t, px, 1 + static_cast<int>(std::count(t.begin(), t.end(), '\n'))};
+    }
+    return {name, sizes.back().first, sizes.back().second};
+}
+
+/// "You have 4 + 12 stored", or its sum, or the shortest form, whichever stands in the tile's one line.
+inline std::string HaveWords(TextWidth& w, const diy::Form& form, bool de, const std::string& carried, const std::string& stored, const std::string& sum) {
+    const std::string you = de ? "Du hast " : "You have ";
+    const std::string forms[] = {stored.empty() ? you + carried : you + carried + " + " + stored + (de ? " im Lager" : " stored"), you + sum,
+                                 de ? sum + " da" : "Have " + sum};
+    for (const std::string& t : forms)
+        if (!form.have_room || LineW(w, t, form.have_px) <= form.have_room)
+            return t;
+    return forms[2];
 }
 
 inline bool AllFit(TextWidth& w, const std::vector<Good>& goods, const GoodsForm& form) {

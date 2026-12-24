@@ -9,6 +9,7 @@
 #include <string_view>
 #include <cmath>
 #include <iterator>
+#include <map>
 #include <set>
 
 namespace acnh::cal {
@@ -67,6 +68,10 @@ int WeekdayOf(int64_t day) {
 
 int MonthDays(int y, int m) {
     return static_cast<int>((m == 12 ? DayOf(y + 1, 1, 1) : DayOf(y, m + 1, 1)) - DayOf(y, m, 1));
+}
+
+int BirthdayIn(int y, int m, int d) {
+    return m == 2 && d == 29 ? std::min(d, MonthDays(y, m)) : d;
 }
 
 namespace {
@@ -388,7 +393,7 @@ Month Compute(const Input& in) {
                 terms.push_back(e);
         }
         for (const auto& b : in.birthdays) {
-            if (b.m == in.m && b.d == d) {
+            if (b.m == in.m && BirthdayIn(in.y, b.m, b.d) == d) {
                 Entry e{b.who.empty() ? Kind::MyBirthday : Kind::Birthday, b.m * 100 + b.d};
                 e.who = b.who;
                 v.push_back(e);
@@ -565,7 +570,26 @@ std::string YourBirthday(const Names& n) {
     return n.Say("Your birthday", "Dein Geburtstag", "Ton anniversaire", "あなたのたんじょうび");
 }
 
+bool EndsHissing(std::string_view name) {
+    static constexpr std::string_view ends[] = {"s", "ß", "x", "z", "S", "X", "Z"};
+    return std::any_of(std::begin(ends), std::end(ends), [&](std::string_view e) { return name.ends_with(e); });
+}
+
+std::string Sundays(const Names& n) {
+    return n.Say("Sundays", "Sonntags", "Le dimanche", "日曜日");
+}
+
+std::string Saturdays(const Names& n) {
+    return n.Say("Saturdays", "Samstags", "Le samedi", "土曜日");
+}
+
+std::string SomeBirthday(const Names& n) {
+    return n.Say("A birthday", "Ein Geburtstag", "Un anniversaire", "たんじょうび");
+}
+
 std::string BirthdayOf(const Names& n, const std::string& who) {
+    if (who.empty())
+        return SomeBirthday(n);
     if (n.tongue == Tongue::Ja)
         return who + "のたんじょうび";
     if (n.tongue == Tongue::Fr) {
@@ -574,7 +598,9 @@ std::string BirthdayOf(const Names& n, const std::string& who) {
                                        [&](std::string_view v) { return who.substr(0, v.size()) == v; });
         return (elide ? "Anniversaire d'" : "Anniversaire de ") + who;
     }
-    return n.tongue == Tongue::De ? "Geburtstag von " + who : who + "'s birthday";
+    if (n.tongue == Tongue::De)
+        return who + (EndsHissing(who) ? "' Geburtstag" : "s Geburtstag");
+    return who + "'s birthday";
 }
 
 std::string QuietDay(const Names& n) {
@@ -612,6 +638,8 @@ Say Tell(const Entry& e, int64_t day, const Names& n, int s) {
         return {Pic(i.pic, s), n.Say(i.en, i.de, i.fr, i.ja), e.kind == Kind::Term ? window() : n.Say("Event", "Veranstaltung", "Événement", "イベント"), 2};
     }
     case Kind::Birthday:
+        if (n.villager(e.who).empty())
+            return {Pic("icon/npc/" + e.who, s), SomeBirthday(n), "", 1};
         return {Pic("icon/npc/" + e.who, s), n.villager(e.who), n.Say("Birthday", "Geburtstag", "Anniversaire", "たんじょうび"), 1};
     case Kind::MyBirthday:
         return {Pic("ui/cal/bday", s), n.me(), YourBirthday(n), 1};
@@ -661,7 +689,7 @@ Mark MarkOf(const Entry& e, const Names& n) {
     case Kind::Birthday:
     case Kind::MyBirthday:
         return {"icon/menu/BdayCupcake", e.kind == Kind::Birthday ? n.villager(e.who) : n.Say("You", "Du", "Toi", "あなた"), "bday",
-                n.Say("A birthday", "Ein Geburtstag", "Un anniversaire", "たんじょうび")};
+                SomeBirthday(n)};
     case Kind::Event:
     case Kind::Term: {
         const EventInfo& i = Events[e.id];
@@ -682,26 +710,85 @@ Mark MarkOf(const Entry& e, const Names& n) {
     }
 }
 
-void TellBirthdays(Mark& mk, const std::vector<std::pair<Entry, int>>& born, int m, const Names& n) {
+bool FitsNote(const Names& n, const std::string& t) {
+    return n.width(t) * 3 / 4 <= LegendW * 94 / 100;
+}
+
+std::string DaysOf(const Names& n, int m, const std::vector<int>& days) {
+    std::string whole, brief;
+    for (const int d : days)
+        whole += (whole.empty() ? "" : List(n)) + n.date(m, d);
+    if (days.size() < 2 || FitsNote(n, whole))
+        return whole;
+    if (n.tongue == Tongue::Ja) {
+        for (size_t i = 0; i < days.size(); ++i)
+            brief += (i ? List(n) : std::to_string(m) + "月") + std::to_string(days[i]);
+        return brief + "日";
+    }
+    const bool month_last = n.tongue == Tongue::De || n.tongue == Tongue::Fr;
+    for (size_t i = 0; i < days.size(); ++i) {
+        const std::string date = n.date(m, days[i]);
+        const bool with_month = i == (month_last ? days.size() - 1 : 0);
+        brief += (i ? List(n) : "") + (with_month  ? date
+                                       : month_last ? date.substr(0, date.find(' '))
+                                                    : std::to_string(days[i]));
+    }
+    return brief;
+}
+
+using Births = std::vector<std::pair<Entry, int>>;
+
+std::string NamesAndDays(const Names& n, const Births& born, int m, bool brief) {
+    std::string t;
+    for (const auto& [e, d] : born) {
+        const std::string who = MarkOf(e, n).sub;
+        t += (t.empty() ? "" : List(n)) + who + (who.empty() ? "" : " ") + (brief ? std::to_string(d) + n.Say("", ".", "", "日") : n.date(m, d));
+    }
+    return t;
+}
+
+void TellBirthdays(Mark& mk, const Births& born, int m, const Names& n) {
     if (born.size() == 1) {
         const auto& [e, d] = born[0];
         const std::string whole = e.kind == Kind::MyBirthday ? YourBirthday(n) : BirthdayOf(n, n.villager(e.who));
         const bool fits = n.width(whole) <= LegendW * 94 / 100;
         if (fits)
             mk.legend = whole;
-        mk.note = (fits ? "" : MarkOf(e, n).sub + List(n)) + n.date(m, d);
+        const std::string who = MarkOf(e, n).sub;
+        mk.note = (fits || who.empty() ? "" : who + List(n)) + n.date(m, d);
         return;
     }
-    const auto list = [&](bool brief) {
-        std::string t;
-        for (const auto& [e, d] : born)
-            t += (t.empty() ? "" : List(n)) + MarkOf(e, n).sub + " " + (brief ? std::to_string(d) + n.Say("", ".", "", "日") : n.date(m, d));
-        return t;
-    };
     mk.legend = n.Say("Birthdays", "Geburtstage", "Anniversaires", "たんじょうび");
-    mk.note = list(false);
-    if (n.width(mk.note) * 3 / 4 > LegendW * 94 / 100)
-        mk.note = list(true);
+    mk.note = NamesAndDays(n, born, m, false);
+    if (!FitsNote(n, mk.note))
+        mk.note = NamesAndDays(n, born, m, true);
+    if (!FitsNote(n, mk.note)) {
+        std::vector<int> days;
+        for (const auto& [e, d] : born)
+            if (days.empty() || days.back() != d)
+                days.push_back(d);
+        mk.note = DaysOf(n, m, days);
+        if (!FitsNote(n, mk.note)) {
+            const std::string many = std::to_string(days.size());
+            mk.note = n.Say("On ", "An ", "", "上に") + many + n.Say(" days, marked above", " Tagen, siehe oben", " jours, voir plus haut", "日");
+        }
+    }
+}
+
+std::vector<Births> LinesOf(const Births& born, int m, const Names& n) {
+    std::vector<Births> lines;
+    for (const auto& b : born) {
+        if (!lines.empty()) {
+            Births more = lines.back();
+            more.push_back(b);
+            if (FitsNote(n, NamesAndDays(n, more, m, true))) {
+                lines.back() = std::move(more);
+                continue;
+            }
+        }
+        lines.push_back({b});
+    }
+    return lines;
 }
 
 const char* FaceOf(Kind k) {
@@ -857,7 +944,8 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             if (const Entry* e = FirstLabelled(mo.day[static_cast<size_t>(d)])) {
                 const Mark mk = MarkOf(*e, n);
                 ev_p = mk.pic.empty() ? "" : Pic(mk.pic, 44) + "&trim=1";
-                ev_t = NextLead(n) + (e->kind == Kind::Birthday ? n.villager(e->who) : mk.legend) + List(n) + n.date(mo.m, d);
+                const std::string who = e->kind == Kind::Birthday ? n.villager(e->who) : "";
+                ev_t = NextLead(n) + (who.empty() ? mk.legend : who) + List(n) + n.date(mo.m, d);
                 if (const std::string free = n.Say(" · this day is free", " · dieser Tag ist frei", " · ce jour est libre", " · この日は予定なし");
                     n.width(ev_t + free) <= SheetEvW * 94 / 100)
                     ev_t += free;
@@ -900,19 +988,25 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         if (marks.size() > LegendLoose)
             std::stable_partition(all.begin(), all.end(), [&](const Dated& x) { return MarkOf(x.e, n).key != "bday"; });
     }
+    const auto weekly = [&](const std::vector<int64_t>& on, int wday = 0) {
+        int all_of_them = 0;
+        for (int d = 1; d <= mo.days; ++d)
+            all_of_them += WeekdayOf(first + d - 1) == wday;
+        return std::ssize(on) == all_of_them && std::all_of(on.begin(), on.end(), [&](int64_t at) { return WeekdayOf(at) == wday; });
+    };
+    const auto days_of = [&](const std::vector<int64_t>& on) {
+        std::vector<int> days;
+        for (const int64_t at : on)
+            days.push_back(static_cast<int>(at - first) + 1);
+        return DaysOf(n, mo.m, days);
+    };
     const auto when = [&](const Dated& x) {
         const bool spans = x.e.kind == Kind::Season || x.e.kind == Kind::Term;
         if (spans && (x.e.from < first || (x.e.kind == Kind::Season && x.e.from == first)))
             return Tell(x.e, first, n, 44).sub;
-        int sundays = 0;
-        for (int d = 1; d <= mo.days; ++d)
-            sundays += WeekdayOf(first + d - 1) == 0;
-        if (std::ssize(x.on) == sundays && std::all_of(x.on.begin(), x.on.end(), [](int64_t at) { return WeekdayOf(at) == 0; }))
-            return n.Say("Every Sunday", "Jeden Sonntag", "Chaque dimanche", "毎週日曜日");
-        std::string days;
-        for (const int64_t at : x.on)
-            days += (days.empty() ? "" : ", ") + n.date(DateOf(at).m, DateOf(at).d);
-        return days;
+        if (weekly(x.on))
+            return Sundays(n);
+        return days_of(x.on);
     };
     std::vector<Entry> carded;
     {
@@ -982,7 +1076,9 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
 
     std::vector<std::pair<Mark, int>> legend;
     bool turnips = false, concert = false;
-    std::vector<std::pair<Entry, int>> born;
+    Births born;
+    std::map<std::string, std::vector<int64_t>> marked;
+    std::vector<int64_t> lives;
     for (int i = 0; i < 42; ++i) {
         const std::string p = "cal.v." + std::to_string(i) + ".";
         const int d = i - mo.lead + 1, w = i % 7;
@@ -1002,6 +1098,8 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
                 if (!Labelled(e.kind))
                     continue;
                 const Mark own = MarkOf(e, n);
+                if (e.kind == Kind::Event)
+                    marked[own.key].push_back(first + d - 1);
                 const auto known = std::find_if(legend.begin(), legend.end(), [&](const auto& x) { return x.first.key == own.key; });
                 if (known == legend.end())
                     legend.emplace_back(own, d);
@@ -1011,6 +1109,8 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             for (const Entry& e : list) {
                 if (e.kind == Kind::Birthday || e.kind == Kind::MyBirthday)
                     born.emplace_back(e, d);
+                if (e.kind == Kind::Kk)
+                    lives.push_back(first + d - 1);
                 if (face.empty() && (e.kind == Kind::Daisy || e.kind == Kind::Kk) && mk.key.empty()) {
                     face = Pic(FaceOf(e.kind), 44);
                     (e.kind == Kind::Daisy ? turnips : concert) = true;
@@ -1032,7 +1132,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     const auto KeyPic = [](const std::string& k) { return Pic(k, 40) + "&trim=1"; };
     o.T("cal.wk.pic", turnips ? KeyPic(FaceOf(Kind::Daisy)) : "");
     o.T("cal.wk.t", turnips ? Tell(Entry{Kind::Daisy}, day, n, 40).name : "");
-    o.T("cal.wk.s", turnips ? n.Say("Sundays", "Sonntags", "Le dimanche", "日曜日") : "");
+    o.T("cal.wk.s", turnips ? Sundays(n) : "");
     const auto on_card = [&](const Mark& mk) {
         return std::any_of(carded.begin(), carded.end(), [&](const Entry& e) { return MarkOf(e, n).key == mk.key; });
     };
@@ -1048,21 +1148,35 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             continue;
         }
         mk.told = on_card(mk);
-        if (here)
+        if (here) {
+            if (weekly(marked[mk.key]))
+                mk.note = Sundays(n);
             continue;
+        }
         const auto at = std::find_if(all.begin(), all.end(), [&](const Dated& x) { return MarkOf(x.e, n).key == mk.key; });
         if (at != all.end())
             mk.note = when(*at);
     }
     if (legend.size() > LegendLoose)
         legend.erase(std::remove_if(legend.begin(), legend.end(), [](const auto& l) { return l.first.told; }), legend.end());
+    if (const auto cake = std::find_if(legend.begin(), legend.end(), [](const auto& l) { return l.first.key == "bday"; }); cake != legend.end()) {
+        const std::vector<Births> lines = LinesOf(born, mo.m, n);
+        if (lines.size() > 1 && legend.size() + lines.size() - 1 + concert <= LegendLoose) {
+            std::vector<std::pair<Mark, int>> cakes;
+            for (const Births& line : lines) {
+                cakes.emplace_back(cake->first, line.back().second);
+                TellBirthdays(cakes.back().first, line, mo.m, n);
+            }
+            legend.insert(legend.erase(cake), cakes.begin(), cakes.end());
+        }
+    }
     if (concert && legend.size() < LegendLoose) {
         const Say t = Tell(Entry{Kind::Kk}, day, n, 40);
         Mark mk;
         mk.pic = FaceOf(Kind::Kk);
         mk.key = mk.pic;
         mk.legend = t.name;
-        mk.note = t.sub;
+        mk.note = weekly(lives, 6) ? Saturdays(n) : days_of(lives);
         legend.emplace_back(mk, 0);
     }
     const auto past = [&](const auto& l) { return here && std::max(l.first.to, first + l.second - 1) < today; };

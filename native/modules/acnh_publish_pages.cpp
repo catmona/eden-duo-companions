@@ -92,6 +92,7 @@ const std::vector<std::vector<std::string_view>> DiyCatUi = {
     {"Others"},
     {"Food"},
     {"Desert"}};
+constexpr std::string_view PlacedUi[] = {"Floor", "Upper", "Wall", "Ceiling", "Ceiling_Rug"};
 // WHY: the DIY app's category list: MenuRecipe table main+0x55cb9c8, 17 x 0x70, static init 0x2e94240, enable rules from the jump table 0x4081598 at 0x2e9e448
 enum class DiyRule {
     All,
@@ -1006,8 +1007,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     o_diy.I("diy.v5.mats.w", widths.Measure(de ? "Material" : "Materials"));
     int64_t mats = 0;
     int facts = 3;
-    bool lack = false;
-    std::array<int, diy::Most> name_lines{};
+    std::array<int, diy::Most> name_high{};
     if (diy_shown >= 0) {
         const auto& r = recipes[diy_shown];
         std::string card = std::string{Key} + "ui/diy/card/" + std::to_string(r.uid) + "?w=250";
@@ -1057,28 +1057,25 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             const auto [m, need] = r.materials[j];
             const std::string p = "diy.v5.m" + num(j) + ".";
             o_diy.I(p + "on", mats > 4 ? 2 : 1);
-            o_diy.T(p + "icon", std::string{Key} + "icon/item/" + num(m) + "?s=112");
+            o_diy.T(p + "icon", std::string{Key} + "icon/item/" + num(m) + (listed && mats <= 3 ? "?s=" + num(form.icon) + "&trim=1" : "?s=112"));
             o_diy.T(p + "line", ItemTitle(s, m) +
                                     (de ? " · braucht " : " · needs ") + num(need));
             const int64_t hp = have_p.contains(m) ? have_p[m] : 0;
             const int64_t hs = have_s.contains(m) ? have_s[m] : 0;
             const int64_t got = hp + (storage ? hs : 0);
             o_diy.I(p + "k", listed ? 0 : mats * 2 + (got < need ? 1 : 0));
-            lack = lack || got < need;
             o_diy.I(p + "low", got < need ? 1 : 0);
             o_diy.I(p + "ok", got < need ? 0 : 1);
             o_diy.T(p + "num", num(got) + "/" + num(need));
-            const std::string name = listed ? pub::FitName(widths, ItemTitle(s, m), form.name_px, form.room, 2, true) : ItemTitle(s, m);
-            name_lines[static_cast<size_t>(j)] = 1 + static_cast<int>(std::count(name.begin(), name.end(), '\n'));
-            o_diy.T(p + "name", name);
+            const pub::SizedName name = pub::FitSizes(widths, ItemTitle(s, m), pub::NameSizes(form), form.room);
+            const bool small = name.px < form.name.px;
+            name_high[static_cast<size_t>(j)] = name.lines * (small ? form.small : form.name).line;
+            o_diy.T(p + "name", ItemTitle(s, m));
+            o_diy.T(p + "big", listed && !small ? name.text : "");
+            o_diy.T(p + "small", listed && small ? name.text : "");
             o_diy.T(p + "need", (de ? "braucht " : "needs ") + num(need));
-            const bool brief = listed && mats > 2;
-            o_diy.T(p + "short", got < need ? (de ? "noch " + num(need - got) + (brief ? "" : " nötig")
-                                                  : num(need - got) + (brief ? " more" : " more needed"))
-                                            : "");
-            o_diy.T(p + "have", storage && hs > 0 ? (de ? "Du hast " : "You have ") + num(hp) + " + " + num(hs) +
-                                                        (de ? " im Lager" : " stored")
-                                                  : (de ? "Du hast " : "You have ") + num(hp));
+            o_diy.T(p + "short", got < need ? (de ? "noch " + num(need - got) + " nötig" : num(need - got) + " more needed") : "");
+            o_diy.T(p + "have", pub::HaveWords(widths, listed ? form : diy::Form{}, de, num(hp), storage && hs > 0 ? num(hs) : "", num(got)));
         }
         {
             std::vector<std::pair<std::string, std::string>> f;
@@ -1097,7 +1094,8 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             const auto* it = cat->FindItem(r.item);
             if (it && it->remake >= 0)
                 f.emplace_back(mark("custom"), de ? "Anpassbar" : "Can customize");
-            if (it && it->width2 > 0 && it->height2 > 0) {
+            const bool placed = it && std::any_of(std::begin(PlacedUi), std::end(PlacedUi), [&](std::string_view ui) { return it->ui == Crc32(ui); });
+            if (placed && it->width2 > 0 && it->height2 > 0) {
                 const auto units = [](int v) { return std::to_string(v / 2) + (v % 2 ? ".5" : ""); };
                 f.emplace_back(std::string{Key} + "ui/diy/sizegrid?s=44&x=" + num(it->width2) + "&z=" +
                                    num(it->height2) + "&tile=1",
@@ -1146,7 +1144,8 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         o_diy.I(p + "low", 0);
         o_diy.I(p + "ok", 0);
         o_diy.T(p + "num", "");
-        o_diy.T(p + "name", "");
+        for (const char* k : {"name", "big", "small"})
+            o_diy.T(p + k, "");
         o_diy.T(p + "need", "");
         o_diy.T(p + "short", "");
         o_diy.T(p + "have", "");
@@ -1156,10 +1155,13 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     o_diy.I("diy.v5.on", diy_shown >= 0 && !listed);
     o_diy.I("diy.v5.l.on", listed);
     o_diy.I("diy.v5.l.n", listed ? static_cast<int64_t>(diy_rows.size()) : 0);
-    const diy::Panel panel = diy::Place(facts, static_cast<int>(mats), name_lines, lack);
+    const diy::Panel panel = diy::Place(facts, static_cast<int>(mats), name_high);
+    o_diy.I("diy.v5.l.solo", listed ? panel.solo : 0);
     o_diy.I("diy.v5.l.tile", listed ? panel.tiles : 0);
     o_diy.I("diy.v5.l.tall", listed ? panel.tall : 0);
     o_diy.I("diy.v5.l.row", listed ? panel.rows : 0);
+    o_diy.I("diy.v5.l.four", listed && panel.rows == 4 ? 4 : 0);
+    o_diy.I("diy.v5.l.six", listed && panel.rows > 4 ? panel.rows : 0);
     o_diy.I("diy.v5.l.my", panel.down);
     o_diy.T("diy.v5.l.plates", !listed || mats == 0 ? std::string{}
                                                     : std::string{Key} + "ui/paper/plates?w=" + num(diy::Width) + "&h=" + num(panel.high) + "&n=" + num(mats) + "&cols=" +
@@ -1169,7 +1171,6 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         const std::string p = "diy.v5.m" + num(j) + ".";
         o_diy.I(p + "x", c.x);
         o_diy.I(p + "y", c.y);
-        o_diy.I(p + "ny", c.name);
         o_diy.I(p + "by", c.below);
     }
     if (diy_shown != diy_popped) {

@@ -25,6 +25,7 @@ struct Row {
     const char* label;
     const char* type;
     int days, m, d, week, wday;
+    const char* live = "";
 };
 
 Bcsv Table(const std::vector<Row>& rows) {
@@ -35,10 +36,10 @@ Bcsv Table(const std::vector<Row>& rows) {
     };
     const char* const small[] = {"MainDays",  "MonthNorth", "DayNorth",  "WeekNorth", "WdayNorth",
                                  "MonthSouth", "DaySouth",  "WeekSouth", "WdaySouth"};
-    constexpr uint32_t KeyType = 0x70703269, LabelBytes = 64, Small = 9, RowBytes = LabelBytes + 4 + Small;
+    constexpr uint32_t KeyType = 0x70703269, KeyKkRule = 0x8c2aec6a, LabelBytes = 64, Small = 9, RowBytes = LabelBytes + 8 + Small;
     put(static_cast<uint32_t>(rows.size()), 4);
     put(RowBytes, 4);
-    put(2 + Small, 2);
+    put(3 + Small, 2);
     put(0, 2);
     put(Bcsv::Key("LabelLong", "string64"), 4);
     put(0, 4);
@@ -48,6 +49,8 @@ Bcsv Table(const std::vector<Row>& rows) {
         put(Bcsv::Key(small[i], "u8"), 4);
         put(LabelBytes + 4 + i, 4);
     }
+    put(KeyKkRule, 4);
+    put(LabelBytes + 4 + Small, 4);
     for (const Row& r : rows) {
         std::string label = r.label;
         label.resize(LabelBytes, '\0');
@@ -55,6 +58,7 @@ Bcsv Table(const std::vector<Row>& rows) {
         put(Crc32(r.type), 4);
         for (const int v : {r.days, r.m, r.d, r.week, r.wday, r.m, r.d, r.week, r.wday})
             put(static_cast<uint32_t>(v), 1);
+        put(Crc32(r.live), 4);
     }
     Bcsv t;
     CHECK(t.Parse(std::move(b)));
@@ -62,14 +66,17 @@ Bcsv Table(const std::vector<Row>& rows) {
 }
 
 int letter_px = 1;
+Tongue tongue = Tongue::En;
 
 Names English() {
     static const char* const mon[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
     Names n;
-    n.villager = n.npc = [](const std::string& l) { return l; };
+    n.npc = [](const std::string& l) { return l; };
+    n.villager = [](const std::string& l) { return l == "No Name" ? std::string{} : l; };
     n.month = [](int m) { return std::string{mon[m - 1]}; };
     n.weekday = [](int w) { return std::to_string(w); };
     n.date = [](int m, int d) { return std::string{mon[m - 1]} + " " + std::to_string(d); };
+    n.tongue = tongue;
     n.me = [] { return std::string{"me"}; };
     n.width = [](const std::string& s) { return static_cast<int>(s.size()) * letter_px; };
     return n;
@@ -77,13 +84,14 @@ Names English() {
 
 using Page = std::map<std::string, std::string>;
 
-Page Show(const Bcsv& t, int y, int m, int64_t today, int hemi = 1, const std::vector<Birthday>& born = {}) {
+Page Show(const Bcsv& t, int y, int m, int64_t today, int hemi = 1, const std::vector<Birthday>& born = {}, bool kk = false) {
     Input in;
     in.y = y;
     in.m = m;
     in.hemi = hemi;
     in.events = &t;
     in.birthdays = born;
+    in.kk = kk;
     View v;
     const Date at = DateOf(today);
     v.sel = at.y == y && at.m == m ? at.d : 1;
@@ -162,17 +170,14 @@ int main() {
     CHECK(When(may(28), "Museum Day") == "until May 31");
 
     const auto august = [&](int d) { return When(Show(t, 2026, 8, DayOf(2026, 8, d)), "Fireworks Show"); };
-    CHECK(august(1) == "Aug 2");
-    CHECK(august(2) == "Aug 2");
-    CHECK(august(3) == "Aug 9");
-    CHECK(august(15) == "Aug 16");
-    CHECK(august(30) == "Aug 30");
-    CHECK(august(31) == "Aug 30");
-    CHECK(Card(Show(t, 2026, 8, DayOf(2026, 9, 2)), "Fireworks Show") == Subs{"Every Sunday"});
-    CHECK(Card(Show(t, 2026, 8, DayOf(2026, 7, 31)), "Fireworks Show") == Subs{"Every Sunday"});
+    for (const int d : {1, 2, 3, 15, 30, 31})
+        CHECK(august(d) == "Sundays");
+    CHECK(Card(Show(t, 2026, 8, DayOf(2026, 9, 2)), "Fireworks Show") == Subs{"Sundays"});
+    CHECK(Card(Show(t, 2026, 8, DayOf(2026, 7, 31)), "Fireworks Show") == Subs{"Sundays"});
 
     const Bcsv two = Table({{"Fireworks1", "Local", 0, 8, 0, 1, 0}, {"Fireworks2", "Local", 0, 8, 0, 2, 0}});
     CHECK(Card(Show(two, 2026, 8, DayOf(2026, 7, 31)), "Fireworks Show") == Subs{"Aug 2, Aug 9"});
+    CHECK(When(Show(two, 2026, 8, DayOf(2026, 8, 1)), "Fireworks Show") == "Aug 2");
 
     CHECK(Told(Show(t, 2026, 2, DayOf(2026, 1, 25)), "Aquarius") == "until Feb 18");
     CHECK(Told(Show(t, 2026, 2, DayOf(2026, 1, 25)), "Pisces") == "Feb 19");
@@ -181,8 +186,55 @@ int main() {
     CHECK(When(shared, "Museum Day") == "May 18");
     CHECK(When(shared, "Cid's birthday") == "May 18");
     CHECK(When(Show(t, 2026, 5, DayOf(2026, 5, 10), 0, {{5, 18, "Cid"}, {5, 20, "Dan"}}), "Birthdays") == "Cid May 18, Dan May 20");
+    CHECK(When(Show(t, 2026, 5, DayOf(2026, 5, 10), 0, {{5, 18, "No Name"}}), "A birthday") == "May 18");
+    CHECK(When(Show(t, 2026, 5, DayOf(2026, 5, 10), 0, {{5, 18, "No Name"}, {5, 20, "Dan"}}), "Birthdays") == "May 18, Dan May 20");
+    CHECK(Card(Show(t, 2026, 5, DayOf(2026, 5, 18), 0, {{5, 18, "No Name"}}), "A birthday") == Subs{""});
+
+    CHECK(When(Show(t, 2026, 5, DayOf(2026, 5, 10), 0, {}, true), "tkkA") == "Saturdays");
+    CHECK(When(Show(t, 2026, 2, DayOf(2026, 2, 1), 0, {{2, 29, ""}}), "Your birthday") == "Feb 28");
+    CHECK(When(Show(t, 2028, 2, DayOf(2028, 2, 1), 0, {{2, 29, ""}}), "Your birthday") == "Feb 29");
+    const Bcsv some = Table({{"FishingTourney", "Global", 0, 5, 0, 2, 6, "Skip"}, {"FishingTourney", "Global", 0, 5, 0, 4, 6, "Skip"}, {"FishingTourney", "Global", 0, 5, 0, 5, 6, "Skip"}});
+    CHECK(When(Show(some, 2026, 5, DayOf(2026, 5, 10), 0, {}, true), "tkkA") == "May 2, May 16");
+
+    // WHY: 11 px at 26 px is the mean letter of the game's font, and a line of the legend has room for 290 px
+    letter_px = 11;
+    const Bcsv quiet = Table({});
+    const auto cakes = [&](const Bcsv& events, const std::vector<Birthday>& born) {
+        const Page p = Show(events, 2026, 7, DayOf(2026, 7, 1), 0, born);
+        std::vector<std::string> lines;
+        for (int i = 0; i < 8; ++i)
+            if (const std::string row = "cal.k." + std::to_string(i) + "."; p.at(row + "t").find("irthday") != std::string::npos) {
+                lines.push_back(p.at(row + "t") + ": " + p.at(row + "s"));
+                CHECK(static_cast<int>(p.at(row + "s").size()) * letter_px * 3 / 4 * 106 / 100 <= LegendW);
+                CHECK(static_cast<int>(p.at(row + "t").size()) * letter_px * 106 / 100 <= LegendW);
+            }
+        return lines;
+    };
+    const std::vector<Birthday> three{{7, 5, "Roald"}, {7, 19, "Kohaku"}, {7, 23, "Miranda"}};
+    const std::vector<Birthday> four{{7, 13, "Puddles"}, {7, 18, "Chelsea"}, {7, 22, "Francine"}, {7, 25, "Savannah"}};
+    std::vector<Birthday> ten;
+    for (int d = 10; d < 20; ++d)
+        ten.push_back({7, d, "Savannah"});
+    CHECK(cakes(quiet, {{7, 5, "Ann"}, {7, 9, "Bob"}, {7, 23, "Miranda"}}) == Subs{"Birthdays: Ann 5, Bob 9, Miranda 23"});
+    CHECK(cakes(quiet, three) == Subs{"Birthdays: Roald 5, Kohaku 19, Miranda 23"});
+    CHECK(cakes(quiet, four) == Subs{"Birthdays: Puddles Jul 13, Chelsea Jul 18", "Birthdays: Francine Jul 22, Savannah Jul 25"});
+    std::vector<Row> crowd;
+    for (int i = 0; i < 5; ++i)
+        crowd.push_back({std::vector<const char*>{"Easter", "EarthDay", "Halloween", "NewYear", "Countdown"}[static_cast<size_t>(i)], "Local", 0, 7, 8 + i, 0, 0});
+    const Bcsv full_month = Table(crowd);
+    CHECK(cakes(full_month, three) == Subs{"Birthdays: Roald 5, Kohaku 19, Miranda 23"});
+    CHECK(cakes(full_month, four) == Subs{"Birthdays: Jul 13, Jul 18, Jul 22, Jul 25"});
+    CHECK(cakes(full_month, {{7, 5, "Roald"}, {7, 19, "Kohaku"}, {7, 21, "Francine"}, {7, 23, "Miranda"}, {7, 25, "Savannah"}}) == Subs{"Birthdays: Jul 5, 19, 21, 23, 25"});
+    CHECK(cakes(full_month, ten) == Subs{"Birthdays: On 10 days, marked above"});
+    letter_px = 1;
     CHECK(When(Show(t, 2026, 5, DayOf(2026, 5, 18), 0, {{5, 18, "Cid"}, {5, 20, "Dan"}}), "Dan's birthday") == "May 20");
     CHECK(When(Show(t, 2026, 5, DayOf(2026, 4, 29), 0, {{5, 18, ""}}), "Your birthday") == "May 18");
+    tongue = Tongue::De;
+    for (const auto& [name, whose] : std::vector<std::pair<const char*, const char*>>{
+             {"Tanya", "Tanyas Geburtstag"}, {"Boris", "Boris' Geburtstag"}, {"Weiß", "Weiß' Geburtstag"}, {"Max", "Max' Geburtstag"}, {"Moritz", "Moritz' Geburtstag"}})
+        CHECK(When(Show(t, 2026, 5, DayOf(2026, 5, 10), 0, {{5, 18, name}}), whose) == "May 18");
+    CHECK(When(Show(t, 2026, 8, DayOf(2026, 8, 3)), "Feuerwerk") == "Sonntags");
+    tongue = Tongue::En;
     letter_px = 20;
     CHECK(When(Show(t, 2026, 5, DayOf(2026, 5, 10), 0, {{5, 18, "Cidonia"}}), "A birthday") == "Cidonia, May 18");
 

@@ -187,6 +187,14 @@ void Publisher::UpdateDaily(const live::LiveSnapshot& s) {
     add("trip", PlayerFlag(s, "KppTakeTourTodayFlag") > 0 || PlayerFlag(s, "DodSingleFlightToday") > 0);
 }
 
+void Publisher::ReadHandTicks(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
+    const int64_t gd = s.clock_ok ? pub::GameDay(s) : 0;
+    chk_hand.assign(chk_rows.size(), false);
+    if (host.get_i64)
+        for (size_t i = 0; i < chk_rows.size(); ++i)
+            chk_hand[i] = chk_pop::Ticked(host.get_i64(host.userdata, ("@flag:ck." + chk_rows[i].first).c_str(), 0), gd);
+}
+
 void Publisher::BuildToday(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     uint64_t key = Mix(0x70d, static_cast<uint64_t>(lang + 1));
@@ -222,6 +230,8 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     key = Mix(key, static_cast<uint64_t>(s.hemi + 2));
     for (const auto& r : chk_rows)
         key = Mix(key, static_cast<uint64_t>(r.second) + 1);
+    for (const bool hand : chk_hand)
+        key = Mix(key, static_cast<uint64_t>(hand) + 1);
     const uint32_t drop_mask = DropMask(s);
     key = Mix(key, drop_mask + 1ull);
     key = Mix(key, visit::Mask([&](const char* f) { return PlayerFlag(s, f); }) + 1ull);
@@ -491,7 +501,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     }
     const bool own_bd = s.birth_m == gdt.m && s.birth_d >= 1;
     if (own_bd)
-        bd.emplace_back(s.birth_d, "");
+        bd.emplace_back(cal::BirthdayIn(gdt.y, s.birth_m, s.birth_d), "");
     std::sort(bd.begin(), bd.end());
     std::erase_if(bd, [&](const auto& b) { return b.first < gdt.d; });
     if (bd.size() > 3)
@@ -706,11 +716,13 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
     Catalog* cat = services.catalog;
     const auto count = [&](std::string_view pre) {
         int n = 0, done = 0;
-        for (const auto& [k, on] : chk_rows)
+        for (size_t i = 0; i < chk_rows.size(); ++i) {
+            const auto& [k, on] = chk_rows[i];
             if (k.starts_with(pre) && (k.size() == pre.size() || std::isdigit(static_cast<unsigned char>(k[pre.size()])))) {
                 ++n;
-                done += on;
+                done += on || (i < chk_hand.size() && chk_hand[i]);
             }
+        }
         return std::pair{done, n};
     };
     const auto of = [&](int a, int b) {

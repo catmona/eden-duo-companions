@@ -17,10 +17,13 @@
 #include <vector>
 
 #include "acnh_bcsv.h"
+#include "acnh_calendar.h"
 #include "acnh_catalog.h"
+#include "acnh_date_words.h"
+#include "acnh_dish_rows.h"
 #include "acnh_flavor.h"
 #include "acnh_font.h"
-#include "acnh_dish_rows.h"
+#include "acnh_diy_panel.h"
 #include "acnh_goods.h"
 #include "acnh_lab.h"
 #include "acnh_lang_grammar.h"
@@ -501,6 +504,101 @@ int main(int argc, char** argv) {
                     fault("TWO LINES UNDER A TAG", "souvenir", 20, t, small);
             }
             std::printf(" of %d\n", GoodsTickets3.room);
+        }
+        for (int li = 0; li < static_cast<int>(acnh::Lang::Count); ++li) {
+            const auto l = static_cast<acnh::Lang>(li);
+            const std::string_view folder = acnh::LangFolder(l);
+            std::map<std::pair<int, uint16_t>, bool> known;
+            int over = 0;
+            std::map<std::pair<int, int>, int> sizes;
+            for (const auto& r : catalog.Recipes())
+                for (const auto& [m, count] : r.materials) {
+                    const int n = std::min(static_cast<int>(r.materials.size()), acnh::diy::Most);
+                    const std::string t = catalog.PocketItemName(l, m, 0, false);
+                    if (t.empty() || !known.try_emplace({n, m}, true).second)
+                        continue;
+                    const acnh::diy::Form& form = acnh::diy::FormOf(n);
+                    const SizedName b = FitSizes(widths, t, NameSizes(form), form.room);
+                    const int was = bad;
+                    look("material", t, b.text, b.px, form.room);
+                    ++sizes[{n, b.px * 10 + b.lines}];
+                    over += bad > was;
+                }
+            std::printf("LAB GOODS %.*s materials: %d of %zu do not fit their DIY tile\n", static_cast<int>(folder.size()), folder.data(), over, known.size());
+            for (const auto& [k, v] : sizes)
+                std::printf(" n%d:%d=%d", k.first, k.second, v);
+            std::printf("\n");
+        }
+        for (const bool de : {false, true})
+            for (const int mats : {1, 2, 3})
+                for (const auto& [own, kept] : std::vector<std::pair<const char*, const char*>>{{"0", ""}, {"29", ""}, {"999", ""}, {"9999", ""}, {"12", "345"}, {"1200", "8000"}}) {
+                    const acnh::diy::Form& form = acnh::diy::FormOf(mats);
+                    const std::string t = HaveWords(widths, form, de, own, kept, std::to_string(std::atoi(own) + std::atoi(kept)));
+                    look("have", std::string{own} + " + " + kept, t, form.have_px, form.have_room);
+                }
+        for (int li = 0; li < static_cast<int>(acnh::Lang::Count); ++li) {
+            namespace cal = acnh::cal;
+            const auto l = static_cast<acnh::Lang>(li);
+            const std::string_view folder = acnh::LangFolder(l);
+            const auto msg = [&](std::string_view path, std::string_view label, std::string_view fb) {
+                const std::string t = catalog.Text(l, path, label);
+                return t.empty() ? std::string{fb} : t;
+            };
+            cal::Names n;
+            n.tongue = cal::TongueOf(l);
+            n.year = 2026;
+            n.villager = [&](const std::string& label) { return catalog.VillagerName(l, label); };
+
+            n.npc = [&](const std::string& label) { return msg("String/Npc/STR_SNpcName", label, label); };
+            n.me = [] { return std::string{}; };
+            n.month = [&](int m) { return acnh::dates::Month(l, msg, m); };
+            n.weekday = [&](int d) { return std::to_string(d); };
+            n.date = [&](int m, int d) { return acnh::dates::Day(l, msg, m, d); };
+            n.width = [&](const std::string& t) { return widths.Measure(t) * 4 / 10; };
+            const std::string mark_tag = "mark in " + std::string{folder}, day_tag = "mark's day in " + std::string{folder};
+            std::map<std::string, bool> known;
+            const int was = bad;
+            size_t fewest = 99;
+            for (int m = 1; m <= 12; ++m) {
+                std::vector<std::pair<int, cal::Birthday>> born;
+                for (const auto& v : catalog.Villagers())
+                    if (v.birth_month == m)
+                        born.push_back({-n.width(n.villager(v.label)), {m, v.birth_day, v.label}});
+                std::sort(born.begin(), born.end(), [](const auto& a, const auto& b) { return std::tie(a.first, a.second.who) < std::tie(b.first, b.second.who); });
+                for (size_t count = 0; count <= 11; ++count) {
+                    cal::Input in;
+                    in.y = 2026;
+                    in.m = m;
+                    in.hemi = 0;
+                    in.events = catalog.Table("CalendarEventParam");
+                    in.season = catalog.Table("SeasonCalendar");
+                    in.kk = true;
+                    if (count > 10)
+                        in.birthdays.push_back({m, 28, {}});
+                    for (size_t i = 0; i < std::min<size_t>(count, 10) && i < born.size(); ++i)
+                        in.birthdays.push_back(born[i].second);
+                    const cal::Month mo = cal::Compute(in);
+                    for (const int64_t today : {cal::DayOf(2026, m, 1), cal::DayOf(2026, m, 12), cal::DayOf(2026, m, 1) - 1}) {
+                        cal::View view;
+                        view.sel = 1;
+                        cal::Facts f;
+                        cal::BuildFacts(view, mo, today, cal::Weather{}, n, f);
+                        for (const auto& [k, t] : f.texts) {
+                            const bool name = k.starts_with("cal.k.") && k.ends_with(".t");
+                            if (t.empty() || !(name || (k.starts_with("cal.k.") && k.ends_with(".s"))))
+                                continue;
+                            if (!known.try_emplace(k.back() + t, true).second)
+                                continue;
+                            // WHY: the page's label for a mark's name (cal.k.{i}.t) goes from 26 to 20 px when the name is too wide
+                            look((name ? mark_tag : day_tag).c_str(), t, t, name && LineW(widths, t, 26) <= cal::LegendW ? 26 : 20, cal::LegendW);
+                            if (!name && t.find(n.Say("marked above", "siehe oben", "plus haut", "上に")) != std::string::npos)
+                                fewest = std::min(fewest, count);
+                        }
+                    }
+                }
+            }
+            std::printf("LAB GOODS %.*s calendar legend: %d of %zu lines too wide, the birthdays are only counted from %zu in one month on (99 = never seen)\n",
+                        static_cast<int>(folder.size()), folder.data(), bad - was, known.size(), fewest);
         }
         for (int li = 0; li < static_cast<int>(acnh::Lang::Count); ++li) {
             const auto l = static_cast<acnh::Lang>(li);
