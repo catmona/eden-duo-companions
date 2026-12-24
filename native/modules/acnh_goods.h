@@ -29,7 +29,7 @@ struct GoodsForm {
 constexpr int GoodsMax = 10, BellW = 23, TicketW = 34;
 constexpr GoodsForm GoodsBig3{"f3", 3, 340, 1, 1, 242, 260}, GoodsTall3{"g3", 3, 340, 2, 2, 260, 276},
     GoodsTickets3{"t3", 3, 340, 1, 1, 242, 260}, GoodsBig5{"f5", 5, 204, 3, 2, 262, 274, 20}, GoodsMid5{"m5", 5, 204, 2, 2, 232, 246},
-    GoodsWide3{"h3", 3, 228, 2, 2, 142, 160}, GoodsLow3{"p3", 3, 254, 1, 1, 98, 108}, GoodsRow2{"r2", 2, 320, 1, 1, 62, 70}, GoodsShelf4{"s4", 4, 254, 2, 2, 214, 232};
+    GoodsWide3{"h3", 3, 228, 2, 2, 142, 160}, GoodsLow3{"p3", 3, 254, 1, 1, 98, 108}, GoodsRow2{"r2", 2, 320, 1, 1, 62, 70}, GoodsShelf4{"s4", 4, 244, 2, 2, 214, 232};
 
 inline int LineW(TextWidth& w, const std::string& t, int px) {
     // WHY: the device draws a line up to 6 % wider than TextWidth measures it
@@ -108,42 +108,6 @@ inline std::string FitName(TextWidth& w, const std::string& name, int px, int ro
     const size_t nl = cut.find('\n');
     const bool fits = extra == 1 && nl != std::string::npos && LineW(w, cut.substr(0, nl), px) <= room && LineW(w, cut.substr(nl + 1), px) <= room;
     return fits ? cut : name;
-}
-
-// WHY: patch_r1223fu31.cooking: the room a dish's tile has for words in rows of three and of two; each thing it still misses is a 32 px picture, 36 px apart, the most a recipe takes is six
-constexpr int MissStep = 36, MissAir = 4, MissMax = 6, ListWrap3 = 289, ListWrap2 = 463, MissWrap3 = 268;
-
-struct MissWords {
-    std::string text;
-    size_t named = 0;
-};
-
-/// The names of the things a dish still misses, on two lines beside the pictures of the ones named; "and N more" for what the two lines cannot hold.
-inline MissWords NameMissing(TextWidth& w, const std::vector<std::string>& things, int room) {
-    for (size_t named = things.size(); named > 0; --named) {
-        const int wide = room - static_cast<int>(named) * MissStep - MissAir;
-        std::vector<std::string> parts;
-        for (size_t k = 0; k < named; ++k)
-            parts.push_back(things[k] + (k + 1 < named && (k + 2 < named || named < things.size()) ? "," : ""));
-        if (named < things.size())
-            parts.push_back("and " + std::to_string(things.size() - named) + " more");
-        else if (named > 1)
-            parts.back() = "and " + parts.back();
-        const auto joined = [&](size_t a, size_t b) {
-            std::string t;
-            for (size_t k = a; k < b; ++k)
-                t += (k > a ? " " : "") + parts[k];
-            return t;
-        };
-        if (const std::string t = joined(0, parts.size()); LineW(w, t, 26) <= wide)
-            return {t, named};
-        for (size_t cut = parts.size() - 1; cut > 0; --cut)
-            if (const std::string a = joined(0, cut), b = joined(cut, parts.size()); LineW(w, a, 26) <= wide && LineW(w, b, 26) <= wide)
-                return {a + "\n" + b, named};
-        if (const Broken b = EvenBreaks(w, joined(0, parts.size()), 26, wide, 2, things.size() == 1); !b.text.empty())
-            return {b.text, named};
-    }
-    return {};
 }
 
 inline bool AllFit(TextWidth& w, const std::vector<Good>& goods, const GoodsForm& form) {

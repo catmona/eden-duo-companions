@@ -5,7 +5,6 @@
 #include "acnh_publish_detail.h"
 
 #include <algorithm>
-#include <array>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -171,6 +170,12 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     const auto name_of = [&](uint16_t id, uint32_t free = 0) {
         return ItemTitle(s, id, free, false);
     };
+    const bool english = lang == static_cast<int>(Lang::USen) || lang == static_cast<int>(Lang::EUen);
+    // WHY: the game writes German nouns with a capital, "Vollkornmehl"; only English names get one here that they lose inside a line
+    const auto in_line = [&](uint16_t id) {
+        const std::string t = name_of(id);
+        return english ? lower(t) : t;
+    };
     const auto w26 = [&](const std::string& t) { return DrawnW(widths, t, 26); };
     const auto w34 = [&](const std::string& t) { return DrawnW(widths, t, 34); };
     const auto w44 = [&](const std::string& t) { return DrawnW(widths, t, 44); };
@@ -274,8 +279,6 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     int p2y = 0;
     bool band_gap = false;
     int list_n = 0, list_cols = 0;
-    std::array<bool, 6> list_two{};
-    bool dishes = false;
     const auto pill = [&](const char* n, const std::string& t, const std::string& note) {
         const std::string p = std::string{"m2."} + n;
         const int pw = std::clamp(w34(t) + 48, 120, 700);
@@ -308,9 +311,18 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     };
     struct Row {
         std::string i, n, b, v, q, nc;
-        std::vector<std::string> m = {};
-        bool dish = false;
     };
+    struct Dish {
+        std::string i, n;
+        int x = 0, y = 0;
+    };
+    struct {
+        std::vector<Dish> ready, rows, things;
+        std::vector<std::string> more;
+        std::string head, need;
+        std::vector<int> more_x;
+        int lines = 0, need_x = 0, name_w = 0, y = 0, h = 0;
+    } ck;
     const auto list = [&](int cols, std::vector<Row> rs, const std::string& empty, int cur = -1) {
         const int n = std::min<int>(6, static_cast<int>(rs.size()));
         list_n = n;
@@ -322,8 +334,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             const std::string p = "m2.g" + std::to_string(j) + ".";
             const Row r = j < n && j < cols * 2 ? rs[j] : Row{};
             o.I(p + "on", j < n && j < cols * 2 ? 1 : 0);
-            o.I("m2.c2." + std::to_string(j), cols == 2 && j < n && j < 4 && !r.dish ? 1 : 0);
-            o.I("m2.d2." + std::to_string(j), cols == 2 && j < n && j < 4 && r.dish ? 1 : 0);
+            o.I("m2.c2." + std::to_string(j), cols == 2 && j < n && j < 4 ? 1 : 0);
             o.I("m2.c3." + std::to_string(j), cols == 3 && j < n ? 1 : 0);
             o.T(p + "i", r.i);
             o.T(p + "n", r.n);
@@ -331,13 +342,6 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             o.T(p + "v", r.v);
             o.I(p + "vx", r.b.empty() ? -34 : 0);
             o.T(p + "q", r.q);
-            list_two[static_cast<size_t>(j)] = r.q.find('\n') != std::string::npos;
-            dishes = dishes || r.dish;
-            const int miss = std::min<int>(pub::MissMax, static_cast<int>(r.m.size()));
-            for (int k = 0; k < pub::MissMax; ++k)
-                o.T(p + "m." + std::to_string(k), k < miss ? r.m[static_cast<size_t>(k)] : std::string{});
-            o.I(p + "mn", miss);
-            o.I(p + "qx", miss ? miss * pub::MissStep + pub::MissAir : 0);
             o.T(p + "nc", r.nc);
             o.I("m2.r2." + std::to_string(j), cols == 2 && j < n && j < 4 && j == cur ? 1 : 0);
             o.I("m2.r3." + std::to_string(j), cols == 3 && j < n && j == cur ? 1 : 0);
@@ -551,21 +555,31 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             list(3, rs, "");
             break;
         }
+        const auto wide = [&](const std::string& t) { return pub::LineW(widths, t, 26); };
+        const auto more = [&](size_t n) { return "+" + Num(static_cast<int64_t>(n)) + " more"; };
         const Catalog::Recipe& top = *mine.front();
         const int n_top = can(top);
         std::string mats;
         for (const auto& [m, n] : top.materials)
-            mats += (mats.empty() ? "" : ", ") + Num(n) + " " + lower(name_of(m));
+            mats += (mats.empty() ? "" : ", ") + Num(n) + " " + in_line(m);
         look(art(top.item, 190), "", "", n_top > 0 ? "You can cook this now" : "Closest to cooking", name_of(top.item));
         const int64_t sell = sell_of(top.item);
         const std::string sells = sell > 0 ? "Nook's Cranny buys one for " + Num(sell) : std::string{};
         if (n_top > 0)
             band(2, "", "Enough for " + Num(n_top) + (sells.empty() || kMomentsVersion == 2 ? "" : "  \xC2\xB7  " + sells));
         else {
+            // WHY: the band's label is 780 px wide in the manifest; a second line stands 5 px from the band's edges
             const auto miss = missing(top);
             std::string t;
-            for (size_t k = 0; k < miss.size(); ++k)
-                t += (k == 0 ? "" : k + 1 == miss.size() ? " and " : ", ") + lower(name_of(miss[k]));
+            for (size_t k = 0; k < miss.size(); ++k) {
+                const size_t left = miss.size() - k - 1;
+                const std::string next = t + (k == 0 ? "" : left == 0 && english ? " and " : ", ") + in_line(miss[k]);
+                if (k > 0 && wide("Still needs " + next + (left > 0 ? "  " + more(left) : "")) > 780) {
+                    t += "  " + more(left + 1);
+                    break;
+                }
+                t = next;
+            }
             band(1, "", "Still needs " + t);
         }
         facts({});
@@ -581,7 +595,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                 tag_tiles = true;
                 ts[0] = {"", icon(m, 44), name_of(m) + ": needs " + Num(n) + ", you have " + Num(on_hand(m)), ""};
             }
-            pill("p1", ts.empty() ? "" : "What it takes", "");
+            pill("p1", ts.empty() ? "" : "What it takes", top.materials.size() > ts.size() ? more(top.materials.size() - ts.size()) : "");
             tiles(ts);
             short_tiles = !ts.empty();
         } else {
@@ -596,31 +610,42 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                     chips.push_back({icon(m, 40), "needs " + Num(n) + " \xC2\xB7  has " + Num(on_hand(m))});
             }
         }
-        const auto names = [&](const std::vector<uint16_t>& miss, int room) {
-            std::vector<std::string> things;
-            for (const uint16_t m : miss)
-                things.push_back(lower(name_of(m)));
-            return pub::NameMissing(widths, things, room);
-        };
-        const auto grid = pub::RowsOfDishes(mine.size() - 1, [&](size_t k) {
-            const auto& r = *mine[k + 1];
-            const auto miss = missing(r);
-            return pub::LineW(widths, name_of(r.item), 26) <= pub::ListWrap3 && (can(r) > 0 || names(miss, pub::MissWrap3).named == miss.size());
-        });
-        const bool three = grid.cols == 3;
-        std::vector<Row> rs;
-        for (const size_t k : grid.shown) {
-            const auto& r = *mine[k + 1];
-            const auto miss = missing(r);
-            const pub::MissWords words = can(r) > 0 ? pub::MissWords{"Ready to cook"} : names(miss, three ? pub::MissWrap3 : pub::ListWrap2);
-            Row row{art(r.item, 52), name_of(r.item), "", "", words.text};
-            row.dish = true;
-            for (size_t k = 0; k < words.named; ++k)
-                row.m.push_back(icon(miss[k], 32));
-            rs.push_back(std::move(row));
+        // WHY: h/patch_r1223fu31.py cooking: a plate's face is 1144 px wide, its words begin 20 px in; a dish's picture is 40 px, a thing's 32 px
+        constexpr int Face = 1144, Pad = 20, PicW = 40 + 10, ThingW = 32 + 8;
+        ck.head = "Ready to cook", ck.need = "Needs";
+        std::vector<const Catalog::Recipe*> now, later;
+        std::vector<int> now_w;
+        for (size_t k = 1; k < mine.size(); ++k)
+            (can(*mine[k]) > 0 ? now : later).push_back(mine[k]);
+        for (const auto* r : now)
+            now_w.push_back(PicW + wide(name_of(r->item)));
+        const int head_w = Pad + wide(ck.head) + pub::DishReadyGap;
+        const auto rows = pub::RowsOfDishes(now_w, later.size(), Face - Pad - head_w);
+        for (const auto& at : rows.ready)
+            ck.ready.push_back({art(now[at.k]->item, 40), name_of(now[at.k]->item), head_w + at.x, at.line * pub::DishLineDy});
+        for (size_t j = 0; j < rows.missing; ++j) {
+            ck.rows.push_back({art(later[j]->item, 40), name_of(later[j]->item), 0, static_cast<int>(j) * pub::DishRowDy});
+            ck.name_w = std::max(ck.name_w, wide(ck.rows.back().n));
         }
-        pill("p2", rs.empty() ? "" : "Your other recipes", "");
-        list(three ? 3 : 2, rs, "");
+        ck.lines = rows.lines, ck.y = rows.MissingY(), ck.h = rows.Height();
+        ck.need_x = 12 + PicW + ck.name_w + 36;
+        const int things_x = ck.need_x + wide(ck.need) + 14;
+        for (size_t j = 0; j < rows.missing; ++j) {
+            const auto miss = missing(*later[j]);
+            std::vector<int> w;
+            for (const uint16_t m : miss)
+                w.push_back(ThingW + wide(in_line(m)));
+            const auto named = pub::ThingsThatFit(w, Face - Pad - things_x, wide("+9"));
+            int x = things_x;
+            for (const size_t k : named) {
+                ck.things.push_back({icon(miss[k], 32), in_line(miss[k]), x, static_cast<int>(j) * pub::DishRowDy});
+                x += w[k] + pub::DishThingGap;
+            }
+            ck.more.push_back(named.size() < miss.size() ? "+" + Num(static_cast<int64_t>(miss.size() - named.size())) : "");
+            ck.more_x.push_back(x);
+        }
+        pill("p2", ck.h > 0 ? "Your other recipes" : "", rows.left > 0 ? more(rows.left) : "");
+        list(3, {}, "");
         break;
     }
     case 3: {
@@ -691,7 +716,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             for (const Can& x : cans)
                 if (const std::string nm = name_of(x.id, x.free); w26(nm) <= 220)
                     rs.push_back({art(x.id, 52), nm, "", "",
-                                  x.colours > 0 ? Plural(x.colours, "colour", "colours") : std::string{}});
+                                  x.colours > 0 ? Plural(x.colours, "color", "colors") : std::string{}});
             pill("p2", rs.empty() ? "" : "What you can customize", "");
             list(3, rs, "");
             break;
@@ -704,14 +729,14 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
              : kits == 0         ? Plural(c.cost, "kit", "kits") + " a change: you have none"
                                  : Plural(c.cost, "kit", "kits") + " a change: " + Num(c.cost - kits) + " more needed");
         const int64_t sell = sell_of(c.id);
-        facts({{c.colours > 0 ? Plural(c.colours, "colour", "colours") + "  \xC2\xB7  Nook's Cranny buys" : std::string{"Nook's Cranny buys"}, bell34,
+        facts({{c.colours > 0 ? Plural(c.colours, "color", "colors") + "  \xC2\xB7  Nook's Cranny buys" : std::string{"Nook's Cranny buys"}, bell34,
                 sell > 0 ? Num(sell) : ""}});
         pill("p1", "", "");
         tiles({});
         for (size_t k = 0; k < cans.size(); ++k)
             if (const std::string nm = name_of(cans[k].id, cans[k].free); static_cast<int>(k) != at && w26(nm) <= 220)
                 rs.push_back({art(cans[k].id, 52), nm, "", "",
-                              cans[k].colours > 0 ? Plural(cans[k].colours, "colour", "colours") : ""});
+                              cans[k].colours > 0 ? Plural(cans[k].colours, "color", "colors") : ""});
         pill("p2", rs.empty() ? "" : "Also in your pockets", "");
         list(3, rs, "");
         break;
@@ -928,27 +953,48 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     if (tiny)
         o.I("m2.kx", (kicon40.empty() ? 40 : 48) - 140);
     o.I("m2.hsc", tiny ? 423 : compact ? 654 : 962);
-    const bool full2 = p2_on && (list_n > 0 || !slot_row.empty()) && wide.v.empty();
+    const bool full2 = p2_on && (list_n > 0 || ck.h > 0 || !slot_row.empty()) && wide.v.empty();
     o.I("m2.p2on", full2 ? 1 : 0);
     const int p2dy = ((want == 2 || want == 3) && !p1_on ? -304 : short_tiles ? -50 : 0) + p2y - cut;
     o.I("m2.p2dy", p2dy);
     o.I("m2.p2dy2", p2dy);
     // WHY: critic 12-17: cooking and remake tiles had 8 px above and below their two lines; lifted pages have room under the card, so their tiles grow 16 px and the card 31 px
-    const bool c3t = (dishes || (want == 3 && !p1_on && list_cols == 3)) && list_n > 0;
-    // WHY: patch_r1223fu31.cooking: with a detail on two lines the tiles are 112 px high, 124 px apart, and the card ends 14 px lower
-    const bool two = c3t && std::any_of(list_two.begin(), list_two.end(), [](bool b) { return b; });
-    o.I("m2.c3t", two ? 2 : c3t ? 1 : 0);
+    const bool c3t = (want == 2 || (want == 3 && !p1_on)) && list_cols == 3 && list_n > 0;
+    o.I("m2.c3t", c3t ? 1 : 0);
     const int songs_dy = tag_tiles && list_cols == 3 ? 7 : 0;
     o.I("m2.c3b1", p2dy + songs_dy);
     o.I("m2.c3b2", p2dy + songs_dy);
-    const int row_y[] = {p2dy + songs_dy + (two ? 12 : c3t ? 8 : 0), p2dy + songs_dy + (two ? 33 : c3t ? 23 : 0)};
-    o.I("m2.c3y1", row_y[0]);
-    o.I("m2.c3y2", row_y[1]);
-    o.I("m2.p2dyb", p2dy + songs_dy + (two ? 45 : c3t ? 31 : 0));
-    for (int j = 0; j < 6; ++j) {
-        const int up = list_two[static_cast<size_t>(j)] ? 12 : 0;
-        o.I("m2.g" + std::to_string(j) + ".ny", row_y[j / std::max(1, list_cols) % 2] - up);
+    o.I("m2.c3y1", p2dy + songs_dy + (c3t ? 8 : 0));
+    o.I("m2.c3y2", p2dy + songs_dy + (c3t ? 23 : 0));
+    // WHY: h/patch_r1223fu31.py cooking: the card's body is strips from 794 down, its foot at 1014 plus card_dy; with nothing under the plates it ends 21 px below them, 191 px of plates is the foot as drawn
+    const int card_dy = ck.h > 0 ? ck.h - 191 : songs_dy + (c3t ? 31 : 0);
+    o.I("m2.p2dyb", p2dy + card_dy);
+    o.I("m2.p2mid", std::clamp((card_dy + 179) / 20, 0, 11));
+    const auto each = [&](const std::string& name, const std::vector<Dish>& ds, size_t most, int dy) {
+        o.I("m2.ck." + name + ".n", static_cast<int>(ds.size()));
+        for (size_t k = 0; k < most; ++k) {
+            const Dish d = k < ds.size() ? ds[k] : Dish{};
+            const std::string p = "m2.ck." + name + "." + std::to_string(k) + ".";
+            o.T(p + "i", d.i);
+            o.T(p + "n", d.n);
+            o.I(p + "x", d.x);
+            o.I(p + "y", dy + d.y);
+        }
+    };
+    each("r", ck.ready, pub::DishReadyMax, p2dy);
+    each("d", ck.rows, pub::DishRowsMax, p2dy + ck.y);
+    each("t", ck.things, pub::DishRowsMax * pub::DishThingsMax, p2dy + ck.y);
+    for (int k = 0; k < pub::DishRowsMax; ++k) {
+        const std::string p = "m2.ck.d." + std::to_string(k) + ".";
+        const bool on = static_cast<size_t>(k) < ck.more.size();
+        o.I("m2.ck.l" + std::to_string(k + 1), ck.lines == k + 1 ? 1 : 0);
+        o.T(p + "more", on ? ck.more[static_cast<size_t>(k)] : std::string{});
+        o.I(p + "mx", on ? ck.more_x[static_cast<size_t>(k)] : 0);
     }
+    o.I("m2.ck.dy", p2dy + ck.y);
+    o.I("m2.ck.nx", ck.need_x);
+    o.T("m2.ck.head", ck.lines > 0 ? ck.head : "");
+    o.T("m2.ck.need", ck.rows.empty() ? "" : ck.need);
     o.I("m2.t2l", tiles_n == 2 && !tag_tiles && !short_tiles ? 1 : 0);
     o.I("m2.t2s", tiles_n == 2 && !tag_tiles && short_tiles ? 1 : 0);
     o.I("m2.tg", tiles_n == 2 && tag_tiles ? 1 : 0);
