@@ -561,7 +561,7 @@ int main(int argc, char** argv) {
             acnh::theme::Sentinel("ui/th?n=" + std::to_string(static_cast<int>(n->second)), dot);
         }
         acnh::Live* live = acnh::LiveCreate(api, services);
-        // WHY: the page a row opens is there before the first publish: opened later, ui_open closes the scene page that is up (acnh_publish.cpp ward_shown, pmo_shown) and slides the page in
+        // WHY: a console page is looked at long after it was opened, so a row's page is open from the first publish
         acnh::lab::Scenario start = scn, rest = scn;
         std::erase_if(start.actions, [](const auto& x) { return x.first != "ui_open"; });
         std::erase_if(rest.actions, [](const auto& x) { return x.first == "ui_open"; });
