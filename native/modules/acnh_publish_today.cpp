@@ -103,26 +103,32 @@ struct DropFlag {
     std::string_view label;
     const char* flag;
     const char* other = nullptr;
+    const char* third = nullptr;
 };
 constexpr DropFlag DropFlags[] = {
     {"pge", "DrinkCoffeeToday", "PgeCoffeeTodayFlag"},
     {"kpp", "KppTakeTourTodayFlag"},
     {"bpt", "Bpt_FinishFortune_Today"},
     {"hgs", "HgsTalkTodayFlag"},
-    {"fox", "FoxTalkTodayFlag"},
+    {"fox", "FoxTalkTodayFlag", "FoxFirstTalkTodayFireworksFlag"},
     {"cml", "RollanTalkTodayFlag"},
     {"slo", "SloTalkedToday"},
     {"skk", "SkkTalkTodayFlag", "SkkPurchaseToday"},
     {"ows", "OwsTalkedToday"},
     {"boc", "KaburibaTalkTodayFlag"},
     {"hgh", "KinuyoTalkTodayFlag"},
-    {"chy", "ChyDaily_TalkFirstDay"},
-    {"bey", "BeyDaily_TalkFirstDay"},
+    {"chy", "ChyDaily_TalkFirstDay", "ChyEvent_TalkFirst"},
+    {"bey", "BeyDaily_TalkFirstDay", "BeyEvent_TalkFirst"},
     {"tkk", "TkkTalkToday"},
     {"spn", "SpnTalkAtHomelandToday"},
-    {"gst", "GstQuestStartFlag", "GstQuestClearFlag"},
-    {"gulB", "GulBQuestStartFlag", "GulBQuestFinishFlag"},
-    {"gul", "JohnnyQuestStartFlag", "JohnnyQuestFinishFlag"},
+    {"gst", "GstQuestClearFlag"},
+    {"gulB", "GulBQuestFinishFlag", "GulBAnotherPlayerClearFlag"},
+    {"gul", "JohnnyQuestFinishFlag", "JohnnyAnotherPlayerClearFlag"},
+    {"rei", "ReiStartQuest1", "ReiStartQuest2"},
+    {"pkn", "PknTalkTodayFlag"},
+    {"pck", "PckTalkTodayFlag"},
+    {"pyn", "PynTalkEasterDayFlag"},
+    {"tuk", "TukTalkBeforeEvent", "HarvestTalkAboutNextDishProgress", "TukTalkAfterEvent"},
 };
 constexpr size_t DropPlaces = 4; ///< the first rows live here: ExtraSnapshot::Place order
 }
@@ -131,9 +137,50 @@ uint32_t Publisher::DropMask(const live::LiveSnapshot& s) {
     uint32_t m = 0;
     for (size_t k = 0; k < std::size(DropFlags); ++k)
         if (PlayerFlag(s, DropFlags[k].flag) > 0 ||
-            (DropFlags[k].other && PlayerFlag(s, DropFlags[k].other) > 0))
+            (DropFlags[k].other && PlayerFlag(s, DropFlags[k].other) > 0) ||
+            (DropFlags[k].third && PlayerFlag(s, DropFlags[k].third) > 0))
             m |= 1u << k;
     return m;
+}
+
+std::vector<guest::Host> Publisher::HostsToday(const live::LiveSnapshot& s) {
+    std::vector<guest::Host> out;
+    const Bcsv* t = services.catalog && s.clock_ok ? services.catalog->Table("CalendarEventParam") : nullptr;
+    if (!t)
+        return out;
+    const auto land = [&](int uid) {
+        return xs.kk_ok && uid >= 0 && uid < static_cast<int>(xs.kk_land.size()) ? int{xs.kk_land[static_cast<size_t>(uid)]} : -1;
+    };
+    // WHY: FlagLand1 s32 (0xa75689ff): the land flag without which the game holds no such event
+    const auto held = [&](std::string_view event) {
+        for (size_t r = 0; r < t->Rows(); ++r)
+            if (t->Str(r, Bcsv::Key("LabelLong", "string64")) == event)
+                return land(t->S(r, 0xa75689ff)) != 0;
+        return false;
+    };
+    for (const guest::Host& h : guest::Hosts)
+        if (EventOn(s, h.event, false) && held(h.event))
+            out.push_back(h);
+    if (land(FlagUid("EventFlagsLandParam", "PynVisitToday")) > 0 &&
+        std::none_of(out.begin(), out.end(), [](const guest::Host& h) { return h.who == "pyn"; }))
+        out.push_back({"", "pyn"});
+    return out;
+}
+
+void Publisher::HomeTile(const std::vector<guest::Guest>& all, int hour) {
+    const int at = guest::Pick(all, hour);
+    const guest::Guest* g = at < 0 ? nullptr : &all[static_cast<size_t>(at)];
+    const std::string name = g ? Msg("String/Npc/STR_SNpcName", g->who, g->who) : word_react;
+    const auto wide = [&](const std::string& t) {
+        return static_cast<int>(std::ceil(DrawnW(widths, t, 20) * miles_pill::DeviceWide));
+    };
+    const int w = wide(name);
+    o_today.T("chk.tile.t", name);
+    o_today.T("chk.tile.pic", std::string{Key} + (g ? "icon/npc/" + g->who + "?s=40&trim=1&th=0" : std::string{"ui/day/react?s=40"}));
+    o_today.I("chk.tile.guest", g ? 1 : 0);
+    o_today.I("chk.tile.on", g && g->done);
+    o_today.I("chk.tile.dx", -guest::TileShift(w));
+    o_today.T("chk.tile.diy", guest::TileClear(w, wide(word_diy)) ? word_diy : "DIY");
 }
 
 void Publisher::UpdateDaily(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
@@ -180,7 +227,6 @@ void Publisher::UpdateDaily(const EdenDsmodHostApi& host, const live::LiveSnapsh
     // WHY: the game's own flag EventFlagsNpcMemoryParam 60 GotRecipeorMaterial, cleared at the day roll; the recipe count also rises from bottles and balloons
     add("diy", xs.recipes > 0);
     add("balloon", xs.daily[D::Balloon] > 0);
-    add("gul", visit::Done("gul", [&](const char* f) { return PlayerFlag(s, f); }));
     add("react", xs.daily[D::React] > 0);
     add("stop", xs.daily[D::Stop] > 0);
     add("kicks", xs.daily[D::KicksTalk] > 0 || xs.daily[D::KicksBuy] > 0);
@@ -235,6 +281,8 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         key = Mix(key, static_cast<uint64_t>(r.on) + 2 * static_cast<uint64_t>(r.hand) + 1);
     const uint32_t drop_mask = DropMask(s);
     key = Mix(key, drop_mask + 1ull);
+    const bool pyn_before = PlayerFlag(s, "PynTalkPreVisitDayFlag") > 0;
+    key = Mix(key, static_cast<uint64_t>(pyn_before));
     key = Mix(key, visit::Mask([&](const char* f) { return PlayerFlag(s, f); }) + 1ull);
     for (const int p : xs.place)
         key = Mix(key, static_cast<uint64_t>(p + 2));
@@ -253,8 +301,10 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         return;
     o_today.Clear();
     o_today.key = key;
-    if (!cat || !s.personal_ok)
+    if (!cat || !s.personal_ok) {
+        HomeTile({}, 0);
         return;
+    }
     const Lang l = static_cast<Lang>(std::max(lang, 0));
     char lab[16];
     // WHY: WeatherNow = the game's GetWeatherType; the game's only weather symbols are the TV forecast's 36 px sprites, too small for this disc
@@ -601,12 +651,21 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     int drop_more = 0;
     {
         std::vector<std::pair<std::string, bool>> drop;
+        std::vector<guest::Guest> guests;
+        for (const guest::Host& h : HostsToday(s))
+            if (std::find(vis.begin(), vis.end(), h.who) == vis.end())
+                guests.push_back({std::string{h.who}, h.stay, h.event.empty() && pyn_before});
         for (const auto& v : vis)
+            guests.push_back({v, guest::VisitorStay(v)});
+        for (guest::Guest& g : guests)
             for (size_t k = 0; k < std::size(DropFlags); ++k)
-                if (drop.size() < 6 && v.starts_with(DropFlags[k].label)) {
-                    drop.emplace_back(v, chk_day > 0 && (drop_mask >> k & 1));
+                if (g.who.starts_with(DropFlags[k].label)) {
+                    g.done = chk_day > 0 && (g.done || (drop_mask >> k & 1));
+                    if (drop.size() < 6)
+                        drop.emplace_back(g.who, g.done);
                     break;
                 }
+        HomeTile(guests, s.h);
         for (size_t k = 0; k < DropPlaces; ++k)
             if (xs.place[k] > 0 && drop.size() < 6)
                 drop.emplace_back(std::string{DropFlags[k].label}, chk_day > 0 && (drop_mask >> k & 1));

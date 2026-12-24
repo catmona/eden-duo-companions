@@ -225,7 +225,6 @@ const OwnWord Own[] = {
     {"v5.around", "Around the island", "Auf der Insel"},
     {"v5.mrock", "Money rock", "Geldstein"},
     {"v5.tdrop", "Tree drops", "Von Bäumen"},
-    {"v5.gul", "Gulliver", "Gulliver", "String/Npc/STR_SNpcName", "gul", 83},
     {"v5.res", "Residents", "Bewohner"},
     {"v5.notes", "To-dos & notes", "Aufgaben & Notizen"},
     {"v5.cal", "Calendar", "Kalender"},
@@ -874,6 +873,8 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
             todo_what[static_cast<size_t>(std::atoi(t.key + 7) - 1) % todo_what.size()] = v;
         else if (k == "chk.every" || k == "chk.once" || k == "chk.week")
             todo_often[k == "chk.every" ? 0 : k == "chk.once" ? 1 : 2] = v;
+        else if (k == "chk.diy" || k == "chk.react")
+            (k == "chk.diy" ? word_diy : word_react) = v;
     }
     for (const auto& t : HelpWords)
         help::Put(o_static, t.key, de ? t.de : t.en, [&](const std::string& v) { return DrawnW(widths, v, help::Px); });

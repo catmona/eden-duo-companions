@@ -26,6 +26,7 @@
 #include "acnh_field.h"
 #include "acnh_field_watch.h"
 #include "acnh_flowers.h"
+#include "acnh_guest.h"
 #include "acnh_home_stock.h"
 #include "acnh_tabs.h"
 #include "acnh_motion.h"
@@ -395,6 +396,10 @@ private:
     HomeStock home_stock;
     /// one bit per row of DropFlags (acnh_publish_today.cpp): that visit is done today
     uint32_t DropMask(const live::LiveSnapshot& s);
+    /// The characters today's calendar event brings to the island (guest::Hosts, and Zipper on the day he looks in before Bunny Day).
+    std::vector<guest::Host> HostsToday(const live::LiveSnapshot& s);
+    /// Home's fourth checklist tile: who is on the island now, else a chore of the Daily checklist.
+    void HomeTile(const std::vector<guest::Guest>& all, int hour);
     /// UniqueID of an EventFlags<table> key ("EventFlagsPlayerParam" / "EventFlagsLandParam"), -1.
     int FlagUid(std::string_view table, std::string_view name);
     /// SeasonCalendar column `name` (_N/_S by hemisphere) of the game day (hours 0-4 = the day
@@ -479,6 +484,7 @@ private:
     int64_t chk_auto_day = 0;
     std::array<std::string, 12> todo_what;
     std::array<std::string, 3> todo_often;
+    std::string word_diy, word_react; ///< txt.chk.diy, txt.chk.react
     int64_t ChkAutoMs(const std::string& key, bool on);
     /// every checklist row the game decides, by its name in chk.auto.<name>; 1 = done, 0 = open or
     /// not known (then the saved tap stands). UpdateDaily runs on each sample, on any page.
