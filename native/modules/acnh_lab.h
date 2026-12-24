@@ -73,6 +73,10 @@ struct Scenario {
             ++n;
         return n;
     }
+    /// A change timed `at` belongs to the first tick at or after it.
+    bool Due(int at, int ms) const { return at >= 0 && at <= ms && ms - at < step_ms; }
+    /// What of the row's own time never ran when its last tick was at `last_ms`, one line each.
+    std::vector<std::string> NeverRan(int last_ms) const;
 };
 
 /// Parses one scenario. False (and `why`) on malformed JSON or a non-object; unknown keys and wrong types are skipped.

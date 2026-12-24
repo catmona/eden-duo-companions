@@ -99,6 +99,18 @@ int main() {
         CHECK(t.settle_ms == 3000 && t.actions.empty());
     }
     {
+        Scenario t;
+        CHECK(Parse(R"({"step_ms":17,"settle_ms":3400,"tap":{"ms":2600,"actions":[["ui_open",5]]},"steps":[{"ms":0},{"ms":3399}]})", t, why));
+        CHECK(!t.Due(2600, 2584) && t.Due(2600, 2601) && !t.Due(2600, 2618) && t.Due(0, 0) && !t.Due(0, 17) && !t.Due(-1, 0));
+        CHECK(t.NeverRan(3400).empty());
+        CHECK(t.NeverRan(3383) == std::vector<std::string>{"the step at 3399 ms never ran: the last tick is at 3383 ms"});
+        CHECK(t.NeverRan(2500).size() == 2 && t.NeverRan(2500)[0] == "the tap at 2600 ms never ran: the last tick is at 2500 ms");
+        Scenario l;
+        CHECK(Parse(R"({"later":{"ms":3000,"snap":{"wallet":1}}})", l, why));
+        CHECK(l.NeverRan(2900).size() == 1 && l.NeverRan(3000).empty());
+        CHECK(Parse(R"({"later":{"actions":[["ui_open",5]]}})", l = {}, why) && l.NeverRan(2900)[0].starts_with("the later change has no time"));
+    }
+    {
         acnh::lab::AdvanceMs(250);
         CHECK(acnh::live::now_offset_ms.load() == 250);
         acnh::lab::HoldMs(1000);

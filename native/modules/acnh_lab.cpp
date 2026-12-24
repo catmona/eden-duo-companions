@@ -753,6 +753,20 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
     return true;
 }
 
+std::vector<std::string> Scenario::NeverRan(int last_ms) const {
+    std::vector<std::string> out;
+    const auto see = [&](const char* what, bool is, int at) {
+        if (is && (at < 0 || at > last_ms))
+            out.push_back(std::string{what} + (at < 0 ? " has no time" : " at " + std::to_string(at) + " ms never ran") +
+                          ": the last tick is at " + std::to_string(last_ms) + " ms");
+    };
+    see("the tap", !tap_actions.empty(), tap_ms);
+    see("the later change", !later_props.empty() || !later_actions.empty() || later_has_xs || later_has_snap, later_ms);
+    for (const Step& st : steps)
+        see("the step", true, st.ms);
+    return out;
+}
+
 std::string SwitchDir() {
 #ifdef __ANDROID__
     char pkg[256] = {};
