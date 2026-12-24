@@ -71,7 +71,7 @@ int64_t BornKey(const live::LiveSnapshot::Resident& r) {
 }
 
 void Publisher::PublishHomeBar(const EdenDsmodHostApi& host) {
-    const home_bar::Frame f = home_bar.Step(live::NowMs(), ev_live_n, ev_bar_sig);
+    const home_bar::Frame f = home_bar.Step(live::NowMs(), ev_live_n, ev_bar_new.n);
     bar_rows = f.rows;
     map_dy_now = f.dy;
     bar_sink_now = f.sink;
@@ -501,6 +501,8 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
     if (xs.houses_ok)
         houses_save = s.main_dat;
     const bool houses = xs.houses_ok || (houses_save && houses_save == s.main_dat && !xs.npc_houses.empty());
+    if (s.land_id && std::exchange(island_land, s.land_id) != s.land_id)
+        island_rev_sent = 0;
     const uint32_t map_rev = s.island_rev * 4u + (static_cast<uint32_t>(xs.hotel_state + 1) & 3u);
     if (s.island_rev && map_rev != island_rev_sent &&
         s.land_making.size() == live::M::LandMakingSize &&

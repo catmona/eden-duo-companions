@@ -101,7 +101,7 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
         const int id = std::atoi(forced.c_str());
         const std::string want = Lower(forced);
         for (int kk = 0; kk < 3 && k < 0; ++kk)
-            for (const auto& c : cat->Critters(kk))
+            for (const auto& c : cat->CritterRows(kk))
                 if ((id > 0 && c.item == id) || (id <= 0 && Lower(cat->ItemName(Lang::USen, c.item)) == want)) {
                     k = kk, item = c.item;
                     break;
@@ -110,7 +110,7 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
     o_catch.Clear();
     int idx = -1;
     if (k >= 0 && cat) {
-        const auto& all = cat->Critters(k);
+        const auto& all = cat->CritterRows(k);
         for (size_t i = 0; i < all.size(); ++i)
             if (all[i].item == item)
                 idx = static_cast<int>(i);
@@ -139,7 +139,7 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
         }
         return;
     }
-    const auto& c = cat->Critters(k)[idx];
+    const auto& c = cat->CritterRows(k)[idx];
     const bool de = lang == static_cast<int>(Lang::EUde);
     const Lang l = static_cast<Lang>(std::max(lang, 0));
     std::string nm = ItemTitle(s, c.item);
@@ -163,17 +163,19 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
         all_year = CritterHours(*cat, k, c.item, mo, s.hemi) != 0;
     o_catch.T("catch.pic", std::string{Key} + "ui/crit/wpic/" + std::to_string(k) + "/" + std::to_string(c.uid) +
                                (all_year ? "?w=332&h=420" : "?w=332&h=332") + "&full=1&water=" + std::to_string(water));
-    const bool given = catch_k < 0 && s.donated_ok &&
-                       std::find(s.donated.begin(), s.donated.end(), c.item) != s.donated.end();
-    put("catch.band.on", !given);
+    const bool given = s.donated_ok && std::find(s.donated.begin(), s.donated.end(), c.item) != s.donated.end();
+    put("catch.band.on", s.donated_ok && !given);
     put("catch.band.in", given);
     o_catch.T("catch.band.in.txt", de ? "Schon im Museum" : "Already in the museum");
     {
-        std::string w = info.place[de ? 1 : 0];
+        std::string w = info.place[de ? 1 : 0], h;
         const uint32_t hrs = s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 ? CritterHours(*cat, k, c.item, s.mo, s.hemi) : 0;
         if (hrs)
-            w += (w.empty() ? "" : "  ·  ") + CatchHours(hrs, de);
-        o_catch.T("catch.where", w);
+            h = CatchHours(hrs, de);
+        o_catch.T("catch.place", w);
+        o_catch.T("catch.hours", h);
+        put("catch.both", !w.empty() && !h.empty());
+        o_catch.T("catch.where", w + (w.empty() || h.empty() ? "" : "  ·  ") + h);
     }
     const auto* it = cat->FindItem(c.item);
     const int64_t nook = it && it->price > 0 ? it->price / 4 : 0;

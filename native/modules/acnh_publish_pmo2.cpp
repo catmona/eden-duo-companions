@@ -142,12 +142,17 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
     const uint64_t now = live::NowMs();
     std::unordered_map<uint16_t, int> cur;
     std::unordered_map<uint16_t, uint32_t> free_of;
+    int64_t money = s.wallet;
     const int slots = std::clamp(s.pocket_slots, 0, static_cast<int>(s.pockets.size()));
     if (good)
         for (int i = 0; i < slots; ++i) {
             const live::Item& it = s.pockets[i];
             if (it.Empty())
                 continue;
+            if (const auto* ci = cat->FindItem(it.id); ci && ci->kind == Crc32("Money")) {
+                money += ci->price;
+                continue;
+            }
             const int tn = field::Turnips(it.id);
             cur[it.id] += tn > 0 ? tn : std::max(1, StackCount(*cat, it));
             free_of.emplace(it.id, it.free);
@@ -165,27 +170,24 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
     if (good) {
         if (!sold_base_ok) {
             sold_base = cur;
-            sold_wallet = s.wallet;
+            sold_till.Open(money, now);
             sold_base_ok = true;
             sold_drop_at = 0;
-        } else if (s.wallet > sold_wallet) {
+        } else if (const int64_t in = sold_till.Step(money, now); in > 0) {
             sold_from = sold_base;
-            sold_total = s.wallet - sold_wallet;
+            sold_total = in;
             sold_before = sold_best.loaded ? sold_best.Ever() : -1;
             sold_best.Sale(sold_total);
             sold_on = true;
             sold_at = now;
-            sold_wallet = s.wallet;
             sold_base = cur;
             sold_drop_at = 0;
         } else {
-            if (s.wallet < sold_wallet)
-                sold_wallet = s.wallet;
             // WHY: items can leave before the wallet rises, so drops wait up to 5 s
             const bool pending = !drops(sold_base).empty();
             if (pending && sold_drop_at == 0)
                 sold_drop_at = now;
-            if (!pending || now - sold_at < 3000 || (sold_drop_at && now - sold_drop_at > 5000)) {
+            if (!pending || (now - sold_at < 3000 && !sold_till.Moving()) || (sold_drop_at && now - sold_drop_at > 5000)) {
                 sold_base = cur;
                 sold_drop_at = 0;
             }
@@ -276,7 +278,7 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
                                                         : ItemTitle(s, r.id, fr == free_of.end() ? 0 : fr->second, false);
         const std::string named = r.k >= 2 ? nm + " x" + std::to_string(r.k) : nm;
         o_sold.I(p + "on", 1);
-        o_sold.T(p + "icon", ItemArt(*cat, r.id, 96));
+        o_sold.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(r.id) + "?s=96&trim=1");
         const SoldLines lines = SoldName(widths, named);
         o_sold.T(p + "name", lines.text);
         o_sold.I(p + "l2", lines.two);
@@ -284,7 +286,7 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
         const bool v_on = r.v > 0 && nr > 1;
         o_sold.T(p + "v", v_on ? Num(r.v) : "");
         o_sold.I(p + "vb", v_on ? 1 : 0);
-        if (j == shown - 1) {
+        if (shown == 1) {
             const size_t cut = lines.text.find('\n');
             const int px = lines.small ? 20 : 26;
             const int name_w = std::max(DrawnW(widths, lines.text.substr(0, cut), px),
@@ -296,10 +298,18 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
     }
     o_sold.I("sold.lx", lone_x);
     const int rest = nr - shown;
-    const std::string more = rest ? "and " + std::to_string(rest) + " more" : "";
-    int64_t rest_v = 0;
-    for (int j = shown; j < nr; ++j)
-        rest_v += rows[static_cast<size_t>(j)].v;
+    int64_t rest_v = 0, unlisted = total;
+    bool priced = true;
+    for (int j = 0; j < nr; ++j) {
+        const int64_t v = rows[static_cast<size_t>(j)].v;
+        unlisted -= v;
+        priced = priced && v > 0;
+        rest_v += j < shown ? 0 : v;
+    }
+    const bool tail = rest == 0 && nr > 2 && priced && unlisted > 0;
+    if (tail)
+        rest_v = unlisted;
+    const std::string more = rest ? "and " + std::to_string(rest) + " more" : tail ? "and more" : "";
     const int mw = DrawnW(widths, more, 26);
     o_sold.I("sold.more.ix", mw > 0 ? mw + 18 : 0);
     for (int j = 0; j < 6; ++j) {
@@ -309,11 +319,11 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
         o_sold.I(p + ".on", rest && mw > 0 && at < nr ? 1 : 0);
     }
     o_sold.T("sold.more.v", rest_v > 0 ? Num(rest_v) : "");
-    o_sold.I("sold.more.vb", rest && rest_v > 0 ? 1 : 0);
-    o_sold.I("sold.more.bx", -(static_cast<int64_t>(widths.Measure(Num(rest_v))) * 4 * 106 / 1000));
+    o_sold.I("sold.more.vb", rest_v > 0 ? 1 : 0);
+    o_sold.I("sold.more.bx", rest ? 691 - DrawnW(widths, Num(rest_v), 26) : mw + 10);
     o_sold.T("sold.more", more);
-    o_sold.I("sold.more.on", rest ? 1 : 0);
-    o_sold.I("sold.more.off", rest ? 0 : 1);
+    o_sold.I("sold.more.on", more.empty() ? 0 : 1);
+    o_sold.I("sold.more.off", more.empty() ? 1 : 0);
     o_sold.I("sold.none", shown == 0 ? 1 : 0);
 }
 
@@ -322,7 +332,6 @@ void Publisher::BuildTailor(const live::LiveSnapshot& s) {
     const bool inside = ForcedTailor() || st == 24;
     if (!inside)
         tailor_dismissed = false;
-    tailor_in = inside;
     Catalog* cat = services.catalog;
     const bool on = inside && !tailor_dismissed && cat && lang >= 0 &&
                     (ForcedTailor() || !page_priority::Yields(page_priority::Pg::Tailor, claims));

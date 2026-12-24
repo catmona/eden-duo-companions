@@ -127,15 +127,15 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     // WHY: inside the Able Sisters (structure 24) the shop screen shows what is sold; a talk there keeps it unless the talker has a screen
     const bool tailor_here = live::SceneStructure(s.stage_name) == 24;
     const int at = forced ? forced : nookstop_in ? 1 : talk_id ? talk_id : tailor_here ? 12 : 0;
-    if (at == 0 && s.SceneKnown())
-        s2_dismissed = false;
+    const auto bit = [](int i) { return i ? uint32_t{1} << i : 0u; };
+    s2_closed.Step(bit(at) | bit(talk_id) | bit(!forced && tailor_here ? 12 : 0), s.SceneKnown() && !s.stage_name.empty());
     const int id = page_read::ShopTalk(at, s, xs.daily[live::ExtraSnapshot::Stop]) ? at : 0;
     nookstop_in = nookstop_in && id != 0;
     s2_in = id != 0;
     s2_id = id;
     Catalog* cat = services.catalog;
     o_s2.Clear();
-    const bool on = id != 0 && !s2_dismissed && cat && lang >= 0;
+    const bool on = id != 0 && !s2_closed.Is(id) && cat && lang >= 0;
     o_s2.I("s2.on", on ? 1 : 0);
     o_s2.I("s2.id", on ? id : 0);
     for (int i = 1; i <= 9; ++i)
@@ -200,7 +200,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         std::string fact = {};
     };
     std::vector<Slot> grid;
-    bool grid_on = false;
+    bool grid_on = false, label_page = false;
     const auto stock_grid = [&](const live::Item* it, size_t n) {
         for (size_t i = 0; i < n; ++i) {
             if (it[i].Empty())
@@ -759,11 +759,35 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             }
         }
         if (tk) {
-            look_icon = icon(tk, 190);
-            name = name_of(tk, 0);
-            kind = p + c == 0 ? std::string{"None in your pockets"} + (s.chest.empty() ? "" : " or storage")
-                              : std::to_string(p + c) + (p + c == 1 ? " ticket, " : " tickets, ") + std::to_string(p) +
-                                    " in your pockets";
+            const bool de = l == Lang::EUde;
+            label_page = true;
+            o_s2.T("s2.lb.h", de ? "Mode-Aufgaben" : "Fashion challenges");
+            o_s2.T("s2.lb.a", de ? "Folge ihrem Thema" : "Dress to her theme");
+            o_s2.T("s2.lb.b", de ? "Daf\xC3\xBCr gibt es ein Geschenk" : "She gives you a gift for it");
+            o_s2.T("s2.lb.t.i", icon(tk, 96));
+            o_s2.T("s2.lb.t.n", name_of(tk, 0));
+            const std::string ps = std::to_string(p), cs = std::to_string(c);
+            o_s2.T("s2.lb.t.v", p + c == 0 ? std::string{s.chest.empty() ? de ? "Keins dabei" : "None with you" : de ? "Noch keins" : "None yet"}
+                                : c == 0   ? ps + (de ? " in den Taschen" : " in your pockets")
+                                : p == 0   ? cs + (de ? " im Lager" : " in storage")
+                                : de       ? ps + " dabei, " + cs + " im Lager"
+                                           : ps + " with you, " + cs + " stored");
+            o_s2.T("s2.lb.t.r", cap.empty() ? std::string{}
+                                : de        ? "Bis " + cap + " Sternis wert"
+                                            : "Worth up to " + cap + " Bells");
+            const auto* sp = cat->FindSpecialNpc("hgc");
+            const int keep[2] = {sp ? sp->photo : -1, sp ? sp->poster : -1};
+            for (int k = 0; k < 2; ++k) {
+                const bool have = xs.collect_ok && keep[k] >= 0 && xs.Collected(static_cast<uint16_t>(keep[k])),
+                           lack = xs.collect_ok && keep[k] >= 0 && !have;
+                const std::string at = "s2.lb.k" + std::to_string(k);
+                o_s2.T(at, std::string{Key} + "ui/tkeep?k=1&w=272&h=308&t=" + std::to_string(k) + "&s=" + (have ? "2" : "1") + "&who=hgc");
+                o_s2.T(at + ".l", k == 0 ? lack ? de ? "Noch kein Foto" : "No photo yet" : de ? "Foto" : "Photo"
+                                  : lack ? de ? "Noch kein Poster" : "No poster yet"
+                                         : "Poster");
+            }
+        } else {
+            nr = l == Lang::EUde ? "Ihr Ticket ist gerade nicht zu sehen" : "Her ticket cannot be shown right now";
         }
         s1 = -1;
         s2 = -1;
@@ -778,8 +802,9 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     for (auto* ts : {&t1, &u})
         std::erase_if(*ts, [](const Tile& t) { return t.val.empty(); });
     o_s2.T("s2.fact", fact);
+    o_s2.I("s2.lb", label_page ? 1 : 0);
     const bool cat_page = (id == 1 && !nookstop_in) || (id == 6 && grid_on && look_icon.find("npcphoto") != std::string::npos) ||
-                          (id == 12 && look_icon.empty()),
+                          (id == 12 && look_icon.empty()) || label_page,
                big = (id == 1 || id == 6 || id == 5 || id == 12) && grid_on,
                sec1 = !t1.empty() && s1 >= 0 && !(id == 1 && nookstop_in && big);
     // WHY: the sections sit at fixed places (look card 134, section 1 452, section 2 756); a missing one lifts the rest

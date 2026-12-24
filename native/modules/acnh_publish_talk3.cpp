@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "acnh_bcsv.h"
+#include "acnh_calendar.h"
 #include "acnh_catalog.h"
 #include "acnh_lang_grammar.h"
 #include "acnh_lang.h"
@@ -259,19 +260,14 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     const char force = ForceTalk3();
     const bool clk = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12;
     const int64_t today = clk ? GameDay(s) : -1;
-    if (clk) {
-        if (nd_day >= 0 && today != nd_day) {
-            ++nd_visit;
-            nd_on = true;
-        }
-        nd_day = today;
-    }
-    const bool on = clk && (nd_on || force == '2');
+    if (clk)
+        morning.Step(today, s.h);
+    const bool on = clk && (morning.on || force == '2');
     nd_show = on;
-    if (force == '2' && nd_visit == 0)
-        nd_visit = 1;
+    if (force == '2' && morning.visit == 0)
+        morning.visit = 1;
     uint64_t key = Mix(0x5ad7, static_cast<uint64_t>(lang + 2));
-    key = Mix(key, (uint64_t(on) << 40) | uint64_t(nd_visit) << 8 | uint64_t(s.h >= 12));
+    key = Mix(key, (uint64_t(on) << 40) | uint64_t(morning.visit) << 8 | uint64_t(s.h >= 12));
     key = Mix(key, uint64_t(today & 0xFFFFFFFF));
     if (on) {
         key = Mix(key, (uint64_t(s.kabu_sun) << 20) ^ uint64_t(s.weather_today + 1) ^ (uint64_t(s.visitor_today) << 12));
@@ -296,7 +292,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     Out& o = o_nd;
     o.I("nd.on", on ? 1 : 0);
     o.I("nd.in", on ? 1 : 0);
-    o.I("nd.visit", nd_visit);
+    o.I("nd.visit", morning.visit);
     if (!on)
         return;
     const bool de = lang == static_cast<int>(Lang::EUde);
@@ -400,15 +396,16 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     }
     {
         int64_t xe = -1, r2s = -1, r2e = -1;
-        if (FestiveDays(s, xe, r2s, r2e) && today >= r2s - 14 && today < r2s)
-            rows.push_back({std::string{Key} + "icon/menu/ChristmasOrnamentA?s=56",
-                            "Festive recipes from " + DLong(r2s),
-                            InDays(r2s - today, true) + "  \xC2\xB7  Toy Day is " + DLong(xe)});
-        if (FestiveDays(s, xe, r2s, r2e) && today >= r2s - 14 && today < r2s)
-            soon.push_back({r2s, std::string{Key} + "icon/menu/ChristmasOrnamentA?s=56",
-                            de ? "Festliche Anleitungen" : "Festive recipes"});
-        if (FestiveDays(s, xe, r2s, r2e) && xe >= today && xe - today <= 30)
-            soon.push_back({xe, npc + "rei?s=64", de ? "Spielzeugtag" : "Toy Day"});
+        const bool festive = FestiveDays(s, xe, r2s, r2e);
+        const cal::Tongue t = de ? cal::Tongue::De : cal::Tongue::En;
+        const cal::DaySign tree = cal::SignOf("Ornaments", t), eve = cal::SignOf("XmasEve", t);
+        if (festive && today >= r2s - 14 && today < r2s) {
+            rows.push_back({std::string{Key} + tree.pic + "?s=56", tree.name + " from " + DLong(r2s),
+                            InDays(r2s - today, true) + "  \xC2\xB7  " + eve.name + " is " + DLong(xe)});
+            soon.push_back({r2s, std::string{Key} + tree.pic + "?s=56", tree.name});
+        }
+        if (festive && xe >= today && xe - today <= 30)
+            soon.push_back({xe, std::string{Key} + eve.pic + "?s=56", eve.name});
     }
     {
         const auto w = OwnDay();
@@ -551,8 +548,8 @@ void Publisher::NewDayMotion() {
     static constexpr int16_t Scale[18] = {714, 726, 759, 804, 857, 910, 955, 988, 1000,
                                           1010, 1010, 1010, 1010, 1010, 1000, 1000, 1000, 1000};
     const uint64_t now = live::NowMs();
-    if (nd_show && (!nd_was || nd_visit != nd_mvisit))
-        nd_t0 = now, nd_mvisit = nd_visit;
+    if (nd_show && (!nd_was || morning.visit != nd_mvisit))
+        nd_t0 = now, nd_mvisit = morning.visit;
     nd_was = nd_show;
     const uint64_t f = nd_show ? (now - nd_t0) * 30 / 1000 : 18;
     const int sc = f < 18 && nd_rows <= 3 ? Scale[f] : 1000;

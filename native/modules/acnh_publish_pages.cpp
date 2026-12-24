@@ -429,7 +429,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     key = MixBytes(key, xs.collect_bits.data(), xs.collect_bits.size());
     key = MixBytes(key, s.donated.data(), s.donated.size() * 2);
     key = Mix(key, static_cast<uint64_t>(crit_sel + 1));
-    key = Mix(key, static_cast<uint64_t>(crit_card + 2));
+    key = Mix(key, static_cast<uint64_t>(crit_card.at + 2));
     key = Mix(key, static_cast<uint64_t>(crit_list));
     key = Mix(key, (uint64_t(s.mo) << 8) | uint64_t(s.hemi + 1));
     key = Mix(key, s.order_ok);
@@ -694,7 +694,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     key = Mix(key, (uint64_t(s.y) << 24) | (uint64_t(s.mo) << 16) | (uint64_t(s.d) << 8) |
                        uint64_t(s.hemi + 1));
     key = Mix(key, s.case_table != nullptr);
-    const bool game_list = craft_pg || diy_app;
+    const bool game_list = craft_pg.up || diy_app;
     const int filter = diy_pick.bench ? bench_filter : diy_filter;
     key = Mix(Mix(key, game_list), diy_pick.bench);
     const uint64_t base = key;
@@ -998,8 +998,8 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     o_diy.T("diy.v5.sec", filter == 1 ? std::string{de ? "Jetzt machbar" : "Can make now"}
                                           : Msg("String/STR_CategoryName", filter == 2 ? "0903" : "3101",
                                                 filter == 2 ? "Favorites" : "All"));
-    const std::string dsub = de ? num(cat_known) + " von " + num(cat_total) + " Rezepten bekannt"
-                                : num(cat_known) + " of " + num(cat_total) + " recipes known";
+    const std::string dsub = de ? Num(cat_known) + " von " + Num(cat_total) + " Rezepten bekannt"
+                                : Num(cat_known) + " of " + Num(cat_total) + " recipes known";
     o_diy.T("diy.v5.sub", dsub);
     o_diy.I("diy.v5.sub.w", widths.Measure(dsub));
     o_diy.I("diy.v5.mats.w", widths.Measure(de ? "Material" : "Materials"));

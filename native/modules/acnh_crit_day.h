@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <utility>
 #include <vector>
@@ -38,6 +39,46 @@ Split Classify(const std::vector<int>& todo, int mo, int h, bool last_day, Hours
             out.tomorrow.push_back({i, t});
     }
     return out;
+}
+
+struct Card {
+    static constexpr int Rows = 7;
+    int at = -1, asked = -1;
+    bool listed = false;
+    int rows[Rows] = {-1, -1, -1, -1, -1, -1, -1};
+
+    void Open(int row) {
+        const bool some = row >= 0 && row < Rows;
+        at = some && listed ? rows[row] : -1;
+        asked = some && !listed ? row : -1;
+    }
+    void NewList() {
+        *this = {};
+    }
+    void Listed() {
+        listed = true;
+        if (asked >= 0)
+            at = rows[asked];
+        asked = -1;
+    }
+
+    void Step(const std::vector<int>& todo) {
+        if (at >= 0 && std::find(todo.begin(), todo.end(), at) == todo.end())
+            at = -1;
+    }
+};
+
+constexpr double DotAt(int h, int i) {
+    return 4 + (h - 8) / 4.0 * (1.5 + 1.5 * i);
+}
+
+constexpr unsigned UnderNow(double x, double wide, int h) {
+    unsigned bits = 0;
+    for (int i = 0; i < 3; ++i) {
+        const double l = x - DotAt(h, i), r = wide - x - DotAt(h, i);
+        bits |= (l > -5 && l < 5 ? 1u : 0u) << i | (r > -5 && r < 5 ? 1u : 0u) << (3 + i);
+    }
+    return bits;
 }
 
 } // namespace acnh::critday

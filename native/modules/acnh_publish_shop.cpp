@@ -123,7 +123,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     const bool pockets = slots > 0;
     o_shop.I("shop.rd.pk", pockets ? 1 : 0);
     o_shop.I("shop.rd.wl", s.wallet >= 0 ? 1 : 0);
-    o_shop.I("shop.rd.lk", s.cranny_ok ? 1 : 0);
+    o_shop.I("shop.rd.lk", s.cranny_ok || pockets ? 1 : 0);
     o_shop.T("shop.sell", pockets ? Num(sell) : "");
     o_shop.T("shop.after", pockets && s.wallet >= 0 ? "Wallet after " + Num(s.wallet + sell) : "");
     o_shop.T("shop.after.n", pockets && s.wallet >= 0 ? Num(s.wallet + sell) : "");
@@ -186,7 +186,9 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         o_shop.T("shop.look.name", "");
         o_shop.T("shop.look.price", "");
         o_shop.I("shop.look.sell", 0);
-        o_shop.I("shop.rule.bot", shelf_on && nb <= 3 ? 1 : 0);
+        const bool under = shelf_on && pockets && nb <= 3;
+        o_shop.I("shop.rule.bot", under ? 1 : 0);
+        o_shop.I("shop.rule.head", shelf_on && !under ? 1 : 0);
         o_shop.I("shop.c3y", shelf_on ? 11 : 0);
     }
     // WHY: the save counts neither the days nor the Bells traded for the Cranny's upgrade; Land.Shop level (xs.shop_level_map) is 2 for the first Cranny, 3 the upgraded one
@@ -195,13 +197,16 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     if (stage >= 3) {
         o_shop.T("shop.rule.1", "Nook's Cranny is upgraded: a bigger shop,");
         o_shop.T("shop.rule.2", "the most a shop on this island grows to.");
+        o_shop.I("shop.rule.dy", 0);
     } else if (stage == 2 && xs.market_construction2 > 0) {
         // WHY: the game shuts the shop the day after the upgrade starts and opens it bigger the day after that
         o_shop.T("shop.rule.1", "Nook's Cranny closes tomorrow for its upgrade");
         o_shop.T("shop.rule.2", "");
+        o_shop.I("shop.rule.dy", 15);
     } else {
         o_shop.T("shop.rule.1", "To upgrade Nook's Cranny: open 30 days,");
         o_shop.T("shop.rule.2", "about 200,000 Bells traded, Mabel visited once.");
+        o_shop.I("shop.rule.dy", 0);
     }
 }
 

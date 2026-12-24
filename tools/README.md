@@ -79,8 +79,9 @@ layout values and romfs references.
 ## Animal Crossing, Fire Emblem and Isaac
 
 Their package sources are in `packages/AnimalCrossingNH`,
-`packages/FireEmblemThreeHouses` and `packages/BindingOfIsaac`. They require
-Eden Duo 1.1.0. Build `dsmod-acnh`, `dsmod-fe3h` and `dsmod-isaac` from
+`packages/FireEmblemThreeHouses` and `packages/BindingOfIsaac`. Animal Crossing
+requires Eden Duo 1.4.0 or newer, or Peanuts 0.1.2 or newer (runtime 25); the
+other two require Eden Duo 1.1.0. Build `dsmod-acnh`, `dsmod-fe3h` and `dsmod-isaac` from
 this repository’s native-module CMake tree, then strip each platform's library.
 Pass `ACNH_LINUX_SO` / `ACNH_ANDROID_SO`, `FE3H_LINUX_SO` / `FE3H_ANDROID_SO`
 and `ISAAC_LINUX_SO` / `ISAAC_ANDROID_SO` to `tools/build_release.sh`.

@@ -214,7 +214,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     }
     const int spare = n ? std::max(0, (E - X - sum) / n) : 0;
     o_ward.I("ward.n", n);
-    o_ward.T("txt.ward.nof", std::to_string(stored) + " of " + std::to_string(n));
+    o_ward.T("txt.ward.nof", Num(stored) + " of " + Num(n));
     int x = X;
     for (int i = 0; i < MaxCols; ++i) {
         const std::string p = "ward.c" + std::to_string(i) + ".";

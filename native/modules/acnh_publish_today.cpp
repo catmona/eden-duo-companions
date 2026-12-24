@@ -452,7 +452,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         const int64_t gd = ChecklistDay(s);
         const int gw = s.clock_ok ? static_cast<int>(((gd % 7) + 11) % 7) : -1; // WHY: 1970-01-01 was a Thursday
         chk_day = gd;
-        if (gd != chk_auto_day) {
+        if (gd > 0 && gd != chk_auto_day) {
             chk_auto.clear();
             chk_auto_day = gd;
         }

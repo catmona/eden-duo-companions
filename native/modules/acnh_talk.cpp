@@ -63,7 +63,7 @@ void TalkSession::Keep(bool listed) {
 }
 
 void TalkSession::Step(const TalkSample& s) {
-    const bool talking = !s.away && s.player.find("Talk") != std::string_view::npos;
+    const bool talking = !s.away && Talks(s.player);
     if (!talking)
         talk_ms = near_ms = other_ms = 0;
     else if (!talk_ms)

@@ -686,7 +686,8 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
             out.f64[k] = x.n;
     if (const J* v = doc.Get("kept"))
         for (const auto& [k, x] : v->o)
-            out.kept[std::atoi(k.c_str())] = x.I();
+            if (x.t == J::Num && !k.empty() && k.find_first_not_of("0123456789") == std::string::npos)
+                out.kept[std::atoi(k.c_str())] = x.I();
     if (const J* v = doc.Get("force"))
         for (const auto& [k, x] : v->o)
             out.force[k] = x.t == J::Str ? x.s : std::to_string(x.I());
@@ -737,6 +738,9 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
                 for (const auto& [k, x] : s->o)
                     if (const Field<live::ExtraSnapshot>* f = Find(xf::ExtraFields, k))
                         f->set(st.xs, x);
+            if (const J* h = v.Get("f64"))
+                for (const auto& [k, x] : h->o)
+                    st.f64[k] = x.n;
             if (const J* u = v.Get("unread"))
                 for (const J& p : u->a)
                     Unread(p.s, st.snap, st.xs);

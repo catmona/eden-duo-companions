@@ -49,6 +49,7 @@ struct Host {
     std::map<std::string, std::string> props;
     std::string page;            ///< what "__page" says
     std::set<std::string> twice; ///< the names two groups of the module send
+    std::map<std::string, double> now;
 };
 Host g_host;
 
@@ -130,12 +131,16 @@ void Log(void*, uint32_t level, const char* msg) {
         std::fprintf(stderr, "  log %u %s\n", level, msg);
 }
 int64_t GetI(void*, const char* name, int64_t fallback) {
+    if (auto it = g_host.now.find(name); it != g_host.now.end())
+        return static_cast<int64_t>(it->second);
     if (g_host.scn)
         if (auto it = g_host.scn->f64.find(name); it != g_host.scn->f64.end())
             return static_cast<int64_t>(it->second);
     return fallback;
 }
 double GetF(void*, const char* name, double fallback) {
+    if (auto it = g_host.now.find(name); it != g_host.now.end())
+        return it->second;
     if (g_host.scn)
         if (auto it = g_host.scn->f64.find(name); it != g_host.scn->f64.end())
             return it->second;
@@ -884,6 +889,7 @@ int main(int argc, char** argv) {
         g_host.scn = &scn;
         g_host.page = scn.pages.empty() ? std::string{} : scn.pages.front().second;
         g_host.twice.clear();
+        g_host.now.clear();
         // WHY: on the device every page loads ui/th?n=<th.n>, which is how the module learns the look (Sentinel); the map's picture follows it
         if (const auto n = scn.f64.find("th.n"); n != scn.f64.end()) {
             acnh::Image dot;
@@ -902,10 +908,11 @@ int main(int argc, char** argv) {
             const int64_t* slot = at == g_host.out.end() ? nullptr : std::get_if<int64_t>(&at->second);
             if (!slot || *slot <= 0)
                 return false;
-            const auto kept = scn.kept.find(static_cast<int>(*slot));
-            for (int b = 0; kept != scn.kept.end() && b < acnh::KeptFlags::Bits; ++b)
-                if (kept->second >> b & 1)
-                    acnh::LiveAction(live, "kf_bit", b);
+            const auto held = scn.kept.find(static_cast<int>(*slot));
+            const int64_t value = held == scn.kept.end() ? 0 : held->second;
+            for (int bit = 0; bit < acnh::KeptFlags::Bits; ++bit)
+                if (value >> bit & 1)
+                    acnh::LiveAction(live, "kf_bit", bit);
             return acnh::LiveAction(live, "kf_next", 0);
         };
         // WHY: all kept flags are in before the row's time and its taps begin, and its clock stands meanwhile: kf_next in the tick of a tap takes the tap's press stamp away
@@ -958,6 +965,7 @@ int main(int argc, char** argv) {
                     now.xs = st.xs;
                     now.actions = st.actions;
                     shown = now.snap, shown_xs = now.xs;
+                    g_host.now = st.f64;
                     acnh::LiveLabSet(live, now);
                 }
             acnh::lab::AdvanceMs(scn.step_ms);

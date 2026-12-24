@@ -15,6 +15,7 @@
 #include "acnh_catalog.h"
 #include "acnh_critters.h"
 #include "acnh_lang.h"
+#include "acnh_museum.h"
 
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
 #include <sys/system_properties.h>
@@ -356,7 +357,6 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
                        (uint64_t(mm_visit) << 4));
     key = Mix(key, clk ? (uint64_t(s.mo) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = Mix(key, mus_key);
-    key = Mix(key, xs.collect_ok ? MixBytes(1, xs.collect_bits.data(), xs.collect_bits.size()) : 0);
     if (o_mm.key == key)
         return;
     o_mm.Clear();
@@ -416,7 +416,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         int64_t price;
         uint32_t hrs;
     };
-    std::vector<Row> now, later, rare;
+    std::vector<Row> now, later;
     if (clk)
         for (int k = 0; k < 3; ++k)
             for (const auto& c : cat->Critters(k)) {
@@ -433,12 +433,9 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
                     else if (today)
                         later.push_back(r);
                 }
-                if (xs.collect_ok && today && !xs.Collected(c.item))
-                    rare.push_back(r);
             }
     const auto by_price = [](const Row& a, const Row& b) { return a.price > b.price; };
     std::stable_sort(now.begin(), now.end(), by_price);
-    std::stable_sort(rare.begin(), rare.end(), by_price);
     const auto pic = [](const Row& r, int w, int h) {
         return std::string{Key} + "ui/crit/pic/" + std::to_string(r.k) + "/" + std::to_string(r.uid) +
                "?w=" + std::to_string(w) + "&h=" + std::to_string(h);
@@ -456,11 +453,6 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         o.T("mm.bar", t);
         o.I("mm.bar.ok", t.empty() ? 0 : 1);
     }
-    const size_t rr = xs.collect_ok ? std::min<size_t>(rare.size(), 3) : 0;
-    std::erase_if(now, [&](const Row& r) {
-        return std::any_of(rare.begin(), rare.begin() + static_cast<std::ptrdiff_t>(rr),
-                           [&](const Row& q) { return q.item == r.item; });
-    });
     const size_t rows = std::min<size_t>(now.size(), 5);
     for (size_t i = 0; i < 5; ++i) {
         const std::string p = "mm.out." + std::to_string(i) + ".";
@@ -552,21 +544,6 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     o.T("mm.fos.more", sets.size() > fos ? (de ? "und " : "and ") + std::to_string(sets.size() - fos) +
                                                (de ? " weitere" : " more")
                                          : "");
-    for (size_t i = 0; i < 3; ++i) {
-        const std::string p = "mm.rare." + std::to_string(i) + ".";
-        if (i >= rr) {
-            for (const char* f : {"icon", "name", "sub"})
-                o.T(p + f, "");
-            continue;
-        }
-        const Row& r = rare[i];
-        bool on = false;
-        const std::string when = WhenText(r.hrs, s.h, de, &on);
-        o.T(p + "icon", pic(r, 96, 58));
-        o.T(p + "name", name(r.item));
-        o.T(p + "sub", std::string{KindWord(r.k, de)} + ", " + when);
-    }
-    o.I("mm.rare.n", clk && xs.collect_ok ? static_cast<int64_t>(rr) : -1);
 }
 
 // WHY: a mystery island's layout, name, rocks, fruit, dig spots and bottles have no reader
@@ -606,22 +583,19 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         std::vector<Row>& rows = kind_rows[k];
         std::vector<Row>& finds = kind_finds[k];
         if (ok)
-            for (const auto& c : cat->Critters(k)) {
+            for (const auto& c : cat->CritterRows(k)) {
                 if (xs.Collected(c.item) || !(CritterHours(*cat, k, c.item, s.mo, s.hemi) & (1u << s.h)))
                     continue;
-                // WHY: the rod's junk is in the fish table, and the two dived ones are sea creatures
-                if (k == 1) {
-                    const std::string en = cat->ItemName(Lang::USen, c.item);
-                    if (en == "boot" || en == "old tire" || en == "empty can" || en == "squid" || en == "sea butterfly")
-                        continue;
-                }
                 const auto* it = cat->FindItem(c.item);
-                // WHY: the dive table (SeafoodStatusParam) also holds the Pearl (UnitIconPearl) and the communicator part (UnitIconPirateQuest); ItemParam names the 40 creatures "FtrDiveFish.."
-                if (k == 2 && it && !it->res_name.starts_with("FtrDiveFish")) {
-                    finds.push_back({c.uid, c.item, 0});
+                if (!it || !museum::Takes(k, it->res_name)) {
+                    if (it && k == 2)
+                        finds.push_back({c.uid, c.item, 0});
                     continue;
                 }
-                rows.push_back({c.uid, c.item, it && it->price > 0 ? it->price / 4 : 0});
+                // WHY: the two dived ones stand in the fish table
+                if (const std::string en = k == 1 ? cat->ItemName(Lang::USen, c.item) : std::string{}; en == "squid" || en == "sea butterfly")
+                    continue;
+                rows.push_back({c.uid, c.item, it->price > 0 ? it->price / 4 : 0});
             }
         std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.price > b.price; });
     }

@@ -21,7 +21,9 @@
 #include "acnh_pop.h"
 #include "acnh_press.h"
 #include "acnh_calendar.h"
+#include "acnh_closed.h"
 #include "acnh_craft_gate.h"
+#include "acnh_crit_day.h"
 #include "acnh_field.h"
 #include "acnh_field_watch.h"
 #include "acnh_flowers.h"
@@ -43,6 +45,7 @@
 #include "acnh_live_extra.h"
 #include "acnh_live_save.h"
 #include "acnh_map_layout.h"
+#include "acnh_new_day.h"
 #include "acnh_note_page.h"
 #include "acnh_pick.h"
 #include "acnh_page_priority.h"
@@ -332,7 +335,7 @@ private:
     PageOut o_events;
     int rib_w_px = 360;
     int ev_live_n = 0;
-    uint64_t ev_bar_sig = 0;
+    ev_new::Arrivals ev_bar_new;
     home_bar::Bar home_bar;
     int bar_rows = 0;
     int map_dy_now = 0;
@@ -486,6 +489,7 @@ private:
     uint64_t clock_press_ms = 0; ///< Home's Clock: its press dip runs, then the Calendar opens (0 = none)
     uint64_t land_ms = 0;        ///< a tile grow-open ran (0 = none): its title pop and list entrance (pop::Land)
     int64_t chk_day = 0;
+    int chk_who = -1;
     std::unordered_map<std::string, chk_pop::Auto> chk_auto;
     int64_t chk_auto_day = 0;
     std::array<std::string, 12> todo_what;
@@ -525,7 +529,7 @@ private:
     bool Prewarming() const {
         return services.image_activity_ms && !prewarm_done;
     }
-    int crit_card = -1; ///< critter card: -1 shut, 0..4 a Here now row, 5..6 a Later today row
+    critday::Card crit_card;
     int bag_sel = -2, crit_kind = 0, crit_filter = 0, crit_sel = 0; ///< bag: -2 = first item at next publish
     int diy_cat = 0, diy_filter = 0, diy_sel = 0;
     int bench_filter = 0;
@@ -579,7 +583,7 @@ private:
 
     PageOut o_shop{"shop.on"};
     bool shop_dismissed = false; ///< the Island button sent it away until the next visit
-    bool shop_in = false;        ///< the player is inside Nook's Cranny (WhatToRead reads its values)
+    bool shop_in = false;        ///< the player is inside Nook's Cranny
     static bool ShopInside(const live::LiveSnapshot& s);
     void BuildShopMoment(const live::LiveSnapshot& s);
     PageOut o_catch;
@@ -612,19 +616,16 @@ private:
     void BuildEvent3(const live::LiveSnapshot& s);
     void BuildNewDay(const live::LiveSnapshot& s);
     bool FestiveDays(const live::LiveSnapshot& s, int64_t& xe, int64_t& r2s, int64_t& r2e);
-    int64_t nd_day = -1;
-    int nd_visit = 0;
-    bool nd_on = false;
+    new_day::Morning morning;
     PageOut o_ndm;
     void NewDayMotion();
     bool nd_show = false, nd_was = false; ///< nd.on this tick / last tick
     int nd_mvisit = 0, nd_rows = 0;
     uint64_t nd_t0 = 0;
-    bool ev3_live = false; ///< the event page could show (WhatToRead reads its recipes and storage)
+    bool ev3_live = false; ///< the event page could show
     int ev3_learned = 0, ev3_total = 0, ev3_craft = 0;
     PageOut o_abd{"abd.on"};
     bool abd_in = false, abd_dismissed = false;
-    bool phone_was_open = false;   ///< the last sample had the phone up (WhatToRead then reads the home grid)
     int phone_app_last = -1;       ///< the app under the home cursor, kept for cExecContent if the grid is gone
     bool cpedia_dismissed = false;
     int CpediaKind(const live::LiveSnapshot& s);
@@ -633,8 +634,8 @@ private:
     PageOut o_m2{"m2.on"};
     bool m2_dismissed = false; ///< the Island button closed it until the moment changes
     CraftGate craft;           ///< the workbench craft screen's gate (acnh_craft_gate.h)
-    bool craft_pg = false;     ///< the craft list is up: the DIY page shows in place of the page the player picked
-    int m2_was = 0, m2_scr = 0; ///< the moment asked for last tick; the one up (WhatToRead reads for it)
+    CraftPage craft_pg;
+    int m2_was = 0, m2_scr = 0; ///< the moment asked for last tick; the one up
     std::string m2_who;        ///< the speaker of the talk that is up (BuildCard), "" none
     int MomentAt(const live::LiveSnapshot& s) const;
     int Moment2Of(const live::LiveSnapshot& s);
@@ -646,8 +647,8 @@ private:
     bool VisitorRead(const std::string& who, const live::LiveSnapshot& s);
     void BuildMoments2(const live::LiveSnapshot& s);
     PageOut o_s2{"s2.on", {"s2.id"}};
-    bool s2_dismissed = false; ///< the Island button sent it away until the talk ends
-    bool s2_in = false;        ///< one of its screens is up (WhatToRead reads its values)
+    ClosedPages s2_closed;
+    bool s2_in = false;        ///< one of its screens is up
     bool nookstop_in = false;  ///< the Nook Stop terminal / Nook Shopping is up (page_priority NookStop; s2 id 1)
     bool NookStopAt(const live::LiveSnapshot& s) const; ///< Resident Services, at the terminal (not a counter talk)
     void BuildShops2(const live::LiveSnapshot& s);
@@ -695,7 +696,8 @@ private:
     bool sold_on = false, sold_base_ok = false;
     std::unordered_map<uint16_t, int> sold_base, sold_from; ///< pockets counts before the last wallet change, before the sale
     std::vector<std::pair<uint16_t, int>> sold_rows;
-    int64_t sold_wallet = 0, sold_total = 0;
+    sold_best::Till sold_till;
+    int64_t sold_total = 0;
     int64_t sold_forced_last = 0; ///< the debug sale last opened (per publisher, so a new one opens its sheet again)
     uint64_t sold_at = 0, sold_drop_at = 0;
     void BuildSold(const live::LiveSnapshot& s);
@@ -704,7 +706,7 @@ private:
     const live::LiveSnapshot& SoldView(const live::LiveSnapshot& s);
     live::LiveSnapshot sold_view;
     PageOut o_tailor{"tailor.on"};
-    bool tailor_in = false, tailor_dismissed = false;
+    bool tailor_dismissed = false;
     void BuildTailor(const live::LiveSnapshot& s);
     PageOut o_place; ///< map places (acnh_publish_places.cpp): place.kind, place.rib, place.a.*, place.b.*
     int place_kind = 0;
@@ -731,10 +733,10 @@ private:
 
     cal::View cal_view;
     PageOut o_cal;
+    void CritKind(int kind);
     int64_t cal_today = 0; ///< game day, 0 = no clock yet
-    int cal_today_ym = 0;  ///< the game day's month (y * 12 + m - 1) at the last build: the shown month follows it only when it changes
     void BuildCalendar(const live::LiveSnapshot& s);
-    void CalStatus(Out& o);
+    void CalStatus(const EdenDsmodHostApi& host, Out& o);
     bool CalAction(std::string_view action, int64_t a);
 
     field_watch::Watch fw;
@@ -768,8 +770,9 @@ private:
     std::string talk_trace;     ///< diagnostics: "ACNH talk:" lines BuildDiag logs (on change)
     uint64_t talk_trace_key = 0;
     Out tc_out;           ///< the card's binds, kept through the close fade
-    std::string house_who; ///< inside a villager's house (stage NpcHouse<N>): the owner's label (NpcHouseList), "" elsewhere
-    std::string house_closed; ///< the owner whose house card was closed with its Island button (cleared when the house is left)
+    std::string house_stage;
+    std::string house_who;
+    std::string house_closed;
     bool tk_house = false;  ///< the talk page is up for the house, not for a talk
     bool tk_live = false;   ///< the talk page is up for a talk or a villager's card (not the house): a moment (acnh_page_priority.h)
     uint32_t claims = 0;    ///< the pages that want the screen (page_priority::Bit), set once a tick by UpdateClaims
@@ -777,7 +780,7 @@ private:
     statelog::Logger sl_log;  ///< "ACNH state" line on a change (acnh_statelog.h)
     void LogState(const EdenDsmodHostApi& host, const live::LiveSnapshot& s);
     void UpdateClaims(const live::LiveSnapshot& s);
-    std::string card_who;  ///< whose card is up or built beforehand, "" none: what it draws from is read (WhatToRead)
+    std::string card_who;  ///< whose card is up or built beforehand, "" none
     std::string tc_key;    ///< (who, day, language) tc_out was built for
     int tc_on = 0;         ///< tc.on: the card art is up (the clock's phase is not idle)
     int tk_mode = 0;
@@ -854,7 +857,7 @@ private:
     /// (2 samples on, 600 ms off), so one stray "Title" sample cannot flip ui.pg
     SheetGate g_title, g_phone, g_load; ///< debounced open / close: one epoch per talk (acnh_sheet_gate.h)
     Out o_static, o_clock, o_status;
-    PageOut o_map, o_bag, o_crit, o_diy, o_today, o_phone;
+    PageOut o_map, o_bag, o_crit{"", {"crit.c.in"}}, o_diy, o_today, o_phone;
     std::vector<int> crit_rows; ///< catalog critter indices shown (kind crit_kind, filtered)
     std::array<std::vector<uint16_t>, 3>
         book_items; ///< Critterpedia lists (PictureBook BYML item ids)
@@ -864,7 +867,7 @@ private:
         book_art;              ///< critters with book art (the list without the BYML)
     std::vector<int> diy_rows; ///< recipe indices shown
     std::vector<int> diy_cats; ///< RECIPE_CATS indices present
-    uint32_t island_rev_sent = 0;
+    uint32_t island_rev_sent = 0, island_land = 0;
     /// StructureInfoParam UniqueID -> its map icon centre in world units (x, z), from
     /// the Map page's icon list (BuildMap)
     std::unordered_map<int, std::pair<float, float>> pin_anchor;

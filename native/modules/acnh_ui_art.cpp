@@ -658,7 +658,8 @@ bool Art::Build(const ArtKey& key, Image& out) {
             return false;
         const theme::Scope surface{night};
         theme::MapSurface(out, key.parts.size() > 2 && key.parts[1] == "nav" && key.parts[2] == "sheet");
-        theme::Grain(out);
+        if (!key.Flag("smooth"))
+            theme::Grain(out);
         if (night == 2 && key.parts.size() > 2 && key.parts[1] == "nav" && key.parts[2] == "panel" && out.h <= 200) {
             const Image src = out;
             for (int y = 0; y < out.h; ++y)
@@ -686,7 +687,7 @@ bool Art::Build(const ArtKey& key, Image& out) {
         return false;
     const bool card = key.parts.size() > 1 && key.parts[0] == "ui" &&
                       (key.parts[1] == "tboard" || key.parts[1] == "tfact" || key.parts[1] == "tribbon");
-    if (!card)
+    if (!card && !key.Flag("smooth"))
         theme::Grain(out);
     if (key.Flag("stripe"))
         ui::ButtonStripe(*this, out);

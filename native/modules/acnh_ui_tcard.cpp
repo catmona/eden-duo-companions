@@ -375,7 +375,7 @@ void Sharpen(Image& img) {
     }
 }
 
-Image CoverPicture(const PosterSource& s, int w, int h) {
+Image CoverPicture(const PosterSource& s, int w, int h, int ax) {
     const Image pic = draw::Crop(s.img, s.x0, s.y0, s.x1, s.y1);
     const double k = std::max(double(w) / pic.w, double(h) / pic.h);
     const int rw = std::max(w, static_cast<int>(std::lround(pic.w * k)));
@@ -383,7 +383,7 @@ Image CoverPicture(const PosterSource& s, int w, int h) {
     Image big = draw::Resize(pic, rw, rh);
     if (k > 1.2)
         Sharpen(big);
-    const int ox = (rw - w) / 2, oy = (rh - h) / 2;
+    const int ox = (rw - w) * ax / 100, oy = (rh - h) / 2;
     return rw == w && rh == h ? big : draw::Crop(big, ox, oy, ox + w, oy + h);
 }
 
@@ -433,7 +433,7 @@ bool Board(Art& art, const ArtKey& key, int kind, const Pal& p, Image& out) {
 }
 
 bool Poster(Art& art, const ArtKey& key, const Pal& p, Image& out, std::string& note) {
-    const int w = std::clamp(key.Int("w", 488), 100, 640), h = std::clamp(key.Int("h", 610), 100, 700);
+    const int w = std::clamp(key.Int("w", 488), 100, 640), h = std::clamp(key.Int("h", 610), 100, 760);
     constexpr int B = 12;
     out = key.Flag("fit") ? Image(w, h + 6) : Image(std::max(488, w + 6), std::max(616, h + 6));
     Plate(art, out, 0, 6, w, h + 6, 8, Th(Shade));
@@ -453,7 +453,7 @@ bool Poster(Art& art, const ArtKey& key, const Pal& p, Image& out, std::string& 
         draw::Composite(out, tx, x0 + 20 + 34, y0 + (sh - tx.h) / 2);
     };
     if (!src.img.Empty()) {
-        draw::Composite(out, CoverPicture(src, w - 2 * B, h - 2 * B), B, B);
+        draw::Composite(out, CoverPicture(src, w - 2 * B, h - 2 * B, std::clamp(key.Int("ax", 50), 0, 100)), B, B);
         stamp();
         return true;
     }
