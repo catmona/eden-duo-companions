@@ -28,6 +28,7 @@
 #include "acnh_motion.h"
 #include "acnh_chk_pop.h"
 #include "acnh_ev_new.h"
+#include "acnh_crit_day.h"
 #include "acnh_facts.h"
 #include "acnh_home_bar.h"
 #include "acnh_kept.h"
@@ -57,7 +58,7 @@ namespace acnh {
 uint32_t CritterHours(Catalog& cat, int kind, uint16_t item, int mo, int hemi);
 bool CritterHoursRead(Catalog& cat, int kind);
 uint32_t CritterToday(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s);
-uint32_t CritterTomorrow(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s);
+critday::Months CritterMonths(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s);
 std::string CrittersUnread(const live::LiveSnapshot& s, bool de);
 inline const char* MoreDe(int n, int kind) {
     return n != 1 ? " weitere" : kind == 1 ? " weiterer" : " weiteres";

@@ -252,6 +252,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
         key += "/g" + std::to_string(gift_id) + "." + std::to_string(gift_free);
         key += at_home ? "/h" : "/t";
         key += "/o" + std::to_string(static_cast<int>(Ordinance()));
+        key += s.save_ok ? "/s" : "";
         key += "/r" + std::to_string(gift_free < 2048 ? (s.recipe_collect[gift_free >> 3] >> (gift_free & 7)) & 1 : 0);
         if (s.pockets_ok)
             for (const auto& it : s.pockets)

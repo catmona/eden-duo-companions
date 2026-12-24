@@ -55,7 +55,7 @@ int main() {
     Waits w = UnderSky(dry, sky, 10, need);
     CHECK(dry.now.size() == 2 && dry.now[0].first == 0 && dry.now[1].first == 1);
     CHECK(dry.later.size() == 1 && dry.later[0].first == 2);
-    CHECK(dry.tomorrow.size() == 1 && dry.tomorrow[0].first == 0);
+    CHECK(dry.tomorrow.size() == 3 && dry.tomorrow[0].first == 0);
     CHECK(w.dry == 0 && w.unsure == 0);
     Split wet = split();
     UnderSky(wet, sky, 15, need);
@@ -139,25 +139,29 @@ int main() {
     w = UnderSky(white_sky, white_noon, 14, need);
     CHECK(white_sky.later.size() == 1 && w.unsure == 0 && w.All() == 0);
 
-    const uint32_t dry_out = Look(All, 3, white_noon, 16).out;
-    CHECK(OutTill(All, dry_out, 3, 16) == -1);
-    CHECK(OutTill(All, dry_out, 3, 2) == -1);
-    CHECK(OutTill(All, dry_out, 3, 10) == 14);
-    CHECK(OutTill(All, Look(All, 4, white_noon, 14).out, 4, 14) == 16);
-    CHECK(OutTill(All, Look(All, 4, wet_night, 14).out, 4, 14) == 0);
-    CHECK(OutTill(0x7fff0u, 0x7fff0u, 3, 10) == 19);
-    CHECK(OutTill(0xe0000fu, 0xe0000fu, 3, 22) == 4);
-    CHECK(OutTill(0xff001fu, 0xff001fu, 3, 22) == 5);
-    CHECK(OutTill(0xff00ffu, 0xff00ffu, 7, 22) == 8);
-    CHECK(OutTill(0xff00ffu, 0xff00ffu, 3, 22) == -1);
+    const auto till = [&](uint32_t own, const std::vector<int>& in, int n, int from, uint32_t tomorrow) {
+        const Stay st = Next(Months{own, own, tomorrow}, n, in, from, from, from + 1);
+        return st.all_day ? 24 : st.by_sky ? -1 : st.to % 24;
+    };
+    CHECK(till(All, white_noon, 3, 16, All) == -1);
+    CHECK(till(All, white_noon, 3, 2, All) == -1);
+    CHECK(till(All, white_noon, 3, 10, All) == 14);
+    CHECK(till(All, white_noon, 4, 14, All) == 16);
+    CHECK(till(All, wet_night, 4, 14, All) == 0);
+    CHECK(till(0x7fff0u, sky, 7, 10, 0x7fff0u) == 19);
+    CHECK(till(0xe0000fu, wet_dawn, 3, 22, 0xe0000fu) == 4);
+    CHECK(till(0xff001fu, wet_dawn, 3, 22, 0xff001fu) == 5);
+    CHECK(till(0xff00ffu, wet_dawn, 7, 22, 0xff00ffu) == 8);
+    CHECK(till(0xff00ffu, wet_dawn, 3, 22, 0xff00ffu) == -1);
 
     constexpr uint32_t Gone = 0, Char = 0xff01ffu;
-    CHECK(OutTill(Char, Char, 7, 22, Char) == 9 && OutTill(Char, Char, 7, 22, Gone) == 5);
-    CHECK(OutTill(Char, Char, 3, 22, Char) == -1 && OutTill(Char, Char, 3, 22, Gone) == 5);
-    CHECK(OutTill(Char, Char, 7, 2, Gone) == 9);
-    CHECK(OutTill(All, All, 7, 10, Gone) == 5 && OutTill(All, dry_out, 3, 16, Gone) == 5);
-    CHECK(OutTill(0x7fff0u, 0x7fff0u, 7, 10, Gone) == 19);
-    CHECK(AllDay(All, All) && !AllDay(All, Gone) && !AllDay(Char, Char));
+    CHECK(till(Char, wet_dawn, 7, 22, Char) == 9 && till(Char, wet_dawn, 7, 22, Gone) == 5);
+    CHECK(till(Char, wet_dawn, 3, 22, Char) == -1 && till(Char, wet_dawn, 3, 22, Gone) == 5);
+    CHECK(till(Char, wet_dawn, 7, 2, Gone) == 9);
+    CHECK(till(All, wet_dawn, 7, 10, Gone) == 5 && till(All, white_noon, 3, 16, Gone) == 5);
+    CHECK(till(0x7fff0u, sky, 7, 10, Gone) == 19);
+    CHECK(till(All, sky, 7, 10, All) == 24 && till(Char, sky, 7, 17, Char) == 9);
+    CHECK(till(All, sky, 7, 1, Gone) == 24 && till(All, sky, 7, 5, Gone) == 24 && till(All, sky, 7, 6, Gone) == 5);
 
     std::printf("%s\n", fails ? "FAIL" : "acnh_crit_sky_test ok");
     return fails ? 1 : 0;

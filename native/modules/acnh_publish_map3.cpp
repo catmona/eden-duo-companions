@@ -152,6 +152,8 @@ std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int*
 }
 
 namespace {
+// WHY: patch_r1223fu30.py _museum_tiles draws the names this wide, "horned beetle" needs it
+constexpr int MusNameW = 208;
 constexpr int MusTextW = 198, NameLine = 22, NameRise = 28;
 
 bool Prop(const char* name) {
@@ -182,29 +184,12 @@ std::string ClockText(int h, bool de) {
               : std::to_string(h % 12 == 0 ? 12 : h % 12) + (h < 12 ? " AM" : " PM");
 }
 
-// WHY: the game day turns at 5 AM
-std::vector<int> HoursLeft(int h) {
-    std::vector<int> v;
-    for (int x = h;; x = (x + 1) % 24) {
-        v.push_back(x);
-        if (x == 4 || v.size() >= 24)
-            break;
-    }
-    return v;
-}
-
-std::string WhenText(uint32_t own, uint32_t tomorrow, int need, uint32_t hrs, int h, bool de, bool* now) {
-    *now = hrs & (1u << h);
-    if (critday::AllDay(hrs, tomorrow))
-        return de ? "ganztags" : "all day";
-    if (*now) {
-        const int end = critday::OutTill(own, hrs, need, h, tomorrow);
-        return end < 0 ? critday::WhileText(need, de) : (de ? "bis " : "until ") + ClockText(end, de);
-    }
-    for (const int x : HoursLeft(h))
-        if (hrs & (1u << x))
-            return (de ? "ab " : "from ") + ClockText(x, de);
-    return {};
+std::string WhenText(const critday::Stay& stay, int need, int h, bool de) {
+    if (stay.from != h)
+        return (de ? "ab " : "from ") + ClockText(stay.from % 24, de);
+    return stay.all_day  ? (de ? "ganztags" : "all day")
+           : stay.by_sky ? critday::WhileText(need, de)
+                         : (de ? "bis " : "until ") + ClockText(stay.to % 24, de);
 }
 
 const char* KindWord(int k, bool de) {
@@ -311,14 +296,14 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     }
     o.I("mm.give.n", ok ? give : -1);
     o.T("mm.give.more", ok && mus_give.size() > 4
-                            ? (de ? "und " + std::to_string(mus_give.size() - 4) + " weitere"
+                            ? (de ? "und " + std::to_string(mus_give.size() - 4) + (mus_give.size() == 5 ? " weiteres" : " weitere")
                                   : "and " + std::to_string(mus_give.size() - 4) + " more")
                             : "");
     struct Row {
         int k;
         uint16_t uid, item;
         int64_t price;
-        uint32_t own, hrs, tomorrow;
+        critday::Stay stay;
         int need;
     };
     std::vector<Row> now, later, rare;
@@ -327,26 +312,20 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     if (clk)
         for (int k = 0; k < 3; ++k)
             for (const auto& c : cat->Book(k)) {
-                const uint32_t own = CritterToday(*cat, k, c.item, s);
+                const critday::Months m = CritterMonths(*cat, k, c.item, s);
                 const int need = CritterWeather(*cat, k, c.item);
-                const critday::Under out = critday::Weather(own, need, sky, s.h);
-                const uint32_t hrs = out.yes;
-                open += !donated.contains(c.item) && (out.maybe >> s.h & 1);
-                open_bugs += k != 1 && !donated.contains(c.item) && (out.maybe >> s.h & 1);
-                unsure += sky.size() == 24 && !donated.contains(c.item) && (out.maybe >> s.h & 1);
-                if (!hrs)
+                const bool maybe = !donated.contains(c.item) && critday::At(m, need, sky, s.h, s.h) == facts::May::Unknown;
+                open += maybe;
+                open_bugs += k != 1 && maybe;
+                unsure += sky.size() == 24 && maybe;
+                const critday::Stay stay = critday::Next(m, need, sky, s.h, s.h, critday::GameDayEnd(s.h));
+                if (!stay)
                     continue;
                 const auto* it = cat->FindItem(c.item);
-                const Row r{k, c.uid, c.item, it && it->price > 0 ? it->price / 4 : 0, own, hrs, CritterTomorrow(*cat, k, c.item, s), need};
-                bool out_now = false;
-                const bool today = !WhenText(own, r.tomorrow, need, hrs, s.h, de, &out_now).empty();
-                if (!donated.contains(c.item)) {
-                    if (out_now)
-                        now.push_back(r);
-                    else if (today)
-                        later.push_back(r);
-                }
-                if (xs.collect_ok && today && !xs.Collected(c.item))
+                const Row r{k, c.uid, c.item, it && it->price > 0 ? it->price / 4 : 0, stay, need};
+                if (!donated.contains(c.item))
+                    (stay.from == s.h ? now : later).push_back(r);
+                if (xs.collect_ok && !xs.Collected(c.item))
                     rare.push_back(r);
             }
     const auto by_price = [](const Row& a, const Row& b) { return a.price > b.price; };
@@ -377,15 +356,26 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     size_t rows = std::min<size_t>(now.size(), 5);
     std::string out_name[5];
     int more_lines[5] = {}, row_lines[3] = {}, row_dy[3] = {};
-    for (size_t i = 0; i < rows; ++i)
-        out_name[i] = BreakName(widths, name(now[i].item), 26, MusTextW, &more_lines[i], true, true);
-    // WHY: a name grows upward, so a row with a name of two or three lines is taller and two rows fill the card
-    if (std::any_of(more_lines, more_lines + rows, [](int n) { return n > 0; }))
-        rows = std::min<size_t>(rows, 4);
-    for (size_t i = 0; i < rows; ++i)
-        row_lines[i / 2] = std::max(row_lines[i / 2], more_lines[i]);
-    row_dy[0] = row_lines[0] ? row_lines[0] * NameRise - 8 : 0;
-    row_dy[1] = row_dy[0] + row_lines[1] * NameRise;
+    const auto break_names = [&] {
+        for (size_t i = 0; i < rows; ++i)
+            out_name[i] = BreakName(widths, name(now[i].item), 26, MusNameW, &more_lines[i], true, true);
+        return std::count_if(more_lines, more_lines + rows, [](int n) { return n > 0; });
+    };
+    const auto broken = break_names();
+    // WHY: a name grows upward: the third row has room for one line more, else two taller rows fill the card
+    const int* two = std::find(more_lines, more_lines + 5, 1);
+    if (rows == 5 && broken == 1 && two != more_lines + 5) {
+        const auto at = now.begin() + (two - more_lines);
+        std::rotate(at, at + 1, now.begin() + 5);
+        break_names();
+        row_dy[2] = NameRise / 2;
+    } else {
+        rows = broken ? std::min<size_t>(rows, 4) : rows;
+        for (size_t i = 0; i < rows; ++i)
+            row_lines[i / 2] = std::max(row_lines[i / 2], more_lines[i]);
+        row_dy[0] = row_lines[0] ? row_lines[0] * NameRise - 8 : 0;
+        row_dy[1] = row_dy[0] + row_lines[1] * NameRise;
+    }
     for (size_t i = 0; i < 5; ++i) {
         const std::string p = "mm.out." + std::to_string(i) + ".";
         if (i >= rows) {
@@ -394,13 +384,13 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
             o.I(p + "bx", 0);
             o.I(p + "ny", 0);
             o.I(p + "dy", 0);
+            o.I(p + "iy", 0);
             continue;
         }
         const Row& r = now[i];
         const CritterInfo info = FindCritterInfo(*cat, r.k, r.item);
-        bool on = false;
         std::string place = r.k == 2 ? (de ? "Tauchen" : "Diving") : info.place[de ? 1 : 0];
-        const std::string when = WhenText(r.own, r.tomorrow, r.need, r.hrs, s.h, de, &on);
+        const std::string when = WhenText(r.stay, r.need, s.h, de);
         const auto join = [&] { return place + (place.empty() ? "" : ", ") + when; };
         // WHY: the line under the name is one line (pipeline patch_rdmap1.py MUS_W) so the price row stays level across the row
         if (DrawnW(widths, join(), 20) > NameFits(MusTextW))
@@ -410,13 +400,14 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         o.T(p + "name", out_name[i]);
         o.I(p + "ny", row_dy[i / 2] - more_lines[i] * NameRise);
         o.I(p + "dy", row_dy[i / 2]);
+        o.I(p + "iy", row_dy[i / 2] - more_lines[i] * NameRise / 2);
         o.T(p + "sub", sub);
         o.T(p + "price", r.price ? Num(r.price) : "");
         o.I(p + "bx", r.price ? -DrawnW(widths, Num(r.price), 26) : 0);
     }
     o.I("mm.out.n", lang < 0 ? -1 : static_cast<int64_t>(rows));
-    o.T("mm.none", rows     ? ""
-                   : !ok    ? (de ? "Die Museumsliste ist nicht lesbar" : "The museum's list can't be read")
+    o.T("mm.lost", ok || lang < 0 ? "" : de ? "Die Museumsliste ist nicht lesbar" : "The museum's list can't be read");
+    o.T("mm.none", rows || !ok ? ""
                    : !clk   ? CrittersUnread(s, de)
                    : unsure ? (de ? "Bei Schnee unsicher, was da ist" : "Not sure what is out in the snow")
                    : open   ? (de ? "Was da ist, hängt vom Wetter ab" : "What is out depends on the weather")
@@ -481,7 +472,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     }
     o.I("mm.fos.n", ok ? static_cast<int64_t>(fos) : -1);
     o.T("mm.fos.more", sets.size() > fos ? (de ? "und " : "and ") + std::to_string(sets.size() - fos) +
-                                               (de ? " weitere" : " more")
+                                               (de ? (sets.size() == fos + 1 ? " weiteres" : " weitere") : " more")
                                          : "");
     for (size_t i = 0; i < 3; ++i) {
         const std::string p = "mm.rare." + std::to_string(i) + ".";
@@ -491,8 +482,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
             continue;
         }
         const Row& r = rare[i];
-        bool on = false;
-        const std::string when = WhenText(r.own, r.tomorrow, r.need, r.hrs, s.h, de, &on);
+        const std::string when = WhenText(r.stay, r.need, s.h, de);
         o.T(p + "icon", pic(r, 96, 58));
         o.T(p + "name", name(r.item));
         o.T(p + "sub", std::string{KindWord(r.k, de)} + ", " + when);

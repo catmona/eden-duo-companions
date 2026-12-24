@@ -192,12 +192,11 @@ bool CritterHoursRead(Catalog& cat, int kind) {
 }
 
 uint32_t CritterToday(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s) {
-    const uint32_t m = ActiveHours(cat, kind, item, s.mo, s.hemi);
-    return s.d == 1 && s.h < 5 ? critday::OverFirst(ActiveHours(cat, kind, item, (s.mo + 10) % 12 + 1, s.hemi), m) : m;
+    return CritterMonths(cat, kind, item, s).Today(s.h);
 }
 
-uint32_t CritterTomorrow(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s) {
-    return ActiveHours(cat, kind, item, s.d >= cal::MonthDays(s.y, s.mo) ? s.mo % 12 + 1 : s.mo, s.hemi);
+critday::Months CritterMonths(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s) {
+    return critday::MonthsOn(s.mo, s.d, cal::MonthDays(s.y, s.mo), [&](int mo) { return ActiveHours(cat, kind, item, mo, s.hemi); });
 }
 
 std::string CrittersUnread(const live::LiveSnapshot& s, bool de) {

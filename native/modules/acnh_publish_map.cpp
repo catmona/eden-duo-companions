@@ -1040,6 +1040,7 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
         int k;
         uint16_t uid, item;
         int64_t price;
+        critday::Stay stay;
     };
     std::vector<Row> rows;
     if (ok) {
@@ -1049,11 +1050,11 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
             for (const auto& c : cat->Book(k)) {
                 if (donated.contains(c.item))
                     continue;
-                const uint32_t hrs = CritterToday(*cat, k, c.item, s);
-                if (!(critday::Weather(hrs, CritterWeather(*cat, k, c.item), sky, s.h).yes & (1u << s.h)))
+                const critday::Stay stay = critday::Next(CritterMonths(*cat, k, c.item, s), CritterWeather(*cat, k, c.item), sky, s.h, s.h, s.h + 1);
+                if (!stay)
                     continue;
                 const auto* it = cat->FindItem(c.item);
-                rows.push_back({k, c.uid, c.item, it && it->price > 0 ? it->price / 4 : 0});
+                rows.push_back({k, c.uid, c.item, it && it->price > 0 ? it->price / 4 : 0, stay});
             }
         std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.price > b.price; });
     }
@@ -1084,14 +1085,10 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
         if (r.k == 2)
             place = de ? "Tauchen" : "Diving";
         std::string when;
-        const uint32_t own = CritterToday(*cat, r.k, r.item, s);
-        const int need = CritterWeather(*cat, r.k, r.item);
-        const uint32_t hrs = critday::Look(own, need, WeatherDay(s), s.h).out;
-        const uint32_t morrow = CritterTomorrow(*cat, r.k, r.item, s);
-        if (critday::AllDay(hrs, morrow)) {
-        } else if (const int end = critday::OutTill(own, hrs, need, s.h, morrow); end < 0) {
-            when = critday::WhileText(need, de);
-        } else {
+        if (r.stay.by_sky) {
+            when = critday::WhileText(CritterWeather(*cat, r.k, r.item), de);
+        } else if (!r.stay.all_day) {
+            const int end = r.stay.to % 24;
             const int h12 = end % 12 == 0 ? 12 : end % 12;
             when = std::string{de ? "bis " : "to "} +
                    (de ? std::to_string(end) + " Uhr" : std::to_string(h12) + (end < 12 ? " AM" : " PM"));
@@ -1228,22 +1225,18 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
         for (const auto& c : cat->Book(kind)) {
             if (donated.contains(c.item))
                 continue;
-            const critday::Under out = critday::Weather(CritterToday(*cat, kind, c.item, s),
-                                                        CritterWeather(*cat, kind, c.item), sky, s.h);
-            const uint32_t hrs = out.yes;
-            unsure += sky.size() == 24 && ((out.maybe >> s.h) & 1);
-            open += (out.maybe >> s.h) & 1;
+            const critday::Months m = CritterMonths(*cat, kind, c.item, s);
+            const int need = CritterWeather(*cat, kind, c.item);
+            const bool maybe = critday::At(m, need, sky, s.h, s.h) == facts::May::Unknown;
+            unsure += sky.size() == 24 && maybe;
+            open += maybe;
             const auto* it = cat->FindItem(c.item);
             const int64_t price = it && it->price > 0 ? it->price / 4 : 0;
-            if (hrs & (1u << s.h)) {
+            const critday::Stay stay = critday::Next(m, need, sky, s.h, s.h, 24);
+            if (stay.from == s.h)
                 now.push_back({c.uid, c.item, price, -1});
-                continue;
-            }
-            for (int h = s.h + 1; h < 24; ++h)
-                if (hrs & (1u << h)) {
-                    later.push_back({c.uid, c.item, price, h});
-                    break;
-                }
+            else if (stay)
+                later.push_back({c.uid, c.item, price, stay.from});
         }
         const auto dear = [](const Row& a, const Row& b) { return a.price > b.price; };
         std::stable_sort(now.begin(), now.end(), dear);

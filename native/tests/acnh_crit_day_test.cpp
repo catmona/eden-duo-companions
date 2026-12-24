@@ -35,19 +35,25 @@ uint32_t Hours(int i, int mo) {
 } // namespace
 
 int main() {
-    using acnh::critday::Classify;
     const std::vector<int> todo{0, 1, 2};
+    const auto Classify = [](const std::vector<int>& list, int mo, int h, bool last_day, auto hours) {
+        return acnh::critday::Classify(list, h, [&](int i) {
+            return acnh::critday::MonthsOn(mo, last_day ? 30 : 15, 30, [&](int m) { return hours(i, m); });
+        });
+    };
 
     {
         const auto s = Classify(todo, 11, 21, true, Hours);
         CHECK(s.now.empty());
         CHECK(s.later.size() == 1 && s.later[0].first == 2);
-        CHECK(s.tomorrow.size() == 1 && s.tomorrow[0].first == 1 && s.tomorrow[0].second == Day);
+        // WHY: the 1st from 4 to 5 AM is still the old month's night, so its day creature comes once more
+        CHECK(s.tomorrow.size() == 2 && s.tomorrow[0].first == 0 && s.tomorrow[0].second.next == 0);
+        CHECK(s.tomorrow[1].first == 1 && s.tomorrow[1].second.next == Day);
         CHECK(s.this_month == 2);
     }
     {
         const auto s = Classify(todo, 11, 21, false, Hours);
-        CHECK(s.tomorrow.size() == 1 && s.tomorrow[0].first == 0 && s.tomorrow[0].second == Day);
+        CHECK(s.tomorrow.size() == 1 && s.tomorrow[0].first == 0 && s.tomorrow[0].second.next == Day);
     }
     {
         const auto s = Classify(todo, 11, 12, true, Hours);
@@ -56,7 +62,7 @@ int main() {
     }
     {
         const auto s = Classify(todo, 12, 21, true, Hours);
-        CHECK(s.tomorrow.size() == 1 && s.tomorrow[0].first == 0);
+        CHECK(s.tomorrow.size() == 2 && s.tomorrow[0].first == 0 && s.tomorrow[1].first == 1);
     }
     std::printf(fails ? "crit_day: %d FAIL\n" : "crit_day: ok\n", fails);
     return fails ? 1 : 0;
