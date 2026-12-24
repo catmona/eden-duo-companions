@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <chrono>
 
 #include "acnh_romfs.h"
 
@@ -434,7 +435,12 @@ struct Byml {
 std::vector<int> Catalog::WeatherHours(int pattern) {
     std::scoped_lock lock{mutex};
     std::vector<uint8_t> pack, file;
-    if (!weather_tried && romfs.Read("Pack/StaticParam.pack", pack)) {
+    constexpr std::string_view Pack = "Pack/StaticParam.pack";
+    const auto now = std::chrono::steady_clock::now();
+    const auto f = failed.find(Pack);
+    if (!weather_tried && (f == failed.end() || now - f->second >= std::chrono::seconds{2}) && (!romfs.Read(Pack, pack) || pack.empty()))
+        failed.insert_or_assign(std::string{Pack}, now);
+    if (!pack.empty()) {
         weather_tried = true;
         if (Romfs::SarcFind(pack, "Param/Weather/WeatherPattern.byml", file)) {
             // WHY: WeatherType enum names as the game's string table (0x482fec8) spells them

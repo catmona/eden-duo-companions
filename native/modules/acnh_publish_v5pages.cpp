@@ -129,11 +129,13 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     std::vector<Next> tmr;
     critday::Waits waits;
     critday::Then then = critday::Then::Nothing;
+    critday::Coming coming;
     const bool known = s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 && CritterHoursRead(*cat, k);
     if (known) {
         critday::Split sp = critday::Classify(todo, s.h, [&](int i) { return CritterMonths(*cat, k, all[i].item, s); });
         waits = critday::UnderSky(sp, sky, s.h, need);
         then = critday::Ahead(sp, waits);
+        coming = critday::NextMonth(sp.absent, s.mo, [&](int i, int mo) { return CritterHours(*cat, k, all[i].item, mo, s.hemi); });
         for (const auto& [i, m] : sp.now)
             now.push_back(make_row(i, true));
         for (const auto& [i, m] : sp.later)
@@ -206,11 +208,13 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
             t = nl <= rows ? (de ? N(nl) + " noch vor Mitternacht" : N(nl) + " more before midnight")
                            : (de ? N(rows) + " von " + N(nl) + " vor Mitternacht" : N(rows) + " of " + N(nl) + " before midnight");
         if (nt > 0) {
-            const bool night = tmr[0].day.night;
+            const bool night = std::all_of(tmr.begin(), tmr.end(), [](const Next& n) { return n.day.night; });
+            const bool midnight = tmr[0].day.stay.from == 24;
             const std::string at = Clock(tmr[0].day.stay.from, de), who = ItemTitle(s, all[tmr[0].i].item);
             const bool first = waits.maybe_at < 0 || waits.maybe_at >= waits.sure_at;
             t += (t.empty() ? "" : "  ·  ") +
-                 (nt == 1 ? (de ? who + (night ? " nach Mitternacht, ab " : " morgen ab ") + at
+                 (nt == 1 && midnight ? who + (de ? " ab Mitternacht" : " from midnight")
+                  : nt == 1 ? (de ? who + (night ? " nach Mitternacht, ab " : " morgen ab ") + at
                                 : who + (night ? " after midnight, from " : " tomorrow from ") + at)
                           : (de ? N(nt) + (night ? " nach Mitternacht, " : " ab morgen, ") + (first ? "zuerst " : "") + who + " um " + at
                                 : N(nt) + (night ? " after midnight, " : " from tomorrow, ") + (first ? "first " : "") + who + " at " + at));
@@ -424,15 +428,8 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     pill_column(later, std::min(nl, LaterRows));
     for (int j = 0; j < 3; ++j)
         put_row("crit.t." + std::to_string(j) + ".", j < std::min(nl, LaterRows) ? &later[j] : nullptr);
-    std::vector<int> nx;
-    int nmo = 0;
-    if (known)
-        for (int d = 1; d < 12 && nx.empty(); ++d) {
-            nmo = (s.mo - 1 + d) % 12 + 1;
-            for (const int i : todo)
-                if (!CritterHours(*cat, k, all[i].item, s.mo, s.hemi) && CritterHours(*cat, k, all[i].item, nmo, s.hemi))
-                    nx.push_back(i);
-        }
+    const std::vector<int>& nx = coming.who;
+    const int nmo = coming.month;
     const int nn = static_cast<int>(nx.size());
     o_crit.I("crit.nx.on", nn > 0 && nl < LaterRows ? 1 : 0);
     o_crit.I("crit.nx.onc", nn > 0 && nl < LaterRowsC ? 1 : 0);
@@ -440,7 +437,8 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         std::string names;
         for (int j = 0; j < std::min(nn, 2); ++j)
             names += (j ? sep : std::string{}) + name(nx[j]);
-        std::string when = nn ? (de ? "Nicht heute: neu ab " : "Not today: new in ") + mon(nmo) : "";
+        const char* const from = !coming.again ? (de ? "neu ab " : "new in ") : !coming.first ? (de ? "wieder ab " : "back in ") : de ? "da ab " : "out from ";
+        std::string when = nn ? (de ? "Nicht heute: " : "Not today: ") + std::string{from} + mon(nmo) : "";
         if (nn > 2)
             when += sep + "+" + N(nn - 2) + (de ? MoreDe(nn - 2, k) : " more");
         o_crit.T("crit.nx.head", names);

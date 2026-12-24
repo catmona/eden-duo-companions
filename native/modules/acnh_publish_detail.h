@@ -139,7 +139,7 @@ inline Ymd CivilFromDays(int64_t z) {
     const int m = static_cast<int>(mp < 10 ? mp + 3 : mp - 9);
     return {static_cast<int>(yoe + era * 400 + (m <= 2)), m, d};
 }
-/// The game's date (turns at 5 AM): every date, weekday and month shown or compared uses this.
+// WHY: the game's own day turns at 5 AM; a creature's month does not, it is the clock's (s.mo), new at midnight
 inline Ymd GameDate(const live::LiveSnapshot& s) {
     return CivilFromDays(GameDay(s));
 }

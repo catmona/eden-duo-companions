@@ -46,7 +46,7 @@ void RealHours(const uint32_t* hours, int need, const std::vector<int>& sky, Dat
         Is is = own ? Is::Out : Is::Away;
         if (own && need != Any) {
             if (sky.empty())
-                is = need == Wet ? Is::Unsure : Is::Out;
+                is = Is::Unsure;
             else if (turns)
                 is = Is::Unsure;
             else {
@@ -79,7 +79,7 @@ End EndOf(const Hour* v, int from, int need) {
 }
 
 int fails = 0, asked = 0;
-const char* const Names[] = {"out now", "until", "names the clock's hour as an end", "first hour", "list", "tomorrow", "label", "museum", "what comes next"};
+const char* const Names[] = {"out now", "until", "names the clock's hour as an end", "first hour", "list", "tomorrow", "label", "absent", "what comes next", "next month"};
 int by_kind[std::size(Names)] = {};
 void Say(int kind, const Date& t, const uint32_t* hours, int need, const char* sky, const std::string& want, const std::string& got) {
     ++fails;
@@ -126,7 +126,6 @@ void One(const uint32_t* hours, int need, const std::vector<int>& sky, const cha
 
     const bool now = v[0].is == Is::Out;
     const int today = first([](const Hour& h, int n) { return n && !h.midnights && h.is == Is::Out; });
-    const int game_day = first([](const Hour& h, int n) { return n && !h.turns && h.is == Is::Out; });
     const int next = first([](const Hour& h, int) { return h.midnights == 1 && h.is == Is::Out; });
 
     const day::Stay s = day::Next(m, need, sky, t.h, t.h, t.h + 1);
@@ -145,10 +144,6 @@ void One(const uint32_t* hours, int need, const std::vector<int>& sky, const cha
         bad(3, std::to_string(start), std::to_string(later ? later.from - t.h : -1));
     else if (later && Text(Of(later)) != Text(EndOf(v, start, need)))
         bad(1, Text(EndOf(v, start, need)), Text(Of(later)));
-
-    const day::Stay mus = day::Next(m, need, sky, t.h, t.h, day::GameDayEnd(t.h));
-    if ((mus ? mus.from - t.h : -1) != (now ? 0 : game_day))
-        bad(7, std::to_string(now ? 0 : game_day), std::to_string(mus ? mus.from - t.h : -1));
 
     const int hour_open = first([](const Hour& h, int n) { return n && !h.midnights && h.is == Is::Unsure; });
     std::string want = now                      ? "now"
@@ -187,6 +182,9 @@ void One(const uint32_t* hours, int need, const std::vector<int>& sky, const cha
     }
 
     const int perhaps = first([](const Hour& h, int n) { return n && h.midnights < 2 && h.is == Is::Unsure; });
+    const bool absent = !now && today < 0 && (!hours[t.mo - 1] || (next < 0 && perhaps < 0));
+    if (absent != !sp.absent.empty())
+        bad(7, absent ? "absent" : "here", sp.absent.empty() ? "here" : "absent");
     const std::string soon = now                                  ? "nothing"
                              : today >= 0                         ? "later today"
                              : next >= 0                          ? (perhaps >= 0 && perhaps < next ? "tomorrow at the latest" : "tomorrow")
@@ -322,6 +320,56 @@ int main() {
             std::printf("FAIL what comes next, %s: want %s, module %s\n", x.name, x.want, got.c_str());
         }
     }
+    // WHY: the next month of a creature for every set of months there can be, so south is in it too, on every evening of a year, by walking the days
+    std::vector<Date> year;
+    for (Date t{2027, 1, 1, 0}; t.y < 2030; t.h = 23, OneHour(t))
+        year.push_back(t);
+    const uint32_t Noon = Span(8, 16);
+    const auto next_month = [&](const std::vector<uint32_t>& sets, size_t at) {
+        ++asked;
+        const Date t = year[at], morning = year[at + 1];
+        const auto in = [&](size_t i, int mo) { return (sets[i] >> (mo - 1) & 1) != 0; };
+        std::string want;
+        for (size_t n = at + 1, found = 0; n <= at + 367 && !found; ++n) {
+            bool first = false, again = false;
+            for (size_t i = 0; i < sets.size(); ++i) {
+                if ((in(i, t.mo) && in(i, morning.mo)) || !in(i, year[n].mo) || year[n].mo == t.mo && n < at + 32)
+                    continue;
+                bool seen = false;
+                for (size_t back = 0; back <= at; ++back)
+                    seen |= in(i, year[back].mo);
+                (seen ? again : first) = true;
+                want += (want.empty() ? std::to_string(year[n].mo) + ":" : ",") + std::to_string(i);
+                found = 1;
+            }
+            want += first && again ? " both" : first ? " first" : again ? " again" : "";
+        }
+        std::vector<int> todo;
+        for (size_t i = 0; i < sets.size(); ++i)
+            todo.push_back(static_cast<int>(i));
+        const auto hours = [&](int i, int mo) { return in(static_cast<size_t>(i), mo) ? Noon : 0; };
+        day::Split sp = day::Classify(todo, 20, [&](int i) { return day::MonthsOn(t.mo, t.d, Days(t.y, t.mo), [&](int mo) { return hours(i, mo); }); });
+        day::UnderSky(sp, fair, 20, [](int) { return 7; });
+        const day::Coming c = day::NextMonth(sp.absent, t.mo, hours);
+        std::string got;
+        for (const int i : c.who)
+            got += (got.empty() ? std::to_string(c.month) + ":" : ",") + std::to_string(i);
+        got += c.first && c.again ? " both" : c.first ? " first" : c.again ? " again" : "";
+        if (want == got)
+            return;
+        ++fails;
+        if (++by_kind[9] <= 3)
+            std::printf("FAIL next month: %d-%d, 8 PM, month sets %03x %03x: want %s, module %s\n", t.mo, t.d, sets[0], sets.back(), want.c_str(), got.c_str());
+    };
+    for (uint32_t set = 0; set < 4096; ++set)
+        for (size_t at = 0; at < 365; ++at)
+            if (set % 16 == at % 16 || year[at + 1].d <= 2)
+                next_month({set}, at);
+    for (uint32_t a = 0; a < 4096; a += 37)
+        for (uint32_t b = 0; b < 4096; b += 41)
+            for (size_t at = 0; at < 365; ++at)
+                if (year[at + 1].d == 1)
+                    next_month({a, b}, at);
     for (size_t i = 0; i < std::size(Names); ++i)
         if (by_kind[i])
             std::printf("%s: %d wrong\n", Names[i], by_kind[i]);

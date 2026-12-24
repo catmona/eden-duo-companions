@@ -318,7 +318,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
                 open += maybe;
                 open_bugs += k != 1 && maybe;
                 unsure += sky.size() == 24 && maybe;
-                const critday::Stay stay = critday::Next(m, need, sky, s.h, s.h, critday::GameDayEnd(s.h));
+                const critday::Stay stay = critday::Next(m, need, sky, s.h, s.h, 24);
                 if (!stay)
                     continue;
                 const auto* it = cat->FindItem(c.item);

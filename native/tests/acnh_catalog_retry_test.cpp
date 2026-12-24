@@ -54,6 +54,14 @@ int main() {
     std::this_thread::sleep_for(std::chrono::milliseconds{2100});
     CHECK(!cat.Table("InsectAppearParam"));
     CHECK(reads == 3);
+    CHECK(cat.WeatherHours(1).empty());
+    CHECK(reads == 5);
+    for (int tick = 0; tick < 50; ++tick)
+        CHECK(cat.WeatherHours(1).empty());
+    CHECK(reads == 5);
+    std::this_thread::sleep_for(std::chrono::milliseconds{2100});
+    CHECK(cat.WeatherHours(1).empty());
+    CHECK(reads == 7);
     std::printf("%s\n", fails ? "FAIL" : "acnh_catalog_retry_test ok");
     return fails ? 1 : 0;
 }

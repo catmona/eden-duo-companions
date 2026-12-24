@@ -29,7 +29,7 @@ int main() {
     CHECK(Weather(All, 7, sky, 10).yes == All && Weather(All, 7, sky, 10).maybe == 0);
     CHECK(Weather(All, 4, sky, 10).yes == rain && Weather(All, 4, sky, 10).maybe == 0);
     CHECK(Weather(All, 3, sky, 10).yes == (All & ~rain));
-    CHECK(Weather(All, 7, {}, 10).yes == All && Weather(All, 3, {}, 10).yes == All);
+    CHECK(Weather(All, 7, {}, 10).yes == All && Weather(All, 3, {}, 10).yes == 0 && Weather(All, 3, {}, 10).maybe == All);
     CHECK(Weather(All, 4, {}, 10).yes == 0 && Weather(All, 4, {}, 10).maybe == All);
 
     CHECK(Weather(All, 4, sky, 2).yes == 1u << 2);
@@ -62,8 +62,8 @@ int main() {
     CHECK(white.now.size() == 1 && w.unsure == 2);
     Split unread = split();
     w = UnderSky(unread, {}, 15, need);
-    CHECK(unread.now.size() == 2 && unread.now[1].first == 1);
-    CHECK(unread.tomorrow.size() == 2 && w.unsure == 1 && w.open == 1 && w.All() == 0);
+    CHECK(unread.now.size() == 1 && unread.now[0].first == 0);
+    CHECK(unread.tomorrow.size() == 1 && w.unsure == 2 && w.open == 2 && w.All() == 0);
 
     const uint32_t day = 0x7fff0;
     Outlook o = Look(day, 3, sky, 14);

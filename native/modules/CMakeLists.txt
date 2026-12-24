@@ -610,6 +610,10 @@ if(BUILD_TESTING AND NOT ANDROID)
     dsmod_add_test(dsmod-acnh-ordinance SOURCES ../tests/acnh_ordinance_test.cpp acnh_live_extra.cpp)
     dsmod_add_test(dsmod-acnh-catalog-retry SOURCES ../tests/acnh_catalog_retry_test.cpp
         acnh_catalog.cpp acnh_bcsv.cpp acnh_lang.cpp acnh_msbt.cpp)
+    dsmod_add_test(dsmod-acnh-crit-day SOURCES ../tests/acnh_crit_day_test.cpp)
+    dsmod_add_test(dsmod-acnh-crit-sky SOURCES ../tests/acnh_crit_sky_test.cpp)
+    dsmod_add_test(dsmod-acnh-crit-oracle SOURCES ../tests/acnh_crit_oracle_test.cpp)
+    dsmod_add_test(dsmod-acnh-crit-table SOURCES ../tests/acnh_crit_table_test.cpp acnh_bcsv.cpp)
 endif()
 
 

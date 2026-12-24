@@ -513,24 +513,29 @@ int Publisher::SeasonColumn(const live::LiveSnapshot& s, const char* name) {
     return -1;
 }
 
-std::vector<int> Publisher::WeatherDay(const live::LiveSnapshot& s) {
-    // WHY: GetWeatherType 0x98d8a8: the game day's pattern (offline: the save's TodayWeatherPattern), its mWeatherType at the clock hour; on a snow day (SeasonCalendar Snow >= 1, 0x98ae20) rain -> snow, heavy rain -> heavy snow
-    if (!services.catalog || !s.clock_ok || s.weather_today < 0)
-        return {};
-    auto hours = services.catalog->WeatherHours(s.weather_today);
-    if (hours.size() != 24)
-        return {};
-    const bool snow = SeasonColumn(s, "Snow") >= 1;
-    for (int& t : hours)
-        t = facts::Fallen(t, snow);
-    return hours;
+std::vector<int> Publisher::WeatherDay(const live::LiveSnapshot&) {
+    return weather_day;
 }
 
-uint64_t Publisher::WeatherKey(const live::LiveSnapshot& s) {
-    uint64_t key = Mix(0x3ea7, static_cast<uint64_t>(s.weather_today + 2));
-    for (const int t : WeatherDay(s))
-        key = Mix(key, static_cast<uint64_t>(t + 2));
-    return key;
+uint64_t Publisher::WeatherKey(const live::LiveSnapshot&) {
+    return weather_key;
+}
+
+void Publisher::ReadWeather(const live::LiveSnapshot& s) {
+    weather_day.clear();
+    weather_key = Mix(0x3ea7, static_cast<uint64_t>(s.weather_today + 2));
+    // WHY: GetWeatherType 0x98d8a8: the game day's pattern (offline: the save's TodayWeatherPattern), its mWeatherType at the clock hour; on a snow day (SeasonCalendar Snow >= 1, 0x98ae20) rain -> snow, heavy rain -> heavy snow
+    if (!services.catalog || !s.clock_ok || s.weather_today < 0)
+        return;
+    auto hours = services.catalog->WeatherHours(s.weather_today);
+    if (hours.size() != 24)
+        return;
+    const bool snow = SeasonColumn(s, "Snow") >= 1;
+    for (int& t : hours) {
+        t = facts::Fallen(t, snow);
+        weather_key = Mix(weather_key, static_cast<uint64_t>(t + 2));
+    }
+    weather_day = std::move(hours);
 }
 
 int Publisher::WeatherNow(const live::LiveSnapshot& s) {
@@ -1087,6 +1092,7 @@ void Publisher::LogState(const EdenDsmodHostApi& host, const live::LiveSnapshot&
 void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& s_read,
                         int64_t sample_us) {
     const live::LiveSnapshot& s = SoldView(s_read);
+    ReadWeather(s);
     LogState(host, s);
     if (press_ms && !press_run.empty() && live::NowMs() - press_ms >= acnh::press::DownMs) {
         const std::string run = std::move(press_run);

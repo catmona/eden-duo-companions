@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <vector>
 
@@ -16,7 +17,7 @@ struct Under {
 };
 inline Under Weather(uint32_t hours, int need, const std::vector<int>& sky, int h) {
     if (sky.size() != 24)
-        return need == 4 ? Under{0, hours & 0xffffffu} : Under{hours & 0xffffffu, 0};
+        return need == 7 ? Under{hours & 0xffffffu, 0} : Under{0, hours & 0xffffffu};
     if (need == 7)
         return {hours & 0xffffffu, 0};
     Under o;
@@ -58,7 +59,7 @@ inline facts::May At(const Months& m, int need, const std::vector<int>& sky, int
     if (!m.Out(x))
         return facts::May::No;
     if (sky.size() != 24)
-        return need == 4 ? facts::May::Unknown : facts::May::Yes;
+        return facts::MayAppear(need, -1);
     // WHY: the weather turns at 5 AM and only one day of it is read
     return facts::MayAppear(need, x < (h < 5 ? 5 : 29) ? sky[static_cast<std::size_t>(x % 24)] : -1);
 }
@@ -92,10 +93,6 @@ inline Stay Next(const Months& m, int need, const std::vector<int>& sky, int h, 
     s.all_day = true;
     return s;
 }
-constexpr int GameDayEnd(int h) {
-    return h < 5 ? 5 : 29;
-}
-
 struct Morrow {
     Stay stay;
     uint32_t hours = 0;
@@ -144,15 +141,18 @@ Waits UnderSky(Split& sp, const std::vector<int>& sky, int h, Need need) {
     const auto sooner = [](int& at, int x) { at = at < 0 || x < at ? x : at; };
     const auto next_day = [&](const std::pair<int, Months>& c) {
         const int n = need(c.first);
-        for (int x = h + 1; x < 48; ++x)
-            if (At(c.second, n, sky, h, x) == facts::May::Unknown) {
-                sooner(w.maybe_at, x);
-                break;
-            }
-        if (const Stay s = Next(c.second, n, sky, h, 24, 48)) {
+        int maybe = h + 1;
+        while (maybe < 48 && At(c.second, n, sky, h, maybe) != facts::May::Unknown)
+            ++maybe;
+        if (maybe < 48)
+            sooner(w.maybe_at, maybe);
+        const Stay s = Next(c.second, n, sky, h, 24, 48);
+        if (s) {
             tomorrow.push_back(c);
             sooner(w.sure_at, s.from);
         }
+        if (!c.second.is || (maybe == 48 && !s))
+            sp.absent.push_back(c.first);
     };
     const auto put = [&](const std::pair<int, Months>& c) {
         const int n = need(c.first);
@@ -178,6 +178,7 @@ Waits UnderSky(Split& sp, const std::vector<int>& sky, int h, Need need) {
         put(c);
     for (const auto& c : sp.tomorrow)
         next_day(c);
+    std::sort(sp.absent.begin(), sp.absent.end());
     sp.now = std::move(now), sp.later = std::move(later), sp.tomorrow = std::move(tomorrow);
     return w;
 }

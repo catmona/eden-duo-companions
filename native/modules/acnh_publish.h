@@ -375,6 +375,9 @@ private:
     int SeasonColumn(const live::LiveSnapshot& s, const char* name);
     std::vector<int> WeatherDay(const live::LiveSnapshot& s);
     uint64_t WeatherKey(const live::LiveSnapshot& s);
+    void ReadWeather(const live::LiveSnapshot& s);
+    std::vector<int> weather_day;
+    uint64_t weather_key = 0;
     /// The game's weather type at the current hour (GetWeatherType 0x98d8a8), -1 unknown.
     int WeatherNow(const live::LiveSnapshot& s);
     /// Calendar-event day test of the event manager (CalendarEventParam), for IsSeasonal's

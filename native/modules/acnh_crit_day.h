@@ -32,8 +32,32 @@ Months MonthsOn(int mo, int d, int days, Hours hours) {
 
 struct Split {
     std::vector<std::pair<int, Months>> now, later, tomorrow;
+    std::vector<int> absent;
     int this_month = 0;
 };
+
+struct Coming {
+    int month = 0;
+    bool first = false, again = false;
+    std::vector<int> who;
+};
+template <class Hours>
+Coming NextMonth(const std::vector<int>& absent, int mo, Hours hours) {
+    Coming o;
+    for (int d = 1; d <= 12 && o.who.empty(); ++d) {
+        o.month = (mo - 1 + d) % 12 + 1;
+        for (const int i : absent)
+            if (hours(i, o.month))
+                o.who.push_back(i);
+    }
+    for (const int i : o.who) {
+        bool seen = false;
+        for (int m = 1; m <= mo; ++m)
+            seen |= hours(i, m) != 0;
+        (seen ? o.again : o.first) = true;
+    }
+    return o;
+}
 
 template <class Hours>
 Split Classify(const std::vector<int>& todo, int h, Hours hours) {
@@ -48,6 +72,8 @@ Split Classify(const std::vector<int>& todo, int h, Hours hours) {
             out.later.push_back({i, m});
         else if (m.next)
             out.tomorrow.push_back({i, m});
+        else
+            out.absent.push_back(i);
     }
     return out;
 }
