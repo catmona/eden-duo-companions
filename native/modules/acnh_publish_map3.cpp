@@ -15,6 +15,7 @@
 #include "acnh_catalog.h"
 #include "acnh_critters.h"
 #include "acnh_lang.h"
+#include "acnh_museum.h"
 
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
 #include <sys/system_properties.h>
@@ -606,22 +607,19 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         std::vector<Row>& rows = kind_rows[k];
         std::vector<Row>& finds = kind_finds[k];
         if (ok)
-            for (const auto& c : cat->Critters(k)) {
+            for (const auto& c : cat->CritterRows(k)) {
                 if (xs.Collected(c.item) || !(CritterHours(*cat, k, c.item, s.mo, s.hemi) & (1u << s.h)))
                     continue;
-                // WHY: the rod's junk is in the fish table, and the two dived ones are sea creatures
-                if (k == 1) {
-                    const std::string en = cat->ItemName(Lang::USen, c.item);
-                    if (en == "boot" || en == "old tire" || en == "empty can" || en == "squid" || en == "sea butterfly")
-                        continue;
-                }
                 const auto* it = cat->FindItem(c.item);
-                // WHY: the dive table (SeafoodStatusParam) also holds the Pearl (UnitIconPearl) and the communicator part (UnitIconPirateQuest); ItemParam names the 40 creatures "FtrDiveFish.."
-                if (k == 2 && it && !it->res_name.starts_with("FtrDiveFish")) {
-                    finds.push_back({c.uid, c.item, 0});
+                if (!it || !museum::Takes(k, it->res_name)) {
+                    if (it && k == 2)
+                        finds.push_back({c.uid, c.item, 0});
                     continue;
                 }
-                rows.push_back({c.uid, c.item, it && it->price > 0 ? it->price / 4 : 0});
+                // WHY: the two dived ones stand in the fish table
+                if (const std::string en = k == 1 ? cat->ItemName(Lang::USen, c.item) : std::string{}; en == "squid" || en == "sea butterfly")
+                    continue;
+                rows.push_back({c.uid, c.item, it->price > 0 ? it->price / 4 : 0});
             }
         std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.price > b.price; });
     }

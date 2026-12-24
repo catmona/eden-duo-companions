@@ -1524,12 +1524,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     }
     {
         live::ExtraReader::Need xn;
-        const bool card = !card_who.empty();
-        xn.book = page == 3 || warm || card || pg2_scr == 5 || MomentAt(s) == 7;
-        xn.today = page == 5 || page == 1 || page == 2 || page == 3 || warm || card;
-        xn.map = page == 1 || page == 5 || HomeUnder() || warm || talk.who == NpcLabel("Isabelle") || (s.player_ok && TalkSession::Talks(s.player.name)) ||
-                 s.stage_name.rfind("NpcHouse", 0) == 0;
-        xn.daily = true;
+        xn.book = xn.today = xn.map = xn.daily = true;
         if (xn.daily) {
             static const char* const Today[] = {"GetEmoticonTodayFlag", "RcoGotLoginBonusToday",
                                                 "IsGetMessageBottle",   "SkkTalkTodayFlag",

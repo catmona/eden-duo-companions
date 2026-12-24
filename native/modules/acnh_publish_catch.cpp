@@ -101,7 +101,7 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
         const int id = std::atoi(forced.c_str());
         const std::string want = Lower(forced);
         for (int kk = 0; kk < 3 && k < 0; ++kk)
-            for (const auto& c : cat->Critters(kk))
+            for (const auto& c : cat->CritterRows(kk))
                 if ((id > 0 && c.item == id) || (id <= 0 && Lower(cat->ItemName(Lang::USen, c.item)) == want)) {
                     k = kk, item = c.item;
                     break;
@@ -110,7 +110,7 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
     o_catch.Clear();
     int idx = -1;
     if (k >= 0 && cat) {
-        const auto& all = cat->Critters(k);
+        const auto& all = cat->CritterRows(k);
         for (size_t i = 0; i < all.size(); ++i)
             if (all[i].item == item)
                 idx = static_cast<int>(i);
@@ -139,7 +139,7 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
         }
         return;
     }
-    const auto& c = cat->Critters(k)[idx];
+    const auto& c = cat->CritterRows(k)[idx];
     const bool de = lang == static_cast<int>(Lang::EUde);
     const Lang l = static_cast<Lang>(std::max(lang, 0));
     std::string nm = ItemTitle(s, c.item);

@@ -319,7 +319,7 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
     }
     o_sold.T("sold.more.v", rest_v > 0 ? Num(rest_v) : "");
     o_sold.I("sold.more.vb", rest_v > 0 ? 1 : 0);
-    o_sold.I("sold.more.bx", mw + 10 + (rest ? 8 + 46 * std::min(rest, 6) : 0));
+    o_sold.I("sold.more.bx", rest ? 691 - DrawnW(widths, Num(rest_v), 26) : mw + 10);
     o_sold.T("sold.more", more);
     o_sold.I("sold.more.on", more.empty() ? 0 : 1);
     o_sold.I("sold.more.off", more.empty() ? 1 : 0);
