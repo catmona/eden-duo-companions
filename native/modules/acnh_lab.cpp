@@ -597,6 +597,7 @@ void Unread(std::string_view part, live::LiveSnapshot& s, live::ExtraSnapshot& x
     if (part == "extra") {
         live::ExtraSnapshot off;
         off.others = xs.others;
+        off.home = xs.home;
         off.field_ok = xs.field_ok, off.field = xs.field, off.field_rev = xs.field_rev;
         off.field_y = xs.field_y, off.field_m = xs.field_m, off.field_d = xs.field_d, off.land_id = xs.land_id;
         off.online_ok = false;
@@ -641,8 +642,6 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
         for (const J& p : v->a)
             out.gap_parts.push_back(p.s);
     }
-    if (const J* v = doc.Get("forget"))
-        out.forget = v->I() != 0;
     if (const J* v = doc.Get("step_ms"))
         out.step_ms = std::clamp(static_cast<int>(v->I()), 5, 100);
     if (const J* v = doc.Get("props"))

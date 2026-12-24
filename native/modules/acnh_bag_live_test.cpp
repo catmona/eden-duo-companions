@@ -551,7 +551,9 @@ void AChangeThatNeverLinksEndsSoon() {
             for (; ticks < 2500 && a.writer.DriveBusy(); ++ticks)
                 a.Tick(cancel ? Game::Held() : Game::Outside());
             const int least = 180, most = cancel ? 200 : 400;
-            if (ticks < least || ticks > most || a.Hand() != Net || !ToolInItsSlot(a) || CountRods(a) != 2) {
+            // WHY: the game may still link the slot it was given, so without a link the two tools stay exchanged in the pockets
+            const bool exchanged = a.Pocket(1) == OldRod && a.Pocket(2) == Rod, kept = a.Pocket(1) == Rod && a.Pocket(2) == OldRod;
+            if (ticks < least || ticks > most || a.Hand() != Net || !ToolInItsSlot(a) || CountRods(a) != 2 || !(c.slot == 2 ? exchanged : kept)) {
                 std::printf("FAIL %s, the game never links, cancelled=%d: busy for %d ticks, hand %s\n", c.what, cancel, ticks, a.Hand() == Net ? "as before" : "changed");
                 ++fails;
             }

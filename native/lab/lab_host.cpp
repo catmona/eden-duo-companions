@@ -710,8 +710,6 @@ int main(int argc, char** argv) {
                     shown = now.snap, shown_xs = now.xs;
                     acnh::LiveLabSet(live, now);
                 }
-            if (scn.forget)
-                g_host.out = seeded;
             acnh::lab::AdvanceMs(scn.step_ms);
             acnh::LiveSample(live, api);
             acnh::LiveTick(live, api);

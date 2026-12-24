@@ -30,6 +30,13 @@ int main() {
     CHECK(p.Due(12200));
     p.Take({0xFF, 0xD8, 1}, 7);
     CHECK(!p.jpeg.empty() && p.jpeg[2] == 1);
+    const uint64_t rev = p.rev;
+    p.Drop();
+    CHECK(p.jpeg.empty() && p.rev == rev + 1);
+    p.For(1);
+    CHECK(p.Due(12300));
+    p.Take({0xFF, 0xD8, 1}, 7);
+    CHECK(!p.jpeg.empty() && p.rev == rev + 2);
     std::printf(fails ? "FAIL %d\n" : "PASS\n", fails);
     return fails ? 1 : 0;
 }

@@ -1703,7 +1703,7 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
     const uint64_t serial = live.snap.serial;
     live.snap = live.lab_scn.snap;
     live.snap.home = live.lab_scn.xs.home;
-    home_island::House(live.snap, live.snap.home != 0);
+    home_island::House(live.snap, live.snap.home == 1);
     live.snap.serial = serial + 1;
     live.publisher.LabExtra(&live.lab_scn.xs);
     return true;

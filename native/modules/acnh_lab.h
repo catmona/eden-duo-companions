@@ -49,7 +49,6 @@ struct Scenario {
     bool later_has_snap = false; ///< "later":{"snap":{..}}: the snapshot changes at later_ms too (a clock read that fails)
     live::LiveSnapshot later_snap;
     std::vector<Step> steps;
-    bool forget = false;
     int gap = 0;
     std::vector<std::string> gap_parts = {"save"};
     /// "force":{bind:value}: module outputs the scenario pins after every publish (a whole number -> i64, else text),
