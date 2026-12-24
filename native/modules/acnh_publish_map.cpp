@@ -543,8 +543,7 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
     key = MixStr(key, Utf16ToUtf8(s.island_name));
     key = MixStr(key, Utf16ToUtf8(s.player_name));
     key = Mix(key, ribbon::ColourKey());
-    const int look_now = theme::Active();
-    const int map_look = look_now == 1 ? 2 : look_now == 2 ? 3 : (s.h >= 19 || s.h <= 4 || look_now == 3) ? 1 : 0;
+    const int map_look = theme::MapLook(s.h >= 19 || s.h <= 4);
     const bool map_night = map_look != 0;
     key = Mix(key, static_cast<uint64_t>(map_look));
     key = Mix(key, static_cast<uint64_t>(bar_rows + 1));

@@ -1030,13 +1030,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         if (Action(run.c_str(), press_arg) && stamp)
             land_ms = live::NowMs();
     }
-    {
-        const bool was = craft_pg;
-        craft_pg = craft.Step(s.player_ok && s.camera_ok, s.player.name, s.camera.name, s.phone_open,
-                              live::NowMs()) == CraftGate::Craft;
-        if (craft_pg && !was)
-            diy_sel = 0;
-    }
+    craft_pg = craft.Step(s.player_ok && s.camera_ok, s.player.name, s.camera.name, s.phone_open,
+                          live::NowMs()) == CraftGate::Craft;
     const int page = craft_pg ? 4 : this->page;
     if (s.lang_ok) {
         const Lang l = LangFromFolder(s.lang_folder, Lang::Count);
@@ -1824,7 +1819,7 @@ bool Publisher::Action(const char* action, int64_t a) {
                 ++crit_list;
             }
             if (v == 4)
-                diy_sel = 0;
+                DiyFirst();
         }
         page = v;
         return true;
@@ -1923,20 +1918,21 @@ bool Publisher::Action(const char* action, int64_t a) {
         const int count = std::max<int>(1, static_cast<int>(diy_cats.size()));
         diy_cat = n == "diy_cat" ? std::clamp(v, 0, count - 1)
                                  : (diy_cat + count + (v < 0 ? -1 : 1)) % count;
-        diy_sel = 0;
+        DiyFirst();
         ++diy_list;
         return true;
     }
     if (n == "diy_filter") {
-        if (std::clamp(v, 0, 3) != diy_filter)
+        int& filter = diy_game ? bench_filter : diy_filter;
+        if (std::clamp(v, 0, 3) != filter)
             diy_flt_ms = live::NowMs();
-        diy_filter = std::clamp(v, 0, 3);
-        diy_sel = 0;
+        filter = std::clamp(v, 0, 3);
+        DiyFirst();
         ++diy_list;
         return true;
     }
     if (n == "diy_sel") {
-        diy_sel = std::max(v, 0);
+        diy_tap = std::max(v, 0);
         return true;
     }
     if (n == "phone_pg") {

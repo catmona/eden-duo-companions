@@ -23,6 +23,7 @@ namespace {
 thread_local int t_mode = 0;
 thread_local bool t_c2 = false;
 std::atomic<int> g_active{0};
+std::atomic<bool> g_told{false};
 // WHY: after a module restart the runtime still has the old pictures of "ui/th", so the sequence does not start at 0
 std::atomic<int> g_seq{static_cast<int>(std::chrono::steady_clock::now().time_since_epoch().count() / 1000000 & 0x7fffff)};
 std::atomic<void (*)(void*, const char*, const char*)> g_publish{nullptr};
@@ -415,6 +416,8 @@ bool Sentinel(std::string_view logical, Image& out) {
     const int n = std::atoi(std::string{logical.substr(head.size())}.c_str()) - 1;
     if (n >= 0 && g_active.exchange(n % 4) != n % 4)
         g_seq.fetch_add(1);
+    if (n >= 0)
+        g_told = true;
     out = Image{1, 1};
     return true;
 }
@@ -448,6 +451,12 @@ Rgba Strip() {
 
 int Active() {
     return g_active.load();
+}
+int MapLook(bool clock_night) {
+    if (!g_told)
+        return clock_night;
+    constexpr int Looks[] = {0, 2, 3, 1};
+    return Looks[g_active.load() & 3];
 }
 int Sequence() {
     return g_seq.load() & 0xffffff;

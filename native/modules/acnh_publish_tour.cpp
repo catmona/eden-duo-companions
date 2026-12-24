@@ -38,8 +38,7 @@ TourPreset pub::FindTourPreset(Catalog* cat, int tour_id) {
 
 void Publisher::BuildTour(const live::LiveSnapshot& s) {
     const int id = s.stage_name.starts_with("MysteryTour") ? s.tour_id : -1;
-    const int look_now = theme::Active();
-    const int look = look_now == 1 ? 2 : look_now == 2 ? 3 : (s.h >= 19 || s.h <= 4 || look_now == 3) ? 1 : 0;
+    const int look = theme::MapLook(s.h >= 19 || s.h <= 4);
     const TourPreset p = FindTourPreset(services.catalog, id);
     // WHY: the map image is 752 x 928 at the mystery page's sea panel (20, 128): patch_rdmap1.mystery_final, moved by patch_r1220map2
     constexpr int MapW = 752, MapH = 928, PanelX = 20, PanelY = 128;

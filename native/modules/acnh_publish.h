@@ -437,8 +437,8 @@ private:
     int64_t chk_day = 0;
     std::unordered_map<std::string, chk_pop::Auto> chk_auto;
     int64_t chk_auto_day = 0;
-    std::array<std::string, 12> todo_what;  ///< the words of txt.chk.td.1 to 12
-    std::array<std::string, 3> todo_often; ///< every day, once, every week
+    std::array<std::string, 12> todo_what;
+    std::array<std::string, 3> todo_often;
     int64_t ChkAutoMs(const std::string& key, bool on);
     /// every checklist row the game decides, by its name in chk.auto.<name>; 1 = done, 0 = open or
     /// not known (then the saved tap stands). UpdateDaily runs on each sample, on any page.
@@ -467,6 +467,13 @@ private:
     int crit_card = -1; ///< critter card: -1 shut, 0..4 a Here now row, 5..6 a Later today row
     int bag_sel = -2, crit_kind = 0, crit_filter = 0, crit_sel = 0; ///< bag: -2 = first item at next publish
     int diy_cat = 0, diy_filter = 0, diy_sel = 0;
+    int bench_filter = 0, diy_place = 0, diy_tap = -1;
+    int64_t diy_uid = -1;
+    bool diy_game = false;
+    void DiyFirst() {
+        diy_uid = diy_tap = -1;
+        diy_place = 0;
+    }
     int diy_strip = 0;
     int diy_shown = -1;
     bool diy_app = false;

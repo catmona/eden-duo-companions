@@ -386,7 +386,6 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
             }
         }
     }
-    // WHY: one size per list (type_table.py, SHARED-FIXES 14): a title too long for its line draws every row at its size
     if (std::any_of(rows_drawn.begin(), rows_drawn.end(), [](const auto& r) { return r.second >= 24; }))
         for (size_t i = 0; i < rows_drawn.size(); ++i) {
             const auto [reward, bar] = rows_drawn[i];
@@ -701,7 +700,6 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
             ws = of(chk_field.watered, chk_field.flowers);
         rows.push_back({de ? "Blumen gießen" : "Water flowers", ws, "icon/menu/Watering", wd > 0});
     }
-    // WHY: the page's Today card has six places: the day's four jobs and two for who is here and whose birthday is near
     const size_t room = rows.empty() ? 0 : rows.size() + 2;
     bool gift = false;
     for (const auto& [day, who] : bd)
@@ -727,8 +725,10 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
                         {"tkk", "K.K. plays tonight", "K.K. spielt heute Abend", false},
                         {"gst", "", "", true},
                         {"gul", "", "", true}};
+    std::vector<Row> guests;
+    std::vector<std::string> names;
     for (const auto& v : Vs)
-        if (rows.size() < room && here(v.who)) {
+        if (here(v.who)) {
             const std::string lab = *std::find_if(vis.begin(), vis.end(), [&](const std::string& x) { return x.starts_with(v.who); });
             // WHY: in STR_SNpcName gst is Wisp, gul is Gulliver and gulB his pirate Gullivarrr
             std::string nm = Msg("String/Npc/STR_SNpcName", lab, v.named ? std::string{} : lab);
@@ -739,9 +739,24 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
             }
             if (nm.empty())
                 continue;
-            rows.push_back({v.named ? (de ? nm + " helfen" : "Help " + nm) : std::string{de ? v.de : v.en}, "",
-                            "icon/npc/" + lab, talked(lab)});
+            guests.push_back({v.named ? (de ? nm + " helfen" : "Help " + nm) : std::string{de ? v.de : v.en}, "",
+                              "icon/npc/" + lab, talked(lab)});
+            names.push_back(nm);
         }
+    const size_t left = room - rows.size();
+    if (guests.size() > left && left > 0) {
+        Row rest = guests[left - 1];
+        rest.t = names[left - 1];
+        for (size_t i = left; i < guests.size(); ++i) {
+            rest.t += (i + 1 < guests.size() ? ", " : de ? " und " : " and ") + names[i];
+            rest.done = rest.done && guests[i].done;
+        }
+        rest.t += de ? " sind hier" : " are here";
+        guests.resize(left);
+        guests.back() = rest;
+    }
+    if (left > 0)
+        rows.insert(rows.end(), guests.begin(), guests.end());
     int done = 0;
     for (size_t i = 0; i < rows.size(); ++i) {
         const std::string p = "td.v." + std::to_string(i) + ".";

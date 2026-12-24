@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "acnh_pick.h"
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -672,8 +673,8 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     key = MixBytes(key, s.recipe_fav.data(), 0x100);
     key = MixItems(key, s.pockets);
     key = Mix(key, static_cast<uint64_t>(s.chest_hash));
-    key = Mix(key, (uint64_t(diy_cat + 1) << 32) | (uint64_t(diy_filter + 1) << 16) |
-                       uint64_t(diy_sel + 1));
+    key = Mix(key, (uint64_t(diy_cat + 1) << 32) | (uint64_t(diy_filter + 1) << 16) | uint64_t(bench_filter + 1));
+    key = Mix(key, (uint64_t(diy_uid + 1) << 32) | (uint64_t(diy_tap + 1) << 16) | uint64_t(diy_place + 1));
     for (const char* f :
          {"MainmenuRecipe_v2", "OpenDIYRecipeEtcCategory", "OpenDIYRecipeSeasonCategory",
           "HotelUnlockDIYTrade", "HasLookMyHouseExplain"})
@@ -681,8 +682,12 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     key = Mix(key, (uint64_t(s.y) << 24) | (uint64_t(s.mo) << 16) | (uint64_t(s.d) << 8) |
                        uint64_t(s.hemi + 1));
     key = Mix(key, s.case_table != nullptr);
-    // WHY: with the game's own recipe list open (workbench, DIY app) a second list under it was refused (owner, 12-08)
     const bool game_list = craft_pg || diy_app;
+    if (game_list != diy_game) {
+        diy_game = game_list;
+        bench_filter = 0;
+    }
+    const int filter = game_list ? bench_filter : diy_filter;
     key = Mix(key, game_list);
     const uint64_t base = key;
     key = Mix(base, diy_pop.Key(live::NowMs()));
@@ -795,16 +800,21 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     if (diy_cat < 0 || diy_cat >= static_cast<int>(diy_cats.size()))
         diy_cat = 0;
     const DiyCatDef& cdef = DiyCats[diy_cats[diy_cat]];
+    if (diy_tap >= 0) {
+        diy_uid = diy_tap < static_cast<int>(diy_rows.size()) ? recipes[diy_rows[diy_tap]].uid : -1;
+        diy_place = diy_tap;
+        diy_tap = -1;
+    }
     diy_rows.clear();
     for (const int i : known) {
         const auto& r = recipes[i];
         if (!in_cat(cdef, r))
             continue;
-        if (diy_filter == 1 && !can(r, true))
+        if (filter == 1 && !can(r, true))
             continue;
-        if (diy_filter == 2 && !bit(s.recipe_fav, r.uid))
+        if (filter == 2 && !bit(s.recipe_fav, r.uid))
             continue;
-        if (diy_filter == 3 && bit(s.recipe_made, r.uid))
+        if (filter == 3 && bit(s.recipe_made, r.uid))
             continue;
         diy_rows.push_back(i);
     }
@@ -839,9 +849,9 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     }
     // WHY: the app's own empty-list messages: MenuRecipe 0901 favourites, 0902 craftable, 0905 seasonal, 0904 any other category
     const bool chip = cat_known > 0 && cdef.rule != DiyRule::Seasonal;
-    const char* empty = cdef.rule == DiyRule::Favorites || (chip && diy_filter == 2) ? "0901"
+    const char* empty = cdef.rule == DiyRule::Favorites || (chip && filter == 2) ? "0901"
                         : cdef.rule == DiyRule::Craftable || cdef.rule == DiyRule::CraftableBoth ||
-                                (chip && diy_filter == 1)
+                                (chip && filter == 1)
                             ? "0902"
                         : cdef.rule == DiyRule::Seasonal ? "0905"
                                                          : "0904";
@@ -863,9 +873,16 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     const std::string cname = Msg("String/STR_CategoryName", cdef.label);
     o_diy.T("diy.cat.sel.name", cname);
     o_diy.I("diy.cat.sel.w", widths.Measure(cname));
-    o_diy.I("diy.filter", diy_filter);
-    if (diy_sel < 0 || diy_sel >= static_cast<int>(diy_rows.size()))
-        diy_sel = diy_rows.empty() ? -1 : 0;
+    o_diy.I("diy.filter", filter);
+    std::vector<int64_t> uids;
+    for (const int i : diy_rows)
+        uids.push_back(recipes[i].uid);
+    diy_sel = pick::Row(uids, diy_uid, diy_place);
+    if (diy_sel >= 0) {
+        diy_uid = uids[diy_sel];
+        if (!game_list)
+            diy_place = diy_sel;
+    }
     o_diy.I("diy.sel", diy_sel);
     for (size_t j = 0; j < diy_rows.size(); ++j) {
         const auto& r = recipes[diy_rows[j]];
@@ -975,9 +992,9 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
                                         : Msg("String/STR_CategoryName", lab[f], fb[f]);
         o_diy.T("diy.v5.c" + num(f), name + " " + num(n));
     }
-    o_diy.T("diy.v5.sec", diy_filter == 1 ? std::string{de ? "Jetzt machbar" : "Can make now"}
-                                          : Msg("String/STR_CategoryName", diy_filter == 2 ? "0903" : "3101",
-                                                diy_filter == 2 ? "Favorites" : "All"));
+    o_diy.T("diy.v5.sec", filter == 1 ? std::string{de ? "Jetzt machbar" : "Can make now"}
+                                          : Msg("String/STR_CategoryName", filter == 2 ? "0903" : "3101",
+                                                filter == 2 ? "Favorites" : "All"));
     const std::string dsub = de ? num(cat_known) + " von " + num(cat_total) + " Rezepten bekannt"
                                 : num(cat_known) + " of " + num(cat_total) + " recipes known";
     o_diy.T("diy.v5.sub", dsub);
