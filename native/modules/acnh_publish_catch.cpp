@@ -168,11 +168,14 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
     put("catch.band.in", given);
     o_catch.T("catch.band.in.txt", de ? "Schon im Museum" : "Already in the museum");
     {
-        std::string w = info.place[de ? 1 : 0];
+        std::string w = info.place[de ? 1 : 0], h;
         const uint32_t hrs = s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 ? CritterHours(*cat, k, c.item, s.mo, s.hemi) : 0;
         if (hrs)
-            w += (w.empty() ? "" : "  ·  ") + CatchHours(hrs, de);
-        o_catch.T("catch.where", w);
+            h = CatchHours(hrs, de);
+        o_catch.T("catch.place", w);
+        o_catch.T("catch.hours", h);
+        put("catch.both", !w.empty() && !h.empty());
+        o_catch.T("catch.where", w + (w.empty() || h.empty() ? "" : "  ·  ") + h);
     }
     const auto* it = cat->FindItem(c.item);
     const int64_t nook = it && it->price > 0 ? it->price / 4 : 0;

@@ -1477,7 +1477,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             draw::Composite(
                 grid,
                 draw::Resize(draw::Tint(art.Tex("MenuRecipe", "WorkBenchUnitSizeMark^s"),
-                                        C("d5c79c00"), C("3e1c05")),
+                                        C("d5c79c00"), C(theme::Mode() ? "fff6dc" : "3e1c05")),
                              60, 60),
                 0, 0);
             out = draw::Fit(grid, key.Num("s", 44), key.Num("s", 44));
@@ -1521,7 +1521,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             if (k == "none") {
                 Image ghost = ui::ItemBadge(art, "made", d * 0.95);
                 for (size_t i = 3; i < ghost.rgba.size(); i += 4)
-                    ghost.rgba[i] = static_cast<uint8_t>(ghost.rgba[i] * 3 / 10);
+                    ghost.rgba[i] = static_cast<uint8_t>(ghost.rgba[i] * (theme::Mode() ? 5 : 3) / 10);
                 if (!ghost.Empty())
                     draw::PasteC(out, ghost, out.w / 2.0, out.h / 2.0);
                 return true;

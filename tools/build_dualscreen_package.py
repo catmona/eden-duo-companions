@@ -60,6 +60,9 @@ IGNORED_SUFFIXES = {
 }
 
 
+MAX_METADATA_BYTES = 4 * 1024 * 1024
+
+
 class PackageError(ValueError):
     """An input package does not satisfy the archive contract."""
 
@@ -78,6 +81,18 @@ def read_json(path: Path) -> dict:
     if not isinstance(value, dict):
         raise PackageError(f"{path} must contain a JSON object")
     return value
+
+
+def manifest_text(manifest: dict, compact: bool) -> str:
+    if compact:
+        return json.dumps(manifest, ensure_ascii=False, separators=(",", ":")) + "\n"
+    return json.dumps(manifest, indent=1, ensure_ascii=False) + "\n"
+
+
+def is_compact(path: Path) -> bool:
+    # WHY: the runtime and the installer refuse a manifest.json over 4 MiB, and indenting a compact one can pass that
+    text = path.read_text(encoding="utf-8").strip()
+    return text == manifest_text(json.loads(text), True).strip()
 
 
 def source_title_id(manifest: dict, override: str | None) -> str:
@@ -162,6 +177,25 @@ def parse_module(value: str) -> tuple[str, Path]:
     return platform, module_path
 
 
+def check_data_file(dualscreen: Path, manifest: dict) -> None:
+    """A manifest with "_data": {"file", "md5"} keeps values in that file: the two belong together."""
+    if "_data" not in manifest:
+        return
+    mark = manifest["_data"]
+    name = mark.get("file") if isinstance(mark, dict) else None
+    digest = mark.get("md5") if isinstance(mark, dict) else None
+    if not isinstance(name, str) or not isinstance(digest, str) or not name or PurePosixPath(name).name != name:
+        raise PackageError('dualscreen/manifest.json "_data" needs a plain "file" name and its "md5"')
+    path = dualscreen / name
+    if not path.is_file():
+        raise PackageError(f'dualscreen/manifest.json names the data file {name} in "_data", but it is missing')
+    data = path.read_bytes()
+    if len(data) > MAX_METADATA_BYTES:
+        raise PackageError(f"dualscreen/{name} is {len(data)} bytes; the runtime reads at most {MAX_METADATA_BYTES}")
+    if hashlib.md5(data).hexdigest() != digest.lower():
+        raise PackageError(f"dualscreen/{name} does not belong to this manifest.json (md5 differs)")
+
+
 def validate_staged_package(staged: Path, package_manifest: dict, expected_title: str) -> None:
     """Validate the parts the runtime and installer need before archiving."""
     if package_manifest.get("format") != 1:
@@ -201,6 +235,7 @@ def validate_staged_package(staged: Path, package_manifest: dict, expected_title
                 raise PackageError(f"manifest file reference is missing: {value}")
 
     check_file_references(ds_manifest)
+    check_data_file(staged / "dualscreen", ds_manifest)
 
     # A manifest that gates a widget's visibility on the host's `build_match` config key is
     # relying on the host finding a per-build `<BUILD16>.json` data file in this same package
@@ -339,13 +374,12 @@ def build_package(
         # untouched.  Existing, differing IDs are rejected instead of silently retargeting them.
         staged_manifest_path = staged_dualscreen / "manifest.json"
         staged_manifest = read_json(staged_manifest_path)
+        compact = is_compact(staged_manifest_path)
         source_manifest_title = staged_manifest.get("title_id")
         if source_manifest_title is not None and title_id(str(source_manifest_title), "manifest title_id") != expected_title:
             raise PackageError("source dualscreen manifest title_id does not match package title")
         staged_manifest["title_id"] = expected_title
-        staged_manifest_path.write_text(
-            json.dumps(staged_manifest, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
-        )
+        staged_manifest_path.write_text(manifest_text(staged_manifest, compact), encoding="utf-8")
 
         package_manifest = {
             "format": 1,
@@ -387,9 +421,7 @@ def build_package(
         # there as well as at archive level so installers and the runtime validate the same bytes.
         if "module" in package_manifest:
             staged_manifest["module"] = package_manifest["module"]
-            staged_manifest_path.write_text(
-                json.dumps(staged_manifest, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
-            )
+            staged_manifest_path.write_text(manifest_text(staged_manifest, compact), encoding="utf-8")
 
         (staged / "package.json").write_text(
             json.dumps(package_manifest, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"

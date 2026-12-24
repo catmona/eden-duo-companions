@@ -3,13 +3,16 @@
 
 #include "acnh_event_card.h"
 #include "acnh_fortune.h"
+#include "acnh_on_hand.h"
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
+#include "acnh_date_words.h"
 #include "acnh_msbt.h"
 #include "acnh_romfs.h"
+#include "acnh_stack_key.h"
 #include "acnh_tex.h"
 
 #include <algorithm>
@@ -29,8 +32,6 @@
 namespace acnh {
 
 namespace {
-const char* const MonDeS[] = {"Jan.", "Feb.", "März", "Apr.", "Mai",  "Juni",
-                              "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."};
 struct CardRole {
     const char* lab;
     int kind;
@@ -120,9 +121,15 @@ float EaseOut(float p) {
 }
 }
 
+bool Publisher::TalkNamed(const std::string& who) {
+    return who.empty() || !services.catalog || lang < 0 || !Msg("String/Npc/STR_SNpcName", who).empty() ||
+           !services.catalog->VillagerName(static_cast<Lang>(lang), who).empty();
+}
+
 void Publisher::BuildScene(const live::LiveSnapshot& s, bool ready, Out& o) {
     const uint64_t now = live::NowMs();
-    talk.Step({.player = s.player_ok ? std::string_view{s.player.name} : std::string_view{},
+    if (s.SceneKnown() || !ready || s.stage_name == "Title")
+        talk.Step({.player = s.player_ok ? std::string_view{s.player.name} : std::string_view{},
                .free = s.free,
                .away = !ready || s.loading || (s.phone_open && !PhoneDriveBusy()) || s.stage_name == "Title" || xs.online,
                .talker = s.talk_label,
@@ -131,10 +138,13 @@ void Publisher::BuildScene(const live::LiveSnapshot& s, bool ready, Out& o) {
                .now = now});
     BuildEvents(s);
     talk.Keep(std::find(ev_live_who.begin(), ev_live_who.end(), talk.who) != ev_live_who.end());
-    bool up = talk.Shown() && talk.who != "fox" && talk.who != "sza";
+    bool up = s.SceneKnown() && talk.Shown() && talk.who != "fox" && talk.who != "sza";
+    // WHY: a shopkeeper gets no talk screen of their own (DESIGN.md, owner 12-16): Mabel in the plaza keeps Home
+    if (up && talk.phase == TalkSession::Phase::Talk)
+        up = talk.who != "hgh" && TalkNamed(talk.who) && ShopTalkRead(talk.who, s) && MomentTalkRead(talk.who, s) && VisitorRead(talk.who, s);
 #if EDEN_ACNH_DIAGNOSTICS
     PollCardPreview(now);
-    up = up || (!pv.who.empty() && pv.who != "sza");
+    up = up || (!pv.who.empty() && pv.who != "sza" && TalkNamed(pv.who));
 #endif
     // WHY: inside NpcHouse<N>, NpcHouseList.HouseList[N].NpcList[0] (s8 at +0x1C4 of the N-th 0x12E8 record) is the owner's resident slot
     std::string house_in;
@@ -192,7 +202,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             lang = pv.lang;
         own = pv.own;
     }
-    const bool at_home = !house_who.empty() && pv.who.empty() && !talk.Shown();
+    const bool at_home = !house_who.empty() && pv.who.empty();
     tk_house = at_home;
     const std::string who = !pv.who.empty() ? pv.who : at_home ? house_who : up ? talk.who : cc.phase != 0 ? std::string{} : s.talk_near;
     card_who = who;
@@ -221,7 +231,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     if (!ci)
                         continue;
                     const bool card = ci->label == "DIYRecipe";
-                    const uint32_t k = uint32_t(it.id) << 16 | (card ? it.free & 0xFFFF : 0);
+                    const uint32_t k = StackKey(it.id, it.free, ci->label);
                     auto f = std::find_if(c.begin(), c.end(), [k](const auto& p) { return p.first == k; });
                     (f == c.end() ? c.emplace_back(k, 0) : *f).second += card ? 1 : pub::StackCount(*cat, it);
                 }
@@ -434,9 +444,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 Catalog* cat = services.catalog;
                 if (cat)
                     name = cat->VillagerName(static_cast<Lang>(std::max(lang, 0)), who);
-                tk_mode = name.empty() ? 2 : 1;
-                if (name.empty())
-                    name = L("Chatting", "Im Gespräch");
+                tk_mode = name.empty() ? 0 : 1;
                 // WHY: save byte 2 is in NHSE VillagerPersonality order; the first four are male, which picks the species text "<race>_M" / "_F"
                 static const char* const PersEn[] = {"Lazy",   "Jock",  "Cranky", "Smug",
                                                      "Normal", "Peppy", "Snooty", "Sisterly"};
@@ -506,9 +514,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                         R r;
                         r.icon = 1;
                         r.type = 3;
-                        r.a = de ? std::to_string(v->birth_day) + ". " + MonDeS[v->birth_month - 1]
-                                 : std::string{pub::MonthShort[v->birth_month - 1]} + ". " +
-                                       std::to_string(v->birth_day);
+                        r.a = dates::Day(static_cast<Lang>(std::max(lang, 0)), [this](auto... a) { return Msg(a...); }, v->birth_month, v->birth_day);
                         r.cap = in == 0   ? L("Today!", "Heute!")
                                 : in == 1 ? L("Tomorrow", "Morgen")
                                           : (de ? "in " + std::to_string(in) + " Tagen"
@@ -527,7 +533,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     const auto* gi = cat->FindItem(gift_id);
                     std::string st;
                     if (gi && gi->label == "DIYRecipe") {
-                        if (s.save_ok && gift_free < 2048)
+                        if (s.recipes_ok && gift_free < 2048)
                             st = (s.recipe_collect[gift_free >> 3] >> (gift_free & 7)) & 1 ? L("Recipe already learned", "Rezept schon gelernt")
                                                                                          : L("New recipe", "Neues Rezept");
                     } else if ((gift_id >> 3) < gift_collect.size()) {
@@ -604,7 +610,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     }
                     if (in >= 0) {
                         tf.bday = std::to_string(b->birth_day);
-                        tf.bday_m = de ? std::string{MonDeS[b->birth_month - 1]} : std::string{pub::MonthShort[b->birth_month - 1]} + ".";
+                        tf.bday_m = dates::Month(static_cast<Lang>(std::max(lang, 0)), [this](auto... a) { return Msg(a...); }, b->birth_month);
                         tf.bday_in = in == 0   ? L("Birthday today!", "Geburtstag heute!")
                                      : in == 1 ? L("Birthday tomorrow", "Geburtstag morgen")
                                                : (de ? "Geburtstag in " + std::to_string(in) + " Tagen"
@@ -632,7 +638,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     const auto* gi = cat->FindItem(gift_id);
                     std::string st;
                     if (gi && gi->label == "DIYRecipe") {
-                        if (s.save_ok && gift_free < 2048)
+                        if (s.recipes_ok && gift_free < 2048)
                             st = (s.recipe_collect[gift_free >> 3] >> (gift_free & 7)) & 1 ? L("already learned", "schon gelernt")
                                                                                          : L("a new recipe", "neues Rezept");
                     } else if ((gift_id >> 3) < gift_collect.size()) {
@@ -689,7 +695,8 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     }
                     text_row(18, t1);
                     if (rows.back().type == 2)
-                        rows.back() = R{18, 1, std::to_string(gifts.size()) + L(" gift ideas in your pockets", " Geschenkideen in den Taschen")};
+                        rows.back() = R{18, 1, std::to_string(gifts.size()) + (gifts.size() == 1 ? L(" gift idea in your pockets", " Geschenkidee in den Taschen")
+                                                                                                    : L(" gift ideas in your pockets", " Geschenkideen in den Taschen"))};
                 }
             }
             if (rows.size() > 4)
@@ -704,7 +711,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             const int n = static_cast<int>(rows.size());
             const bool big = n >= 4 || owl;
             int pw = big || n == 3 ? 488 : 400, ph = big || n == 3 ? 610 : 500;
-            constexpr int ColW = 470, RowsTop = 90, MinGap = 40, Gap = 44, MaxRow = 200, MaxArt = 748;
+            constexpr int ColW = 470, RowsTop = 90, MinGap = 40, BoardGap = 34, Gap = 44, MaxRow = 200, MaxArt = 748;
             std::array<int, 4> rh{};
             int sum = 0;
             for (int k = 0; k < n; ++k)
@@ -718,6 +725,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             const int ah = panel_tap ? std::min(std::max(need, ph + foot), evcard::BoardImgH - 8 - 2 * Inset)
                                      : std::clamp(RowsTop + sum + n * Gap, ph + foot, MaxArt - 2 * (Inset - 26));
             const int gap = panel_tap ? (n > 1 ? std::min(evcard::PanelGap, (ah - evcard::PanelTop - evcard::PanelFoot - sum) / (n - 1)) : 0)
+                            : owl     ? BoardGap
                                       : n > 0 ? std::clamp((ah - RowsTop - sum) / n, MinGap, Gap) : 0;
             int spare = panel_tap ? 0 : ah - RowsTop - sum - n * gap;
             for (int k = 0; k < n && !owl && !panel_tap; ++k) {
@@ -853,6 +861,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     src += num("&g=", r.got) + num("&n=", r.all) + (r.icon < 0 ? num("&it=", -r.icon) : std::string{});
                     label(f + ".a", r.a, CardInk, piece, x, y + h / 2 - 39, 6);
                 } else {
+                    src += r.icon < 0 ? num("&it=", -r.icon) : std::string{};
                     label(f + ".a", r.a, CardInk, piece, x, r.type == 2 ? y + h / 2 - 41 : y + h / 2 - (panel_tap ? 17 : 15),
                           6);
                 }
@@ -876,13 +885,21 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
         }
     }
     tk_live = up && !at_home && !who.empty() && tk_mode > 0;
-    const bool house_up = at_home && !who.empty() && !page_priority::Yields(page_priority::Pg::TalkHouse, claims);
-    const bool card_wanted = ((up && tk_mode != 2) || at_home) && !rs_up;
-    const bool card_closing = cc.phase == 3 || (!card_wanted && (cc.phase == 1 || cc.phase == 2));
-    if (tk_live || house_up)
-        tk_on_last = tk_mode;
-    o.I("tk.on", tk_live || house_up ? tk_mode : card_closing ? tk_on_last : 0);
+    card_in = {up, at_home, !who.empty()};
     lang = game_lang;
+}
+
+void Publisher::CardSend(Out& o) {
+    const bool house_up = card_in.at_home && card_in.who && !page_priority::Yields(page_priority::Pg::TalkHouse, claims);
+    const bool card_wanted = (card_in.up || card_in.at_home) && !rs_up;
+    const bool panel_up = card_wanted && !card_in.at_home && card_in.who && tk_mode == 0 && talk.phase == TalkSession::Phase::Talk &&
+                          !page_priority::Yields(page_priority::Pg::TalkPanel, claims);
+    const bool card_closing = cc.phase == 3 || (!card_wanted && (cc.phase == 1 || cc.phase == 2));
+    const int tk_now = tk_live || house_up ? tk_mode : panel_up ? 2 : 0;
+    if (card_wanted)
+        tk_on_last = tk_now;
+    tk_sent = card_wanted ? tk_now : card_closing ? tk_on_last : 0;
+    o.I("tk.on", tk_sent);
     CardAnim(o, card_wanted);
     for (const auto& [n, v] : tc_out.ints)
         o.I(n, v);
@@ -890,15 +907,16 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
         o.T(n, v);
 }
 
-// WHY: the game's island has up to 10 residents
 void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string& who, const std::string& name,
                          const std::string& kick, bool resident) {
     const std::string pre = std::string{pub::Key} + "ui/", island = Utf16ToUtf8(s.island_name);
     const bool de = lang == static_cast<int>(Lang::EUde);
-    const bool chat = tk_mode == 2, card = tk_mode == 1;
+    const bool card = tk_mode == 1;
     const TalkFacts& f = tk_facts;
-    t.T("tk.sub", island.empty() || chat || tk_house || resident ? std::string{} : (de ? "Zu Besuch auf " : "Visiting ") + island);
-    t.I("tk.sub.on", !chat && !island.empty() && !resident && !tk_house ? 1 : 0);
+    const std::string sub = on_hand::AnotherIsland(s.stage_name) ? (de ? "Auf einer Geheiminsel" : "On a mystery island")
+                                                                 : (de ? "Zu Besuch auf " : "Visiting ") + island;
+    t.T("tk.sub", island.empty() || !card || tk_house || resident ? std::string{} : sub);
+    t.I("tk.sub.on", card && !island.empty() && !resident && !tk_house ? 1 : 0);
     t.T("tk.title", tk_house ? (de ? "Zu Hause" : "At home") : (de ? "Gespräch" : "Talking"));
     t.T("tk.name", card ? name : std::string{});
     t.T("tk.kick", card ? kick : std::string{});
@@ -995,35 +1013,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
         t.T("tk.kp." + std::to_string(slot), std::string{});
         t.T("tk.kp." + std::to_string(slot) + ".l", std::string{});
     }
-    t.I("tk.chat", chat ? 1 : 0);
-    t.I("tk.card", tk_mode == 1 ? 1 : 0);
-    std::vector<std::string> res;
-    const Bcsv* race = services.catalog ? services.catalog->Table("NmlNpcRaceParam") : nullptr;
-    for (const auto& rs : s.residents) {
-        if (!chat || !rs.present || !race || rs.species >= race->Rows() || res.size() >= 10)
-            continue;
-        char label[24];
-        std::snprintf(label, sizeof label, "%s%02d", race->Str(rs.species, Bcsv::Key("Label", "string8")).c_str(), rs.variant);
-        res.emplace_back(label);
-    }
-    if (chat && res.empty())
-        for (const auto& v : s.villagers)
-            if (v.label[0] && res.size() < 10)
-                res.emplace_back(v.label);
-    t.I("tk.chat.res", chat && !res.empty() ? 1 : 0);
-    const bool five = res.size() > 6;
-    for (int j = 0; j < 10; ++j) {
-        const std::string p = "tk.c" + std::to_string(j) + ".";
-        const bool on = j < static_cast<int>(res.size());
-        // WHY: trim=1 drops the face icon's empty margin
-        t.T(p + "face", on ? std::string{pub::Key} + "icon/npc/" + res[j] + "?s=150&trim=1" : std::string{});
-        t.T(p + "name", on ? services.catalog->VillagerName(static_cast<Lang>(std::max(lang, 0)), res[j]) : std::string{});
-        t.I(p + "on", on ? 1 : 0);
-        t.I(p + "on3", on && !five ? 1 : 0);
-        t.I(p + "on5", on && five ? 1 : 0);
-        const int nr = static_cast<int>(res.size()), last = nr % 3;
-        t.I(p + "dx", on && !five && last && j >= nr - last ? (3 - last) * 393 / 2 : 0);
-    }
+    t.I("tk.card", card ? 1 : 0);
 }
 
 // WHY: a label takes no tint, so its alpha goes into its text's colour markup, in 16 steps so a settled card publishes the same string every tick

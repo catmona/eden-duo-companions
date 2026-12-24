@@ -50,4 +50,11 @@ int SceneStructure(std::string_view name) {
     return 0; // dream, Redd's ship, other islands, HHP, photo studio, demos: no building here
 }
 
+Now::Now(const LiveSnapshot& s)
+    : save_ok{s.save_ok}, personal_ok{s.personal_ok}, flags_ok{s.flags_ok}, personal_at{s.personal_at}, actor_at{s.actor_at}, player_no{s.player_no},
+      stage_name{s.stage_name}, phone_ok{s.phone_ok}, player_ok{s.player_ok},
+      camera_ok{s.camera_ok}, scene_ok{s.scene_ok}, free{s.free}, phone_open{s.phone_open}, bag_open{s.bag_open},
+      loading{s.loading}, phone{s.phone}, player{s.player}, camera{s.camera}, phone_ui{s.phone_ui},
+      phone_ui_torn{s.phone_ui_torn} {}
+
 } // namespace acnh::live

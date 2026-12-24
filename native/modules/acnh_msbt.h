@@ -29,7 +29,7 @@ public:
         return raw;
     }
 
-    /// UTF-16 (tags kept) -> UTF-8 with the control tags removed.
+    /// UTF-16 (tags kept) -> UTF-8 with the control tags removed, a word's ending in its plain form.
     static std::string ToUtf8(std::u16string_view s);
 
 private:

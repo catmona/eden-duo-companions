@@ -7,13 +7,17 @@
 #include <algorithm>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "acnh_bcsv.h"
+#include "acnh_dish_rows.h"
+#include "acnh_goods.h"
 #include "acnh_catalog.h"
 #include "acnh_lang.h"
 #include "acnh_msbt.h"
 #include "acnh_remake.h"
+#include "acnh_stack_key.h"
 
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
 #include <sys/system_properties.h>
@@ -82,7 +86,7 @@ constexpr const char* kGreen = "2f7a5e";
 
 }
 
-int Publisher::Moment2Of(const live::LiveSnapshot& s) const {
+int Publisher::MomentAt(const live::LiveSnapshot& s) const {
     if (const int f = ForcedMoment())
         return f;
     // WHY: the game's menus: storage at home is cMenuWait with the camera on the room (pockets: cItemMenu, phone: cSmaphoMenu); the workbench is cFtrWorkbenchThinking with the camera in cItemMenu; cooking is cCooking (seen only in the state table); outdoors the tool and reactions rings are also cMenuWait on cNormalField
@@ -108,11 +112,39 @@ int Publisher::Moment2Of(const live::LiveSnapshot& s) const {
     return MomentOfTalk(m2_who);
 }
 
+bool Publisher::MomentRead(int moment, const live::LiveSnapshot& s) {
+    switch (moment) {
+    case 1:
+        return page_read::Pockets(s) || !s.chest.empty();
+    case 3:
+    case 5:
+        return page_read::Pockets(s);
+    case 6:
+        return page_read::Office(s);
+    case 8:
+        return page_read::Pockets(s) || PlayerFlag(s, "JohnnyPartsCount") >= 0;
+    default:
+        return true;
+    }
+}
+
+bool Publisher::MomentTalkRead(const std::string& who, const live::LiveSnapshot& s) {
+    return MomentRead(MomentOfTalk(who), s);
+}
+
+int Publisher::Moment2Of(const live::LiveSnapshot& s) {
+    const int moment = MomentAt(s);
+    return MomentRead(moment, s) ? moment : 0;
+}
+
 void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
+    const int at = MomentAt(s);
+    if (s.SceneKnown()) {
+        if (at != m2_was)
+            m2_dismissed = false;
+        m2_was = at;
+    }
     const int want = Moment2Of(s);
-    if (want != m2_was)
-        m2_dismissed = false;
-    m2_was = want;
     Catalog* cat = services.catalog;
     const bool on = want > 0 && !m2_dismissed && cat && lang >= 0;
     m2_scr = want > 0 && cat && lang >= 0 ? want : 0;
@@ -169,6 +201,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     bool band_flat = false;
     bool band_kk = false;
     std::string kicon40;
+    bool kind_on = false, band_on = false;
 
     const auto title = [&](const std::string& t, const std::string& sub) {
         const int pw = std::clamp(w44(t) + 64, 160, 880);
@@ -185,11 +218,13 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         o.I("m2.kx", !kicon40.empty() ? 48 : kicon.empty() ? 0 : 40);
         o.T("m2.kind", kind);
         o.T("m2.name", name);
+        kind_on = !kind.empty();
     };
     const auto band = [&](int type, const std::string& bicon, const std::string& txt) {
         // WHY: DESIGN.md rule "panels ... close to the cream, nothing too colourful": good news takes the neutral strip, the attention (1) and warning (3) tones stay
         static const char* const cols[] = {"", "fbe9b8", "f6efd8", "fbe3d2"};
         const bool on = type > 0 && type < 4 && !txt.empty();
+        band_on = on;
         // WHY: final critic 12-16: Storage's flat band takes the Pockets DIY band's colour (its night tone too)
         o.T("m2.band", on ? ui + "card?w=872&h=64&r=22&c=" +
                                 (band_kk ? std::string{"f8ecd6"} : band_flat && type == 2 ? std::string{"dcefe0"} : std::string{cols[type]}) +
@@ -207,8 +242,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         std::string l, i, v;
         bool gap = false;
     };
+    bool line_on = false;
     const auto facts = [&](std::vector<Fact> fs) {
         int x = 0;
+        line_on = !fs.empty() && (!fs[0].v.empty() || fs[0].gap);
         for (size_t k = 0; k < 2; ++k) {
             const std::string p = "m2.f" + std::to_string(k) + ".";
             const Fact f = k < fs.size() && (!fs[k].v.empty() || fs[k].gap) ? fs[k] : Fact{};
@@ -230,7 +267,6 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     bool p1_on = false;
     bool short_tiles = false, tag_tiles = false;
     size_t tiles_n = 0;
-    int list_extra = 0;
     std::vector<std::pair<std::string, std::string>> chips;
     int hty = 0, bdy = 0;
     bool compact = false, tiny = false;
@@ -269,6 +305,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     };
     struct Row {
         std::string i, n, b, v, q, nc;
+        std::vector<std::string> m = {};
     };
     const auto list = [&](int cols, std::vector<Row> rs, const std::string& empty, int cur = -1) {
         const int n = std::min<int>(6, static_cast<int>(rs.size()));
@@ -289,6 +326,11 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             o.T(p + "v", r.v);
             o.I(p + "vx", r.b.empty() ? -34 : 0);
             o.T(p + "q", r.q);
+            const int miss = std::min<int>(pub::MissMax, static_cast<int>(r.m.size()));
+            for (int k = 0; k < pub::MissMax; ++k)
+                o.T(p + "m." + std::to_string(k), k < miss ? r.m[static_cast<size_t>(k)] : std::string{});
+            o.I(p + "mn", miss);
+            o.I(p + "qx", miss ? miss * pub::MissStep + pub::MissAir : 0);
             o.T(p + "nc", r.nc);
             o.I("m2.r2." + std::to_string(j), cols == 2 && j < n && j < 4 && j == cur ? 1 : 0);
             o.I("m2.r3." + std::to_string(j), cols == 3 && j < n && j == cur ? 1 : 0);
@@ -312,37 +354,35 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         // then what can be filled from storage and the storage meter (Pockets' bottom row form)
         title(kTitles[1], "");
         struct Have {
+            uint32_t key;
             uint16_t id;
             uint32_t free;
             int pockets, room, home;
         };
         std::vector<Have> hv;
+        std::array<uint32_t, 40> keys{};
         for (int i = 0; i < slots; ++i) {
             const live::Item& it = s.pockets[i];
             if (it.Empty())
                 continue;
-            auto h = std::find_if(hv.begin(), hv.end(), [&](const Have& x) { return x.id == it.id; });
+            const uint32_t key = keys[static_cast<size_t>(i)] = KeyOf(it);
+            auto h = std::find_if(hv.begin(), hv.end(), [&](const Have& x) { return x.key == key; });
             if (h == hv.end())
-                hv.push_back({it.id, it.free, 0, 0, 0}), h = hv.end() - 1;
+                hv.push_back({key, it.id, it.free, 0, 0, StoredCount(s, key)}), h = hv.end() - 1;
             const auto* ci = cat->FindItem(it.id);
             const int mx = ci ? ci->stack_max : 0;
             const int n = StackCount(*cat, it);
             h->pockets += n;
             h->room += mx > 1 ? std::max(0, mx - n) : 0;
         }
-        for (const live::Item& it : s.chest)
-            if (!it.Empty())
-                for (auto& h : hv)
-                    if (h.id == it.id)
-                        h.home += StackCount(*cat, it);
         const bool chest_read = !s.chest.empty();
         int chest_n = 0;
         for (const live::Item& it : s.chest)
             chest_n += it.Empty() ? 0 : 1;
         const int chest_cap = house::Cap(s);
-        const auto have_of = [&](uint16_t id) -> const Have* {
+        const auto have_of = [&](int i) -> const Have* {
             for (const Have& h : hv)
-                if (h.id == id)
+                if (h.key == keys[static_cast<size_t>(i)])
                     return &h;
             return nullptr;
         };
@@ -352,7 +392,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             for (int i = 0; i < slots && cur < 0; ++i) {
                 if (s.pockets[i].Empty())
                     continue;
-                const Have* h = have_of(s.pockets[i].id);
+                const Have* h = have_of(i);
                 if (pass == 2 || (h && h->room > 0 && (pass == 1 || h->home > 0)))
                     cur = i;
             }
@@ -365,7 +405,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             const bool in = i < slots;
             const live::Item& it = s.pockets[i];
             const int n = in && !it.Empty() ? StackCount(*cat, it) : 0;
-            const Have* h = n > 0 ? have_of(it.id) : nullptr;
+            const Have* h = n > 0 ? have_of(i) : nullptr;
             o.I(p + "in", in ? 1 : 0);
             o.T(p + "icon", n > 0 ? std::string{Key} + "icon/item/" + std::to_string(it.id) + "?s=96&trim=1" : "");
             o.I(p + "n", n);
@@ -381,7 +421,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             facts({});
         } else {
             const live::Item& it = s.pockets[cur];
-            const Have& h = *have_of(it.id);
+            const Have& h = *have_of(cur);
             const int take = chest_read ? std::min(h.room, h.home) : 0;
             band_flat = true;
             // WHY: critic round 5: one pocket mark: the kicker takes the With you bag (icon/menu/Bag)
@@ -411,7 +451,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         list(3, {}, "");
         std::vector<const Have*> fill;
         for (const Have& h : hv)
-            if (chest_read && h.room > 0 && h.home > 0 && !(cur >= 0 && h.id == s.pockets[cur].id))
+            if (chest_read && h.room > 0 && h.home > 0 && !(cur >= 0 && h.key == keys[static_cast<size_t>(cur)]))
                 fill.push_back(&h);
         // WHY: final critic 12-16: with nothing to fill, no "Fill from storage" line: the storage meter takes the row
         o.T("m2.f.l", chest_read && !fill.empty() ? "Fill from storage" : "");
@@ -435,22 +475,26 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     }
     case 2: {
         static const uint32_t kCooking = Crc32("Cooking");
-        // WHY: the dish picked in the game's cooking menu is not read, so the page shows only what is read: the cooking recipes you know and what you carry
+        // WHY: the dish picked in the game's cooking menu is not read, so the page shows only what is read: the cooking recipes you know and what you hold; the kitchen takes from the pockets and from home storage (game text DIALOG_Msg 10101)
         const auto& recipes = cat->Recipes();
+        const bool storage = StorageServes(s);
+        const auto on_hand = [&](uint16_t id) {
+            return in_pockets(id) + (storage ? StoredCount(s, StackKey(id, 0, "")) : 0);
+        };
         const auto knows = [&](const Catalog::Recipe& r) {
             return r.uid < 2048 && (s.recipe_collect[r.uid >> 3] >> (r.uid & 7)) & 1;
         };
         const auto can = [&](const Catalog::Recipe& r) {
             int c = 1 << 20;
             for (const auto& [m, n] : r.materials)
-                c = std::min(c, n > 0 ? in_pockets(m) / n : c);
+                c = std::min(c, n > 0 ? on_hand(m) / n : c);
             return c == (1 << 20) ? 0 : c;
         };
         const auto missing = [&](const Catalog::Recipe& r) {
-            std::vector<std::string> miss;
+            std::vector<uint16_t> miss;
             for (const auto& [m, n] : r.materials)
-                if (in_pockets(m) < n)
-                    miss.push_back(lower(name_of(m)));
+                if (on_hand(m) < n)
+                    miss.push_back(m);
             return miss;
         };
         std::vector<const Catalog::Recipe*> mine;
@@ -505,7 +549,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         std::string mats;
         for (const auto& [m, n] : top.materials)
             mats += (mats.empty() ? "" : ", ") + Num(n) + " " + lower(name_of(m));
-        look(art(top.item, 190), "", "", n_top > 0 ? "Most you can cook now" : "Closest to cooking", name_of(top.item));
+        look(art(top.item, 190), "", "", n_top > 0 ? "You can cook this now" : "Closest to cooking", name_of(top.item));
         const int64_t sell = sell_of(top.item);
         const std::string sells = sell > 0 ? "Nook's Cranny buys one for " + Num(sell) : std::string{};
         if (n_top > 0)
@@ -514,7 +558,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             const auto miss = missing(top);
             std::string t;
             for (size_t k = 0; k < miss.size(); ++k)
-                t += (k == 0 ? "" : k + 1 == miss.size() ? " and " : ", ") + miss[k];
+                t += (k == 0 ? "" : k + 1 == miss.size() ? " and " : ", ") + lower(name_of(miss[k]));
             band(1, "", "Still needs " + t);
         }
         facts({});
@@ -524,7 +568,12 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             std::vector<Tile> ts;
             for (const auto& [m, n] : top.materials)
                 if (ts.size() < 3)
-                    ts.push_back({name_of(m) + ", needs " + Num(n), icon(m, 44), "has " + Num(in_pockets(m)), ""});
+                    ts.push_back({name_of(m) + ", needs " + Num(n), icon(m, 44), "you have " + Num(on_hand(m)), ""});
+            if (ts.size() == 1) {
+                const auto& [m, n] = top.materials[0];
+                tag_tiles = true;
+                ts[0] = {"", icon(m, 44), name_of(m) + ": needs " + Num(n) + ", you have " + Num(on_hand(m)), ""};
+            }
             pill("p1", ts.empty() ? "" : "What it takes", "");
             tiles(ts);
             short_tiles = !ts.empty();
@@ -537,34 +586,31 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                 if (k == 2 && nm > 3)
                     chips.push_back({"", "and " + Num(static_cast<int64_t>(nm - 2)) + " more"});
                 else
-                    chips.push_back({icon(m, 40), "needs " + Num(n) + " \xC2\xB7  has " + Num(in_pockets(m))});
+                    chips.push_back({icon(m, 40), "needs " + Num(n) + " \xC2\xB7  has " + Num(on_hand(m))});
             }
         }
+        // WHY: every missing ingredient has its picture; their names follow where all of them fit
+        const auto names = [&](const std::vector<uint16_t>& miss, int room) {
+            std::string t;
+            for (const uint16_t m : miss)
+                t += (t.empty() ? "" : ", ") + lower(name_of(m));
+            return pub::LineW(widths, t, 26) <= room - static_cast<int>(miss.size()) * pub::MissStep - pub::MissAir ? t : std::string{};
+        };
+        const auto grid = pub::RowsOfDishes(mine.size() - 1, [&](size_t k) { return pub::LineW(widths, name_of(mine[k + 1]->item), 26) <= pub::ListWrap3; });
+        const bool three = grid.cols == 3;
         std::vector<Row> rs;
-        for (size_t k = 1; k < mine.size(); ++k) {
-            const auto& r = *mine[k];
-            const int c = can(r);
-            std::string needs;
-            if (c == 0) {
-                const auto miss = missing(r);
-                size_t j = 0;
-                for (; j < miss.size(); ++j) {
-                    const std::string t = needs + (needs.empty() ? "needs " : ", ") + miss[j];
-                    const size_t rest = miss.size() - j - 1;
-                    if (w26(t + (rest ? " +" + std::to_string(rest) : "")) > 250 && j > 0)
-                        break;
-                    needs = t;
-                }
-                if (j < miss.size())
-                    needs += " +" + std::to_string(miss.size() - j);
-            }
-            rs.push_back({art(r.item, 52), name_of(r.item), "", "", c > 0 ? "cook " + Num(c) : needs});
+        for (const size_t k : grid.shown) {
+            const auto& r = *mine[k + 1];
+            const auto miss = missing(r);
+            Row row{art(r.item, 52), name_of(r.item), "", "", can(r) > 0 ? "Ready to cook" : names(miss, three ? pub::MissWrap3 : pub::ListWrap2)};
+            if (can(r) <= 0)
+                for (const uint16_t m : miss)
+                    row.m.push_back(icon(m, 32));
+            rs.push_back(std::move(row));
         }
-        std::stable_partition(rs.begin(), rs.end(), [&](const Row& x) { return w26(x.q) > 280; });
-        for (size_t k = 0; k < rs.size() && k < 3; ++k)
-            list_extra = rs.size() > 3 && w26(rs[k].q) > 280 ? 10 : list_extra;
-        pill("p2", rs.empty() ? "" : "Your other recipes", "");
-        list(3, rs, "");
+        const bool any_missing = std::any_of(rs.begin(), rs.end(), [](const Row& r) { return !r.m.empty(); });
+        pill("p2", rs.empty() ? "" : "Your other recipes", any_missing ? "small picture: what you still need" : "");
+        list(three ? 3 : 2, rs, "");
         break;
     }
     case 3: {
@@ -664,7 +710,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         title(kTitles[5], "");
         const uint16_t tk = by_label("MilePlaneTicket");
         const int t = tk ? in_pockets(tk) : 0;
-        look(tk ? icon(tk, 190) : "", "", "", "", tk ? name_of(tk) : "Nook Miles Tickets are not read");
+        look(tk ? icon(tk, 190) : "", "", "", "", tk ? name_of(tk) : std::string{});
         band(tk ? 1 : 0, "",
              t > 0 ? "You have " + Num(t) + " in your pockets, one per trip" : "None in your pockets yet");
         const int64_t tsell = tk ? sell_of(tk) : 0;
@@ -756,7 +802,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const Catalog::Item* rec = ask.empty() ? nullptr : ask[0];
         look(rec ? art(rec->id, 190) : "", "", "",
              own_ok ? "Song  \xC2\xB7  not in your music yet" : "Song  \xC2\xB7  a K.K. record",
-             rec ? name_of(rec->id) : own_ok && songs > 0 ? "You have every K.K. song" : "K.K.'s songs are not read");
+             rec ? name_of(rec->id) : own_ok && songs > 0 ? "You have every K.K. song" : std::string{});
         const bool sat = s.clock_ok && s.wday == 6;
         band_face = true;
         band_kk = true;
@@ -766,7 +812,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         facts({});
         hty = 50;
         bdy = 50;
-        pill("p1", "Your music", "");
+        pill("p1", own_ok ? "Your music" : "K.K.'s songs", "");
         const int days = s.clock_ok ? (6 - s.wday + 7) % 7 : -1;
         std::string when;
         if (days >= 0) {
@@ -793,7 +839,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const std::string kk44 = std::string{Key} + "icon/npc/tkkA?s=44";
         const Tile show{"", kk44,
                         days < 0 ? "" : days == 0 ? "Tonight from 6 PM" : when + (days == 1 ? ", tomorrow" : ", in " + Num(days) + " days"), ""};
-        const std::string mine = own_ok ? Num(have) + " of " + Num(songs) + " songs" : songs > 0 ? Num(songs) + " K.K. songs" : "";
+        const std::string mine = own_ok ? Num(have) + " of " + Num(songs) + " songs" : songs > 0 ? Num(songs) + " songs in all" : "";
         short_tiles = tag_tiles = !mine.empty();
         if (!tag_tiles)
             tiles({});
@@ -858,7 +904,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         break;
     }
     o.T("m2.kicon40", kicon40);
-    o.I("m2.fy", compact ? -96 : band_gap ? -94 + hty : 0);
+    const bool even = !compact && !tiny && !band_gap && hty == 0 && bdy == 0 && band_on && line_on;
+    if (even)
+        hty = kind_on ? 27 : 9, bdy = kind_on ? 33 : 15;
+    o.I("m2.fy", compact ? -96 : band_gap ? -94 + hty : even ? (kind_on ? -1 : -19) : 0);
     o.I("m2.hty", hty);
     o.I("m2.bdy", bdy);
     const int cut = tiny ? 140 : compact ? 80 : 0;
@@ -873,13 +922,18 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     o.I("m2.p2on", full2 ? 1 : 0);
     const int p2dy = ((want == 2 || want == 3) && !p1_on ? -304 : short_tiles ? -50 : 0) + p2y - cut;
     o.I("m2.p2dy", p2dy);
-    o.I("m2.p2dy2", p2dy + list_extra);
+    o.I("m2.p2dy2", p2dy);
     // WHY: critic 12-17: cooking and remake tiles had 8 px above and below their two lines; lifted pages have room under the card, so their tiles grow 16 px and the card 31 px
-    const bool c3t = (want == 2 || want == 3) && !p1_on && list_cols == 3 && list_n > 0;
+    const bool c3t = (want == 2 || (want == 3 && !p1_on)) && list_cols == 3 && list_n > 0;
     o.I("m2.c3t", c3t ? 1 : 0);
-    o.I("m2.c3y1", p2dy + (c3t ? 8 : 0));
-    o.I("m2.c3y2", p2dy + list_extra + (c3t ? 23 : 0));
-    o.I("m2.p2dyb", p2dy + (c3t ? 31 : 0));
+    const int songs_dy = tag_tiles && list_cols == 3 ? 7 : 0;
+    o.I("m2.c3b1", p2dy + songs_dy);
+    o.I("m2.c3b2", p2dy + songs_dy);
+    o.I("m2.c3y1", p2dy + songs_dy + (c3t ? 8 : 0));
+    o.I("m2.c3y2", p2dy + songs_dy + (c3t ? 23 : 0));
+    o.I("m2.p2dyb", p2dy + songs_dy + (c3t ? 31 : 0));
+    o.I("m2.t2l", tiles_n == 2 && !tag_tiles && !short_tiles ? 1 : 0);
+    o.I("m2.t2s", tiles_n == 2 && !tag_tiles && short_tiles ? 1 : 0);
     o.I("m2.tg", tiles_n == 2 && tag_tiles ? 1 : 0);
     o.I("m2.tg1", tiles_n == 1 && tag_tiles ? 1 : 0);
     o.I("m2.t3l", tiles_n == 3 && !short_tiles ? 1 : 0);

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "acnh_config.h"
+#include "acnh_home_island.h"
 #include "acnh_live_hold.h"
 #include "core/mods/dsmod_module_abi.h"
 
@@ -22,6 +23,7 @@ namespace M {
 inline constexpr uint32_t Size = 0x9B0E90;
 inline constexpr uint32_t Villager = 0x120, VillagerStride = 0x13230, VillagerCount = 10;
 inline constexpr uint32_t VillagerBirthDate = 0x12674; // WHY: Animal.BirthDate GSaveDate {u16 y,u8 m,d}
+inline constexpr uint32_t LandId = 0x1E34D0;
 inline constexpr uint32_t IslandName = 0x1E393C;       // WHY: Land.LandId.Name char16[10]
 inline constexpr uint32_t Weather = 0x1E3700;          // WHY: Land.Weather
 inline constexpr uint32_t WeatherToday = Weather + 0xC, WeatherArea = Weather + 0x14;
@@ -85,27 +87,12 @@ struct StateName {
     std::string name; ///< the machine's own state name ("cNormalField"), empty when unknown
 };
 
-struct LiveSnapshot {
-    uint64_t serial = 0;
-    bool code_ok = false; ///< every pin matched
+struct SaveData {
     bool save_ok = false; ///< main.dat located and sane
     bool personal_ok = false;
-    bool clock_ok = false, lang_ok = false, pos_ok = false;
-    bool phone_ok = false, player_ok = false, camera_ok = false;
-    bool order_ok =
-        false;        ///< the game's list orders (Map residents, Critterpedia) are the pinned code
-    std::string diag; ///< why something is not ready (short, ';'-separated)
-    std::string dead_pins;     ///< the pins whose words did not match (',' separated)
-    uint32_t dead_domains = 0; ///< live::Domain bits closed by those pins
-    uint64_t main_base = 0, main_size = 0, heap_lo = 0, heap_hi = 0;
     uint64_t main_dat = 0; ///< main.dat's bytes (a heap object) when save_ok
-    int64_t reloc = 0;     ///< the host's "__relocation_delta"
-
-    int y = 0, mo = 0, d = 0, h = 0, mi = 0, s = 0, wday = 0; ///< wday 0 = Sunday
-
-    std::string lang_folder; ///< "USen" ... read from the game's table
-
-    int player_no = -1, personal_slot = -1;
+    int personal_slot = -1;
+    int home = -1;
     std::u16string island_name, player_name;
     int hemi = -1; ///< Land.Weather.WeatherArea (0 north, 1 south: LEAD)
     struct Resident {
@@ -118,20 +105,8 @@ struct LiveSnapshot {
     std::array<Resident, M::VillagerCount> residents{};
     bool residents_ok = false; ///< every resident slot was read this sample (an empty slot is empty, not unread)
     std::vector<uint8_t> structures; ///< StructureList (47 x 0x14) for house positions / icons
-
-    float px = 0, py = 0, pz = 0;
-    /// The game's current scene id (u16 at the PlayerPos pin's scene global; the position record
-    /// carries the same id), -1 unread.
-    int scene_id = -1;
-    std::string stage_name; ///< current stage SafeString, read directly; empty when unavailable
-    /// On a mystery tour island: the tour's MysteryTourParam UniqueID (PinTourId), else -1. An id with no row is
-    /// one of the game's starter islands, picked by a fresh random number that is stored nowhere.
-    int tour_id = -1;
-
     std::array<Item, 40> pockets{};
     int pocket_slots = 0; ///< 20 / 30 / 40 (ExpandBaggage)
-    int bag_cursor = -1;  ///< the game's pocket menu cursor slot while it is open, else -1
-    bool worn_open = false; ///< the pockets' worn panel ("Remove what?") is open: pocket menu state cLookPlayerInfo
     std::array<Item, 8> worn{}; ///< the worn clothing (P::WornSlots), read with the pockets; 0xFFFE empty
     uint16_t tool_id = 0xFFFE; ///< the held tool's item id (personal+0x12C0), 0xFFFE none
     bool tool_ok = false;      ///< the 8 bytes were read this sample
@@ -146,19 +121,15 @@ struct LiveSnapshot {
     uint16_t fruit = 0xFFFE;
     uint16_t reg_y = 0;
     uint8_t reg_m = 0, reg_d = 0;
-
     std::array<std::vector<uint16_t>, 3> caught; ///< 0 insects, 1 fish, 2 sea creatures
     std::vector<uint16_t> donated;               ///< museum donation item ids
     /// read in this sample: an empty `donated` is a fresh museum only with donated_ok, else it is unread
-    bool donated_ok = false, pockets_ok = false;
+    bool donated_ok = false, pockets_ok = false, recipes_ok = false;
     int wish = -1; ///< wishes made today (need.wish), -1 unread
-
     std::array<uint8_t, 0x100> recipe_collect{}, recipe_made{}, recipe_new{}, recipe_fav{};
-
     std::vector<uint16_t> nmp_order;       ///< the 5 entries (u16 order table, LEAD)
     std::array<uint16_t, 512> nmp_flags{}; ///< FlagsDaily
     std::array<uint8_t, 512> nmp_reward{}, nmp_bonus{};
-
     uint32_t kabu_sun = 0;
     std::array<uint32_t, 14> kabu{};
     uint32_t kabu_pat = 4; ///< this week's pattern (save +0x3C: 0-3, acnh_turnips.h Pattern), above 3 = not read
@@ -179,6 +150,48 @@ struct LiveSnapshot {
     /// Nook's Cranny's shelf, one array per weekday (M::StockCranny); read with the stocks above
     bool cranny_ok = false;
     std::array<std::array<Item, M::StockCrannyN>, M::StockCrannyDays> stock_cranny{};
+    std::array<uint16_t, 2048> event_flags{}; ///< Player.EventFlag ValueArray (need.phone)
+    bool flags_ok = false;
+    uint64_t personal_at = 0; ///< personal.dat bytes of the local player (GetPersonal)
+};
+
+struct LiveSnapshot : SaveData {
+    bool save_held = false;
+    bool held = false;
+    bool clock_held = false;
+    bool game_gone = false;
+    uint64_t save_at = 0;
+    uint32_t land_id = 0;
+    uint64_t serial = 0;
+    bool code_ok = false; ///< every pin matched
+    bool clock_ok = false, lang_ok = false, pos_ok = false;
+    bool phone_ok = false, player_ok = false, camera_ok = false;
+    bool order_ok =
+        false;        ///< the game's list orders (Map residents, Critterpedia) are the pinned code
+    std::string diag; ///< why something is not ready (short, ';'-separated)
+    std::string dead_pins;     ///< the pins whose words did not match (',' separated)
+    uint32_t dead_domains = 0; ///< live::Domain bits closed by those pins
+    uint64_t main_base = 0, main_size = 0, heap_lo = 0, heap_hi = 0;
+    int64_t reloc = 0;     ///< the host's "__relocation_delta"
+
+    int y = 0, mo = 0, d = 0, h = 0, mi = 0, s = 0, wday = 0; ///< wday 0 = Sunday
+
+    std::string lang_folder; ///< "USen" ... read from the game's table
+
+    int player_no = -1;
+
+    float px = 0, py = 0, pz = 0;
+    /// The game's current scene id (u16 at the PlayerPos pin's scene global; the position record
+    /// carries the same id), -1 unread.
+    int scene_id = -1;
+    std::string stage_name;
+    bool stage_ok = false;
+    /// On a mystery tour island: the tour's MysteryTourParam UniqueID (PinTourId), else -1. An id with no row is
+    /// one of the game's starter islands, picked by a fresh random number that is stored nowhere.
+    int tour_id = -1;
+
+    int bag_cursor = -1;  ///< the game's pocket menu cursor slot while it is open, else -1
+    bool worn_open = false; ///< the pockets' worn panel ("Remove what?") is open: pocket menu state cLookPlayerInfo
 
     uint32_t island_rev = 0; ///< bumps when the terrain / structure / acre bytes change
     std::vector<uint8_t> land_making,
@@ -191,15 +204,13 @@ struct LiveSnapshot {
         int frame = 0;     ///< LMenuDeviceBtn_Type frame
     };
     std::vector<AppDef> app_defs;             ///< in the home grid's order (all 18)
-    std::array<uint16_t, 2048> event_flags{}; ///< Player.EventFlag ValueArray (need.phone)
-    bool flags_ok = false;
     struct PhoneUi {
         bool ok = false; ///< the home seq exists (phone home grid built)
         int count = 0, cursor = -1, page = -1, pages = 0;
         std::vector<int> ids; ///< the game's own installed list (phone order)
     } phone_ui;
+    bool phone_ui_torn = false;
 
-    uint64_t personal_at = 0; ///< personal.dat bytes of the local player (GetPersonal)
     uint64_t actor_at = 0;    ///< the PlayerActor (ActorList / PlayerActorName)
 
     // WHY: the game's capitalisation table (CaseTable pin): u16 {lower, upper} x 188
@@ -226,9 +237,34 @@ struct LiveSnapshot {
     std::string talk_probe;
     bool scene_ok = false;
     bool free = false, phone_open = false, bag_open = false, loading = false;
-
+    bool player_gone = false;
+    bool PlayerKnown() const {
+        return player_ok || player_gone;
+    }
+    bool CameraKnown() const {
+        return camera_ok || player_gone;
+    }
     bool SceneKnown() const {
-        return player_ok && camera_ok;
+        return PlayerKnown() && CameraKnown();
+    }
+};
+
+struct Now {
+    bool save_ok = false, personal_ok = false, flags_ok = false;
+    uint64_t personal_at = 0, actor_at = 0;
+    int player_no = -1;
+    std::string stage_name;
+    bool phone_ok = false, player_ok = false, camera_ok = false, scene_ok = false;
+    bool free = false, phone_open = false, bag_open = false, loading = false;
+    StateName phone, player, camera;
+    LiveSnapshot::PhoneUi phone_ui;
+    bool phone_ui_torn = false;
+
+    Now() = default;
+    explicit Now(const LiveSnapshot& s);
+    bool MayPressPhone(bool menu_flag) const {
+        return menu_flag && flags_ok && save_ok && personal_ok && !stage_name.empty() && player_ok &&
+               !loading;
     }
 };
 
@@ -317,7 +353,7 @@ private:
     bool ReadPosition(const Guest& g, int player_no, LiveSnapshot& out) const;
     void ReadScene(const Guest& g, LiveSnapshot& out);
     bool StateOf(const Guest& g, uint64_t sm, StateName& out) const;
-    uint64_t FindPlayerActor(const Guest& g, std::string& why) const;
+    uint64_t FindPlayerActor(const Guest& g, std::string& why, bool& gone) const;
     uint64_t FindCamera(const Guest& g, uint64_t actor) const;
     /// The NPC in a talk state within 60 (`keep` first while it is one); `nearest`: the closest one within reach
     std::string FindTalkPartner(const Guest& g, uint64_t player, std::string_view keep, std::string* nearest,
@@ -340,9 +376,8 @@ private:
         int y = 0, mo = 0, d = 0, h = 0, mi = 0, s = 0, wday = 0;
     };
     hold::Last<ClockRead> clock_hold;
-    hold::Last<uint16_t> tool_hold;
-    hold::Last<LiveSnapshot::PhoneUi> phone_hold;
-    uint64_t tool_personal = 0;
+    home_island::Known home_known;
+    hold::GameEnd game_end;
     bool live_ok = false;      ///< this sample's position record read (ReadPosition)
     float live_xz[2] = {};     ///< the player's live x, z from the position record
     void ReadIsland(const Guest& g, uint64_t main_dat, LiveSnapshot& out);
@@ -352,7 +387,7 @@ private:
     std::vector<LiveSnapshot::AppDef> app_defs; ///< cached once valid
     bool app_defs_sent = false;                 ///< app_defs copied into the snapshot
 
-    bool resolved = false;
+    bool resolved = false, pins_read = false;
     uint32_t dead_domains = 0; ///< domains whose pins did not match
     std::string dead_pins;     ///< their names (diagnostics)
     uint64_t main_base = 0, main_size = 0;
@@ -366,6 +401,7 @@ private:
     std::array<std::vector<uint8_t>, 4> island_buf; ///< read buffers, kept between reads
     uint32_t island_rev = 0;
     uint64_t island_last_ms = 0, island_source = 0;
+    uint32_t island_land = 0;
 };
 
 /// EncryptedInt32 (u32 enc, u16 adjust, u8 shift, u8 check) -> value; false when the check byte

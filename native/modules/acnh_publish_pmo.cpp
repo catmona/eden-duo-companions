@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "acnh_goods.h"
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -28,7 +29,7 @@ const std::array<std::string, 3> kFactWords{"Sells for", "With you", "In storage
 void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     pmo_bag = s.bag_open;
-    if (!s.bag_open)
+    if (!s.bag_open && s.CameraKnown())
         pmo_dismissed = false;
     const int slots = std::clamp(s.pocket_slots, 0, std::min<int>(40, static_cast<int>(s.pockets.size())));
     const bool worn = s.bag_open && s.worn_open;
@@ -87,14 +88,13 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
                 }
         return kl;
     };
-    const auto count_of = [&](uint16_t id, int& held, int& stor) {
-        held = stor = 0;
+    const auto count_of = [&](const live::Item& it, int& held, int& stor) {
+        const uint32_t key = KeyOf(it);
+        held = 0;
         for (int i = 0; i < slots; ++i)
-            if (!s.pockets[static_cast<size_t>(i)].Empty() && s.pockets[static_cast<size_t>(i)].id == id)
-                held += StackCount(*cat, s.pockets[static_cast<size_t>(i)]);
-        for (const auto& c : s.chest)
-            if (!c.Empty() && c.id == id)
-                stor += StackCount(*cat, c);
+            if (const live::Item& p = s.pockets[static_cast<size_t>(i)]; !p.Empty() && p.id == it.id && KeyOf(p) == key)
+                held += StackCount(*cat, p);
+        stor = StoredCount(s, key);
     };
 
     int used = 0;
@@ -173,11 +173,11 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         o_pmo.I("pmo.band.on", museum && s.donated_ok ? 1 : 0);
         o_pmo.I("pmo.band.done", donated ? 1 : 0);
         o_pmo.I("pmo.band.todo", museum && s.donated_ok && !donated ? 1 : 0);
-        o_pmo.I("pmo.band.none", museum && s.donated_ok ? 0 : 1);
-        o_pmo.T("txt.pmo.band", !museum ? "Not for the museum" : s.donated_ok ? "" : "The museum is not read yet");
+        o_pmo.I("pmo.band.none", museum ? 0 : 1);
+        o_pmo.T("txt.pmo.band", museum ? "" : "Not for the museum");
         const int64_t e = each(it.id);
         int held = 0, stor = 0;
-        count_of(it.id, held, stor);
+        count_of(it, held, stor);
         FactTags(o_pmo, widths, "pmo.v.", kFactKeys, kFactWords,
                  std::array<std::string, 3>{e > 0 ? Num(e) : "", Num(held), s.chest.empty() ? "" : Num(stor)});
     } else {
@@ -194,7 +194,7 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     static const std::pair<const char*, const char*> kWorn[] = {
         {"Tops", "Top"},         {"OnePiece", "Dress"},     {"Bottoms", "Bottoms"}, {"Cap", "Headwear"},
         {"Helmet", "Headwear"},  {"Accessory", "Accessory"}, {"Socks", "Socks"},    {"Shoes", "Shoes"},
-        {"Bag", "Bag"},          {"Umbrella", "Umbrella"},   {"Marine", "Wetsuit"}};
+        {"Bag", "Bag"},          {"Umbrella", "Umbrella"},   {"Marine", "Wet suit"}};
     int wn = 0;
     for (const live::Item& w : s.worn) {
         const auto* ci = w.Empty() ? nullptr : cat->FindItem(w.id);
@@ -215,7 +215,7 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         o_pmo.T("txt." + p + "sell", e > 0 ? Num(e) : "");
         o_pmo.I(p + "sell.on", e > 0 ? 1 : 0);
         int held = 0, stor = 0;
-        count_of(w.id, held, stor);
+        count_of(w, held, stor);
         const bool held_on = held > 0, stor_on = !s.chest.empty() && stor > 0;
         o_pmo.T("txt." + p + "held", held_on ? Num(held) : "");
         o_pmo.I(p + "held.on", held_on ? 1 : 0);
@@ -262,25 +262,33 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     const int nm = std::min<int>(3, static_cast<int>(groups.size()));
     o_pmo.I("pmo.m.n", nm);
     o_pmo.I("pmo.m.none", nm == 0 ? 1 : 0);
+    constexpr int NameRoom = 158;
+    std::array<std::string, 3> big, small;
+    bool fits = true;
+    for (int j = 0; j < nm; ++j) {
+        const Group& g = groups[static_cast<size_t>(j)];
+        small[static_cast<size_t>(j)] = ItemTitle(s, g.id, g.free, g.n > 1);
+        big[static_cast<size_t>(j)] = FitName(widths, small[static_cast<size_t>(j)], 26, NameRoom, 1, false);
+        fits = fits && !big[static_cast<size_t>(j)].empty();
+    }
+    for (std::string& name : small)
+        name = fits || name.empty() ? std::string{} : FitName(widths, name, 20, NameRoom, 2, true);
+    if (!fits)
+        big.fill({});
+    o_pmo.I("pmo.m.two", std::any_of(small.begin(), small.end(), [](const std::string& n) { return n.find('\n') != std::string::npos; }) ? 1 : 0);
     for (int j = 0; j < 3; ++j) {
         const std::string p = "pmo.m" + std::to_string(j) + ".";
+        o_pmo.T("txt." + p + "name", big[static_cast<size_t>(j)]);
+        o_pmo.T("txt." + p + "small", small[static_cast<size_t>(j)]);
         if (j >= nm) {
             o_pmo.I(p + "on", 0);
             o_pmo.T(p + "icon", "");
-            o_pmo.T("txt." + p + "name", "");
             o_pmo.T("txt." + p + "v", "");
-            o_pmo.I(p + "two", 0);
             continue;
         }
         const Group& g = groups[static_cast<size_t>(j)];
         o_pmo.I(p + "on", 1);
         o_pmo.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(g.id) + "?s=96&trim=1");
-        const std::string name = ItemTitle(s, g.id, g.free, g.n > 1);
-        o_pmo.T("txt." + p + "name", name);
-        int letters = 0;
-        for (const char ch : name)
-            letters += (static_cast<unsigned char>(ch) & 0xC0) != 0x80 ? 1 : 0;
-        o_pmo.I(p + "two", letters > 10 ? 1 : 0);
         o_pmo.T("txt." + p + "v", Num(g.v));
     }
 }

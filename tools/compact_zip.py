@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Rewrite dualscreen/manifest.json compactly inside a .dsmod.zip, in place.
 
-build_dualscreen_package.py writes the manifest indented (readable, stable diffs). The Android
-installer caps dualscreen/manifest.json at 4 MiB, so release archives carry it without whitespace.
+build_dualscreen_package.py writes the manifest indented (readable, stable diffs), or compact when
+its source file is compact. The Android installer caps dualscreen/manifest.json at 4 MiB, so release archives carry it without whitespace.
 The JSON value is unchanged (checked), and every other member is copied byte for byte with its
 original name, order, timestamp and attributes.
 

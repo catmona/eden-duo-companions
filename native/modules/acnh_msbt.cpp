@@ -133,6 +133,10 @@ std::string Msbt::ToUtf8(std::u16string_view s) {
             break;
         if (u == 0x0E && i + 3 < s.size()) {
             const size_t units = (s[i + 3] + 1u) / 2; // argument bytes, rounded up to whole units
+            // WHY: tag 50:22 holds a word's ending in four forms, each after its length in bytes; a name on its own takes the first (nominative, in Dutch the one without "de" or "het")
+            if (s[i + 1] == 50 && s[i + 2] == 22 && units && i + 4 + units <= s.size() && s[i + 4] / 2u < units)
+                for (size_t k = i + 5, end = k + s[i + 4] / 2; k < end;)
+                    k += AppendUtf16Unit(out, s.substr(0, end), k);
             i += 4 + units;
             continue;
         }

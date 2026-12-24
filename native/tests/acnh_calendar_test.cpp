@@ -61,6 +61,8 @@ Bcsv Table(const std::vector<Row>& rows) {
     return t;
 }
 
+int letter_px = 1;
+
 Names English() {
     static const char* const mon[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
     Names n;
@@ -69,18 +71,19 @@ Names English() {
     n.weekday = [](int w) { return std::to_string(w); };
     n.date = [](int m, int d) { return std::string{mon[m - 1]} + " " + std::to_string(d); };
     n.me = [] { return std::string{"me"}; };
-    n.width = [](const std::string& s) { return static_cast<int>(s.size()); };
+    n.width = [](const std::string& s) { return static_cast<int>(s.size()) * letter_px; };
     return n;
 }
 
 using Page = std::map<std::string, std::string>;
 
-Page Show(const Bcsv& t, int y, int m, int64_t today, int hemi = 1) {
+Page Show(const Bcsv& t, int y, int m, int64_t today, int hemi = 1, const std::vector<Birthday>& born = {}) {
     Input in;
     in.y = y;
     in.m = m;
     in.hemi = hemi;
     in.events = &t;
+    in.birthdays = born;
     View v;
     const Date at = DateOf(today);
     v.sel = at.y == y && at.m == m ? at.d : 1;
@@ -287,6 +290,27 @@ void TheRing(const Bcsv& t) {
     CHECK(v.Finger(true, 20, 20, 5400) == 0);
 }
 
+std::vector<std::string> Card(const Page& p, const std::string& name) {
+    std::vector<std::string> subs;
+    for (const char* const row : {"cal.t.", "cal.t.0.", "cal.t.1."})
+        if (p.at(std::string{row} + "name") == name)
+            subs.push_back(p.at(std::string{row} + "sub"));
+    return subs;
+}
+
+std::string Told(const Page& p, const std::string& name) {
+    if (const auto on = Card(p, name); !on.empty())
+        return on[0];
+    for (int i = 0; i < 8; ++i) {
+        const std::string row = "cal.k." + std::to_string(i) + ".", &t = p.at(row + "t");
+        if (t == name)
+            return p.at(row + "s");
+        if (t.starts_with(name + ", "))
+            return t.substr(name.size() + 2);
+    }
+    return "no such event";
+}
+
 int Listed(const Page& p, const std::string& name) {
     int n = p.at("cal.p.name") == name;
     for (int i = 0; i < 6; ++i)
@@ -315,7 +339,12 @@ int main() {
     }
 
     const auto may = [&](int d) { return Show(t, 2026, 5, DayOf(2026, 5, d), 0); };
-    CHECK(When(Show(t, 2026, 5, DayOf(2026, 4, 29), 0), "May Day") == "in 2 days");
+    using Subs = std::vector<std::string>;
+    CHECK(Card(Show(t, 2026, 5, DayOf(2026, 4, 29), 0), "May Day") == Subs{"May 1"});
+    const Page busy = Show(t, 2026, 5, DayOf(2026, 4, 29), 0, {{5, 3, "Ann"}, {5, 5, "Bob"}, {5, 18, "Cid"}});
+    CHECK(Card(busy, "May Day") == Subs{"May 1"} && Card(busy, "Ann") == Subs{"May 3"} && Card(busy, "Bob") == Subs{"May 5"});
+    CHECK(When(busy, "Museum Day") == "May 18");
+    CHECK(When(busy, "A birthday") == "Cid May 18");
     CHECK(When(may(1), "May Day") == "until May 7");
     CHECK(When(may(7), "May Day") == "until May 7");
     CHECK(When(may(15), "Museum Day") == "in 3 days");
@@ -330,8 +359,56 @@ int main() {
     CHECK(august(15) == "tomorrow");
     CHECK(august(30) == "today");
     CHECK(august(31) == "Aug 30");
-    CHECK(When(Show(t, 2026, 8, DayOf(2026, 9, 2)), "Fireworks Show") == "Aug 30");
-    CHECK(When(Show(t, 2026, 8, DayOf(2026, 7, 31)), "Fireworks Show") == "in 2 days");
+    CHECK(Card(Show(t, 2026, 8, DayOf(2026, 9, 2)), "Fireworks Show") == Subs{"Every Sunday"});
+    CHECK(Card(Show(t, 2026, 8, DayOf(2026, 7, 31)), "Fireworks Show") == Subs{"Every Sunday"});
+
+    const Bcsv two = Table({{"Fireworks1", "Local", 0, 8, 0, 1, 0}, {"Fireworks2", "Local", 0, 8, 0, 2, 0}});
+    CHECK(Card(Show(two, 2026, 8, DayOf(2026, 7, 31)), "Fireworks Show") == Subs{"Aug 2, Aug 9"});
+
+    CHECK(Told(Show(t, 2026, 2, DayOf(2026, 1, 25)), "Aquarius") == "until Feb 18");
+    CHECK(Told(Show(t, 2026, 2, DayOf(2026, 1, 25)), "Pisces") == "Feb 19");
+
+    const Page shared = Show(t, 2026, 5, DayOf(2026, 5, 10), 0, {{5, 18, "Cid"}});
+    CHECK(When(shared, "Museum Day") == "in 8 days");
+    CHECK(When(shared, "A birthday") == "Cid May 18");
+
+    letter_px = 12;
+    const std::vector<std::pair<const char*, const char*>> labels = {
+        {"InsectConvention4", "Bug-Off"}, {"Halloween", "Halloween"}, {"XmasEve", "Toy Day"}, {"HarvestFestival", "Turkey Day"},
+        {"Countdown", "Countdown"}, {"NewYear", "New Year's Day"}, {"FishingConventionAutumn", "Fishing Tourney"}, {"Easter", "Bunny Day"}};
+    const auto october = [&](const std::vector<int>& days) {
+        std::vector<Row> rows;
+        for (size_t i = 0; i < days.size(); ++i)
+            rows.push_back({labels[i].first, "Local", 0, 10, days[i], 0, 0});
+        return Table(rows);
+    };
+    const std::vector<int> eight = {2, 3, 4, 5, 6, 7, 8, 9}, later = {10, 11, 12, 13, 14, 15};
+    const Bcsv full = october(eight), six = october(later);
+    for (const int64_t from : {DayOf(2026, 9, 20), DayOf(2026, 11, 3)}) {
+        const Page p = Show(full, 2026, 10, from);
+        for (size_t i = 0; i < eight.size(); ++i)
+            CHECK(Told(p, labels[i].second) == "Oct " + std::to_string(eight[i]));
+        CHECK(Told(p, "Scorpius") == "Oct 24" && Told(p, "Libra") == "until Oct 23");
+
+        const Page q = Show(six, 2026, 10, from, 1, {{10, 2, "Ann"}, {10, 3, "Bob"}, {10, 4, "Cid"}, {10, 25, "Dan"}});
+        for (size_t i = 0; i < later.size(); ++i)
+            CHECK(Told(q, labels[i].second) == "Oct " + std::to_string(later[i]));
+        CHECK(Told(q, "Scorpius") == "Oct 24" && Told(q, "Libra") == "until Oct 23");
+        CHECK(Told(q, "A birthday") == "Ann 2, Bob 3, Cid 4, Dan 25");
+    }
+
+    const std::vector<int> now = {2, 3, 4, 5, 6, 10, 12};
+    const Page p = Show(october(now), 2026, 10, DayOf(2026, 10, 1));
+    const Subs said = {"tomorrow", "in 2 days", "in 3 days", "in 4 days", "in 5 days", "Oct 10", ""};
+    for (size_t i = 0; i < now.size(); ++i)
+        CHECK(Told(p, labels[i].second) == said[i]);
+    CHECK(Told(p, "Scorpius") == "in 23 days");
+    letter_px = 1;
+    std::vector<Row> autumn;
+    for (int i = 0; i < 7; ++i)
+        autumn.push_back({labels[static_cast<size_t>(i)].first, "Local", 0, 11, 24 + i, 0, 0});
+    const Page nine = Show(Table(autumn), 2026, 11, DayOf(2026, 11, 2), 0);
+    CHECK(Told(nine, "Fishing Tourney") == "in 28 days" && Told(nine, "Sagittarius") == "in 21 days");
     CHECK(Listed(Show(t, 2026, 8, DayOf(2026, 8, 2)), "Fireworks Show") == 1);
 
     HoldingADay(t);

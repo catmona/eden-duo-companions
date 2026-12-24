@@ -47,6 +47,7 @@ private:
         int x, y, w;
     };
     int Visible() const { return kb_ ? 5 : Rows; }
+    int ListTop(int count) const { return count > 0 ? std::min(list_top_, (count - 1) / ListRows * ListRows) : 0; }
     int Width(std::string_view utf8, int ts) const;
     std::pair<std::string, std::string> TwoLines(const std::string& t) const; ///< a title of the list, the second line cut with "…"
     void Follow(const Notebook& b);
