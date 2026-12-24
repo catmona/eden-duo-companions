@@ -128,7 +128,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         // WHY: some of Kapp'n's islands have a season of their own, for bugs and fish too (KappeiTourInfoParam)
         const bool known = wild.ok, same = known && (!wild.tour || wild.mo == s.mo);
         const auto season = [&](const char* here) {
-            return !known ? std::string{de ? "Jahreszeit nicht bekannt" : "season not known"} : same ? std::string{here} : (de ? "wie im " : "as in ") + MonthName(wild.mo);
+            return !known ? std::string{de ? "Jahreszeit unbekannt" : "season not known"} : same ? std::string{here} : (de ? "wie im " : "as in ") + MonthName(wild.mo);
         };
         a = {{Menu("Haniwa"), de ? "Gyroiden" : "Gyroids", de ? "Risse aufgraben" : "dig up the cracks"},
              {Menu("HaniwaPiece"), de ? "Gyroid-Fragment" : "Gyroid fragment", de ? "im Boden vergraben" : "buried in the ground"},
