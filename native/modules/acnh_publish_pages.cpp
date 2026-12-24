@@ -1053,6 +1053,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         }
         mats = static_cast<int64_t>(std::min<size_t>(r.materials.size(), 6));
         const diy::Form& form = diy::FormOf(static_cast<int>(mats));
+        const diy::Form bench{.have_px = 20, .have_room = mats > 0 ? diy::BenchRoom[static_cast<size_t>(mats - 1)] : 0};
         for (int j = 0; j < mats; ++j) {
             const auto [m, need] = r.materials[j];
             const std::string p = "diy.v5.m" + num(j) + ".";
@@ -1075,7 +1076,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             o_diy.T(p + "small", listed && small ? name.text : "");
             o_diy.T(p + "need", (de ? "braucht " : "needs ") + num(need));
             o_diy.T(p + "short", got < need ? (de ? "noch " + num(need - got) + " nötig" : num(need - got) + " more needed") : "");
-            o_diy.T(p + "have", pub::HaveWords(widths, listed ? form : diy::Form{}, de, num(hp), storage && hs > 0 ? num(hs) : "", num(got)));
+            o_diy.T(p + "have", pub::HaveWords(widths, listed ? form : bench, de, num(hp), storage && hs > 0 ? num(hs) : "", num(got)));
         }
         {
             std::vector<std::pair<std::string, std::string>> f;
@@ -1160,6 +1161,9 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     o_diy.I("diy.v5.l.tile", listed ? panel.tiles : 0);
     o_diy.I("diy.v5.l.tall", listed ? panel.tall : 0);
     o_diy.I("diy.v5.l.row", listed ? panel.rows : 0);
+    const bool tight = panel.rows > 0 && panel.icon < diy::FormOf(panel.rows).icon;
+    o_diy.I("diy.v5.l.icon", listed && !tight ? panel.rows : 0);
+    o_diy.I("diy.v5.l.tight", listed && tight ? panel.rows : 0);
     o_diy.I("diy.v5.l.four", listed && panel.rows == 4 ? 4 : 0);
     o_diy.I("diy.v5.l.six", listed && panel.rows > 4 ? panel.rows : 0);
     o_diy.I("diy.v5.l.my", panel.down);
@@ -1171,6 +1175,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         const std::string p = "diy.v5.m" + num(j) + ".";
         o_diy.I(p + "x", c.x);
         o_diy.I(p + "y", c.y);
+        o_diy.I(p + "ny", c.name);
         o_diy.I(p + "by", c.below);
     }
     if (diy_shown != diy_popped) {

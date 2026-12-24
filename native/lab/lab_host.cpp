@@ -506,6 +506,23 @@ int main(int argc, char** argv) {
             }
             std::printf(" of %d\n", GoodsTickets3.room);
         }
+        // WHY: the page shows Publisher::ItemTitle, the name with the game's capital at its start; its table is in the game's memory, so the letters of the 14 languages are raised by their code points here
+        const auto capital = [](std::string t, acnh::Lang l) {
+            const auto at = [&](size_t i) { return i < t.size() ? static_cast<unsigned char>(t[i]) : 0; };
+            if (at(0) >= 'a' && at(0) <= 'z')
+                t[0] -= 32;
+            else if (at(0) == 0xC3 && at(1) >= 0xA0 && at(1) <= 0xBE && at(1) != 0xB7)
+                t[1] -= 32;
+            else if (at(0) == 0xD0 && at(1) >= 0xB0)
+                t[1] -= 32;
+            else if (at(0) == 0xD1 && at(1) <= 0x8F)
+                t[0] = static_cast<char>(0xD0), t[1] += 32;
+            if (l == acnh::Lang::EUnl && t.starts_with("Ij"))
+                t[1] = 'J';
+            return t;
+        };
+        constexpr int BenchKnown = 394;
+        int bench_over = 0;
         for (int li = 0; li < static_cast<int>(acnh::Lang::Count); ++li) {
             const auto l = static_cast<acnh::Lang>(li);
             const std::string_view folder = acnh::LangFolder(l);
@@ -515,13 +532,14 @@ int main(int argc, char** argv) {
             for (const auto& r : catalog.Recipes())
                 for (const auto& [m, count] : r.materials) {
                     const int n = std::min(static_cast<int>(r.materials.size()), acnh::diy::Most);
-                    const std::string t = catalog.PocketItemName(l, m, 0, false);
+                    const std::string t = capital(catalog.PocketItemName(l, m, 0, false), l);
                     if (t.empty() || !known.try_emplace({n, m}, true).second)
                         continue;
                     const acnh::diy::Form& form = acnh::diy::FormOf(n);
                     const SizedName b = FitSizes(widths, t, NameSizes(form), form.room);
                     const int was = bad;
                     look("material", t, b.text, b.px, form.room);
+                    bench_over += LineW(widths, t, n < 4 ? 34 : 26) > acnh::diy::BenchRoom[static_cast<size_t>(n - 1)];
                     ++sizes[{n, b.px * 10 + b.lines}];
                     over += bad > was;
                 }
@@ -537,6 +555,18 @@ int main(int argc, char** argv) {
                     const std::string t = HaveWords(widths, form, de, own, kept, std::to_string(std::atoi(own) + std::atoi(kept)));
                     look("have", std::string{own} + " + " + kept, t, form.have_px, form.have_room);
                 }
+        std::printf("LAB GOODS workbench names too wide: %d (known, polish list)\n", bench_over);
+        if (bench_over > BenchKnown)
+            fault("MORE THAN BEFORE", "workbench names", bench_over, "known: " + std::to_string(BenchKnown), "");
+        for (const bool de : {false, true})
+            for (const int room : acnh::diy::BenchRoom)
+                for (const auto& [own, kept] : std::vector<std::pair<const char*, const char*>>{{"0", ""}, {"9999", ""}, {"12", "345"}, {"1200", "8000"}}) {
+                    const acnh::diy::Form form{.have_px = 20, .have_room = room};
+                    look("have at the bench", std::string{own} + " + " + kept, HaveWords(widths, form, de, own, kept, std::to_string(std::atoi(own) + std::atoi(kept))), 20, room);
+                }
+        for (const int mats : {4, 5, 6})
+            for (const char* t : {"0/1", "12/30", "999/30", "1500/30", "9999/30"})
+                look("count", t, t, acnh::diy::FormOf(mats).have_px, acnh::diy::FormOf(mats).have_room);
         for (int li = 0; li < static_cast<int>(acnh::Lang::Count); ++li) {
             namespace cal = acnh::cal;
             const auto l = static_cast<acnh::Lang>(li);
