@@ -29,7 +29,7 @@
 #include "acnh_motion.h"
 #include "acnh_chk_pop.h"
 #include "acnh_ev_new.h"
-#include "acnh_crit_day.h"
+#include "acnh_crit_sky.h"
 #include "acnh_facts.h"
 #include "acnh_home_bar.h"
 #include "acnh_kept.h"
@@ -387,13 +387,15 @@ private:
     /// SeasonCalendar column `name` (_N/_S by hemisphere) of the game day (hours 0-4 = the day
     /// before): the first row whose Month/Day is on or after that day (0x98ae20); -1 unknown.
     int SeasonColumn(const live::LiveSnapshot& s, const char* name);
-    std::vector<int> WeatherDay(const live::LiveSnapshot& s);
-    uint64_t WeatherKey(const live::LiveSnapshot& s);
+    std::vector<int> WeatherDay() const;
+    uint64_t WeatherKey() const;
     void ReadWeather(const live::LiveSnapshot& s);
     void ReadWild(const live::LiveSnapshot& s);
     uint64_t WildKey() const;
     std::string MonthName(int mo);
-    std::vector<int> WildSky(const live::LiveSnapshot& s);
+    std::string MonthWord(int mo);
+    std::string SoonText(int kind, uint16_t item, const critday::Soon& c, const live::LiveSnapshot& s);
+    std::vector<int> WildSky() const;
     critday::Months WildMonths(int kind, uint16_t uid, uint16_t item, const live::LiveSnapshot& s);
     tourwild::Here wild;
     std::vector<int> weather_day;

@@ -1017,7 +1017,7 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
                     CritterHoursRead(*cat, 1) && wild.ok;
     uint64_t key = Mix(0xf15b, static_cast<uint64_t>(lang + 2));
     key = Mix(key, (static_cast<uint64_t>(s.y) << 1) | (s.case_table ? 1 : 0));
-    key = Mix(Mix(key, WeatherKey(s)), WildKey());
+    key = Mix(Mix(key, WeatherKey()), WildKey());
     key = Mix(key, ok ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = MixBytes(key, s.donated.data(), s.donated.size() * 2);
     key = MixBytes(key, mus_give.data(), mus_give.size() * 2);
@@ -1049,7 +1049,7 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     std::vector<Row> rows;
     if (ok) {
         std::unordered_set<uint16_t> donated(s.donated.begin(), s.donated.end());
-        const std::vector<int> sky = WildSky(s);
+        const std::vector<int> sky = WildSky();
         for (int k : {1})
             for (const auto& c : cat->Book(k)) {
                 if (donated.contains(c.item))
@@ -1208,7 +1208,7 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
     key = Mix(key, s.case_table != nullptr);
     key = Mix(key, ok ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = MixBytes(key, s.donated.data(), s.donated.size() * 2);
-    key = Mix(Mix(key, WeatherKey(s)), WildKey());
+    key = Mix(Mix(key, WeatherKey()), WildKey());
     if (o.key == key)
         return;
     o.Clear();
@@ -1225,7 +1225,7 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
     std::vector<Row> now, later;
     if (ok) {
         std::unordered_set<uint16_t> donated(s.donated.begin(), s.donated.end());
-        const std::vector<int> sky = WildSky(s);
+        const std::vector<int> sky = WildSky();
         for (const auto& c : cat->Book(kind)) {
             if (donated.contains(c.item))
                 continue;
@@ -1347,7 +1347,7 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
 
 void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, const char* px) {
     const auto& w = fw.Counts();
-    const facts::Sky sky = facts::Read(WeatherDay(s), s.h);
+    const facts::Sky sky = facts::Read(WeatherDay(), s.h);
     const bool wet_now = facts::Wet(sky.now), snow = facts::Snow(wet_now ? sky.now : sky.next_type);
     const int wet_from = !sky.fell ? sky.next : -1;
     uint64_t key = Mix(0x7d00 + screen, static_cast<uint64_t>(lang + 2));

@@ -424,7 +424,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
     // ahead come from the island's weather seed through code the module does not have
     std::vector<std::pair<int, int>> seg;
     if (cat && s.clock_ok && s.weather_today >= 0) {
-        const auto hours = WeatherDay(s);
+        const auto hours = WeatherDay();
         const int end = s.h <= 4 ? 5 : 29;
         for (int h = s.h; h < end && hours.size() == 24; ++h) {
             const int t = hours[static_cast<size_t>(h % 24)];

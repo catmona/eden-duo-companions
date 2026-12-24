@@ -103,7 +103,7 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
         for (const char* n : {"catch.kind", "catch.lead", "catch.name", "catch.pic", "catch.nook", "catch.p2",
                               "catch.p2.lab", "catch.months", "catch.where", "catch.band.in.txt"})
             o_catch.T(n, "");
-        for (const char* n : {"catch.band.on", "catch.band.in", "catch.p2.on", "catch.tick.on", "catch.tick.x"})
+        for (const char* n : {"catch.band.on", "catch.band.in", "catch.p2.on", "catch.tick.on", "catch.tick.x", "catch.all"})
             o_catch.I(n, 0);
         for (int i = 0; i < 12; ++i) {
             o_catch.I("catch.m." + std::to_string(i), 0);
@@ -131,11 +131,14 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
                                                                                              : 0;
     }
     const int month = s.clock_ok && s.mo >= 1 && s.mo <= 12 ? s.mo : 0;
-    bool all_year = s.hemi >= 0;
-    for (int mo = 1; mo <= 12 && all_year; ++mo)
-        all_year = CritterHours(*cat, k, c.item, mo, s.hemi) != 0;
+    int seasons = 0;
+    for (int mo = 1; mo <= 12 && s.hemi >= 0; ++mo)
+        seasons += CritterHours(*cat, k, c.item, mo, s.hemi) != 0;
+    // WHY: InsectAppearParam gives the wasp, the ant and the fly no hour in any month, which is no month without them
+    const bool part = seasons > 0 && seasons < 12;
+    put("catch.all", !part);
     o_catch.T("catch.pic", std::string{Key} + "ui/crit/wpic/" + std::to_string(k) + "/" + std::to_string(c.uid) +
-                               (all_year ? "?w=332&h=420" : "?w=332&h=332") + "&full=1&water=" + std::to_string(water));
+                               (part ? "?w=332&h=332" : "?w=332&h=420") + "&full=1&water=" + std::to_string(water));
     const bool given = catch_k < 0 && s.donated_ok &&
                        std::find(s.donated.begin(), s.donated.end(), c.item) != s.donated.end();
     put("catch.band.on", !given);
@@ -155,19 +158,18 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
     o_catch.T("catch.p2.lab", k == 0 ? "Flick" : k == 1 ? "C.J." : "");
     o_catch.T("catch.p2", k != 2 && nook ? Num(nook * 3 / 2) : "");
     uint32_t bits = 0;
-    const bool known = s.hemi >= 0;
     for (int mo = 1; mo <= 12; ++mo) {
-        const bool in = known && CritterHours(*cat, k, c.item, mo, s.hemi);
+        const bool in = s.hemi >= 0 && CritterHours(*cat, k, c.item, mo, s.hemi);
         if (in)
             bits |= 3u << (2 * (mo - 1));
         put("catch.m." + std::to_string(mo - 1), in);
-        put("catch.n." + std::to_string(mo - 1), !in);
+        put("catch.n." + std::to_string(mo - 1), !in && part);
     }
     char hex[8];
     std::snprintf(hex, sizeof hex, "%06x", bits & 0xffffff);
-    o_catch.T("catch.months", std::string{Key} + "ui/crit/hours?m=" + hex + "&w=" +
+    o_catch.T("catch.months", !part ? std::string{} : std::string{Key} + "ui/crit/hours?m=" + hex + "&w=" +
                                   std::to_string(static_cast<int>(StripW)) + "&h=26&every=2");
-    const bool tick = month > 0;
+    const bool tick = month > 0 && part;
     put("catch.tick.on", tick);
     const double q = StripW / 12;
     o_catch.I("catch.tick.x", tick ? static_cast<int64_t>(StripX + (month - 1 + 0.5) * q - 4) : 0);

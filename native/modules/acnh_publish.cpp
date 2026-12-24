@@ -29,6 +29,7 @@
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
 #include "acnh_cover.h"
+#include "acnh_critters.h"
 #include "acnh_facts.h"
 #include "acnh_held.h"
 #include "acnh_lang.h"
@@ -211,6 +212,9 @@ const OwnWord Own[] = {
     {"chk.nodrop", "Nobody today", "Heute niemand"},
     {"chk.every2", "Every day - Hold to remove", "Jeden Tag - Halten zum Löschen"},
     {"chk.once2", "Once - Hold to remove", "Einmal - Halten zum Löschen"},
+    {"catch.new", "New!", "Neu!"},
+    {"catch.give", "Not donated yet - bring it to Blathers", "Fehlt noch - bring es zu Eugen"},
+    {"mz.title", "Mystery tour", "Inselausflug"},
     {"chk.back", "Back", "Zurück"},
     {"v5.island", "Island", "Insel"},
     {"v5.pages", "Pages", "Seiten"},
@@ -263,7 +267,7 @@ const OwnWord Own[] = {
     {"map.shops", "Shops", "Läden"},
     {"crit.todo", "Not Caught", "Nicht gefangen"},
     {"crit.v5.here", "Here now", "Gerade da"},
-    {"crit.v5.later", "Later today", "Später heute"},
+    {"crit.v5.later", "Coming up", "Demnächst"},
     {"diy.v5.recipe", "Recipe", "Rezept"},
     {"diy.v5.know", "In your recipe book", "In deinem Rezeptbuch"},
     {"diy.v5.mats", "Materials", "Material"},
@@ -297,6 +301,7 @@ const OwnWord Own[] = {
     {"chk.pm", "PM", "Nachm."},
     {"chk.pick", "Tap one to add it", "Zum Hinzufügen tippen"},
     {"chk.add", "Add a to-do", "Aufgabe hinzufügen"},
+    {"chk.plus", "+ Add a to-do", "+ Neue Aufgabe"},
     {"chk.new", "Add a to-do", "Neue Aufgabe"},
     {"chk.ok", "Add", "Hinzufügen"},
     {"chk.icon", "Pick one", "Auswählen"},
@@ -340,8 +345,8 @@ struct HelpWord {
     const char* de;
 };
 constexpr HelpWord HelpWords[] = {
-    {"crit", "These are the critters you have never caught. \"Here now\" are out at this hour. \"Later today\" still come before midnight. Tap one to see where and when to find it.",
-     "Das sind die Tiere, die du noch nie gefangen hast. „Gerade da“ sind jetzt unterwegs. „Später heute“ kommen noch vor Mitternacht. Tippe eins an, um zu sehen, wo und wann es da ist."},
+    {"crit", "These are the critters you have never caught. \"Here now\" are out at this hour. \"Coming up\" says when the others come, the soonest first. Tap one to see where and when to find it.",
+     "Das sind die Tiere, die du noch nie gefangen hast. „Gerade da“ sind jetzt unterwegs. „Demnächst“ sagt, wann die anderen kommen, das nächste zuerst. Tippe eins an, um zu sehen, wo und wann es da ist."},
     {"art", "Redd sells real works and fakes. The museum takes only real ones. Tap a work, then read \"Real\" and \"Fake\" to learn what to look for. Compare that with the work in Redd's shop before you buy it.",
      "Reiner verkauft echte Werke und Fälschungen. Das Museum nimmt nur echte. Tippe ein Werk an und lies bei „Echt“ und „Fälschung“, worauf du achten musst. Vergleiche das mit dem Werk in Reiners Laden, bevor du es kaufst."},
     {"flow", "Plant the two flowers side by side and water them. \"1 in 4\" beside a pair means: about one of four new flowers gets that color. This is for flowers from seed bags. Flowers that grew on your island can give other colors.",
@@ -565,11 +570,11 @@ int Publisher::SeasonColumn(const live::LiveSnapshot& s, const char* name) {
     return -1;
 }
 
-std::vector<int> Publisher::WeatherDay(const live::LiveSnapshot&) {
+std::vector<int> Publisher::WeatherDay() const {
     return weather_day;
 }
 
-uint64_t Publisher::WeatherKey(const live::LiveSnapshot&) {
+uint64_t Publisher::WeatherKey() const {
     return weather_key;
 }
 
@@ -605,13 +610,30 @@ std::string Publisher::MonthName(int mo) {
     return Msg("String/STR_Month", lab, MonthFull[mo - 1]);
 }
 
+std::string Publisher::MonthWord(int mo) {
+    static const char* const MoEn[] = {"Jan.", "Feb.", "Mar.", "Apr.", "May", "June",
+                                       "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."};
+    char lab[8];
+    std::snprintf(lab, sizeof lab, "%04d", 200 + mo);
+    return Msg("LayoutMsg/MenuBookDetail", lab, MoEn[mo - 1]);
+}
+
+std::string Publisher::SoonText(int kind, uint16_t item, const critday::Soon& c, const live::LiveSnapshot& s) {
+    Catalog& cat = *services.catalog;
+    const bool dated = s.personal_ok && s.reg_y && s.reg_m && s.reg_d;
+    const int64_t player_days = dated ? std::max<int64_t>(cal::DayOf(s.y, s.mo, s.d) - cal::DayOf(s.reg_y, s.reg_m, s.reg_d), 0) : -1;
+    const int ago = critday::LastOut(s.mo, s.d, [&](int mo) { return CritterHours(cat, kind, item, mo, s.hemi); }, [&](int mo) { return cal::MonthDays(mo > s.mo ? s.y - 1 : s.y, mo); });
+    return critday::SoonWord(c, CritterMonths(cat, kind, item, s), CritterWeather(cat, kind, item), WeatherDay(), s.h, c.month ? MonthWord(c.month) : std::string{}, critday::HasBeen(ago, player_days),
+                             lang == static_cast<int>(Lang::EUde));
+}
+
 uint64_t Publisher::WildKey() const {
     return Mix(Mix(Mix(0x3d1a, (wild.tour ? 2u : 0u) | (wild.ok ? 1u : 0u)), static_cast<uint64_t>(wild.id + 1)), static_cast<uint64_t>(wild.mo * 32 + wild.h + 1));
 }
 
 // WHY: the weather of a tour island comes from a seed of its own that is not read
-std::vector<int> Publisher::WildSky(const live::LiveSnapshot& s) {
-    return wild.tour ? std::vector<int>{} : WeatherDay(s);
+std::vector<int> Publisher::WildSky() const {
+    return wild.tour ? std::vector<int>{} : WeatherDay();
 }
 
 critday::Months Publisher::WildMonths(int kind, uint16_t uid, uint16_t item, const live::LiveSnapshot& s) {
@@ -624,7 +646,7 @@ critday::Months Publisher::WildMonths(int kind, uint16_t uid, uint16_t item, con
 }
 
 int Publisher::WeatherNow(const live::LiveSnapshot& s) {
-    return facts::Read(WeatherDay(s), s.h).now;
+    return facts::Read(WeatherDay(), s.h).now;
 }
 
 // WHY: gen_manifest's phone_pager anim is 250 ms ease_in_out, plus one runtime tick of publish latency

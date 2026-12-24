@@ -14,6 +14,7 @@ class Catalog;
 /// or a column that is not there leaves its field empty.
 struct CritterInfo {
     const char* place[2] = {"", ""};   ///< English, German
+    const char* near[2] = {"", ""};    ///< the same in a word or two
     int shadow = -1;                   ///< 0 - 5 tiny to huge, 6 long, 7 with a fin; -1 none
     int weather = -1;
     std::array<uint16_t, 3> flowers{}; ///< items of the flower colours it needs, 0 = none

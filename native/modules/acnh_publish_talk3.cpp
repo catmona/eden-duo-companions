@@ -280,7 +280,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     key = Mix(key, uint64_t(s.hemi + 1));
     if (on) {
         key = Mix(key, (uint64_t(s.kabu_sun) << 20) ^ uint64_t(s.weather_today + 1) ^ (uint64_t(s.visitor_today) << 12));
-        key = Mix(MixStr(key, s.visitor_label), WeatherKey(s));
+        key = Mix(MixStr(key, s.visitor_label), WeatherKey());
         key = Mix(key, xs.kk_ok ? MixBytes(1, xs.kk_land.data(), xs.kk_land.size() * sizeof(xs.kk_land[0])) : 0);
         key = MixBytes(key, xs.kk_temp.data(), xs.kk_temp.size() * sizeof(xs.kk_temp[0]));
         for (const auto& p : xs.kk_players)
@@ -424,7 +424,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
                             also.empty() ? std::string{"Buried overnight"} : "Also new today: " + also});
         }
     }
-    if (const facts::Sky sky = facts::Read(WeatherDay(s), s.h); sky.now >= 0) {
+    if (const facts::Sky sky = facts::Read(WeatherDay(), s.h); sky.now >= 0) {
         static const char* const WordEn[] = {"Clear", "Sunny", "Cloudy", "Overcast", "Rain", "Heavy rain", "Snow", "Heavy snow"};
         static const char* const WordDe[] = {"Klar", "Sonnig", "Wolkig", "Bedeckt", "Regen", "Starkregen", "Schnee", "Starker Schnee"};
         const bool wet = facts::Wet(sky.now), comes = !wet && sky.next >= 0;

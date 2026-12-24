@@ -71,7 +71,7 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     uint64_t key = Mix(cal_view.change, static_cast<uint64_t>(today));
     for (const int v : {int(s.h), int(s.mi), int(s.d), int(lang), int(s.hemi), int(s.weather_today), int(s.birth_m), int(s.birth_d)})
         key = Mix(key, static_cast<uint64_t>(v));
-    key = MixStr(Mix(key, WeatherKey(s)), Utf16ToUtf8(s.player_name));
+    key = MixStr(Mix(key, WeatherKey()), Utf16ToUtf8(s.player_name));
     for (const auto& r : s.residents)
         key = Mix(key, r.present ? static_cast<uint64_t>(r.species) * 256 + r.variant + 1 : 0);
     key = Mix(key, xs.kk_ok && !xs.online);
@@ -130,7 +130,7 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     // WHY: after dark the game's sunny and clear read alike ("Clear")
     const auto same = [](int t, int h) { return (h < 6 || h >= 19) && t == 1 ? 0 : t; };
     if (wx.now >= 0) {
-        const auto hours = WeatherDay(s);
+        const auto hours = WeatherDay();
         for (int k = facts::DayHour(s.h) + 1; k < 24 && hours.size() == 24; ++k) {
             const int h = (k + 5) % 24, t = hours[static_cast<size_t>(h)];
             if (same(t, h) != same(wx.now, s.h)) {

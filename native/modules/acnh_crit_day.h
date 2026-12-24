@@ -30,53 +30,23 @@ Months MonthsOn(int mo, int d, int days, Hours hours) {
     return {hours(mo), hours(d >= days ? then : mo), hours(d + 1 >= days ? then : mo)};
 }
 
-struct Split {
-    std::vector<std::pair<int, Months>> now, later, tomorrow;
-    std::vector<int> absent, order;
-    int this_month = 0;
-};
-
-struct Coming {
-    int month = 0;
-    bool first = false, again = false;
-    std::vector<int> who;
-};
-template <class Hours>
-Coming NextMonth(const std::vector<int>& absent, int mo, Hours hours) {
-    Coming o;
-    for (int d = 1; d <= 12 && o.who.empty(); ++d) {
-        o.month = (mo - 1 + d) % 12 + 1;
-        for (const int i : absent)
-            if (hours(i, o.month))
-                o.who.push_back(i);
+template <class Hours, class Days>
+int LastOut(int mo, int d, Hours hours, Days days) {
+    if (hours(mo))
+        return 0;
+    int ago = d;
+    for (int back = 1; back < 12; ++back) {
+        const int m = (mo - 1 - back + 12) % 12 + 1;
+        if (hours(m))
+            return ago;
+        ago += days(m);
     }
-    for (const int i : o.who) {
-        bool seen = false;
-        for (int m = 1; m <= mo; ++m)
-            seen |= hours(i, m) != 0;
-        (seen ? o.again : o.first) = true;
-    }
-    return o;
+    return -1;
 }
 
-template <class Hours>
-Split Classify(const std::vector<int>& todo, int h, Hours hours) {
-    Split out;
-    out.order = todo;
-    for (const int i : todo) {
-        const Months m = hours(i);
-        const uint32_t today = m.is & 0xffffff;
-        out.this_month += today != 0;
-        if ((today >> h) & 1)
-            out.now.push_back({i, m});
-        else if (today >> (h + 1))
-            out.later.push_back({i, m});
-        else if (m.next)
-            out.tomorrow.push_back({i, m});
-        else
-            out.absent.push_back(i);
-    }
-    return out;
+enum class Been { Unknown, No, Yes };
+constexpr Been HasBeen(int ago, int64_t player_days) {
+    return player_days < 0 ? Been::Unknown : ago >= 0 && ago <= player_days ? Been::Yes : Been::No;
 }
 
 } // namespace acnh::critday

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "acnh_crit_day.h"
@@ -93,20 +94,6 @@ inline Stay Next(const Months& m, int need, const std::vector<int>& sky, int h, 
     s.all_day = true;
     return s;
 }
-struct Morrow {
-    Stay stay;
-    uint32_t hours = 0;
-    bool night = false;
-};
-inline Morrow NextDay(const Months& m, int need, const std::vector<int>& sky, int h) {
-    Morrow o{Next(m, need, sky, h, 24, 48)};
-    if (o.stay) {
-        o.hours = m.next;
-        o.night = !o.stay.all_day && !o.stay.by_sky && o.stay.to <= 29;
-    }
-    return o;
-}
-
 enum class Mark { None, RainEnds, Snow, Rain, LastMonth };
 inline Mark Label(const Months& m, bool next_month, int need, const std::vector<int>& sky, int h, bool here) {
     switch (here ? Wait::None : Look(m.is, need, sky, h).wait) {
@@ -153,72 +140,83 @@ inline const char* WhileText(int need, bool de) {
     return need == 4 ? (de ? "nur bei Regen" : "while it rains") : de ? "nur ohne Regen" : "while it stays dry";
 }
 
-struct Waits {
-    int dry = 0, wet = 0, unsure = 0, open = 0;
-    int sure_at = -1, maybe_at = -1;
-    int All() const {
-        return dry + wet;
-    }
+// WHY: InsectAppearParam gives the wasp, the ant and the fly no hour in any month: a shaken tree, old turnips or trash bring them, not the clock
+enum class When { Today, Clock, Weather, NoHours, Month };
+struct Soon {
+    int i = 0;
+    When when = When::Month;
+    int at = 0, month = 0;
+    uint32_t hours = 0;
+    Stay stay;
 };
-template <class Need>
-Waits UnderSky(Split& sp, const std::vector<int>& sky, int h, Need need) {
-    Waits w;
-    const uint32_t ahead = 0xffffffu & ~((2u << h) - 1);
-    std::vector<std::pair<int, Months>> now, later, tomorrow;
-    const auto sooner = [](int& at, int x) { at = at < 0 || x < at ? x : at; };
-    const auto next_day = [&](const std::pair<int, Months>& c) {
-        const int n = need(c.first);
-        int maybe = h + 1;
-        while (maybe < 48 && At(c.second, n, sky, h, maybe) != facts::May::Unknown)
-            ++maybe;
-        if (maybe < 48)
-            sooner(w.maybe_at, maybe);
-        const Stay s = Next(c.second, n, sky, h, 24, 48);
-        if (s) {
-            tomorrow.push_back(c);
-            sooner(w.sure_at, s.from);
+struct Lists {
+    std::vector<int> now;
+    std::vector<Soon> soon;
+    int this_month = 0, unsure = 0, dry = 0, wet = 0, no_hours = 0;
+};
+template <class MonthsOf, class Need, class HoursIn>
+Lists Sort(const std::vector<int>& todo, int mo, int h, const std::vector<int>& sky, MonthsOf months, Need need, HoursIn hours) {
+    Lists o;
+    for (const int i : todo) {
+        const Months m = months(i);
+        const int n = need(i);
+        const facts::May now = At(m, n, sky, h, h);
+        o.this_month += (m.is & 0xffffffu) != 0;
+        if (now == facts::May::Yes) {
+            o.now.push_back(i);
+            continue;
         }
-        if (!c.second.is || (maybe == 48 && !s))
-            sp.absent.push_back(c.first);
-    };
-    const auto put = [&](const std::pair<int, Months>& c) {
-        const int n = need(c.first);
-        const Under u = Weather(c.second.is, n, sky, h);
-        const bool hour = c.second.Out(h), maybe = (u.maybe >> h) & 1;
-        if ((u.yes >> h) & 1) {
-            now.push_back(c);
-            return;
+        Soon c;
+        c.i = i;
+        c.stay = Next(m, n, sky, h, h, 24);
+        o.unsure += now == facts::May::Unknown;
+        if (c.stay) {
+            c.when = When::Today, c.at = c.stay.from, c.hours = m.is;
+            o.soon.push_back(c);
+            continue;
         }
-        w.unsure += maybe;
-        if (u.yes & ahead) {
-            later.push_back(c);
-            return;
+        if (m.Out(h) && now == facts::May::No)
+            ++(n == 4 ? o.wet : o.dry);
+        int at = h;
+        while (at < 48 && At(m, n, sky, h, at) == facts::May::No)
+            ++at;
+        if (at < 48) {
+            c.at = at, c.hours = m.On(at);
+            c.stay = Next(m, n, sky, h, at, at + 1);
+            c.when = c.stay ? When::Clock : When::Weather;
+            o.soon.push_back(c);
+            continue;
         }
-        if (hour && !maybe)
-            ++(n == 4 ? w.wet : w.dry);
-        w.open += (u.maybe & ahead) != 0;
-        next_day(c);
-    };
-    for (const auto& c : sp.now)
-        put(c);
-    for (const auto& c : sp.later)
-        put(c);
-    for (const auto& c : sp.tomorrow)
-        next_day(c);
-    const auto page = [&](int i) { return std::find(sp.order.begin(), sp.order.end(), i) - sp.order.begin(); };
-    std::stable_sort(sp.absent.begin(), sp.absent.end(), [&](int a, int b) { return page(a) < page(b); });
-    std::stable_sort(tomorrow.begin(), tomorrow.end(), [&](const auto& a, const auto& b) { return page(a.first) < page(b.first); });
-    sp.now = std::move(now), sp.later = std::move(later), sp.tomorrow = std::move(tomorrow);
-    return w;
+        for (int d = 1; d <= 12 && !c.month; ++d)
+            if (const int x = (mo - 1 + d) % 12 + 1; (c.hours = hours(i, x)) != 0)
+                c.month = x, c.at = 1000 * d;
+        if (!c.month && !(m.is & 0xffffffu))
+            c.when = When::NoHours, c.at = 500, ++o.no_hours;
+        if (c.month || c.when == When::NoHours)
+            o.soon.push_back(c);
+    }
+    std::stable_sort(o.soon.begin(), o.soon.end(), [](const Soon& a, const Soon& b) { return a.at < b.at; });
+    return o;
 }
 
-enum class Then { Nothing, Later, Tomorrow, AtLatest, MaybeToday, MaybeTomorrow };
-inline Then Ahead(const Split& sp, const Waits& w) {
-    if (!sp.later.empty())
-        return Then::Later;
-    if (w.sure_at >= 0)
-        return w.maybe_at >= 0 && w.maybe_at < w.sure_at ? Then::AtLatest : Then::Tomorrow;
-    return w.maybe_at < 0 ? Then::Nothing : w.maybe_at < 24 ? Then::MaybeToday : Then::MaybeTomorrow;
+inline std::string SoonWord(const Soon& c, const Months& m, int need, const std::vector<int>& sky, int h, const std::string& month, Been been, bool de) {
+    const bool midnight = c.at % 24 == 0;
+    switch (c.when) {
+    case When::Clock:
+        return midnight ? (de ? "Ab Mitternacht" : "From midnight") : (de ? "Morgen " : "Tomorrow ") + ClockWord(c.at, de);
+    case When::Weather:
+        if (c.at < 24 && sky.size() == 24 && m.Out(h) && facts::Snow(sky[static_cast<std::size_t>(h)]))
+            return de ? "Bei Schnee vielleicht" : "Maybe in snow";
+        if (!(m.is & 0xffffffu))
+            return need == 4 ? (de ? "Morgen, nur bei Regen" : "Tomorrow, only in rain") : de ? "Morgen, nur ohne Regen" : "Tomorrow, only when dry";
+        return need == 4 ? (de ? "Nur bei Regen" : "Only in rain") : de ? "Nur ohne Regen" : "Only when dry";
+    case When::Month:
+        return (been == Been::Yes ? (de ? "Wieder ab " : "Back in ") : been == Been::No ? (de ? "Neu ab " : "New in ") : de ? "Ab " : "From ") + month;
+    case When::Today:
+    case When::NoHours:
+        break;
+    }
+    return {};
 }
 
 } // namespace acnh::critday

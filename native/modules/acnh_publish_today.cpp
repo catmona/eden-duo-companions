@@ -175,7 +175,7 @@ void Publisher::UpdateDaily(const live::LiveSnapshot& s) {
     add("stop", xs.daily[D::Stop] > 0);
     add("kicks", xs.daily[D::KicksTalk] > 0 || xs.daily[D::KicksBuy] > 0);
     // WHY: rain and snow both water every flower, also when they fell earlier in the game day
-    add("water", field::Watered(xs.field_ok, chk_field, facts::Read(WeatherDay(s), s.h).fell));
+    add("water", field::Watered(xs.field_ok, chk_field, facts::Read(WeatherDay(), s.h).fell));
     add("star", PlayerFlag(s, "PrayStarToday") > 0);
     add("trip", PlayerFlag(s, "KppTakeTourTodayFlag") > 0 || PlayerFlag(s, "DodSingleFlightToday") > 0);
 }
@@ -190,7 +190,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     key = Mix(key, (uint64_t(s.kabu_sun) << 32) | static_cast<uint32_t>(s.weather_today + 1));
     key = Mix(key, (uint64_t(s.y) << 32) | (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) |
                        uint64_t(s.h));
-    key = Mix(Mix(key, WeatherKey(s)), s.clock_ok);
+    key = Mix(Mix(key, WeatherKey()), s.clock_ok);
     key = Mix(key, (uint64_t(s.birth_m) << 24) | (uint64_t(s.birth_d) << 16) | s.fruit);
     for (const auto& c : s.caught)
         key = MixBytes(key, c.data(), c.size() * sizeof(c[0]));

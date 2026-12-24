@@ -313,7 +313,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         }
     int wx_now = -1, wx_to = -1, wx_h = -1, wx_turn = -1, wx_turn_to = -1;
     if (cat && s.clock_ok && s.weather_today >= 0) {
-        const facts::Sky sky = facts::Read(WeatherDay(s), s.h);
+        const facts::Sky sky = facts::Read(WeatherDay(), s.h);
         wx_now = sky.now, wx_to = sky.next_type, wx_h = sky.next, wx_turn = sky.turn, wx_turn_to = sky.turn_type;
         if (wx_h >= 0 || facts::Wet(wx_now)) {
             live.push_back(11);

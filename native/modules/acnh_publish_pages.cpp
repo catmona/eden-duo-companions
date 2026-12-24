@@ -399,9 +399,10 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     key = Mix(key, static_cast<uint64_t>(crit_card + 2));
     key = Mix(key, static_cast<uint64_t>(crit_list));
     key = Mix(key, (uint64_t(s.mo) << 16) | (uint64_t(s.d) << 8) | uint64_t(s.hemi + 1));
+    key = Mix(key, (uint64_t(s.reg_y) << 16) | (uint64_t(s.reg_m) << 8) | s.reg_d);
     key = Mix(key, s.order_ok);
     key = Mix(key, s.case_table != nullptr);
-    key = Mix(Mix(key, WeatherKey(s)), static_cast<uint64_t>(s.h));
+    key = Mix(Mix(key, WeatherKey()), static_cast<uint64_t>(s.h));
     key = Mix(key, (static_cast<uint64_t>(s.y) << 8) | static_cast<uint64_t>(s.mi / 5));
     key = Mix(key, (static_cast<uint64_t>(cat && CritterHoursRead(*cat, k)) << 1) | static_cast<uint64_t>(s.clock_ok));
     key = Mix(key, crit_caught::Key(crit_caught_ms, live::NowMs()));

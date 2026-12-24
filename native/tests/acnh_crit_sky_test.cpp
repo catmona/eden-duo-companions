@@ -42,28 +42,23 @@ int main() {
     CHECK(Weather(All, 7, snow, 10).yes == All);
 
     const auto need = [](int i) { return i == 0 ? 7 : i == 1 ? 3 : 4; };
-    const auto split = [] {
-        Split s;
-        for (int i = 0; i < 3; ++i)
-            s.now.push_back({i, 0xffffffu}), s.tomorrow.push_back({i, 0xffffffu});
-        return s;
+    const auto of = [](uint32_t is, uint32_t next, uint32_t after) { return [=](int) { return Months{is, next, after}; }; };
+    const auto never = [](int, int) { return 0u; };
+    const auto is = [](const Lists& s, std::vector<int> now, std::vector<int> soon) {
+        std::vector<int> at;
+        for (const Soon& c : s.soon)
+            at.push_back(c.i);
+        return s.now == now && at == soon;
     };
-    Split dry = split();
-    Waits w = UnderSky(dry, sky, 10, need);
-    CHECK(dry.now.size() == 2 && dry.now[0].first == 0 && dry.now[1].first == 1);
-    CHECK(dry.later.size() == 1 && dry.later[0].first == 2);
-    CHECK(dry.tomorrow.size() == 3 && dry.tomorrow[0].first == 0);
-    CHECK(w.dry == 0 && w.unsure == 0);
-    Split wet = split();
-    UnderSky(wet, sky, 15, need);
-    CHECK(wet.now.size() == 2 && wet.now[1].first == 2 && wet.later.size() == 1 && wet.later[0].first == 1);
-    Split white = split();
-    w = UnderSky(white, snow, 15, need);
-    CHECK(white.now.size() == 1 && w.unsure == 2);
-    Split unread = split();
-    w = UnderSky(unread, {}, 15, need);
-    CHECK(unread.now.size() == 1 && unread.now[0].first == 0);
-    CHECK(unread.tomorrow.size() == 1 && w.unsure == 2 && w.open == 2 && w.All() == 0);
+    const std::vector<int> three{0, 1, 2};
+    Lists s = Sort(three, 6, 10, sky, of(All, All, All), need, never);
+    CHECK(is(s, {0, 1}, {2}) && s.soon[0].when == When::Today && s.soon[0].at == 14 && s.dry == 0 && s.wet == 0 && s.unsure == 0);
+    s = Sort(three, 6, 15, sky, of(All, All, All), need, never);
+    CHECK(is(s, {0, 2}, {1}) && s.soon[0].when == When::Today && s.soon[0].at == 17);
+    s = Sort(three, 6, 15, snow, of(All, All, All), need, never);
+    CHECK(is(s, {0}, {1, 2}) && s.unsure == 2 && s.soon[0].when == When::Weather && s.soon[0].at == 15);
+    s = Sort(three, 6, 15, {}, of(All, All, All), need, never);
+    CHECK(is(s, {0}, {1, 2}) && s.unsure == 2 && s.dry == 0 && s.wet == 0 && s.soon[1].when == When::Weather);
 
     const uint32_t day = 0x7fff0;
     Outlook o = Look(day, 3, sky, 14);
@@ -84,36 +79,30 @@ int main() {
     CHECK(o.out == 1u << 20 && o.wait == Wait::None);
     CHECK(Look(day, 3, {}, 14).out == day && Look(day, 3, {}, 14).wait == Wait::None);
 
-    Split hidden;
-    hidden.later.push_back({1, 0x1u << 15});
-    w = UnderSky(hidden, sky, 10, need);
-    CHECK(hidden.later.empty() && w.All() == 0 && w.open == 0);
+    s = Sort({1}, 6, 10, sky, of(1u << 15, 0, 0), need, never);
+    CHECK(is(s, {}, {}) && s.dry == 0 && s.this_month == 1);
+    // WHY: the wasp, the ant and the fly have no hour in any month of InsectAppearParam
+    s = Sort({1}, 6, 10, sky, of(0, 0, 0), need, never);
+    CHECK(is(s, {}, {1}) && s.soon[0].when == When::NoHours && s.no_hours == 1 && s.this_month == 0);
+    s = Sort({1}, 6, 10, sky, of(1u << 15, 1u << 15, 1u << 15), need, never);
+    CHECK(is(s, {}, {1}) && s.soon[0].when == When::Weather && s.soon[0].at == 39);
 
-    const std::vector<int> pages{7, 3, 9, 5};
-    Split book = Classify(pages, 14, [](int i) { return i == 9 ? Months{0x4000u} : i == 3 ? Months{0u} : Months{0x10u, 0u, 0u}; });
-    UnderSky(book, sky, 14, [](int) { return 7; });
-    CHECK(book.now.size() == 1 && (book.absent == std::vector<int>{7, 3, 5}));
+    const auto pages = [](int i, int mo) { return i == 9 || (i == 3 && mo == 9) || (i == 7 && mo == 7) || (i == 5 && mo == 6) ? 0x4000u : 0u; };
+    s = Sort({7, 3, 9, 5}, 6, 14, sky, [&](int i) { return Months{pages(i, 6)}; }, [](int) { return 7; }, pages);
+    CHECK(is(s, {9, 5}, {7, 3}) && s.soon[0].month == 7 && s.soon[1].month == 9 && s.soon[1].hours == 0x4000u);
     std::vector<int> clears(24, 4);
     std::fill_n(clears.begin(), 5, 1);
-    Split week = Classify({7, 3}, 14, [](int i) { return Months{i == 7 ? 0x10u : 0x4010u}; });
-    UnderSky(week, clears, 14, [](int i) { return i; });
-    CHECK(week.now.empty() && week.tomorrow.size() == 2 && week.tomorrow.front().first == 7);
+    s = Sort({7, 3}, 6, 14, clears, [](int i) { return Months{i == 7 ? 0x10u : 0x4010u}; }, [](int i) { return i; }, never);
+    CHECK(is(s, {}, {7, 3}) && s.soon[0].when == When::Clock && s.soon[0].at == 28 && s.soon[1].when == When::Clock && s.soon[1].at == 28);
     CHECK(HoursWord(0x7fff0u, true) == "4 - 19 Uhr" && HoursWord(0x7fff0u, false) == "4 AM - 7 PM");
     CHECK(HoursWord(0xe0fe0fu, true) == "9 - 16, 21 - 4 Uhr" && HoursWord(0xffffffu, true) == "Ganztägig");
 
-    Split dawn;
-    dawn.now.push_back({0, 0xffffffu});
-    dawn.later.push_back({1, 0x7ffe0u});
-    w = UnderSky(dawn, std::vector<int>(24, 1), 4, need);
-    CHECK(w.All() == 0 && w.open == 1);
-    Split blind;
-    blind.now.push_back({2, 0xffffffu});
-    w = UnderSky(blind, {}, 20, need);
-    CHECK(blind.now.empty() && w.All() == 0 && w.unsure == 1);
-    Split shut;
-    shut.now.push_back({1, 0xffffffu});
-    w = UnderSky(shut, std::vector<int>(24, 4), 10, need);
-    CHECK(shut.now.empty() && w.dry == 1 && w.All() == 1);
+    s = Sort({0, 1}, 6, 4, std::vector<int>(24, 1), [](int i) { return Months{i ? 0x7ffe0u : 0xffffffu}; }, need, never);
+    CHECK(is(s, {0}, {1}) && s.unsure == 0 && s.dry == 0 && s.soon[0].when == When::Weather && s.soon[0].at == 5);
+    s = Sort({2}, 6, 20, {}, of(All, All, All), need, never);
+    CHECK(is(s, {}, {2}) && s.unsure == 1 && s.wet == 0);
+    s = Sort({1}, 6, 10, std::vector<int>(24, 4), of(All, All, All), need, never);
+    CHECK(is(s, {}, {1}) && s.dry == 1 && s.wet == 0 && s.soon[0].when == When::Weather && s.soon[0].at == 29);
 
     std::vector<int> wet_dawn(24, 1);
     for (int h = 5; h < 10; ++h)
@@ -139,14 +128,26 @@ int main() {
 
     std::vector<int> white_noon(24, 1);
     white_noon[14] = 6, white_noon[15] = 7;
-    Split white_sky;
-    white_sky.now.push_back({1, 0xffffffu});
-    w = UnderSky(white_sky, white_noon, 14, need);
-    CHECK(white_sky.later.size() == 1 && w.unsure == 1 && w.All() == 0);
+    s = Sort({1}, 6, 14, white_noon, of(All, All, All), need, never);
+    CHECK(is(s, {}, {1}) && s.unsure == 1 && s.dry == 0 && s.soon[0].when == When::Today && s.soon[0].at == 16);
     white_noon[14] = 4, white_noon[15] = 5;
-    white_sky.now.assign(1, {1, 0xffffffu}), white_sky.later.clear();
-    w = UnderSky(white_sky, white_noon, 14, need);
-    CHECK(white_sky.later.size() == 1 && w.unsure == 0 && w.All() == 0);
+    s = Sort({1}, 6, 14, white_noon, of(All, All, All), need, never);
+    CHECK(is(s, {}, {1}) && s.unsure == 0 && s.dry == 0 && s.soon[0].at == 16);
+
+    const auto word = [&](const Months& m, int n, const std::vector<int>& in, int h, bool de, Been been = Been::Unknown) {
+        const Lists l = Sort({0}, 6, h, in, [&](int) { return m; }, [&](int) { return n; }, [](int, int mo) { return mo == 9 ? 1u : 0u; });
+        return l.soon.empty() ? std::string{} : SoonWord(l.soon[0], m, n, in, h, "Sept.", been, de);
+    };
+    const std::vector<int> fair(24, 1), pours(24, 4);
+    CHECK(word(Months{0u, All, All}, 7, fair, 21, false) == "From midnight" && word(Months{0u, All, All}, 7, fair, 21, true) == "Ab Mitternacht");
+    CHECK(word(Months{0u, day, day}, 7, fair, 0, false) == "Tomorrow 4 AM" && word(Months{0u, day, day}, 7, fair, 23, true) == "Morgen 4 Uhr");
+    CHECK(word(Months{All}, 4, fair, 12, false) == "Only in rain" && word(Months{All}, 4, {}, 12, true) == "Nur bei Regen");
+    CHECK(word(Months{All}, 3, pours, 12, false) == "Only when dry" && word(Months{All}, 3, {}, 12, true) == "Nur ohne Regen");
+    CHECK(word(Months{All}, 3, snow, 12, false) == "Maybe in snow" && word(Months{All}, 4, snow, 12, true) == "Bei Schnee vielleicht");
+    CHECK(word(Months{0u, All, All}, 4, fair, 12, false) == "Tomorrow, only in rain" && word(Months{0u, day & ~0x1fu, day}, 3, fair, 12, true) == "Morgen, nur ohne Regen");
+    CHECK(word(Months{0u}, 7, fair, 12, false) == "From Sept." && word(Months{0u}, 7, fair, 12, true) == "Ab Sept.");
+    CHECK(word(Months{0u}, 7, fair, 12, false, Been::Yes) == "Back in Sept." && word(Months{0u}, 7, fair, 12, true, Been::Yes) == "Wieder ab Sept.");
+    CHECK(word(Months{0u}, 7, fair, 12, false, Been::No) == "New in Sept." && word(Months{0u}, 7, fair, 12, true, Been::No) == "Neu ab Sept.");
 
     const auto till = [&](uint32_t own, const std::vector<int>& in, int n, int from, uint32_t tomorrow) {
         const Stay st = Next(Months{own, tomorrow, tomorrow}, n, in, from, from, from + 1);
