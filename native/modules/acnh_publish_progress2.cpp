@@ -235,6 +235,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         const bool museum = ci && std::find(std::begin(kMus), std::end(kMus), ci->kind) != std::end(kMus);
         const bool donated =
             s.donated_ok && std::find(s.donated.begin(), s.donated.end(), it.id) != s.donated.end();
+        const museum::Desk desk = MuseumDesk();
+        const museum::Words say = museum::Say(desk, false);
         const bool wanted = museum && s.donated_ok && !donated;
         static const std::pair<uint32_t, const char*> kKind[] = {
             {Crc32("Fossil"), "Fossil"},     {Crc32("Insect"), "Bug"},        {Crc32("Fish"), "Fish"},
@@ -259,7 +261,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             kic = std::string{Key} + "icon/menu/" + ci->menu_icon.substr(16) + "?s=34";
         look(icon(it.id, 190), kic, std::string{word} + "  \xC2\xB7  in your pockets", name_of(it.id, it.free));
         if (wanted)
-            band(3, std::string{Key} + "icon/npc/owl?s=36&trim=1", "Blathers still wants this one");
+            band(3, std::string{Key} + "icon/npc/" + say.face + "?s=36&trim=1", say.wants);
         else if (museum && donated)
             band(2, std::string{Key} + "icon/npc/owl?s=36&trim=1", "Blathers has this one");
         else if (counter > 0)
@@ -270,8 +272,8 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
                {"Paid", ui + "icon/timer?s=34", "Tomorrow"},
                {"Counter pays", bell34, counter > 0 ? Num(counter) : ""}});
         std::vector<Row> rs;
-        if (wanted)
-            rs.push_back({std::string{Key} + "map/icon/museum?s=60", "Give it to Blathers", "Donate it at the museum"});
+        if (wanted && *say.give)
+            rs.push_back({std::string{Key} + (desk == museum::Desk::Nook ? "icon/npc/rco?s=60" : "map/icon/museum?s=60"), say.give, say.where});
         {
             int64_t all = 0, all_counter = 0;
             int things = 0;

@@ -18,6 +18,7 @@
 
 #include "core/mods/dsmod_module_abi.h"
 #include "acnh_ahead.h"
+#include "acnh_museum.h"
 #include "acnh_pop.h"
 #include "acnh_press.h"
 #include "acnh_calendar.h"
@@ -359,6 +360,9 @@ private:
     uint64_t mus_key = 0;
     bool mus_known = false; ///< the donations and the pockets were read for this save (wings, mus_give are true)
     void UpdateMuseum(const live::LiveSnapshot& s);
+    museum::Desk MuseumDesk() const {
+        return museum::DeskOf(xs.museum_level, xs.museum_construction[0], xs.museum_construction[1], xs.museum_construction[2]);
+    }
     std::array<int, 5> wing_shown{}, wing_from{}; ///< as drawn (counts up) and when the card rose
     uint64_t wing_ms = 0;
     unsigned wing_rise = ~0u;

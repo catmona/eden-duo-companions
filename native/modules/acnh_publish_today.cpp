@@ -667,7 +667,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
                 }
         HomeTile(guests, s.h);
         for (size_t k = 0; k < DropPlaces; ++k)
-            if (xs.place[k] > 0 && drop.size() < 6)
+            if (xs.There(static_cast<int>(k)) && drop.size() < 6)
                 drop.emplace_back(std::string{DropFlags[k].label}, chk_day > 0 && (drop_mask >> k & 1));
         const int nd = static_cast<int>(drop.size()), cols = nd <= 2 ? std::max(nd, 1) : (nd + 1) / 2;
         const double step = cols == 1 ? 0 : (cols == 2 ? (nd == 2 ? 118 : 104) : 76);

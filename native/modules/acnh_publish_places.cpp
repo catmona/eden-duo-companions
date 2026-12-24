@@ -48,7 +48,7 @@ int ForcedPlace() {
 
 struct Row {
     std::string pic, name, sub, v, vpic;
-    int bar = 0, frac = 0, dim = 0, face = 0, bell = 0;
+    int bar = 0, frac = 0, dim = 0, face = 0, bell = 0, off = 0;
 };
 
 std::string Menu(const char* name, int px = 44) {
@@ -134,10 +134,13 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             int shop;
             const char* who;
             const char* sub;
+            int place;
         };
-        static constexpr Stall kStall[] = {{6, "Tortimer", "home storage"},     {2, "Kicks", "shoes and bags"},
-                                           {3, "Saharah", "rugs and wallpaper"}, {4, "Cyrus", "remakes, with Reese"},
-                                           {7, "Redd", "4,980"}, {5, "Leif", "plants and shrubs"}};
+        using Xs = live::ExtraSnapshot;
+        static constexpr Stall kStall[] = {{6, "Tortimer", "home storage", Xs::StandTtl},     {2, "Kicks", "shoes and bags", Xs::StandSkk},
+                                           {3, "Saharah", "rugs and wallpaper", Xs::StandCml}, {4, "Cyrus", "remakes, with Reese", Xs::StandAlp},
+                                           {7, "Redd", "4,980", Xs::StandFox}, {5, "Leif", "plants and shrubs", Xs::StandSlo}};
+        int stands = 0;
         struct Sorted {
             Row r;
             int order;
@@ -150,7 +153,12 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
                 r.name += "'s art";
             r.face = 1;
             int order = 0;
-            if (s.visitor_ok && s.visitor_today > 0 && !lab.empty() && s.visitor_label == lab) {
+            stands += xs.There(k.place);
+            if (!xs.There(k.place)) {
+                r.name = Msg("String/Npc/STR_SNpcName", lab, k.who);
+                r.sub = xs.place[static_cast<size_t>(k.place)] < 0 ? "not read yet" : "not here yet", r.v = "closed", r.dim = 1, r.off = 1;
+                order = 200000;
+            } else if (s.visitor_ok && s.visitor_today > 0 && !lab.empty() && s.visitor_label == lab) {
                 r.sub = "on your plaza today", r.v = "closed", r.dim = 1, order = 100000;
             } else if (s.clock_ok) {
                 const auto st = shops::At(shops::HoursOf(k.shop, shops::kOrdinance), s.h, s.mi);
@@ -167,20 +175,19 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         std::stable_sort(rows.begin(), rows.end(), [](const Sorted& x, const Sorted& y) { return x.order < y.order; });
         for (auto& r : rows)
             a.push_back(std::move(r.r));
-        // WHY: Katrina's and Harriet's hours are in no game table this module reads; Katrina's move-in is a Land.EventFlag
-        tb = "Also on the plaza";
+        // WHY: Katrina's and Harriet's hours are in no game table this module reads
         {
-            const std::string kat = NpcLabel("Katrina"), har = NpcLabel("Harriet");
-            const int in = xs.place[live::ExtraSnapshot::Katrina];
-            Row h{har.empty() ? std::string{} : Face(har), Msg("String/Npc/STR_SNpcName", har, "Harriet"), "here today"};
-            h.face = 1;
-            if (in != 0) {
-                Row k{kat.empty() ? std::string{} : Face(kat), Msg("String/Npc/STR_SNpcName", kat, "Katrina"), "here today"};
-                k.face = 1;
-                b = {std::move(k), std::move(h)};
-            } else {
-                b = {std::move(h)};
-            }
+            const auto who = [&](const char* en, std::string sub) {
+                const std::string lab = NpcLabel(en);
+                Row r{lab.empty() ? std::string{} : Face(lab), Msg("String/Npc/STR_SNpcName", lab, en), std::move(sub)};
+                r.face = 1;
+                return r;
+            };
+            const bool plaza = xs.There(Xs::Plaza) || stands > 0;
+            tb = plaza ? "Also on the plaza" : "Also here";
+            if (xs.There(Xs::Katrina))
+                b.push_back(who("Katrina", "here today"));
+            b.push_back(plaza ? who("Harriet", "here today") : who("Harv", "at his photo studio"));
         }
         break;
     }
@@ -312,6 +319,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             o_place.I(p + "bar", r.bar);
             o_place.I(p + "frac", r.frac);
             o_place.I(p + "dim", r.dim);
+            o_place.I(p + "off", r.off);
             o_place.I(p + "face", r.face);
             o_place.I(p + "bell", r.bell);
             {

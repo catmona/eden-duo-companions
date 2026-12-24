@@ -21,6 +21,7 @@
 #include "acnh_lyt.h"
 #include "acnh_map.h"
 #include "acnh_map_layout.h"
+#include "acnh_museum.h"
 #include "acnh_ui_art.h"
 
 namespace acnh {
@@ -220,10 +221,7 @@ std::string MapFacilityNameLabel(MapIconKind kind, int stage, const FacilityFlag
                : stage == 3 ? "1004_01"
                             : "";
     case MapIconKind::Museum: {
-        // WHY: renovation 0x2a5a970: stage 2 && MuseumConstruction1 >= 1, 3 && MuseumConstruction2 >= 1, 4 && MuseumConstruction3 > 0
-        const bool renov = (stage == 2 && f.museum_construction1 >= 1) ||
-                           (stage == 3 && f.museum_construction2 >= 1) ||
-                           (stage == 4 && f.museum_construction3 > 0);
+        const bool renov = museum::Works(stage, f.museum_construction1, f.museum_construction2, f.museum_construction3);
         if (stage == 1)
             return "1003_02";
         if (stage == 2)

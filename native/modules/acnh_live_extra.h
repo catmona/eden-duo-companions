@@ -105,9 +105,14 @@ struct ExtraSnapshot {
     int recipes = -1;
     /// Land.EventFlag: the Roost is open, Kapp'n sails, Katrina has moved in, the tailor is built,
     /// Gulliver's parts asked for today (JohnnyRequirePartsNum), hotel rooms unlocked
-    /// (HotelUnlockNormalRoomNumber, 0..8)
-    enum Place { Roost, Pier, Katrina, Tailor, JohnnyNeed, HotelRooms, PlaceCount };
-    std::array<int, PlaceCount> place = {-1, -1, -1, -1, -1, -1};
+    /// (HotelUnlockNormalRoomNumber, 0..8); Harv's plaza: the state of the donation for each stand, 0 to 2
+    /// (Katrina's too), and whether the plaza is there (CommuneExpanded)
+    enum Place { Roost, Pier, Katrina, Tailor, JohnnyNeed, HotelRooms, StandTtl, StandSkk, StandCml, StandAlp, StandFox, StandSlo, Plaza, PlaceCount };
+    std::array<int, PlaceCount> place = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    /// the place is open; a stand on Harv's island is there once its donation is through
+    bool There(int k) const {
+        return k == Katrina || (k >= StandTtl && k <= StandSlo) ? place[static_cast<size_t>(k)] == 2 : place[static_cast<size_t>(k)] > 0;
+    }
     /// Isabelle's island rating, Land.EventFlag values (-1 not read; shared note acnh-island-rating-flags):
     /// IslandEvaluationUnlock, IslandEvaluationClearTkkLive, SzaIslandEvaluationBeforeLife / BeforeNatural (last
     /// points), BeforeDevelopment (elements), TodayRankUpdate, Improvement{Life,Natural,Develop}Today, and
@@ -151,7 +156,7 @@ public:
         land_market_c2 = -1;             ///< land OfficeConstruction1 / MarketConstruction2
     int land_museum_c[3] = {-1, -1, -1}; ///< land MuseumConstruction1/2/3
     std::array<int, ExtraSnapshot::DailyCount> flag_daily = {-1, -1, -1, -1, -1, -1, -1, -1};
-    std::array<int, ExtraSnapshot::PlaceCount> land_place = {-1, -1, -1, -1, -1, -1};
+    std::array<int, ExtraSnapshot::PlaceCount> land_place = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     std::array<int, ExtraSnapshot::RateCount> land_rating = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     int land_bridge_plus2 = -1; ///< land RcoUnlockBridgeSlopePlus2
 

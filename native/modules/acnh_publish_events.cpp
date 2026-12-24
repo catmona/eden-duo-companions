@@ -647,7 +647,8 @@ void Publisher::UpdateMuseum(const live::LiveSnapshot& s) {
         return;
     mus_known = true;
     const int slots = std::min<int>(s.pocket_slots, 40);
-    uint64_t key = MixBytes(wings[0].items.size() + 1, s.donated.data(), s.donated.size() * 2);
+    const bool takes = MuseumDesk() == museum::Desk::Tent || MuseumDesk() == museum::Desk::Open;
+    uint64_t key = Mix(MixBytes(wings[0].items.size() + 1, s.donated.data(), s.donated.size() * 2), takes);
     for (int i = 0; i < slots; ++i)
         key = Mix(key, s.pockets[i].Empty() ? 0 : s.pockets[i].id + 1);
     if (key == mus_key)
@@ -657,7 +658,7 @@ void Publisher::UpdateMuseum(const live::LiveSnapshot& s) {
     const auto donated = [&s](uint16_t id) { return std::find(s.donated.begin(), s.donated.end(), id) != s.donated.end(); };
     for (Wing& w : wings)
         w.got = static_cast<int>(std::count_if(w.items.begin(), w.items.end(), donated));
-    for (int i = 0; i < slots; ++i) {
+    for (int i = 0; i < slots && takes; ++i) {
         const uint16_t id = s.pockets[i].id;
         if (s.pockets[i].Empty() || donated(id) || std::find(mus_give.begin(), mus_give.end(), id) != mus_give.end())
             continue;

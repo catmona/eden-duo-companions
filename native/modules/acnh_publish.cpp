@@ -1519,7 +1519,11 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             static const char* const Places[] = {"MuseumCafeConstruction_4_Opened", "KppTourStart",
                                                  "CommuneBptDonation", "TailorBuilt",
                                                  "JohnnyRequirePartsNum",
-                                                 "HotelUnlockNormalRoomNumber"};
+                                                 "HotelUnlockNormalRoomNumber",
+                                                 "CommuneTtlDonation", "CommuneSkkDonation", "CommuneCmlDonation",
+                                                 "CommuneAlpDonation", "CommuneFoxDonation", "CommuneSloDonation",
+                                                 "CommuneExpanded"};
+            static_assert(std::size(Places) == live::ExtraSnapshot::PlaceCount);
             for (size_t k = 0; k < extra.land_place.size(); ++k)
                 if (extra.land_place[k] < 0)
                     extra.land_place[k] = FlagUid("EventFlagsLandParam", Places[k]);

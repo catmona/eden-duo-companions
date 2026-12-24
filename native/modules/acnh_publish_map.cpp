@@ -1373,7 +1373,7 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
                     rain_from = h;
         }
     }
-    uint64_t key = Mix(0x7d00 + screen, static_cast<uint64_t>(lang + 2));
+    uint64_t key = Mix(0x7d00 + screen, (static_cast<uint64_t>(lang + 2) << 4) | static_cast<uint64_t>(MuseumDesk()));
     key = Mix(key, (uint64_t(w.fossils) << 40) | (uint64_t(w.spot) << 32) | (uint64_t(w.rocks) << 24) |
                        (uint64_t(w.trees) << 16) | (uint64_t(w.nests) << 8) | uint64_t(w.money));
     key = Mix(key, (uint64_t(w.ok_fossils) << 4) | (uint64_t(w.ok_spot) << 3) | (uint64_t(w.ok_rocks) << 2) |
@@ -1400,7 +1400,9 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
         if (w.ok_fossils) {
             const int n = left(4, w.fossils);
             rows.push_back({"icon/menu/Fossil", de ? "Fossilien" : "Fossils",
-                            n ? (de ? "noch in der Erde, für Eugen" : "still in the ground, for Blathers")
+                            n ? (MuseumDesk() == museum::Desk::Open || MuseumDesk() == museum::Desk::Tent
+                                   ? (de ? "noch in der Erde, für Eugen" : "still in the ground, for Blathers")
+                                   : (de ? "noch in der Erde" : "still in the ground"))
                               : (de ? "alle 4 ausgegraben" : "all 4 dug up today"),
                             n ? num(n) : ""});
             count = n;
