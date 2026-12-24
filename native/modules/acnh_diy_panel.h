@@ -15,8 +15,6 @@ inline constexpr int Air = 10, IconAir = 8, LabelAir = 18, LabelBase = 680, Plat
 struct Size {
     int px, line, lines;
 };
-/// tight: the icon's size where a plate has no room for its longest name; below: from the name to the end of the pill;
-/// have: the words in the pill, or the count in a tile of four to six. patch_r1223fu32.py reads this table.
 struct Form {
     int icon, tight, room, below;
     int have_px, have_room;
@@ -27,14 +25,18 @@ inline constexpr Form Wide{128, 128, 226, 72, 20, 198, {34, 40, 2}, {26, 30, 3}}
 inline constexpr Form Tall{116, 116, 142, 70, 20, 138, {26, 30, 2}, {20, 22, 3}};
 inline constexpr Form SmallWide{56, 56, 226, 32, 20, 92, {20, 22, 2}, {0, 0, 0}};
 inline constexpr Form Small{56, 38, 142, 32, 20, 92, {20, 22, 2}, {20, 22, 3}};
-/// the room of "You have" at the workbench with one to six materials
-inline constexpr std::array<int, Most> BenchRoom{1132, 520, 345, 247, 235, 235};
+// WHY: the workbench page draws the names and "You have" of one to six materials this wide (the third column of five and six is narrower), a name as small as this before it is cut
+inline constexpr std::array<int, Most> BenchRoom{1132, 520, 345, 247, 253, 253}, BenchName{34, 26, 34, 26, 26, 26};
+inline constexpr int BenchThird = 235;
+
+constexpr int BenchRoomAt(int materials, int place) {
+    return materials > 4 && place % 3 == 2 ? BenchThird : BenchRoom[static_cast<size_t>(std::clamp(materials, 1, Most) - 1)];
+}
 
 constexpr const Form& FormOf(int materials) {
     return materials <= 1 ? Solo : materials == 2 ? Wide : materials == 3 ? Tall : materials == 4 ? SmallWide : Small;
 }
 
-/// y: the icon's place; name: where the name begins; below: where it ends (names holds the height of each).
 struct Cell {
     int x = 0, y = 0;
     int name = 0, below = 0;

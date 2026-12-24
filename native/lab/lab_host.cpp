@@ -13,6 +13,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <variant>
 #include <vector>
 
@@ -521,28 +522,50 @@ int main(int argc, char** argv) {
                 t[1] = 'J';
             return t;
         };
-        constexpr int BenchKnown = 394;
+        static constexpr struct {
+            std::string_view lang;
+            int mats, item;
+        } BenchCut[] = {
+#include "bench_cut.inc"
+        };
+        std::map<std::tuple<std::string_view, int, int>, bool> bench_cut;
+        for (const auto& c : BenchCut)
+            bench_cut[{c.lang, c.mats, c.item}] = false;
         int bench_over = 0;
         for (int li = 0; li < static_cast<int>(acnh::Lang::Count); ++li) {
             const auto l = static_cast<acnh::Lang>(li);
             const std::string_view folder = acnh::LangFolder(l);
             std::map<std::pair<int, uint16_t>, bool> known;
+            std::map<std::pair<int, uint16_t>, std::string> cut_here;
             int over = 0;
             std::map<std::pair<int, int>, int> sizes;
             for (const auto& r : catalog.Recipes())
-                for (const auto& [m, count] : r.materials) {
+                for (int j = 0; j < static_cast<int>(r.materials.size()); ++j) {
+                    const uint16_t m = r.materials[static_cast<size_t>(j)].first;
                     const int n = std::min(static_cast<int>(r.materials.size()), acnh::diy::Most);
                     const std::string t = capital(catalog.PocketItemName(l, m, 0, false), l);
-                    if (t.empty() || !known.try_emplace({n, m}, true).second)
+                    if (t.empty())
+                        continue;
+                    if (LineW(widths, t, acnh::diy::BenchName[static_cast<size_t>(n - 1)]) > acnh::diy::BenchRoomAt(n, j))
+                        cut_here[{n, m}] = t;
+                    if (!known.try_emplace({n, m}, true).second)
                         continue;
                     const acnh::diy::Form& form = acnh::diy::FormOf(n);
                     const SizedName b = FitSizes(widths, t, NameSizes(form), form.room);
                     const int was = bad;
                     look("material", t, b.text, b.px, form.room);
-                    bench_over += LineW(widths, t, n < 4 ? 34 : 26) > acnh::diy::BenchRoom[static_cast<size_t>(n - 1)];
                     ++sizes[{n, b.px * 10 + b.lines}];
                     over += bad > was;
                 }
+            for (const auto& [c, t] : cut_here) {
+                ++bench_over;
+                if (const auto it = bench_cut.find({folder, c.first, c.second}); it != bench_cut.end())
+                    it->second = true;
+                else {
+                    ++bad;
+                    std::printf("LAB GOODS WORKBENCH NAME CUT, not on the list: {\"%.*s\", %d, %d}, \"%s\"\n", static_cast<int>(folder.size()), folder.data(), c.first, c.second, t.c_str());
+                }
+            }
             std::printf("LAB GOODS %.*s materials: %d of %zu do not fit their DIY tile\n", static_cast<int>(folder.size()), folder.data(), over, known.size());
             for (const auto& [k, v] : sizes)
                 std::printf(" n%d:%d=%d", k.first, k.second, v);
@@ -556,10 +579,13 @@ int main(int argc, char** argv) {
                     look("have", std::string{own} + " + " + kept, t, form.have_px, form.have_room);
                 }
         std::printf("LAB GOODS workbench names too wide: %d (known, polish list)\n", bench_over);
-        if (bench_over > BenchKnown)
-            fault("MORE THAN BEFORE", "workbench names", bench_over, "known: " + std::to_string(BenchKnown), "");
+        for (const auto& [c, seen] : bench_cut)
+            if (!seen) {
+                ++bad;
+                std::printf("LAB GOODS WORKBENCH NAME FITS NOW, take it off the list: {\"%.*s\", %d, %d},\n", static_cast<int>(std::get<0>(c).size()), std::get<0>(c).data(), std::get<1>(c), std::get<2>(c));
+            }
         for (const bool de : {false, true})
-            for (const int room : acnh::diy::BenchRoom)
+            for (const int room : {acnh::diy::BenchRoom[0], acnh::diy::BenchRoom[1], acnh::diy::BenchRoom[2], acnh::diy::BenchRoom[3], acnh::diy::BenchRoom[4], acnh::diy::BenchThird})
                 for (const auto& [own, kept] : std::vector<std::pair<const char*, const char*>>{{"0", ""}, {"9999", ""}, {"12", "345"}, {"1200", "8000"}}) {
                     const acnh::diy::Form form{.have_px = 20, .have_room = room};
                     look("have at the bench", std::string{own} + " + " + kept, HaveWords(widths, form, de, own, kept, std::to_string(std::atoi(own) + std::atoi(kept))), 20, room);
