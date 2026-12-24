@@ -1,13 +1,25 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdio>
+#include <thread>
 
 #include "acnh_lab.h"
 
 namespace acnh::live {
-std::atomic<int64_t> now_offset_ms{0};
+std::atomic<int64_t> now_offset_ms{0}, now_held_ms{0};
+
+uint64_t NowMs() {
+    const int64_t held = now_held_ms.load();
+    return static_cast<uint64_t>((held ? held
+                                       : std::chrono::duration_cast<std::chrono::milliseconds>(
+                                             std::chrono::steady_clock::now().time_since_epoch())
+                                             .count()) +
+                                 now_offset_ms.load());
+}
 }
 
 static int fails = 0;
@@ -88,6 +100,30 @@ int main() {
     {
         acnh::lab::AdvanceMs(250);
         CHECK(acnh::live::now_offset_ms.load() == 250);
+        acnh::lab::HoldMs(1000);
+        CHECK(acnh::live::now_held_ms.load() == 750);
+        acnh::lab::HoldMs(0);
+        CHECK(acnh::live::now_held_ms.load() == 0);
+        for (const bool held : {false, true}) {
+            const int64_t clock0 = static_cast<int64_t>(acnh::live::NowMs());
+            acnh::lab::HoldMs(held ? clock0 : 0);
+            int64_t ms = 0;
+            for (const int dt : {17, 50, 17, 33}) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                const auto from = std::chrono::steady_clock::now();
+                const int64_t before = static_cast<int64_t>(acnh::live::NowMs());
+                acnh::lab::AdvanceTo(clock0 + ms + dt);
+                ms += dt;
+                CHECK(!held || before < clock0 + ms);
+                const int64_t off = static_cast<int64_t>(acnh::live::NowMs()) - std::max(clock0 + ms, before);
+                const auto ran = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - from);
+                CHECK(off >= 0 && off <= (held ? 0 : ran.count() + 1));
+            }
+            const int64_t past = static_cast<int64_t>(acnh::live::NowMs());
+            acnh::lab::AdvanceTo(past - 100);
+            CHECK(static_cast<int64_t>(acnh::live::NowMs()) >= past);
+        }
+        acnh::lab::HoldMs(0);
         CHECK(acnh::lab::SwitchDir().empty() && acnh::lab::StepProp() == -1);
     }
     std::printf("%s acnh_lab_test (%d fail)\n", fails ? "FAIL" : "PASS", fails);

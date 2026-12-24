@@ -8,7 +8,6 @@
 #include "acnh_publish_detail.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cstdio>
 #include <string_view>
 
@@ -154,10 +153,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     const bool de = lang == static_cast<int>(Lang::EUde);
     const auto L = [de](const char* en, const char* dt) { return std::string{de ? dt : en}; };
-    const uint64_t now_ms = static_cast<uint64_t>(
-        std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::steady_clock::now().time_since_epoch())
-            .count());
+    const uint64_t now_ms = live::NowMs();
     const int64_t gd = s.clock_ok ? GameDay(s) : 0;
     const int gw = s.clock_ok ? WeekdayOf(gd) : -1;
 

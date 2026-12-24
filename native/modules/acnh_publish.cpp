@@ -13,7 +13,6 @@
 
 #include <algorithm>
 #include <cctype>
-#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -1061,8 +1060,7 @@ void Publisher::LogState(const EdenDsmodHostApi& host, const live::LiveSnapshot&
 }
 
 void Publisher::StepTabs(Out& o, int page, bool warm, bool under) {
-    const double now = std::chrono::duration<double, std::milli>(
-                           std::chrono::steady_clock::now().time_since_epoch()).count() + TabSyncMs;
+    const double now = live::NowMsFine() + TabSyncMs;
     const int tab = page == 2 && under ? 5 : page;
     const int dm = tab == 1 ? 1 : 0, db = tab == 2 ? 1 : 0;
     if (tab == 1 || tab == 2 || tab == 5) {

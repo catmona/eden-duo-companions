@@ -81,6 +81,9 @@ std::string SwitchDir();
 int StepProp();
 /// Host only: moves live::NowMs forward (simulated time). The device never calls it (the offset stays 0).
 void AdvanceMs(int64_t ms);
+void AdvanceTo(int64_t at);
+/// Host only: live::NowMs stands at `at` and moves by AdvanceMs alone (0 lets it run again), so a film gives the same values on every run.
+void HoldMs(int64_t at);
 
 }
 

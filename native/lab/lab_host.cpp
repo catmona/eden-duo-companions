@@ -642,6 +642,8 @@ int main(int argc, char** argv) {
         g_host.out["acnh.font"] = int64_t{1};
         g_host.out["boot.art"] = int64_t{1};
         const auto seeded = g_host.out;
+        // WHY: the module's clock is the PC's own plus an offset. Held at one start for every row and never let go, it is the row's own time alone: neither a slow PC nor the rows before it change a value
+        acnh::lab::HoldMs(86'400'000);
         g_host.props = scn.props;
         g_host.scn = &scn;
         // WHY: on the device every page loads ui/th?n=<th.n>, which is how the module learns the look (Sentinel); the map's picture follows it
