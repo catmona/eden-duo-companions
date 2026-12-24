@@ -483,8 +483,10 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         for (const Row& row : *rows)
             cr = crit_card.at >= 0 && row.i == crit_card.at ? &row : cr;
     o_crit.I("crit.c.on", cr ? 1 : 0);
-    if (!cr)
+    if (!cr) {
+        o_crit.I("crit.c.leave.on", 0);
         return;
+    }
     const CritterInfo info = FindCritterInfo(*cat, k, all[cr->i].item);
     const std::string nm_ = name(cr->i);
     o_crit.T("crit.c.name", nm_);
@@ -524,7 +526,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     {
         const int from = box ? 0 : std::max(0, FactX + DrawnW(widths, hrs, 34) + FactPad - FactBarX), wide_bar = (box ? FactBoxBarW : FactBarW) - from;
         const int at = 12 + static_cast<int>((s.h + s.mi / 60.0) * (wide_bar - 24) / 24.0);
-        const bool bar_on = !box && cr->out && wide_bar >= FactBarMin && (cr->out & 0xffffff) != 0xffffff, marked = (box || bar_on) && soon.empty();
+        const bool bar_on = !box && cr->out && wide_bar >= FactBarMin && (cr->out & 0xffffff) != 0xffffff, marked = (box || bar_on) && cr->when.empty();
         char mask[8];
         std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(cr->out & 0xffffff));
         const std::string bar = std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(from + wide_bar) + "&h=24&wrap=1" +

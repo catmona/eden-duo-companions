@@ -202,6 +202,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
     for (const auto& [n, v] : rs_words.texts)
         o.T(n, v);
     rs_up = false;
+    mz_guest = false;
     o.I("rv.on", 0);
     o.T("rv.pic", "");
     o.T("rv.name", "");
@@ -218,6 +219,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                 residents += r.present ? 1 : 0;
         }
         const std::string nm = Msg("String/Npc/STR_NNpcName", who, who);
+        mz_guest = true;
         o.SetI("rv.on", 1);
         o.T("rv.head", "On this island");
         o.T("rv.pic", std::string{Key} + "ui/npcphoto?who=" + who + "&s=288");

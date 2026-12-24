@@ -288,6 +288,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
         key = Mix(key, (uint64_t(s.kabu_ok) << 50) | (uint64_t(TurnipPrice(s)) << 16) |
                            (uint64_t(xs.field_ok) << 12) | (uint64_t(w.ok_fossils) << 11) | (uint64_t(w.ok_rocks) << 10) |
                            (uint64_t(w.ok_spot) << 9) | (uint64_t(w.money) << 8) | (uint64_t(w.spot) << 4) | uint64_t(w.fossils));
+        key = Mix(key, (uint64_t(chk_field.flowers) << 20) | uint64_t(chk_field.watered));
         key = Mix(key, uint64_t(s.bank));
         key = MixBytes(key, s.nmp_order.data(), s.nmp_order.size() * sizeof(s.nmp_order[0]));
         for (const uint16_t id : s.nmp_order)
@@ -296,6 +297,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     }
     if (o_nd.key == key)
         return;
+    const Out was = o_nd;
     o_nd.Clear();
     o_nd.key = key;
     Out& o = o_nd;
@@ -317,7 +319,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     std::vector<Row> rows;
     struct Soon {
         int64_t day;
-        std::string icon, l1;
+        std::string icon, l1, l2;
     };
     std::vector<Row> now;
     std::vector<Soon> soon;
@@ -387,12 +389,10 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
             (best < 8 ? rows.emplace_back() : later) = {npc + who + "?s=80", cat->VillagerName(l, who) + "'s birthday: " +
                                                        DLong(today + best), InDays(best, true)};
         if (!who.empty()) {
-            const std::string bday = de ? "Geburtstag von " + cat->VillagerName(l, who)
-                                        : cat->VillagerName(l, who) + "'s birthday";
             if (best == 0)
-                now.push_back({npc + who + "?s=96", bday, de ? "Heute" : "Today"});
+                now.push_back({npc + who + "?s=96", cat->VillagerName(l, who), de ? "Geburtstag heute" : "Birthday today"});
             else
-                soon.push_back({today + best, npc + who + "?s=64", bday});
+                soon.push_back({today + best, npc + who + "?s=64", cat->VillagerName(l, who), de ? "Geburtstag" : "Birthday"});
         }
     }
     {
@@ -426,20 +426,28 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
         static const char* const WordEn[] = {"Clear", "Sunny", "Cloudy", "Overcast", "Rain", "Heavy rain", "Snow", "Heavy snow"};
         static const char* const WordDe[] = {"Klar", "Sonnig", "Wolkig", "Bedeckt", "Regen", "Starkregen", "Schnee", "Starker Schnee"};
         const bool wet = facts::Wet(sky.now), comes = !wet && sky.next >= 0;
-        const int t = std::clamp(comes ? sky.next_type : sky.now, 0, 7);
+        const bool dark = s.h < 6 || s.h >= 19, snowy = SeasonColumn(s, "Snow") >= 1;
+        const facts::Held held = facts::HeldFor(WeatherDay(), s.h);
+        const int t = std::clamp(comes ? sky.next_type : facts::SkyWord(sky.now, s.h), 0, 7);
         const auto clock = [de](int h) { return de ? std::to_string(h) + " Uhr" : std::string{Hour12(h)}; };
         const std::string word = (de ? WordDe : WordEn)[t], at = sky.next < 0 ? "" : clock(sky.next);
         const std::string line = comes      ? (de ? "Ab " : "From ") + at
-                                 : wet && sky.turn >= 0 ? (facts::Heavier(sky.turn_type, t) ? (de ? "Stark ab " : "Heavy from ") : (de ? "Bis " : "Until ")) + clock(sky.turn)
+                                 : wet && sky.turn >= 0 && facts::Heavier(sky.turn_type, t) ? (de ? "Stark ab " : "Heavy from ") + clock(sky.turn)
+                                 : wet && sky.turn >= 0 ? (de ? "Bis " : "Until ") + clock(sky.turn) + (de ? (facts::Snow(t) ? ", dann Schnee" : ", dann Regen") : facts::Snow(t) ? ", then snow" : ", then rain")
                                  : wet && !at.empty() ? (de ? "Bis " : "Until ") + at
-                                 : !wet && sky.fell ? (SeasonColumn(s, "Snow") >= 1 ? (de ? "Heute kein Schnee mehr" : "No more snow today")
-                                                                                    : (de ? "Heute kein Regen mehr" : "No more rain today"))
-                                 : wet || sky.same    ? (de ? "Den ganzen Tag" : "All day")
-                                 : SeasonColumn(s, "Snow") >= 1 ? (de ? "Heute kein Schnee" : "No snow today")
-                                                                : (de ? "Heute kein Regen" : "No rain today");
-        const std::string pic = std::string{Key} + "ui/today/wx/" + std::to_string(t);
-        rows.push_back({pic + "?s=48&sky=1", word, line});
-        now.push_back({pic + "?s=96&sky=1", word, line});
+                                 : !wet && sky.fell ? (snowy ? (de ? "Heute kein Schnee mehr" : "No more snow today")
+                                                             : (de ? "Heute kein Regen mehr" : "No more rain today"))
+                                 : (wet || snowy) && held == facts::Held::Day ? (de ? "Den ganzen Tag" : "All day")
+                                 : wet && dark && held == facts::Held::Night ? (de ? "Die ganze Nacht" : "All night")
+                                 : wet && dark ? (de ? "Den Rest der Nacht" : "Rest of the night")
+                                 : wet         ? (de ? "Den Rest des Tages" : "Rest of the day")
+                                 : snowy       ? (de ? "Heute kein Schnee" : "No snow today")
+                                 : !xs.field_ok || chk_field.flowers == 0 ? (de ? "Heute kein Regen" : "No rain today")
+                                 : field::Watered(true, chk_field, false) ? (de ? "Blumen sind gegossen" : "Flowers are watered")
+                                                                          : (de ? "Blumen gießen" : "Water your flowers");
+        const std::string pic = std::string{Key} + "ui/today/wx/" + std::to_string(t), moon = dark ? "&n=1" : "";
+        rows.push_back({pic + "?s=48&sky=1" + moon, word, line});
+        now.push_back({pic + "?s=96&sky=1" + moon, word, line});
     }
     // WHY: Nook Miles+ tasks are EventFlagsLifeSupportDailyParam; savings interest on the 1st is acnh_facts.h's
     if (const Bcsv* nmp = cat->Table("EventFlagsLifeSupportDailyParam"); nmp && rows.size() < 6 && !s.nmp_order.empty()) {
@@ -524,8 +532,11 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     for (int k = 0; k < 3; ++k) {
         const std::string p = "nd.t" + std::to_string(k) + ".";
         o.I(p + "on", k < tn && !one ? 1 : 0);
-        if (k >= tn)
+        if (k >= tn) {
+            o.KeepRow(was, p);
+            o.KeepRow(was, "txt." + p);
             continue;
+        }
         o.I(p + "x", NdColX(k, tn));
         o.T(p + "icon", now[k].icon);
         o.T("txt." + p + "l1", now[k].l1);
@@ -534,15 +545,18 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     for (int k = 0; k < 4; ++k) {
         const std::string p = "nd.c" + std::to_string(k) + ".";
         o.I(p + "on", k < cn ? 1 : 0);
-        if (k >= cn)
+        if (k >= cn) {
+            o.KeepRow(was, p);
+            o.KeepRow(was, "txt." + p);
             continue;
+        }
         const Ymd d = CivilFromDays(soon[k].day);
         o.I(p + "x", NdColX(k, cn));
         o.T(p + "icon", soon[k].icon);
         o.T("txt." + p + "mon", MonAp[d.m - 1]);
         o.T("txt." + p + "day", std::to_string(d.d));
         o.T("txt." + p + "l1", soon[k].l1);
-        o.T("txt." + p + "l2", InDays(soon[k].day - today, true));
+        o.T("txt." + p + "l2", soon[k].l2.empty() ? InDays(soon[k].day - today, true) : soon[k].l2);
     }
 }
 

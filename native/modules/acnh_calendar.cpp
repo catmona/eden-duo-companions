@@ -793,6 +793,8 @@ Say WeatherSay(const Names& n, const Weather& wx, int s) {
     return {"module:acnh/ui/today/wx/" + std::to_string(wx.night && wx.now == 1 ? 0 : wx.now) + "?s=" + std::to_string(s) + "&sky=1" + (wx.night ? "&n=1" : ""),
             WeatherWord(n, wx.now, wx.night),
             wx.next >= 0 ? WeatherAt(n, wx.next, wx.night, wx.hour)
+            : wx.rest    ? n.Say(wx.night ? "Rest of the night" : "Rest of the day", wx.night ? "Den Rest der Nacht" : "Den Rest des Tages",
+                                 wx.night ? "Le reste de la nuit" : "Le reste de la journée", "このあとずっと")
             : wx.night   ? n.Say("All night", "Die ganze Nacht", "Toute la nuit", "夜のあいだ")
                          : AllDay(n)};
 }

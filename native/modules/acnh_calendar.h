@@ -100,6 +100,7 @@ DaySign SignOf(std::string_view label, Tongue t);
 
 struct Weather {
     int now = -1, next = -1, hour = 0, clock = -1;
+    bool rest = false; ///< no change to come, but the day (at night, the night) began with another sky
     bool night = false; // WHY: the game's night is 7 PM to 6 AM: a moon sky, and "Sunny" reads "Clear"
 };
 

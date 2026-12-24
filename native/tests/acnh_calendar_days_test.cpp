@@ -167,6 +167,8 @@ int main() {
         sunny.now = 1;
         const Page party = Show(t, 2028, 2, DayOf(2028, 2, 28), hemi, sunny);
         CHECK(party.at("cal.t.name") == "Festivale" && Today(party, "Sunny") == "All day");
+        sunny.rest = true;
+        CHECK(Today(Show(t, 2028, 2, DayOf(2028, 2, 28), hemi, sunny), "Sunny") == "Rest of the day");
         CHECK(When(on(2, 29), "Festivale") == "Feb 28");
         CHECK(When(on(3, 1), "Festivale") == "no such mark");
 

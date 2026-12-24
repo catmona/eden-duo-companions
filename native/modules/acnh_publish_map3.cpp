@@ -614,7 +614,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     mz_was = on;
     const bool bare = on && FindTourPreset(cat, stage::OnTour(s.stage_name) ? s.tour_id : -1, stage::BoatTour(s.stage_name)).field < 0;
     uint64_t key = Mix(0x3157, static_cast<uint64_t>(lang + 2));
-    key = Mix(key, bare);
+    key = Mix(key, (bare ? 1 : 0) | (mz_guest ? 2 : 0));
     key = Mix(key, (uint64_t(on) << 1) | uint64_t(clk) | (uint64_t(mz_visit) << 2));
     key = Mix(key, s.case_table != nullptr);
     key = Mix(key, WildKey());
@@ -632,6 +632,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     Out& o = o_mz;
     o.I("mz.on", on ? 1 : 0);
     o.I("mz.visit", mz_visit);
+    o.I("mz.guest", mz_guest ? 1 : 0);
     const bool de = lang == static_cast<int>(Lang::EUde);
     const Lang l = static_cast<Lang>(std::max(lang, 0));
     const bool ok = on && clk && xs.collect_ok;
@@ -693,12 +694,12 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     }
     // WHY: patch_r1223fu30.py: the column beside the map is 881 px from the first pill, 18 px under the card's frame, to 18 px above it, 416 px wide from x 786; without a map the card runs from x 20 to x 1226
     constexpr int ListX = 786, ListW = 416, WideX = 44, WideW = 1158, ColGap = 24, Icon = 56, ColumnH = 881, CardFoot = 47, CardH = ColumnH + CardFoot, CardBox = 934,
-                  SeaH = 46, NoneH = 24, MoreGap = 18, MoreH = 20, Pool = 36, Disc = 48, Free = -1, Taken = -2;
+                  SeaH = 46, ShutH = 170, GuestY = 724, GuestH = 224, CardGap = 20, CardDrop = 6, NoneH = 24, MoreGap = 18, MoreH = 20, Pool = 36, Disc = 48, Free = -1, Taken = -2;
     const int kinds = static_cast<int>(!kind_rows[0].empty()) + static_cast<int>(!kind_rows[1].empty()) + static_cast<int>(!kind_rows[2].empty());
     const int block_w = bare && kinds ? (WideW - ColGap * (kinds - 1)) / kinds : ListW;
     tourlist::Sizes sizes;
     sizes.per = !bare ? 2 : kinds == 3 ? 1 : kinds == 2 ? 2 : 4;
-    sizes.room = ColumnH - (bare ? SeaH : 0);
+    sizes.room = ColumnH - (bare ? SeaH + (mz_guest ? GuestH : 0) : 0);
     sizes.pool = Pool;
     sizes.side = bare;
     static_assert(ListW / 2 - Icon == MzNameW);
@@ -779,6 +780,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     o.I("mz.wide", ok && bare ? 1 : 0);
     o.T("mz.card", std::string{Key} + "ui/card?w=" + (bare ? "1206" : "464") + "&h=" + std::to_string(card_h) + "&r=26&c=fffbe8&e=e2d3a6&t=2&sd=6&box=" + std::to_string(CardBox));
     o.I("mz.sea.y", fill.tall + MoreGap);
+    o.I("mz.guest.y", !ok ? ShutH + CardGap - GuestY : bare ? card_h - CardDrop + CardGap - GuestY : 0);
     int band_y = 0, block = 0, at_slot = 0;
     for (int k = 0; k < 3; ++k) {
         const std::vector<Row>& rows = kind_rows[k];

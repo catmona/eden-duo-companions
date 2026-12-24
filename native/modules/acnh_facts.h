@@ -74,6 +74,23 @@ inline Sky Read(const std::vector<int>& hours, int h) {
     return o;
 }
 
+// WHY: after dark the game's sunny and clear read alike ("Clear")
+constexpr int SkyWord(int t, int h) {
+    return (h < 6 || h >= 19) && t == 1 ? 0 : t;
+}
+/// What the word of hour `h` has held for, on a sky that changes no more before 5 AM: the whole game day, the whole night, or only the rest.
+enum class Held { Day, Night, Rest };
+inline Held HeldFor(const std::vector<int>& hours, int h) {
+    bool day = hours.size() == 24, night = day && DayHour(h) >= DayHour(19);
+    for (int k = 0; k < 24 && day + night; ++k) {
+        const int x = (k + 5) % 24;
+        const bool one = SkyWord(hours[static_cast<std::size_t>(x)], x) == SkyWord(hours[static_cast<std::size_t>(h)], h);
+        day = day && one;
+        night = night && (one || k < DayHour(19));
+    }
+    return day ? Held::Day : night ? Held::Night : Held::Rest;
+}
+
 // WHY: AppearWeather in the game reads 7 any, 3 not in rain, 4 only in rain
 enum class May { No, Yes, Unknown };
 constexpr May MayAppear(int need, int type) {

@@ -308,9 +308,11 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             live_vis.push_back(v);
         }
     int wx_now = -1, wx_to = -1, wx_h = -1, wx_turn = -1, wx_turn_to = -1;
+    bool wx_whole = false;
     if (cat && s.clock_ok && s.weather_today >= 0) {
         const facts::Sky sky = facts::Read(WeatherDay(), s.h);
         wx_now = sky.now, wx_to = sky.next_type, wx_h = sky.next, wx_turn = sky.turn, wx_turn_to = sky.turn_type;
+        wx_whole = facts::HeldFor(WeatherDay(), s.h) == facts::Held::Day;
         if (wx_h >= 0 || facts::Wet(wx_now)) {
             live.push_back(11);
             live_vis.emplace_back();
@@ -413,6 +415,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         key = MixStr(key, v);
     key = Mix(key, (static_cast<uint64_t>(wx_now + 2) << 16) | (static_cast<uint64_t>(wx_to + 2) << 8) |
                        static_cast<uint64_t>(wx_h + 2));
+    key = Mix(key, WeatherKey());
     key = Mix(key, static_cast<uint64_t>(kk_state));
     key = Mix(key, static_cast<uint64_t>(s.clock_ok));
     key = MixStr(key, kat);
@@ -428,6 +431,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     key = Mix(key, ev_new.Key(now_full));
     if (o_events.key == key)
         return;
+    const Out was = o_events;
     o_events.Clear();
     o_events.key = key;
     Out& o = o_events;
@@ -614,11 +618,13 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         case 11: {
             const bool now_wet = facts::Wet(wx_now);
             const int t = now_wet ? wx_now : wx_to;
+            const bool lit = s.h >= 5 && s.h < 18;
             if (now_wet && wx_turn >= 0)
                 lab = facts::Heavier(wx_turn_to, t) ? wx_word(t) + L(", heavy from ", ", stark ab ") + clock_text(wx_turn)
-                                                    : wx_word(t) + L(" till ", " bis ") + clock_text(wx_turn);
+                      : de                          ? wx_word(t) + ", ab " + clock_text(wx_turn) + " " + wx_word(wx_turn_to)
+                                                    : wx_word(t) + " till " + clock_text(wx_turn) + ", then " + (facts::Snow(wx_turn_to) ? "snow" : "rain");
             else
-                lab = wx_word(t) + (wx_h < 0 ? (s.h >= 5 && s.h < 18 ? L(" all day", " den ganzen Tag") : std::string{L(" tonight", " heute Nacht")})
+                lab = wx_word(t) + (wx_h < 0 ? (lit ? (wx_whole ? L(" all day", " den ganzen Tag") : L(", rest of the day", ", den Rest des Tages")) : std::string{L(" tonight", " heute Nacht")})
                                          : (now_wet ? L(" till ", " bis ") : L(" from ", " ab ")) + clock_text(wx_h));
             ic = std::string{Key} + "ui/today/wx/" + std::to_string(t) + "?s=48&sky=1" +
                  (s.h < 6 || s.h >= 19 ? "&n=1" : "");
@@ -633,9 +639,8 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         if (timed)
             right = de ? "noch " + hm_text(left) : hm_text(left) + " left";
         {
-            const int room = 712 - 122 - 16 - (right.empty() ? 0 : widths.Measure(right) * 3 / 10 + (timed ? 36 : 0));
             const size_t colon = lab.find(": ");
-            if (widths.Measure(lab) * 4 / 10 > room && colon != std::string::npos)
+            if (DrawnW(widths, lab, 26) > NameFits(LiveLabelW) && colon != std::string::npos)
                 lab.resize(colon);
         }
         o.T(p + "label", lab);
@@ -647,6 +652,8 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         o.T(p + "timer", timed ? std::string{Key} + "ui/icon/timer?s=28" : std::string{});
         o.I(p + "urg", bar_time::Urgent(s.clock_ok, no_left, left) ? 1 : 0);
     }
+    for (size_t i = live.size(); i < 3; ++i)
+        o.KeepRow(was, "ev.live." + std::to_string(i) + ".");
 }
 
 void Publisher::UpdateMuseum(const live::LiveSnapshot& s) {

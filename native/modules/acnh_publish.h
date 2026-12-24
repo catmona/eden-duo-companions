@@ -4,6 +4,7 @@
 // WHY: the host clears the snapshot every sample, so composed values are cached and re-emitted, and rebuilt only when their inputs change
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -104,6 +105,8 @@ inline int DrawnW(TextWidth& w, const std::string& text, int px) {
 inline constexpr int SoldNameW = 272;
 /// The runtime wraps at the drawn size, where glyph advances round up, so a name past 94 % of its line already takes two lines.
 constexpr int NameFits(int wrap) { return wrap * 94 / 100; }
+// WHY: patch_r1221fu18.py wraps the words of a Home bar line at this width, one row
+inline constexpr int LiveLabelW = 520;
 // WHY: the pipeline's patch_r1221fu19.py SMALL_NAME wraps a 20 px Nook Miles+ name at this width from the row's bar
 inline constexpr int NmSmallNameW = 240;
 // WHY: the pipeline's patch_r1221fu16cal.py sets the month card's "Next" line (cal.v.now) to this wrap at one size
@@ -229,6 +232,16 @@ private:
         }
         void T(std::string n, std::string v) {
             texts.emplace_back(std::move(n), std::move(v));
+        }
+        /// The last values of a row that is not in the list any more: they stand while it fades out
+        void KeepRow(const Out& was, const std::string& row) {
+            const auto keep = [&](const auto& from, auto& to) {
+                for (const auto& e : from)
+                    if (e.first.starts_with(row) && std::none_of(to.begin(), to.end(), [&](const auto& x) { return x.first == e.first; }))
+                        to.push_back(e);
+            };
+            keep(was.ints, ints);
+            keep(was.texts, texts);
         }
         /// Replace a value already in the list (or add it): the per-tick flags over a cached body
         void SetI(const std::string& n, int64_t v) {
@@ -631,6 +644,7 @@ private:
     PageOut o_mz{"mz.on", {"mz.visit"}}; ///< map-mystery: mz.* on a mystery tour island, what is worth catching there
     void BuildMystery(const live::LiveSnapshot& s);
     bool mz_was = false;
+    bool mz_guest = false;
     PageOut o_tour{"mz.tour.on"}; ///< map-mystery: mz.tour.* which tour island (MysteryTourParam UniqueID) and its preset ids
     void BuildTour(const live::LiveSnapshot& s);
     bool mm_was = false;

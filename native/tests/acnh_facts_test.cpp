@@ -105,6 +105,30 @@ void TurnipHalves() {
     CHECK(TurnipHalf(6, 11) == 10);
     CHECK(TurnipHalf(6, 0) == 11);
 }
+
+void HowLong() {
+    const std::vector<int> all(24, 5);
+    for (int h = 0; h < 24; ++h)
+        CHECK(HeldFor(all, h) == Held::Day);
+    std::vector<int> eve(24, 4);
+    for (int h = 8; h < 12; ++h)
+        eve[static_cast<std::size_t>(h)] = 2;
+    CHECK(HeldFor(eve, 12) == Held::Rest && HeldFor(eve, 18) == Held::Rest);
+    CHECK(HeldFor(eve, 19) == Held::Night && HeldFor(eve, 4) == Held::Night);
+    std::vector<int> late(24, 3);
+    for (int h = 1; h < 5; ++h)
+        late[static_cast<std::size_t>(h)] = 4;
+    CHECK(HeldFor(late, 1) == Held::Rest && HeldFor(late, 4) == Held::Rest);
+    std::vector<int> heavier(24, 6);
+    heavier[17] = 7;
+    CHECK(HeldFor(heavier, 18) == Held::Rest && HeldFor(heavier, 20) == Held::Night);
+    std::vector<int> stars(24, 0);
+    stars[21] = 1;
+    CHECK(HeldFor(stars, 22) == Held::Day);
+    stars[12] = 1;
+    CHECK(HeldFor(stars, 13) == Held::Rest && HeldFor(stars, 22) == Held::Night);
+    CHECK(HeldFor({}, 12) == Held::Rest);
+}
 } // namespace
 
 int main() {
@@ -131,6 +155,7 @@ int main() {
     NextPayment();
     SnowIsNoRain();
     TheSky();
+    HowLong();
     InThisWeather();
     EventHours();
     TurnipHalves();
