@@ -158,6 +158,7 @@ struct SaveData {
 struct LiveSnapshot : SaveData {
     bool save_held = false;
     bool held = false;
+    bool storage_idle = false;
     bool clock_held = false;
     bool game_gone = false;
     uint64_t save_at = 0;

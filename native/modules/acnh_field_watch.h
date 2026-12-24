@@ -37,8 +37,9 @@ public:
     /// goes back on the same day.
     const DayCounts& Update(int64_t game_day, int64_t made_day, uint32_t island, bool read_ok,
                             const Tiles& t);
-    const DayCounts& Counts() const {
-        return out;
+    // WHY: the field is read every 2 s, so for up to 2 s after 5 AM, or after another save is loaded, the counts are still those of the day or the island before; an island whose id is not read (0) is not another one
+    DayCounts Counts(int64_t game_day, uint32_t island) const {
+        return game_day == day && (!island || (island & 0x3FF) == of) ? out : DayCounts{};
     }
 
     /// The day's state as one number for a companion flag (below 2^51, 0 = nothing yet).

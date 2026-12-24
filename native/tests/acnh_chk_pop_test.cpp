@@ -4,6 +4,7 @@
 #include <cstdio>
 
 #include "acnh_chk_pop.h"
+#include "acnh_field_watch.h"
 
 using acnh::chk_pop::Auto;
 using acnh::chk_pop::None;
@@ -17,6 +18,8 @@ static int fails = 0;
             ++fails;                                                                               \
         }                                                                                          \
     } while (0)
+
+constexpr uint32_t Isle = 77 << 10 | 5, Other = 77 << 10 | 6;
 
 static int64_t Age(int64_t stamp, uint64_t now) {
     return stamp == None ? 1000000000 : static_cast<int64_t>(now % Wrap) - stamp;
@@ -108,26 +111,77 @@ static void ARestartKeepsTheFilledPlaces() {
     const Row none(5, false), fourth{false, false, false, true, false}, both{true, false, false, true, false};
     Kept before;
     CHECK(before.Save() == 0);
-    CHECK(before.Fill(day, 11, none, true, 1) == Row{true, false, false, false, false});
-    CHECK(before.Fill(day, 11, fourth, false, 0) == none);
-    CHECK(before.Fill(day, 11, fourth, true, 1) == Row{true, false, false, false, false});
+    CHECK(before.Fill(day, Isle, 11, none, true, 1) == Row{true, false, false, false, false});
+    CHECK(before.Fill(day, Isle, 11, fourth, false, 0) == none);
+    CHECK(before.Fill(day, Isle, 11, fourth, true, 1) == Row{true, false, false, false, false});
     Kept after;
     after.Load(before.Save());
-    CHECK(after.Fill(day, 11, fourth, true, 1) == Row{true, false, false, false, false});
-    CHECK(after.Fill(day, 11, fourth, true, 2) == both);
-    CHECK(after.Fill(day, 4, none, true, 1) == Row{true, false, false, false, false});
-    CHECK(after.Fill(day, 11, none, true, 2) == both);
+    CHECK(after.Fill(day, Isle, 11, fourth, true, 1) == Row{true, false, false, false, false});
+    CHECK(after.Fill(day, Isle, 11, fourth, true, 2) == both);
+    CHECK(after.Fill(day, Isle, 4, none, true, 1) == Row{true, false, false, false, false});
+    CHECK(after.Fill(day, Isle, 11, none, true, 2) == both);
     CHECK(after.Save() > 0 && after.Save() < (int64_t{1} << 51));
     Kept next;
     next.Load(after.Save());
-    CHECK(next.Fill(day + 1, 11, fourth, true, 1) == fourth);
+    CHECK(next.Fill(day + 1, Isle, 11, fourth, true, 1) == fourth);
     next.Load(after.Save());
-    CHECK(next.Fill(day + 1, 11, none, true, 1) == fourth);
+    CHECK(next.Fill(day + 1, Isle, 11, none, true, 1) == fourth);
     Kept late;
-    CHECK(late.Fill(day, 11, fourth, true, 1) == fourth);
+    CHECK(late.Fill(day, Isle, 11, fourth, true, 1) == fourth);
     late.Load(before.Save());
-    CHECK(late.Fill(day, 11, fourth, true, 1) == Row{true, false, false, false, false});
-    CHECK(late.Fill(0, 11, fourth, true, 1) == none);
+    CHECK(late.Fill(day, Isle, 11, fourth, true, 1) == Row{true, false, false, false, false});
+    CHECK(late.Fill(0, Isle, 11, fourth, true, 1) == none);
+    CHECK(late.Fill(day, Isle, 11, fourth, true, 1) == Row{true, false, false, false, false});
+}
+
+static void TheFilledPlacesBelongToOneIsland() {
+    using acnh::chk_pop::Kept;
+    using Row = std::vector<bool>;
+    const int64_t day = 20794;
+    const Row none(5, false), fourth{false, false, false, true, false}, first{true, false, false, false, false};
+    Kept a;
+    CHECK(a.Fill(day, Isle, 4, none, true, 1) == first);
+    CHECK(a.Fill(day, 0, 4, fourth, true, 1) == first);
+    CHECK(a.Fill(day, Other, 4, fourth, false, 0) == none);
+    CHECK(a.Fill(day, Isle, 4, fourth, true, 1) == first);
+    const int64_t kept = a.Save();
+    CHECK(kept > 0 && kept < int64_t{1} << 51);
+    CHECK(a.Fill(day, Other, 4, fourth, true, 1) == fourth);
+    Kept b;
+    b.Load(kept);
+    CHECK(b.Fill(day, Other, 4, fourth, true, 1) == fourth);
+    Kept c;
+    CHECK(c.Fill(day, Other, 4, fourth, true, 1) == fourth);
+    c.Load(kept);
+    CHECK(c.Fill(day, Other, 4, none, true, 1) == fourth);
+}
+
+static void AtFiveTheOldCountsAreNotTheNewDays() {
+    using acnh::chk_pop::Kept;
+    using acnh::field_watch::Tiles;
+    using acnh::field_watch::Watch;
+    using Row = std::vector<bool>;
+    const int64_t day = 20794;
+    const Row none(5, false), fourth{false, false, false, true, false};
+    const Tiles five{.valid = true, .rocks = 5}, one{.valid = true, .rocks = 1};
+    Watch w;
+    Kept k;
+    const auto fill = [&](int64_t today, uint32_t island, const Row& hand) {
+        const auto c = w.Counts(today, island);
+        return k.Fill(today, island, 4, hand, c.ok_rocks, c.rocks);
+    };
+    w.Update(day, day, Isle, true, five);
+    CHECK(fill(day, Isle, none) == Row(5, true));
+    CHECK(fill(day, 0, none) == Row(5, true));
+    CHECK(fill(day + 1, Isle, none) == none);
+    CHECK(fill(day + 1, Isle, fourth) == none);
+    w.Update(day + 1, day, Isle, true, five);
+    CHECK(fill(day + 1, Isle, fourth) == none);
+    w.Update(day + 1, day + 1, Isle, true, one);
+    CHECK(fill(day + 1, Isle, fourth) == fourth);
+    CHECK(fill(day + 1, Other, fourth) == none);
+    w.Update(day + 1, day + 1, Other, true, one);
+    CHECK(fill(day + 1, Other, none) == Row{true, false, false, false, false});
 }
 
 int main() {
@@ -140,6 +194,8 @@ int main() {
     HandTickCountsOnItsOwnDay();
     AReportFillsTheHandTicksFirst();
     ARestartKeepsTheFilledPlaces();
+    TheFilledPlacesBelongToOneIsland();
+    AtFiveTheOldCountsAreNotTheNewDays();
     if (fails)
         return 1;
     std::printf("acnh_chk_pop_test: ok\n");

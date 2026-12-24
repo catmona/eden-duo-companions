@@ -204,6 +204,19 @@ void TheStorageHoldsToo() {
     CHECK(s.chest.empty() && s.chest_hash == 0);
 }
 
+void AStorageNobodyAsksForIsNotAFailedRead() {
+    hold::SaveValues h;
+    auto s = Read();
+    h.Step(s, T0);
+    s = Read();
+    s.chest.clear(), s.chest_hash = 0, s.storage_idle = true;
+    h.Step(s, T0 + 16);
+    CHECK(!s.held && s.chest.empty());
+    s.storage_idle = false;
+    h.Step(s, T0 + 32);
+    CHECK(!s.held && s.chest.empty());
+}
+
 void AShortGapKeepsTheWholeSave() {
     hold::SaveGap h;
     auto s = Read();
@@ -423,6 +436,7 @@ int main() {
     AnUnreadPlaceKeepsTheLastOne();
     TheRecipesHoldToo();
     TheStorageHoldsToo();
+    AStorageNobodyAsksForIsNotAFailedRead();
     AShortGapKeepsTheWholeSave();
     AHeldValueIsNoNewRead();
     AnUndoneValueIsUnread();

@@ -490,6 +490,9 @@ private:
     };
     std::vector<ChkRow> chk_rows;
     chk_pop::Kept chk_kept;
+    int64_t own_day = 0;
+    uint32_t own_land = 0;
+    field_watch::DayCounts OwnDay() const { return fw.Counts(own_day, own_land); }
     field::Count chk_field;
     uint32_t chk_field_rev = 0;
     field::Bottle chk_gyro;
