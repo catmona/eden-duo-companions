@@ -399,6 +399,10 @@ private:
     /// The characters today's calendar event brings to the island (guest::Hosts, and Zipper on the day he looks in before Bunny Day).
     std::vector<guest::Host> HostsToday(const live::LiveSnapshot& s);
     /// Home's fourth checklist tile: who is on the island now, else a chore of the Daily checklist.
+    /// Everybody who can come by today, with his hours and whether he was met.
+    std::vector<guest::Guest> GuestsToday(const live::LiveSnapshot& s, const std::vector<std::string>& vis);
+    /// The name of a character by the key the save has for it.
+    std::string NpcName(const std::string& lab);
     void HomeTile(const std::vector<guest::Guest>& all, int hour);
     /// UniqueID of an EventFlags<table> key ("EventFlagsPlayerParam" / "EventFlagsLandParam"), -1.
     int FlagUid(std::string_view table, std::string_view name);

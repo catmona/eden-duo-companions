@@ -984,7 +984,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         // (FtrDiveFishHotate), mermaid DIYs = recipes whose item label holds "Mermaid"; Celeste
         // OwsPresentTodayRecipe / OwsPresentThisZodiacRecipe and today's wishes; Lottie the five
         // OtgTipsComplete*Build flags; Wisp's spirit pieces have no known save flag
-        const std::string name = Msg("String/Npc/STR_SNpcName", who, who);
+        const std::string name = NpcName(who);
         const std::string pic = ui + "npcphoto?who=" + who + "&s=404";
         const auto until = [&](int h) {
             if (!s.clock_ok)

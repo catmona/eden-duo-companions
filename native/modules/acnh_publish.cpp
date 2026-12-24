@@ -898,7 +898,7 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
         for (const auto& [n, room, pad, most] :
              {PlateRoom{"turn", 400}, PlateRoom{"trees", 220}, PlateRoom{"dig", 232, 40, 212},
               PlateRoom{"rocks", 232, 40, 212},
-              PlateRoom{"talk", 450}, PlateRoom{"extra", 380}, PlateRoom{"todo", 370}, PlateRoom{"drop", 256, 20, 152}})
+              PlateRoom{"talk", 450}, PlateRoom{"extra", 380}, PlateRoom{"todo", 370}, PlateRoom{"drop", 256, 40, 172}})
             if (k == std::string{"chk."} + n) {
                 const int w = std::min({static_cast<int>(widths.Measure(v)) / 2 + pad, room, most});
                 o_static.T(std::string{"chk.plate."} + n, std::string{Key} + "ui/sec/plate?k=" + n + "&w=" +

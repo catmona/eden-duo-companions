@@ -23,6 +23,13 @@ inline constexpr Deed Deeds[] = {
     {"gul", {"JohnnyQuestFinishFlag", "JohnnyAnotherPlayerClearFlag"}},
 };
 
+constexpr bool Has(std::string_view who) {
+    for (const Deed& d : Deeds)
+        if (who.starts_with(d.who))
+            return true;
+    return false;
+}
+
 template <class Flag>
 bool Done(std::string_view who, const Flag& flag) {
     for (const Deed& d : Deeds)

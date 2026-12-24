@@ -462,7 +462,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         return;
     const Lang l = static_cast<Lang>(std::max(lang, 0));
     const auto npc = [&](const std::string& lab) {
-        return Msg("String/Npc/STR_SNpcName", lab, lab);
+        return NpcName(lab);
     };
     const auto face = [](const std::string& lab, int px) {
         return std::string{Key} + "icon/npc/" + lab + "?s=" + std::to_string(px);

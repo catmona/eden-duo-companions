@@ -18,18 +18,24 @@ static int fails = 0;
 
 using namespace acnh::guest;
 
+static bool here(const Stay& s, int h) {
+    return s.At(h) == When::Here;
+}
+
 int main() {
-    constexpr Stay all, jack{17, 0}, wisp{19, 5}, owl{20, 4}, daisy{5, 12}, tourney{5, 20};
+    constexpr Stay all, jack{17, 0}, wisp{20, 5}, owl{20, 4}, daisy{5, 12}, tourney{5, 20};
     for (int h = 0; h < 24; ++h) {
-        CHECK(all.Now(h));
-        CHECK(jack.Now(h) == (h >= 17));
-        CHECK(wisp.Now(h) == (h >= 19 || h < 5));
-        CHECK(owl.Now(h) == (h >= 20 || h < 4));
-        CHECK(daisy.Now(h) == (h >= 5 && h < 12));
-        CHECK(tourney.Now(h) == (h >= 5 && h < 20));
+        CHECK(here(all, h));
+        CHECK(here(jack, h) == (h >= 17));
+        CHECK(here(wisp, h) == (h >= 20 || h < 5));
+        CHECK(here(owl, h) == (h >= 20 || h < 4));
+        CHECK(here(daisy, h) == (h >= 5 && h < 12));
+        CHECK(here(tourney, h) == (h >= 5 && h < 20));
     }
-    CHECK(VisitorStay("boc").to == 12 && VisitorStay("tkkA").from == 18 && VisitorStay("gstA").from == 19);
-    CHECK(VisitorStay("gulB").Now(3) && VisitorStay("gulB").Now(10) && VisitorStay("fox").Now(23));
+    CHECK(VisitorStay("boc").to == 12 && VisitorStay("tkkA").from == 18 && VisitorStay("gstA").from == 20);
+    CHECK(here(VisitorStay("gulB"), 3) && here(VisitorStay("gulB"), 10) && here(VisitorStay("fox"), 23));
+    CHECK(here(VisitorStay("skk"), 21) && VisitorStay("skk").At(22) == When::Gone && VisitorStay("slo").At(2) == When::Gone);
+    CHECK(jack.At(10) == When::Later && jack.At(1) == When::Gone && daisy.At(3) == When::Gone && owl.At(4) == When::Gone);
     std::set<std::string_view> ev;
     for (const Host& h : Hosts)
         CHECK(ev.insert(h.event).second && h.who.size() == 3);
@@ -37,15 +43,24 @@ int main() {
     CHECK(Pick({}, 10) == -1);
     CHECK(Pick({{"fox"}}, 10) == 0);
     CHECK(Pick({{"boc", daisy}}, 11) == 0 && Pick({{"boc", daisy}}, 12) == -1);
-    CHECK(Pick({{"boc", daisy, true}}, 15) == 0);
+    CHECK(Pick({{"boc", daisy, true}}, 11) == 0 && Pick({{"boc", daisy, true}}, 15) == -1);
     CHECK(Pick({{"fox", all, true}, {"ows", owl}}, 10) == 0 && Pick({{"fox", all, true}, {"ows", owl}}, 21) == 1);
     CHECK(Pick({{"pkn", jack}, {"skk"}}, 10) == 1 && Pick({{"pkn", jack}, {"skk"}}, 18) == 0);
     CHECK(Pick({{"pkn", jack, true}, {"skk", all, true}}, 18) == 0);
 
-    CHECK(TileShift(79) == 0 && TileShift(95) == 0 && TileShift(100) == 0);
-    CHECK(TileShift(101) == 1 && TileShift(109) == 5 && TileShift(119) == 10);
-    CHECK(TileClear(95, 75) && TileClear(109, 37) && TileClear(119, 37));
-    CHECK(!TileClear(95, 101) && !TileClear(110, 101) && TileClear(79, 101));
+    {
+        const Listed day = List({{"boc", daisy, true}, {"skk", {5, 22}}, {"pkn", jack}, {"hgh", {5, 22}, true}}, 23, 6);
+        CHECK(day.show.size() == 3 && day.all == 3 && day.done == 2 && day.more == 0 && day.show[1].who == "pkn");
+        CHECK(List({{"boc", daisy}}, 3, 6).show.empty() && List({{"pkn", jack}}, 10, 6).show.size() == 1);
+        const Listed full = List({{"a", all, true}, {"b"}, {"c"}, {"d"}, {"e"}, {"f"}, {"g"}, {"h"}}, 10, 6);
+        CHECK(full.show.size() == 6 && full.more == 3 && full.all == 8 && full.done == 1 && full.show[0].who == "b");
+        CHECK(List({{"a"}, {"b"}, {"c"}, {"d"}, {"e"}, {"f"}}, 10, 6).more == 0);
+    }
+    CHECK(TileScale(79) == 1000 && TileScale(100) == 1000 && TileScale(101) < 900);
+    for (int w = 60; w <= 114; ++w)
+        CHECK(w * TileScale(w) / 1000 <= TileRoom);
+    CHECK(TileClear(95, 75) && TileClear(109, 37) && TileClear(114, 80));
+    CHECK(!TileClear(95, 101) && !TileClear(114, 104) && TileClear(79, 101));
     std::printf(fails ? "FAIL %d\n" : "PASS\n", fails);
     return fails ? 1 : 0;
 }

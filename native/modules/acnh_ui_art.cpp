@@ -579,19 +579,8 @@ double Lum(const uint8_t* p) {
     return 0.2126 * f(p[0]) + 0.7152 * f(p[1]) + 0.0722 * f(p[2]);
 }
 constexpr double NightGround = 0.0173, BlackGround = 0;
-void NightIcon(Image& img, bool head, bool force = false, double ground = NightGround) {
-    if (img.w < 12 || img.h < 12)
-        return;
-    int shown = 0, dark = 0;
-    for (int y = 0; y < img.h; ++y)
-        for (int x = 0; x < img.w; ++x)
-            if (const uint8_t* p = img.At(x, y); p[3] >= 128) {
-                ++shown;
-                dark += (Lum(p) + 0.05) / (ground + 0.05) < 3.0;
-            }
-    if (!force && (!shown || (!head && dark * 3 < shown)))
-        return;
-    const int r = std::max(2, (std::min(img.w, img.h) + 16) / 24);
+/// The picture a little smaller inside a line of r px round its edge.
+void Outline(Image& img, int r, Rgba c) {
     const Image small = draw::ResizeArea(img, img.w - 2 * r, img.h - 2 * r);
     Image out{img.w, img.h};
     for (int y = 0; y < small.h; ++y)
@@ -613,12 +602,54 @@ void NightIcon(Image& img, bool head, bool force = false, double ground = NightG
             if (a <= q[3])
                 continue;
             const double k = q[3] / 255.0;
-            q[0] = static_cast<uint8_t>(std::lround(q[0] * k + 0xff * (1 - k)));
-            q[1] = static_cast<uint8_t>(std::lround(q[1] * k + 0xf6 * (1 - k)));
-            q[2] = static_cast<uint8_t>(std::lround(q[2] * k + 0xdc * (1 - k)));
+            q[0] = static_cast<uint8_t>(std::lround(q[0] * k + c.r * (1 - k)));
+            q[1] = static_cast<uint8_t>(std::lround(q[1] * k + c.g * (1 - k)));
+            q[2] = static_cast<uint8_t>(std::lround(q[2] * k + c.b * (1 - k)));
             q[3] = static_cast<uint8_t>(a);
         }
     img = std::move(out);
+}
+void NightIcon(Image& img, bool head, bool force = false, double ground = NightGround) {
+    if (img.w < 12 || img.h < 12)
+        return;
+    int shown = 0, dark = 0;
+    for (int y = 0; y < img.h; ++y)
+        for (int x = 0; x < img.w; ++x)
+            if (const uint8_t* p = img.At(x, y); p[3] >= 128) {
+                ++shown;
+                dark += (Lum(p) + 0.05) / (ground + 0.05) < 3.0;
+            }
+    if (!force && (!shown || (!head && dark * 3 < shown)))
+        return;
+    Outline(img, std::max(2, (std::min(img.w, img.h) + 16) / 24), Rgba{0xff, 0xf6, 0xdc, 255});
+}
+/// By day a head as light at its edge as the disc it stands on (Gulliver, Franklin's hat) gets a line in the ring's brown.
+void DayFace(Image& img) {
+    if (img.w < 24 || img.h < 24 || img.w > 200 || img.h > 200)
+        return;
+    int edge = 0, light = 0;
+    for (int y = 0; y < img.h; ++y)
+        for (int x = 0; x < img.w; ++x) {
+            const uint8_t* p = img.At(x, y);
+            if (p[3] < 200)
+                continue;
+            bool rim = false;
+            for (const auto& [dx, dy] : {std::pair{-2, 0}, std::pair{2, 0}, std::pair{0, -2}, std::pair{0, 2}})
+                rim = rim || x + dx < 0 || y + dy < 0 || x + dx >= img.w || y + dy >= img.h || img.At(x + dx, y + dy)[3] < 128;
+            edge += rim, light += rim && Lum(p) > 0.6;
+        }
+    if (edge && light * 5 >= edge)
+        Outline(img, std::max(1, (std::min(img.w, img.h) + 20) / 40), Rgba{0xa5, 0x8c, 0x5c, 255});
+}
+/// A face for a disc: wide and tall ones look equally big on the canvas of side s.
+Image OnDisc(const Image& face, int s) {
+    const Image t = draw::CropAlpha(face, 8);
+    Image out{s, s};
+    if (t.Empty())
+        return out;
+    const double k = std::min({0.80 * s / t.h, 0.94 * s / t.w, 0.86 * s / std::sqrt(double(t.w) * t.h)});
+    draw::PasteC(out, draw::SizeTo(t, 0, std::round(t.w * k), std::round(t.h * k)), s / 2.0, s / 2.0);
+    return out;
 }
 }
 
@@ -687,6 +718,8 @@ bool Art::Build(const ArtKey& key, Image& out) {
         return false;
     const bool card = key.parts.size() > 1 && key.parts[0] == "ui" &&
                       (key.parts[1] == "tboard" || key.parts[1] == "tfact" || key.parts[1] == "tribbon");
+    if (!night && key.parts.size() > 2 && key.parts[0] == "icon" && key.parts[1] == "npc" && !key.params.empty())
+        DayFace(out);
     if (!card && !key.Flag("smooth"))
         theme::Grain(out);
     if (key.Flag("stripe"))
@@ -697,6 +730,16 @@ bool Art::Build(const ArtKey& key, Image& out) {
 bool Art::BuildKey(const ArtKey& key, Image& out) {
     const auto& p = key.parts;
     const std::string_view family = p[0];
+    if (const int disc = key.Int("disc", 0); disc > 0 && disc <= 256 && family == "ui") {
+        ArtKey own = key;
+        own.params.erase("disc");
+        Image pic;
+        if (!BuildKey(own, pic) || pic.Empty())
+            return false;
+        out = Image{disc, disc};
+        draw::PasteC(out, pic, disc / 2.0, disc / 2.0);
+        return true;
+    }
     if (family == "icon" &&
         (key.params.contains("s") || key.params.contains("w") || key.params.contains("h"))) {
         // WHY: the runtime draws images nearest-neighbour, so the module delivers the exact widget size
@@ -768,6 +811,8 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
         }
         if (kind == "npc") {
             out = RingFace(p[2]);
+            if (const int disc = key.Int("disc", 0); disc > 0 && disc <= 256 && !out.Empty())
+                out = OnDisc(out, disc);
             return !out.Empty();
         }
         if (kind == "player") {
