@@ -708,8 +708,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             }
         std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.price > b.price; });
     }
-    // WHY: patch_r1223fu30.py: the column beside the map is 881 px from the first pill, 18 px under the card's frame, to 18 px above it, 416 px wide from x 786;
-    // without a map the card runs from x 20 to x 1226 and the kinds stand side by side in it
+    // WHY: patch_r1223fu30.py: the column beside the map is 881 px from the first pill, 18 px under the card's frame, to 18 px above it, 416 px wide from x 786; without a map the card runs from x 20 to x 1226
     constexpr int ListX = 786, ListW = 416, WideX = 44, WideW = 1158, ColGap = 24, Icon = 56, ColumnH = 881, CardFoot = 47, CardH = ColumnH + CardFoot, CardBox = 934,
                   SeaH = 42, NoneH = 24, MoreGap = 18, MoreH = 20, Pool = 36, Disc = 48, Free = -1, Taken = -2;
     const int kinds = static_cast<int>(!kind_rows[0].empty()) + static_cast<int>(!kind_rows[1].empty()) + static_cast<int>(!kind_rows[2].empty());
@@ -726,7 +725,6 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     tourlist::Kind lists[3];
     for (int k = 0; k < 3; ++k) {
         lists[k].all = static_cast<int>(kind_rows[k].size());
-        // WHY: a name with a word that has no seam and is longer than its part of the row takes the whole row; a place left open before it stays open, because the rows go down by price
         for (size_t i = 0; i < kind_rows[k].size(); ++i) {
             const std::string title = ItemTitle(s, kind_rows[k][i].item);
             int extra = 0;

@@ -9,7 +9,6 @@
 
 namespace acnh::tourlist {
 
-/// One kind's creatures as rows of cells: how tall each row is and how many names stand in it.
 struct Kind {
     std::vector<int> height, names;
     int all = 0;
@@ -17,11 +16,11 @@ struct Kind {
 
 struct Sizes {
     int head = 72, band = 31, gap = 18, gap_min = 14, gap_max = 26;
-    int room = 0;     ///< the height all kinds share, or each has for itself side by side
-    int pool = 0;     ///< the slots of the page
-    int per = 2;      ///< cells in a row
-    int below = 0;    ///< what stands under the lists, with its own space above it
-    int slack = 80;   ///< a page with less than this free is as tall as its room
+    int room = 0;
+    int pool = 0;
+    int per = 2;
+    int below = 0;
+    int slack = 80;
     bool side = false;
 };
 
@@ -45,8 +44,6 @@ inline int NamesIn(const Kind& k, int rows) {
     return n;
 }
 
-/// `under(k, rows)` is the height of the line under a kind's rows, 0 without one. A row that shows a kind's last names goes first, then the kind with
-/// the most hidden names gets the next one.
 inline Fill Fit(const Kind (&kinds)[3], const Sizes& z, const std::function<int(int, int)>& under) {
     const auto tall = [&](const int (&rows)[3], int gap) {
         int sum = 0, most = 0, n = 0;
