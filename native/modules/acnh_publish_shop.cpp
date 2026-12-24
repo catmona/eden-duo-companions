@@ -156,7 +156,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         best.push_back({std::string{Key} + "icon/item/" + std::to_string(g.id) + "?s=96&trim=1", ItemTitle(s, g.id, g.free, false) + (g.count > 1 ? " x" + std::to_string(g.count) : std::string{}),
                         Num(g.each * g.count), {}});
     }
-    pub::GoodsTiles(o_shop, widths, "shop.b", {pub::GoodsLow3}, pub::GoodsLow3, pub::BellW, best);
+    pub::GoodsTiles(o_shop, widths, "shop.b", {pub::GoodsLow3, pub::GoodsRow2}, pub::GoodsPick(widths, best, pub::GoodsLow3, pub::GoodsRow2), pub::BellW, best);
 
     // WHY: no cursor or showcase state names the shelf item looked at; the weekday's shelf is the first four of its 22 records at Land.Shop 0x48EF48
     {

@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <numeric>
 #include <set>
 #include <string_view>
 #include <unordered_map>
@@ -23,6 +24,7 @@
 #include "acnh_lang_grammar.h"
 #include "acnh_map.h"
 #include "acnh_miles_pill.h"
+#include "acnh_goods.h"
 #include "acnh_msbt.h"
 #include "acnh_nm_short.h"
 #include "acnh_romfs.h"
@@ -563,6 +565,8 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         o_today.T(p + "icon", lab.empty() ? "" : std::string{Key} + "icon/npc/" + lab + "?s=56");
     }
     o_today.I("chk.boc", std::find(vis.begin(), vis.end(), "boc") != vis.end());
+    constexpr int DropMore = 24;
+    int drop_more = 0;
     {
         std::vector<std::pair<std::string, bool>> drop;
         for (const auto& v : vis)
@@ -577,31 +581,39 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         const int nd = static_cast<int>(drop.size()), cols = nd <= 2 ? std::max(nd, 1) : (nd + 1) / 2;
         const double step = cols == 1 ? 0 : (cols == 2 ? (nd == 2 ? 118 : 104) : 76);
         int done = 0;
+        // WHY: patch_r1223fu31.drop_card: with three names a row the card is DropMore wider and the residents' as much narrower, so the outer names keep 18 px to its edge
+        constexpr int Face = 72, Air = 8, Room = 236;
+        std::vector<int> wide(drop.size());
+        for (int j = 0; cols == 3 && j < nd; ++j) {
+            const auto& who = drop[static_cast<size_t>(j)].first;
+            wide[static_cast<size_t>(j)] = std::max(Face, pub::LineW(widths, Msg("String/Npc/STR_SNpcName", who, who), 20));
+        }
+        for (int first = 0; cols == 3 && first < nd; first += cols) {
+            const int n = std::min(cols, nd - first), sum = std::accumulate(wide.begin() + first, wide.begin() + first + n, 0);
+            drop_more = sum + Air / 2 * (n - 1) > Room ? DropMore : drop_more;
+        }
+        const int mid = 158 + drop_more / 2;
         std::vector<long> at(drop.size());
         for (int j = 0; j < nd; ++j) {
             const int row = j / cols, in_row = row ? nd - cols : cols;
-            at[static_cast<size_t>(j)] = std::lround(158 + (j % cols - (in_row - 1) / 2.0) * step);
+            at[static_cast<size_t>(j)] = std::lround(mid + (j % cols - (in_row - 1) / 2.0) * step);
         }
         // WHY: six faces stand 76 px apart; names wider than that would run into each other, so their row takes the card's width
-        constexpr int CardRoom = 256, Face = 72, Air = 8;
         for (int first = 0; cols == 3 && first < nd; first += cols) {
-            std::vector<int> wide;
+            const int n = std::min(cols, nd - first);
             int sum = 0;
             bool meet = false;
-            for (int j = first; j < std::min(nd, first + cols); ++j) {
-                const auto& who = drop[static_cast<size_t>(j)].first;
-                wide.push_back(std::max(Face, DrawnW(widths, Msg("String/Npc/STR_SNpcName", who, who), 20) * 106 / 100));
-                sum += wide.back();
-                meet = meet || (wide.size() > 1 && (wide[wide.size() - 2] + wide.back()) / 2 + Air > step);
+            for (int j = first; j < first + n; ++j) {
+                sum += wide[static_cast<size_t>(j)];
+                meet = meet || (j > first && (wide[static_cast<size_t>(j - 1)] + wide[static_cast<size_t>(j)]) / 2 + Air > step);
             }
-            const int n = static_cast<int>(wide.size());
             if (!meet || n < 2)
                 continue;
-            const int air = std::clamp((CardRoom - sum) / (n - 1), 0, Air);
-            int x = 158 - (sum + air * (n - 1)) / 2;
-            for (int k = 0; k < n; ++k) {
-                at[static_cast<size_t>(first + k)] = x + wide[static_cast<size_t>(k)] / 2;
-                x += wide[static_cast<size_t>(k)] + air;
+            const int air = std::clamp((Room + drop_more - sum) / (n - 1), 0, Air);
+            int x = mid - (sum + air * (n - 1)) / 2;
+            for (int j = first; j < first + n; ++j) {
+                at[static_cast<size_t>(j)] = x + wide[static_cast<size_t>(j)] / 2;
+                x += wide[static_cast<size_t>(j)] + air;
             }
         }
         for (size_t j = 0; j < drop.size(); ++j) {
@@ -650,16 +662,18 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     }
     const bool two = nres > 5;
     const int cols = std::max(two ? (nres + 1) / 2 : nres, 1);
-    const double pitch = two ? std::min(160.0, 523.0 / cols) : 100;
+    constexpr int TalkW = 544, Side = 18, ResFace = 96;
+    const double pitch = two ? std::min(160.0, (523.0 - drop_more) / cols) : std::min(100.0, (TalkW - drop_more - 2.0 * Side - ResFace) / 4);
         for (int j = 0; j < nres; ++j) {
         const int row = j / cols, in_row = row == 0 ? std::min(nres, cols) : nres - cols;
         const std::string p = "chk.res." + std::to_string(j);
-        o_today.I(p + ".x", std::lround(586 + (j % cols - (in_row - 1) / 2.0) * pitch));
+        o_today.I(p + ".x", std::lround(586 + drop_more / 2 + (j % cols - (in_row - 1) / 2.0) * pitch));
         // WHY: critic 12-20 (D15): one row of faces left a band under the title; the row sits on the card's middle
         o_today.I(p + ".y", two ? 182 + row * 98 : 220);
         o_today.I(p + ".ny", two ? 214 + row * 98 : 284);
     }
     o_today.I("chk.res.n", nres);
+    o_today.I("chk.drop.more", drop_more);
     o_today.T("visitor.note", "");
     TodoFacts(s, gdt.m, gdt.d, bd, vis);
 }

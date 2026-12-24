@@ -66,7 +66,7 @@ char ColourOf(int species, int genotype);
 std::array<double, 81> Children(int a, int b);
 struct Odds {
     int k = 0, n = 1;
-    bool right = false;
+    char leads = 0; ///< the colour the right ones are bred on for, 0 when every one of the colour will do
 };
 Odds OddsOf(int species, int step);
 std::string OddsLine(const Odds& odds, char colour, bool comma);

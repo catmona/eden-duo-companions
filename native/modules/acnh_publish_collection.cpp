@@ -186,7 +186,7 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
         }
         return o;
     };
-    constexpr int HeldLineW = 258;
+    constexpr int HeldLineW = 258, HeldUp = 16;
     // WHY: these works' fakes change at night
     constexpr std::array<uint16_t, 5> Haunted{1337, 6, 12535, 66, 28};
     const auto first = [](const std::string& n) { return n.substr(0, n.find(' ')); };
@@ -232,14 +232,36 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
                                 : "You hold " + num(static_cast<int64_t>(own.size() + fakes.size())) + " works");
     std::string f0b = own.empty() && fakes.empty() ? (de ? "Weder in den Taschen noch im Lager" : "None in your pockets or storage") : "";
     const std::string real_w = de ? "Echt: " : "Real: ", fake_w = de ? "Fälschung: " : "Fake: ";
-    if (!own.empty())
-        f0b = join(real_w, own, HeldLineW);
-    if (!fakes.empty())
-        f0b = join((f0b.empty() ? "" : f0b + " · ") + fake_w, fakes, HeldLineW);
-    // WHY: with real and fake works on the one line, names that do not fit give way to the two counts
-    if (!own.empty() && !fakes.empty() && DrawnW(widths, f0b, 20) > NameFits(HeldLineW))
-        f0b = real_w + num(static_cast<int64_t>(own.size())) + " · " + fake_w + num(static_cast<int64_t>(fakes.size()));
+    // WHY: patch_r1223fu31.art_card: the names take a second line, broken after a name, and both lines of the card move up for it
+    const auto lines = [&](const std::string& head, const std::vector<std::string>& v, int rows) {
+        std::vector<std::string> out{head};
+        for (size_t i = 0; i < v.size(); ++i) {
+            const size_t rest = v.size() - i - 1;
+            const std::string more = rest ? " +" + num(static_cast<int64_t>(rest)) : std::string{}, t = v[i] + (rest ? "," : "");
+            const std::string on = out.back() + (i && !out.back().empty() ? " " : "") + t;
+            const bool last = static_cast<int>(out.size()) == rows;
+            if (i == 0 || DrawnW(widths, on + (last ? more : std::string{}), 20) <= NameFits(HeldLineW))
+                out.back() = on;
+            else if (!last && DrawnW(widths, t + (rows == static_cast<int>(out.size()) + 1 ? more : std::string{}), 20) <= NameFits(HeldLineW))
+                out.push_back(t);
+            else {
+                if (out.back().ends_with(','))
+                    out.back().pop_back();
+                out.back() += " +" + num(static_cast<int64_t>(rest + 1));
+                break;
+            }
+        }
+        std::string s;
+        for (const std::string& l : out)
+            s += (s.empty() ? "" : "\n") + l;
+        return s;
+    };
+    if (!own.empty() && !fakes.empty())
+        f0b = lines(real_w, own, 1) + "\n" + lines(fake_w, fakes, 1);
+    else if (!own.empty() || !fakes.empty())
+        f0b = lines(own.empty() ? fake_w : real_w, own.empty() ? fakes : own, 2);
     o_artv5.T("art.v5.f0b", f0b);
+    o_artv5.I("art.v5.fy0", f0b.find('\n') != std::string::npos ? -HeldUp : 0);
     o_artv5.T("art.v5.f1", de ? num(static_cast<int64_t>(haunt.size())) + " Fälschungen ändern sich nachts"
                               : num(static_cast<int64_t>(haunt.size())) + " fakes change at night");
     // WHY: patch_r1223fu31.art_card: a list wider than its line takes a second one, and both lines of the card move up for it

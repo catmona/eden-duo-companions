@@ -167,20 +167,13 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     std::string style = st1 ? std::string{StyleWord[st1]} : std::string{};
     if (st2)
         style += style.empty() ? StyleWord[st2] : std::string{" / "} + StyleWord[st2];
-    std::string facts = style.empty() ? std::string{} : style + " style";
-    const auto low = [](std::string t) {
-        std::transform(t.begin(), t.end(), t.begin(), [](unsigned char c) { return c < 0x80 ? std::tolower(c) : c; });
-        return t;
-    };
-    if (!kind.empty() && !facts.empty() && low(ItemTitle(s, id)).find(low(kind)) != std::string::npos)
-        kind = std::exchange(facts, {});
+    const std::string facts = style.empty() ? std::string{} : style + " style";
     o_ward.T("txt.ward.kind", kind.empty()           ? of.colour
                               : of.colours.empty() ? kind + "  \xC2\xB7  " + of.colour
                                                    : kind);
     const int price = item && item->price > 0 ? item->price / 4 : -1;
     // WHY: critic round 4, one format per kind: the price stands as Pockets stacks it (Sells for, the Bells bag, the sum)
     o_ward.T("txt.ward.facts", facts);
-    o_ward.I("ward.hy", facts.empty() ? 24 : 0);
     o_ward.I("ward.bell.x", W(facts, 4) + 8);
     o_ward.I("ward.price.on", 0);
     o_ward.T("txt.ward.price", "");

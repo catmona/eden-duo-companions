@@ -276,7 +276,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         }
     };
     struct Row {
-        std::string i, n, b, v, q, nc, m, s;
+        std::string i, n, b, v, q, nc;
+        std::vector<std::string> m = {};
     };
     const auto list = [&](int cols, std::vector<Row> rs, const std::string& empty, int cur = -1) {
         const int n = std::min<int>(6, static_cast<int>(rs.size()));
@@ -297,9 +298,11 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             o.T(p + "v", r.v);
             o.I(p + "vx", r.b.empty() ? -34 : 0);
             o.T(p + "q", r.q);
-            o.T(p + "m", r.m);
-            o.T(p + "s", r.s);
-            o.I(p + "qx", r.m.empty() ? 0 : pub::MissStep);
+            const int miss = std::min<int>(pub::MissMax, static_cast<int>(r.m.size()));
+            for (int k = 0; k < pub::MissMax; ++k)
+                o.T(p + "m." + std::to_string(k), k < miss ? r.m[static_cast<size_t>(k)] : std::string{});
+            o.I(p + "mn", miss);
+            o.I(p + "qx", miss ? miss * pub::MissStep + pub::MissAir : 0);
             o.T(p + "nc", r.nc);
             o.I("m2.r2." + std::to_string(j), cols == 2 && j < n && j < 4 && j == cur ? 1 : 0);
             o.I("m2.r3." + std::to_string(j), cols == 3 && j < n && j == cur ? 1 : 0);
@@ -518,7 +521,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         std::string mats;
         for (const auto& [m, n] : top.materials)
             mats += (mats.empty() ? "" : ", ") + Num(n) + " " + lower(name_of(m));
-        look(art(top.item, 190), "", "", n_top > 0 ? "Most you can cook now" : "Closest to cooking", name_of(top.item));
+        look(art(top.item, 190), "", "", n_top > 0 ? "You can cook this now" : "Closest to cooking", name_of(top.item));
         const int64_t sell = sell_of(top.item);
         const std::string sells = sell > 0 ? "Nook's Cranny buys one for " + Num(sell) : std::string{};
         if (n_top > 0)
@@ -538,11 +541,6 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             for (const auto& [m, n] : top.materials)
                 if (ts.size() < 3)
                     ts.push_back({name_of(m) + ", needs " + Num(n), icon(m, 44), "you have " + Num(on_hand(m)), ""});
-            // WHY: the manifest gives the words of one of three tiles (m2.t1.v) 277 px
-            constexpr int TileWrap = 277;
-            if (std::any_of(ts.begin(), ts.end(), [&](const Tile& t) { return DrawnW(widths, t.v, 44) > NameFits(TileWrap); }))
-                for (Tile& t : ts)
-                    t.v = t.v.substr(4);
             if (ts.size() == 1) {
                 const auto& [m, n] = top.materials[0];
                 tag_tiles = true;
@@ -563,37 +561,26 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                     chips.push_back({icon(m, 40), "needs " + Num(n) + " \xC2\xB7  has " + Num(on_hand(m))});
             }
         }
-        const auto need = [&](const Catalog::Recipe& r, uint16_t& first) {
-            const auto miss = missing(r);
-            if (can(r) > 0 || miss.empty())
-                return std::string{};
-            first = miss[0];
-            return lower(name_of(miss[0])) + (miss.size() > 1 ? " +" + Num(static_cast<int64_t>(miss.size() - 1)) : "");
+        // WHY: every missing ingredient has its picture; their names follow where all of them fit
+        const auto names = [&](const std::vector<uint16_t>& miss, int room) {
+            std::string t;
+            for (const uint16_t m : miss)
+                t += (t.empty() ? "" : ", ") + lower(name_of(m));
+            return pub::LineW(widths, t, 26) <= room - static_cast<int>(miss.size()) * pub::MissStep - pub::MissAir ? t : std::string{};
         };
-        const auto grid = pub::RowsOfDishes(mine.size() - 1, [&](size_t k) {
-            uint16_t first = 0;
-            const auto& r = *mine[k + 1];
-            return pub::LineW(widths, name_of(r.item), 26) <= pub::ListWrap3 &&
-                   pub::LineW(widths, need(r, first), 20) <= pub::ListWrap3 - pub::MissStep;
-        });
+        const auto grid = pub::RowsOfDishes(mine.size() - 1, [&](size_t k) { return pub::LineW(widths, name_of(mine[k + 1]->item), 26) <= pub::ListWrap3; });
         const bool three = grid.cols == 3;
         std::vector<Row> rs;
-        bool small = false;
         for (const size_t k : grid.shown) {
             const auto& r = *mine[k + 1];
-            uint16_t first = 0;
-            Row row{art(r.item, 52), name_of(r.item), "", "", can(r) > 0 ? "Ready to cook" : need(r, first)};
-            if (first) {
-                row.m = icon(first, 32);
-                small = small || pub::LineW(widths, row.q, 26) > pub::ListWrap3 - pub::MissStep;
-            }
+            const auto miss = missing(r);
+            Row row{art(r.item, 52), name_of(r.item), "", "", can(r) > 0 ? "Ready to cook" : names(miss, three ? pub::MissWrap3 : pub::ListWrap2)};
+            if (can(r) <= 0)
+                for (const uint16_t m : miss)
+                    row.m.push_back(icon(m, 32));
             rs.push_back(std::move(row));
         }
         const bool any_missing = std::any_of(rs.begin(), rs.end(), [](const Row& r) { return !r.m.empty(); });
-        // WHY: patch_r1223fu31.cooking: one size for the second line of all tiles, 20 px where the widest one needs it
-        for (Row& r : rs)
-            if (small && three)
-                r.s = std::exchange(r.q, {});
         pill("p2", rs.empty() ? "" : "Your other recipes", any_missing ? "small picture: what you still need" : "");
         list(three ? 3 : 2, rs, "");
         break;

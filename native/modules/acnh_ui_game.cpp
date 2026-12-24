@@ -341,7 +341,8 @@ bool Critter(Pen& p, const std::string& n) {
         return true;
     }
     if (n == "hours") {
-        const int w = key.Int("w", 1056), h = key.Int("h", 28), cap = 12;
+        const int left = std::clamp(key.Int("left", 0), 0, key.Int("w", 1056) - 48);
+        const int w = key.Int("w", 1056) - left, h = key.Int("h", 28), cap = 12;
         const unsigned long bits = std::strtoul(std::string{key.Str("m")}.c_str(), nullptr, 16);
         p.out = Image(w, h);
         draw::Paste(p.out, Round(p, w, h, h / 2.0, C(176, 154, 100)), 0, 0);
@@ -392,6 +393,11 @@ bool Critter(Pen& p, const std::string& n) {
                 draw::PasteC(p.out, dot, 4 + d * (1.5 + 1.5 * i), h / 2.0);
                 draw::PasteC(p.out, dot, w - 4 - d * (1.5 + 1.5 * i), h / 2.0);
             }
+        }
+        if (left) {
+            Image whole(w + left, h);
+            draw::Paste(whole, p.out, left, 0);
+            p.out = std::move(whole);
         }
         return true;
     }

@@ -579,13 +579,9 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                 twin = ci;
                 g.tag = "real", ++real;
             } else {
-                // WHY: his price for furniture is not found in the tables, the save or the shop's memory; the catalogue price is not his
+                // WHY: his price for furniture is not found in the tables, the save or the shop's memory; the catalogue has the price other shops ask
                 g.each = 0;
-                const bool has = count_in(g.id, false) + count_in(g.id, true) > 0;
-                g.fact = has                       ? "You have one"
-                         : !xs.collect_ok          ? ""
-                         : xs.Collected(g.id)      ? "You owned one before"
-                                                   : "You never owned it";
+                g.fact = ci->price > 0 ? "Usual price " + Num(ci->price) : "";
                 continue;
             }
             g.each = twin->price > 0 ? twin->price : 0;
@@ -605,6 +601,11 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             return g.tag == "real" ? 0 : g.tag == "real, donated" ? 1 : g.tag.empty() ? 2 : 3;
         };
         std::stable_sort(grid.begin(), grid.end(), [&](const Slot& a, const Slot& b) { return rank(a) < rank(b); });
+        for (auto& g : grid)
+            if (!g.fact.empty()) {
+                const bool has = count_in(g.id, false) + count_in(g.id, true) > 0;
+                g.tag = has || (xs.collect_ok && xs.Collected(g.id)) ? "owned" : xs.collect_ok ? "new to you" : "";
+            }
         const Slot* pick = nullptr;
         for (const auto& g : grid)
             if (rank(g) <= 1) {
@@ -946,12 +947,12 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         goods.push_back({ItemArt(*cat, g.id, 96), name_of(g.id, g.free) + count,
                          g.each > 0 ? Num(g.each * g.count) : std::string{}, tag, tag == "Real", g.tag == "real, donated", false, g.fact});
     }
-    const pub::GoodsForm form = !big ? (ng <= 3 ? pub::GoodsWide3 : pub::GoodsLow3)
+    const pub::GoodsForm form = !big ? (ng <= 3 ? pub::GoodsWide3 : pub::GoodsPick(widths, goods, pub::GoodsLow3, pub::GoodsRow2))
                                 : id == 1 || (ng > 6 && ng < 10) ? pub::GoodsListForm(widths, goods)
                                 : ng <= 6 ? pub::GoodsPick(widths, goods, pub::GoodsBig3, pub::GoodsTall3)
                                           : pub::GoodsBig5;
     const int cut_px = pub::GoodsTiles(o_s2, widths, "s2.g",
-                    {pub::GoodsBig3, pub::GoodsTall3, pub::GoodsBig5, pub::GoodsWide3, pub::GoodsMid5, pub::GoodsLow3},
+                    {pub::GoodsBig3, pub::GoodsTall3, pub::GoodsBig5, pub::GoodsWide3, pub::GoodsMid5, pub::GoodsLow3, pub::GoodsRow2},
                     form, pub::BellW, goods, lift_px);
     // WHY: the manifest (patch_r1223fu25.visitor_shops) starts the tiles at y 847 and the 20 px slices at 794; the foot piece ends 37 px down
     const int n_goods = static_cast<int>(goods.size());

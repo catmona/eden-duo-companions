@@ -71,7 +71,25 @@ int main() {
             const int ways = right.empty() ? of_colour : Ways(r.a.gene, r.b.gene, right);
             const Odds o = OddsOf(sp, static_cast<int>(i));
             const std::string en = OddsLine(o, r.colour, false), de = OddsLine(o, r.colour, true);
-            const bool same = o.k * 256 == ways * o.n && o.right == (ways != of_colour);
+            std::set<char> on;
+            std::vector<std::set<int>> front{right};
+            for (size_t f = 0; f < front.size(); ++f)
+                for (size_t k = i + 1; k < steps.size(); ++k)
+                    for (const data::Parent& p : {steps[k].a, steps[k].b})
+                        if (p.special && front[f].contains(p.gene)) {
+                            std::set<int> next;
+                            for (size_t q = k + 1; q < steps.size(); ++q)
+                                for (const data::Parent& pq : {steps[q].a, steps[q].b})
+                                    for (const int8_t* g = steps[k].gene; pq.special && *g >= 0; ++g)
+                                        if (*g == pq.gene)
+                                            next.insert(*g);
+                            if (next.empty())
+                                on.insert(steps[k].colour);
+                            else if (front.size() < 64)
+                                front.push_back(next);
+                        }
+            const bool same = o.k * 256 == ways * o.n && (ways == of_colour ? o.leads == 0 : on.contains(o.leads)) &&
+                              en.find("the right") == std::string::npos;
             const bool words = ways == 256 ? en.starts_with("Always ") && de.starts_with("Immer ")
                                            : en.starts_with(std::to_string(o.k) + " in ") && !en.starts_with("1 in 1 ") && !de.starts_with("1 von 1 ");
             std::printf("%s species %d step %d: %d of 256, shown %d in %d \"%s\" \"%s\"\n", same && words ? "ok" : "FAIL", sp,

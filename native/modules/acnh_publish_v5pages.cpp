@@ -14,6 +14,7 @@
 #include "acnh_crit_caught.h"
 #include "acnh_crit_day.h"
 #include "acnh_critters.h"
+#include "acnh_goods.h"
 #include "acnh_lang.h"
 
 namespace acnh {
@@ -264,14 +265,27 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.T("crit.band.t1", "");
         o_crit.T("crit.band.t2", "");
     }
+    // WHY: patch_r1223fu31.critter_names: every name keeps 34 px; where one runs past the bars' start (BarX), all bars and their hours start further right
+    constexpr int NameX = 228, NameAir = 6;
+    int longest = 0;
+    for (int r = 0; r < std::min(nd, HereRows); ++r)
+        longest = std::max(longest, r != hole ? pub::LineW(widths, name(now[r].i), 34) : 0);
+    for (int r = 0; r < std::min(nl, LaterRowsC); ++r)
+        longest = std::max(longest, pub::LineW(widths, name(later[r].i), 34));
+    const int bar_left = std::clamp(NameX + longest + NameAir - BarX, 0, BarW / 2);
+    const double bar_step = (BarW - bar_left - 24) / 24.0;
+    for (int q = 0; q < 5; ++q)
+        o_crit.I("crit.ax.x" + std::to_string(q), std::lround(bar_left + q * 6 * (bar_step - (BarW - 24) / 24.0)));
+    // WHY: "12 AM" is about 62 px wide; closer than that the hours between leave
+    const bool all_hours = 6 * bar_step >= 78;
     int axis = 0;
     for (int r = 0; r < std::min(nd, HereRows); ++r)
         axis |= r != hole && (now[r].hours & 0xffffff) != 0xffffff;
     o_crit.I("crit.ax.on", axis);
     o_crit.T("crit.ax.a", de ? "0 Uhr" : "12 AM");
-    o_crit.T("crit.ax.m", de ? "6 Uhr" : "6 AM");
+    o_crit.T("crit.ax.m", !all_hours ? "" : de ? "6 Uhr" : "6 AM");
     o_crit.T("crit.ax.n", de ? "12 Uhr" : "noon");
-    o_crit.T("crit.ax.e", de ? "18 Uhr" : "6 PM");
+    o_crit.T("crit.ax.e", !all_hours ? "" : de ? "18 Uhr" : "6 PM");
     o_crit.T("crit.ax.b", de ? "24 Uhr" : "12 AM");
     const auto short_place = [&](const CritterInfo& info) {
         std::string p = info.place[de];
@@ -337,9 +351,8 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.I(p + "bar.on", bar ? 1 : 0);
         char mask[8];
         std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(row->hours & 0xffffff));
-        o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24&wrap=1");
-        const double step = (BarW - 24) / 24.0;
-        o_crit.I(p + "now.x", 12 + static_cast<int>((s.h + s.mi / 60.0) * step) - 5);
+        o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24&wrap=1" + (bar_left ? "&left=" + std::to_string(bar_left) : std::string{}));
+        o_crit.I(p + "now.x", bar_left + 12 + static_cast<int>((s.h + s.mi / 60.0) * bar_step) - 5);
     };
     for (int r = 0; r < HereRows; ++r)
         put_row("crit.h." + std::to_string(r) + ".", r < nd && r != hole ? &now[r] : nullptr);
@@ -356,18 +369,18 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
                     nx.push_back(i);
         }
     const int nn = static_cast<int>(nx.size());
-    std::string next_names;
     o_crit.I("crit.nx.on", nn > 0 && nl < LaterRows ? 1 : 0);
     o_crit.I("crit.nx.onc", nn > 0 && nl < LaterRowsC ? 1 : 0);
     {
-        std::string names;
-        for (int j = 0; j < std::min(nn, 2); ++j)
-            names += (j ? sep : std::string{}) + name(nx[j]);
+        constexpr int NextWrap = 900;
+        std::string names = nn ? name(nx[0]) : std::string{};
+        const std::string both = nn > 1 ? names + sep + name(nx[1]) : names;
+        const int told = nn > 1 && DrawnW(widths, both, 34) > NameFits(NextWrap) ? 1 : std::min(nn, 2);
+        names = told > 1 ? both : names;
         std::string when = nn ? (de ? "Nicht heute: neu ab " : "Not today: new in ") + mon(nmo) : "";
-        if (nn > 2)
-            when += sep + "+" + N(nn - 2) + (de ? " weitere" : " more");
+        if (nn > told)
+            when += sep + "+" + N(nn - told) + (de ? " weitere" : " more");
         o_crit.T("crit.nx.head", names);
-        next_names = names;
         o_crit.T("crit.nx.names", when);
         o_crit.T("crit.nx.pic", nn ? pic(nx[0], FindCritterInfo(*cat, k, all[nx[0]].item), 150, 56) : "");
     }
@@ -451,26 +464,6 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     const int nlc = std::min(nl, LaterRowsC);
     o_crit.I("crit.l.n", nlc);
     {
-        // WHY: patch_r1223fu31.critter_names: one label for each size, so every name on the page has the size the widest one needs
-        constexpr int BigWrap = 330, MidWrap = 338, NextWrap = 900;
-        const bool next = nn > 0 && nl < LaterRowsC;
-        std::vector<std::pair<std::string, std::string>> shown;
-        for (int r = 0; r < HereRows; ++r)
-            shown.emplace_back("crit.h." + std::to_string(r) + ".name", r < nd && r != hole ? name(now[r].i) : std::string{});
-        for (int r = 0; r < LaterRowsC; ++r)
-            shown.emplace_back("crit.l." + std::to_string(r) + ".name", r < nlc ? name(later[r].i) : std::string{});
-        const std::string coming = next ? next_names : std::string{};
-        const auto fit = [&](int px, int wrap) {
-            return DrawnW(widths, coming, px) <= NameFits(NextWrap) &&
-                   std::all_of(shown.begin(), shown.end(), [&](const auto& n) { return DrawnW(widths, n.second, px) <= NameFits(wrap); });
-        };
-        const int px = fit(34, BigWrap) ? 34 : fit(26, MidWrap) ? 26 : 20;
-        shown.emplace_back("crit.nx.name", coming);
-        for (const auto& [bind, text] : shown)
-            for (const int at : {34, 26, 20})
-                o_crit.T(bind + std::to_string(at), at == px ? text : std::string{});
-    }
-    {
         const int onc = nn > 0 && nlc < LaterRowsC ? 1 : 0;
         const int slots = std::min(std::max(nlc, 1) + onc, LaterRowsC);
         const int ldy = -(LaterRowsC - slots) * 86;
@@ -510,9 +503,8 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.I(p + "bar.on", 1);
         char mask[8];
         std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(row.hours & 0xffffff));
-        o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24&wrap=1");
-        const double step = (BarW - 24) / 24.0;
-        o_crit.I(p + "now.x", 12 + static_cast<int>((s.h + s.mi / 60.0) * step) - 5);
+        o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24&wrap=1" + (bar_left ? "&left=" + std::to_string(bar_left) : std::string{}));
+        o_crit.I(p + "now.x", bar_left + 12 + static_cast<int>((s.h + s.mi / 60.0) * bar_step) - 5);
     }
     const int c = crit_card;
     const Row* cr = c >= 0 && c < HereRows && c < nd && c != hole                    ? &now[c]

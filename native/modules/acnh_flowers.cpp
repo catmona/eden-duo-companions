@@ -108,6 +108,14 @@ bool Strict(const Steps& st, int i) {
     return false;
 }
 
+char LeadsTo(const Steps& st, int i) {
+    for (int k = i + 1; k < st.n; ++k)
+        for (const data::Parent& p : {st.p[k].a, st.p[k].b})
+            if (p.special && Makes(st.p[i], p.gene))
+                return Strict(st, k) ? LeadsTo(st, k) : st.p[k].colour;
+    return 0;
+}
+
 bool Done(const Steps& st, int i, const Island& is) {
     const data::StepRow& r = st.p[i];
     const int order = is.Order();
@@ -178,7 +186,7 @@ Odds OddsOf(int species, int step) {
         sum += (strict ? Makes(r, g) : same) ? kids[g] : 0;
     }
     const int k = static_cast<int>(std::lround(sum * 256)), by = std::gcd(k, 256);
-    return {k / by, 256 / by, sum < colour};
+    return {k / by, 256 / by, sum < colour ? LeadsTo(st, step) : char{0}};
 }
 
 std::string OddsLine(const Odds& o, char colour, bool comma) {
@@ -187,7 +195,9 @@ std::string OddsLine(const Odds& o, char colour, bool comma) {
     if (o.k == o.n)
         return (comma ? "Immer " : "Always ") + name;
     const std::string in = std::to_string(o.k) + (comma ? " von " : " in ") + std::to_string(o.n);
-    return in + (o.right ? (comma ? ": das richtige " : " is the right ") : (comma ? " wird " : " will be ")) + name;
+    if (o.leads)
+        return in + (comma ? " führt zu " : " can lead to ") + (comma ? Words[ColourAt(o.leads)].de : Words[ColourAt(o.leads)].en);
+    return in + (comma ? " wird " : " will be ") + name;
 }
 
 std::string PercentText(double v, bool comma) {
