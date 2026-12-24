@@ -1288,7 +1288,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         const size_t off = lines.size() - rn - (sky && own >= rn ? 1 : 0);
         const bool one = off == 1;
         o.T("cal.t.more", !here || off == 0 ? std::string{}
-                                            : n.Say("and ", "und ", "et ", "ほか") + std::to_string(off) +
+                                            : n.Say("and ", "", "et ", "ほか") + std::to_string(off) +
                                                   n.Say(" more", one ? " weiteres" : " weitere", one ? " autre" : " autres", "件"));
         o.I("cal.t.rn", static_cast<int64_t>(rn));
         carded.insert(carded.end(), more.begin(), more.begin() + static_cast<ptrdiff_t>(rn - (sky && own < rn ? 1 : 0)));
