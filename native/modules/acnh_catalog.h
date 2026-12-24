@@ -5,7 +5,6 @@
 #pragma once
 
 #include <array>
-#include <chrono>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -146,7 +145,7 @@ private:
     std::vector<SpecialNpc> special_npcs; ///< optional table: empty when SpNpcParam is missing
     std::vector<Recipe> recipes;
     std::map<std::string, std::unique_ptr<Bcsv>, std::less<>> tables;
-    std::map<std::string, std::chrono::steady_clock::time_point, std::less<>> failed;
+    std::map<std::string, uint64_t, std::less<>> failed; ///< live::NowMs of the read that failed
     std::map<std::string, std::shared_ptr<Group>, std::less<>> groups;
     std::map<int, std::shared_ptr<const Names>> names;
     bool weather_tried = false;

@@ -1,10 +1,8 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include <chrono>
 #include <cstdio>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include <acnh_romfs.h>
@@ -21,6 +19,7 @@ static int fails = 0;
     } while (0)
 
 static int reads = 0;
+static uint64_t clock_ms = 1000;
 
 namespace acnh {
 Romfs::Romfs(std::string) {}
@@ -41,6 +40,11 @@ bool Romfs::SarcFind(const std::vector<uint8_t>&, std::string_view, std::vector<
 std::shared_ptr<const Archive> Romfs::SarcFile(std::string_view) {
     return nullptr;
 }
+namespace live {
+uint64_t NowMs() {
+    return clock_ms;
+}
+}
 }
 
 int main() {
@@ -51,7 +55,10 @@ int main() {
     CHECK(reads == 1);
     CHECK(!cat.Table("SeafoodAppearParam"));
     CHECK(reads == 2);
-    std::this_thread::sleep_for(std::chrono::milliseconds{2100});
+    clock_ms += 1999;
+    CHECK(!cat.Table("InsectAppearParam"));
+    CHECK(reads == 2);
+    clock_ms += 1;
     CHECK(!cat.Table("InsectAppearParam"));
     CHECK(reads == 3);
     CHECK(cat.WeatherHours(1).empty());
@@ -59,7 +66,10 @@ int main() {
     for (int tick = 0; tick < 50; ++tick)
         CHECK(cat.WeatherHours(1).empty());
     CHECK(reads == 5);
-    std::this_thread::sleep_for(std::chrono::milliseconds{2100});
+    clock_ms += 1999;
+    CHECK(cat.WeatherHours(1).empty());
+    CHECK(reads == 5);
+    clock_ms += 1;
     CHECK(cat.WeatherHours(1).empty());
     CHECK(reads == 7);
     std::printf("%s\n", fails ? "FAIL" : "acnh_catalog_retry_test ok");

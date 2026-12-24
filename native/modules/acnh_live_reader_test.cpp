@@ -26,6 +26,7 @@ struct Game {
     hold::ExtraValues held;
 
     Game() {
+        live::now_held_ms = 86'400'000;
         host.userdata = &w;
         host.main_base = Main, host.main_size = MainSize;
         host.read_memory = WorldRead;
@@ -243,8 +244,7 @@ void AHeldClockFindsNoVisitors() {
         const auto& s = a.Tick();
         CHECK(s.clock_ok && s.clock_held);
         a.Extra(s);
-        if (ms > 540)
-            CHECK(!a.xs.visitors_ok && a.xs.online_ok);
+        CHECK(!a.xs.visitors_ok && a.xs.online_ok);
     }
 }
 }
