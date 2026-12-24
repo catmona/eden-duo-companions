@@ -30,6 +30,7 @@
 #include "acnh_publish.h"
 #include "acnh_romfs.h"
 #include "acnh_types.h"
+#include "acnh_ui_theme.h"
 
 namespace {
 
@@ -101,10 +102,12 @@ void PubI(void*, const char* name, int64_t v) {
     g_host.out[name] = v;
 }
 void PubF(void*, const char* name, double v) {
-    g_host.out[name] = v;
+    if (std::isfinite(v))
+        g_host.out[name] = v;
 }
 void PubT(void*, const char* name, const char* v) {
-    g_host.out[name] = std::string{v ? v : ""};
+    if (v)
+        g_host.out[name] = std::string{v};
 }
 void PubA(void*, const char* name, uint64_t v) {
     g_host.out[name] = static_cast<int64_t>(v);
@@ -164,8 +167,10 @@ std::string Json(const std::map<std::string, Value>& m) {
             o += std::to_string(*i);
         else if (auto* d = std::get_if<double>(&v)) {
             char b[40];
-            std::snprintf(b, sizeof b, "%.9g", std::isfinite(*d) ? *d : 0.0);
+            std::snprintf(b, sizeof b, "%.9g", *d);
             o += b;
+            if (!std::strpbrk(b, ".e"))
+                o += ".0";
         } else
             Esc(o, std::get<std::string>(v));
     }
@@ -538,6 +543,8 @@ int main(int argc, char** argv) {
         if (scn.id.empty())
             scn.id = std::filesystem::path(argv[a]).stem().string();
         g_host.out.clear();
+        g_host.out["module_ready"] = int64_t{1};
+        g_host.out["module_error"] = int64_t{0};
         g_host.out["acnh.build_ok"] = int64_t{1};
         g_host.out["acnh.ver.idx"] = int64_t{acnh::flavor::BuildIndex("FF1D1C05670DB602")};
         // WHY: the module's Sample (01006F8002326000.cpp) publishes these two from the running game's build id, which the lab has none of; the lab shows the 3.0.3 id it needs for both
@@ -545,17 +552,48 @@ int main(int argc, char** argv) {
         g_host.out["acnh.ver.run"] = std::string{"ff1d1c05670db6021c85b624a710b963"};
         g_host.out["acnh.font"] = int64_t{1};
         g_host.out["boot.art"] = int64_t{1};
+        const auto seeded = g_host.out;
         g_host.props = scn.props;
         g_host.scn = &scn;
+        // WHY: on the device every page loads ui/th?n=<th.n>, which is how the module learns the look (Sentinel); the map's picture follows it
+        if (const auto n = scn.f64.find("th.n"); n != scn.f64.end()) {
+            acnh::Image dot;
+            acnh::theme::Sentinel("ui/th?n=" + std::to_string(static_cast<int>(n->second)), dot);
+        }
         acnh::Live* live = acnh::LiveCreate(api, services);
-        acnh::LiveLabSet(live, scn);
-        bool kept = false;
-        for (const auto& [name, arg] : scn.actions)
-            kept = kept || name.starts_with("note_");
-        for (int ms = 0; ms < scn.settle_ms; ms += scn.step_ms) {
+        // WHY: a console page is looked at long after it was opened, so a row's page is open from the first publish
+        acnh::lab::Scenario start = scn, rest = scn;
+        std::erase_if(start.actions, [](const auto& x) { return x.first != "ui_open"; });
+        std::erase_if(rest.actions, [](const auto& x) { return x.first == "ui_open"; });
+        acnh::LiveLabSet(live, start);
+        // WHY: the runtime runs the manifest's enforce rules every tick (mod_state.cpp:1481) and so hands over one kept flag a tick; a page at rest stands after the last one
+        const auto hand_over = [&] {
+            const auto at = g_host.out.find("kf.at");
+            const int64_t* slot = at == g_host.out.end() ? nullptr : std::get_if<int64_t>(&at->second);
+            return slot && *slot > 0 && acnh::LiveAction(live, "kf_next", 0);
+        };
+        // WHY: all kept flags are in before the row's time and its taps begin, and its clock stands meanwhile: kf_next in the tick of a tap takes the tap's press stamp away
+        const uint64_t begin_ms = acnh::live::NowMs();
+        const auto stand = [&] { acnh::lab::AdvanceMs(static_cast<int64_t>(begin_ms) - static_cast<int64_t>(acnh::live::NowMs())); };
+        for (int n = 0; n < 1000 && (n == 0 || hand_over()); ++n) {
+            g_host.out = seeded;
+            stand();
+            acnh::LiveSample(live, api);
+            acnh::LiveTick(live, api);
+        }
+        stand();
+        acnh::LiveLabSet(live, rest);
+        int ticks = 0;
+        for (int ms = 0; ms < scn.settle_ms; ms += scn.step_ms, ++ticks) {
             if (ms == scn.tap_ms)
                 for (const auto& [name, arg] : scn.tap_actions)
                     acnh::LiveAction(live, name.c_str(), arg);
+            PubI(nullptr, "lab.once.i", 1);
+            PubF(nullptr, "lab.once.f", 1);
+            PubT(nullptr, "lab.once.t", "1");
+            PubA(nullptr, "lab.once.a", 1);
+            // WHY: the Thor's runtime empties its values before every sample (Peanuts 0.2.2.1 mod_runtime.cpp:691-695) and the module sends the seeded ones again each tick; a value a page sends only once is gone there
+            g_host.out = seeded;
             if (ms == scn.later_ms) {
                 for (const auto& [k, x] : scn.later_props)
                     g_host.props[k] = x;
@@ -574,12 +612,7 @@ int main(int argc, char** argv) {
             acnh::lab::AdvanceMs(scn.step_ms);
             acnh::LiveSample(live, api);
             acnh::LiveTick(live, api);
-            if (kept) {
-                const auto at = g_host.out.find("kf.at");
-                const int64_t* slot = at == g_host.out.end() ? nullptr : std::get_if<int64_t>(&at->second);
-                if (slot && *slot > 0)
-                    acnh::LiveAction(live, "kf_next", 0);
-            }
+            hand_over();
         }
         // WHY: render.py --pics reads <id>.pics.txt ("key<TAB>file", file = int w, int h, RGBA rows) before its art2.exe pictures; art2.exe has no map code, so every map/ key goes through MapLoadImage here as on the Thor (01006F8002326000.cpp)
         {
@@ -612,6 +645,33 @@ int main(int argc, char** argv) {
         }
         acnh::LiveDestroy(live);
         g_host.scn = nullptr;
+        if (ticks == 0) {
+            std::printf("LAB %s BAD the row ran no tick\n", scn.id.c_str());
+            ++bad;
+        }
+        if (g_host.out.contains("lab.once.i") || g_host.out.contains("lab.once.f") || g_host.out.contains("lab.once.t") ||
+            g_host.out.contains("lab.once.a")) {
+            std::printf("LAB %s BAD a value sent once is still there after the next tick\n", scn.id.c_str());
+            ++bad;
+        }
+        if (const auto ok = scn.force.find("acnh.build_ok"); ok != scn.force.end() && ok->second == "0") {
+            // WHY: with another game version the module makes no Live and sends only what its Sample does (01006F8002326000.cpp)
+            std::erase_if(g_host.out, [&](const auto& x) { return !seeded.contains(x.first) && !scn.force.contains(x.first); });
+            g_host.out["clock.night"] = int64_t{0};
+        }
+        if (const auto at = g_host.out.find("kf.at"); at != g_host.out.end() && at->second != decltype(at->second){int64_t{0}}) {
+            std::printf("LAB %s BAD the kept flags were not all handed over\n", scn.id.c_str());
+            ++bad;
+        }
+        if (const auto stop = scn.force.find("module_error"); stop != scn.force.end() && stop->second != "0") {
+            // WHY: a module that threw is shut down and sends nothing more; the runtime sends these four itself (mod_module_host.cpp:599-607, :627-633)
+            g_host.out.clear();
+            g_host.out["module_ready"] = int64_t{0};
+            g_host.out["module_error"] = int64_t{1};
+            g_host.out["build_match"] = int64_t{0};
+            const auto text = scn.force.find("module_error_message");
+            g_host.out["module_error_message"] = text != scn.force.end() ? text->second : std::string{"The dual-screen module threw during execution."};
+        }
         std::ofstream o(out_dir + "/" + scn.id + ".values.json", std::ios::binary);
         o << Json(g_host.out);
         const auto pg = g_host.out.find("ui.pg");
