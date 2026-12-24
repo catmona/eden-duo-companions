@@ -1300,6 +1300,9 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     {
         const int64_t ms = static_cast<int64_t>(live::NowMs() % 100000000ULL);
         status.I("chk.ms", ms);
+        if (s.personal_ok && s.personal_slot >= 0)
+            chk_who = s.personal_slot;
+        status.I("chk.bit", s.clock_ok && GameDay(s) > 0 && chk_who >= 0 && chk_who < 8 ? 1 << chk_who : 0);
         const int shown = warm ? 0 : page;
         const int tab = page == 2 && coll_open ? 100 + coll_tab : 0;
         // WHY: a picture load can only evict another one, so "nothing loaded since" means "still there"
@@ -1414,7 +1417,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         phone_was_open = s.phone_open;
     diy_app = s.phone_open && s.phone.name == "cExecContent" && (native_app == 3 || native_app == 4);
     status.I("scene.diy", diy_app);
-    status.I("scene.recipes", craft_pg.up || diy_app);
+    status.I("scene.recipes", craft_pg.Shown() || diy_app);
     const bool at_bench = craft.here;
     if (diy_pick.Bench(craft_pg.up || diy_app || (diy_pick.bench && at_bench)))
         bench_filter = 0;
@@ -1523,7 +1526,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         live::ExtraReader::Need xn;
         const bool card = !card_who.empty();
         xn.book = page == 3 || warm || card || pg2_scr == 5 || MomentAt(s) == 7;
-        xn.today = page == 5 || page == 1 || page == 2 || warm || card;
+        xn.today = page == 5 || page == 1 || page == 2 || page == 3 || warm || card;
         xn.map = page == 1 || page == 5 || HomeUnder() || warm || talk.who == NpcLabel("Isabelle") || s.stage_name.rfind("NpcHouse", 0) == 0;
         xn.daily = true;
         if (xn.daily) {
@@ -1580,6 +1583,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             xs_hold.Undo(xs);
             if (lab_xs) {
                 xs = *lab_xs;
+                xn.Leave(xs);
             } else if (!s.save_held) {
                 const live::Guest g{host};
                 extra.Sample(g, s, xn, xs);
