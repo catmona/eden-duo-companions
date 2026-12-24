@@ -570,9 +570,14 @@ std::string YourBirthday(const Names& n) {
     return n.Say("Your birthday", "Dein Geburtstag", "Ton anniversaire", "あなたのたんじょうび");
 }
 
-bool EndsHissing(std::string_view name) {
-    static constexpr std::string_view ends[] = {"s", "ß", "x", "z", "S", "X", "Z"};
-    return std::any_of(std::begin(ends), std::end(ends), [&](std::string_view e) { return name.ends_with(e); });
+bool EndsIn(std::string_view name, std::initializer_list<std::string_view> ends) {
+    return std::any_of(ends.begin(), ends.end(), [&](std::string_view e) { return name.ends_with(e); });
+}
+
+std::string GermanGenitive(const std::string& who) {
+    if (EndsIn(who, {"'", "’", "."}))
+        return who;
+    return who + (EndsIn(who, {"s", "ß", "x", "z", "ce", "S", "X", "Z", "CE"}) ? "'" : "s");
 }
 
 std::string Sundays(const Names& n) {
@@ -599,7 +604,7 @@ std::string BirthdayOf(const Names& n, const std::string& who) {
         return (elide ? "Anniversaire d'" : "Anniversaire de ") + who;
     }
     if (n.tongue == Tongue::De)
-        return who + (EndsHissing(who) ? "' Geburtstag" : "s Geburtstag");
+        return GermanGenitive(who) + " Geburtstag";
     return who + "'s birthday";
 }
 
@@ -752,8 +757,7 @@ void TellBirthdays(Mark& mk, const Births& born, int m, const Names& n) {
         const auto& [e, d] = born[0];
         const std::string whole = e.kind == Kind::MyBirthday ? YourBirthday(n) : BirthdayOf(n, n.villager(e.who));
         const bool fits = n.width(whole) <= LegendW * 94 / 100;
-        if (fits)
-            mk.legend = whole;
+        mk.legend = fits ? whole : SomeBirthday(n);
         const std::string who = MarkOf(e, n).sub;
         mk.note = (fits || who.empty() ? "" : who + List(n)) + n.date(m, d);
         return;

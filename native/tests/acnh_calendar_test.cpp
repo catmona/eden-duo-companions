@@ -218,6 +218,8 @@ int main() {
     CHECK(cakes(quiet, {{7, 5, "Ann"}, {7, 9, "Bob"}, {7, 23, "Miranda"}}) == Subs{"Birthdays: Ann 5, Bob 9, Miranda 23"});
     CHECK(cakes(quiet, three) == Subs{"Birthdays: Roald 5, Kohaku 19, Miranda 23"});
     CHECK(cakes(quiet, four) == Subs{"Birthdays: Puddles Jul 13, Chelsea Jul 18", "Birthdays: Francine Jul 22, Savannah Jul 25"});
+    CHECK(cakes(quiet, {{7, 13, "Puddles"}, {7, 18, "Chelsea"}, {7, 22, "Bartholomew Junior"}}) ==
+          Subs{"Birthdays: Puddles Jul 13, Chelsea Jul 18", "A birthday: Bartholomew Junior, Jul 22"});
     std::vector<Row> crowd;
     for (int i = 0; i < 5; ++i)
         crowd.push_back({std::vector<const char*>{"Easter", "EarthDay", "Halloween", "NewYear", "Countdown"}[static_cast<size_t>(i)], "Local", 0, 7, 8 + i, 0, 0});
@@ -231,7 +233,8 @@ int main() {
     CHECK(When(Show(t, 2026, 5, DayOf(2026, 4, 29), 0, {{5, 18, ""}}), "Your birthday") == "May 18");
     tongue = Tongue::De;
     for (const auto& [name, whose] : std::vector<std::pair<const char*, const char*>>{
-             {"Tanya", "Tanyas Geburtstag"}, {"Boris", "Boris' Geburtstag"}, {"Weiß", "Weiß' Geburtstag"}, {"Max", "Max' Geburtstag"}, {"Moritz", "Moritz' Geburtstag"}})
+             {"Tanya", "Tanyas Geburtstag"}, {"Boris", "Boris' Geburtstag"}, {"Weiß", "Weiß' Geburtstag"}, {"Max", "Max' Geburtstag"}, {"Moritz", "Moritz' Geburtstag"},
+             {"Alice", "Alice' Geburtstag"}, {"Elise", "Elises Geburtstag"}, {"Jo'", "Jo' Geburtstag"}, {"J.R.", "J.R. Geburtstag"}})
         CHECK(When(Show(t, 2026, 5, DayOf(2026, 5, 10), 0, {{5, 18, name}}), whose) == "May 18");
     CHECK(When(Show(t, 2026, 8, DayOf(2026, 8, 3)), "Feuerwerk") == "Sonntags");
     tongue = Tongue::En;
