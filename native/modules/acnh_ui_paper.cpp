@@ -411,6 +411,39 @@ Image Beak(Art& art, int s, Rgba c) {
     return draw::MaskTint(draw::Resize(draw::FlipV(both), s, s / 2), c);
 }
 
+/// A card as high as its content: shade, edge, face and (seam=1) the green seam, w x h at 2,2 on a canvas ch high that keeps its size.
+Image Sheet(Art& art, const ArtKey& key) {
+    const int w = std::clamp(key.Int("w", 940), 64, 1200), ch = std::clamp(key.Int("ch", 480), 64, 1080);
+    const int h = std::clamp(key.Int("h", 420), 60, ch - 6);
+    Image out{w + 4, ch};
+    draw::Composite(out, Card(art, w, h, C("d9cba0"), 30), 2, 6);
+    draw::Composite(out, Card(art, w + 4, h + 4, C("e4d6aa"), 30), 0, 0);
+    draw::Composite(out, Card(art, w, h, C("fefbea"), 28), 2, 2);
+    if (key.Flag("seam")) {
+        std::string k = "ui/day/seam?w=" + std::to_string(w - 16) + "&h=" + std::to_string(h - 16) + "&r=20&t=4&c=98bfa5";
+        if (theme::Mode() && theme::Look() != 3)
+            k += "&th=" + std::to_string(theme::Mode());
+        if (Image seam; art.Load(k, seam))
+            draw::Composite(out, seam, 10, 10);
+    }
+    return out;
+}
+
+/// n equal plates in one picture, in `cols` columns with a gap of g: w x h on a canvas ch high.
+Image Plates(Art& art, const ArtKey& key) {
+    const int w = std::clamp(key.Int("w", 492), 64, 1200), ch = std::clamp(key.Int("ch", 364), 32, 1080);
+    const int h = std::clamp(key.Int("h", 300), 32, ch), n = std::clamp(key.Int("n", 1), 1, 12), cols = std::clamp(key.Int("cols", 1), 1, n);
+    const int g = std::clamp(key.Int("g", 8), 0, 32), rows = (n + cols - 1) / cols;
+    const int pw = (w - (cols - 1) * g) / cols, ph = (h - (rows - 1) * g) / rows;
+    const Rgba fill = theme::Fill(key.Col("c", C("f6efd8")));
+    const theme::Scope raw{0};
+    const Image plate = Card(art, pw, ph, fill, key.Num("r", 14));
+    Image out{w, ch};
+    for (int k = 0; k < n; ++k)
+        draw::Composite(out, plate, k % cols * (pw + g), k / cols * (ph + g));
+    return out;
+}
+
 }
 
 bool BuildPaper(Art& art, const ArtKey& key, std::string_view n, Image& out) {
@@ -419,6 +452,10 @@ bool BuildPaper(Art& art, const ArtKey& key, std::string_view n, Image& out) {
     } else if (n == "recipe") {
         out = Card(art, key.Num("w", 612), key.Num("h", 310), key.Col("c", C("fefbea")), key.Num("r", 22));
         PaperGrain(art, out, true);
+    } else if (n == "sheet") {
+        out = Sheet(art, key);
+    } else if (n == "plates") {
+        out = Plates(art, key);
     } else if (n == "band") {
         out = Band(art, key.Num("w", 584), key.Num("h", 52), key.Col("c", C("f7ecce")));
     } else if (n == "dots") {

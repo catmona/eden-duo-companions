@@ -33,6 +33,7 @@
 #include "acnh_map.h"
 #include "acnh_msbt.h"
 #include "acnh_romfs.h"
+#include "acnh_help.h"
 #include "acnh_todo.h"
 #include "core/mods/modules/dsmod_module_sdk.h"
 
@@ -329,16 +330,23 @@ const OwnWord Own[] = {
     {"chk.td.11", "Send a gift", "Verschenken"},
     {"chk.td.12", "Craft a DIY", "DIY basteln"},
     {"td.today", "Today", "Heute"},
-    {"help.turn", "Dark bars are the prices Timmy and Tommy paid this week. A light bar shows the lowest and the highest price that can still come. Above the dashed line you earn more than you paid Daisy Mae. True prices shows what will really come.",
-     "Dunkle Balken sind die Preise von Nepp und Schlepp in dieser Woche. Ein heller Balken zeigt den niedrigsten und den höchsten Preis, der noch kommen kann. Über der gestrichelten Linie bekommst du mehr, als du Jorna bezahlt hast. Echte Preise zeigt, was wirklich kommt."},
-    {"help.crit", "Only critters you have never caught are listed. Here now: out at this hour. Later today: still to come before midnight. A date beside a name is the last day you can find it this season.",
-     "Hier stehen nur Tiere, die du noch nie gefangen hast. Gerade da: zu dieser Uhrzeit unterwegs. Später heute: kommt noch vor Mitternacht. Das Datum neben dem Namen ist der letzte Tag der Saison."},
-    {"help.art", "Redd sells real and fake works. Look closely at the one in his shop and compare it with these words: the museum takes only the real one. Tap a work above to see how to tell it.",
-     "Reiner verkauft echte und gefälschte Werke. Sieh dir das Werk in seinem Laden genau an und vergleiche es mit diesen Worten: Das Museum nimmt nur das echte. Tippe oben ein Werk an, um den Unterschied zu sehen."},
-    {"help.flow", "Plant the two flowers side by side and water them. The chance is for each new flower. The parents are the ones from seed bags: a flower that grew on your island can give other colors.",
-     "Pflanze die beiden Blumen nebeneinander und gieße sie. Die Chance gilt für jede neue Blume. Als Eltern zählen Blumen aus der Samentüte: Selbst gezüchtete können andere Farben geben."},
-    {"help.diy", "These are the recipes you have learned. Can make now counts what you carry and what is in your storage at home. Tap a recipe to see what it needs.",
-     "Das sind die Anleitungen, die du gelernt hast. Jetzt machbar zählt, was du dabeihast und was zu Hause im Lager ist. Tippe eine Anleitung an, um das Material zu sehen."},
+};
+
+// WHY: the labels in quotes are the words on the page itself (Own, acnh_publish_v5pages.cpp, acnh_publish_collection.cpp)
+struct HelpWord {
+    const char* key;
+    const char* en;
+    const char* de;
+};
+constexpr HelpWord HelpWords[] = {
+    {"crit", "These are the critters you have never caught. \"Here now\" are out at this hour. \"Later today\" still come before midnight. Tap one to see where and when to find it.",
+     "Das sind die Tiere, die du noch nie gefangen hast. „Gerade da“ sind jetzt unterwegs. „Später heute“ kommen noch vor Mitternacht. Tippe eins an, um zu sehen, wo und wann es da ist."},
+    {"art", "Redd sells real works and fakes. The museum takes only real ones. Tap a work, then read \"Real\" and \"Fake\" to learn what to look for. Compare that with the work in Redd's shop before you buy it.",
+     "Reiner verkauft echte Werke und Fälschungen. Das Museum nimmt nur echte. Tippe ein Werk an und lies bei „Echt“ und „Fälschung“, worauf du achten musst. Vergleiche das mit dem Werk in Reiners Laden, bevor du es kaufst."},
+    {"flow", "Plant the two flowers side by side and water them. \"1 in 4\" beside a pair means: about one of four new flowers gets that color. This is for flowers from seed bags. Flowers that grew on your island can give other colors.",
+     "Pflanze die beiden Blumen nebeneinander und gieße sie. „1 von 4“ neben einem Paar heißt: Etwa eine von vier neuen Blumen bekommt diese Farbe. Das gilt für Blumen aus der Samentüte. Blumen, die auf deiner Insel gewachsen sind, können andere Farben geben."},
+    {"diy", "These are the recipes you know. Tap one to see what it needs. \"Can make now\" counts what you carry. When your storage counts too, the recipe says so.",
+     "Das sind die Anleitungen, die du kennst. Tippe eine an, um zu sehen, was du dafür brauchst. „Jetzt machbar“ zählt, was du trägst. Wenn auch dein Lager zählt, steht das bei der Anleitung."},
 };
 
 const char* const MonthFull[] = {"January",   "February", "March",    "April",
@@ -796,6 +804,8 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
         else if (k == "chk.every" || k == "chk.once" || k == "chk.week")
             todo_often[k == "chk.every" ? 0 : k == "chk.once" ? 1 : 2] = v;
     }
+    for (const auto& t : HelpWords)
+        help::Put(o_static, t.key, de ? t.de : t.en, [&](const std::string& v) { return DrawnW(widths, v, help::Px); });
     for (const auto& t : fortune::Words) {
         const std::string v = de ? t.de : t.en;
         o_static.T(std::string{"txt."} + t.key, v);

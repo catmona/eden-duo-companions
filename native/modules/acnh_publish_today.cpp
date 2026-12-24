@@ -709,7 +709,11 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
             const std::string mon = Msg("LayoutMsg/MenuBookDetail", ml, std::string{MonthShort[gm - 1]} + ".");
             const std::string nm = cat ? cat->VillagerName(l, who) : std::string{};
             if (nm.empty()) continue;
-            rows.push_back({(de ? "Geschenk für " : "A gift for ") + nm, de ? std::to_string(day) + ". " + mon : mon + " " + std::to_string(day),
+            const std::string when = de ? std::to_string(day) + ". " + mon : mon + " " + std::to_string(day);
+            std::string what = de ? "Geschenk für " + nm : nm + "'s birthday gift";
+            if (DrawnW(widths, what, 26) + 16 + DrawnW(widths, when, 26) > 384)
+                what[what.rfind(' ')] = '\n';
+            rows.push_back({what, when,
                             "icon/menu/WPaperGreen", false});
             gift = true;
         }
@@ -746,12 +750,12 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
     const size_t left = room - rows.size();
     if (guests.size() > left && left > 0) {
         Row rest = guests[left - 1];
-        rest.t = names[left - 1];
+        rest.t = (de ? "" : "Visit ") + names[left - 1];
         for (size_t i = left; i < guests.size(); ++i) {
             rest.t += (i + 1 < guests.size() ? ", " : de ? " und " : " and ") + names[i];
             rest.done = rest.done && guests[i].done;
         }
-        rest.t += de ? " sind hier" : " are here";
+        rest.t += de ? " besuchen" : "";
         guests.resize(left);
         guests.back() = rest;
     }
@@ -767,7 +771,7 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
         done += rows[i].done;
     }
     o_today.I("td.v.n", static_cast<int64_t>(rows.size()));
-    o_today.T("td.v.head", rows.empty() ? "" : of(done, static_cast<int>(rows.size())) + (de ? " erledigt" : " done"));
+    o_today.T("td.v.head", rows.empty() ? "" : of(done, static_cast<int>(rows.size()))));
 }
 
 }

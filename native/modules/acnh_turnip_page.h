@@ -56,6 +56,7 @@ public:
 
     std::vector<std::pair<std::string, int64_t>> ints;
     std::vector<std::pair<std::string, std::string>> texts;
+    std::string help; ///< the sheet of the "?": only what the page shows at this moment
 
 private:
     struct Values {

@@ -364,7 +364,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         std::string names;
         for (int j = 0; j < std::min(nn, 2); ++j)
             names += (j ? sep : std::string{}) + name(nx[j]);
-        std::string when = nn ? (de ? "Nicht heute: neu ab " : "Not today: new in ") + mon(nmo) : "";
+        std::string when = nn ? (de ? "Neu ab " : "New in ") + mon(nmo) : "";
         if (nn > 2)
             when += sep + "+" + N(nn - 2) + (de ? " weitere" : " more");
         o_crit.T("crit.nx.head", names);
@@ -544,8 +544,8 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     }
     o_crit.T("crit.c.leave", pill);
     o_crit.I("crit.c.leave.on", pill.empty() ? 0 : 1);
-    const int pw = tw(pill, 5) + 28, px = barred ? 1118 - pw : 542 + tw(hrs, 5) + 16;
-    o_crit.I("crit.c.leave.dy", !barred ? 0 : word.empty() ? -288 : -306);
+    const int pw = tw(pill, 5) + 28, px = 1118 - pw;
+    o_crit.I("crit.c.leave.dy", word.empty() ? -288 : -306);
     o_crit.I("crit.c.leave.x", px);
     o_crit.I("crit.c.leave.w", pill.empty() ? 0 : pw);
     o_crit.I("crit.c.leave.cx", px + pw / 2);
@@ -553,7 +553,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         int end = std::max({DrawnW(widths, pr.empty() ? std::string{} : de ? "Verkauf: " + pr : "Sells for " + pr, 34),
                             DrawnW(widths, info.place[de], 34), DrawnW(widths, word, 34),
                             DrawnW(widths, de ? "Eugen braucht es noch" : "Blathers still needs it", 34),
-                            DrawnW(widths, hrs, 34) + (pill.empty() || barred ? 0 : 16 + DrawnW(widths, pill, 34) + 28)});
+                            DrawnW(widths, hrs, 34)});
         end += 522;
         const bool box = end <= 870 && s.clock_ok;
         o_crit.I("crit.c.box.on", box ? 1 : 0);

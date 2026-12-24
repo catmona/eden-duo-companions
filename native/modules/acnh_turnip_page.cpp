@@ -118,7 +118,7 @@ void Page::Facts(int64_t ms) {
     const double spring = fresh < 0 || x >= 1 ? 1 : x <= 0 ? 0 : 1 - std::exp(-6 * x) * std::cos(9 * x);
     int cur_h = 0;
     std::string cur;
-    bool coming = false;
+    bool coming = false, ahead = false;
     for (int i = 0; i < 12; ++i) {
         const auto n = static_cast<size_t>(i);
         const int p = in.price[n];
@@ -153,6 +153,7 @@ void Page::Facts(int64_t ms) {
         const std::string both = !range || tall ? "" : lo == hi ? lo : lo + "-" + hi;
         T(at("r", i, ".v5"), !range ? "" : lo == hi ? lo : lo + "-" + hi);
         I(at("r", i, ".on"), range);
+        ahead = ahead || (range && lo != hi);
         I(at("r", i, ".h"), top - low);
         I(at("r", i, ".lo"), -low);
         I(at("r", i, ".hi"), -top);
@@ -171,6 +172,18 @@ void Page::Facts(int64_t ms) {
     T("turn.cur.s", cur);
     T("turn.cur.k", Back(cur, 23, 42));
     I("turn.later", coming);
+    if (!has_price)
+        help = in.de ? "Nepp und Schlepp nennen von Montag bis Samstag jeden Morgen und jeden Nachmittag einen neuen Preis. Jeder Preis bekommt hier einen Balken."
+                     : "Timmy and Tommy name a new price every morning and every afternoon from Monday to Saturday. Each price gets a bar here.";
+    else {
+        help = ahead ? (in.de ? "Ein Balken mit einer Zahl ist ein Preis von Nepp und Schlepp in dieser Woche. Ein Balken mit zwei Zahlen zeigt den niedrigsten und den höchsten Preis, der noch kommen kann."
+                              : "A bar with one number is a price Timmy and Tommy paid this week. A bar with two numbers shows the lowest and the highest price that can still come.")
+                     : (in.de ? "Jeder Balken ist ein Preis von Nepp und Schlepp in dieser Woche." : "Each bar is a price Timmy and Tommy paid this week.");
+        if (in.buy > 0)
+            help += in.de ? " Über der gestrichelten Linie bekommst du mehr, als deine Rüben gekostet haben." : " Above the dashed line you earn more than your turnips cost.";
+        if (coming)
+            help += in.de ? " „Echte Preise“ zeigt, was wirklich kommt." : " \"True prices\" shows what will really come.";
+    }
     for (int d = 0; d < 6; ++d)
         I(at("day", d, ""), in.now >= 0 && in.now / 2 == d);
 

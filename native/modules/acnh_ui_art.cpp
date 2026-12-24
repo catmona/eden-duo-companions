@@ -578,7 +578,8 @@ double Lum(const uint8_t* p) {
     const auto f = [](uint8_t v) { const double c = v / 255.0; return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4); };
     return 0.2126 * f(p[0]) + 0.7152 * f(p[1]) + 0.0722 * f(p[2]);
 }
-void NightIcon(Image& img, bool head, bool force = false) {
+constexpr double NightGround = 0.0173, BlackGround = 0;
+void NightIcon(Image& img, bool head, bool force = false, double ground = NightGround) {
     if (img.w < 12 || img.h < 12)
         return;
     int shown = 0, dark = 0;
@@ -586,7 +587,7 @@ void NightIcon(Image& img, bool head, bool force = false) {
         for (int x = 0; x < img.w; ++x)
             if (const uint8_t* p = img.At(x, y); p[3] >= 128) {
                 ++shown;
-                dark += (Lum(p) + 0.05) / (0.0173 + 0.05) < 3.0;
+                dark += (Lum(p) + 0.05) / (ground + 0.05) < 3.0;
             }
     if (!force && (!shown || (!head && dark * 3 < shown)))
         return;
@@ -640,14 +641,14 @@ bool Art::Build(const ArtKey& key, Image& out) {
             NightIcon(out, false, true);
         return true;
     }
-    if (night == 3 && theme::NightIconKey(key)) {
+    if (night >= 2 && theme::NightIconKey(key)) {
         ArtKey day = key;
         day.params.erase("th");
         day.params.erase("bare");
         if (!BuildKey(day, out))
             return false;
         if (out.w <= 200 && out.h <= 200 && !key.Flag("bare"))
-            NightIcon(out, key.parts.size() > 2 && key.parts[0] == "icon" && key.parts[1] == "npc");
+            NightIcon(out, night == 3 && key.parts.size() > 2 && key.parts[0] == "icon" && key.parts[1] == "npc", false, night == 3 ? NightGround : BlackGround);
         return true;
     }
     const auto kind = night ? theme::KindOf(key) : theme::Kind::Picture;

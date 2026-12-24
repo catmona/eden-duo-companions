@@ -11,6 +11,7 @@
 #include "acnh_calendar.h"
 #include "acnh_catalog.h"
 #include "acnh_field.h"
+#include "acnh_help.h"
 #include "acnh_lang.h"
 
 namespace acnh {
@@ -91,6 +92,7 @@ void Publisher::BuildTurnips(const live::LiveSnapshot& s) {
     turn_page.Facts(ms);
     o_turn.ints = turn_page.ints;
     o_turn.texts = turn_page.texts;
+    help::Put(o_turn, "turn", turn_page.help, [&](const std::string& v) { return DrawnW(widths, v, help::Px); });
 }
 
 void Publisher::TurnipBook(const live::LiveSnapshot& s, Out& o) {

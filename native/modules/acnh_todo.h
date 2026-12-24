@@ -16,7 +16,7 @@ struct Own {
 };
 
 inline constexpr int Slots = 3;
-inline constexpr const char* Icons[] = {"icon/menu/Rose7",       "icon/menu/Leaf",        "icon/menu/cml",         "icon/menu/StarPiece",
+inline constexpr const char* Icons[] = {"icon/menu/Rose7",       "icon/menu/Leaf",        "icon/menu/Carpet",      "icon/menu/StarPiece",
                                         "icon/menu/Fishingrod",  "icon/item/3082",        "icon/menu/Seedling",    "icon/menu/GoldenRose",
                                         "icon/menu/PlaneTicket", "icon/menu/RollanTicket", "icon/menu/Present",    "icon/menu/BookRecipe"};
 

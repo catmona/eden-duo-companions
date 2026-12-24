@@ -20,6 +20,8 @@
 #include "acnh_catalog.h"
 #include "acnh_crit_caught.h"
 #include "acnh_critters.h"
+#include "acnh_diy_panel.h"
+#include "acnh_help.h"
 #include "acnh_lang.h"
 #include "acnh_lang_grammar.h"
 #include "acnh_map.h"
@@ -862,7 +864,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
                       Msg("LayoutMsg/KeyGuide", "3001", "Favorit") + "“ steht."
                 : "Open DIY Recipes on your NookPhone, choose a recipe and press the button marked \"" +
                       Msg("LayoutMsg/KeyGuide", "3001", "Favorite") + "\".");
-    o_diy.I("diy.empty.dy", no_fav ? -42 : 0);
+    o_diy.I("diy.empty.dy", no_fav ? -58 : 0);
     o_diy.T("diy.empty.icon", diy_rows.empty() ? std::string{Key} + "icon/menu/BookRecipe?s=132" : "");
     const std::string cname = Msg("String/STR_CategoryName", cdef.label);
     o_diy.T("diy.cat.sel.name", cname);
@@ -992,6 +994,8 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     o_diy.I("diy.v5.sub.w", widths.Measure(dsub));
     o_diy.I("diy.v5.mats.w", widths.Measure(de ? "Material" : "Materials"));
     int64_t mats = 0;
+    int facts = 3;
+    bool lack = false;
     if (diy_shown >= 0) {
         const auto& r = recipes[diy_shown];
         std::string card = std::string{Key} + "ui/diy/card/" + std::to_string(r.uid) + "?w=250";
@@ -1021,11 +1025,20 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
                                  (storage && have_s.contains(m) ? have_s[m] : 0);
             most = std::min<int64_t>(most, need > 0 ? have / need : 0);
         }
-        o_diy.T("diy.v5.make", most > 0 ? (de ? "Du kannst " + num(most) + " machen"
+        const std::string make = most > 0 ? (de ? "Du kannst " + num(most) + " machen"
                                               : "You can make " + num(most) + " now")
-                                        : (de ? "Gerade nicht genug Material" : "Not enough to make it now"));
+                                        : (de ? "Gerade nicht genug Material" : "Not enough to make it now");
+        o_diy.T("diy.v5.make", make);
         o_diy.T("diy.v5.from", storage ? (de ? "Mit dem, was du trägst und lagerst" : "With what you carry and store")
                                        : (de ? "Mit dem, was du trägst" : "With what you carry"));
+        {
+            const auto more = [&](const std::string& t, int px) {
+                return std::clamp(help::Fit(t, [&](const std::string& v) { return DrawnW(widths, v, px); }, NameFits(314)).lines, 1, 2) - 1;
+            };
+            const int name = more(ItemTitle(s, r.item), 34) * 42;
+            o_diy.I("diy.v5.l.ndy", name);
+            o_diy.I("diy.v5.l.fdy", name + more(make, 26) * 32);
+        }
         mats = static_cast<int64_t>(std::min<size_t>(r.materials.size(), 6));
         for (int j = 0; j < mats; ++j) {
             const auto [m, need] = r.materials[j];
@@ -1038,6 +1051,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             const int64_t hs = have_s.contains(m) ? have_s[m] : 0;
             const int64_t got = hp + (storage ? hs : 0);
             o_diy.I(p + "k", listed ? 0 : mats * 2 + (got < need ? 1 : 0));
+            lack = lack || got < need;
             o_diy.I(p + "low", got < need ? 1 : 0);
             o_diy.I(p + "ok", got < need ? 0 : 1);
             o_diy.T(p + "num", num(got) + "/" + num(need));
@@ -1082,7 +1096,8 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
                 o_diy.T(q + "icon", on ? f[k].first : "");
                 o_diy.T(q + "txt", on ? f[k].second : "");
             }
-            o_diy.I("diy.v5.l.f", listed ? std::min<int64_t>(6, static_cast<int64_t>(f.size())) : 0);
+            facts = std::min(5, static_cast<int>(f.size()));
+            o_diy.I("diy.v5.l.f", listed ? facts : 0);
         }
     } else {
         for (const char* k : {"diy.v5.big", "diy.v5.cat", "diy.v5.make", "diy.v5.from"})
@@ -1113,8 +1128,19 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     o_diy.I("diy.v5.on", diy_shown >= 0 && !listed);
     o_diy.I("diy.v5.l.on", listed);
     o_diy.I("diy.v5.l.n", listed ? static_cast<int64_t>(diy_rows.size()) : 0);
-    o_diy.I("diy.v5.l.tall", listed && mats <= 3 ? mats : 0);
-    o_diy.I("diy.v5.l.row", listed && mats > 3 ? mats : 0);
+    const diy::Panel panel = diy::Place(facts, static_cast<int>(mats));
+    o_diy.I("diy.v5.l.tile", listed ? panel.tiles : 0);
+    o_diy.I("diy.v5.l.tall", listed ? panel.tall : 0);
+    o_diy.I("diy.v5.l.row", listed ? panel.rows : 0);
+    o_diy.I("diy.v5.l.my", panel.down);
+    o_diy.T("diy.v5.l.plates", !listed || mats == 0 ? std::string{}
+                                                    : std::string{Key} + "ui/paper/plates?w=" + num(diy::Width) + "&h=" + num(panel.high) + "&n=" + num(mats) + "&cols=" +
+                                                          num(panel.cols) + "&g=" + num(panel.gap) + "&c=f6efd8&r=14&ch=" + num(diy::Canvas));
+    for (int j = 0; j < diy::Most; ++j) {
+        const diy::Cell c = panel.cell[static_cast<size_t>(j)];
+        o_diy.I("diy.v5.m" + num(j) + ".x", c.x);
+        o_diy.I("diy.v5.m" + num(j) + ".y", c.y + (panel.tiles && !lack ? 18 : 0));
+    }
     if (diy_shown != diy_popped) {
         diy_pop.Start(diy_shown >= 0, live::NowMs());
         diy_popped = diy_shown;
