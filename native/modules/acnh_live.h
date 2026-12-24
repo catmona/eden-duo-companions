@@ -304,7 +304,7 @@ inline void Need::Leave(LiveSnapshot& s) const {
         s.recipes_ok = false;
     }
     if (!phone && !recipes)
-        s.flags_ok = false;
+        s.flags_ok = false, s.event_flags = none.event_flags;
     if (!phone)
         s.phone_ui = {}, s.phone_ui_torn = false, s.app_defs.clear();
     if (!today && !profile) {

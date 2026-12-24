@@ -331,7 +331,6 @@ void Publisher::BuildTailor(const live::LiveSnapshot& s) {
     const bool inside = ForcedTailor() || st == 24;
     if (!inside)
         tailor_dismissed = false;
-    tailor_in = inside;
     Catalog* cat = services.catalog;
     const bool on = inside && !tailor_dismissed && cat && lang >= 0 &&
                     (ForcedTailor() || !page_priority::Yields(page_priority::Pg::Tailor, claims));

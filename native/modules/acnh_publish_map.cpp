@@ -492,6 +492,8 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
     if (xs.houses_ok)
         houses_save = s.main_dat;
     const bool houses = xs.houses_ok || (houses_save && houses_save == s.main_dat && !xs.npc_houses.empty());
+    if (s.land_id && std::exchange(island_land, s.land_id) != s.land_id)
+        island_rev_sent = 0;
     const uint32_t map_rev = s.island_rev * 4u + (static_cast<uint32_t>(xs.hotel_state + 1) & 3u);
     if (s.island_rev && map_rev != island_rev_sent &&
         s.land_making.size() == live::M::LandMakingSize &&

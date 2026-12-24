@@ -1126,7 +1126,6 @@ void Reader::ReadIsland(const Guest& g, uint64_t main_dat, LiveSnapshot& out) {
         island_source = main_dat;
         island_last_ms = 0;
     }
-    out.island_rev = island_rev;
     if (island_rev && now - island_last_ms < 1000)
         return;
     island_buf[0].resize(M::LandMakingSize);
@@ -1292,6 +1291,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
         if (out.land_id && out.land_id != island_land) {
             island_land = out.land_id;
             island_source = chest_source = 0;
+            out.land_making.clear(), out.field_blocks.clear(), out.island_rev = 0;
         }
         uint8_t name[20], wa[4];
         if (g.Read(main_dat + M::IslandName, name, sizeof name))

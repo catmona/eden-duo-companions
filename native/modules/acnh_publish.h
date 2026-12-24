@@ -690,7 +690,7 @@ private:
     const live::LiveSnapshot& SoldView(const live::LiveSnapshot& s);
     live::LiveSnapshot sold_view;
     PageOut o_tailor{"tailor.on"};
-    bool tailor_in = false, tailor_dismissed = false;
+    bool tailor_dismissed = false;
     void BuildTailor(const live::LiveSnapshot& s);
     PageOut o_place; ///< map places (acnh_publish_places.cpp): place.kind, place.rib, place.a.*, place.b.*
     int place_kind = 0;
@@ -851,7 +851,7 @@ private:
         book_art;              ///< critters with book art (the list without the BYML)
     std::vector<int> diy_rows; ///< recipe indices shown
     std::vector<int> diy_cats; ///< RECIPE_CATS indices present
-    uint32_t island_rev_sent = 0;
+    uint32_t island_rev_sent = 0, island_land = 0;
     /// StructureInfoParam UniqueID -> its map icon centre in world units (x, z), from
     /// the Map page's icon list (BuildMap)
     std::unordered_map<int, std::pair<float, float>> pin_anchor;
