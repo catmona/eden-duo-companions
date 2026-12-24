@@ -555,9 +555,12 @@ int main(int argc, char** argv) {
         }
         acnh::Live* live = acnh::LiveCreate(api, services);
         acnh::LiveLabSet(live, scn);
-        bool kept = false;
-        for (const auto& [name, arg] : scn.actions)
-            kept = kept || name.starts_with("note_");
+        // WHY: the runtime runs the manifest's enforce rules every tick (mod_state.cpp:1481) and so hands over one kept flag a tick; a page at rest stands after the last one
+        const auto hand_over = [&] {
+            const auto at = g_host.out.find("kf.at");
+            const int64_t* slot = at == g_host.out.end() ? nullptr : std::get_if<int64_t>(&at->second);
+            return slot && *slot > 0 && acnh::LiveAction(live, "kf_next", 0);
+        };
         for (int ms = 0; ms < scn.settle_ms; ms += scn.step_ms) {
             if (ms == scn.tap_ms)
                 for (const auto& [name, arg] : scn.tap_actions)
@@ -580,12 +583,11 @@ int main(int argc, char** argv) {
             acnh::lab::AdvanceMs(scn.step_ms);
             acnh::LiveSample(live, api);
             acnh::LiveTick(live, api);
-            if (kept) {
-                const auto at = g_host.out.find("kf.at");
-                const int64_t* slot = at == g_host.out.end() ? nullptr : std::get_if<int64_t>(&at->second);
-                if (slot && *slot > 0)
-                    acnh::LiveAction(live, "kf_next", 0);
-            }
+            hand_over();
+        }
+        for (int n = 0; n < 1000 && hand_over(); ++n) {
+            acnh::LiveSample(live, api);
+            acnh::LiveTick(live, api);
         }
         // WHY: render.py --pics reads <id>.pics.txt ("key<TAB>file", file = int w, int h, RGBA rows) before its art2.exe pictures; art2.exe has no map code, so every map/ key goes through MapLoadImage here as on the Thor (01006F8002326000.cpp)
         {

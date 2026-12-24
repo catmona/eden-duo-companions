@@ -41,6 +41,7 @@
 #include "acnh_live_extra.h"
 #include "acnh_map_layout.h"
 #include "acnh_note_page.h"
+#include "acnh_pick.h"
 #include "acnh_page_priority.h"
 #include "acnh_notebook.h"
 #include "acnh_sheet_gate.h"
@@ -467,13 +468,8 @@ private:
     int crit_card = -1; ///< critter card: -1 shut, 0..4 a Here now row, 5..6 a Later today row
     int bag_sel = -2, crit_kind = 0, crit_filter = 0, crit_sel = 0; ///< bag: -2 = first item at next publish
     int diy_cat = 0, diy_filter = 0, diy_sel = 0;
-    int bench_filter = 0, diy_place = 0, diy_tap = -1;
-    int64_t diy_uid = -1;
-    bool diy_game = false;
-    void DiyFirst() {
-        diy_uid = diy_tap = -1;
-        diy_place = 0;
-    }
+    int bench_filter = 0, diy_tap = -1;
+    pick::Picks diy_pick;
     int diy_strip = 0;
     int diy_shown = -1;
     bool diy_app = false;

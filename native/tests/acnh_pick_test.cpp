@@ -23,6 +23,15 @@ int main() {
     CHECK(Row({10, 20, 40}, 30, 2) == 2);
     CHECK(Row({10, 20}, 30, 2) == 1);
     CHECK(Row({10, 20}, -1, 0) == 0);
+    acnh::pick::Picks p;
+    p.now = {30, 2};
+    CHECK(p.Bench(true) && !p.Bench(true) && p.now.id == 30);
+    p.now = {};
+    p.now = {10, 0};
+    CHECK(p.Bench(false) && p.now.id == 30 && p.now.place == 2);
+    p.Bench(true);
+    p.Opened();
+    CHECK(p.Bench(false) && p.now.id == -1);
     std::printf(fails ? "FAIL %d\n" : "PASS acnh_pick\n", fails);
     return fails != 0;
 }

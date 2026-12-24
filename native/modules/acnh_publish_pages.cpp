@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "acnh_pick.h"
 #include "acnh_publish.h"
 #include "acnh_publish_detail.h"
 
@@ -674,7 +673,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     key = MixItems(key, s.pockets);
     key = Mix(key, static_cast<uint64_t>(s.chest_hash));
     key = Mix(key, (uint64_t(diy_cat + 1) << 32) | (uint64_t(diy_filter + 1) << 16) | uint64_t(bench_filter + 1));
-    key = Mix(key, (uint64_t(diy_uid + 1) << 32) | (uint64_t(diy_tap + 1) << 16) | uint64_t(diy_place + 1));
+    key = Mix(key, (uint64_t(diy_pick.now.id + 1) << 32) | (uint64_t(diy_tap + 1) << 16) | uint64_t(diy_pick.now.place + 1));
     for (const char* f :
          {"MainmenuRecipe_v2", "OpenDIYRecipeEtcCategory", "OpenDIYRecipeSeasonCategory",
           "HotelUnlockDIYTrade", "HasLookMyHouseExplain"})
@@ -683,10 +682,8 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
                        uint64_t(s.hemi + 1));
     key = Mix(key, s.case_table != nullptr);
     const bool game_list = craft_pg || diy_app;
-    if (game_list != diy_game) {
-        diy_game = game_list;
+    if (diy_pick.Bench(game_list))
         bench_filter = 0;
-    }
     const int filter = game_list ? bench_filter : diy_filter;
     key = Mix(key, game_list);
     const uint64_t base = key;
@@ -801,8 +798,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         diy_cat = 0;
     const DiyCatDef& cdef = DiyCats[diy_cats[diy_cat]];
     if (diy_tap >= 0) {
-        diy_uid = diy_tap < static_cast<int>(diy_rows.size()) ? recipes[diy_rows[diy_tap]].uid : -1;
-        diy_place = diy_tap;
+        diy_pick.now = {diy_tap < static_cast<int>(diy_rows.size()) ? int64_t{recipes[diy_rows[diy_tap]].uid} : -1, diy_tap};
         diy_tap = -1;
     }
     diy_rows.clear();
@@ -877,12 +873,9 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     std::vector<int64_t> uids;
     for (const int i : diy_rows)
         uids.push_back(recipes[i].uid);
-    diy_sel = pick::Row(uids, diy_uid, diy_place);
-    if (diy_sel >= 0) {
-        diy_uid = uids[diy_sel];
-        if (!game_list)
-            diy_place = diy_sel;
-    }
+    diy_sel = pick::Row(uids, diy_pick.now.id, diy_pick.now.place);
+    if (diy_sel >= 0)
+        diy_pick.now = {uids[diy_sel], diy_sel};
     o_diy.I("diy.sel", diy_sel);
     for (size_t j = 0; j < diy_rows.size(); ++j) {
         const auto& r = recipes[diy_rows[j]];

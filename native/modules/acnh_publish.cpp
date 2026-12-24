@@ -1297,6 +1297,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     phone_was_open = s.phone_open;
     diy_app = s.phone_open && s.phone.name == "cExecContent" && (native_app == 3 || native_app == 4);
     status.I("scene.diy", diy_app);
+    status.I("scene.recipes", craft_pg || diy_app);
     status.I("scene.ok", s.scene_ok);
     status.I("scene.free", s.free);
     status.I("scene.phone", g_phone.Step(s.phone_open, scene_now));
@@ -1819,7 +1820,7 @@ bool Publisher::Action(const char* action, int64_t a) {
                 ++crit_list;
             }
             if (v == 4)
-                DiyFirst();
+                diy_pick.Opened();
         }
         page = v;
         return true;
@@ -1918,16 +1919,16 @@ bool Publisher::Action(const char* action, int64_t a) {
         const int count = std::max<int>(1, static_cast<int>(diy_cats.size()));
         diy_cat = n == "diy_cat" ? std::clamp(v, 0, count - 1)
                                  : (diy_cat + count + (v < 0 ? -1 : 1)) % count;
-        DiyFirst();
+        diy_pick.now = {};
         ++diy_list;
         return true;
     }
     if (n == "diy_filter") {
-        int& filter = diy_game ? bench_filter : diy_filter;
+        int& filter = diy_pick.bench ? bench_filter : diy_filter;
         if (std::clamp(v, 0, 3) != filter)
             diy_flt_ms = live::NowMs();
         filter = std::clamp(v, 0, 3);
-        DiyFirst();
+        diy_pick.now = {};
         ++diy_list;
         return true;
     }
