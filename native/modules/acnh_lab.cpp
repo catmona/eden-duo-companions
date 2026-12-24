@@ -648,6 +648,25 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
                 if (const Field<LiveSnapshot>* f = Find(SnapFields, k))
                     f->set(out.later_snap, x);
         }
+    if (const J* l = doc.Get("steps"))
+        for (const J& v : l->a) {
+            Step st{.snap = out.snap, .xs = out.xs};
+            if (const J* ms = v.Get("ms"))
+                st.ms = static_cast<int>(ms->I());
+            if (const J* s = v.Get("snap"))
+                for (const auto& [k, x] : s->o)
+                    if (const Field<LiveSnapshot>* f = Find(SnapFields, k))
+                        f->set(st.snap, x);
+            if (const J* s = v.Get("extra"))
+                for (const auto& [k, x] : s->o)
+                    if (const Field<live::ExtraSnapshot>* f = Find(xf::ExtraFields, k))
+                        f->set(st.xs, x);
+            if (const J* ac = v.Get("actions"))
+                for (const J& a : ac->a)
+                    if (a.t == J::Arr && !a.a.empty() && a.a[0].t == J::Str)
+                        st.actions.emplace_back(a.a[0].s, a.a.size() > 1 ? a.a[1].I() : 0);
+            out.steps.push_back(std::move(st));
+        }
     return true;
 }
 

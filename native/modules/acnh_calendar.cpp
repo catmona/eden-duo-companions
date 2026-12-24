@@ -866,8 +866,9 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             if (here)
                 return r;
             const auto at = std::find_if(all.begin(), all.end(), [&](const Entry& x) { return x.kind == e.kind && x.id == e.id && x.who == e.who; });
-            const Date g = DateOf(at == all.end() ? tday : on[static_cast<size_t>(at - all.begin())]);
-            if (e.kind != Kind::Season)
+            const int64_t when = at == all.end() ? tday : on[static_cast<size_t>(at - all.begin())];
+            const Date g = DateOf(when);
+            if (e.kind != Kind::Season || when > first)
                 r.sub = n.date(g.m, g.d);
             return r;
         };
@@ -920,7 +921,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
 
     std::vector<std::pair<Mark, int>> legend;
     bool turnips = false, concert = false;
-    std::string born;
+    std::string born, who;
     for (int i = 0; i < 42; ++i) {
         const std::string p = "cal.v." + std::to_string(i) + ".";
         const int d = i - mo.lead + 1, w = i % 7;
@@ -943,8 +944,11 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
                     *known = {mk, d};
             }
             for (const Entry& e : list) {
-                if (e.kind == Kind::Birthday || e.kind == Kind::MyBirthday)
-                    born += (born.empty() ? "" : ", ") + MarkOf(e, n).sub + " " + n.date(mo.m, d);
+                if (e.kind == Kind::Birthday || e.kind == Kind::MyBirthday) {
+                    const std::string name = MarkOf(e, n).sub;
+                    born += (born.empty() ? "" : ", ") + name + " " + n.date(mo.m, d);
+                    who += (who.empty() ? "" : ", ") + name;
+                }
                 if (face.empty() && (e.kind == Kind::Daisy || e.kind == Kind::Kk) && mk.key.empty()) {
                     face = Pic(FaceOf(e.kind), 44);
                     (e.kind == Kind::Daisy ? turnips : concert) = true;
@@ -974,8 +978,6 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     for (auto& [mk, d] : legend)
         if (mk.key == "bday" && !born.empty())
             mk.note = born;
-        else if ((today < first || today >= first + mo.days) && mk.key.starts_with("s:"))
-            mk.note = From(n, first + d - 1);
     std::vector<std::array<std::string, 3>> krows;
     std::vector<bool> tips, after;
     for (const auto& [mk, d] : legend) {
@@ -989,6 +991,9 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         tips.push_back(mk.tip);
         after.push_back(mk.after);
     }
+    if (today < first || today >= first + mo.days)
+        for (size_t i = 0; i < krows.size(); ++i)
+            krows[i][2] = legend[i].first.key == "bday" ? who : "";
     const size_t kn = std::min(krows.size(), LegendSlots);
     // WHY: the manifest's legend (patch_v5pagesA, patch_rdpages1) has rows of two marks 74 px apart, the name 15 px above the icon's centre line
     constexpr int64_t LegendRowPx = 74, LegendLinePx = 15;

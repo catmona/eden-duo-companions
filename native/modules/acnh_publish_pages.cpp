@@ -682,8 +682,6 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
                        uint64_t(s.hemi + 1));
     key = Mix(key, s.case_table != nullptr);
     const bool game_list = craft_pg || diy_app;
-    if (diy_pick.Bench(game_list))
-        bench_filter = 0;
     const int filter = game_list ? bench_filter : diy_filter;
     key = Mix(key, game_list);
     const uint64_t base = key;

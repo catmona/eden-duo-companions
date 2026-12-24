@@ -1298,6 +1298,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     diy_app = s.phone_open && s.phone.name == "cExecContent" && (native_app == 3 || native_app == 4);
     status.I("scene.diy", diy_app);
     status.I("scene.recipes", craft_pg || diy_app);
+    if (diy_pick.Bench(craft_pg || diy_app))
+        bench_filter = 0;
     status.I("scene.ok", s.scene_ok);
     status.I("scene.free", s.free);
     status.I("scene.phone", g_phone.Step(s.phone_open, scene_now));

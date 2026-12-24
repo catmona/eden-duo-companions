@@ -580,6 +580,14 @@ int main(int argc, char** argv) {
                     acnh::LiveLabSet(live, now);
                 }
             }
+            for (const acnh::lab::Step& st : scn.steps)
+                if (ms == st.ms) {
+                    acnh::lab::Scenario now = scn;
+                    now.snap = st.snap;
+                    now.xs = st.xs;
+                    now.actions = st.actions;
+                    acnh::LiveLabSet(live, now);
+                }
             acnh::lab::AdvanceMs(scn.step_ms);
             acnh::LiveSample(live, api);
             acnh::LiveTick(live, api);
