@@ -433,6 +433,12 @@ int main(int argc, char** argv) {
             if (++told[std::string{what} + tag] <= 6)
                 std::printf("LAB GOODS %s %s %d \"%s\" -> \"%s\"\n", what, tag, px, t.c_str(), b.c_str());
         };
+        const auto read = [&](size_t n, const char* what, std::string_view in) {
+            if (n == 0) {
+                ++bad;
+                std::printf("LAB GOODS NOTHING READ: no %s in %.*s\n", what, static_cast<int>(in.size()), in.data());
+            }
+        };
         const auto look = [&](const char* tag, const std::string& t, const std::string& b, int px, int room) {
             for (size_t a = 0, e; a <= b.size(); a = e + 1) {
                 e = std::min(b.find('\n', a), b.size());
@@ -486,6 +492,7 @@ int main(int argc, char** argv) {
                         big[k] += at->second ? 1 : 0;
                     }
                 }
+                read(static_cast<size_t>(n), "item name", tag);
                 std::printf("LAB GOODS %s%s names=%d at 26 px in", tag, count, n);
                 for (size_t k = 0; k < boxes.size(); ++k)
                     std::printf(" %s(%dx%d):%.1f%%", boxes[k].id, boxes[k].room, boxes[k].lines, 100.0 * big[k] / std::max(1, n));
@@ -566,6 +573,7 @@ int main(int argc, char** argv) {
                     std::printf("LAB GOODS WORKBENCH NAME CUT, not on the list: {\"%.*s\", %d, %d}, \"%s\"\n", static_cast<int>(folder.size()), folder.data(), c.first, c.second, t.c_str());
                 }
             }
+            read(known.size(), "material of a recipe", folder);
             std::printf("LAB GOODS %.*s materials: %d of %zu do not fit their DIY tile\n", static_cast<int>(folder.size()), folder.data(), over, known.size());
             for (const auto& [k, v] : sizes)
                 std::printf(" n%d:%d=%d", k.first, k.second, v);
@@ -654,6 +662,7 @@ int main(int argc, char** argv) {
                     }
                 }
             }
+            read(known.size(), "line of the calendar's legend", folder);
             std::printf("LAB GOODS %.*s calendar legend: %d of %zu lines too wide, the birthdays are only counted from %zu in one month on (99 = never seen)\n",
                         static_cast<int>(folder.size()), folder.data(), bad - was, known.size(), fewest);
         }
@@ -670,6 +679,7 @@ int main(int argc, char** argv) {
                     // WHY: patch_r1223fu31.critter_names gives a name 500 px, and the bars start where the widest name on the page ends
                     look("critter", t, t, 34, 500);
                 }
+            read(static_cast<size_t>(widest), "critter name", folder);
             std::printf("LAB GOODS %.*s critters: widest \"%s\" %d of 500\n", static_cast<int>(folder.size()), folder.data(), at.c_str(), widest);
         }
         for (int li = 0; li < static_cast<int>(acnh::Lang::Count); ++li) {
@@ -743,6 +753,7 @@ int main(int argc, char** argv) {
                 else if (const int k = static_cast<int>(size - n); k > over)
                     over = k, left = r.name;
             }
+            read(rows.size(), "dish", folder);
             std::printf("LAB GOODS %.*s dishes: beside the widest name (\"%s\", %d) %d of %d have all they need named in one row, at most +%d (\"%s\"); %d with a thing the game has no name for\n",
                         static_cast<int>(folder.size()), folder.data(), at.c_str(), widest, whole, dishes - unused, over, left.c_str(), unused);
         }
@@ -766,7 +777,7 @@ int main(int argc, char** argv) {
         catalog.Load();
         acnh::TextWidth widths{&romfs, &fonts};
         const int fit = acnh::NameFits(acnh::MzNameW);
-        int over = 0, frag = 0;
+        int over = 0, frag = 0, unread = 0;
         const auto letters = [](const std::string& x) {
             int n = 0;
             for (const char ch : x)
@@ -813,10 +824,11 @@ int main(int argc, char** argv) {
                         }
                     }
                 }
+            unread += n == 0;
             std::printf("LAB NAMES %s names=%d two_lines=%d hyphenated=%d widest=%d fit=%d\n", tag, n, two, hyph, widest, fit);
         }
-        std::printf("LAB NAMES %s over=%d fragments=%d\n", over || frag ? "FAIL" : "PASS", over, frag);
-        return over || frag ? 1 : 0;
+        std::printf("LAB NAMES %s over=%d fragments=%d languages_without_names=%d\n", over || frag || unread ? "FAIL" : "PASS", over, frag, unread);
+        return over || frag || unread ? 1 : 0;
     }
     const std::vector<std::string> manifest_keys = ManifestMapKeys();
     int bad = 0;
