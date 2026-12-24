@@ -18,7 +18,7 @@
 #if EDEN_ACNH_LAB
 namespace acnh {
 namespace live {
-extern std::atomic<int64_t> now_offset_ms;
+extern std::atomic<int64_t> now_offset_ms, now_held_ms;
 }
 
 namespace lab {
@@ -771,8 +771,16 @@ int StepProp() {
 #endif
 }
 
+void HoldMs(int64_t at) {
+    live::now_held_ms.store(at ? at - live::now_offset_ms.load(std::memory_order_relaxed) : 0, std::memory_order_relaxed);
+}
+
 void AdvanceMs(int64_t ms) {
     live::now_offset_ms.fetch_add(ms, std::memory_order_relaxed);
+}
+
+void AdvanceTo(int64_t at) {
+    AdvanceMs(std::max<int64_t>(0, at - static_cast<int64_t>(live::NowMs())));
 }
 
 }

@@ -13,7 +13,6 @@
 
 #include <algorithm>
 #include <cctype>
-#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -1080,8 +1079,7 @@ void Publisher::LogState(const EdenDsmodHostApi& host, const live::LiveSnapshot&
 }
 
 void Publisher::StepTabs(Out& o, int page, bool warm, bool under) {
-    const double now = std::chrono::duration<double, std::milli>(
-                           std::chrono::steady_clock::now().time_since_epoch()).count() + TabSyncMs;
+    const double now = live::NowMsFine() + TabSyncMs;
     const int tab = page == 2 && under ? 5 : page;
     const int dm = tab == 1 ? 1 : 0, db = tab == 2 ? 1 : 0;
     if (tab == 1 || tab == 2 || tab == 5) {
@@ -1446,6 +1444,11 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_static);
     BuildClock(s);
     Emit(host, o_clock);
+    {
+        Out drive;
+        DrivePhone(read, data_ready, drive);
+        Emit(host, drive);
+    }
     if (!data_ready) {
         const uint64_t now = live::NowMs();
         talk.Step({.away = true, .now = now});
@@ -1727,9 +1730,6 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_ward);
     BuildPmo(s);
     Emit(host, o_pmo);
-    Out drive;
-    DrivePhone(read, drive);
-    Emit(host, drive);
     {
         const uint64_t now = live::NowMs();
         const bool quiet = page != pops_page;

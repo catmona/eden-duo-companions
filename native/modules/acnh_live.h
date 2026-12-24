@@ -411,6 +411,8 @@ bool DecodeEncryptedInt(const uint8_t* p, int64_t& value);
 int Weekday(int y, int m, int d);
 /// Monotonic milliseconds.
 uint64_t NowMs();
+/// The same clock with its part of a millisecond, for a slide's place.
+double NowMsFine();
 
 int SceneStructure(std::string_view name);
 

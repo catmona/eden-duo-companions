@@ -127,9 +127,13 @@ uint32_t PinDomains(const Pin* p) {
 
 }
 
-std::atomic<int64_t> now_offset_ms{0};
+std::atomic<int64_t> now_offset_ms{0}, now_held_ms{0};
 
 uint64_t NowMs() {
+#if EDEN_ACNH_LAB
+    if (const int64_t held = now_held_ms.load(std::memory_order_relaxed))
+        return static_cast<uint64_t>(held + now_offset_ms.load(std::memory_order_relaxed));
+#endif
     return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
                                      std::chrono::steady_clock::now().time_since_epoch())
                                      .count()
@@ -137,6 +141,14 @@ uint64_t NowMs() {
                                  + now_offset_ms.load(std::memory_order_relaxed)
 #endif
     );
+}
+
+double NowMsFine() {
+#if EDEN_ACNH_LAB
+    if (now_held_ms.load(std::memory_order_relaxed) || now_offset_ms.load(std::memory_order_relaxed))
+        return static_cast<double>(NowMs());
+#endif
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
 bool Guest::Read(uint64_t at, void* out, size_t n) const {
