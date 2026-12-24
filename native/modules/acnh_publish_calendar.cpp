@@ -15,6 +15,7 @@
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
 #include "acnh_close_mark.h"
+#include "acnh_date_words.h"
 #include "acnh_lang.h"
 
 namespace acnh {
@@ -181,19 +182,7 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
         std::snprintf(lab, sizeof lab, "%03d", (d + 6) % 7 + (fr ? 8 : 1));
         return Msg("String/STR_Week", lab, WeekEn[d]);
     };
-    n.date = [this, l, fr, ja](int m, int d) -> std::string {
-        if (ja)
-            return std::to_string(m) + "月" + std::to_string(d) + "日";
-        char lab[16];
-        std::snprintf(lab, sizeof lab, "%04d", 200 + m);
-        std::string mon = Msg("LayoutMsg/MenuBookDetail", lab, std::string{MonthShort[m - 1]} + ".");
-        if (fr) {
-            // WHY: the game writes its French month alone ("Déc."); inside a date it is lower case
-            mon[0] = static_cast<char>(std::tolower(static_cast<unsigned char>(mon[0])));
-            return std::to_string(d) + (d == 1 ? "er " : " ") + mon;
-        }
-        return l == Lang::EUde ? std::to_string(d) + ". " + mon : mon + " " + std::to_string(d);
-    };
+    n.date = [this, l](int m, int d) { return dates::Day(l, [this](auto... a) { return Msg(a...); }, m, d); };
     n.me = [&s] { return Utf16ToUtf8(s.player_name); };
     n.width = [this](const std::string& t) { return widths.Measure(t) * 4 / 10; };
 

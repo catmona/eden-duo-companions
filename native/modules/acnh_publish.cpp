@@ -35,6 +35,8 @@
 #include "acnh_map.h"
 #include "acnh_msbt.h"
 #include "acnh_romfs.h"
+#include "acnh_help.h"
+#include "acnh_todo.h"
 #include "core/mods/modules/dsmod_module_sdk.h"
 
 namespace acnh {
@@ -329,6 +331,23 @@ const OwnWord Own[] = {
     {"chk.td.10", "Buy tickets", "Tickets kaufen"},
     {"chk.td.11", "Send a gift", "Verschenken"},
     {"chk.td.12", "Craft a DIY", "DIY basteln"},
+    {"td.today", "Today", "Heute"},
+};
+
+struct HelpWord {
+    const char* key;
+    const char* en;
+    const char* de;
+};
+constexpr HelpWord HelpWords[] = {
+    {"crit", "These are the critters you have never caught. \"Here now\" are out at this hour. \"Later today\" still come before midnight. Tap one to see where and when to find it.",
+     "Das sind die Tiere, die du noch nie gefangen hast. „Gerade da“ sind jetzt unterwegs. „Später heute“ kommen noch vor Mitternacht. Tippe eins an, um zu sehen, wo und wann es da ist."},
+    {"art", "Redd sells real works and fakes. The museum takes only real ones. Tap a work, then read \"Real\" and \"Fake\" to learn what to look for. Compare that with the work in Redd's shop before you buy it.",
+     "Reiner verkauft echte Werke und Fälschungen. Das Museum nimmt nur echte. Tippe ein Werk an und lies bei „Echt“ und „Fälschung“, worauf du achten musst. Vergleiche das mit dem Werk in Reiners Laden, bevor du es kaufst."},
+    {"flow", "Plant the two flowers side by side and water them. \"1 in 4\" beside a pair means: about one of four new flowers gets that color. This is for flowers from seed bags. Flowers that grew on your island can give other colors.",
+     "Pflanze die beiden Blumen nebeneinander und gieße sie. „1 von 4“ neben einem Paar heißt: Etwa eine von vier neuen Blumen bekommt diese Farbe. Das gilt für Blumen aus der Samentüte. Blumen, die auf deiner Insel gewachsen sind, können andere Farben geben."},
+    {"diy", "These are the recipes you know. Tap one to see what it needs. \"Can make now\" counts what you carry. When your storage counts too, the recipe says so.",
+     "Das sind die Anleitungen, die du kennst. Tippe eine an, um zu sehen, was du dafür brauchst. „Jetzt machbar“ zählt, was du trägst. Wenn auch dein Lager zählt, steht das bei der Anleitung."},
 };
 
 const char* const MonthFull[] = {"January",   "February", "March",    "April",
@@ -812,7 +831,13 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
         const std::string v = own(t);
         o_static.T(std::string{"txt."} + t.key, v);
         o_static.I(std::string{"txt."} + t.key + ".w", widths.Measure(v));
+        if (const std::string_view k = t.key; k.starts_with("chk.td."))
+            todo_what[static_cast<size_t>(std::atoi(t.key + 7) - 1) % todo_what.size()] = v;
+        else if (k == "chk.every" || k == "chk.once" || k == "chk.week")
+            todo_often[k == "chk.every" ? 0 : k == "chk.once" ? 1 : 2] = v;
     }
+    for (const auto& t : HelpWords)
+        help::Put(o_static, t.key, de ? t.de : t.en, [&](const std::string& v) { return DrawnW(widths, v, help::Px); });
     for (const auto& t : fortune::Words) {
         const std::string v = de ? t.de : t.en;
         o_static.T(std::string{"txt."} + t.key, v);
@@ -1087,13 +1112,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         if (Action(run.c_str(), press_arg) && stamp)
             land_ms = live::NowMs();
     }
-    {
-        const bool was = craft_pg;
-        craft_pg = craft.Step(s.player_ok && s.camera_ok, s.player.name, s.camera.name, s.phone_open,
-                              live::NowMs()) == CraftGate::Craft;
-        if (craft_pg && !was)
-            diy_sel = 0;
-    }
+    craft_pg = craft.Step(s.player_ok && s.camera_ok, s.player.name, s.camera.name, s.phone_open,
+                          live::NowMs()) == CraftGate::Craft;
     const int page = craft_pg ? 4 : this->page;
     if (s.lang_ok) {
         const Lang l = LangFromFolder(s.lang_folder, Lang::Count);
@@ -1265,6 +1285,22 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         status.I("pg.pics", pics_in);
         status.I("chk.stamp", acnh::pop::Stamp(chk_day, ms));
         status.I("chk.unstamp", acnh::pop::Unstamp(chk_day, ms));
+        if (host.get_i64) {
+            // WHY: the player's to-dos live in the package's kept flags, which the runtime answers live to get_i64 (runtime 22+)
+            std::array<int64_t, todo::Slots> slot{}, tick{};
+            for (int k = 0; k < todo::Slots; ++k) {
+                const std::string flag = "@flag:td." + std::to_string(k);
+                slot[k] = host.get_i64(host.userdata, flag.c_str(), 0);
+                tick[k] = host.get_i64(host.userdata, (flag + ".ck").c_str(), 0);
+            }
+            int i = 0;
+            for (const todo::Own& own : todo::List(slot, tick, chk_day)) {
+                const std::string p = "td.o." + std::to_string(i++) + ".";
+                status.T(p + "t", todo_what[own.what - 1]);
+                status.T(p + "s", todo_often[std::min(own.repeat, 2)]);
+                status.T(p + "pic", std::string{Key} + todo::Icons[own.what - 1] + "?s=48&trim=1");
+            }
+        }
     }
     status.T("acnh.lang", s.lang_ok ? s.lang_folder : "");
     status.T("acnh.err", s.diag);
@@ -1305,8 +1341,12 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                                ? s.phone_ui.ids[s.phone_ui.cursor] : -1;
     if (s.phone_ok)
         phone_was_open = s.phone_open;
-    status.I("scene.diy", s.phone_open && s.phone.name == "cExecContent" &&
-                              (native_app == 3 || native_app == 4));
+    diy_app = s.phone_open && s.phone.name == "cExecContent" && (native_app == 3 || native_app == 4);
+    status.I("scene.diy", diy_app);
+    status.I("scene.recipes", craft_pg || diy_app);
+    const bool at_bench = CraftGate::Visit(s.player_ok && s.camera_ok, s.player.name, s.phone_open);
+    if (diy_pick.Bench(craft_pg || diy_app || (diy_pick.bench && at_bench)))
+        bench_filter = 0;
     status.I("scene.ok", s.scene_ok);
     status.I("scene.free", s.free);
     status.I("scene.phone", g_phone.Step(s.phone_open, scene_now));
@@ -1851,7 +1891,7 @@ bool Publisher::Action(const char* action, int64_t a) {
                 ++crit_list;
             }
             if (v == 4)
-                diy_sel = 0;
+                diy_pick.Opened();
         }
         page = v;
         return true;
@@ -1951,20 +1991,21 @@ bool Publisher::Action(const char* action, int64_t a) {
         const int count = std::max<int>(1, static_cast<int>(diy_cats.size()));
         diy_cat = n == "diy_cat" ? std::clamp(v, 0, count - 1)
                                  : (diy_cat + count + (v < 0 ? -1 : 1)) % count;
-        diy_sel = 0;
+        diy_pick.now = {};
         ++diy_list;
         return true;
     }
     if (n == "diy_filter") {
-        if (std::clamp(v, 0, 3) != diy_filter)
+        int& filter = diy_pick.bench ? bench_filter : diy_filter;
+        if (std::clamp(v, 0, 3) != filter)
             diy_flt_ms = live::NowMs();
-        diy_filter = std::clamp(v, 0, 3);
-        diy_sel = 0;
+        filter = std::clamp(v, 0, 3);
+        diy_pick.now = {};
         ++diy_list;
         return true;
     }
     if (n == "diy_sel") {
-        diy_sel = std::max(v, 0);
+        diy_pick.tap = std::max(v, 0);
         return true;
     }
     if (n == "phone_pg") {

@@ -227,10 +227,10 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
                                              : (de ? "Noch nicht gespendet" : "Not donated yet"));
     o_artv5.I("art.v5.two", sel.fake != 0);
     o_artv5.T("art.v5.nofake", de ? "Davon gibt es keine Fälschung" : "There is no fake of this one");
-    o_artv5.T("art.v5.f0", own.empty() && fakes.empty() ? (de ? "Du hast gerade keine Werke" : "You hold no works now")
+    o_artv5.T("art.v5.f0", own.empty() && fakes.empty() ? (de ? "Du hast keine" : "You hold none")
                            : de ? "Du hast " + num(static_cast<int64_t>(own.size() + fakes.size())) + " Werke"
                                 : "You hold " + num(static_cast<int64_t>(own.size() + fakes.size())) + " works");
-    std::string f0b = own.empty() && fakes.empty() ? (de ? "Weder in den Taschen noch im Lager" : "None in your pockets or storage") : "";
+    std::string f0b = own.empty() && fakes.empty() ? (de ? "in Taschen oder Lager" : "in pockets or storage") : "";
     const std::string real_w = de ? "Echt: " : "Real: ", fake_w = de ? "Fälschung: " : "Fake: ";
     // WHY: patch_r1223fu31.art_card: the names take a second line, broken after a name, and both lines of the card move up for it
     const auto lines = [&](const std::string& head, const std::vector<std::string>& v, int rows) {

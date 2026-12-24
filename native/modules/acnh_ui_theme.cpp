@@ -23,6 +23,7 @@ namespace {
 thread_local int t_mode = 0;
 thread_local bool t_c2 = false;
 std::atomic<int> g_active{0};
+std::atomic<bool> g_told{false};
 // WHY: after a module restart the runtime still has the old pictures of "ui/th", so the sequence does not start at 0
 std::atomic<int> g_seq{static_cast<int>(std::chrono::steady_clock::now().time_since_epoch().count() / 1000000 & 0x7fffff)};
 std::atomic<void (*)(void*, const char*, const char*)> g_publish{nullptr};
@@ -52,8 +53,8 @@ constexpr Pair Surfaces[] = {
     {0xe2cca0, 0x3a4f5b, 0x4a4536}, {0xe2d3a6, 0x3a4f5b, 0x4a4536},
     {0xfdfbeb, 0x2b3c47, 0x000000}, {0xfffbe8, 0x2b3c47, 0x000000}, {0xfefbea, 0x2b3c47, 0x000000},
     {0xe5edd5, 0x3b5a55, 0x16352b}, {0xe4edd2, 0x3b5a55, 0x16352b},
-    {0xf6ecd2, 0x354853, 0x15130e}, {0xf7eed4, 0x354853, 0x15130e},
-    {0xebdfc7, 0x425663, 0x1d1b15}, {0xeadebc, 0x425663, 0x1d1b15}, {0xbfae88, 0x7a8f98, 0x6f674f},
+    {0xf6ecd2, 0x354853, 0x211e17}, {0xf7eed4, 0x354853, 0x211e17},
+    {0xebdfc7, 0x425663, 0x26231b}, {0xeadebc, 0x425663, 0x26231b}, {0xbfae88, 0x7a8f98, 0x6f674f},
     {0xd1dafc, 0x3a4672, 0x11163a},
     {0xf5eecb, 0x263641, 0x000000}, {0xbeb184, 0x4c6370, 0x4a4536},
     {0xf9f2d4, 0x2d3f4a, 0x000000}, {0xfbf5b9, 0x5d6240, 0x3d3a17},
@@ -79,7 +80,7 @@ bool OneOfNum(uint32_t v, std::initializer_list<uint32_t> list) {
     return std::find(list.begin(), list.end(), v) != list.end();
 }
 
-constexpr Stop Ramp[] = {{252, 0x2b3c47, 0x000000}, {236, 0x354853, 0x15130e}, {222, 0x425663, 0x1d1b15},
+constexpr Stop Ramp[] = {{252, 0x2b3c47, 0x000000}, {242, 0x31444f, 0x211e17}, {236, 0x354853, 0x211e17}, {222, 0x425663, 0x26231b},
                          {205, 0x44586a, 0x3a3629}, {182, 0x5a717d, 0x5c553f}, {140, 0x7a8f98, 0x8a8164}};
 
 Rgba Night(Rgba c) {
@@ -238,7 +239,7 @@ void PublishText(void* userdata, const char* name, const char* value) {
     }
     if (const int m = g_active.load(std::memory_order_relaxed);
         m && value && (std::string_view{value}.starts_with("module:acnh/ui/") ||
-                       (m == 3 && std::string_view{value}.starts_with("module:acnh/icon/")))) {
+                       (m >= 2 && std::string_view{value}.starts_with("module:acnh/icon/")))) {
         next(userdata, name, Themed(value, m).c_str());
         return;
     }
@@ -337,6 +338,8 @@ Kind KindOf(const ArtKey& key) {
     if (g == "panel" || (g == "nav" && OneOf(n, {"sheet", "panel"})) || (g == "diy" && n == "panel") ||
         (g == "sheet" && n == "board"))
         return Kind::Surface;
+    if (g == "tex" && key.Flag("ink"))
+        return Kind::Parts;
     if (gameicons::IsPicture(g, n))
         return Kind::Picture;
     if (OneOf(g, {"swatch", "title", "tpin", "tabicon", "cursor", "sparkle", "tex", "ribbon", "close"}) ||
@@ -344,7 +347,7 @@ Kind KindOf(const ArtKey& key) {
         (g == "day" && OneOf(n, {"wx", "sun", "moon", "cake", "note", "tick"})) ||
         (g == "cal" && OneOf(n, {"party", "bells", "fossil", "calm"})) ||
         (g == "flow" && OneOf(n, {"bag", "step", "tick"})) ||
-        (g == "note" && OneOf(n, {"back", "bin", "book", "enter", "shift"})) ||
+        (g == "note" && OneOf(n, {"bin", "book"})) ||
         (g == "crit" && OneOf(n, {"pin", "no"})) || (g == "icon" && OneOf(n, {"bell", "turnip", "daisy"})) ||
         (g == "ward" && n == "disc") ||
         (g == "today" && OneOf(n, {"fruit", "questpic", "five", "sign", "wx", "photoframe"})))
@@ -413,6 +416,8 @@ bool Sentinel(std::string_view logical, Image& out) {
     const int n = std::atoi(std::string{logical.substr(head.size())}.c_str()) - 1;
     if (n >= 0 && g_active.exchange(n % 4) != n % 4)
         g_seq.fetch_add(1);
+    if (n >= 0)
+        g_told = true;
     out = Image{1, 1};
     return true;
 }
@@ -447,6 +452,12 @@ Rgba Strip() {
 int Active() {
     return g_active.load();
 }
+int MapLook(bool clock_night) {
+    if (!g_told)
+        return clock_night;
+    constexpr int Looks[] = {0, 2, 3, 1};
+    return Looks[g_active.load() & 3];
+}
 int Sequence() {
     return g_seq.load() & 0xffffff;
 }
@@ -459,7 +470,7 @@ std::string Themed(std::string_view key, int mode) {
     ArtKey parsed;
     if (!ArtKey::Parse(key.substr(head.size()), parsed) || parsed.params.contains("th"))
         return out;
-    if (NightIconKey(parsed) ? mode != 3 : KindOf(parsed) == Kind::Picture)
+    if (NightIconKey(parsed) ? mode == 1 : KindOf(parsed) == Kind::Picture)
         return out;
     out += key.find('?') == std::string_view::npos ? "?th=" : "&th=";
     out += static_cast<char>('0' + mode);

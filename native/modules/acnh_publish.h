@@ -43,6 +43,7 @@
 #include "acnh_live_save.h"
 #include "acnh_map_layout.h"
 #include "acnh_note_page.h"
+#include "acnh_pick.h"
 #include "acnh_page_priority.h"
 #include "acnh_page_read.h"
 #include "acnh_phone_drive.h"
@@ -446,6 +447,8 @@ private:
     int64_t chk_day = 0;
     std::unordered_map<std::string, chk_pop::Auto> chk_auto;
     int64_t chk_auto_day = 0;
+    std::array<std::string, 12> todo_what;
+    std::array<std::string, 3> todo_often;
     int64_t ChkAutoMs(const std::string& key, bool on);
     /// every checklist row the game decides, by its name in chk.auto.<name>; 1 = done, 0 = open or
     /// not known (then the saved tap stands). UpdateDaily runs on each sample, on any page.
@@ -474,8 +477,11 @@ private:
     int crit_card = -1; ///< critter card: -1 shut, 0..4 a Here now row, 5..6 a Later today row
     int bag_sel = -2, crit_kind = 0, crit_filter = 0, crit_sel = 0; ///< bag: -2 = first item at next publish
     int diy_cat = 0, diy_filter = 0, diy_sel = 0;
+    int bench_filter = 0;
+    pick::Picks diy_pick;
     int diy_strip = 0;
     int diy_shown = -1;
+    bool diy_app = false;
     int diy_popped = -1; ///< the recipe whose card last popped open
     // WHY: the game's pop is MenuRecipe_In, 267 ms; the manifest's diy.pop curve ends at diy.age 267 (patch_v5restore11.py)
     chk_pop::Once diy_pop{267};

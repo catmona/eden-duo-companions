@@ -715,6 +715,11 @@ int main(int argc, char** argv) {
             acnh::LiveTick(live, api);
             hand_over();
         }
+        for (int n = 0; n < 1000 && hand_over(); ++n) {
+            g_host.out = seeded;
+            acnh::LiveSample(live, api);
+            acnh::LiveTick(live, api);
+        }
         for (int k = 0; k < scn.gap; ++k) {
             if (k == 0) {
                 acnh::lab::Scenario now = scn;

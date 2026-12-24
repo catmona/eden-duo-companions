@@ -9,6 +9,7 @@
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
+#include "acnh_date_words.h"
 #include "acnh_msbt.h"
 #include "acnh_romfs.h"
 #include "acnh_stack_key.h"
@@ -31,8 +32,6 @@
 namespace acnh {
 
 namespace {
-const char* const MonDeS[] = {"Jan.", "Feb.", "März", "Apr.", "Mai",  "Juni",
-                              "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."};
 struct CardRole {
     const char* lab;
     int kind;
@@ -514,9 +513,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                         R r;
                         r.icon = 1;
                         r.type = 3;
-                        r.a = de ? std::to_string(v->birth_day) + ". " + MonDeS[v->birth_month - 1]
-                                 : std::string{pub::MonthShort[v->birth_month - 1]} + ". " +
-                                       std::to_string(v->birth_day);
+                        r.a = dates::Day(static_cast<Lang>(std::max(lang, 0)), [this](auto... a) { return Msg(a...); }, v->birth_month, v->birth_day);
                         r.cap = in == 0   ? L("Today!", "Heute!")
                                 : in == 1 ? L("Tomorrow", "Morgen")
                                           : (de ? "in " + std::to_string(in) + " Tagen"
@@ -612,7 +609,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                     }
                     if (in >= 0) {
                         tf.bday = std::to_string(b->birth_day);
-                        tf.bday_m = de ? std::string{MonDeS[b->birth_month - 1]} : std::string{pub::MonthShort[b->birth_month - 1]} + ".";
+                        tf.bday_m = dates::Month(static_cast<Lang>(std::max(lang, 0)), [this](auto... a) { return Msg(a...); }, b->birth_month);
                         tf.bday_in = in == 0   ? L("Birthday today!", "Geburtstag heute!")
                                      : in == 1 ? L("Birthday tomorrow", "Geburtstag morgen")
                                                : (de ? "Geburtstag in " + std::to_string(in) + " Tagen"
