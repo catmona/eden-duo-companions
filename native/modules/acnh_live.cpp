@@ -1643,7 +1643,7 @@ void LabActions(Live& live) {
             live.lab_cal.emplace_back(name, arg);
         else if ((name == "note_write" || name == "note_list") && !live.publisher.LabNoteReady())
             live.lab_note.emplace_back(name, arg);
-        else if (!live.publisher.Action(name.c_str(), arg))
+        else if (!live.lab_retry.empty() || !live.publisher.Action(name.c_str(), arg))
             live.lab_retry.emplace_back(name, arg);
 }
 bool LabSample(Live& live, const EdenDsmodHostApi& host) {
