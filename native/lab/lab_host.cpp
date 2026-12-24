@@ -689,14 +689,16 @@ int main(int argc, char** argv) {
             std::string at, left;
             struct Row {
                 std::string name;
-                std::vector<std::string> needs, parts;
+                std::vector<std::string> needs, parts, tiles;
                 std::vector<int> counts;
             };
             std::vector<Row> rows;
+            // WHY: the recipe table keeps dishes of older games' fruit (2524 lemon, 2526 perfect apple); most languages have no name for that fruit
+            constexpr std::array<uint16_t, 16> OldFruitDishes{1930, 1931, 1932, 1933, 1934, 1935, 1936, 1937, 1938, 1939, 1940, 1941, 1942, 1943, 12783, 12789};
             const auto wide = [&](const std::string& t) { return LineW(widths, t, 26); };
             for (const auto& r : catalog.Recipes())
                 if (r.data_type == acnh::Crc32("Cooking")) {
-                    Row row{catalog.PocketItemName(l, r.item, 0, false), {}, {}, {}};
+                    Row row{catalog.PocketItemName(l, r.item, 0, false), {}, {}, {}, {}};
                     if (const int w = wide(row.name); w > widest)
                         widest = w, at = row.name;
                     ++dishes;
@@ -706,55 +708,64 @@ int main(int argc, char** argv) {
                         named = named && !t.empty();
                         row.needs.push_back(t + (acnh::field::Turnips(m) > 0 ? " (split a bundle)" : count > 1 ? " x" + std::to_string(count) : ""));
                         row.parts.push_back(t);
+                        row.tiles.push_back((acnh::field::Turnips(m) > 0 ? "Bundle of " : "") + t);
                         row.counts.push_back(count);
                     }
                     if (r.materials.size() > static_cast<size_t>(DishThingsMax))
                         fault("MORE THAN THE ROW HOLDS", "dish", 26, row.name, std::to_string(r.materials.size()));
-                    // WHY: the recipe table keeps dishes of older games' fruit (2524 lemon, 2526 perfect apple); most languages have no name for that fruit
-                    if (!named)
+                    if (!named) {
                         ++unused;
-                    else
+                        if (std::find(OldFruitDishes.begin(), OldFruitDishes.end(), r.item) == OldFruitDishes.end())
+                            fault("A DISH OR ITS THING HAS NO NAME", "dish", 26, std::to_string(r.item), row.name);
+                    } else
                         rows.push_back(std::move(row));
                 }
             // WHY: acnh_publish_moments2.cpp cooking: a plate's face is 1144 px; "Needs" stands after the widest dish name of the three rows, at worst the widest of all
             const int from = 22 + 50 + widest + 36 + wide("Needs") + 14, room = 1144 - 20 - from;
             const int ready = 1144 - 20 - (20 + wide("Ready to cook") + DishReadyGap) - DishReadyGap - wide("+999");
-            const auto fit = [&](const std::vector<std::string>& needs) {
-                std::vector<int> w;
-                for (const std::string& t : needs)
-                    w.push_back(40 + wide(t));
-                return ThingsThatFit(w, room, wide("+9")).size();
+            const auto fit = [&](const Row& r, const std::vector<size_t>& at) {
+                std::vector<DishThing> w;
+                for (const size_t k : at)
+                    w.push_back({40 + wide(r.needs[k]), r.counts[k] > 1 ? 40 + wide("x" + std::to_string(r.counts[k])) : 32, r.needs[k].ends_with(')')});
+                return ThingsOfDish(w, room, wide("+9"));
             };
+            for (const char* t : {"needs 9, you have 99", "needs 10, have 9,999"})
+                look("what it takes", t, t, 26, 306);
             for (const Row& r : rows) {
                 const size_t size = r.needs.size();
                 for (size_t a = 0; a < size; ++a) {
-                    if (fit({r.needs[a]}) == 0)
+                    if (fit(r, {a}).named.empty())
                         fault("A MISSING THING HAS NO NAME", "dish", 26, r.name, r.needs[a]);
                     for (size_t b = a + 1; b < size; ++b)
-                        if (fit({r.needs[a], r.needs[b]}) == 0)
+                        if (const DishThings f = fit(r, {a, b}); f.named.empty() || f.left > 0)
                             fault("A MISSING THING HAS NO NAME", "dish", 26, r.name, r.needs[a] + ", " + r.needs[b]);
                     if (wide("Still needs " + r.needs[a] + (size > 1 ? "  +9 more" : "")) > 780)
                         fault("WIDER THAN THE BAND", "still needs", 26, r.name, r.needs[a]);
                     const std::string n = std::to_string(r.counts[a]);
-                    if (size == 1 && 56 + LineW(widths, r.parts[a] + ": needs " + n + ", you have 999", 34) > 1144 - 40)
+                    if (size == 1 && 56 + LineW(widths, r.tiles[a] + ": needs " + n + ", you have 999", 34) > 1144 - 40)
                         fault("WIDER THAN ITS TILE", "what it takes", 34, r.name, r.parts[a]);
-                    if (size == 2 && wide(r.parts[a] + ", needs " + n) > 530)
+                    if (size == 2 && wide(r.tiles[a] + ", needs " + n) > 530)
                         fault("WIDER THAN ITS TILE", "what it takes", 26, r.name, r.parts[a]);
-                    if (size > 2 && a < 3 && LineW(widths, r.parts[a], 20) > 333)
-                        fault("WIDER THAN ITS TILE", "what it takes", 20, r.name, r.parts[a]);
+                    if (size > 2 && a < 3 && LineW(widths, r.tiles[a], 20) > 344)
+                        fault("WIDER THAN ITS TILE", "what it takes", 20, r.name, r.tiles[a]);
                 }
                 if (50 + wide(r.name) > ready)
                     fault("WIDER THAN THE ROW", "ready to cook", 26, r.name, r.name);
-                const size_t n = fit(r.needs);
+                std::vector<size_t> every(size);
+                std::iota(every.begin(), every.end(), size_t{0});
+                const DishThings all = fit(r, every);
+                const size_t n = all.named.size();
                 if (n == 0)
                     fault("A MISSING THING HAS NO NAME", "dish", 26, r.name, size > 0 ? r.needs[0] : "");
+                if (all.left > 0)
+                    fault("A MISSING THING IS NOT SHOWN", "dish", 26, r.name, std::to_string(all.left));
                 if (n == size)
                     ++whole;
                 else if (const int k = static_cast<int>(size - n); k > over)
                     over = k, left = r.name;
             }
             read(rows.size(), "dish", folder);
-            std::printf("LAB GOODS %.*s dishes: beside the widest name (\"%s\", %d) %d of %d have all they need named in one row, at most +%d (\"%s\"); %d with a thing the game has no name for\n",
+            std::printf("LAB GOODS %.*s dishes: beside the widest name (\"%s\", %d) %d of %d have all they need named in one row, the others show at most %d as pictures only (\"%s\"); %d with a thing the game has no name for\n",
                         static_cast<int>(folder.size()), folder.data(), at.c_str(), widest, whole, dishes - unused, over, left.c_str(), unused);
         }
         for (const char* t : {"\u6728\u88fd\u306etablecloth", "\u6728\u88fd\u306e\u30c6\u30fc\u30d6\u30ebtablecloth", "\uac00\uad6c\uc138\ud2b8tablecloth", "\u30ac\u30fc\u30c7\u30f3-\u30c6\u30fc\u30d6\u30eb\u30bb\u30c3\u30c8", "\u6728\u88fd-tablecloth",

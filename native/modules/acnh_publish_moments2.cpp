@@ -514,34 +514,30 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                     miss.push_back({m, n - have, have > 0});
             return miss;
         };
-        const auto units = [&](const Catalog::Recipe& r) {
-            int n = 0;
-            for (const Short& m : missing(r))
-                n += m.n;
-            return n;
+        const auto lack = [&](const Catalog::Recipe& r) {
+            const auto miss = missing(r);
+            pub::DishLack out{can(r), 0, miss.size()};
+            for (const Short& m : miss)
+                out.units += m.n;
+            return out;
         };
         // WHY: the kitchen takes only the bundle of exactly 10 turnips and does not split a bigger one (player reports, chiebukuro q12252727767)
         const auto other_bundle = [&](uint16_t id) {
             return field::Turnips(id) > 0 && std::any_of(s.pockets.begin(), s.pockets.begin() + slots, [&](const live::Item& it) { return it.id != id && field::Turnips(it.id) > 0; });
         };
+        const auto times = [&](const Short& m) { return m.n > 1 || m.held ? "x" + Num(m.n) : std::string{}; };
         const auto short_of = [&](const Short& m) {
             if (other_bundle(m.id))
                 return in_line(m.id) + " (split a bundle)";
-            return in_line(m.id) + (m.n > 1 || m.held ? " x" + Num(m.n) : "");
+            const std::string x = times(m);
+            return in_line(m.id) + (x.empty() ? "" : " " + x);
         };
+        const auto taken = [&](uint16_t id) { return field::Turnips(id) > 0 ? "Bundle of " + in_line(id) : name_of(id); };
         std::vector<const Catalog::Recipe*> mine;
         for (const auto& r : recipes)
             if (r.data_type == kCooking && knows(r))
                 mine.push_back(&r);
-        std::stable_sort(mine.begin(), mine.end(), [&](const auto* a, const auto* b) {
-            const int ca = can(*a), cb = can(*b);
-            if ((ca > 0) != (cb > 0))
-                return ca > 0;
-            if (ca > 0)
-                return ca > cb;
-            const size_t ma = missing(*a).size(), mb = missing(*b).size();
-            return ma != mb ? ma < mb : units(*a) < units(*b);
-        });
+        std::stable_sort(mine.begin(), mine.end(), [&](const auto* a, const auto* b) { return lack(*a).Before(lack(*b)); });
         int ready = 0;
         for (const auto* r : mine)
             ready += can(*r) > 0 ? 1 : 0;
@@ -610,20 +606,20 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             std::vector<Tile> ts;
             for (const auto& [m, n] : top.materials)
                 if (ts.size() < 3)
-                    ts.push_back({name_of(m) + ", needs " + Num(n), icon(m, 44), "you have " + Num(on_hand(m)), ""});
-            // WHY: a label in a tile of three is 333 px wide in the package's manifest, one line high
-            constexpr int Label3 = 333;
-            if (ts.size() == 3 && std::any_of(ts.begin(), ts.end(), [&](const Tile& t) { return wide(t.lab) > Label3; }))
+                    ts.push_back({taken(m) + ", needs " + Num(n), icon(m, 44), "you have " + Num(on_hand(m)), ""});
+            if (ts.size() == 3) {
+                // WHY: in the package's manifest a tile of three has 344 px for its name and 306 px beside its picture
+                const bool small = std::any_of(top.materials.begin(), top.materials.begin() + 3, [&](const auto& at) { return wide(taken(at.first)) > 344; });
                 for (size_t k = 0; k < 3; ++k) {
                     const auto& [m, n] = top.materials[k];
-                    const std::string name = name_of(m);
-                    const bool small = wide(name) > Label3;
-                    ts[k] = {small ? "" : name, icon(m, 44), Num(std::min<int>(on_hand(m), n)) + " of " + Num(n), "", small ? name : ""};
+                    const std::string needs = "needs " + Num(n) + ", ", have = "have " + Num(on_hand(m)), both = needs + "you " + have;
+                    ts[k] = {small ? "" : taken(m), icon(m, 32), wide(both) > 306 ? needs + have : both, "", small ? taken(m) : ""};
                 }
+            }
             if (ts.size() == 1) {
                 const auto& [m, n] = top.materials[0];
                 tag_tiles = true;
-                ts[0] = {"", icon(m, 44), name_of(m) + ": needs " + Num(n) + ", you have " + Num(on_hand(m)), ""};
+                ts[0] = {"", icon(m, 44), taken(m) + ": needs " + Num(n) + ", you have " + Num(on_hand(m)), ""};
             }
             pill("p1", ts.empty() ? "" : "What it takes", top.materials.size() > ts.size() ? more(top.materials.size() - ts.size()) : "");
             tiles(ts);
@@ -664,16 +660,20 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const int things_x = ck.need_x + wide(ck.need) + 14;
         for (size_t j = 0; j < rows.missing; ++j) {
             const auto miss = missing(*later[j]);
-            std::vector<int> w;
+            std::vector<pub::DishThing> w;
             for (const Short& m : miss)
-                w.push_back(ThingW + wide(short_of(m)));
-            const auto named = pub::ThingsThatFit(w, Face - Pad - things_x, wide("+9"));
+                w.push_back({ThingW + wide(short_of(m)), times(m).empty() ? 32 : ThingW + wide(times(m)), other_bundle(m.id)});
+            const auto fit = pub::ThingsOfDish(w, Face - Pad - things_x, wide("+9"));
             int x = things_x;
-            for (const size_t k : named) {
-                ck.things.push_back({icon(miss[k].id, 32), short_of(miss[k]), x, static_cast<int>(j) * pub::DishRowDy});
-                x += w[k] + pub::DishThingGap;
-            }
-            ck.more.push_back(named.size() < miss.size() ? "+" + Num(static_cast<int64_t>(miss.size() - named.size())) : "");
+            const auto put = [&](size_t k, const std::string& t, int width, int gap) {
+                ck.things.push_back({icon(miss[k].id, 32), t, x, static_cast<int>(j) * pub::DishRowDy});
+                x += width + gap;
+            };
+            for (const size_t k : fit.named)
+                put(k, short_of(miss[k]), w[k].full, pub::DishThingGap);
+            for (const size_t k : fit.bare)
+                put(k, times(miss[k]), w[k].bare, pub::DishPicGap);
+            ck.more.push_back(fit.left > 0 ? "+" + Num(static_cast<int64_t>(fit.left)) : "");
             ck.more_x.push_back(x);
         }
         pill("p2", ck.h > 0 ? "Your other recipes" : "", rows.missing_left > 0 ? more(rows.missing_left) + (rows.missing_left == 1 ? " needs something" : " need something") : "");
