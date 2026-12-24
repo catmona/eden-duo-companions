@@ -538,6 +538,39 @@ void Publisher::ReadWeather(const live::LiveSnapshot& s) {
     weather_day = std::move(hours);
 }
 
+void Publisher::ReadWild(const live::LiveSnapshot& s) {
+    wild = {};
+    if (!live::OnTour(s.stage_name))
+        return;
+    Catalog* cat = services.catalog;
+    const auto table = [&](const char* name) { return cat ? cat->Table(name) : nullptr; };
+    wild = tourwild::Arrive({table("MysteryTourParam"), table("MysteryTourFishParam"), table("MysteryTourInsectParam")}, s.tour_id, s.tour_mo, s.tour_h);
+}
+
+std::string Publisher::MonthName(int mo) {
+    char lab[8];
+    std::snprintf(lab, sizeof lab, "%03d", mo);
+    return Msg("String/STR_Month", lab, MonthFull[mo - 1]);
+}
+
+uint64_t Publisher::WildKey() const {
+    return Mix(Mix(Mix(0x3d1a, (wild.tour ? 2u : 0u) | (wild.ok ? 1u : 0u)), static_cast<uint64_t>(wild.id + 1)), static_cast<uint64_t>(wild.mo * 32 + wild.h + 1));
+}
+
+// WHY: the weather of a tour island comes from a seed of its own that is not read
+std::vector<int> Publisher::WildSky(const live::LiveSnapshot& s) {
+    return wild.tour ? std::vector<int>{} : WeatherDay(s);
+}
+
+critday::Months Publisher::WildMonths(int kind, uint16_t uid, uint16_t item, const live::LiveSnapshot& s) {
+    Catalog* cat = services.catalog;
+    if (!wild.tour)
+        return CritterMonths(*cat, kind, item, s);
+    const Bcsv* t = kind == 0 ? cat->Table("InsectStatusParam") : kind == 1 ? cat->Table("FishStatusParam") : nullptr;
+    const int bit = !t ? -1 : kind == 0 ? tourwild::InsectBit(*t, uid) : tourwild::ShadowBit(*t, uid);
+    return tourwild::Fixed(wild.ok && tourwild::Allowed(wild.rules, kind, bit) && ((CritterHours(*cat, kind, item, wild.mo, s.hemi) >> wild.h) & 1));
+}
+
 int Publisher::WeatherNow(const live::LiveSnapshot& s) {
     return facts::Read(WeatherDay(s), s.h).now;
 }
@@ -1093,6 +1126,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                         int64_t sample_us) {
     const live::LiveSnapshot& s = SoldView(s_read);
     ReadWeather(s);
+    ReadWild(s);
     LogState(host, s);
     if (press_ms && !press_run.empty() && live::NowMs() - press_ms >= acnh::press::DownMs) {
         const std::string run = std::move(press_run);

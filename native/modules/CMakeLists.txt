@@ -614,6 +614,7 @@ if(BUILD_TESTING AND NOT ANDROID)
     dsmod_add_test(dsmod-acnh-crit-sky SOURCES ../tests/acnh_crit_sky_test.cpp)
     dsmod_add_test(dsmod-acnh-crit-oracle SOURCES ../tests/acnh_crit_oracle_test.cpp)
     dsmod_add_test(dsmod-acnh-crit-table SOURCES ../tests/acnh_crit_table_test.cpp acnh_bcsv.cpp)
+    dsmod_add_test(dsmod-acnh-tour-wild SOURCES ../tests/acnh_tour_wild_test.cpp acnh_bcsv.cpp)
 endif()
 
 

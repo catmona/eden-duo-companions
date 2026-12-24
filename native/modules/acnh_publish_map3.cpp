@@ -178,18 +178,12 @@ std::string Lower(std::string s) {
     return s;
 }
 
-std::string ClockText(int h, bool de) {
-    h = ((h % 24) + 24) % 24;
-    return de ? std::to_string(h) + " Uhr"
-              : std::to_string(h % 12 == 0 ? 12 : h % 12) + (h < 12 ? " AM" : " PM");
-}
-
 std::string WhenText(const critday::Stay& stay, int need, int h, bool de) {
     if (stay.from != h)
-        return (de ? "ab " : "from ") + ClockText(stay.from % 24, de);
+        return (de ? "ab " : "from ") + critday::ClockWord(stay.from % 24, de);
     return stay.all_day  ? (de ? "ganztags" : "all day")
            : stay.by_sky ? critday::WhileText(need, de)
-                         : (de ? "bis " : "until ") + ClockText(stay.to % 24, de);
+                         : (de ? "bis " : "until ") + critday::ClockWord(stay.to % 24, de);
 }
 
 const char* KindWord(int k, bool de) {
@@ -496,13 +490,14 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     const bool force = Prop("debug.acnh.mystery");
     const bool on = force || s.stage_name.starts_with("MysteryTour");
     const bool clk = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 &&
-                     CritterHoursRead(*cat, 0) && CritterHoursRead(*cat, 1) && CritterHoursRead(*cat, 2);
+                     CritterHoursRead(*cat, 0) && CritterHoursRead(*cat, 1) && CritterHoursRead(*cat, 2) && wild.ok;
     if (on && !mz_was)
         ++mz_visit;
     mz_was = on;
     uint64_t key = Mix(0x3157, static_cast<uint64_t>(lang + 2));
     key = Mix(key, (uint64_t(on) << 1) | uint64_t(clk) | (uint64_t(mz_visit) << 2));
     key = Mix(key, s.case_table != nullptr);
+    key = Mix(key, WildKey());
     key = Mix(key, clk ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = Mix(key, xs.collect_ok ? MixBytes(1, xs.collect_bits.data(), xs.collect_bits.size()) : 0);
     const int slots = std::min<int>(s.pocket_slots, 40);
@@ -520,12 +515,18 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     const Lang l = static_cast<Lang>(std::max(lang, 0));
     const bool ok = on && clk && xs.collect_ok;
     o.I("mz.ok", ok ? 1 : 0);
+    std::string stays;
+    if (ok && wild.tour && wild.mo != s.mo)
+        stays = MonthName(wild.mo) + ", " + critday::ClockWord(wild.h, de);
+    else if (ok && wild.tour && !tourwild::SameSlot(wild.h, s.h))
+        stays = critday::ClockWord(wild.h, de);
+    o.T("mz.when", stays.empty() ? stays : (de ? "Für die Tiere ist es " : "For bugs and fish it's ") + stays);
     struct Row {
         uint16_t uid, item;
         int64_t price;
     };
     std::vector<Row> kind_rows[3], kind_finds[3];
-    int wet[3] = {};
+    int wet[3] = {}, dry[3] = {};
     const auto in_book = [&](int k, uint16_t item) {
         const auto& book = cat->Book(k);
         return std::any_of(book.begin(), book.end(), [&](const auto& c) { return c.item == item; });
@@ -535,7 +536,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         std::vector<Row>& finds = kind_finds[k];
         if (ok)
             for (const auto& c : cat->Critters(k)) {
-                if (xs.Collected(c.item) || !(CritterHours(*cat, k, c.item, s.mo, s.hemi) & (1u << s.h)))
+                if (xs.Collected(c.item) || !WildMonths(k, c.uid, c.item, s).Out(s.h))
                     continue;
                 // WHY: the tour island's own weather is not read, so what needs rain is not promised there
                 if (k < 2 && (!in_book(k, c.item) || CritterWeather(*cat, k, c.item) == 4)) {
@@ -548,6 +549,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
                     finds.push_back({c.uid, c.item, 0});
                     continue;
                 }
+                dry[k] += k < 2 && CritterWeather(*cat, k, c.item) == 3;
                 rows.push_back({c.uid, c.item, it && it->price > 0 ? it->price / 4 : 0});
             }
         std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.price > b.price; });
@@ -576,7 +578,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     int band_rows[3] = {};
     for (int k = 0; k < 3; ++k)
         band_rows[k] = kind_rows[k].empty() ? 0 : 1;
-    auto has_more = [&](int k) { return band_rows[k] > 0 && (wet[k] || static_cast<int>(kind_rows[k].size()) > band_rows[k] * PerRow); };
+    auto has_more = [&](int k) { return band_rows[k] > 0 && (wet[k] || dry[k] || static_cast<int>(kind_rows[k].size()) > band_rows[k] * PerRow); };
     auto last_top = [&](int k) { return row_at[k][band_rows[k] - 1]; };
     auto band_h = [&](int k) {
         return HeadH + (band_rows[k] ? last_top(k) + row_h[k][band_rows[k] - 1] : EmptyH) + (has_more(k) ? MoreGap + MoreH : 0);
@@ -655,6 +657,12 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
                                             : std::string{};
         if (pn && wet[k])
             more += (more.empty() ? "" : ", ") + (de ? "bei Regen noch " + std::to_string(wet[k]) : std::to_string(wet[k]) + " more if it rains");
+        if (pn && dry[k]) {
+            const std::string all = std::to_string(rows.size()), some = std::to_string(dry[k]);
+            const std::string need = de ? some + " von " + all + " nur ohne Regen" : some + " of " + all + " need dry weather";
+            const std::string both = more.empty() ? need : more + ", " + need;
+            more = DrawnW(widths, both, 20) <= MzMoreW ? both : need;
+        }
         o.T(p + "more", more);
         for (size_t i = 0; i < 12; ++i) {
             const std::string q = p + std::to_string(i) + ".";

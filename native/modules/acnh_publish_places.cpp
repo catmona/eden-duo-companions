@@ -118,15 +118,19 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         place_bar_lab = "Waiting for the game";
         place_bar_ic = "module:acnh/icon/menu/Timer?s=48";
         break;
-    case 3:
+    case 3: {
         rib = "Boat tour island";
         ta = "Worth doing here";
+        // WHY: some of Kapp'n's islands have a season of their own, for bugs and fish too (KappeiTourInfoParam)
+        const bool known = wild.ok, same = known && (!wild.tour || wild.mo == s.mo);
+        const std::string season = known && !same ? "as in " + MonthName(wild.mo) : std::string{};
         a = {{Menu("Haniwa"), "Gyroids", "dig up the cracks"},
-             {Menu("HaniwaPiece"), "Gyroid fragment", "buried on every island"},
+             {Menu("HaniwaPiece"), "Gyroid fragment", "buried in the ground"},
              {Menu("OreStone"), "Rocks", "stone, clay and iron"},
-             {Menu("Net"), "Bugs to catch", "this month's bugs"},
-             {Menu("Fishingrod"), "Sea fish to catch", "this month's sea fish"}};
+             {Menu("Net"), "Bugs to catch", !known ? "season not known" : same ? "this month's bugs" : season},
+             {Menu("Fishingrod"), "Sea fish to catch", !known ? "season not known" : same ? "this month's sea fish" : season}};
         break;
+    }
     case 4: {
         rib = "Harv's island";
         ta = "Plaza stalls";

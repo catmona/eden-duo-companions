@@ -1010,10 +1010,10 @@ TileText TileFit(TextWidth& w, std::string& name, std::string& sub) {
 void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     const bool ok = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 && s.donated_ok &&
-                    CritterHoursRead(*cat, 1);
+                    CritterHoursRead(*cat, 1) && wild.ok;
     uint64_t key = Mix(0xf15b, static_cast<uint64_t>(lang + 2));
     key = Mix(key, (static_cast<uint64_t>(s.y) << 1) | (s.case_table ? 1 : 0));
-    key = Mix(key, WeatherKey(s));
+    key = Mix(Mix(key, WeatherKey(s)), WildKey());
     key = Mix(key, ok ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = MixBytes(key, s.donated.data(), s.donated.size() * 2);
     key = MixBytes(key, mus_give.data(), mus_give.size() * 2);
@@ -1045,12 +1045,12 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     std::vector<Row> rows;
     if (ok) {
         std::unordered_set<uint16_t> donated(s.donated.begin(), s.donated.end());
-        const std::vector<int> sky = WeatherDay(s);
+        const std::vector<int> sky = WildSky(s);
         for (int k : {1})
             for (const auto& c : cat->Book(k)) {
                 if (donated.contains(c.item))
                     continue;
-                const critday::Stay stay = critday::Next(CritterMonths(*cat, k, c.item, s), CritterWeather(*cat, k, c.item), sky, s.h, s.h, s.h + 1);
+                const critday::Stay stay = critday::Next(WildMonths(k, c.uid, c.item, s), CritterWeather(*cat, k, c.item), sky, s.h, s.h, s.h + 1);
                 if (!stay)
                     continue;
                 const auto* it = cat->FindItem(c.item);
@@ -1199,12 +1199,12 @@ int ToolE(const std::vector<ToolRow>& rows) {
 void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, const char* px) {
     Catalog* cat = services.catalog;
     const bool ok = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 && s.donated_ok &&
-                    CritterHoursRead(*cat, kind);
+                    CritterHoursRead(*cat, kind) && wild.ok;
     uint64_t key = Mix(0x7001 + kind, static_cast<uint64_t>(lang + 2));
     key = Mix(key, s.case_table != nullptr);
     key = Mix(key, ok ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = MixBytes(key, s.donated.data(), s.donated.size() * 2);
-    key = Mix(key, WeatherKey(s));
+    key = Mix(Mix(key, WeatherKey(s)), WildKey());
     if (o.key == key)
         return;
     o.Clear();
@@ -1221,11 +1221,11 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
     std::vector<Row> now, later;
     if (ok) {
         std::unordered_set<uint16_t> donated(s.donated.begin(), s.donated.end());
-        const std::vector<int> sky = WeatherDay(s);
+        const std::vector<int> sky = WildSky(s);
         for (const auto& c : cat->Book(kind)) {
             if (donated.contains(c.item))
                 continue;
-            const critday::Months m = CritterMonths(*cat, kind, c.item, s);
+            const critday::Months m = WildMonths(kind, c.uid, c.item, s);
             const int need = CritterWeather(*cat, kind, c.item);
             const bool maybe = critday::At(m, need, sky, s.h, s.h) == facts::May::Unknown;
             unsure += sky.size() == 24 && maybe;

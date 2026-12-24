@@ -85,6 +85,10 @@ struct StateName {
     std::string name; ///< the machine's own state name ("cNormalField"), empty when unknown
 };
 
+inline bool OnTour(std::string_view stage) {
+    return stage.starts_with("MysteryTour") || stage.starts_with("KappeiIsland");
+}
+
 struct LiveSnapshot {
     uint64_t serial = 0;
     bool code_ok = false; ///< every pin matched
@@ -127,6 +131,7 @@ struct LiveSnapshot {
     /// On a mystery tour island: the tour's MysteryTourParam UniqueID (PinTourId), else -1. An id with no row is
     /// one of the game's starter islands, picked by a fresh random number that is stored nowhere.
     int tour_id = -1;
+    int tour_mo = 0, tour_h = -1;
 
     std::array<Item, 40> pockets{};
     int pocket_slots = 0; ///< 20 / 30 / 40 (ExpandBaggage)

@@ -49,6 +49,7 @@
 #include "acnh_sheet_gate.h"
 #include "acnh_statelog.h"
 #include "acnh_talk.h"
+#include "acnh_tour_wild.h"
 #include "acnh_types.h"
 
 namespace acnh {
@@ -113,6 +114,7 @@ NmTitle NmFitTitle(Catalog& cat, TextWidth& widths, Lang l, const std::string& l
                    const std::vector<uint16_t>* case_table);
 /// The mystery tour's critter name column (pipeline patch_r1220map2.py NAME_W).
 inline constexpr int MzNameW = 138;
+inline constexpr int MzMoreW = 372;
 /// `t` on one line, or two broken after a space or hyphen, every line inside NameFits(wrap) at `px`; with `hyphenate`
 /// next two lines with a word split by a hyphen (3 letters or more each side), then three lines; *extra = lines - 1.
 std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* extra, bool hyphenate,
@@ -376,6 +378,12 @@ private:
     std::vector<int> WeatherDay(const live::LiveSnapshot& s);
     uint64_t WeatherKey(const live::LiveSnapshot& s);
     void ReadWeather(const live::LiveSnapshot& s);
+    void ReadWild(const live::LiveSnapshot& s);
+    uint64_t WildKey() const;
+    std::string MonthName(int mo);
+    std::vector<int> WildSky(const live::LiveSnapshot& s);
+    critday::Months WildMonths(int kind, uint16_t uid, uint16_t item, const live::LiveSnapshot& s);
+    tourwild::Here wild;
     std::vector<int> weather_day;
     uint64_t weather_key = 0;
     /// The game's weather type at the current hour (GetWeatherType 0x98d8a8), -1 unknown.
