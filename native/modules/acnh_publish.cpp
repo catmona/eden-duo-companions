@@ -209,7 +209,7 @@ const OwnWord Own[] = {
     {"chk.rocks", "Hit rocks", "Steine"},
     {"chk.talk", "Talk to residents", "Mit Bewohnern reden"},
     {"chk.extra", "Around the island", "Rund um die Insel"},
-    {"chk.todo", "My to-dos", "Meine Aufgaben"},
+    {"chk.todo", "Your to-dos", "Deine Aufgaben"},
     {"chk.done1", "All done for today!", "Alles erledigt!"},
     {"chk.done2", "See you at 5:00 AM.", "Bis morgen um 5:00 Uhr."},
     {"chk.none", "Nothing on your list yet", "Noch nichts auf der Liste"},
@@ -349,6 +349,13 @@ const OwnWord Own[] = {
     {"chk.td.11", "Send a gift", "Verschenken"},
     {"chk.td.12", "Craft a DIY", "DIY basteln"},
     {"td.today", "Today", "Heute"},
+    {"td.plus", "+ Add a to-do", "+ Neue Aufgabe"},
+    {"td.none", "No to-dos yet", "Noch keine Aufgaben"},
+    {"td.notes", "Notes", "Notizen"},
+    {"td.write", "tap to write", "Hier schreiben"},
+    {"td.nonotes", "No notes yet", "Noch keine Notizen"},
+    {"td.cancel", "Cancel", "Zurück"},
+    {"td.save", "Save", "OK"},
 };
 
 struct HelpWord {
@@ -790,9 +797,53 @@ void Publisher::Emit(const EdenDsmodHostApi& host, const Out& o) {
             host.publish_i64(host.userdata, n.c_str(), v);
             sl_watch.Note(n, v);
         }
+    if (host.publish_f64)
+        for (const auto& [n, v] : o.floats)
+            host.publish_f64(host.userdata, n.c_str(), v);
     if (host.publish_text)
         for (const auto& [n, v] : o.texts)
             host.publish_text(host.userdata, n.c_str(), v.c_str());
+}
+
+void Publisher::PageOut::Leave(double now) {
+    open = false;
+    until = now + TabTailMs;
+    std::erase_if(was.ints, [&](const auto& e) { return e.first == gate || std::ranges::find(never, e.first) != never.end(); });
+}
+
+void Publisher::Emit(const EdenDsmodHostApi& host, PageOut& p) {
+    const Out& o = p;
+    Emit(host, o);
+    if (p.sent == 0)
+        pages_out.push_back(&p);
+    p.sent = sends;
+    if (p.gate.empty())
+        return;
+    if (std::ranges::any_of(o.ints, [&](const auto& e) { return e.first == p.gate && e.second != 0; })) {
+        p.was = o;
+        p.open = true;
+        return;
+    }
+    const double now = live::NowMsFine();
+    if (p.open)
+        p.Leave(now);
+    if (now < p.until)
+        Emit(host, p.was);
+}
+
+void Publisher::SendLeft(const EdenDsmodHostApi& host) {
+    const double now = live::NowMsFine();
+    for (PageOut* const p : pages_out) {
+        if (p->sent == sends)
+            continue;
+        if (p->sent + 1 == sends) {
+            if (!p->open && (p->gate.empty() || now >= p->until))
+                p->was = *p;
+            p->Leave(now);
+        }
+        if (now < p->until)
+            Emit(host, p->was);
+    }
 }
 
 void Publisher::BuildStatic(const live::LiveSnapshot& s) {
@@ -1120,6 +1171,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                         const live::Now& read, int64_t sample_us) {
     const live::LiveSnapshot& s = SoldView(s_read);
     whole_read = !s.held && !xs.held;
+    ++sends;
     LogState(host, s);
     if (press_ms && !press_run.empty() && live::NowMs() - press_ms >= acnh::press::DownMs) {
         const std::string run = std::move(press_run);
@@ -1453,6 +1505,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         const uint64_t now = live::NowMs();
         talk.Step({.away = true, .now = now});
         conv_sheet = 0;
+        SendLeft(host);
         Out off;
         off.I("scene.sheet", 0);
         cc.phase = 0;
@@ -1540,15 +1593,15 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             fw.Update(GameDay(s), DaysFromCivil(xs.field_y, xs.field_m, xs.field_d), xs.land_id, ok,
                       ok ? field_watch::Scan(xs.field.data(), xs.field.size()) : field_watch::Tiles{});
         }
-        UpdateDaily(s);
+        UpdateDaily(host, s);
     }
     BuildPlace(s);
     Emit(host, o_place);
     {
-        Out sc;
-        BuildScene(s, ready && !warm, sc);
+        o_scene.Clear();
+        BuildScene(s, ready && !warm, o_scene);
         Emit(host, o_events);
-        Emit(host, sc);
+        Emit(host, o_scene);
     }
     BuildShopMoment(s);
     Emit(host, o_shop);
@@ -1607,9 +1660,9 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     BuildPlacesRd(s);
     Emit(host, o_rp);
     {
-        Out card;
-        CardSend(card);
-        Emit(host, card);
+        o_card.Clear();
+        CardSend(o_card);
+        Emit(host, o_card);
     }
     const bool panel_over_home = HomeUnder();
     {
@@ -1617,6 +1670,12 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         StepTabs(tabs, page, warm, panel_over_home);
         Emit(host, tabs);
     }
+    const auto names = [&] {
+        o_names.Clear();
+        o_names.T("island.name", Utf16ToUtf8(s.island_name));
+        o_names.T("player.name", Utf16ToUtf8(s.player_name));
+        Emit(host, o_names);
+    };
     if (warm) {
         BuildMap(s);
         Emit(host, o_map);
@@ -1637,10 +1696,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         BuildTurnips(s);
         Emit(host, o_turn);
         BuildNotebook(host);
-        if (host.publish_text) {
-            host.publish_text(host.userdata, "island.name", Utf16ToUtf8(s.island_name).c_str());
-            host.publish_text(host.userdata, "player.name", Utf16ToUtf8(s.player_name).c_str());
-        }
+        names();
         BuildPhone(s);
         Emit(host, o_phone);
     } else {
@@ -1659,10 +1715,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         Emit(host, o_note);
     }
     const bool home_under = page != 1 && page != 5 && panel_over_home;
-    if ((tab_leaves[2] || page == 5 || home_under) && host.publish_text) {
-        host.publish_text(host.userdata, "island.name", Utf16ToUtf8(s.island_name).c_str());
-        host.publish_text(host.userdata, "player.name", Utf16ToUtf8(s.player_name).c_str());
-    }
+    if (tab_leaves[2] || page == 5 || home_under)
+        names();
     switch (page) {
     case 1:
         BuildMap(s);
@@ -1746,6 +1800,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             pop.I(std::move(k), v);
         Emit(host, pop);
     }
+    SendLeft(host);
 }
 
 // WHY: kept flag slots, the same numbers as keptflags.py and the patches: 1 the day's island counts, 2-17 the calendar, 18-353 the notebook, 354 the ribbon, 355-362 the turnip book, 363 a save was ever read, 364 the best sale

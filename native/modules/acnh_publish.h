@@ -201,14 +201,19 @@ public:
 private:
     struct Out {
         std::vector<std::pair<std::string, int64_t>> ints;
+        std::vector<std::pair<std::string, double>> floats;
         std::vector<std::pair<std::string, std::string>> texts;
         uint64_t key = ~uint64_t{0}; ///< hash of the inputs it was built from
         void Clear() {
             ints.clear();
+            floats.clear();
             texts.clear();
         }
         void I(std::string n, int64_t v) {
             ints.emplace_back(std::move(n), v);
+        }
+        void F(std::string n, double v) {
+            floats.emplace_back(std::move(n), v);
         }
         void T(std::string n, std::string v) {
             texts.emplace_back(std::move(n), std::move(v));
@@ -231,13 +236,34 @@ private:
             texts.emplace_back(n, std::move(v));
         }
     };
+    /// The values of one page. They stand for TabTailMs once its gate turns 0 or it is not sent; the gate and `never`, the names ui.pg reads, turn at once
+    // WHY: the runtime draws a page once more in the tick it leaves it, or a tick or two later while a raster runs (mod_pages.cpp DrivePageTransition)
+    struct PageOut : Out {
+        PageOut() = default;
+        explicit PageOut(std::string_view g, std::initializer_list<std::string_view> n = {}) : gate(g), never(n) {}
+        PageOut& operator=(Out o) {
+            Out::operator=(std::move(o));
+            return *this;
+        }
+        void Leave(double now);
+        std::string_view gate;
+        std::vector<std::string_view> never;
+        Out was;
+        bool open = false;
+        double until = 0.0;
+        uint64_t sent = 0;
+    };
+    uint64_t sends = 0;
     void Emit(const EdenDsmodHostApi& host, const Out& o);
+    void Emit(const EdenDsmodHostApi& host, PageOut& p);
+    std::vector<PageOut*> pages_out; ///< every PageOut that was sent once
+    void SendLeft(const EdenDsmodHostApi& host);
 
     void BuildStatic(const live::LiveSnapshot& s); ///< txt.* in the game language
     void BuildClock(const live::LiveSnapshot& s);
     void BuildMap(const live::LiveSnapshot& s);
     bool map_shops = false; ///< the board beside the map: false residents, true shops
-    Out o_shops;
+    PageOut o_shops;
     void BuildShops(const live::LiveSnapshot& s);
     std::unordered_map<std::string, std::string> npc_labels;
     std::string NpcLabel(const char* en);
@@ -291,7 +317,7 @@ private:
     void TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
                    const std::vector<std::pair<int, std::string>>& bd, const std::vector<std::string>& vis);
     void BuildEvents(const live::LiveSnapshot& s);
-    Out o_events;
+    PageOut o_events;
     int rib_w_px = 360;
     int ev_live_n = 0;
     ev_new::Arrivals ev_bar_new;
@@ -456,11 +482,17 @@ private:
     int64_t ChkAutoMs(const std::string& key, bool on);
     /// every checklist row the game decides, by its name in chk.auto.<name>; 1 = done, 0 = open or
     /// not known (then the saved tap stands). UpdateDaily runs on each sample, on any page.
-    std::vector<std::pair<std::string, bool>> chk_rows;
+    struct ChkRow {
+        std::string key;
+        bool on = false;      ///< the game reports it
+        bool counted = false; ///< Home, the checklist or the to-dos count it, so a tick by hand counts too
+        bool hand = false;    ///< ticked by hand today
+    };
+    std::vector<ChkRow> chk_rows;
     field::Count chk_field;
     uint32_t chk_field_rev = 0;
     field::Bottle chk_gyro;
-    void UpdateDaily(const live::LiveSnapshot& s);
+    void UpdateDaily(const EdenDsmodHostApi& host, const live::LiveSnapshot& s);
     // WHY: the prewarm ends once no load_image has run for PrewarmIdleMs, which means the host's asset queue is empty
     static constexpr uint64_t PrewarmMinMs = 800, PrewarmIdleMs = 400, PrewarmMaxMs = 6000;
     bool prewarm_done = false;
@@ -523,19 +555,19 @@ private:
     void PublishCritSlide(const EdenDsmodHostApi& host);
 
     turnips::Page turn_page;
-    Out o_turn;
+    PageOut o_turn;
     int64_t turn_seen = 0; ///< when Today was last on the screen
     turnips::Book book;
     void TurnipBook(const live::LiveSnapshot& s, Out& o);
     bool turn_moves = false;
     void BuildTurnips(const live::LiveSnapshot& s);
 
-    Out o_shop;
+    PageOut o_shop{"shop.on"};
     bool shop_dismissed = false; ///< the Island button sent it away until the next visit
     bool shop_in = false;        ///< the player is inside Nook's Cranny (WhatToRead reads its values)
     static bool ShopInside(const live::LiveSnapshot& s);
     void BuildShopMoment(const live::LiveSnapshot& s);
-    Out o_catch;
+    PageOut o_catch;
     std::array<std::vector<uint16_t>, 3> catch_last;
     bool catch_synced = false;
     int catch_k = -1;
@@ -544,36 +576,36 @@ private:
     Out catch_kept;
     uint64_t catch_off_ms = 0;
     void BuildCatch(const live::LiveSnapshot& s);
-    Out o_fw; ///< map-fishing: fw.* Wanted now and the pockets not donated
+    PageOut o_fw; ///< map-fishing: fw.* Wanted now and the pockets not donated
     void BuildFishWanted(const live::LiveSnapshot& s);
-    Out o_nw; ///< map-net: nw.* bugs Wanted now and Later today
-    Out o_dw; ///< map-dive: dw.* sea creatures Wanted now and Later today
+    PageOut o_nw; ///< map-net: nw.* bugs Wanted now and Later today
+    PageOut o_dw; ///< map-dive: dw.* sea creatures Wanted now and Later today
     void BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, const char* p);
-    Out o_td[4]; ///< map-dig, map-rocks, map-trees, map-water: gd.*, gr.*, gt.*, gw.* what is left today
+    PageOut o_td[4]; ///< map-dig, map-rocks, map-trees, map-water: gd.*, gr.*, gt.*, gw.* what is left today
     void BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, const char* p);
-    Out o_mm; ///< map-museum: mm.* the wing, pockets to donate, out now, fossil sets, not caught yet
+    PageOut o_mm{"mm.here", {"mm.visit"}}; ///< map-museum: mm.* the wing, pockets to donate, out now, fossil sets, not caught yet
     void BuildMuseumPage(const live::LiveSnapshot& s);
-    Out o_mz; ///< map-mystery: mz.* on a mystery tour island, what is worth catching there
+    PageOut o_mz{"mz.on", {"mz.visit"}}; ///< map-mystery: mz.* on a mystery tour island, what is worth catching there
     void BuildMystery(const live::LiveSnapshot& s);
     bool mz_was = false;
-    Out o_tour; ///< map-mystery: mz.tour.* which tour island (MysteryTourParam UniqueID) and its preset ids
+    PageOut o_tour{"mz.tour.on"}; ///< map-mystery: mz.tour.* which tour island (MysteryTourParam UniqueID) and its preset ids
     void BuildTour(const live::LiveSnapshot& s);
     bool mm_was = false;
     int mm_visit = 0;
     int mz_visit = 0;
-    Out o_ev3, o_nd;
+    PageOut o_ev3{"ev3.on"}, o_nd{"nd.on", {"nd.visit"}};
     void BuildEvent3(const live::LiveSnapshot& s);
     void BuildNewDay(const live::LiveSnapshot& s);
     bool FestiveDays(const live::LiveSnapshot& s, int64_t& xe, int64_t& r2s, int64_t& r2e);
     new_day::Morning morning;
-    Out o_ndm;
+    PageOut o_ndm;
     void NewDayMotion();
     bool nd_show = false, nd_was = false; ///< nd.on this tick / last tick
     int nd_mvisit = 0, nd_rows = 0;
     uint64_t nd_t0 = 0;
     bool ev3_live = false; ///< the event page could show (WhatToRead reads its recipes and storage)
     int ev3_learned = 0, ev3_total = 0, ev3_craft = 0;
-    Out o_abd;
+    PageOut o_abd{"abd.on"};
     bool abd_in = false, abd_dismissed = false;
     bool phone_was_open = false;   ///< the last sample had the phone up (WhatToRead then reads the home grid)
     int phone_app_last = -1;       ///< the app under the home cursor, kept for cExecContent if the grid is gone
@@ -581,7 +613,7 @@ private:
     int CpediaKind(const live::LiveSnapshot& s);
     int64_t abd_voucher = -1; ///< a Bell voucher's Nook's price (0 = not found)
     void BuildAbd(const live::LiveSnapshot& s);
-    Out o_m2;
+    PageOut o_m2{"m2.on"};
     bool m2_dismissed = false; ///< the Island button closed it until the moment changes
     CraftGate craft;           ///< the workbench craft screen's gate (acnh_craft_gate.h)
     CraftPage craft_pg;
@@ -596,24 +628,25 @@ private:
     bool VisitorHere(const std::string& who);
     bool VisitorRead(const std::string& who, const live::LiveSnapshot& s);
     void BuildMoments2(const live::LiveSnapshot& s);
-    Out o_s2;
+    PageOut o_s2{"s2.on", {"s2.id"}};
     ClosedPages s2_closed;
     bool s2_in = false;        ///< one of its screens is up (WhatToRead reads its values)
     bool nookstop_in = false;  ///< the Nook Stop terminal / Nook Shopping is up (page_priority NookStop; s2 id 1)
     bool NookStopAt(const live::LiveSnapshot& s) const; ///< Resident Services, at the terminal (not a counter talk)
     void BuildShops2(const live::LiveSnapshot& s);
-    Out o_nx; ///< the new-family screens (acnh_publish_new.cpp): nx.* overlay over Home, nx.wx.* weather, mp.* players
+    PageOut o_nx; ///< the new-family screens (acnh_publish_new.cpp): nx.* overlay over Home, nx.wx.* weather, mp.* players
     int nx_scr = 0, nx_page = 0;
     int clock_night = 0; ///< the night/day the clock last showed: the theme keeps it while the clock can't be read
     bool nx_v2 = false;
     void BuildNew(const live::LiveSnapshot& s);
     bool NewAction(std::string_view n, int64_t v);
-    Out o_pg2;
+    PageOut o_pg2{"pg2.on"};
     bool pg2_dismissed = false;
     int pg2_was = 0, pg2_scr = 0;
     int Pg2Of(const live::LiveSnapshot& s) const;
     void BuildProgress2(const live::LiveSnapshot& s);
-    Out o_rp;
+    PageOut o_rp{"rp.on", {"rp.base", "rs.on"}};
+    PageOut o_scene, o_card, o_pin, o_npc{"npc.on"}, o_focus, o_slide, o_names;
     struct {
         bool up = false, at_home = false, who = false;
     } card_in;
@@ -629,17 +662,17 @@ private:
     uint64_t rp_t0 = 0; ///< when the places screen last changed (its forms fade in after it)
     int s2_id = 0;      ///< BuildShops2's screen this tick (0 none)
     void BuildPlacesRd(const live::LiveSnapshot& s);
-    Out o_ward;
+    PageOut o_ward;
     bool ward_dismissed = false; ///< the Island button closed it until the pockets close
     bool ward_chooser = false;   ///< opened from the Pages chooser's Wardrobe tile (no game signal needed); the Island button ends it
     bool ward_bag = false, ward_shown = false;
     uint16_t ward_last_id = 0xFFFE; ///< the piece the Wardrobe showed last (acnh_publish_wardrobe.cpp)
     void BuildWardrobe(const live::LiveSnapshot& s);
-    Out o_pmo;
+    PageOut o_pmo;
     bool pmo_dismissed = false; ///< the Island button closed it until the pockets close
     bool pmo_bag = false, pmo_shown = false;
     void BuildPmo(const live::LiveSnapshot& s);
-    Out o_sold;
+    PageOut o_sold;
     bool sold_on = false, sold_base_ok = false;
     std::unordered_map<uint16_t, int> sold_base, sold_from; ///< pockets counts before the last wallet change, before the sale
     std::vector<std::pair<uint16_t, int>> sold_rows;
@@ -652,10 +685,10 @@ private:
     /// every builder but BuildSold; `s` itself when no debug sale is up
     const live::LiveSnapshot& SoldView(const live::LiveSnapshot& s);
     live::LiveSnapshot sold_view;
-    Out o_tailor;
+    PageOut o_tailor{"tailor.on"};
     bool tailor_in = false, tailor_dismissed = false;
     void BuildTailor(const live::LiveSnapshot& s);
-    Out o_place; ///< map places (acnh_publish_places.cpp): place.kind, place.rib, place.a.*, place.b.*
+    PageOut o_place; ///< map places (acnh_publish_places.cpp): place.kind, place.rib, place.a.*, place.b.*
     int place_kind = 0;
     int hold_tool = 0; ///< the held tool's class (held::Tool), for the bar's museum line
     std::string place_bar_lab, place_bar_ic, place_bar_who; ///< the bar's first line there (BuildEvents sheet 12)
@@ -663,14 +696,14 @@ private:
 
     int coll_tab = 14, coll_open = 0; ///< the Collection: last tab (14 art, 15 flowers), open or not
     flowers::Page flow_page;
-    Out o_flow;
+    PageOut o_flow;
     int64_t flow_seen = 0; ///< when the page was last on the screen
     bool flow_moves = false, flow_ok = false; ///< flow_ok: the island was read at least once
     int flow_sp = 0;       ///< the species chosen, 0 = roses
     void BuildFlowers();
 
     coll::ArtPage art_page;
-    Out o_coll, o_art, o_artv5;
+    PageOut o_coll, o_art, o_artv5;
     void BuildArtV5(const live::LiveSnapshot& s); ///< the Art page (acnh_publish_collection.cpp)
     bool coll_by_tab = false, coll_closed = false;
     bool coll_home = false; ///< opened from Home's Pages chooser: its Island button goes back to Home
@@ -679,7 +712,7 @@ private:
     void BuildCollection(const live::LiveSnapshot& s);
 
     cal::View cal_view;
-    Out o_cal;
+    PageOut o_cal;
     void CritKind(int kind);
     int64_t cal_today = 0; ///< game day, 0 = no clock yet
     void BuildCalendar(const live::LiveSnapshot& s);
@@ -694,7 +727,7 @@ private:
     int64_t sold_before = -1;  ///< the best sale before the one on the sheet, -1 = not known
     note::Notebook note;    ///< the notebook (text and keeping; the page reads and calls it)
     acnh::note::Page note_page;
-    Out o_note;
+    PageOut o_note;
     bool note_open = false, note_closed = false, note_attached = false;
     int note_lang = -1;
     void NoteStatus(Out& o);
@@ -803,7 +836,8 @@ private:
     /// scene.title / scene.phone / scene.loading publish through the same debounce
     /// (2 samples on, 600 ms off), so one stray "Title" sample cannot flip ui.pg
     SheetGate g_title, g_phone, g_load; ///< debounced open / close: one epoch per talk (acnh_sheet_gate.h)
-    Out o_static, o_clock, o_map, o_bag, o_crit, o_diy, o_today, o_phone, o_status;
+    Out o_static, o_clock, o_status;
+    PageOut o_map, o_bag, o_crit, o_diy, o_today, o_phone;
     std::vector<int> crit_rows; ///< catalog critter indices shown (kind crit_kind, filtered)
     std::array<std::vector<uint16_t>, 3>
         book_items; ///< Critterpedia lists (PictureBook BYML item ids)

@@ -762,7 +762,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
     }
     if (g == "card") {
         const double w = key.Num("w", 200), h = key.Num("h", 120), r = key.Num("r", 44);
-        if (key.Flag("plain")) {
+        if (key.Flag("plain") || (key.Flag("sewn") && theme::Mode() == 2)) {
             const Rgba fill = theme::Fill(key.Col("c", C("fffbe8")));
             const theme::Scope raw{0};
             out = Card(art, w, h, fill, r);

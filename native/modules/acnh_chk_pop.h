@@ -3,7 +3,9 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
+#include <vector>
 
 namespace acnh::chk_pop {
 
@@ -22,6 +24,26 @@ inline int64_t Stamp(uint64_t at, uint64_t now, uint64_t dur, int64_t none) {
 // WHY: a stamp is chk.ms minus its age, so a running pop republishes when chk.ms wraps
 inline uint64_t Key(bool live, uint64_t now) {
     return live ? 1 + 2 * (now / Wrap) : 0;
+}
+
+// WHY: the manifest keeps a tick by hand as the game day times 1e8 plus the milliseconds (chk.stamp), and chk.on.<row> reads it with this rule
+inline bool Ticked(int64_t kept, int64_t today) {
+    return today > 0 && kept / static_cast<int64_t>(Wrap) == today;
+}
+
+/// Which places of a row show what the game reports: the ones it held, then the ones ticked by hand, then the empty ones from the left.
+inline std::vector<bool> Places(const std::vector<bool>& held, const std::vector<bool>& hand, int done) {
+    std::vector<bool> on(hand.size(), false);
+    int left = std::max(done, 0);
+    const auto fill = [&](const auto& takes) {
+        for (size_t i = 0; i < on.size() && left > 0; ++i)
+            if (!on[i] && takes(i))
+                on[i] = true, --left;
+    };
+    fill([&](size_t i) { return i < held.size() && held[i]; });
+    fill([&](size_t i) { return hand[i]; });
+    fill([](size_t) { return true; });
+    return on;
 }
 
 struct Auto {

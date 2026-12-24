@@ -10,10 +10,10 @@ using acnh::chk_pop::None;
 using acnh::chk_pop::Wrap;
 
 static int fails = 0;
-#define CHECK(c)                                                                                   \
+#define CHECK(...)                                                                                   \
     do {                                                                                           \
-        if (!(c)) {                                                                                \
-            std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c);                                \
+        if (!(__VA_ARGS__)) {                                                                                \
+            std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #__VA_ARGS__);                                \
             ++fails;                                                                               \
         }                                                                                          \
     } while (0)
@@ -77,6 +77,30 @@ static void PopAcrossTheWrapChangesItsKey() {
     CHECK(Key(c.Live(t + 800), t + 800) == 0);
 }
 
+static void HandTickCountsOnItsOwnDay() {
+    using acnh::chk_pop::Ticked;
+    CHECK(Ticked(20794LL * 100000000 + 86403000, 20794));
+    CHECK(Ticked(20794LL * 100000000, 20794));
+    CHECK(!Ticked(20793LL * 100000000 + 99999999, 20794));
+    CHECK(!Ticked(0, 20794));
+    CHECK(!Ticked(0, 0));
+}
+
+static void AReportFillsTheHandTicksFirst() {
+    using acnh::chk_pop::Places;
+    using Row = std::vector<bool>;
+    const Row none(5, false), fourth{false, false, false, true, false};
+    CHECK(Places(none, fourth, 0) == none);
+    CHECK(Places(none, fourth, 1) == fourth);
+    CHECK(Places(fourth, fourth, 2) == Row{true, false, false, true, false});
+    CHECK(Places(none, none, 2) == Row{true, true, false, false, false});
+    CHECK(Places({true, false, false, false, false}, fourth, 1) == Row{true, false, false, false, false});
+    CHECK(Places({true, false, false, false, false}, fourth, 2) == Row{true, false, false, true, false});
+    CHECK(Places({true, true, false, false, false}, none, 1) == Row{true, false, false, false, false});
+    CHECK(Places({}, fourth, 9) == Row(5, true));
+    CHECK(Places({}, {}, 1).empty());
+}
+
 int main() {
     DonePopsOnce();
     PopNeverReplaysAfterTheWrap();
@@ -84,6 +108,8 @@ int main() {
     FlipTooSoonAfterOpenDoesNotPop();
     StampEndsAfterItsCurve();
     PopAcrossTheWrapChangesItsKey();
+    HandTickCountsOnItsOwnDay();
+    AReportFillsTheHandTicksFirst();
     if (fails)
         return 1;
     std::printf("acnh_chk_pop_test: ok\n");

@@ -17,9 +17,14 @@
 #include <vector>
 
 #include "acnh_bcsv.h"
+#include "acnh_calendar.h"
 #include "acnh_catalog.h"
+#include "acnh_date_words.h"
+#include "acnh_dish_rows.h"
+#include "acnh_field.h"
 #include "acnh_flavor.h"
 #include "acnh_font.h"
+#include "acnh_diy_panel.h"
 #include "acnh_goods.h"
 #include "acnh_lab.h"
 #include "acnh_lang_grammar.h"
@@ -506,6 +511,131 @@ int main(int argc, char** argv) {
             }
             std::printf(" of %d\n", GoodsTickets3.room);
         }
+        // WHY: the page shows Publisher::ItemTitle, the name with the game's capital at its start; its table is in the game's memory, so the letters of the 14 languages are raised by their code points here
+        const auto capital = [](std::string t, acnh::Lang l) {
+            const auto at = [&](size_t i) { return i < t.size() ? static_cast<unsigned char>(t[i]) : 0; };
+            if (at(0) >= 'a' && at(0) <= 'z')
+                t[0] -= 32;
+            else if (at(0) == 0xC3 && at(1) >= 0xA0 && at(1) <= 0xBE && at(1) != 0xB7)
+                t[1] -= 32;
+            else if (at(0) == 0xD0 && at(1) >= 0xB0)
+                t[1] -= 32;
+            else if (at(0) == 0xD1 && at(1) <= 0x8F)
+                t[0] = static_cast<char>(0xD0), t[1] += 32;
+            if (l == acnh::Lang::EUnl && t.starts_with("Ij"))
+                t[1] = 'J';
+            return t;
+        };
+        constexpr int BenchKnown = 394;
+        int bench_over = 0;
+        for (int li = 0; li < static_cast<int>(acnh::Lang::Count); ++li) {
+            const auto l = static_cast<acnh::Lang>(li);
+            const std::string_view folder = acnh::LangFolder(l);
+            std::map<std::pair<int, uint16_t>, bool> known;
+            int over = 0;
+            std::map<std::pair<int, int>, int> sizes;
+            for (const auto& r : catalog.Recipes())
+                for (const auto& [m, count] : r.materials) {
+                    const int n = std::min(static_cast<int>(r.materials.size()), acnh::diy::Most);
+                    const std::string t = capital(catalog.PocketItemName(l, m, 0, false), l);
+                    if (t.empty() || !known.try_emplace({n, m}, true).second)
+                        continue;
+                    const acnh::diy::Form& form = acnh::diy::FormOf(n);
+                    const SizedName b = FitSizes(widths, t, NameSizes(form), form.room);
+                    const int was = bad;
+                    look("material", t, b.text, b.px, form.room);
+                    bench_over += LineW(widths, t, n < 4 ? 34 : 26) > acnh::diy::BenchRoom[static_cast<size_t>(n - 1)];
+                    ++sizes[{n, b.px * 10 + b.lines}];
+                    over += bad > was;
+                }
+            std::printf("LAB GOODS %.*s materials: %d of %zu do not fit their DIY tile\n", static_cast<int>(folder.size()), folder.data(), over, known.size());
+            for (const auto& [k, v] : sizes)
+                std::printf(" n%d:%d=%d", k.first, k.second, v);
+            std::printf("\n");
+        }
+        for (const bool de : {false, true})
+            for (const int mats : {1, 2, 3})
+                for (const auto& [own, kept] : std::vector<std::pair<const char*, const char*>>{{"0", ""}, {"29", ""}, {"999", ""}, {"9999", ""}, {"12", "345"}, {"1200", "8000"}}) {
+                    const acnh::diy::Form& form = acnh::diy::FormOf(mats);
+                    const std::string t = HaveWords(widths, form, de, own, kept, std::to_string(std::atoi(own) + std::atoi(kept)));
+                    look("have", std::string{own} + " + " + kept, t, form.have_px, form.have_room);
+                }
+        std::printf("LAB GOODS workbench names too wide: %d (known, polish list)\n", bench_over);
+        if (bench_over > BenchKnown)
+            fault("MORE THAN BEFORE", "workbench names", bench_over, "known: " + std::to_string(BenchKnown), "");
+        for (const bool de : {false, true})
+            for (const int room : acnh::diy::BenchRoom)
+                for (const auto& [own, kept] : std::vector<std::pair<const char*, const char*>>{{"0", ""}, {"9999", ""}, {"12", "345"}, {"1200", "8000"}}) {
+                    const acnh::diy::Form form{.have_px = 20, .have_room = room};
+                    look("have at the bench", std::string{own} + " + " + kept, HaveWords(widths, form, de, own, kept, std::to_string(std::atoi(own) + std::atoi(kept))), 20, room);
+                }
+        for (const int mats : {4, 5, 6})
+            for (const char* t : {"0/1", "12/30", "999/30", "1500/30", "9999/30"})
+                look("count", t, t, acnh::diy::FormOf(mats).have_px, acnh::diy::FormOf(mats).have_room);
+        for (int li = 0; li < static_cast<int>(acnh::Lang::Count); ++li) {
+            namespace cal = acnh::cal;
+            const auto l = static_cast<acnh::Lang>(li);
+            const std::string_view folder = acnh::LangFolder(l);
+            const auto msg = [&](std::string_view path, std::string_view label, std::string_view fb) {
+                const std::string t = catalog.Text(l, path, label);
+                return t.empty() ? std::string{fb} : t;
+            };
+            cal::Names n;
+            n.tongue = cal::TongueOf(l);
+            n.year = 2026;
+            n.villager = [&](const std::string& label) { return catalog.VillagerName(l, label); };
+
+            n.npc = [&](const std::string& label) { return msg("String/Npc/STR_SNpcName", label, label); };
+            n.me = [] { return std::string{}; };
+            n.month = [&](int m) { return acnh::dates::Month(l, msg, m); };
+            n.weekday = [&](int d) { return std::to_string(d); };
+            n.date = [&](int m, int d) { return acnh::dates::Day(l, msg, m, d); };
+            n.width = [&](const std::string& t) { return widths.Measure(t) * 4 / 10; };
+            const std::string mark_tag = "mark in " + std::string{folder}, day_tag = "mark's day in " + std::string{folder};
+            std::map<std::string, bool> known;
+            const int was = bad;
+            size_t fewest = 99;
+            for (int m = 1; m <= 12; ++m) {
+                std::vector<std::pair<int, cal::Birthday>> born;
+                for (const auto& v : catalog.Villagers())
+                    if (v.birth_month == m)
+                        born.push_back({-n.width(n.villager(v.label)), {m, v.birth_day, v.label}});
+                std::sort(born.begin(), born.end(), [](const auto& a, const auto& b) { return std::tie(a.first, a.second.who) < std::tie(b.first, b.second.who); });
+                for (size_t count = 0; count <= 11; ++count) {
+                    cal::Input in;
+                    in.y = 2026;
+                    in.m = m;
+                    in.hemi = 0;
+                    in.events = catalog.Table("CalendarEventParam");
+                    in.season = catalog.Table("SeasonCalendar");
+                    in.kk = true;
+                    if (count > 10)
+                        in.birthdays.push_back({m, 28, {}});
+                    for (size_t i = 0; i < std::min<size_t>(count, 10) && i < born.size(); ++i)
+                        in.birthdays.push_back(born[i].second);
+                    const cal::Month mo = cal::Compute(in);
+                    for (const int64_t today : {cal::DayOf(2026, m, 1), cal::DayOf(2026, m, 12), cal::DayOf(2026, m, 1) - 1}) {
+                        cal::View view;
+                        view.sel = 1;
+                        cal::Facts f;
+                        cal::BuildFacts(view, mo, today, cal::Weather{}, n, f);
+                        for (const auto& [k, t] : f.texts) {
+                            const bool name = k.starts_with("cal.k.") && k.ends_with(".t");
+                            if (t.empty() || !(name || (k.starts_with("cal.k.") && k.ends_with(".s"))))
+                                continue;
+                            if (!known.try_emplace(k.back() + t, true).second)
+                                continue;
+                            // WHY: the page's label for a mark's name (cal.k.{i}.t) goes from 26 to 20 px when the name is too wide
+                            look((name ? mark_tag : day_tag).c_str(), t, t, name && LineW(widths, t, 26) <= cal::LegendW ? 26 : 20, cal::LegendW);
+                            if (!name && t.find(n.Say("marked above", "siehe oben", "plus haut", "上に")) != std::string::npos)
+                                fewest = std::min(fewest, count);
+                        }
+                    }
+                }
+            }
+            std::printf("LAB GOODS %.*s calendar legend: %d of %zu lines too wide, the birthdays are only counted from %zu in one month on (99 = never seen)\n",
+                        static_cast<int>(folder.size()), folder.data(), bad - was, known.size(), fewest);
+        }
         for (int li = 0; li < static_cast<int>(acnh::Lang::Count); ++li) {
             const auto l = static_cast<acnh::Lang>(li);
             const std::string_view folder = acnh::LangFolder(l);
@@ -524,29 +654,76 @@ int main(int argc, char** argv) {
         for (int li = 0; li < static_cast<int>(acnh::Lang::Count); ++li) {
             const auto l = static_cast<acnh::Lang>(li);
             const std::string_view folder = acnh::LangFolder(l);
-            int widest = 0, threes = 0, dishes = 0, things = 0, worded = 0;
-            std::string at;
-            const auto dish = [&](const std::string& t, int step) {
-                if (const int w = LineW(widths, t, 26) + step; w > widest)
-                    widest = w, at = t;
-                look("dish", t, t, 26, ListWrap2 - step);
+            int widest = 0, dishes = 0, whole = 0, unused = 0, over = 0;
+            std::string at, left;
+            struct Row {
+                std::string name;
+                std::vector<std::string> needs, parts;
+                std::vector<int> counts;
             };
+            std::vector<Row> rows;
+            const auto wide = [&](const std::string& t) { return LineW(widths, t, 26); };
             for (const auto& r : catalog.Recipes())
                 if (r.data_type == acnh::Crc32("Cooking")) {
-                    const std::string name = catalog.PocketItemName(l, r.item, 0, false);
-                    const bool three = LineW(widths, name, 26) <= ListWrap3;
-                    dish(name, 0);
-                    if (r.materials.size() > static_cast<size_t>(MissMax))
-                        fault("MORE THAN THE TILE HOLDS", "dish", 32, name, std::to_string(r.materials.size()));
+                    Row row{catalog.PocketItemName(l, r.item, 0, false), {}, {}, {}};
+                    if (const int w = wide(row.name); w > widest)
+                        widest = w, at = row.name;
+                    ++dishes;
+                    bool named = !row.name.empty();
                     for (const auto& [m, count] : r.materials) {
                         const std::string t = catalog.PocketItemName(l, m, 0, false);
-                        dish(t, MissStep + MissAir);
-                        ++things, worded += LineW(widths, t, 26) <= MissWrap3 - MissStep - MissAir ? 1 : 0;
+                        named = named && !t.empty();
+                        row.needs.push_back(t + (acnh::field::Turnips(m) > 0 ? " (split a bundle)" : count > 1 ? " x" + std::to_string(count) : ""));
+                        row.parts.push_back(t);
+                        row.counts.push_back(count);
                     }
-                    ++dishes, threes += three ? 1 : 0;
+                    if (r.materials.size() > static_cast<size_t>(DishThingsMax))
+                        fault("MORE THAN THE ROW HOLDS", "dish", 26, row.name, std::to_string(r.materials.size()));
+                    // WHY: the recipe table keeps dishes of older games' fruit (2524 lemon, 2526 perfect apple); most languages have no name for that fruit
+                    if (!named)
+                        ++unused;
+                    else
+                        rows.push_back(std::move(row));
                 }
-            std::printf("LAB GOODS %.*s dishes: %d of %d fit a row of three, widest \"%s\" %d of %d, a missing thing's name beside its picture %d of %d\n", static_cast<int>(folder.size()), folder.data(), threes, dishes,
-                        at.c_str(), widest, ListWrap2, worded, things);
+            // WHY: acnh_publish_moments2.cpp cooking: a plate's face is 1144 px; "Needs" stands after the widest dish name of the three rows, at worst the widest of all
+            const int from = 22 + 50 + widest + 36 + wide("Needs") + 14, room = 1144 - 20 - from;
+            const int ready = 1144 - 20 - (20 + wide("Ready to cook") + DishReadyGap) - DishReadyGap - wide("+999");
+            const auto fit = [&](const std::vector<std::string>& needs) {
+                std::vector<int> w;
+                for (const std::string& t : needs)
+                    w.push_back(40 + wide(t));
+                return ThingsThatFit(w, room, wide("+9")).size();
+            };
+            for (const Row& r : rows) {
+                const size_t size = r.needs.size();
+                for (size_t a = 0; a < size; ++a) {
+                    if (fit({r.needs[a]}) == 0)
+                        fault("A MISSING THING HAS NO NAME", "dish", 26, r.name, r.needs[a]);
+                    for (size_t b = a + 1; b < size; ++b)
+                        if (fit({r.needs[a], r.needs[b]}) == 0)
+                            fault("A MISSING THING HAS NO NAME", "dish", 26, r.name, r.needs[a] + ", " + r.needs[b]);
+                    if (wide("Still needs " + r.needs[a] + (size > 1 ? "  +9 more" : "")) > 780)
+                        fault("WIDER THAN THE BAND", "still needs", 26, r.name, r.needs[a]);
+                    const std::string n = std::to_string(r.counts[a]);
+                    if (size == 1 && 56 + LineW(widths, r.parts[a] + ": needs " + n + ", you have 999", 34) > 1144 - 40)
+                        fault("WIDER THAN ITS TILE", "what it takes", 34, r.name, r.parts[a]);
+                    if (size == 2 && wide(r.parts[a] + ", needs " + n) > 530)
+                        fault("WIDER THAN ITS TILE", "what it takes", 26, r.name, r.parts[a]);
+                    if (size > 2 && a < 3 && LineW(widths, r.parts[a], 20) > 333)
+                        fault("WIDER THAN ITS TILE", "what it takes", 20, r.name, r.parts[a]);
+                }
+                if (50 + wide(r.name) > ready)
+                    fault("WIDER THAN THE ROW", "ready to cook", 26, r.name, r.name);
+                const size_t n = fit(r.needs);
+                if (n == 0)
+                    fault("A MISSING THING HAS NO NAME", "dish", 26, r.name, size > 0 ? r.needs[0] : "");
+                if (n == size)
+                    ++whole;
+                else if (const int k = static_cast<int>(size - n); k > over)
+                    over = k, left = r.name;
+            }
+            std::printf("LAB GOODS %.*s dishes: beside the widest name (\"%s\", %d) %d of %d have all they need named in one row, at most +%d (\"%s\"); %d with a thing the game has no name for\n",
+                        static_cast<int>(folder.size()), folder.data(), at.c_str(), widest, whole, dishes - unused, over, left.c_str(), unused);
         }
         for (const char* t : {"\u6728\u88fd\u306etablecloth", "\u6728\u88fd\u306e\u30c6\u30fc\u30d6\u30ebtablecloth", "\uac00\uad6c\uc138\ud2b8tablecloth", "\u30ac\u30fc\u30c7\u30f3-\u30c6\u30fc\u30d6\u30eb\u30bb\u30c3\u30c8", "\u6728\u88fd-tablecloth",
                               "\u30ab\u3099\u30fc\u30c6\u3099\u30f3\u30c6\u30fc\u30d5\u3099\u30eb\u30bb\u30c3\u30c8", "\uff7a\uff9e\uff70\uff99\uff83\uff9e\uff9d\uff84\uff9b\uff8c\uff68\uff70\uff7a\uff9e\uff70\uff99\uff83\uff9e\uff9d\uff84\uff9b\uff8c\uff68\uff70",

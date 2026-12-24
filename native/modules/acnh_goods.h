@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "acnh_diy_panel.h"
 #include "acnh_publish.h"
 
 namespace acnh::pub {
@@ -29,7 +30,7 @@ struct GoodsForm {
 constexpr int GoodsMax = 10, BellW = 23, TicketW = 34;
 constexpr GoodsForm GoodsBig3{"f3", 3, 340, 1, 1, 242, 260}, GoodsTall3{"g3", 3, 340, 2, 2, 260, 276},
     GoodsTickets3{"t3", 3, 340, 1, 1, 242, 260}, GoodsBig5{"f5", 5, 204, 3, 2, 262, 274, 20}, GoodsMid5{"m5", 5, 204, 2, 2, 232, 246},
-    GoodsWide3{"h3", 3, 228, 2, 2, 142, 160}, GoodsLow3{"p3", 3, 254, 1, 1, 98, 108}, GoodsRow2{"r2", 2, 320, 1, 1, 62, 70}, GoodsShelf4{"s4", 4, 254, 2, 2, 214, 232};
+    GoodsWide3{"h3", 3, 228, 2, 2, 142, 160}, GoodsLow3{"p3", 3, 254, 1, 1, 98, 108}, GoodsRow2{"r2", 2, 320, 1, 1, 62, 70}, GoodsShelf4{"s4", 4, 244, 2, 2, 214, 232};
 
 inline int LineW(TextWidth& w, const std::string& t, int px) {
     // WHY: the device draws a line up to 6 % wider than TextWidth measures it
@@ -110,8 +111,41 @@ inline std::string FitName(TextWidth& w, const std::string& name, int px, int ro
     return fits ? cut : name;
 }
 
-// WHY: patch_r1223fu31.cooking: the room a dish's tile has for words in rows of three and of two; each thing it still misses is a 32 px picture, 36 px apart, the most a recipe takes is six
-constexpr int MissStep = 36, MissAir = 4, MissMax = 6, ListWrap3 = 289, ListWrap2 = 482, MissWrap3 = 268;
+struct SizedName {
+    std::string text;
+    int px = 0, lines = 0;
+};
+
+inline std::vector<std::pair<int, int>> NameSizes(const diy::Form& f) {
+    std::vector<std::pair<int, int>> out{{f.name.px, f.name.lines}};
+    if (f.small.px)
+        out.emplace_back(f.small.px, f.small.lines);
+    return out;
+}
+
+/// The name at the largest of the sizes at which it stands in the room; at the last one an uneven cut is taken too.
+inline SizedName FitSizes(TextWidth& w, const std::string& name, const std::vector<std::pair<int, int>>& sizes, int room) {
+    for (size_t k = 0; k < sizes.size(); ++k) {
+        const auto [px, lines] = sizes[k];
+        std::string t = FitName(w, name, px, room, lines, false);
+        if (t.empty() && k + 1 == sizes.size())
+            t = FitName(w, name, px, room, 2, true);
+        if (!t.empty())
+            return {t, px, 1 + static_cast<int>(std::count(t.begin(), t.end(), '\n'))};
+    }
+    return {name, sizes.back().first, sizes.back().second};
+}
+
+/// "You have 4 + 12 stored", or its sum, or the shortest form, whichever stands in the tile's one line.
+inline std::string HaveWords(TextWidth& w, const diy::Form& form, bool de, const std::string& carried, const std::string& stored, const std::string& sum) {
+    const std::string you = de ? "Du hast " : "You have ";
+    const std::string forms[] = {stored.empty() ? you + carried : you + carried + " + " + stored + (de ? " im Lager" : " stored"), you + sum,
+                                 de ? sum + " da" : "Have " + sum};
+    for (const std::string& t : forms)
+        if (!form.have_room || LineW(w, t, form.have_px) <= form.have_room)
+            return t;
+    return forms[2];
+}
 
 inline bool AllFit(TextWidth& w, const std::vector<Good>& goods, const GoodsForm& form) {
     return std::all_of(goods.begin(), goods.end(), [&](const Good& g) {
@@ -169,7 +203,9 @@ int GoodsTiles(O& o, TextWidth& w, const std::string& pre, const std::vector<Goo
         o.T(p + "tag", g.donated ? std::string{} : g.tag);
         o.T(p + "owl", g.donated ? g.tag : std::string{});
         o.I(p + "own", g.donated ? 1 : 0);
-        o.I(p + "brown", !g.tag.empty() && !g.real ? 1 : 0);
+        o.I(p + "brown", !g.tag.empty() && !g.real && g.tag != "New" && g.tag != "Fake" ? 1 : 0);
+        o.I(p + "red", g.tag == "New" ? 1 : 0);
+        o.I(p + "grey", g.tag == "Fake" ? 1 : 0);
         o.I(p + "green", !g.tag.empty() && g.real ? 1 : 0);
         o.I(p + "dim", k < n && g.dim ? 1 : 0);
         if (!trims)

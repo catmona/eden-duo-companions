@@ -22,6 +22,7 @@
 #include "acnh_crit_caught.h"
 #include "acnh_critters.h"
 #include "acnh_diy_panel.h"
+#include "acnh_goods.h"
 #include "acnh_help.h"
 #include "acnh_lang.h"
 #include "acnh_lang_grammar.h"
@@ -91,6 +92,7 @@ const std::vector<std::vector<std::string_view>> DiyCatUi = {
     {"Others"},
     {"Food"},
     {"Desert"}};
+constexpr std::string_view PlacedUi[] = {"Floor", "Upper", "Wall", "Ceiling", "Ceiling_Rug"};
 // WHY: the DIY app's category list: MenuRecipe table main+0x55cb9c8, 17 x 0x70, static init 0x2e94240, enable rules from the jump table 0x4081598 at 0x2e9e448
 enum class DiyRule {
     All,
@@ -395,13 +397,13 @@ void Publisher::PublishCritSlide(const EdenDsmodHostApi& host) {
         if (gone > 520)
             crit_pop_ms = 0;
     }
-    if (!host.publish_i64)
-        return;
-    host.publish_i64(host.userdata, "crit.slide", x);
-    host.publish_i64(host.userdata, "crit.hand.x", x + std::lround(crit_hand_dx * left));
-    host.publish_i64(host.userdata, "crit.hand.y", std::lround(crit_hand_dy * left));
-    host.publish_i64(host.userdata, "crit.pop", std::lround(pop * 1000));
-    host.publish_i64(host.userdata, "crit.pop.tile", std::lround(tile * 1000));
+    o_slide.Clear();
+    o_slide.I("crit.slide", x);
+    o_slide.I("crit.hand.x", x + std::lround(crit_hand_dx * left));
+    o_slide.I("crit.hand.y", std::lround(crit_hand_dy * left));
+    o_slide.I("crit.pop", std::lround(pop * 1000));
+    o_slide.I("crit.pop.tile", std::lround(tile * 1000));
+    Emit(host, o_slide);
 }
 
 /// The Critterpedia's own lists, read once. The StatusParam tables also hold creatures the game does not use.
@@ -1005,7 +1007,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     o_diy.I("diy.v5.mats.w", widths.Measure(de ? "Material" : "Materials"));
     int64_t mats = 0;
     int facts = 3;
-    bool lack = false;
+    std::array<int, diy::Most> name_high{};
     if (diy_shown >= 0) {
         const auto& r = recipes[diy_shown];
         std::string card = std::string{Key} + "ui/diy/card/" + std::to_string(r.uid) + "?w=250";
@@ -1037,7 +1039,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         }
         const std::string make = most > 0 ? (de ? "Du kannst " + num(most) + " machen"
                                               : "You can make " + num(most) + " now")
-                                        : (de ? "Gerade nicht genug Material" : "Not enough to make it now");
+                                        : (de ? "Noch nicht genug Material" : "Not enough yet");
         o_diy.T("diy.v5.make", make);
         o_diy.T("diy.v5.from", storage ? (de ? "Mit dem, was du trägst und lagerst" : "With what you carry and store")
                                        : (de ? "Mit dem, was du trägst" : "With what you carry"));
@@ -1050,29 +1052,31 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             o_diy.I("diy.v5.l.fdy", name + more(make, 26) * 32);
         }
         mats = static_cast<int64_t>(std::min<size_t>(r.materials.size(), 6));
+        const diy::Form& form = diy::FormOf(static_cast<int>(mats));
+        const diy::Form bench{.have_px = 20, .have_room = mats > 0 ? diy::BenchRoom[static_cast<size_t>(mats - 1)] : 0};
         for (int j = 0; j < mats; ++j) {
             const auto [m, need] = r.materials[j];
             const std::string p = "diy.v5.m" + num(j) + ".";
             o_diy.I(p + "on", mats > 4 ? 2 : 1);
-            o_diy.T(p + "icon", std::string{Key} + "icon/item/" + num(m) + "?s=112");
+            o_diy.T(p + "icon", std::string{Key} + "icon/item/" + num(m) + (listed && mats <= 3 ? "?s=" + num(form.icon) + "&trim=1" : "?s=112"));
             o_diy.T(p + "line", ItemTitle(s, m) +
                                     (de ? " · braucht " : " · needs ") + num(need));
             const int64_t hp = have_p.contains(m) ? have_p[m] : 0;
             const int64_t hs = have_s.contains(m) ? have_s[m] : 0;
             const int64_t got = hp + (storage ? hs : 0);
             o_diy.I(p + "k", listed ? 0 : mats * 2 + (got < need ? 1 : 0));
-            lack = lack || got < need;
             o_diy.I(p + "low", got < need ? 1 : 0);
             o_diy.I(p + "ok", got < need ? 0 : 1);
             o_diy.T(p + "num", num(got) + "/" + num(need));
+            const pub::SizedName name = pub::FitSizes(widths, ItemTitle(s, m), pub::NameSizes(form), form.room);
+            const bool small = name.px < form.name.px;
+            name_high[static_cast<size_t>(j)] = name.lines * (small ? form.small : form.name).line;
             o_diy.T(p + "name", ItemTitle(s, m));
+            o_diy.T(p + "big", listed && !small ? name.text : "");
+            o_diy.T(p + "small", listed && small ? name.text : "");
             o_diy.T(p + "need", (de ? "braucht " : "needs ") + num(need));
-            o_diy.T(p + "short", got < need ? (de ? "noch " + num(need - got) + " nötig"
-                                                  : num(need - got) + " more needed")
-                                            : "");
-            o_diy.T(p + "have", storage && hs > 0 ? (de ? "Du hast " : "You have ") + num(hp) + " + " + num(hs) +
-                                                        (de ? " im Lager" : " stored")
-                                                  : (de ? "Du hast " : "You have ") + num(hp));
+            o_diy.T(p + "short", got < need ? (de ? "noch " + num(need - got) + " nötig" : num(need - got) + " more needed") : "");
+            o_diy.T(p + "have", pub::HaveWords(widths, listed ? form : bench, de, num(hp), storage && hs > 0 ? num(hs) : "", num(got)));
         }
         {
             std::vector<std::pair<std::string, std::string>> f;
@@ -1091,14 +1095,27 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             const auto* it = cat->FindItem(r.item);
             if (it && it->remake >= 0)
                 f.emplace_back(mark("custom"), de ? "Anpassbar" : "Can customize");
-            if (it && it->width2 > 0 && it->height2 > 0) {
+            const bool placed = it && std::any_of(std::begin(PlacedUi), std::end(PlacedUi), [&](std::string_view ui) { return it->ui == Crc32(ui); });
+            if (placed && it->width2 > 0 && it->height2 > 0) {
                 const auto units = [](int v) { return std::to_string(v / 2) + (v % 2 ? ".5" : ""); };
                 f.emplace_back(std::string{Key} + "ui/diy/sizegrid?s=44&x=" + num(it->width2) + "&z=" +
                                    num(it->height2) + "&tile=1",
                                (de ? "Größe " : "Size ") + units(it->width2) + " × " + units(it->height2));
             }
-            if (bit(s.recipe_fav, r.uid))
+            if (bit(s.recipe_fav, r.uid) && !listed)
                 f.emplace_back(mark("fav"), de ? "Favorit" : "Favorite");
+            if (listed) {
+                const auto fits = [&](const std::string& t) { return DrawnW(widths, t, 26) <= diy::FactRoom; };
+                f[0].second = op + os == 0 ? (de ? "Du hast keins" : "You have none")
+                              : os == 0    ? (de ? "Du hast " : "You have ") + num(op)
+                              : op == 0    ? num(os) + (de ? " im Lager" : " in storage")
+                                           : num(op) + " + " + num(os) + (de ? " im Lager" : " stored");
+                if (!fits(f[0].second))
+                    f[0].second = (de ? "Du hast " : "You have ") + num(op + os);
+                f[1].second = made ? (de ? "Gemacht" : "Made before") : (de ? "Nie gemacht" : "Not made yet");
+                if (it && it->remake >= 0)
+                    f[2].second = de ? "Anpassbar" : "Customizable";
+            }
             for (int k = 0; k < 6; ++k) {
                 const std::string q = "diy.v5.f" + num(k) + ".";
                 const bool on = k < static_cast<int>(f.size());
@@ -1128,7 +1145,8 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         o_diy.I(p + "low", 0);
         o_diy.I(p + "ok", 0);
         o_diy.T(p + "num", "");
-        o_diy.T(p + "name", "");
+        for (const char* k : {"name", "big", "small"})
+            o_diy.T(p + k, "");
         o_diy.T(p + "need", "");
         o_diy.T(p + "short", "");
         o_diy.T(p + "have", "");
@@ -1138,18 +1156,27 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     o_diy.I("diy.v5.on", diy_shown >= 0 && !listed);
     o_diy.I("diy.v5.l.on", listed);
     o_diy.I("diy.v5.l.n", listed ? static_cast<int64_t>(diy_rows.size()) : 0);
-    const diy::Panel panel = diy::Place(facts, static_cast<int>(mats));
+    const diy::Panel panel = diy::Place(facts, static_cast<int>(mats), name_high);
+    o_diy.I("diy.v5.l.solo", listed ? panel.solo : 0);
     o_diy.I("diy.v5.l.tile", listed ? panel.tiles : 0);
     o_diy.I("diy.v5.l.tall", listed ? panel.tall : 0);
     o_diy.I("diy.v5.l.row", listed ? panel.rows : 0);
+    const bool tight = panel.rows > 0 && panel.icon < diy::FormOf(panel.rows).icon;
+    o_diy.I("diy.v5.l.icon", listed && !tight ? panel.rows : 0);
+    o_diy.I("diy.v5.l.tight", listed && tight ? panel.rows : 0);
+    o_diy.I("diy.v5.l.four", listed && panel.rows == 4 ? 4 : 0);
+    o_diy.I("diy.v5.l.six", listed && panel.rows > 4 ? panel.rows : 0);
     o_diy.I("diy.v5.l.my", panel.down);
     o_diy.T("diy.v5.l.plates", !listed || mats == 0 ? std::string{}
                                                     : std::string{Key} + "ui/paper/plates?w=" + num(diy::Width) + "&h=" + num(panel.high) + "&n=" + num(mats) + "&cols=" +
-                                                          num(panel.cols) + "&g=" + num(panel.gap) + "&c=f6efd8&r=14&ch=" + num(diy::Canvas));
+                                                          num(panel.cols) + "&g=" + num(diy::Gap) + "&c=f6efd8&r=14&ch=" + num(diy::Canvas));
     for (int j = 0; j < diy::Most; ++j) {
         const diy::Cell c = panel.cell[static_cast<size_t>(j)];
-        o_diy.I("diy.v5.m" + num(j) + ".x", c.x);
-        o_diy.I("diy.v5.m" + num(j) + ".y", c.y + (panel.tiles && !lack ? 17 : 0));
+        const std::string p = "diy.v5.m" + num(j) + ".";
+        o_diy.I(p + "x", c.x);
+        o_diy.I(p + "y", c.y);
+        o_diy.I(p + "ny", c.name);
+        o_diy.I(p + "by", c.below);
     }
     if (diy_shown != diy_popped) {
         diy_pop.Start(diy_shown >= 0, live::NowMs());

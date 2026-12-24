@@ -380,6 +380,9 @@ constexpr Field<S> SnapFields[] = {
         {"chest",
          [](LiveSnapshot& s, const J& v) {
              s.chest.clear();
+             s.chest_hash = 0;
+             if (v.t != J::Arr)
+                 return;
              for (const J& x : v.a)
                  s.chest.push_back(ItemOf(x));
              while (s.chest.size() < live::P::ChestCount)
@@ -516,6 +519,12 @@ constexpr Field<S> ExtraFields[] = {
          }},
         {"npc_houses", [](ExtraSnapshot& x, const J& v) { x.npc_houses = Hex(v.s); }},
         {"field", [](ExtraSnapshot& x, const J& v) { x.field = Hex(v.s); }},
+        {"field_tiles",
+         [](ExtraSnapshot& x, const J& v) {
+             for (const auto& [at, tile] : v.o)
+                 if (const std::vector<uint8_t> bytes = Hex(tile.s); std::strtoull(at.c_str(), nullptr, 10) + bytes.size() <= x.field.size())
+                     std::copy(bytes.begin(), bytes.end(), x.field.begin() + static_cast<std::ptrdiff_t>(std::strtoull(at.c_str(), nullptr, 10)));
+         }},
         {"museum_construction", [](ExtraSnapshot& x, const J& v) {
              for (size_t k = 0; k < v.a.size() && k < 3; ++k)
                  x.museum_construction[k] = static_cast<int>(v.a[k].I());

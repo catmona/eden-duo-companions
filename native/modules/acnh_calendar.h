@@ -24,6 +24,8 @@ int64_t DayOf(int y, int m, int d);
 Date DateOf(int64_t day);
 int WeekdayOf(int64_t day);
 int MonthDays(int y, int m);
+/// the day a birthday is kept on in year y: the game keeps February 29 on February 28 in a year without it
+int BirthdayIn(int y, int m, int d);
 
 /// Does the CalendarEventParam row fall on that day? hemi 0 north, 1 south, -1 unknown (then only
 /// rows that are the same in both).

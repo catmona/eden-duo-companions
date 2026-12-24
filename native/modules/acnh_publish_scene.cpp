@@ -921,7 +921,7 @@ void Publisher::TalkPage(const live::LiveSnapshot& s, Out& t, const std::string&
     t.T("tk.name", card ? name : std::string{});
     t.T("tk.kick", card ? kick : std::string{});
     t.T("tk.face", card ? std::string{pub::Key} + "icon/npc/" + who + "?s=58" : std::string{});
-    t.T("tk.kg.icon", card ? pre + "tglyph?k=1&d=68&i=" + std::to_string(resident || tk_house ? 8 : 4) : std::string{});
+    t.T("tk.kg.icon", card ? pre + "tglyph?k=1&d=68&i=8" : std::string{});
 
     // WHY: the column's places (h/patch_tta.py): ColTop .. Foot; each fact has a long and a short form, the column takes the longest
     // forms that fit with Pad above and below each 4 px rule, and the photo and poster take what is left (A118)
