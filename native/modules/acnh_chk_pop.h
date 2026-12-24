@@ -45,25 +45,30 @@ inline std::vector<bool> Places(const std::vector<bool>& held, const std::vector
     return on;
 }
 
-// WHY: the runtime keeps one number per flag, so the places the day's reports filled stand in it as 16 bits under their game day
+// WHY: the runtime keeps one number per flag, so the places the day's reports filled stand in it as 16 bits under their game day and the island id's low 10 bits (0: not read)
 struct Kept {
-    static constexpr int Slot = 365, Bits = 16;
+    static constexpr int Slot = 365, Bits = 16, LandBits = 10;
     int64_t day = 0;
+    int64_t of = 0;
     int64_t bits = 0;
 
-    int64_t Save() const { return bits ? day << Bits | bits : 0; }
+    static constexpr int64_t Low(int n) { return (int64_t{1} << n) - 1; }
+    int64_t Save() const { return bits ? (day << LandBits | of) << Bits | bits : 0; }
     void Load(int64_t kept) {
-        const int64_t of = kept >> Bits;
-        if (kept <= 0 || (day && day != of))
+        const int64_t in = kept >> Bits & Low(LandBits), on = kept >> (Bits + LandBits);
+        if (kept <= 0 || on <= 0 || (day && day != on) || (of && in && of != in))
             return;
-        day = of;
-        bits |= kept & ((int64_t{1} << Bits) - 1);
+        day = on;
+        of = of ? of : in;
+        bits |= kept & Low(Bits);
     }
-    std::vector<bool> Fill(int64_t today, int first, const std::vector<bool>& hand, bool known, int done) {
-        if (day != today)
-            day = today, bits = 0;
+    std::vector<bool> Fill(int64_t today, uint32_t island, int first, const std::vector<bool>& hand, bool known, int done) {
         if (!known || today <= 0)
             return std::vector<bool>(hand.size(), false);
+        const int64_t in = island & Low(LandBits);
+        if (day != today || (of && in && of != in))
+            day = today, of = 0, bits = 0;
+        of = of ? of : in;
         std::vector<bool> held;
         for (size_t i = 0; i < hand.size(); ++i)
             held.push_back(bits >> (static_cast<size_t>(first) + i) & 1);

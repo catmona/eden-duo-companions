@@ -163,12 +163,12 @@ void Publisher::UpdateDaily(const EdenDsmodHostApi& host, const live::LiveSnapsh
         std::vector<bool> hand;
         for (int i = 0; i < n; ++i)
             hand.push_back(by_hand(k + std::to_string(i)));
-        const std::vector<bool> on = chk_kept.Fill(gd, first, hand, ok, done);
+        const std::vector<bool> on = chk_kept.Fill(gd, own_land, first, hand, ok, done);
         for (int i = 0; i < n; ++i)
             count(k + std::to_string(i), on[static_cast<size_t>(i)]);
     };
     using D = live::ExtraSnapshot;
-    const auto& w = fw.Counts();
+    const auto w = OwnDay();
     run("fos", 0, 4, w.ok_fossils, w.fossils);
     add("gyro", gyro);
     add("tree", w.ok_spot && w.spot > 0);

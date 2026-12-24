@@ -1153,6 +1153,7 @@ void Reader::ReadIsland(const Guest& g, uint64_t main_dat, LiveSnapshot& out) {
 
 void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     ++out.serial;
+    out.storage_idle = !need.chest;
     out.game_gone = out.stage_ok = false;
     out.diag.clear();
     out.donated_ok = out.pockets_ok = out.tool_ok = false;

@@ -279,7 +279,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
         key = Mix(key, xs.kk_ok ? MixBytes(1, xs.kk_land.data(), xs.kk_land.size() * sizeof(xs.kk_land[0])) : 0);
         for (const auto& r : s.residents)
             key = Mix(key, (uint64_t(r.present) << 16) | (uint64_t(r.species) << 8) | r.variant);
-        const auto& w = fw.Counts();
+        const auto w = OwnDay();
         key = Mix(key, (uint64_t(s.kabu_ok) << 50) | (uint64_t(s.kabu[2 + std::clamp(Weekday(today) - 1, 0, 5) * 2]) << 16) |
                            (uint64_t(xs.field_ok) << 12) | (uint64_t(w.ok_fossils) << 11) | (uint64_t(w.ok_rocks) << 10) |
                            (uint64_t(w.ok_spot) << 9) | (uint64_t(w.money) << 8) | (uint64_t(w.spot) << 4) | uint64_t(w.fossils));
@@ -411,7 +411,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
             soon.push_back({xe, npc + "rei?s=64", de ? "Spielzeugtag" : "Toy Day"});
     }
     {
-        const auto& w = fw.Counts();
+        const auto w = OwnDay();
         if (xs.field_ok && w.ok_fossils && w.fossils < 4) {
             std::string also;
             if (w.ok_rocks && !w.money)

@@ -1357,7 +1357,7 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
 }
 
 void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, const char* px) {
-    const auto& w = fw.Counts();
+    const auto w = OwnDay();
     int rain_now = 0, rain_from = -1;
     if (services.catalog && s.clock_ok && s.weather_today >= 0) {
         const auto hours = services.catalog->WeatherHours(s.weather_today);
