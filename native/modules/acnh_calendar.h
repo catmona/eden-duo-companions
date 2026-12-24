@@ -90,6 +90,12 @@ struct Names {
     std::function<int(const std::string&)> width;
 };
 
+/// The picture (an icon path) and the name a day of this event (its table label) or season (its English name) has on every page.
+struct DaySign {
+    std::string pic, name;
+};
+DaySign SignOf(std::string_view label, Tongue t);
+
 struct Weather {
     int now = -1, next = -1, hour = 0;
     bool night = false; // WHY: the game's night is 7 PM to 6 AM: a moon sky, and "Sunny" reads "Clear"

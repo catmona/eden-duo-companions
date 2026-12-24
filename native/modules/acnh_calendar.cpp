@@ -505,6 +505,22 @@ std::vector<int> View::On(int64_t day) const {
     return v;
 }
 
+DaySign SignOf(std::string_view label, Tongue t) {
+    const auto say = [&](const auto& i) {
+        const char* const w[] = {i.en, i.de, i.fr, i.ja};
+        return std::string{w[static_cast<int>(t)]};
+    };
+    for (const EventInfo& i : Events)
+        if (label == i.label)
+            return {label == "XmasEve" ? "icon/menu/Present" : label == "Countdown" ? "icon/menu/Cracker" : i.pic, say(i)};
+    for (const SeasonInfo& i : Seasons)
+        if (label == i.en) {
+            const std::string sign = SignPic(i.item);
+            return {!sign.empty() ? sign : i.item == 5730 ? "icon/menu/ChristmasOrnamentA" : "icon/item/" + std::to_string(i.item), say(i)};
+        }
+    return {};
+}
+
 bool View::Do(std::string_view n, int64_t a, int64_t today, int64_t now) {
     if (n.substr(0, 4) != "cal_")
         return false;
@@ -771,17 +787,13 @@ Mark MarkOf(const Entry& e, const Names& n) {
     case Kind::Event:
     case Kind::Term: {
         const EventInfo& i = Events[e.id];
-        const std::string_view lab = i.label;
-        const char* pic = lab == "XmasEve" ? "icon/menu/Present" : lab == "Countdown" ? "icon/menu/Cracker" : i.pic;
-        const std::string name = n.Say(i.en, i.de, i.fr, i.ja);
-        return {pic, name, std::string{"e:"} + i.en, name, false, true, false, e.to};
+        const DaySign d = SignOf(i.label, n.tongue);
+        return {d.pic, d.name, std::string{"e:"} + i.en, d.name, false, true, false, e.to};
     }
     case Kind::Season: {
         const SeasonInfo& i = Seasons[e.id];
-        const std::string sign = SignPic(i.item);
-        std::string pic = !sign.empty() ? sign : i.item == 5730 ? "icon/menu/ChristmasOrnamentA" : "icon/item/" + std::to_string(i.item);
-        const std::string name = n.Say(i.en, i.de, i.fr, i.ja);
-        return {pic, name, std::string{"s:"} + i.en, name, false, true, false, e.to};
+        const DaySign d = SignOf(i.en, n.tongue);
+        return {d.pic, d.name, std::string{"s:"} + i.en, d.name, false, true, false, e.to};
     }
     default:
         return {};

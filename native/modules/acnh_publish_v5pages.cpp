@@ -22,6 +22,8 @@ namespace acnh {
 using namespace pub;
 
 namespace {
+constexpr int FactX = 548, FactPad = 20, FactGap = 12, FactBarX = 760, FactBarW = 360, FactBarMin = 200, FactBoxX = 882, FactBoxBarW = 220;
+
 std::string Clock(int h, bool de) {
     h %= 24;
     if (de)
@@ -548,17 +550,23 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.T("crit.c.oval", std::string{Key} + "ui/crit/oval?w=60&h=18&ew=" + std::to_string(Oval[sh][0]) +
                                     "&eh=" + std::to_string(Oval[sh][1]));
     const bool given = std::find(s.donated.begin(), s.donated.end(), all[cr->i].item) != s.donated.end();
-    o_crit.T("crit.c.mus", given ? (de ? "Schon im Museum" : "In the museum")
-                                 : (de ? "Eugen braucht es noch" : "Blathers still needs it"));
+    const std::string mus = given ? (de ? "Schon im Museum" : "In the museum") : (de ? "Eugen braucht es noch" : "Blathers still needs it");
+    o_crit.T("crit.c.mus", mus);
     const std::string hrs = HoursText(cr->hours, de);
     o_crit.T("crit.c.hours", hrs);
-    const bool barred = (cr->hours & 0xffffff) != 0xffffff;
+    const int facts_w = std::max({DrawnW(widths, pr.empty() ? std::string{} : de ? "Verkauf: " + pr : "Sells for " + pr, 34),
+                                  DrawnW(widths, info.place[de], 34), DrawnW(widths, word, 34), DrawnW(widths, mus, 34), DrawnW(widths, hrs, 34)});
+    const bool box = s.clock_ok && FactX + facts_w + FactPad <= FactBoxX - FactGap;
     {
+        const int from = box ? 0 : std::max(0, FactX + DrawnW(widths, hrs, 34) + FactPad - FactBarX), wide = (box ? FactBoxBarW : FactBarW) - from;
         char mask[8];
         std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(cr->hours & 0xffffff));
-        o_crit.T("crit.c.h.bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=360&h=24&wrap=1");
-        o_crit.I("crit.c.bar.on", barred ? 1 : 0);
-        o_crit.I("crit.c.now.x", 12 + static_cast<int>((s.h + s.mi / 60.0) * (360 - 24) / 24.0) - 5);
+        const std::string bar = std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(from + wide) + "&h=24&wrap=1" +
+                                (from ? "&left=" + std::to_string(from) : std::string{});
+        o_crit.T("crit.c.h.bar", box ? std::string{} : bar);
+        o_crit.T("crit.c.bar", box ? bar : std::string{});
+        o_crit.I("crit.c.bar.on", !box && wide >= FactBarMin && (cr->hours & 0xffffff) != 0xffffff);
+        o_crit.I("crit.c.now.x", from + 12 + static_cast<int>((s.h + s.mi / 60.0) * (wide - 24) / 24.0) - 5);
     }
     std::string pill;
     if (cr->leaving) {
@@ -567,18 +575,11 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     }
     o_crit.T("crit.c.leave", pill);
     o_crit.I("crit.c.leave.on", pill.empty() ? 0 : 1);
-    const int pw = tw(pill, 5) + 28, px = 1118 - pw;
-    o_crit.I("crit.c.leave.dy", word.empty() ? -288 : -306);
+    const int pw = tw(pill, 5) + 44, px = 1132 - pw;
     o_crit.I("crit.c.leave.x", px);
     o_crit.I("crit.c.leave.w", pill.empty() ? 0 : pw);
     o_crit.I("crit.c.leave.cx", px + pw / 2);
     {
-        int end = std::max({DrawnW(widths, pr.empty() ? std::string{} : de ? "Verkauf: " + pr : "Sells for " + pr, 34),
-                            DrawnW(widths, info.place[de], 34), DrawnW(widths, word, 34),
-                            DrawnW(widths, de ? "Eugen braucht es noch" : "Blathers still needs it", 34),
-                            DrawnW(widths, hrs, 34)});
-        end += 522;
-        const bool box = end <= 870 && s.clock_ok;
         o_crit.I("crit.c.box.on", box ? 1 : 0);
         const uint32_t m = cr->hours & 0xffffff;
         const auto at = [&](int h) {
@@ -612,10 +613,6 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.T("crit.c.st1", box ? st1 : "");
         o_crit.T("crit.c.st2", box ? st2 : "");
         o_crit.T("crit.c.st3", box ? st3 : "");
-        char mk[8];
-        std::snprintf(mk, sizeof mk, "%06x", static_cast<unsigned>(m));
-        o_crit.T("crit.c.bar", std::string{Key} + "ui/crit/hours?m=" + mk + "&w=220&h=24&wrap=1");
-        o_crit.I("crit.c.now.x", 12 + static_cast<int>((s.h + s.mi / 60.0) * (220 - 24) / 24.0) - 5);
     }
     for (int mo = 1; mo <= 12; ++mo) {
         o_crit.I("crit.c.mo." + std::to_string(mo), CritterHours(*cat, k, all[cr->i].item, mo, s.hemi) ? 1 : 0);

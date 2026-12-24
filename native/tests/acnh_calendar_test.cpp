@@ -288,6 +288,20 @@ void TheRing(const Bcsv& t) {
     v.Finger(false, 0, 0, 4600);
     v.Finger(true, 20, 20, 5000);
     CHECK(v.Finger(true, 20, 20, 5400) == 0);
+    v.Finger(false, 0, 0, 5500);
+    v.Finger(true, x, y, 6000);
+    CHECK(v.Finger(true, x, y, 6600) == 100 && v.Finger(true, x, y, 6700) == 100);
+    CHECK(v.Finger(true, x, y, 6800) == 0 && v.Finger(true, x, y, 7400) == 0 && v.slot[1] > 0);
+    v.Finger(false, 0, 0, 7500);
+    v.Finger(true, x, y, 8000);
+    CHECK(v.Finger(true, x, y, 8350) == 50);
+}
+
+void OneSign() {
+    const auto [toy, name] = SignOf("XmasEve", Tongue::En);
+    const auto [tree, word] = SignOf("Ornaments", Tongue::De);
+    CHECK(toy == "icon/menu/Present" && name == "Toy Day" && tree == "icon/menu/ChristmasOrnamentA" && word == "Christbaumkugeln");
+    CHECK(SignOf("no such day", Tongue::En).name.empty());
 }
 
 std::vector<std::string> Card(const Page& p, const std::string& name) {
@@ -415,6 +429,7 @@ int main() {
     TheHintStandsInEmptyCells(t);
     TheDayTurns(t);
     TheRing(t);
+    OneSign();
 
     std::printf("%s\n", fails ? "FAIL" : "acnh_calendar_test ok");
     return fails ? 1 : 0;

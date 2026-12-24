@@ -892,7 +892,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             return false;
         out = draw::Resize(disc, d, d);
         // WHY: ButtonStripe damps light faces, so the cream close disc takes a stronger stripe to show one (DESIGN.md: every button striped)
-        constexpr double CloseStripeGain = 3;
+        constexpr double CloseStripeGain = 4.5;
         if (!key.params.contains("stripe"))
             ui::ButtonStripe(art, out, CloseStripeGain);
         return true;

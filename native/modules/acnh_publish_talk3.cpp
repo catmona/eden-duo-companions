@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "acnh_bcsv.h"
+#include "acnh_calendar.h"
 #include "acnh_catalog.h"
 #include "acnh_lang_grammar.h"
 #include "acnh_lang.h"
@@ -394,15 +395,16 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     }
     {
         int64_t xe = -1, r2s = -1, r2e = -1;
-        if (FestiveDays(s, xe, r2s, r2e) && today >= r2s - 14 && today < r2s)
-            rows.push_back({std::string{Key} + "icon/menu/ChristmasOrnamentA?s=56",
-                            "Festive recipes from " + DLong(r2s),
-                            InDays(r2s - today, true) + "  \xC2\xB7  Toy Day is " + DLong(xe)});
-        if (FestiveDays(s, xe, r2s, r2e) && today >= r2s - 14 && today < r2s)
-            soon.push_back({r2s, std::string{Key} + "icon/menu/ChristmasOrnamentA?s=56",
-                            de ? "Festliche Anleitungen" : "Festive recipes"});
-        if (FestiveDays(s, xe, r2s, r2e) && xe >= today && xe - today <= 30)
-            soon.push_back({xe, npc + "rei?s=64", de ? "Spielzeugtag" : "Toy Day"});
+        const bool festive = FestiveDays(s, xe, r2s, r2e);
+        const cal::Tongue t = de ? cal::Tongue::De : cal::Tongue::En;
+        const cal::DaySign tree = cal::SignOf("Ornaments", t), eve = cal::SignOf("XmasEve", t);
+        if (festive && today >= r2s - 14 && today < r2s) {
+            rows.push_back({std::string{Key} + tree.pic + "?s=56", tree.name + " from " + DLong(r2s),
+                            InDays(r2s - today, true) + "  \xC2\xB7  " + eve.name + " is " + DLong(xe)});
+            soon.push_back({r2s, std::string{Key} + tree.pic + "?s=56", tree.name});
+        }
+        if (festive && xe >= today && xe - today <= 30)
+            soon.push_back({xe, std::string{Key} + eve.pic + "?s=56", eve.name});
     }
     {
         const auto& w = fw.Counts();

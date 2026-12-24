@@ -26,7 +26,7 @@ int main() {
     {
         Scenario s;
         const char* j = R"({"id":"pockets","settle_ms":1500,"props":{"debug.acnh.shop":"1","debug.acnh.res":2},
-            "f64":{"@view_zoom:acnh_map":1.5},"actions":[["ui_open",5],["bag_sel",3],["diag_off"]],
+            "f64":{"@view_zoom:acnh_map":1.5},"kept":{"2":20796112,"17":"x"},"actions":[["ui_open",5],["bag_sel",3],["diag_off"]],
             "snap":{"save_ok":true,"clock_ok":true,"h":21,"mi":7,"wallet":98000,"island_name":"Kōhaku",
                     "residents":[{"species":3,"variant":7,"personality":2,"born":[2020,3,20]}],
                     "pockets":[2612,[2297,3],{"id":4321,"n":7,"fav":1}],"unknown_key":1},
@@ -37,6 +37,7 @@ int main() {
         CHECK(s.later_ms == -1 && s.later_props.empty());
         CHECK(s.props["debug.acnh.shop"] == "1" && s.props["debug.acnh.res"] == "2");
         CHECK(s.f64["@view_zoom:acnh_map"] == 1.5);
+        CHECK(s.kept == (std::map<int, int64_t>{{2, 20796112}}));
         CHECK(s.actions.size() == 3 && s.actions[0].first == "ui_open" && s.actions[0].second == 5 &&
               s.actions[2].first == "diag_off" && s.actions[2].second == 0);
         CHECK(s.own == -1 && s.Openings() == 1);
