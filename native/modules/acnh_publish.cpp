@@ -200,7 +200,7 @@ const OwnWord Own[] = {
     {"chk.rocks", "Hit rocks", "Steine"},
     {"chk.talk", "Talk to residents", "Mit Bewohnern reden"},
     {"chk.extra", "Around the island", "Rund um die Insel"},
-    {"chk.todo", "My to-dos", "Meine Aufgaben"},
+    {"chk.todo", "Your to-dos", "Deine Aufgaben"},
     {"chk.done1", "All done for today!", "Alles erledigt!"},
     {"chk.done2", "See you at 5:00 AM.", "Bis morgen um 5:00 Uhr."},
     {"chk.none", "Nothing on your list yet", "Noch nichts auf der Liste"},
@@ -331,6 +331,13 @@ const OwnWord Own[] = {
     {"chk.td.11", "Send a gift", "Verschenken"},
     {"chk.td.12", "Craft a DIY", "DIY basteln"},
     {"td.today", "Today", "Heute"},
+    {"td.plus", "+ Add a to-do", "+ Neue Aufgabe"},
+    {"td.none", "No to-dos yet", "Noch keine Aufgaben"},
+    {"td.notes", "Notes", "Notizen"},
+    {"td.write", "tap to write", "Hier schreiben"},
+    {"td.nonotes", "No notes yet", "Noch keine Notizen"},
+    {"td.cancel", "Cancel", "Zurück"},
+    {"td.save", "Save", "OK"},
 };
 
 struct HelpWord {

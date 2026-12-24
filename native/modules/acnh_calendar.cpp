@@ -650,7 +650,6 @@ struct Mark {
     std::string key;
     std::string legend;
     bool tip = false;
-    bool dated = false;
     bool after = false;
     int64_t to = 0;
     std::string note;
@@ -662,25 +661,47 @@ Mark MarkOf(const Entry& e, const Names& n) {
     case Kind::Birthday:
     case Kind::MyBirthday:
         return {"icon/menu/BdayCupcake", e.kind == Kind::Birthday ? n.villager(e.who) : n.Say("You", "Du", "Toi", "あなた"), "bday",
-                n.Say("A birthday", "Ein Geburtstag", "Un anniversaire", "たんじょうび"), false, false};
+                n.Say("A birthday", "Ein Geburtstag", "Un anniversaire", "たんじょうび")};
     case Kind::Event:
     case Kind::Term: {
         const EventInfo& i = Events[e.id];
         const std::string_view lab = i.label;
         const char* pic = lab == "XmasEve" ? "icon/menu/Present" : lab == "Countdown" ? "icon/menu/Cracker" : i.pic;
         const std::string name = n.Say(i.en, i.de, i.fr, i.ja);
-        return {pic, name, std::string{"e:"} + i.en, name, false, true, false, e.to};
+        return {pic, name, std::string{"e:"} + i.en, name, false, false, e.to};
     }
     case Kind::Season: {
         const SeasonInfo& i = Seasons[e.id];
         const std::string sign = SignPic(i.item);
         std::string pic = !sign.empty() ? sign : i.item == 5730 ? "icon/menu/ChristmasOrnamentA" : "icon/item/" + std::to_string(i.item);
         const std::string name = n.Say(i.en, i.de, i.fr, i.ja);
-        return {pic, name, std::string{"s:"} + i.en, name, false, true, false, e.to};
+        return {pic, name, std::string{"s:"} + i.en, name, false, false, e.to};
     }
     default:
         return {};
     }
+}
+
+void TellBirthdays(Mark& mk, const std::vector<std::pair<Entry, int>>& born, int m, const Names& n) {
+    if (born.size() == 1) {
+        const auto& [e, d] = born[0];
+        const std::string whole = e.kind == Kind::MyBirthday ? YourBirthday(n) : BirthdayOf(n, n.villager(e.who));
+        const bool fits = n.width(whole) <= LegendW * 94 / 100;
+        if (fits)
+            mk.legend = whole;
+        mk.note = (fits ? "" : MarkOf(e, n).sub + List(n)) + n.date(m, d);
+        return;
+    }
+    const auto list = [&](bool brief) {
+        std::string t;
+        for (const auto& [e, d] : born)
+            t += (t.empty() ? "" : List(n)) + MarkOf(e, n).sub + " " + (brief ? std::to_string(d) + n.Say("", ".", "", "日") : n.date(m, d));
+        return t;
+    };
+    mk.legend = n.Say("Birthdays", "Geburtstage", "Anniversaires", "たんじょうび");
+    mk.note = list(false);
+    if (n.width(mk.note) * 3 / 4 > LegendW * 94 / 100)
+        mk.note = list(true);
 }
 
 const char* FaceOf(Kind k) {
@@ -848,7 +869,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     o.I("cal.sh.ok", room);
     o.I("cal.sh.full", v.Loaded() && !room);
 
-    constexpr size_t CardRows = 3, LegendTwoLine = 6, LegendSlots = 8;
+    constexpr size_t CardRows = 3, LegendLoose = 6, LegendSlots = 8;
     const bool here = today >= first && today < first + mo.days;
     struct Dated {
         Entry e;
@@ -876,7 +897,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         std::set<std::string> marks;
         for (const Dated& x : all)
             marks.insert(MarkOf(x.e, n).key);
-        if (marks.size() > LegendTwoLine)
+        if (marks.size() > LegendLoose)
             std::stable_partition(all.begin(), all.end(), [&](const Dated& x) { return MarkOf(x.e, n).key != "bday"; });
     }
     const auto when = [&](const Dated& x) {
@@ -893,6 +914,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             days += (days.empty() ? "" : ", ") + n.date(DateOf(at).m, DateOf(at).d);
         return days;
     };
+    std::vector<Entry> carded;
     {
         const int64_t tday = here ? today : first;
         std::vector<Entry> tl;
@@ -913,6 +935,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         if (!tl.empty() && tl[0].kind != Kind::Season) {
             t = tell(tl[0], 96);
             t.pic += "&trim=1";
+            carded.push_back(tl[0]);
             k = 1;
         } else if (tday == today && wx.now >= 0) {
             t.pic = "module:acnh/ui/today/wx/" + std::to_string(wx.night && wx.now == 1 ? 0 : wx.now) + "?s=96&sky=1" + (wx.night ? "&n=1" : "");
@@ -923,6 +946,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         } else if (!tl.empty()) {
             t = tell(tl[0], 96);
             t.pic += "&trim=1";
+            carded.push_back(tl[0]);
             k = 1;
         } else {
             t = {"module:acnh/ui/cal/calm?s=96", QuietDay(n), NothingPlanned(n), 0};
@@ -937,6 +961,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         if (calm && !more.empty()) {
             t = tell(more[0], 96);
             t.pic += "&trim=1";
+            carded.push_back(more[0]);
             more.erase(more.begin());
         }
         o.T("cal.t.head", here ? n.Say("Today", "Heute", "Aujourd'hui", "今日") : n.month(mo.m));
@@ -945,6 +970,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         o.T("cal.t.sub", t.sub);
         const size_t rn = std::min<size_t>(more.size(), CardRows - 1);
         o.I("cal.t.rn", static_cast<int64_t>(rn));
+        carded.insert(carded.end(), more.begin(), more.begin() + static_cast<ptrdiff_t>(rn));
         for (size_t j = 0; j < 2; ++j) {
             const Say r = j < rn ? tell(more[j], 44) : Say{};
             const std::string p = "cal.t." + std::to_string(j) + ".";
@@ -1006,43 +1032,31 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     const auto KeyPic = [](const std::string& k) { return Pic(k, 40) + "&trim=1"; };
     o.T("cal.wk.pic", turnips ? KeyPic(FaceOf(Kind::Daisy)) : "");
     o.T("cal.wk.t", turnips ? Tell(Entry{Kind::Daisy}, day, n, 40).name : "");
-    const auto on_card = [&](const Entry& e) { return find(e) - all.begin() < static_cast<ptrdiff_t>(CardRows); };
-    const auto births = [&](bool card, bool dated) {
-        const auto say = [&](bool brief) {
-            std::string t;
-            for (const auto& [e, d] : born)
-                if (here || card || !on_card(e))
-                    t += (t.empty() ? "" : ", ") + MarkOf(e, n).sub +
-                         (!dated ? "" : " " + (brief ? std::to_string(d) + n.Say("", ".", "", "日") : n.date(mo.m, d)));
-            return t;
-        };
-        const std::string t = say(false);
-        return n.width(t) * 3 / 4 <= LegendW * 94 / 100 ? t : say(true);
+    o.T("cal.wk.s", turnips ? n.Say("Sundays", "Sonntags", "Le dimanche", "日曜日") : "");
+    const auto on_card = [&](const Mark& mk) {
+        return std::any_of(carded.begin(), carded.end(), [&](const Entry& e) { return MarkOf(e, n).key == mk.key; });
     };
-    const bool all_on_card = std::all_of(born.begin(), born.end(), [&](const auto& b) { return on_card(b.first); });
-    if (!here) {
-        for (auto& [mk, d] : legend) {
-            if (mk.key == "bday") {
-                mk.note = all_on_card ? births(true, false) : births(false, true);
-                mk.told = all_on_card;
-                continue;
-            }
-            const auto at = std::find_if(all.begin(), all.end(), [&](const Dated& x) { return MarkOf(x.e, n).key == mk.key; });
-            if (at == all.end())
-                continue;
-            mk.told = on_card(at->e);
-            mk.note = mk.told ? "" : when(*at);
-            mk.dated = false;
-            mk.to = 0;
+    const auto birthday_told = [&](const std::pair<Entry, int>& b) {
+        return std::any_of(carded.begin(), carded.end(), [&](const Entry& e) { return e.kind == b.first.kind && e.who == b.first.who; });
+    };
+    for (auto& [mk, d] : legend) {
+        if (mk.key == "bday") {
+            mk.told = std::all_of(born.begin(), born.end(), birthday_told);
+            if (!mk.told)
+                born.erase(std::remove_if(born.begin(), born.end(), birthday_told), born.end());
+            TellBirthdays(mk, born, mo.m, n);
+            continue;
         }
-        if (legend.size() > LegendTwoLine)
-            legend.erase(std::remove_if(legend.begin(), legend.end(), [](const auto& l) { return l.first.told; }), legend.end());
-    } else if (!born.empty()) {
-        for (auto& [mk, d] : legend)
-            if (mk.key == "bday")
-                mk.note = births(true, true);
+        mk.told = on_card(mk);
+        if (here)
+            continue;
+        const auto at = std::find_if(all.begin(), all.end(), [&](const Dated& x) { return MarkOf(x.e, n).key == mk.key; });
+        if (at != all.end())
+            mk.note = when(*at);
     }
-    if (concert && legend.size() < LegendTwoLine) {
+    if (legend.size() > LegendLoose)
+        legend.erase(std::remove_if(legend.begin(), legend.end(), [](const auto& l) { return l.first.told; }), legend.end());
+    if (concert && legend.size() < LegendLoose) {
         const Say t = Tell(Entry{Kind::Kk}, day, n, 40);
         Mark mk;
         mk.pic = FaceOf(Kind::Kk);
@@ -1061,43 +1075,27 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     }
     std::vector<std::array<std::string, 3>> krows;
     std::vector<bool> tips, after;
-    const bool one = legend.size() > LegendTwoLine;
     for (const auto& [mk, d] : legend) {
-        const int64_t gap = first + d - 1 - today;
-        const std::string sub = !mk.note.empty() ? mk.note
-                              : mk.to > 0 && gap <= 0 ? Until(n, mk.to)
-                              : !mk.dated ? ""
-                              : gap >= 0  ? InDays(n, gap)
-                                          : n.date(mo.m, d);
-        const auto fits = [&](const std::string& t) { return n.width(mk.legend + List(n) + t) <= LegendW * 94 / 100; };
-        const std::string day_of = d > 0 && mk.key != "bday" && mk.note.empty() ? n.date(mo.m, d) : "";
-        const bool short_day = one && !sub.empty() && !fits(sub) && !day_of.empty() && gap > 0 && fits(day_of);
-        krows.push_back({mk.pic.empty() ? "" : KeyPic(mk.pic), mk.legend, short_day ? day_of : sub});
+        const std::string sub = !mk.note.empty()                       ? mk.note
+                              : mk.to > 0 && first + d - 1 <= today ? Until(n, mk.to)
+                                                                    : n.date(mo.m, d);
+        krows.push_back({mk.pic.empty() ? "" : KeyPic(mk.pic), mk.legend, sub});
         tips.push_back(mk.tip);
         after.push_back(mk.after);
     }
     const size_t kn = std::min(krows.size(), LegendSlots);
     // WHY: the manifest's legend (patch_v5pagesA, patch_rdpages1) has rows of two marks 74 px apart, the name 15 px above the icon's centre line
     constexpr int64_t LegendRowPx = 74, LegendLinePx = 15;
-    const int64_t gone = kn > LegendTwoLine ? 0 : 3 - static_cast<int64_t>(std::max<size_t>((kn + 1) / 2, 1));
+    const int64_t gone = kn > LegendLoose ? 0 : 3 - static_cast<int64_t>(std::max<size_t>((kn + 1) / 2, 1));
     o.I("cal.k.n", static_cast<int64_t>(kn));
     o.I("cal.k.gone", gone);
     o.I("cal.k.dy", -LegendRowPx * gone);
-    // WHY: the 7- and 8-mark legend has one line per mark (55 px), so the when-line joins the name there; a mark whose two do not fit keeps its name alone
-    const auto line = [&](size_t j) {
-        const auto& [pic, name, sub] = krows[j];
-        const auto fits = [&](const std::string& t) { return n.width(t) <= LegendW * 94 / 100; };
-        return sub.empty()                             ? name
-               : fits(name + List(n) + sub)            ? name + List(n) + sub
-               : legend[j].first.key == "bday" && fits(sub) ? sub
-                                                       : name;
-    };
     for (size_t j = 0; j < LegendSlots; ++j) {
         const std::string p = "cal.k." + std::to_string(j) + ".";
-        o.I(p + "ty", !one && j < kn && krows[j][2].empty() ? LegendLinePx : 0);
+        o.I(p + "ty", j < kn && krows[j][2].empty() ? LegendLinePx : 0);
         o.T(p + "pic", j < kn ? krows[j][0] : "");
-        o.T(p + "t", j >= kn ? "" : one ? line(j) : krows[j][1]);
-        o.T(p + "s", j < kn && !one ? krows[j][2] : "");
+        o.T(p + "t", j < kn ? krows[j][1] : "");
+        o.T(p + "s", j < kn ? krows[j][2] : "");
         o.I(p + "tip", j < kn && tips[j]);
         o.I(p + "qa", j < kn && after[j]);
     }
