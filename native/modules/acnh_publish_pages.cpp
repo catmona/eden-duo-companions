@@ -437,6 +437,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     key = Mix(key, static_cast<uint64_t>(s.h));
     key = Mix(key, s.clock_ok);
     key = Mix(key, crit_caught::Key(crit_caught_ms, live::NowMs()));
+    key = Mix(key, crit_band_off && live::NowMs() - crit_band_off >= motion::PageTailMs);
     if (o_crit.key == key)
         return;
     o_crit.Clear();

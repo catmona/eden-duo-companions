@@ -237,7 +237,7 @@ private:
             texts.emplace_back(n, std::move(v));
         }
     };
-    // WHY: the runtime turns a page only while no finger is down (mod_pages.cpp:88) and draws the left one once more from the values of its next free publish, which a map raster holds up (mod_redraw.cpp:775-801), so these stand until motion::PageTailMs after "__page" changed; the gate and `never`, which ui.pg reads, turn at once; the host does not say that a finger is down, so without a turn they end after motion::PageWaitMs, marks over Home after PageTailMs, and a part `of` a page that is still up at once
+    // WHY: the runtime turns a page only while no finger is down (mod_pages.cpp:88) and draws the left one once more from the values of its next free publish, which a map raster holds up (mod_redraw.cpp:775-801), so these stand until motion::PageTailMs after "__page" changed; the gate and `never`, which ui.pg reads, turn at once; the host does not say that a finger is down, so without a turn they end after motion::PageWaitMs, marks and sheets over a page that stays (over_page) after PageTailMs, and a part `of` a page that is still up at once
     struct PageOut : Out {
         PageOut() = default;
         explicit PageOut(std::string_view g, std::initializer_list<std::string_view> n = {}, const PageOut* page = nullptr)
@@ -250,7 +250,7 @@ private:
         std::string_view gate;
         std::vector<std::string_view> never;
         const PageOut* of = nullptr;
-        bool over_home = false;
+        bool over_page = false; ///< a mark or a sheet over a page that stays
         Out was;
         bool open = false;
         double left = -1.0; ///< when it was left; below 0 nothing stands
@@ -568,6 +568,9 @@ private:
     uint32_t crit_gone_hours = 0;
     bool crit_gone_leaving = false;
     uint64_t crit_caught_ms = 0; ///< NowMs of the catch, 0 = none
+    std::string crit_band_t1, crit_band_t2;
+    int crit_band_y = 0;
+    uint64_t crit_band_off = 0; ///< NowMs of the tick the band closed in: it keeps what it shows motion::PageTailMs long, 0 = none
     /// 0 none, 1 the row fades out (ListOutMs), 2 the band in its place (CaughtBandMs), the build key reads it
     int CritCaughtPhase() const;
     /// Motion of the Critterpedia's cells: another kind slides them in (crit.slide, px, from the side
@@ -658,7 +661,8 @@ private:
     bool nookstop_in = false;  ///< the Nook Stop terminal / Nook Shopping is up (page_priority NookStop; s2 id 1)
     bool NookStopAt(const live::LiveSnapshot& s) const; ///< Resident Services, at the terminal (not a counter talk)
     void BuildShops2(const live::LiveSnapshot& s);
-    PageOut o_nx; ///< the new-family screens (acnh_publish_new.cpp): nx.* overlay over Home, nx.wx.* weather, mp.* players
+    PageOut o_nx{"nx.on", {"nx.page", "nx.s1", "nx.s2", "nx.s3"}}; ///< the new-family screens (acnh_publish_new.cpp): nx.* overlay over Home
+    Out o_nx_day; ///< nx.wx.* weather, mp.* players
     int nx_scr = 0, nx_page = 0;
     int clock_night = 0; ///< the night/day the clock last showed: the theme keeps it while the clock can't be read
     bool nx_v2 = false;
@@ -698,7 +702,7 @@ private:
     bool pmo_dismissed = false; ///< the Island button closed it until the pockets close
     bool pmo_bag = false, pmo_shown = false;
     void BuildPmo(const live::LiveSnapshot& s);
-    PageOut o_sold{"sold.in", {}, &o_shop};
+    PageOut o_sold{"sold.on", {}, &o_shop};
     bool sold_on = false, sold_base_ok = false;
     std::unordered_map<uint16_t, int> sold_base, sold_from; ///< pockets counts before the last wallet change, before the sale
     std::vector<std::pair<uint16_t, int>> sold_rows;

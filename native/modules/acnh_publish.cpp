@@ -381,7 +381,7 @@ const char* const MonthFull[] = {"January",   "February", "March",    "April",
 }
 
 Publisher::Publisher(const Services& s) : services{s}, widths{s.romfs, s.fonts} {
-    o_pin.over_home = o_npc.over_home = true;
+    o_pin.over_page = o_npc.over_page = o_nx.over_page = o_sold.over_page = true;
 }
 Publisher::~Publisher() = default;
 
@@ -809,7 +809,7 @@ void Publisher::LabOwn(const EdenDsmodHostApi& host, const Out& o, const PageOut
 void Publisher::PageOut::Leave(double now, bool off) {
     open = false;
     left = now;
-    const auto turns = [&](const auto& e) { return (!of && e.first == gate) || std::ranges::find(never, e.first) != never.end(); };
+    const auto turns = [&](const auto& e) { return ((!of || (over_page && of->open)) && e.first == gate) || std::ranges::find(never, e.first) != never.end(); };
     if (!off)
         std::erase_if(was.ints, turns);
     else
@@ -826,8 +826,9 @@ bool Publisher::Stands(PageOut& p, double now) const {
         return false;
     }
     const bool turned = page_turned >= p.left;
-    const bool stays = !turned && p.of && p.of->open;
-    const double end = page_id.empty() || p.over_home ? motion::PageTailMs : motion::PageWaitMs;
+    const bool under = p.of && p.of->open;
+    const bool stays = !turned && under && !p.over_page;
+    const double end = page_id.empty() || (p.over_page && (!p.of || under)) ? motion::PageTailMs : motion::PageWaitMs;
     if (!stays && (turned ? now - page_turned < motion::PageTailMs : now - p.left < end))
         return true;
     p.left = -1.0;
@@ -1729,6 +1730,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_m2);
     BuildNew(s);
     Emit(host, o_nx);
+    Send(host, o_nx_day);
     BuildShops2(s);
     Emit(host, o_s2);
     BuildProgress2(s);
