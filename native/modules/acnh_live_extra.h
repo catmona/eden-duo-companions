@@ -125,7 +125,6 @@ public:
         bool book = false, today = false, map = false;
         bool daily = false; ///< checklist facts
 
-        /// What the reader does not read when nobody asks for it.
         void Leave(ExtraSnapshot& x) const {
             x.collect_ok = x.collect_ok && book;
             x.nmp_ok = x.nmp_ok && today;
