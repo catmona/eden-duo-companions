@@ -43,6 +43,7 @@ public:
     /// talk, so being the nearest one is enough. Anyone else has to be in a talk state itself, which is
     /// what keeps door prompts and passers-by out.
     static bool IsHost(std::string_view label);
+    static bool Talks(std::string_view player) { return player.find("Talk") != std::string_view::npos; }
 
     Phase phase = Phase::None;
     std::string who;        ///< the session's partner; kept after the end, for the card's way out
