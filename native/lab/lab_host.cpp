@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -10,6 +11,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <set>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -17,6 +19,7 @@
 #include <variant>
 #include <vector>
 
+#include "acnh_ahead.h"
 #include "acnh_bcsv.h"
 #include "acnh_calendar.h"
 #include "acnh_catalog.h"
@@ -50,6 +53,34 @@ struct Host {
     std::map<std::string, double> now;
 };
 Host g_host;
+
+/// The pictures the module asks for ahead, one landing every `each` ms, as the runtime's workers load them.
+struct Loads {
+    std::atomic<uint64_t> activity{0};
+    std::atomic<int> inflight{0};
+    acnh::ahead::Learned own;
+    std::set<std::string> known;
+    int each = 0;
+    uint64_t free_at = 0;
+
+    void Tick() {
+        const uint64_t now = acnh::live::NowMs();
+        if (inflight > 0) {
+            const int left = free_at > now ? static_cast<int>((free_at - now + each - 1) / each) : 0;
+            if (left < inflight)
+                activity = now;
+            inflight = left;
+        }
+        const auto n = g_host.out.find("ahead.n");
+        const int64_t* count = n == g_host.out.end() ? nullptr : std::get_if<int64_t>(&n->second);
+        for (int64_t i = 0; count && i < *count; ++i)
+            if (const auto at = g_host.out.find("ahead." + std::to_string(i)); at != g_host.out.end())
+                if (const auto* key = std::get_if<std::string>(&at->second); key && known.insert(*key).second) {
+                    free_at = std::max(free_at, now) + each, ++inflight, activity = now;
+                    own.Saw(std::string_view{*key}.substr(std::string_view{"module:acnh/"}.size()));
+                }
+    }
+};
 
 FILE* Open(const std::string& path) {
     for (const auto& r : g_host.roots) {
@@ -884,6 +915,11 @@ int main(int argc, char** argv) {
             acnh::theme::Sentinel("ui/th?n=" + std::to_string(static_cast<int>(n->second)), dot);
         }
         acnh::MapSetFonts(&fonts);
+        Loads loads;
+        loads.each = scn.loads;
+        services.image_activity_ms = scn.loads ? &loads.activity : nullptr;
+        services.image_inflight = scn.loads ? &loads.inflight : nullptr;
+        services.ahead_own = scn.loads ? &loads.own : nullptr;
         acnh::Live* live = acnh::LiveCreate(api, services);
         // WHY: a console page is looked at long after it was opened, so a row's page is open from the first publish
         acnh::lab::Scenario start = scn, rest = scn;
@@ -956,6 +992,8 @@ int main(int argc, char** argv) {
             acnh::lab::AdvanceMs(scn.step_ms);
             acnh::LiveSample(live, api);
             acnh::LiveTick(live, api);
+            if (scn.loads)
+                loads.Tick();
             hand_over();
         }
         for (int n = 0; n < 1000 && hand_over(); ++n) {
