@@ -175,7 +175,7 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         int held = 0, stor = 0;
         count_of(it.id, held, stor);
         FactTags(o_pmo, widths, "pmo.v.", kFactKeys, kFactWords,
-                 std::array<std::string, 3>{e > 0 ? Num(e) : "", Num(held), s.chest.empty() ? "" : Num(stor)});
+                 std::array<std::string, 3>{e > 0 ? Num(e) : "", Num(held) + StackWord(it.id, held, false), s.chest.empty() ? "" : Num(stor)});
     } else {
         o_pmo.I("pmo.kicon.on", 0);
         o_pmo.I("pmo.kicon.off", 0);

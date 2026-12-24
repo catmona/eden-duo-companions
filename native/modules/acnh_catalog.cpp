@@ -67,12 +67,18 @@ const Bcsv* Catalog::Table(std::string_view name) {
     std::scoped_lock lock{mutex};
     if (const auto it = tables.find(name); it != tables.end())
         return it->second.get();
+    const auto now = std::chrono::steady_clock::now();
+    const auto f = failed.find(name);
+    if (f != failed.end() && now - f->second < std::chrono::seconds{2})
+        return nullptr;
     std::vector<uint8_t> bytes;
-    if (!romfs.Read("Bcsv/" + std::string{name} + ".bcsv", bytes))
-        return nullptr;
     auto t = std::make_unique<Bcsv>();
-    if (!t->Parse(std::move(bytes)))
+    if (!romfs.Read("Bcsv/" + std::string{name} + ".bcsv", bytes) || !t->Parse(std::move(bytes))) {
+        failed.insert_or_assign(std::string{name}, now);
         return nullptr;
+    }
+    if (f != failed.end())
+        failed.erase(f);
     const Bcsv* raw = t.get();
     tables.emplace(std::string{name}, std::move(t));
     return raw;

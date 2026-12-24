@@ -57,6 +57,11 @@ namespace acnh {
 uint32_t CritterHours(Catalog& cat, int kind, uint16_t item, int mo, int hemi);
 bool CritterHoursRead(Catalog& cat, int kind);
 uint32_t CritterToday(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s);
+uint32_t CritterTomorrow(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s);
+std::string CrittersUnread(const live::LiveSnapshot& s, bool de);
+inline const char* MoreDe(int n, int kind) {
+    return n != 1 ? " weitere" : kind == 1 ? " weiterer" : " weiteres";
+}
 
 /// Width the runtime measures for `text` at text_scale 10 with the package font ("ui:40":
 /// Seurat-B + ParkExt from the player's romfs), i.e. Canvas::MeasureText(text, 10).
@@ -110,11 +115,12 @@ NmTitle NmFitTitle(Catalog& cat, TextWidth& widths, Lang l, const std::string& l
 inline constexpr int MzNameW = 138;
 /// `t` on one line, or two broken after a space or hyphen, every line inside NameFits(wrap) at `px`; with `hyphenate`
 /// next two lines with a word split by a hyphen (3 letters or more each side), then three lines; *extra = lines - 1.
-std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* extra, bool hyphenate);
+std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* extra, bool hyphenate,
+                      bool words_first = false);
 
 // WHY: critic 12-20/21 (D1): facts as plates sharing one row, icon, word and number on one centred line; pipeline patch_r1220pages.py tags() places the widgets
-constexpr int TagRow = 872, TagGap2 = 34, TagIcon = 40, TagGap = 10;
-constexpr int TagW(int n) { return n <= 0 ? 0 : (TagRow - (n - 1) * TagGap2) / n; }
+constexpr int TagRow = 872, TagOne = 340, TagGap2 = 34, TagIcon = 40, TagGap = 10;
+constexpr int TagW(int n) { return n <= 0 ? 0 : n == 1 ? TagOne : (TagRow - (n - 1) * TagGap2) / n; }
 template <class O, size_t N>
 void FactTags(O& o, TextWidth& w, const std::string& pre, const std::array<const char*, N>& keys,
               const std::array<std::string, N>& words, const std::array<std::string, N>& vals) {

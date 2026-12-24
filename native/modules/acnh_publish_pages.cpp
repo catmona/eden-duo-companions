@@ -196,6 +196,17 @@ uint32_t CritterToday(Catalog& cat, int kind, uint16_t item, const live::LiveSna
     return s.d == 1 && s.h < 5 ? critday::OverFirst(ActiveHours(cat, kind, item, (s.mo + 10) % 12 + 1, s.hemi), m) : m;
 }
 
+uint32_t CritterTomorrow(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s) {
+    return ActiveHours(cat, kind, item, s.d >= cal::MonthDays(s.y, s.mo) ? s.mo % 12 + 1 : s.mo, s.hemi);
+}
+
+std::string CrittersUnread(const live::LiveSnapshot& s, bool de) {
+    return !s.clock_ok ? (de ? "Die Inselzeit ist nicht zu sehen" : "The island's time can't be seen")
+           : s.hemi < 0 ? (de ? "Die Jahreszeit deiner Insel ist nicht bekannt" : "Your island's season isn't known")
+           : de         ? "Die Liste der Tiere ist nicht lesbar"
+                        : "The list of creatures can't be read";
+}
+
 void Publisher::BuildBag(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     uint64_t key = Mix(0xba9, static_cast<uint64_t>(lang + 1));
@@ -566,6 +577,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     o_crit.T("crit.don.txt", std::to_string(n_donated) + (de ? " gespendet" : " donated"));
     o_crit.T("crit.empty.txt", !crit_rows.empty() ? ""
                                : crit_filter == 2 ? (de ? "Du hast alle gefangen!" : "You caught them all!")
+                               : !s.clock_ok || s.hemi < 0 || !CritterHoursRead(*cat, k) ? CrittersUnread(s, de)
                                : de               ? "Diesen Monat gibt es nichts zu fangen"
                                                   : "Nothing to catch this month");
     o_crit.I("crit.list", crit_list);
@@ -1208,7 +1220,7 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
                 stor += StackCount(cat, c);
         FactTags(o_bag, widths, "pk.v.", std::array<const char*, 3>{"sell", "held", "stor"},
                  std::array<std::string, 3>{de ? "Verkaufspreis" : "Sells for", de ? "Dabei" : "With you", de ? "Im Lager" : "In storage"},
-                 std::array<std::string, 3>{sell > 0 ? Num(sell) : "", Num(held), chest ? Num(stor) : ""});
+                 std::array<std::string, 3>{sell > 0 ? Num(sell) : "", Num(held) + StackWord(it.id, held, de), chest ? Num(stor) : ""});
     }
     // WHY: Nook's pays ItemParam price / 4, the island's own fruit / 20
     const int free_ = std::max(0, s.pocket_slots - used);

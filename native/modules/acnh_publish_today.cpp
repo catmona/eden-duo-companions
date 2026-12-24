@@ -195,7 +195,9 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     key = Mix(key, (uint64_t(xs.nmp_ok) << 40) | static_cast<uint32_t>(xs.five_quest + 1));
     for (const auto& v : xs.visitors)
         key = MixStr(key, v);
-    key = Mix(key, static_cast<uint64_t>(xs.kk_ok));
+    key = Mix(key, (static_cast<uint64_t>(xs.online) << 3) | (static_cast<uint64_t>(s.personal_ok) << 2) |
+                       (static_cast<uint64_t>(xs.kk_ok) << 1) | (s.case_table ? 1 : 0));
+    key = MixBytes(key, s.nmp_bonus.data(), sizeof(s.nmp_bonus));
     key = MixBytes(key, xs.kk_land.data(), xs.kk_land.size() * 2);
     key = MixBytes(key, xs.kk_temp.data(), xs.kk_temp.size() * 2);
     for (const auto& p : xs.kk_players)

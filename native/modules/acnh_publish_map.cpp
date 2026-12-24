@@ -1012,6 +1012,7 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     const bool ok = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 && s.donated_ok &&
                     CritterHoursRead(*cat, 1);
     uint64_t key = Mix(0xf15b, static_cast<uint64_t>(lang + 2));
+    key = Mix(key, (static_cast<uint64_t>(s.y) << 1) | (s.case_table ? 1 : 0));
     key = Mix(key, static_cast<uint64_t>(s.weather_today + 2));
     key = Mix(key, ok ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = MixBytes(key, s.donated.data(), s.donated.size() * 2);
@@ -1086,9 +1087,11 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
         const uint32_t own = CritterToday(*cat, r.k, r.item, s);
         const int need = CritterWeather(*cat, r.k, r.item);
         const uint32_t hrs = critday::Look(own, need, WeatherDay(s), s.h).out;
-        if (const int end = critday::OutTill(own, hrs, need, s.h); hrs != 0xffffffu && end < 0)
+        const uint32_t morrow = CritterTomorrow(*cat, r.k, r.item, s);
+        if (critday::AllDay(hrs, morrow)) {
+        } else if (const int end = critday::OutTill(own, hrs, need, s.h, morrow); end < 0) {
             when = critday::WhileText(need, de);
-        else if (hrs != 0xffffffu) {
+        } else {
             const int h12 = end % 12 == 0 ? 12 : end % 12;
             when = std::string{de ? "bis " : "to "} +
                    (de ? std::to_string(end) + " Uhr" : std::to_string(h12) + (end < 12 ? " AM" : " PM"));
@@ -1119,7 +1122,7 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     }
     std::string more;
     if (rows.size() > shown) {
-        more = std::to_string(rows.size() - shown) + (de ? " weitere, billiger" : " more, cheaper");
+        more = std::to_string(rows.size() - shown) + (de ? std::string{MoreDe(static_cast<int>(rows.size() - shown), 1)} + ", billiger" : " more, cheaper");
         if (rows[shown].price)
             more += (de ? ", bis " : ", up to ") + Num(rows[shown].price);
     }
@@ -1201,6 +1204,7 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
     const bool ok = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 && s.donated_ok &&
                     CritterHoursRead(*cat, kind);
     uint64_t key = Mix(0x7001 + kind, static_cast<uint64_t>(lang + 2));
+    key = Mix(key, s.case_table != nullptr);
     key = Mix(key, ok ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = MixBytes(key, s.donated.data(), s.donated.size() * 2);
     key = Mix(key, static_cast<uint64_t>(s.weather_today + 2));
@@ -1210,7 +1214,7 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
     o.key = key;
     const std::string P = std::string{px} + ".";
     o.I(P + "ok", ok ? 1 : 0);
-    int unsure = 0;
+    int unsure = 0, open = 0;
     const bool de = lang == static_cast<int>(Lang::EUde);
     struct Row {
         uint16_t uid, item;
@@ -1228,6 +1232,7 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
                                                         CritterWeather(*cat, kind, c.item), sky, s.h);
             const uint32_t hrs = out.yes;
             unsure += sky.size() == 24 && ((out.maybe >> s.h) & 1);
+            open += (out.maybe >> s.h) & 1;
             const auto* it = cat->FindItem(c.item);
             const int64_t price = it && it->price > 0 ? it->price / 4 : 0;
             if (hrs & (1u << s.h)) {
@@ -1269,12 +1274,13 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
         if (!ok) {
         } else if (i >= shown) {
         } else if (card == 0 && total == 0) {
-            nm = unsure ? (de ? "Es schneit" : "It's snowing") : de ? "Alles gespendet" : "All donated";
-            sub = unsure      ? (de ? "unsicher, was jetzt da ist" : "not sure which bugs are out")
+            nm = unsure ? (de ? "Es schneit" : "It's snowing")
+                 : open ? (de ? "Je nach Wetter" : "It depends") : de ? "Alles gespendet" : "All donated";
+            sub = open        ? (de ? "was da ist, hängt vom Wetter ab" : "the weather decides which bugs are out")
                   : kind == 0 ? (de ? "jedes Insekt, das jetzt da ist" : "every bug out at this hour")
                               : (de ? "jedes Meerestier, das jetzt da ist" : "every sea creature out now");
         } else if (i == shown - 1 && total > shown) {
-            nm = std::to_string(total - i) + (de ? " weitere" : " more");
+            nm = std::to_string(total - i) + (de ? MoreDe(total - i, kind) : " more");
             icon = std::string{Key} + "ui/crit/pic/" + std::to_string(kind) + "/" + std::to_string(rows[i].uid) +
                    "?w=64&h=64";
             if (rows[i].price)

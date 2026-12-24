@@ -127,13 +127,14 @@ bool Lines(TextWidth& w, const std::string& t, int px, int fit, int left, int hy
 } // namespace
 
 // WHY: the runtime wraps a name past NameFits on its own and the lab does not, so the break is made here for both
-std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* extra, bool hyphenate) {
+std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* extra, bool hyphenate, bool words_first) {
     *extra = 0;
     const int fit = NameFits(wrap);
     std::vector<std::string> lines;
-    static constexpr int Try[][2] = {{2, 0}, {2, 1}, {3, 0}, {3, 1}, {2, 2}, {3, 2}};
+    static constexpr int Tries[2][6][2] = {{{2, 0}, {2, 1}, {3, 0}, {3, 1}, {2, 2}, {3, 2}},
+                                           {{2, 0}, {3, 0}, {2, 1}, {3, 1}, {2, 2}, {3, 2}}};
     bool done = false;
-    for (const auto& [n, h] : Try)
+    for (const auto& [n, h] : Tries[words_first])
         if (!done && (h == 0 || hyphenate) && (n == 2 || hyphenate)) {
             lines.clear();
             done = Lines(w, t, px, fit, n, h, &lines);
@@ -151,7 +152,7 @@ std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int*
 }
 
 namespace {
-constexpr int MusTextW = 198, NameLine = 22;
+constexpr int MusTextW = 198, NameLine = 22, NameRise = 28;
 
 bool Prop(const char* name) {
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
@@ -192,12 +193,12 @@ std::vector<int> HoursLeft(int h) {
     return v;
 }
 
-std::string WhenText(uint32_t own, int need, uint32_t hrs, int h, bool de, bool* now) {
+std::string WhenText(uint32_t own, uint32_t tomorrow, int need, uint32_t hrs, int h, bool de, bool* now) {
     *now = hrs & (1u << h);
-    if (hrs == 0xffffffu)
+    if (critday::AllDay(hrs, tomorrow))
         return de ? "ganztags" : "all day";
     if (*now) {
-        const int end = critday::OutTill(own, hrs, need, h);
+        const int end = critday::OutTill(own, hrs, need, h, tomorrow);
         return end < 0 ? critday::WhileText(need, de) : (de ? "bis " : "until ") + ClockText(end, de);
     }
     for (const int x : HoursLeft(h))
@@ -246,7 +247,7 @@ void FossilSplit(const std::string& en, std::string& set, std::string& part) {
 void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     const bool force = Prop("debug.acnh.museum");
-    const bool ok = cat && lang >= 0 && mus_known && !wings[0].items.empty();
+    const bool ok = cat && lang >= 0 && mus_known && s.donated_ok && !wings[0].items.empty();
     const bool clk = ok && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 &&
                      CritterHoursRead(*cat, 0) && CritterHoursRead(*cat, 1) && CritterHoursRead(*cat, 2);
     const bool here = force || s.stage_name.starts_with("IdrMuseum");
@@ -257,6 +258,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     key = Mix(key, (uint64_t(ok) << 1) | uint64_t(clk) | (uint64_t(force) << 2) | (uint64_t(here) << 3) |
                        (uint64_t(mm_visit) << 4) | (uint64_t(s.clock_ok) << 32));
     key = Mix(key, clk ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
+    key = Mix(key, (static_cast<uint64_t>(s.y) << 16) | (static_cast<uint64_t>(s.hemi + 1) << 8) | (s.case_table ? 1 : 0));
     key = Mix(key, static_cast<uint64_t>(s.weather_today + 2));
     key = Mix(key, mus_key);
     key = Mix(key, xs.collect_ok ? MixBytes(1, xs.collect_bits.data(), xs.collect_bits.size()) : 0);
@@ -316,11 +318,11 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         int k;
         uint16_t uid, item;
         int64_t price;
-        uint32_t own, hrs;
+        uint32_t own, hrs, tomorrow;
         int need;
     };
     std::vector<Row> now, later, rare;
-    int unsure = 0, open = 0;
+    int unsure = 0, open = 0, open_bugs = 0;
     const std::vector<int> sky = WeatherDay(s);
     if (clk)
         for (int k = 0; k < 3; ++k)
@@ -330,13 +332,14 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
                 const critday::Under out = critday::Weather(own, need, sky, s.h);
                 const uint32_t hrs = out.yes;
                 open += !donated.contains(c.item) && (out.maybe >> s.h & 1);
+                open_bugs += k != 1 && !donated.contains(c.item) && (out.maybe >> s.h & 1);
                 unsure += sky.size() == 24 && !donated.contains(c.item) && (out.maybe >> s.h & 1);
                 if (!hrs)
                     continue;
                 const auto* it = cat->FindItem(c.item);
-                const Row r{k, c.uid, c.item, it && it->price > 0 ? it->price / 4 : 0, own, hrs, need};
+                const Row r{k, c.uid, c.item, it && it->price > 0 ? it->price / 4 : 0, own, hrs, CritterTomorrow(*cat, k, c.item, s), need};
                 bool out_now = false;
-                const bool today = !WhenText(own, need, hrs, s.h, de, &out_now).empty();
+                const bool today = !WhenText(own, r.tomorrow, need, hrs, s.h, de, &out_now).empty();
                 if (!donated.contains(c.item)) {
                     if (out_now)
                         now.push_back(r);
@@ -359,7 +362,9 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         std::string t;
         if (clk && (nb || ns)) {
             t = (de ? "Museum: " : "Museum: ") + std::to_string(nb + ns) + (de ? " jetzt zu fangen" : " to catch now");
-        } else if (clk && unsure) {
+        } else if (clk && open_bugs && sky.size() != 24) {
+            t = de ? "Museum: Was da ist, hängt vom Wetter ab" : "Museum: what is out depends on the weather";
+        } else if (clk && open_bugs) {
             t = de ? "Museum: bei Schnee unsicher, was da ist" : "Museum: not sure what is out in the snow";
         } else if (clk) {
             t = de ? "Museum: alle Insekten und Meerestiere von jetzt gespendet"
@@ -369,7 +374,18 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         o.I("mm.bar.ok", t.empty() ? 0 : 1);
     }
     const size_t rr = xs.collect_ok ? std::min<size_t>(rare.size(), 3) : 0;
-    const size_t rows = std::min<size_t>(now.size(), 5);
+    size_t rows = std::min<size_t>(now.size(), 5);
+    std::string out_name[5];
+    int more_lines[5] = {}, row_lines[3] = {}, row_dy[3] = {};
+    for (size_t i = 0; i < rows; ++i)
+        out_name[i] = BreakName(widths, name(now[i].item), 26, MusTextW, &more_lines[i], true, true);
+    // WHY: a name grows upward, so a row with a name of two or three lines is taller and two rows fill the card
+    if (std::any_of(more_lines, more_lines + rows, [](int n) { return n > 0; }))
+        rows = std::min<size_t>(rows, 4);
+    for (size_t i = 0; i < rows; ++i)
+        row_lines[i / 2] = std::max(row_lines[i / 2], more_lines[i]);
+    row_dy[0] = row_lines[0] ? row_lines[0] * NameRise - 8 : 0;
+    row_dy[1] = row_dy[0] + row_lines[1] * NameRise;
     for (size_t i = 0; i < 5; ++i) {
         const std::string p = "mm.out." + std::to_string(i) + ".";
         if (i >= rows) {
@@ -377,30 +393,31 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
                 o.T(p + f, "");
             o.I(p + "bx", 0);
             o.I(p + "ny", 0);
+            o.I(p + "dy", 0);
             continue;
         }
         const Row& r = now[i];
         const CritterInfo info = FindCritterInfo(*cat, r.k, r.item);
         bool on = false;
         std::string place = r.k == 2 ? (de ? "Tauchen" : "Diving") : info.place[de ? 1 : 0];
-        const std::string when = WhenText(r.own, r.need, r.hrs, s.h, de, &on);
+        const std::string when = WhenText(r.own, r.tomorrow, r.need, r.hrs, s.h, de, &on);
         const auto join = [&] { return place + (place.empty() ? "" : ", ") + when; };
         // WHY: the line under the name is one line (pipeline patch_rdmap1.py MUS_W) so the price row stays level across the row
         if (DrawnW(widths, join(), 20) > NameFits(MusTextW))
             place = place.substr(0, place.find(" ("));
         std::string sub = DrawnW(widths, join(), 20) > NameFits(MusTextW) ? when : join();
-        int two = 0;
-        const std::string nm = BreakName(widths, name(r.item), 26, MusTextW, &two, false);
         o.T(p + "icon", pic(r, 96, 58));
-        o.T(p + "name", nm);
-        o.I(p + "ny", two ? -28 : 0);
+        o.T(p + "name", out_name[i]);
+        o.I(p + "ny", row_dy[i / 2] - more_lines[i] * NameRise);
+        o.I(p + "dy", row_dy[i / 2]);
         o.T(p + "sub", sub);
         o.T(p + "price", r.price ? Num(r.price) : "");
         o.I(p + "bx", r.price ? -DrawnW(widths, Num(r.price), 26) : 0);
     }
-    o.I("mm.out.n", clk ? static_cast<int64_t>(rows) : ok && s.clock_ok ? 0 : -1);
+    o.I("mm.out.n", lang < 0 ? -1 : static_cast<int64_t>(rows));
     o.T("mm.none", rows     ? ""
-                   : !clk   ? (de ? "Was da ist, ist nicht zu sehen" : "What is out can't be seen")
+                   : !ok    ? (de ? "Die Museumsliste ist nicht lesbar" : "The museum's list can't be read")
+                   : !clk   ? CrittersUnread(s, de)
                    : unsure ? (de ? "Bei Schnee unsicher, was da ist" : "Not sure what is out in the snow")
                    : open   ? (de ? "Was da ist, hängt vom Wetter ab" : "What is out depends on the weather")
                    : de     ? "Alles, was jetzt da ist, ist gespendet"
@@ -409,7 +426,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     if (clk && (now.size() > rows || !later.empty())) {
         const size_t m = now.size() - rows;
         if (m)
-            more = std::to_string(m) + (de ? " weitere jetzt da" : " more out now");
+            more = std::to_string(m) + (de ? MoreDe(static_cast<int>(m), now[rows].k) : " more") + (de ? " jetzt da" : " out now");
         if (!later.empty())
             more += (more.empty() ? "" : ", ") + std::to_string(later.size()) +
                     (de ? " später heute" : " later today");
@@ -475,7 +492,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         }
         const Row& r = rare[i];
         bool on = false;
-        const std::string when = WhenText(r.own, r.need, r.hrs, s.h, de, &on);
+        const std::string when = WhenText(r.own, r.tomorrow, r.need, r.hrs, s.h, de, &on);
         o.T(p + "icon", pic(r, 96, 58));
         o.T(p + "name", name(r.item));
         o.T(p + "sub", std::string{KindWord(r.k, de)} + ", " + when);
@@ -495,6 +512,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     mz_was = on;
     uint64_t key = Mix(0x3157, static_cast<uint64_t>(lang + 2));
     key = Mix(key, (uint64_t(on) << 1) | uint64_t(clk) | (uint64_t(mz_visit) << 2));
+    key = Mix(key, s.case_table != nullptr);
     key = Mix(key, clk ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = Mix(key, xs.collect_ok ? MixBytes(1, xs.collect_bits.data(), xs.collect_bits.size()) : 0);
     const int slots = std::min<int>(s.pocket_slots, 40);
@@ -517,6 +535,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         int64_t price;
     };
     std::vector<Row> kind_rows[3], kind_finds[3];
+    int wet[3] = {};
     const auto in_book = [&](int k, uint16_t item) {
         const auto& book = cat->Book(k);
         return std::any_of(book.begin(), book.end(), [&](const auto& c) { return c.item == item; });
@@ -529,8 +548,10 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
                 if (xs.Collected(c.item) || !(CritterToday(*cat, k, c.item, s) & (1u << s.h)))
                     continue;
                 // WHY: the tour island's own weather is not read, so what needs rain is not promised there
-                if (k < 2 && (!in_book(k, c.item) || CritterWeather(*cat, k, c.item) == 4))
+                if (k < 2 && (!in_book(k, c.item) || CritterWeather(*cat, k, c.item) == 4)) {
+                    wet[k] += in_book(k, c.item);
                     continue;
+                }
                 const auto* it = cat->FindItem(c.item);
                 // WHY: the dive table (SeafoodStatusParam) also holds the Pearl (UnitIconPearl) and the communicator part (UnitIconPirateQuest); ItemParam names the 40 creatures "FtrDiveFish.."
                 if (k == 2 && it && !it->res_name.starts_with("FtrDiveFish")) {
@@ -565,7 +586,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     int band_rows[3] = {};
     for (int k = 0; k < 3; ++k)
         band_rows[k] = kind_rows[k].empty() ? 0 : 1;
-    auto has_more = [&](int k) { return static_cast<int>(kind_rows[k].size()) > band_rows[k] * PerRow; };
+    auto has_more = [&](int k) { return band_rows[k] > 0 && (wet[k] || static_cast<int>(kind_rows[k].size()) > band_rows[k] * PerRow); };
     auto last_top = [&](int k) { return row_at[k][band_rows[k] - 1]; };
     auto band_h = [&](int k) {
         return HeadH + (band_rows[k] ? last_top(k) + row_h[k][band_rows[k] - 1] : EmptyH) + (has_more(k) ? MoreGap + MoreH : 0);
@@ -606,7 +627,10 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         o.I(p + "my", band_rows[k] > 0 ? top_y + last_top(k) + row_h[k][band_rows[k] - 1] + MoreGap - RowH : top_y);
         band_y += band_h(k) + BandGap;
         o.I(p + "n", ok ? static_cast<int64_t>(rows.size()) : -1);
-        o.T(p + "none", ok && rows.empty() ? (de ? "Gerade nichts Neues" : "Nothing new out now") : "");
+        o.T(p + "none", ok && rows.empty() ? wet[k] ? (de ? "Nichts Neues, außer bei Regen" : "Nothing new unless it rains")
+                                               : de ? "Gerade nichts Neues"
+                                                    : "Nothing new out now"
+                                             : "");
         static const char* const En[] = {"bugs", "fish", "sea creatures"};
         static const char* const De[] = {"Insekten", "Fische", "Meerestiere"};
         const int64_t top = rows.empty() ? 0 : rows.front().price;
@@ -628,7 +652,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             for (size_t i = 0; i < n; ++i)
                 names += (i ? ", " : "") + ItemTitle(s, rows[i].item);
             if (n < rows.size())
-                names += (de ? " und " : " and ") + std::to_string(rows.size() - n) + (de ? " weitere" : " more");
+                names += (de ? " und " : " and ") + std::to_string(rows.size() - n) + (de ? MoreDe(static_cast<int>(rows.size() - n), k) : " more");
             names += tail;
             if (DrawnW(widths, names, 20) <= 600) // WHY: about 10% of the room is kept for the runtime font
                 break;
@@ -636,9 +660,12 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         o.T(p + "names", names);
         const size_t pn = std::min<size_t>(rows.size(), static_cast<size_t>(band_rows[k] * PerRow));
         o.I(p + "pn", static_cast<int64_t>(pn));
-        o.T(p + "more", rows.size() > pn ? (de ? "und " : "and ") + std::to_string(rows.size() - pn) +
-                                               (de ? " weitere" : " more")
-                                         : std::string{});
+        std::string more = rows.size() > pn ? (de ? "und " : "and ") + std::to_string(rows.size() - pn) +
+                                                  (de ? MoreDe(static_cast<int>(rows.size() - pn), k) : " more")
+                                            : std::string{};
+        if (pn && wet[k])
+            more += (more.empty() ? "" : ", ") + (de ? "bei Regen noch " + std::to_string(wet[k]) : std::to_string(wet[k]) + " more if it rains");
+        o.T(p + "more", more);
         for (size_t i = 0; i < 12; ++i) {
             const std::string q = p + std::to_string(i) + ".";
             o.T(q + "pic", i < pn ? std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" +

@@ -60,18 +60,24 @@ inline Outlook Look(uint32_t hours, int need, const std::vector<int>& sky, int h
 }
 
 // WHY: the weather is read up to 5 AM; -1 is a creature that would stay on past it
-constexpr int OutTill(uint32_t own, uint32_t out, int need, int from) {
+// WHY: on a month's last day the next day's hours (tomorrow) are the next month's
+constexpr uint32_t SameHours = 0xffffffffu;
+constexpr int OutTill(uint32_t own, uint32_t out, int need, int from, uint32_t tomorrow = SameHours) {
     for (int n = 1; n < 24; ++n) {
         const int x = (from + n) % 24;
-        if (x == 5 && need != 7 && ((own >> 5) & 1))
+        const bool next = tomorrow != SameHours && from + n >= 24 && x >= 5;
+        if (x == 5 && need != 7 && (((next ? tomorrow : own) >> 5) & 1))
             return -1;
-        if (!((out >> x) & 1))
+        if (!(((next ? tomorrow : out) >> x) & 1))
             return x;
     }
     return from % 24;
 }
+constexpr bool AllDay(uint32_t out, uint32_t tomorrow) {
+    return out == 0xffffffu && ((tomorrow >> 5) & 1);
+}
 inline const char* WhileText(int need, bool de) {
-    return need == 4 ? (de ? "solange es regnet" : "while it rains") : de ? "solange es trocken ist" : "while it stays dry";
+    return need == 4 ? (de ? "nur bei Regen" : "while it rains") : de ? "nur ohne Regen" : "while it stays dry";
 }
 
 struct Waits {

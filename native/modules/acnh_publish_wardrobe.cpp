@@ -89,6 +89,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
             res.push_back(std::move(e));
         }
     uint64_t key = Mix(Mix(id, static_cast<uint64_t>(lang)), s.chest_hash);
+    key = Mix(key, s.case_table != nullptr);
     key = Mix(Mix(key, rkey), static_cast<uint64_t>(s.chest.size()));
     key = Mix(key, s.pockets_ok ? 1 : 0);
     if (s.pockets_ok)

@@ -151,6 +151,14 @@ int main() {
     CHECK(OutTill(0xff00ffu, 0xff00ffu, 7, 22) == 8);
     CHECK(OutTill(0xff00ffu, 0xff00ffu, 3, 22) == -1);
 
+    constexpr uint32_t Gone = 0, Char = 0xff01ffu;
+    CHECK(OutTill(Char, Char, 7, 22, Char) == 9 && OutTill(Char, Char, 7, 22, Gone) == 5);
+    CHECK(OutTill(Char, Char, 3, 22, Char) == -1 && OutTill(Char, Char, 3, 22, Gone) == 5);
+    CHECK(OutTill(Char, Char, 7, 2, Gone) == 9);
+    CHECK(OutTill(All, All, 7, 10, Gone) == 5 && OutTill(All, dry_out, 3, 16, Gone) == 5);
+    CHECK(OutTill(0x7fff0u, 0x7fff0u, 7, 10, Gone) == 19);
+    CHECK(AllDay(All, All) && !AllDay(All, Gone) && !AllDay(Char, Char));
+
     std::printf("%s\n", fails ? "FAIL" : "acnh_crit_sky_test ok");
     return fails ? 1 : 0;
 }

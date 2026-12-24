@@ -427,6 +427,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         key = MixStr(key, r.label);
     key = MixStr(key, ev.bday);
     key = MixStr(MixStr(key, place_bar_lab), place_bar_ic);
+    key = Mix(key, mus_give.size());
     const int64_t now_full = static_cast<int64_t>(live::NowMs());
     key = Mix(key, ev_new.Key(now_full));
     if (o_events.key == key)
@@ -629,7 +630,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
                 lab = facts::Heavier(wx_turn_to, t) ? wx_word(t) + L(", heavy from ", ", stark ab ") + clock_text(wx_turn)
                                                     : wx_word(t) + L(" till ", " bis ") + clock_text(wx_turn);
             else
-                lab = wx_word(t) + (wx_h < 0 ? (s.h >= 5 && s.h < 18 ? L(" all day", " den ganzen Tag") : L(" till ", " bis ") + clock_text(5))
+                lab = wx_word(t) + (wx_h < 0 ? (s.h >= 5 && s.h < 18 ? L(" all day", " den ganzen Tag") : std::string{L(" tonight", " heute Nacht")})
                                          : (now_wet ? L(" till ", " bis ") : L(" from ", " ab ")) + clock_text(wx_h));
             ic = std::string{Key} + "ui/today/wx/" + std::to_string(t) + "?s=48&sky=1" +
                  (s.h < 6 || s.h >= 19 ? "&n=1" : "");

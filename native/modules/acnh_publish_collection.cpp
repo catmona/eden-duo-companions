@@ -155,6 +155,7 @@ void Publisher::BuildArtV5(const live::LiveSnapshot& s) {
         return false;
     };
     uint64_t key = Mix(Mix(Mix(static_cast<uint64_t>(lang), static_cast<uint64_t>(at)), s.chest_hash), s.visitor_ok);
+    key = Mix(key, s.case_table != nullptr);
     key = MixStr(key, s.visitor_label);
     for (const auto d : s.donated)
         key = Mix(key, d);

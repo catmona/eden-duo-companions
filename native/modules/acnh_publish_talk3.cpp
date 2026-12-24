@@ -63,7 +63,8 @@ std::string Hour12(int h) {
 constexpr uint16_t Ornaments[] = {5730, 5731, 5732};
 
 // WHY: the newday page's layout (acnh-v3/h/patch_v5rdhome1.py newday4): the date strip moves up by the today row's height when there is no today row
-constexpr int NdTodayH = -392;
+constexpr int NdTodayH = -392, NdRowH = -196;
+constexpr int NdRowRoom = 1112, NdRowText = 156;
 
 int NdColX(int k, int n) {
     return n <= 0 ? 0 : 1112 * (2 * k + 1) / (2 * n) - 1112 / 2;
@@ -122,7 +123,9 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
     const bool on = days && (force == '1' || today == xe);
     uint64_t key = Mix(0x7a13, static_cast<uint64_t>(lang + 2));
     key = Mix(key, (uint64_t(on) << 40) | uint64_t(today & 0xFFFFFFFF));
+    key = Mix(key, (uint64_t(s.hemi + 1) << 1) | (s.case_table ? 1 : 0));
     if (on) {
+        key = Mix(key, static_cast<uint64_t>(PlayerFlag(s, "HasLookMyHouseExplain") + 2));
         key = MixItems(key, s.pockets);
         key = MixItems(key, s.chest);
         key = MixBytes(key, s.recipe_collect.data(), s.recipe_collect.size() * sizeof(s.recipe_collect[0]));
@@ -278,6 +281,10 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
         key = Mix(key, (uint64_t(s.kabu_sun) << 20) ^ uint64_t(s.weather_today + 1) ^ (uint64_t(s.visitor_today) << 12));
         key = MixStr(key, s.visitor_label);
         key = Mix(key, xs.kk_ok ? MixBytes(1, xs.kk_land.data(), xs.kk_land.size() * sizeof(xs.kk_land[0])) : 0);
+        key = MixBytes(key, xs.kk_temp.data(), xs.kk_temp.size() * sizeof(xs.kk_temp[0]));
+        for (const auto& p : xs.kk_players)
+            key = Mix(key, (uint64_t(p.count + 1) << 40) | (uint64_t(p.y) << 16) | (uint64_t(p.m) << 8) | uint64_t(p.d));
+        key = Mix(key, (uint64_t(xs.online) << 1) | (s.case_table ? 1 : 0));
         for (const auto& r : s.residents)
             key = Mix(key, (uint64_t(r.present) << 16) | (uint64_t(r.species) << 8) | r.variant);
         const auto& w = fw.Counts();
@@ -506,11 +513,18 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     const int tn = static_cast<int>(now.size()), cn = static_cast<int>(soon.size());
     o.I("nd.tn", tn);
     o.I("nd.cn", cn);
-    o.I("nd.hk", (tn > 0 ? 5 : 0) + cn);
-    o.I("nd.cy", tn > 0 ? 0 : NdTodayH);
+    // WHY: patch_r1223fu30.py _one_row draws a single fact as a row, on a card NdRowH lower (nd.hk 10: with dates, 11: without)
+    const bool one = tn == 1;
+    o.I("nd.hk", one ? (cn > 0 ? 10 : 11) : (tn > 0 ? 5 : 0) + cn);
+    o.I("nd.cy", one ? NdRowH : tn > 0 ? 0 : NdTodayH);
+    o.I("nd.one.on", one ? 1 : 0);
+    if (one) {
+        const int text = std::max(widths.Measure(now[0].l1) * 7 / 10, widths.Measure(now[0].l2) * 4 / 10);
+        o.I("nd.one.x", (NdRowRoom - NdRowText - std::min(text, NdRowRoom - NdRowText)) / 2);
+    }
     for (int k = 0; k < 3; ++k) {
         const std::string p = "nd.t" + std::to_string(k) + ".";
-        o.I(p + "on", k < tn ? 1 : 0);
+        o.I(p + "on", k < tn && !one ? 1 : 0);
         if (k >= tn)
             continue;
         o.I(p + "x", NdColX(k, tn));

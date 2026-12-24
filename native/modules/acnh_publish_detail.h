@@ -12,6 +12,7 @@
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
+#include "acnh_field.h"
 #include "acnh_live.h"
 #include "core/mods/modules/dsmod_module_sdk.h"
 
@@ -75,6 +76,10 @@ inline std::string ItemArt(Catalog& cat, uint16_t id, int px) {
     }
     const std::string q = "?s=" + std::to_string(px) + "&trim=1";
     return std::string{Key} + (arc.empty() ? "icon/item/" + std::to_string(id) + q : "icon/ftr/" + arc + q);
+}
+
+inline const char* StackWord(uint16_t id, int n, bool de) {
+    return n <= 0 || field::Turnips(id) <= 0 ? "" : de ? " Stapel" : n == 1 ? " stack" : " stacks";
 }
 
 inline int StackCount(Catalog& cat, const live::Item& it) {
