@@ -297,9 +297,9 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         o_today.T("pass.reg.txt", reg);
     }
     o_today.I("miles.st", s.miles < 0 ? 1 : 2);
+    o_today.I("miles.txt.w", s.miles < 0 ? 0 : widths.Measure(Num(s.miles)));
     if (s.miles >= 0) {
         o_today.T("miles.txt", Num(s.miles));
-        o_today.I("miles.txt.w", widths.Measure(Num(s.miles)));
         // WHY: the Nook Stop's Nook Miles Ticket costs 2,000 miles
         const bool de = l == Lang::EUde;
         const int64_t nmt = s.miles / 2000;

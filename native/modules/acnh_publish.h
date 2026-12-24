@@ -646,6 +646,7 @@ private:
     int pg2_was = 0, pg2_scr = 0;
     int Pg2Of(const live::LiveSnapshot& s) const;
     void BuildProgress2(const live::LiveSnapshot& s);
+    Out rs_words;
     PageOut o_rp{"rp.on", {"rp.base", "rs.on"}};
     PageOut o_scene, o_card, o_pin, o_npc{"npc.on"}, o_focus, o_slide, o_names;
     struct {

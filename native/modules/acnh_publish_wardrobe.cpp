@@ -222,6 +222,9 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
             o_ward.T("txt." + p + "name", "");
             o_ward.T("txt." + p + "sname", "");
             o_ward.T(p + "disc", "");
+            // WHY: the page's slots have no gate, an empty text or picture hides them, so the runtime reads their places at every count
+            o_ward.I(p + "cx", 2000);
+            o_ward.I(p + "dx", 2000);
             continue;
         }
         const uint16_t c = of.colours[static_cast<size_t>(i)];
