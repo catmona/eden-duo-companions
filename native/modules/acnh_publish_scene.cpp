@@ -251,6 +251,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                    std::to_string(xs.friendship[k]);
         key += "/g" + std::to_string(gift_id) + "." + std::to_string(gift_free);
         key += at_home ? "/h" : "/t";
+        key += "/o" + std::to_string(static_cast<int>(Ordinance()));
         if (s.pockets_ok)
             for (const auto& it : s.pockets)
                 key += "," + std::to_string(it.id);

@@ -185,6 +185,12 @@ uint32_t CritterHours(Catalog& cat, int kind, uint16_t item, int mo, int hemi) {
     return ActiveHours(cat, kind, item, mo, hemi);
 }
 
+bool CritterHoursRead(Catalog& cat, int kind) {
+    return kind == 0   ? cat.Table("InsectAppearParam") != nullptr
+           : kind == 1 ? cat.Table("FishAppearRiverParam") && cat.Table("FishAppearSeaParam")
+                       : cat.Table("SeafoodAppearParam") != nullptr;
+}
+
 uint32_t CritterToday(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s) {
     const uint32_t m = ActiveHours(cat, kind, item, s.mo, s.hemi);
     return s.d == 1 && s.h < 5 ? critday::OverFirst(ActiveHours(cat, kind, item, (s.mo + 10) % 12 + 1, s.hemi), m) : m;
@@ -210,6 +216,7 @@ void Publisher::BuildBag(const live::LiveSnapshot& s) {
         key = Mix(key, id);
     key = Mix(key, (uint64_t(s.kabu_sun) << 8) | uint64_t(s.clock_ok ? s.wday * 3 + (s.h >= 12 ? 2 : s.h >= 5) : 99));
     key = MixBytes(key, reinterpret_cast<const uint8_t*>(s.kabu.data()), sizeof s.kabu);
+    key = Mix(key, static_cast<uint64_t>(TurnipPrice(s)));
     if (o_bag.key == key)
         return;
     o_bag.Clear();
@@ -430,7 +437,8 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     key = Mix(key, s.order_ok);
     key = Mix(key, s.case_table != nullptr);
     key = Mix(key, (static_cast<uint64_t>(s.weather_today + 2) << 8) | static_cast<uint64_t>(s.h));
-    key = Mix(key, s.clock_ok);
+    key = Mix(key, (static_cast<uint64_t>(s.y) << 8) | static_cast<uint64_t>(s.mi / 5));
+    key = Mix(key, (static_cast<uint64_t>(cat && CritterHoursRead(*cat, k)) << 1) | static_cast<uint64_t>(s.clock_ok));
     key = Mix(key, crit_caught::Key(crit_caught_ms, live::NowMs()));
     if (o_crit.key == key)
         return;
@@ -441,7 +449,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
                                                            {"crit.v5.hf2", 412}, {"crit.v5.lf0", 261},
                                                            {"crit.v5.lf1", 260}, {"crit.v5.lf2", 266}};
         for (const auto& [n, v] : Full)
-            o_crit.I(n, v * 10);
+            o_crit.I(n, v * 10 + 5);
         return;
     }
     const Lang l = static_cast<Lang>(std::max(lang, 0));
@@ -680,6 +688,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         key = Mix(key, static_cast<uint64_t>(PlayerFlag(s, f) + 2));
     key = Mix(key, (uint64_t(s.y) << 24) | (uint64_t(s.mo) << 16) | (uint64_t(s.d) << 8) |
                        uint64_t(s.hemi + 1));
+    key = Mix(key, s.clock_ok ? static_cast<uint64_t>(GameDay(s)) : 0);
     key = Mix(key, s.case_table != nullptr);
     const uint64_t base = key;
     key = Mix(base, diy_pop.Key(live::NowMs()));

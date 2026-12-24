@@ -179,6 +179,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     key = Mix(key, (uint64_t(s.kabu_sun) << 32) | static_cast<uint32_t>(s.weather_today + 1));
     key = Mix(key, (uint64_t(s.y) << 32) | (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) |
                        uint64_t(s.h));
+    key = Mix(key, s.clock_ok);
     key = Mix(key, (uint64_t(s.birth_m) << 24) | (uint64_t(s.birth_d) << 16) | s.fruit);
     for (const auto& c : s.caught)
         key = MixBytes(key, c.data(), c.size() * sizeof(c[0]));

@@ -397,7 +397,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             o.T("m2.tk", tk);
             o.I("m2.tk.on", tk.empty() ? 0 : 1);
             o.I("m2.v.fy", tk.empty() ? -44 : 0);
-            const int64_t sell = sell_of(it.id);
+            const int64_t sell = NookPays(s, it.id);
             FactTags(o, widths, "m2.v.", std::array<const char*, 3>{"sell", "held", "stor"},
                      std::array<std::string, 3>{"Sells for", "With you", "In storage"},
                      std::array<std::string, 3>{sell > 0 ? Num(sell) : "", Num(h.pockets), chest_read ? Num(h.home) : ""});

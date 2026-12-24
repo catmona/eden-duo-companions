@@ -1009,7 +1009,8 @@ TileText TileFit(TextWidth& w, std::string& name, std::string& sub) {
 
 void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
-    const bool ok = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 && s.donated_ok;
+    const bool ok = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 && s.donated_ok &&
+                    CritterHoursRead(*cat, 1);
     uint64_t key = Mix(0xf15b, static_cast<uint64_t>(lang + 2));
     key = Mix(key, static_cast<uint64_t>(s.weather_today + 2));
     key = Mix(key, ok ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
@@ -1082,13 +1083,12 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
         if (r.k == 2)
             place = de ? "Tauchen" : "Diving";
         std::string when;
-        const uint32_t hrs = critday::Look(CritterToday(*cat, r.k, r.item, s), CritterWeather(*cat, r.k, r.item),
-                                           WeatherDay(s), s.h).out;
-        if (hrs != 0xffffffu) {
-            int e = s.h, n = 0;
-            while (n < 24 && (hrs & (1u << ((e + 1) % 24))))
-                e = (e + 1) % 24, ++n;
-            const int end = (e + 1) % 24;
+        const uint32_t own = CritterToday(*cat, r.k, r.item, s);
+        const int need = CritterWeather(*cat, r.k, r.item);
+        const uint32_t hrs = critday::Look(own, need, WeatherDay(s), s.h).out;
+        if (const int end = critday::OutTill(own, hrs, need, s.h); hrs != 0xffffffu && end < 0)
+            when = critday::WhileText(need, de);
+        else if (hrs != 0xffffffu) {
             const int h12 = end % 12 == 0 ? 12 : end % 12;
             when = std::string{de ? "bis " : "to "} +
                    (de ? std::to_string(end) + " Uhr" : std::to_string(h12) + (end < 12 ? " AM" : " PM"));
@@ -1198,7 +1198,8 @@ int ToolE(const std::vector<ToolRow>& rows) {
 
 void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, const char* px) {
     Catalog* cat = services.catalog;
-    const bool ok = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 && s.donated_ok;
+    const bool ok = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 && s.donated_ok &&
+                    CritterHoursRead(*cat, kind);
     uint64_t key = Mix(0x7001 + kind, static_cast<uint64_t>(lang + 2));
     key = Mix(key, ok ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = MixBytes(key, s.donated.data(), s.donated.size() * 2);

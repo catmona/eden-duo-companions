@@ -246,7 +246,6 @@ const OwnWord Own[] = {
     {"v5.mom.mfos", "Fossils to finish", "Offene Fossilien"},
     {"v5.mom.mrare", "Rare, not caught", "Selten, nicht gefangen"},
     {"v5.mom.mpk0", "Nothing in your pockets the museum lacks", "Nichts in der Tasche, das dem Museum fehlt"},
-    {"v5.mom.mout0", "Everything out now is donated", "Alles, was jetzt da ist, ist gespendet"},
     {"v5.mom.mfos0", "No fossil half done", "Kein Fossil halb fertig"},
     {"v5.mom.mrare0", "Nothing rare out now", "Gerade nichts Seltenes da"},
     {"v5.mom.zworth", "Never caught, out now", "Nie gefangen, jetzt unterwegs"},

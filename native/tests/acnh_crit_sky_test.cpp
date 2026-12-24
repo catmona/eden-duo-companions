@@ -128,6 +128,29 @@ int main() {
     CHECK(Look(cricket, 4, wet_night, 7).wait == Wait::None);
     CHECK(Look(0xffffffu, 4, wet_night, 7).wait == Wait::Rain);
 
+    std::vector<int> white_noon(24, 1);
+    white_noon[14] = 6, white_noon[15] = 7;
+    Split white_sky;
+    white_sky.now.push_back({1, 0xffffffu});
+    w = UnderSky(white_sky, white_noon, 14, need);
+    CHECK(white_sky.later.size() == 1 && w.unsure == 1 && w.All() == 0);
+    white_noon[14] = 4, white_noon[15] = 5;
+    white_sky.now.assign(1, {1, 0xffffffu}), white_sky.later.clear();
+    w = UnderSky(white_sky, white_noon, 14, need);
+    CHECK(white_sky.later.size() == 1 && w.unsure == 0 && w.All() == 0);
+
+    const uint32_t dry_out = Look(All, 3, white_noon, 16).out;
+    CHECK(OutTill(All, dry_out, 3, 16) == -1);
+    CHECK(OutTill(All, dry_out, 3, 2) == -1);
+    CHECK(OutTill(All, dry_out, 3, 10) == 14);
+    CHECK(OutTill(All, Look(All, 4, white_noon, 14).out, 4, 14) == 16);
+    CHECK(OutTill(All, Look(All, 4, wet_night, 14).out, 4, 14) == 0);
+    CHECK(OutTill(0x7fff0u, 0x7fff0u, 3, 10) == 19);
+    CHECK(OutTill(0xe0000fu, 0xe0000fu, 3, 22) == 4);
+    CHECK(OutTill(0xff001fu, 0xff001fu, 3, 22) == 5);
+    CHECK(OutTill(0xff00ffu, 0xff00ffu, 7, 22) == 8);
+    CHECK(OutTill(0xff00ffu, 0xff00ffu, 3, 22) == -1);
+
     std::printf("%s\n", fails ? "FAIL" : "acnh_crit_sky_test ok");
     return fails ? 1 : 0;
 }

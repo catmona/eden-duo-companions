@@ -59,6 +59,21 @@ inline Outlook Look(uint32_t hours, int need, const std::vector<int>& sky, int h
     return o;
 }
 
+// WHY: the weather is read up to 5 AM; -1 is a creature that would stay on past it
+constexpr int OutTill(uint32_t own, uint32_t out, int need, int from) {
+    for (int n = 1; n < 24; ++n) {
+        const int x = (from + n) % 24;
+        if (x == 5 && need != 7 && ((own >> 5) & 1))
+            return -1;
+        if (!((out >> x) & 1))
+            return x;
+    }
+    return from % 24;
+}
+inline const char* WhileText(int need, bool de) {
+    return need == 4 ? (de ? "solange es regnet" : "while it rains") : de ? "solange es trocken ist" : "while it stays dry";
+}
+
 struct Waits {
     int dry = 0, wet = 0, unsure = 0, open = 0;
     int All() const {
@@ -76,9 +91,10 @@ Waits UnderSky(Split& sp, const std::vector<int>& sky, int h, Need need) {
         const Under u = Weather(c.second, n, sky, h);
         if ((u.yes >> h) & 1)
             now.push_back(c);
-        else if (u.yes & ahead)
+        else if (u.yes & ahead) {
             later.push_back(c);
-        else {
+            w.unsure += hour && ((u.maybe >> h) & 1);
+        } else {
             if (hour)
                 ++((u.maybe >> h) & 1 ? w.unsure : n == 4 ? w.wet : w.dry);
             w.open += (u.maybe & ahead) != 0;

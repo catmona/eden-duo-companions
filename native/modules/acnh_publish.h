@@ -55,6 +55,7 @@ namespace acnh {
 /// Clock hours (bit h) critter `item` of `kind` (0 insect, 1 fish, 2 sea) appears in month `mo`
 /// (1-12), hemisphere `hemi`: 0 = not this month (acnh_publish_pages.cpp ActiveHours)
 uint32_t CritterHours(Catalog& cat, int kind, uint16_t item, int mo, int hemi);
+bool CritterHoursRead(Catalog& cat, int kind);
 uint32_t CritterToday(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s);
 
 /// Width the runtime measures for `text` at text_scale 10 with the package font ("ui:40":

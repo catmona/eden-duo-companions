@@ -273,6 +273,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     uint64_t key = Mix(0x5ad7, static_cast<uint64_t>(lang + 2));
     key = Mix(key, (uint64_t(on) << 40) | uint64_t(nd_visit) << 8 | uint64_t(s.h));
     key = Mix(key, uint64_t(today & 0xFFFFFFFF));
+    key = Mix(key, uint64_t(s.hemi + 1));
     if (on) {
         key = Mix(key, (uint64_t(s.kabu_sun) << 20) ^ uint64_t(s.weather_today + 1) ^ (uint64_t(s.visitor_today) << 12));
         key = MixStr(key, s.visitor_label);

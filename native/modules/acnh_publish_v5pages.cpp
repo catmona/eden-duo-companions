@@ -5,6 +5,7 @@
 #include "acnh_publish_detail.h"
 
 #include <algorithm>
+#include <bit>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -120,7 +121,8 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     int nm = 0, nt = 0;
     std::vector<std::pair<int, uint32_t>> tmr;
     critday::Waits waits;
-    if (s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12) {
+    const bool known = s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 && CritterHoursRead(*cat, k);
+    if (known) {
         const bool last_day = s.d >= cal::MonthDays(s.y, s.mo);
         const auto hours = [&](int i, int mo) {
             return mo == s.mo ? CritterToday(*cat, k, all[i].item, s)
@@ -134,6 +136,9 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         for (const auto& [i, m] : sp.later)
             later.push_back(make_row(i, false));
         tmr = sp.tomorrow;
+        std::stable_sort(tmr.begin(), tmr.end(), [](const auto& a, const auto& b) {
+            return std::countr_zero(a.second) < std::countr_zero(b.second);
+        });
         nm = sp.this_month;
         nt = static_cast<int>(tmr.size());
     }
@@ -186,53 +191,59 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     const int LaterRows = nd < HereRows && nl > 2 && nt == 0 ? 3 : 2;
     const int waiting = nh ? waits.All() : 0;
     const bool sky_read = sky.size() == 24;
-    o_crit.T("crit.v5.hn", (!s.clock_ok || s.hemi < 0 ? std::string{}
+    o_crit.T("crit.v5.hn", (!known          ? std::string{}
                            : nm == 0        ? std::string{de ? "Diesen Monat nichts zu fangen" : "Nothing to catch this month"}
                            : nh <= HereRows ? (de ? N(nh) + " von " + N(nm) + " diesen Monat"
                                                   : N(nh) + " of the " + N(nm) + " to catch this month")
                            : de             ? N(HereRows) + " von " + N(nh) + " jetzt da  ·  " + N(nm) + " diesen Monat"
                                             : N(HereRows) + " of " + N(nh) + " here now  ·  " + N(nm) + " this month") +
                                 (nl > 0 && waiting > 0 ? "  ·  " + N(waiting) + (de ? " je nach Wetter" : " wait for the weather") : ""));
+    // WHY: the game day turns at 5 AM: a creature whose month ends today has only the night's hours left
+    const auto tonight = [](uint32_t m) { return !(m & 0xffffe0u); };
     const auto later_note = [&](int rows) {
         std::string t;
         if (nl > 0 && (nl > rows || nt == 0))
             t = nl <= rows ? (de ? N(nl) + " noch vor Mitternacht" : N(nl) + " more before midnight")
                            : (de ? N(rows) + " von " + N(nl) + " vor Mitternacht" : N(rows) + " of " + N(nl) + " before midnight");
         if (nt > 0) {
-            const uint32_t m = tmr[0].second & 0xffffff;
-            int h0 = 0;
-            while (h0 < 24 && !((m >> h0) & 1))
-                ++h0;
+            const int h0 = std::countr_zero(tmr[0].second);
+            const bool night = tonight(tmr[0].second);
             const std::string at = de ? std::to_string(h0) + " Uhr"
                                       : std::to_string(h0 % 12 == 0 ? 12 : h0 % 12) + (h0 < 12 ? " AM" : " PM");
             const std::string who = ItemTitle(s, all[tmr[0].first].item);
             t += (t.empty() ? "" : "  ·  ") +
-                 (nt == 1 ? (de ? who + " morgen ab " + at : who + " tomorrow from " + at)
-                          : (de ? N(nt) + " ab morgen, zuerst " + who + " um " + at
-                                : N(nt) + " from tomorrow, first " + who + " at " + at));
+                 (nt == 1 ? (de ? who + (night ? " nach Mitternacht, ab " : " morgen ab ") + at
+                                : who + (night ? " after midnight, from " : " tomorrow from ") + at)
+                          : (de ? N(nt) + (night ? " nach Mitternacht, zuerst " : " ab morgen, zuerst ") + who + " um " + at
+                                : N(nt) + (night ? " after midnight, first " : " from tomorrow, first ") + who + " at " + at));
         }
         return t;
     };
-    o_crit.T("crit.v5.tn", !s.clock_ok ? "" : later_note(LaterRows));
+    o_crit.T("crit.v5.tn", !known ? "" : later_note(LaterRows));
     // WHY: critic 12-20 (D17): the Critterpedia's two headers said one count two ways; both say crit.v5.left's line
     o_crit.T("crit.v5.stc", !s.clock_ok ? "" : sub);
     o_crit.I("crit.t.n", std::min(nl, LaterRows));
     o_crit.T("crit.h.empty", nh ? ""
                              : !s.clock_ok ? (de ? "Die Inselzeit ist nicht zu sehen" : "The island's time can't be seen")
+                             : !known       ? (de ? "Was da ist, ist nicht zu sehen" : "What is out can't be seen")
                              : waits.unsure && !sky_read ? (de ? "Was da ist, hängt vom Wetter ab" : "What is out depends on the weather")
                              : waits.unsure ? (de ? "Bei Schnee unsicher, was da ist" : "Not sure what is out in the snow")
                              : waits.dry    ? (de ? "Der Rest wartet auf trockenes Wetter" : "The rest wait for dry weather")
                              : de          ? "Gerade ist nichts Neues draußen"
                                            : "Nothing new is out right now");
     o_crit.I("crit.clk", s.clock_ok ? 1 : 0);
-    const int dry_at = facts::Read(sky, s.h).next < 0 ? 5 : facts::Read(sky, s.h).next;
-    o_crit.T("crit.h.empty2", s.clock_ok && nh == 0 && sky_read && (waits.dry || waits.unsure)
-                                  ? (waits.unsure ? (de ? "Es schneit bis " : "It snows till ") : (de ? "Es regnet bis " : "It rains till ")) +
-                                        Clock(dry_at, de)
+    const int dry_at = facts::Read(sky, s.h).next;
+    o_crit.T("crit.h.empty2", known && nh == 0 && sky_read && (waits.dry || waits.unsure)
+                                  ? (dry_at < 0 ? std::string{waits.unsure ? (de ? "Es schneit gerade" : "It is snowing right now")
+                                                                           : (de ? "Es regnet gerade" : "It is raining right now")}
+                                                : (waits.unsure ? (de ? "Es schneit bis " : "It snows till ") : (de ? "Es regnet bis " : "It rains till ")) +
+                                                      Clock(dry_at, de))
+                              : s.clock_ok && !known ? (de ? "Die Liste kommt von selbst zurück" : "The list comes back by itself")
                               : s.clock_ok ? (de ? "Schau in der nächsten Stunde wieder" : "Check again next hour")
                                          : (de ? "Die Liste kommt mit der Inselzeit" : "The list comes back with the island's time"));
     o_crit.T("crit.t.empty", !later.empty() ? ""
                              : !s.clock_ok ? (de ? "Später heute: auch mit der Inselzeit" : "Later today shows with it too")
+                             : !known      ? (de ? "Später heute: kommt mit der Liste" : "Later today shows with it too")
                              : waiting > 0 ? (de ? N(waiting) + (waiting == 1 ? " weiteres hängt" : " weitere hängen") + " vom Wetter ab"
                                                  : N(waiting) + (waiting == 1 ? " more waits" : " more wait") + " for other weather")
                              : waits.unsure || waits.open ? (de ? "Je nach Wetter kommt noch etwas dazu" : "More may come, depending on the weather")
@@ -419,7 +430,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         put_row("crit.t." + std::to_string(j) + ".", j < std::min(nl, LaterRows) ? &later[j] : nullptr);
     std::vector<int> nx;
     int nmo = 0;
-    if (s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12)
+    if (known)
         for (int d = 1; d < 12 && nx.empty(); ++d) {
             nmo = (s.mo - 1 + d) % 12 + 1;
             for (const int i : todo)
@@ -451,7 +462,9 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     tag("crit.nx.tag", de ? "Kommt als N\xc3\xa4" "chstes" : "Coming next");
     {
         const bool slot1 = nl >= LaterRows || nn > 0;
-        const bool tm = here_dy <= -86 && nt > 0 && slot1;
+        const auto shown = nx.begin() + (nl < LaterRows ? std::min(nn, 2) : 0);
+        const auto next = std::find_if(tmr.begin(), tmr.end(), [&](const auto& c) { return std::find(nx.begin(), shown, c.first) == shown; });
+        const bool tm = here_dy <= -86 && slot1 && next != tmr.end();
         o_crit.I("crit.tm.on", tm ? 1 : 0);
         // WHY: the manifest's card (patch_r1221fu22.py LATER_CUT) drops two of its 20 px tiles when it holds one line only
         const int end_dy = tm || LaterRows == 3 ? 86 : nl == 0 && nn == 0 ? -40 : 0;
@@ -460,12 +473,15 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         fill("crit.v5.tf1", 183 + end_dy);
         tag("crit.tm.tag", de ? "Morgen" : "Tomorrow");
         if (tm) {
-            const int i = tmr[0].first;
+            const int i = next->first;
+            const uint32_t all_day = CritterHours(*cat, k, all[i].item, s.d >= cal::MonthDays(s.y, s.mo) ? s.mo % 12 + 1 : s.mo, s.hemi);
+            const bool night = tonight(next->second);
             const CritterInfo info = FindCritterInfo(*cat, k, all[i].item);
             o_crit.T("crit.tm.head", name(i));
             o_crit.T("crit.tm.pic", pic(i, info, 150, 56));
-            const std::string hrs = HoursText(CritterHours(*cat, k, all[i].item, s.d >= cal::MonthDays(s.y, s.mo) ? s.mo % 12 + 1 : s.mo, s.hemi), de), place = short_place(info), one = " · ";
-            const std::string day = de ? "Morgen" : "Tomorrow";
+            const std::string hrs = HoursText(all_day ? all_day : next->second, de), place = short_place(info), one = " · ";
+            const std::string day = night ? (de ? "Nach Mitternacht" : "After midnight") : de ? "Morgen" : "Tomorrow";
+            const std::string then = night ? (de ? "dann nach Mitternacht" : "then after midnight") : de ? "dann morgen" : "then tomorrow";
             const int room = Right - 24 - 228;
             const auto fits = [&](const std::string& t) { return DrawnW(widths, t, 26) <= room; };
             std::string line = day + sep + hrs + sep + place;
@@ -477,10 +493,10 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
             if (!fits(line))
                 line = day + one + hrs;
             o_crit.T("crit.tm.names", line);
-            o_crit.T("crit.v5.tn", nl <= 0           ? (de ? "Heute nichts mehr · dann morgen" : "None more today · then tomorrow")
-                                   : nl <= LaterRows ? (de ? N(nl) + " noch heute · dann morgen" : N(nl) + " more today · then tomorrow")
-                                   : de ? N(LaterRows) + " von " + N(nl) + " heute · dann morgen"
-                                        : N(LaterRows) + " of " + N(nl) + " today · then tomorrow");
+            o_crit.T("crit.v5.tn", (nl <= 0           ? std::string{de ? "Heute nichts mehr · " : "None more today · "}
+                                    : nl <= LaterRows ? N(nl) + (de ? " noch heute · " : " more today · ")
+                                    : de              ? N(LaterRows) + " von " + N(nl) + " heute · "
+                                                      : N(LaterRows) + " of " + N(nl) + " today · ") + then);
         } else {
             o_crit.T("crit.tm.head", "");
             o_crit.T("crit.tm.pic", "");
@@ -634,11 +650,9 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
             st1 = de ? "Jetzt da" : "Out now";
             st2 = de ? "den ganzen Tag" : "all day long";
         } else {
-            int h1 = h0;
-            while (h1 < h0 + 24 && ((m >> (h1 % 24)) & 1))
-                ++h1;
+            const int wx_need = need(cr->i), h1 = critday::OutTill(CritterToday(*cat, k, all[cr->i].item, s), m, wx_need, h0);
             st1 = here ? (de ? "Jetzt da" : "Out now") : (de ? "Ab " : "Out at ") + at(h0);
-            st2 = (de ? "bis " : "until ") + at(h1);
+            st2 = h1 < 0 ? critday::WhileText(wx_need, de) : (de ? "bis " : "until ") + at(h1);
         }
         int e = s.mo, n = 0;
         while (n < 12 && CritterHours(*cat, k, all[cr->i].item, e % 12 + 1, s.hemi)) {

@@ -192,15 +192,13 @@ std::vector<int> HoursLeft(int h) {
     return v;
 }
 
-std::string WhenText(uint32_t hrs, int h, bool de, bool* now) {
+std::string WhenText(uint32_t own, int need, uint32_t hrs, int h, bool de, bool* now) {
     *now = hrs & (1u << h);
     if (hrs == 0xffffffu)
         return de ? "ganztags" : "all day";
     if (*now) {
-        int e = h, n = 0;
-        while (n < 24 && (hrs & (1u << ((e + 1) % 24))))
-            e = (e + 1) % 24, ++n;
-        return (de ? "bis " : "until ") + ClockText(e + 1, de);
+        const int end = critday::OutTill(own, hrs, need, h);
+        return end < 0 ? critday::WhileText(need, de) : (de ? "bis " : "until ") + ClockText(end, de);
     }
     for (const int x : HoursLeft(h))
         if (hrs & (1u << x))
@@ -249,7 +247,8 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     const bool force = Prop("debug.acnh.museum");
     const bool ok = cat && lang >= 0 && mus_known && !wings[0].items.empty();
-    const bool clk = ok && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12;
+    const bool clk = ok && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 &&
+                     CritterHoursRead(*cat, 0) && CritterHoursRead(*cat, 1) && CritterHoursRead(*cat, 2);
     const bool here = force || s.stage_name.starts_with("IdrMuseum");
     if (here && !mm_was)
         mm_visit = (mm_visit + 1) % 900;
@@ -317,24 +316,27 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         int k;
         uint16_t uid, item;
         int64_t price;
-        uint32_t hrs;
+        uint32_t own, hrs;
+        int need;
     };
     std::vector<Row> now, later, rare;
-    int unsure = 0;
+    int unsure = 0, open = 0;
     const std::vector<int> sky = WeatherDay(s);
     if (clk)
         for (int k = 0; k < 3; ++k)
             for (const auto& c : cat->Book(k)) {
-                const critday::Under out = critday::Weather(CritterToday(*cat, k, c.item, s),
-                                                            CritterWeather(*cat, k, c.item), sky, s.h);
+                const uint32_t own = CritterToday(*cat, k, c.item, s);
+                const int need = CritterWeather(*cat, k, c.item);
+                const critday::Under out = critday::Weather(own, need, sky, s.h);
                 const uint32_t hrs = out.yes;
+                open += !donated.contains(c.item) && (out.maybe >> s.h & 1);
                 unsure += sky.size() == 24 && !donated.contains(c.item) && (out.maybe >> s.h & 1);
                 if (!hrs)
                     continue;
                 const auto* it = cat->FindItem(c.item);
-                const Row r{k, c.uid, c.item, it && it->price > 0 ? it->price / 4 : 0, hrs};
+                const Row r{k, c.uid, c.item, it && it->price > 0 ? it->price / 4 : 0, own, hrs, need};
                 bool out_now = false;
-                const bool today = !WhenText(hrs, s.h, de, &out_now).empty();
+                const bool today = !WhenText(own, need, hrs, s.h, de, &out_now).empty();
                 if (!donated.contains(c.item)) {
                     if (out_now)
                         now.push_back(r);
@@ -367,10 +369,6 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         o.I("mm.bar.ok", t.empty() ? 0 : 1);
     }
     const size_t rr = xs.collect_ok ? std::min<size_t>(rare.size(), 3) : 0;
-    std::erase_if(now, [&](const Row& r) {
-        return std::any_of(rare.begin(), rare.begin() + static_cast<std::ptrdiff_t>(rr),
-                           [&](const Row& q) { return q.item == r.item; });
-    });
     const size_t rows = std::min<size_t>(now.size(), 5);
     for (size_t i = 0; i < 5; ++i) {
         const std::string p = "mm.out." + std::to_string(i) + ".";
@@ -385,7 +383,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         const CritterInfo info = FindCritterInfo(*cat, r.k, r.item);
         bool on = false;
         std::string place = r.k == 2 ? (de ? "Tauchen" : "Diving") : info.place[de ? 1 : 0];
-        const std::string when = WhenText(r.hrs, s.h, de, &on);
+        const std::string when = WhenText(r.own, r.need, r.hrs, s.h, de, &on);
         const auto join = [&] { return place + (place.empty() ? "" : ", ") + when; };
         // WHY: the line under the name is one line (pipeline patch_rdmap1.py MUS_W) so the price row stays level across the row
         if (DrawnW(widths, join(), 20) > NameFits(MusTextW))
@@ -400,7 +398,13 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         o.T(p + "price", r.price ? Num(r.price) : "");
         o.I(p + "bx", r.price ? -DrawnW(widths, Num(r.price), 26) : 0);
     }
-    o.I("mm.out.n", clk ? static_cast<int64_t>(rows) : -1);
+    o.I("mm.out.n", clk ? static_cast<int64_t>(rows) : ok && s.clock_ok ? 0 : -1);
+    o.T("mm.none", rows     ? ""
+                   : !clk   ? (de ? "Was da ist, ist nicht zu sehen" : "What is out can't be seen")
+                   : unsure ? (de ? "Bei Schnee unsicher, was da ist" : "Not sure what is out in the snow")
+                   : open   ? (de ? "Was da ist, hängt vom Wetter ab" : "What is out depends on the weather")
+                   : de     ? "Alles, was jetzt da ist, ist gespendet"
+                            : "Everything out now is donated");
     std::string more;
     if (clk && (now.size() > rows || !later.empty())) {
         const size_t m = now.size() - rows;
@@ -471,7 +475,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         }
         const Row& r = rare[i];
         bool on = false;
-        const std::string when = WhenText(r.hrs, s.h, de, &on);
+        const std::string when = WhenText(r.own, r.need, r.hrs, s.h, de, &on);
         o.T(p + "icon", pic(r, 96, 58));
         o.T(p + "name", name(r.item));
         o.T(p + "sub", std::string{KindWord(r.k, de)} + ", " + when);
@@ -484,7 +488,8 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     const bool force = Prop("debug.acnh.mystery");
     const bool on = force || s.stage_name.starts_with("MysteryTour");
-    const bool clk = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12;
+    const bool clk = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 &&
+                     CritterHoursRead(*cat, 0) && CritterHoursRead(*cat, 1) && CritterHoursRead(*cat, 2);
     if (on && !mz_was)
         ++mz_visit;
     mz_was = on;
