@@ -187,7 +187,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             tb = plaza ? "Also on the plaza" : "Also here";
             if (xs.There(Xs::Katrina))
                 b.push_back(who("Katrina", "here today"));
-            b.push_back(plaza ? who("Harriet", "here today") : who("Harv", "at his photo studio"));
+            b.push_back(plaza ? who("Harriet", "here today") : who("Harvey", "at his photo studio"));
         }
         break;
     }
