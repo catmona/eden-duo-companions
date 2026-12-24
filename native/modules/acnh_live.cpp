@@ -1147,6 +1147,8 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
         clock_hold.Reset();
         tool_hold.Reset();
         phone_hold.Reset();
+        home_known.Reset();
+        out.home = -1;
         tool_personal = 0;
         if (!Resolve(g, out.diag)) {
             out.code_ok = out.save_ok = out.personal_ok = out.clock_ok = out.lang_ok = false;
@@ -1338,6 +1340,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     }
 
     uint64_t per = 0;
+    out.home = -1;
     out.personal_ok = out.save_ok && PersonalData(g, out.player_no, per, out.personal_slot);
     out.personal_at = out.personal_ok ? per : 0;
     const auto held_tool = [&](bool read, uint16_t id) {
@@ -1350,6 +1353,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
         tool_personal = out.personal_ok ? per : 0;
     }
     if (!out.personal_ok) {
+        home_known.Reset();
         held_tool(false, 0);
         if (out.save_ok)
             AddDiag(out.diag, "personal");
@@ -1440,11 +1444,14 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
                 out.house_paid = DecodeEncryptedInt(h + 0x18, v) && v >= 0 && v < 100000000 ? v : -1;
             }
         }
-        uint32_t mine = 0, land = 0;
-        if (g.Get(per + P::PlayerId, mine) && g.Get(main_dat + M::LandId, land))
-            home_island::House(out, home_island::Of(mine, land));
         if (uint32_t cap = 0; g.Get(per + P::ChestOpen, cap) && cap >= 1 && cap <= P::ChestCount)
             out.chest_cap = static_cast<int>(cap);
+    }
+    {
+        uint32_t mine = 0, land = 0;
+        const bool read = g.Get(per + P::PlayerId, mine) && g.Get(main_dat + M::LandId, land);
+        out.home = home_known.Step(main_dat, per, read, mine, land, NowMs());
+        home_island::House(out, out.home == 1);
     }
     if (need.critters) {
         // WHY: Fish[100] u16 + NewFlag[13] + Count u8, Insect[100] + [13] + Count, Dive[60] + [8] + Count
@@ -1670,7 +1677,8 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
     }
     const uint64_t serial = live.snap.serial;
     live.snap = live.lab_scn.snap;
-    home_island::House(live.snap, live.lab_scn.xs.home);
+    live.snap.home = live.lab_scn.xs.home;
+    home_island::House(live.snap, live.snap.home != 0);
     live.snap.serial = serial + 1;
     live.publisher.LabExtra(&live.lab_scn.xs);
     return true;

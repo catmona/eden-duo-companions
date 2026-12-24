@@ -68,7 +68,6 @@ struct Odds {
     int k = 0, n = 1;
     bool right = false;
 };
-/// The chance of the plant the species' step `step` (0 = first) is after: the one a later step needs, else any of its colour.
 Odds OddsOf(int species, int step);
 std::string OddsLine(const Odds& odds, char colour, bool comma);
 /// "50%", below 3 with one decimal.

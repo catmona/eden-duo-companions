@@ -525,6 +525,13 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             note += std::string{", next "} + Num(house::Loan(lv)) + " Bells";
         slots("S1", "Rooms", v, note);
     };
+    const auto miles_meter = [&] {
+        if (s.miles < 0)
+            return;
+        const int64_t more = 500 - s.miles % 500;
+        meter("M2", ui + "icon/milec?s=64", "Nook Miles", Num(s.miles) + " Miles",
+              Num(more) + " to the next Bell voucher", static_cast<int>((500 - more) * 2), 0);
+    };
 
     switch (scr) {
     case Office: {
@@ -534,6 +541,13 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         std::vector<Fact> fs{{"In the bank", bell34, s.bank >= 0 ? Num(s.bank) : ""},
                              {"Loans paid", bell34, paid >= 0 ? Num(paid) : ""},
                              {"In your wallet", bell34, s.wallet >= 0 ? Num(s.wallet) : ""}};
+        if (lv < 1) {
+            hero_big(pic, "Your savings", s.bank >= 0 ? Num(s.bank) + " Bells" : "One moment ...", -1,
+                     xs.home == 0 ? 1 : 0, ui + "icon/house?s=34", "Your house is on your own island",
+                     {{"In your wallet", bell34, s.wallet >= 0 ? Num(s.wallet) : ""}});
+            miles_meter();
+            break;
+        }
         if (loan > 0)
             hero_big(pic, "Home loan", Num(loan) + " Bells left", -1, s.bank >= loan ? 2 : 3, bell34,
                      s.bank >= loan
@@ -546,7 +560,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                          Num(house::Loan(lv)) + " Bells",
                      fs);
         else
-            hero_big(pic, "Home loan", loan == 0 ? "Paid off" : "Not read", -1, 0, "", "", fs);
+            hero_big(pic, "Home loan", loan == 0 ? "Paid off" : "One moment ...", -1, 0, "", "", fs);
         rooms(true);
         break;
     }
@@ -637,11 +651,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                       Num(whole - loan) + " of " + Num(whole) + " paid", Num(loan) + " to go",
                       static_cast<int>((whole - loan) * 1000 / std::max<int64_t>(whole, 1)), 0);
         }
-        if (s.miles >= 0) {
-            const int64_t more = 500 - s.miles % 500;
-            meter("M2", ui + "icon/milec?s=64", "Nook Miles", Num(s.miles) + " Miles",
-                  Num(more) + " to the next Bell voucher", static_cast<int>((500 - more) * 2), 0);
-        }
+        miles_meter();
         break;
     }
     case Stop: {

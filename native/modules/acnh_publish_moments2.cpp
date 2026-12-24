@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "acnh_bcsv.h"
+#include "acnh_dish_rows.h"
 #include "acnh_goods.h"
 #include "acnh_catalog.h"
 #include "acnh_lang.h"
@@ -562,23 +563,32 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                     chips.push_back({icon(m, 40), "needs " + Num(n) + " \xC2\xB7  has " + Num(on_hand(m))});
             }
         }
+        const auto need = [&](const Catalog::Recipe& r, uint16_t& first) {
+            const auto miss = missing(r);
+            if (can(r) > 0 || miss.empty())
+                return std::string{};
+            first = miss[0];
+            return lower(name_of(miss[0])) + (miss.size() > 1 ? " +" + Num(static_cast<int64_t>(miss.size() - 1)) : "");
+        };
+        const auto grid = pub::RowsOfDishes(mine.size() - 1, [&](size_t k) {
+            uint16_t first = 0;
+            const auto& r = *mine[k + 1];
+            return pub::LineW(widths, name_of(r.item), 26) <= pub::ListWrap3 &&
+                   pub::LineW(widths, need(r, first), 20) <= pub::ListWrap3 - pub::MissStep;
+        });
+        const bool three = grid.cols == 3;
         std::vector<Row> rs;
-        bool small = false, three = true;
-        for (size_t k = 1; k < mine.size() && k <= 6; ++k) {
-            const auto& r = *mine[k];
-            const int c = can(r);
-            Row row{art(r.item, 52), name_of(r.item), "", "", c > 0 ? "Ready to cook" : ""};
-            if (const auto miss = missing(r); c == 0 && !miss.empty()) {
-                const std::string more = miss.size() > 1 ? " +" + Num(static_cast<int64_t>(miss.size() - 1)) : "";
-                row.q = lower(name_of(miss[0])) + more, row.m = icon(miss[0], 32);
+        bool small = false;
+        for (const size_t k : grid.shown) {
+            const auto& r = *mine[k + 1];
+            uint16_t first = 0;
+            Row row{art(r.item, 52), name_of(r.item), "", "", can(r) > 0 ? "Ready to cook" : need(r, first)};
+            if (first) {
+                row.m = icon(first, 32);
                 small = small || pub::LineW(widths, row.q, 26) > pub::ListWrap3 - pub::MissStep;
-                three = three && pub::LineW(widths, row.q, 20) <= pub::ListWrap3 - pub::MissStep;
             }
-            three = three && pub::LineW(widths, row.n, 26) <= pub::ListWrap3;
             rs.push_back(std::move(row));
         }
-        if (!three)
-            rs.resize(std::min<size_t>(rs.size(), 4));
         const bool any_missing = std::any_of(rs.begin(), rs.end(), [](const Row& r) { return !r.m.empty(); });
         // WHY: patch_r1223fu31.cooking: one size for the second line of all tiles, 20 px where the widest one needs it
         for (Row& r : rs)
@@ -712,8 +722,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const int64_t loan = house::LoanLeft(s), paid = house::Paid(s);
         const int cap = house::Cap(s);
         const bool top = lv == house::Top;
-        look("", ui + "npcphoto?who=rco&face=1&s=256", "", "Home loan",
-             loan > 0   ? Num(loan) + " Bells to pay"
+        look("", ui + "npcphoto?who=rco&face=1&s=256", "", lv >= 1 ? "Home loan" : "Your house",
+             lv < 1     ? std::string{xs.home == 0 ? "On your own island" : "One moment ..."}
+             : loan > 0   ? Num(loan) + " Bells to pay"
              : loan == 0 ? std::string{"Loan paid off"}
                          : std::string{"Your home loan"});
         if (loan > 0)
@@ -752,7 +763,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             if (done < 6)
                 rs.push_back({ui + "icon/box?s=52", "Next storage", "", Num(house::Expansions[done]) + " items", "", ""});
         }
-        pill("p2", rs.empty() ? "" : top ? "Your storage" : "The next room", "");
+        pill("p2", rs.empty() ? "" : top || lv < 1 ? "Your storage" : "The next room", "");
         list(2, rs, "");
         break;
     }

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "acnh_config.h"
+#include "acnh_home_island.h"
 #include "acnh_live_hold.h"
 #include "core/mods/dsmod_module_abi.h"
 
@@ -107,6 +108,7 @@ struct LiveSnapshot {
     std::string lang_folder; ///< "USen" ... read from the game's table
 
     int player_no = -1, personal_slot = -1;
+    int home = -1;
     std::u16string island_name, player_name;
     int hemi = -1; ///< Land.Weather.WeatherArea (0 north, 1 south: LEAD)
     struct Resident {
@@ -338,6 +340,7 @@ private:
     };
     hold::Last<ClockRead> clock_hold;
     hold::Last<uint16_t> tool_hold;
+    home_island::Known home_known;
     hold::Last<LiveSnapshot::PhoneUi> phone_hold;
     uint64_t tool_personal = 0;
     bool live_ok = false;      ///< this sample's position record read (ReadPosition)

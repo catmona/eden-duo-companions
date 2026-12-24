@@ -7,7 +7,6 @@
 #include <cstring>
 
 #include "acnh_field.h"
-#include "acnh_home_island.h"
 #include "acnh_pins.h"
 
 namespace acnh::live {
@@ -129,11 +128,7 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
     const auto q = [&](uint64_t a, uint64_t& v) { return a && g.Get(a, v); };
 
     // WHY: on another island the loaded main.dat is that island's; the player's own land id stays in the personal data
-    out.home = -1;
-    if (uint32_t mine = 0, land = 0;
-        s.save_ok && s.main_dat && s.personal_at && g.Get(s.personal_at + P::PlayerId, mine) &&
-        g.Get(s.main_dat + M::LandId, land))
-        out.home = home_island::Of(mine, land);
+    out.home = s.home;
 
     // WHY: caught critters: ItemCollectBit at personal 0x49938
     out.collect_ok = false;
@@ -220,7 +215,7 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
                     pl.name.push_back(ch);
                 }
                 // WHY: GetPersonal: the slot whose {id, valid} = {k, 1} -> [[mgr+0x10]+0x60+i*8]+0x10
-                for (int i = 0; have_slots && i < 8; ++i)
+                for (int i = 0; have_slots && out.home == 1 && i < 8; ++i)
                     if (slots[i * 2 + 1] == 1 && slots[i * 2] == static_cast<uint32_t>(k)) {
                         uint64_t pobj = 0, per = 0;
                         uint16_t days = 0;
@@ -341,7 +336,7 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
              slot2 == main_base + XPinSaveSlotData.offset && q(obj + 0x10, data) &&
              g.Read(mgr + 0x90, slots, sizeof slots);
         // WHY: the handles must land where the file layout says (flags main.dat 0x22ED00, temp 0x5785A0), else closed
-        kk = kk && flags == data + 0x22ED00 && temp == data + 0x5785A0;
+        kk = kk && out.home == 1 && flags == data + 0x22ED00 && temp == data + 0x5785A0;
         for (int k = 0; kk && k < 8; ++k) {
             uint8_t uid[16];
             if (!g.Read(data + 0x1e34c0 + 0x48u * k, uid, sizeof uid)) {
