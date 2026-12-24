@@ -25,7 +25,7 @@ std::string PhoneDrive::Step(const live::Now& s, bool may_press, uint64_t now) {
                                  std::to_string(s.phone_ui.cursor) + "|" +
                                  std::to_string(s.phone_ui.page) + "|" + std::to_string(s.free) +
                                  "|" + s.camera.name;
-        if (may_press)
+        if (may_press && !s.phone_ui_torn)
             may_ms = now;
         if (shows != seen) {
             seen = shows;

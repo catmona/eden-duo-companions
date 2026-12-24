@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <map>
 #include <string>
 #include <utility>
@@ -27,6 +28,7 @@ struct World {
     std::map<uint64_t, std::array<uint8_t, 0x1000>> pages;
     std::vector<std::pair<uint64_t, uint64_t>> zeros;
     std::vector<uint64_t> broken;
+    std::function<void(uint64_t)> before_read;
     std::map<std::string, int64_t> i64;
     int writes = 0;
     bool gone = false;
@@ -50,6 +52,8 @@ struct World {
     bool Read(uint64_t at, void* out, size_t n) {
         if (gone)
             return false;
+        if (before_read)
+            before_read(at);
         for (const uint64_t b : broken)
             if (b >= at && b - at < n)
                 return false;

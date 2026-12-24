@@ -143,7 +143,7 @@ struct Writer::View {
     bool comp_ok = false;
     bool online = false, session_ok = false;
     bool override_on = false, override_ok = false;
-    uint64_t rec = 0;
+    uint64_t rec = 0, table = 0;
     int32_t cursor_rec = -1;
     int16_t scene = -1;
     uint64_t scene_mask = 0;
@@ -265,8 +265,9 @@ bool Writer::ReadView(const live::Guest& g, const live::Now& s, uint64_t ui_root
     }
     // WHY: tool record R = [[GOT]] + no*0x13f0 (0x2482d8c: offline index = player no when R+0x13d4 is set; 0x2223bf0 also needs +0x13d6), cursor u32 at +0x10
     uint64_t rgot = 0, r0 = 0;
-    if (s.player_no >= 0 && s.player_no < 8 && addr[ACycleGot] && g.Get(addr[ACycleGot], rgot) &&
-        rgot && g.Get(rgot, r0) && IsHeap(r0)) {
+    if (addr[ACycleGot] && g.Get(addr[ACycleGot], rgot) && rgot && g.Get(rgot, r0) && IsHeap(r0))
+        v.table = r0;
+    if (v.table && s.player_no >= 0 && s.player_no < 8) {
         const uint64_t rec = r0 + uint64_t(s.player_no) * RecStride;
         uint8_t v1 = 0, v2 = 0;
         if (g.Get(rec + RecValid, v1) && g.Get(rec + RecValid2, v2) && v1 && v2 &&
@@ -515,9 +516,11 @@ void Writer::Release() {
         s.personal_at = drive.personal;
         s.actor_at = drive.actor;
         s.player_no = drive.player_no;
-        View v;
-        if (ReadView(g, s, 0, v) && v.rec == drive.record)
-            Undo(g, v, true);
+        for (int i = 0; i < 2; ++i) {
+            View v;
+            if (ReadView(g, s, 0, v) && v.rec == drive.record && Undo(g, v, false))
+                break;
+        }
     }
 }
 
@@ -1033,7 +1036,7 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
         if (!drive.personal) {
             drive.personal = v.per;
             drive.actor = v.actor;
-            drive.record = v.rec;
+            drive.record = v.rec, drive.table = v.table;
             drive.player_no = s.player_no;
         }
         const bool forward = have_write && enabled && code && view && s.phone_ok && s.player_ok && !s.loading &&
@@ -1132,6 +1135,15 @@ bool Writer::Unswap(const View& v, bool with_record) {
     } else {
         if (!BuildMove(v.p, drive.target, drive.req_first, ops, w))
             return false;
+        // WHY: the game can take the tool after this tick read the pockets; the batch then fails on the link and the next tick reads again
+        const int linked = LinkedSlot(v.p);
+        if (linked != drive.target && linked != drive.req_first) {
+            Op same;
+            same.off = ToolLink, same.size = 2;
+            std::memcpy(same.expect.data(), v.p.link.data(), 2);
+            same.value = same.expect;
+            ops.push_back(same);
+        }
     }
     if (!Apply(v, ops))
         return false;
@@ -1143,14 +1155,13 @@ bool Writer::Unswap(const View& v, bool with_record) {
     return true;
 }
 
-bool Writer::Withdraw(const live::Guest& g) {
+bool Writer::Withdraw(const live::Guest& g, uint32_t& was) {
     const uint32_t zero = 0;
-    uint32_t left = 0;
     if (!drive.req_owned)
         return true;
-    if (!g.Get(drive.record + RecRequest, left))
+    if (!g.Get(drive.record + RecRequest, was))
         return false;
-    return left != drive.req_cls ||
+    return was != drive.req_cls ||
            ApplyAbs(drive.record + RecRequest, reinterpret_cast<const uint8_t*>(&drive.req_cls),
                     reinterpret_cast<const uint8_t*>(&zero), 4);
 }
@@ -1159,11 +1170,12 @@ bool Writer::Undo(const live::Guest& g, const View& v, bool last_try) {
     // WHY: another save or a new table of records leaves the old addresses to other data, so the request is only taken back for the same player and in the same table
     if (v.per != drive.personal)
         return true;
-    const int64_t apart = static_cast<int64_t>(drive.record) - static_cast<int64_t>(v.rec);
-    const bool same_table = apart % int64_t{RecStride} == 0 && std::abs(apart) < int64_t{RecStride} * 8;
+    uint32_t was = v.req;
     // WHY: the game takes the first tool of the class for a waiting request, and after the swap back that is another tool
-    if (same_table && !Withdraw(g))
+    if (v.table == drive.table && !Withdraw(g, was))
         return last_try;
+    if (v.rec == drive.record && was != v.req)
+        return false;
     return Unswap(v, v.rec == drive.record) || last_try;
 }
 
@@ -1172,7 +1184,7 @@ void Writer::StepDrive(const live::Guest& g, const live::Now& s, const View& v,
                        bool view_ok, bool forward_allowed, std::string& press) {
     constexpr int Settle = 3, Retry = 45, RetryOpen = 240,
                   CycleWaitMax = 150;
-    constexpr uint64_t TimeoutMs = 25000, UndoMs = 5000;
+    constexpr uint64_t TimeoutMs = 25000, UndoMs = 5000, RetryMs = 2000;
     auto stop = [&](int r, const char* m) {
         drive = {};
         Finish(r, m);
@@ -1183,14 +1195,15 @@ void Writer::StepDrive(const live::Guest& g, const live::Now& s, const View& v,
     if (!drive.readable) {
         drive.cancelled = true;
         drive.undo_ms = 0;
-        if (expired && view_ok && v.per == drive.personal && Withdraw(g))
-            Unswap(v, false);
-        if (!drive.req_owned || expired)
+        uint32_t was = 0;
+        if (!drive.req_owned || age >= TimeoutMs + UndoMs + RetryMs ||
+            (expired && view_ok && v.per == drive.personal && v.table && v.table == drive.table &&
+             Withdraw(g, was) && Unswap(v, false)))
             stop(3, "save");
         return;
     }
     if (!drive.record)
-        drive.record = v.rec;
+        drive.record = v.rec, drive.table = v.table;
     if (!forward_allowed || v.actor != drive.actor || age > TimeoutMs || drive.steps > 60)
         drive.cancelled = true;
     const bool same = v.per == drive.personal && v.rec == drive.record;

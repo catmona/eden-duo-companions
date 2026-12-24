@@ -98,7 +98,7 @@ void ATapThatCannotPressIsDropped() {
         Drive a;
         live::LiveSnapshot bad = Closed();
         gate.make(a, bad);
-        if (live::Now{bad}.MayPressPhone(a.flag))
+        if (live::Now{bad}.MayPressPhone(a.flag) && !bad.phone_ui_torn)
             continue;
         a.Ticks(bad, 18);
         CHECK(a.drive.Busy());

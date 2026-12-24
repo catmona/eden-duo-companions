@@ -25,8 +25,17 @@ constexpr uint64_t Main = 0x80000000, MainSize = 0x6000000;
 constexpr uint64_t Per = 0x100000000, Actor = 0x110000000, Hands = 0x111000000, Comp = 0x112000000;
 constexpr uint64_t RecPtr = 0x113000000, Rec = 0x114000000, Masks = 0x115000000;
 
+std::vector<uint64_t> refused;
+int refuse_batch = 0;
+
 EdenDsmodBool WriteBatch(void* u, const EdenDsmodWriteOp* ops, uint32_t n) {
     World& w = *static_cast<World*>(u);
+    if (refuse_batch > 0 && --refuse_batch == 0)
+        return false;
+    for (uint32_t i = 0; i < n; ++i)
+        for (const uint64_t at : refused)
+            if (ops[i].address == at)
+                return false;
     for (uint32_t i = 0; i < n; ++i) {
         std::vector<uint8_t> now(ops[i].size);
         if (!w.Read(ops[i].address, now.data(), now.size()) ||
@@ -421,6 +430,101 @@ void AReloadTakesTheDriveBack() {
     CHECK(idle.w.writes == 0);
 }
 
+void AToolTakenDuringTheUndoKeepsItsSlot() {
+    enum Way { Cancelled, TimedOut, Ended, Unread };
+    for (const auto& [way, read] : {std::pair{Cancelled, 1}, {Cancelled, 2}, {TimedOut, 2}, {Ended, 1}, {Ended, 2}, {Unread, 1}}) {
+        Game a{true};
+        a.Tick(Game::Outside());
+        CHECK(a.Do("bag_equip", 2));
+        for (int i = 0; i < 5; ++i)
+            a.Tick(Game::Outside());
+        CHECK(a.Request() == RodClass && a.Pocket(1) == OldRod && a.Pocket(2) == Rod);
+        int reads = 0;
+        bool taken = false;
+        a.w.before_read = [&, at_read = read](uint64_t at) {
+            if (at != Rec + 0x4e0 || taken || ++reads != at_read)
+                return;
+            taken = true;
+            a.w.Set(Rec + 0x4e0, uint32_t{0});
+            a.w.Put(Per + bag::ToolItem, OldRod.data(), 8);
+            a.w.Set(Per + bag::ToolLink, uint16_t{0x0100});
+            a.w.Put(Comp + bag::CompItem, OldRod.data(), 8);
+        };
+        if (way == Unread)
+            Valid(a, false);
+        if (way == Ended)
+            End(a.writer);
+        for (int i = 0; i < 1200 && a.writer.DriveBusy(); ++i) {
+            reads = 0;
+            a.Tick(way == Cancelled ? Game::Held() : Game::Outside(), way == Unread ? 500 : 16);
+        }
+        a.w.before_read = nullptr;
+        const int slot = a.w.Get<uint16_t>(Per + bag::ToolLink) >> 8;
+        if (!taken || a.writer.DriveBusy() || a.Request() || a.Pocket(slot) != a.w.Get<bag::Item8>(Per + bag::ToolItem) || a.Pocket(1) != Rod || a.Pocket(2) != OldRod) {
+            std::printf("FAIL the game takes the tool before read %d of the request, way %d: taken=%d busy=%d request=%u, the tool's slot %d holds %s\n", read, way,
+                        taken, a.writer.DriveBusy(), a.Request(), slot, a.Pocket(slot) == Rod ? "the other rod" : "the rod in the hand");
+            ++fails;
+        }
+    }
+}
+
+void AnotherTableKeepsBothAtTheEnd() {
+    Game a{true};
+    a.Tick(Game::Outside());
+    CHECK(a.Do("bag_equip", 2));
+    for (int i = 0; i < 5; ++i)
+        a.Tick(Game::Outside());
+    a.w.Set(OtherTable + 0x13d4, uint32_t{0});
+    a.w.Set(RecPtr, OtherTable);
+    const int writes = a.w.writes;
+    int ticks = 0;
+    while (ticks < 200 && a.writer.DriveBusy())
+        a.Tick(Game::Outside(), 500), ++ticks;
+    CHECK(ticks >= 55 && ticks <= 65 && a.w.writes == writes);
+    CHECK(a.Request() == RodClass && a.Pocket(1) == OldRod && a.Pocket(2) == Rod);
+}
+
+void ARefusedSwapBackIsTriedAgain() {
+    for (const int batch : {1, 2}) {
+        Game a{true};
+        a.Tick(Game::Outside());
+        CHECK(a.Do("bag_equip", 2));
+        for (int i = 0; i < 5; ++i)
+            a.Tick(Game::Outside());
+        Valid(a, false);
+        refuse_batch = batch;
+        for (int i = 0; i < 70; ++i)
+            a.Tick(Game::Outside(), 500);
+        CHECK(!a.writer.DriveBusy() && refuse_batch == 0 && a.Request() == 0);
+        CHECK(a.Pocket(1) == Rod && a.Pocket(2) == OldRod);
+        Game b{true};
+        b.Tick(Game::Outside());
+        CHECK(b.Do("bag_equip", 2));
+        for (int i = 0; i < 5; ++i)
+            b.Tick(Game::Outside());
+        refuse_batch = batch;
+        End(b.writer);
+        CHECK(refuse_batch == 0 && b.Request() == 0 && b.Pocket(1) == Rod && b.Pocket(2) == OldRod);
+    }
+}
+
+void ARequestThatRefusesTheWriteKeepsTheSwap() {
+    for (const bool ends : {false, true}) {
+        Game a{true};
+        a.Tick(Game::Outside());
+        CHECK(a.Do("bag_equip", 2));
+        for (int i = 0; i < 5; ++i)
+            a.Tick(Game::Outside());
+        refused = {Rec + 0x4e0};
+        if (ends)
+            End(a.writer);
+        for (int i = 0; i < 75; ++i)
+            a.Tick(Game::Held(), 500);
+        refused.clear();
+        CHECK(!a.writer.DriveBusy() && a.Request() == RodClass && a.Pocket(1) == OldRod && a.Pocket(2) == Rod);
+    }
+}
+
 void AnotherPlayersSaveIsNotTouched() {
     constexpr uint64_t Next = Rec + 0x13f0;
     for (const bool rods : {false, true})
@@ -574,6 +678,10 @@ int main() {
     ARequestGoesFirstWhenTheSwapCannotBeUndone();
     OneFailedReadOfTheCodeKeepsTheTools();
     AReloadTakesTheDriveBack();
+    AToolTakenDuringTheUndoKeepsItsSlot();
+    AnotherTableKeepsBothAtTheEnd();
+    ARefusedSwapBackIsTriedAgain();
+    ARequestThatRefusesTheWriteKeepsTheSwap();
     AnotherPlayersSaveIsNotTouched();
     AnotherRecordDropsTheOldRequest();
     ARunningMenuDriveStops();
