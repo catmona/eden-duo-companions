@@ -19,14 +19,21 @@
 
 namespace acnh::ahead {
 
-inline constexpr int Looks = 4, Most = 160, Batch = 8, Kept = 64;
+inline constexpr int Looks = 4, Most = 160, Batch = 8, Kept = 64, KeptRest = 512;
 /// A press waits at most this long after its dip for the page's pictures; a background batch comes this often.
 inline constexpr uint64_t HoldMs = 250, QuietMs = 34, AskMs = 50, StepMs = 250;
 
-enum Page : int { None = -1, Pockets, Critters, Diy, Check, Calendar, Turnips, Note, Art, Flowers, Pg2, Pages };
+enum Page : int { None = -1, Pockets, Critters, Diy, Check, Calendar, Turnips, Note, Art, Flowers, Pg2, Pages, Rest = Pages, Lists };
 
 inline constexpr std::array<std::span<const std::string_view>, Pages> Fixed = {{
     Keys_pockets, Keys_critters, Keys_diy, Keys_check, Keys_calendar, Keys_turnips, Keys_note, Keys_art, Keys_flowers, Keys_pg2}};
+
+/// The list of the page that is shown: a page of the card, or the rest (Home, and every page the game opens).
+inline Page Shown(int page, int tab, bool calendar, bool note, bool check, bool turnips) {
+    if (page == 2)
+        return tab == 14 ? Art : tab == 15 ? Flowers : tab == 16 || tab == 17 ? Pg2 : Pockets;
+    return page == 3 ? Critters : page == 4 ? Diy : page != 5 ? Rest : turnips ? Turnips : check ? Check : calendar ? Calendar : note ? Note : Rest;
+}
 
 /// The page a press opens. The arguments are the package's (actions tab.*, chk.open, turn.open, coll_open).
 inline Page Target(std::string_view action, int64_t a) {
@@ -88,14 +95,14 @@ public:
     void Saw(std::string_view key) {
         const std::string k = NoLook(key);
         std::scoped_lock l{lock};
-        if (now < 0 || now >= Pages || k.empty())
+        if (now < 0 || k.empty())
             return;
         auto& own = keys[static_cast<size_t>(now)];
-        const auto fixed = Fixed[static_cast<size_t>(now)];
+        const std::span<const std::string_view> fixed = now < Pages ? Fixed[static_cast<size_t>(now)] : std::span<const std::string_view>{};
         if (std::find(own.begin(), own.end(), k) != own.end() || std::find(fixed.begin(), fixed.end(), k) != fixed.end())
             return;
         own.push_back(k);
-        if (own.size() > Kept)
+        if (own.size() > (now < Pages ? Kept : KeptRest))
             own.pop_front();
     }
     std::vector<std::string> Of(int page) const {
@@ -107,18 +114,19 @@ public:
 private:
     mutable std::mutex lock;
     int now = None;
-    std::array<std::deque<std::string>, Pages> keys;
+    std::array<std::deque<std::string>, Lists> keys;
 };
 
 inline std::vector<std::string> List(int page, int look, const std::vector<std::string>& own) {
     std::vector<std::string> out;
     const auto put = [&](std::string_view k) {
         std::string s = InLook(k, look);
-        if (!s.empty() && out.size() < Most)
+        if (!s.empty() && (page >= Pages || out.size() < Most))
             out.push_back(std::move(s));
     };
-    for (const auto k : Fixed[static_cast<size_t>(page)])
-        put(k);
+    if (page < Pages)
+        for (const auto k : Fixed[static_cast<size_t>(page)])
+            put(k);
     for (const auto& k : own)
         put(k);
     return out;
@@ -146,11 +154,13 @@ public:
         now.clear();
     }
 
-    /// In the quiet, while a page that asks ahead is shown: eight pictures at a time, the pages seen before the others.
+    /// In the quiet, while a page that asks ahead is shown: eight pictures at a time, the pages seen before the others. Rest was seen by definition.
     void Idle(int look, uint64_t ms, bool free, bool busy, uint64_t act, const Learned& own) {
         if (look != look_now) {
-            look_now = look;
             done.fill(false);
+            done[Rest] = look_now < 0;
+            seen[Rest] = true;
+            look_now = look;
             page = None;
         }
         if (pressed >= 0)
@@ -163,7 +173,7 @@ public:
         }
         if (page < 0) {
             for (const bool first : {true, false})
-                for (int p = 0; page < 0 && p < Pages; ++p)
+                for (int p = 0; page < 0 && p < Lists; ++p)
                     if (!done[static_cast<size_t>(p)] && seen[static_cast<size_t>(p)] == first)
                         page = p;
             if (page < 0) {
@@ -186,7 +196,7 @@ private:
     uint64_t asked_ms = 0;
     size_t at = 0;
     std::vector<std::string> todo;
-    std::array<bool, Pages> done{}, seen{};
+    std::array<bool, Lists> done{}, seen{};
 };
 
 }

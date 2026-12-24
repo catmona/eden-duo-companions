@@ -2117,6 +2117,9 @@ void Publisher::AskAhead(const EdenDsmodHostApi& host, const live::LiveSnapshot&
     const auto flag = [&](const char* k) { return host.get_i64(host.userdata, k, 0); };
     const int look = ahead::Look(flag("@flag:panel"), flag("@flag:theme"), clock_night != 0);
     const uint64_t now = live::NowMs();
+    if (press_run.empty())
+        services.ahead_own->At(ahead::Shown(page, coll_open ? coll_tab : 0, cal_view.open, note_open, ui_nav > 0 && flag("@flag:chk.open") == ui_nav,
+                                            ui_nav > 0 && flag("@flag:turn.open") == ui_nav));
     if (!press_run.empty()) {
         if (ahead_to >= 0 && !ahead_q.Pressed()) {
             auto own = services.ahead_own->Of(ahead_to);

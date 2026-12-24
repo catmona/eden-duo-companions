@@ -52,6 +52,34 @@ int main() {
             own.Saw("ui/z?n=" + std::to_string(i) + "&th=0");
         CHECK(own.Of(Calendar).size() == Kept);
     }
+    CHECK(Shown(2, 0, false, false, false, false) == Pockets && Shown(2, 14, false, false, false, false) == Art &&
+          Shown(5, 0, true, false, false, false) == Calendar && Shown(5, 0, false, false, true, true) == Turnips &&
+          Shown(5, 0, false, false, false, false) == Rest && Shown(1, 14, false, false, false, false) == Rest);
+    {
+        Learned own;
+        Queue q;
+        own.At(Rest);
+        for (int i = 0; i < 200; ++i)
+            own.Saw("ui/shop?n=" + std::to_string(i) + "&th=0");
+        CHECK(own.Of(Rest).size() == 200 && List(Rest, 2, own.Of(Rest)).size() == 200);
+        uint64_t ms = 10000;
+        std::set<std::string> asked;
+        const auto run = [&](int look, bool rest) {
+            asked.clear();
+            for (int i = 0; i < 9000; ++i, ms += 50) {
+                q.Idle(look, ms, true, false, 0, own);
+                asked.insert(q.now.begin(), q.now.end());
+                if (rest && q.Done(Rest)) {
+                    CHECK(!q.Done(Pockets));
+                    return;
+                }
+            }
+        };
+        run(0, false);
+        CHECK(!asked.empty() && !asked.contains("ui/shop?n=5&th=0"));
+        run(2, true);
+        CHECK(asked.contains("ui/shop?n=0&th=2") && asked.contains("ui/shop?n=199&th=2"));
+    }
     {
         Queue q;
         CHECK(q.Ready(1000, true, 1000));
