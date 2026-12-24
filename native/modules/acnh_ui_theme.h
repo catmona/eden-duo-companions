@@ -66,6 +66,7 @@ Rgba Page(int mode, double x, double y);
 /// tick) goes up with each change, so a theme that was shown before asks again.
 bool Sentinel(std::string_view logical, Image& out);
 int Active();
+int MapLook(bool clock_night);
 int Sequence();
 
 /// A copy of the host api whose publish_text adds the active theme to the picture keys it publishes.

@@ -15,6 +15,7 @@
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
@@ -22,11 +23,14 @@
 #include "acnh_crit_sky.h"
 #include "acnh_crit_table.h"
 #include "acnh_critters.h"
+#include "acnh_diy_panel.h"
+#include "acnh_help.h"
 #include "acnh_lang.h"
 #include "acnh_lang_grammar.h"
 #include "acnh_map.h"
 #include "acnh_msbt.h"
 #include "acnh_romfs.h"
+#include "acnh_stack_key.h"
 
 namespace acnh {
 using namespace pub;
@@ -170,7 +174,7 @@ void Publisher::BuildBag(const live::LiveSnapshot& s) {
     key = Mix(key, s.case_table != nullptr);
     key = Mix(key, static_cast<uint64_t>(s.chest_hash) ^ (s.chest.empty() ? 0 : 1));
     key = MixBytes(key, s.recipe_collect.data(), 0x100);
-    key = Mix(key, static_cast<uint64_t>(PlayerFlag(s, "HasLookMyHouseExplain") + 2));
+    key = Mix(key, StorageServes(s) ? 1 : 0);
     key = Mix(key, (uint64_t(uint32_t(s.house_level + 2)) << 32) | uint32_t(s.chest_cap + 2));
     key = Mix(key, (uint64_t(s.donated.size()) << 32) | s.fruit);
     for (uint16_t id : s.donated)
@@ -307,7 +311,7 @@ void Publisher::BagRows(const live::LiveSnapshot& s, Catalog& cat) {
     for (const auto& it : s.chest)
         if (!it.Empty())
             have_s[it.id] += StackCount(cat, it);
-    const bool storage = PlayerFlag(s, "HasLookMyHouseExplain") > 0;
+    const bool storage = StorageServes(s);
     int n = 0;
     for (const auto& r : cat.Recipes())
         if (r.uid < 2048 && (s.recipe_collect[r.uid >> 3] >> (r.uid & 7)) & 1 &&
@@ -492,6 +496,14 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     char lab[8];
     std::snprintf(lab, sizeof lab, "%04d", 1001 + k);
     o_crit.I("crit.cat.w", widths.Measure(Msg("String/STR_CategoryName", lab)));
+    // WHY: patch_r1223fu31.critter_tabs: the tabs' own room for words; one name that does not fit gives all three the wide tabs
+    constexpr std::array<int, 3> TabWrap{114, 76, 209};
+    bool wide_tabs = false;
+    for (int t = 0; t < 3; ++t) {
+        std::snprintf(lab, sizeof lab, "%04d", 1001 + t);
+        wide_tabs = wide_tabs || DrawnW(widths, Msg("String/STR_CategoryName", lab), 26) > NameFits(TabWrap[static_cast<size_t>(t)]);
+    }
+    o_crit.I("crit.tabw", wide_tabs ? 1 : 0);
     for (size_t j = 0; j < crit_rows.size(); ++j) {
         const auto& c = all[crit_rows[j]];
         const std::string p = "crit." + std::to_string(j) + ".";
@@ -600,16 +612,20 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     key = MixBytes(key, s.recipe_fav.data(), 0x100);
     key = MixItems(key, s.pockets);
     key = Mix(key, static_cast<uint64_t>(s.chest_hash));
-    key = Mix(key, (uint64_t(diy_cat + 1) << 32) | (uint64_t(diy_filter + 1) << 16) |
-                       uint64_t(diy_sel + 1));
+    key = Mix(key, (uint64_t(diy_cat + 1) << 32) | (uint64_t(diy_filter + 1) << 16) | uint64_t(bench_filter + 1));
+    key = Mix(key, (uint64_t(diy_pick.now.id + 1) << 32) | (uint64_t(diy_pick.tap + 1) << 16) | uint64_t(diy_pick.now.place + 1));
     for (const char* f :
          {"MainmenuRecipe_v2", "OpenDIYRecipeEtcCategory", "OpenDIYRecipeSeasonCategory",
-          "HotelUnlockDIYTrade", "HasLookMyHouseExplain"})
+          "HotelUnlockDIYTrade"})
         key = Mix(key, static_cast<uint64_t>(PlayerFlag(s, f) + 2));
+    key = Mix(key, StorageServes(s) ? 1 : 0);
     key = Mix(key, (uint64_t(s.y) << 24) | (uint64_t(s.mo) << 16) | (uint64_t(s.d) << 8) |
                        uint64_t(s.hemi + 1));
     key = Mix(key, s.clock_ok ? static_cast<uint64_t>(GameDay(s)) : 0);
     key = Mix(key, s.case_table != nullptr);
+    const bool game_list = craft_pg || diy_app;
+    const int filter = diy_pick.bench ? bench_filter : diy_filter;
+    key = Mix(Mix(key, game_list), diy_pick.bench);
     const uint64_t base = key;
     key = Mix(base, diy_pop.Key(live::NowMs()));
     if (o_diy.key == key)
@@ -647,7 +663,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         return -1;
     };
     // WHY: the game's craftable byte (+0x25) is set by 0x251fb40 -> 0x2529c40: each material's count in the two pocket holders (+ storage when the app's flag is set) must reach the amount; storage flag 0x32ffc10 (DIY app ctor 0x2e9aa64) = player flag HasLookMyHouseExplain != 0 plus unread scene conditions (LEAD); special-counter kinds (0x19f3520 -> 0x257f5b0) are counted as stacks (LEAD)
-    const bool storage = PlayerFlag(s, "HasLookMyHouseExplain") > 0;
+    const bool storage = StorageServes(s);
     const auto can = [&](const Catalog::Recipe& r, bool with_storage) {
         return CanCraft(r, have_p, have_s, with_storage && storage);
     };
@@ -721,16 +737,19 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     if (diy_cat < 0 || diy_cat >= static_cast<int>(diy_cats.size()))
         diy_cat = 0;
     const DiyCatDef& cdef = DiyCats[diy_cats[diy_cat]];
+    if (const int tap = std::exchange(diy_pick.tap, -1); tap >= 0) {
+        diy_pick.now = {tap < static_cast<int>(diy_rows.size()) ? int64_t{recipes[diy_rows[tap]].uid} : -1, tap};
+    }
     diy_rows.clear();
     for (const int i : known) {
         const auto& r = recipes[i];
         if (!in_cat(cdef, r))
             continue;
-        if (diy_filter == 1 && !can(r, true))
+        if (filter == 1 && !can(r, true))
             continue;
-        if (diy_filter == 2 && !bit(s.recipe_fav, r.uid))
+        if (filter == 2 && !bit(s.recipe_fav, r.uid))
             continue;
-        if (diy_filter == 3 && bit(s.recipe_made, r.uid))
+        if (filter == 3 && bit(s.recipe_made, r.uid))
             continue;
         diy_rows.push_back(i);
     }
@@ -765,20 +784,37 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     }
     // WHY: the app's own empty-list messages: MenuRecipe 0901 favourites, 0902 craftable, 0905 seasonal, 0904 any other category
     const bool chip = cat_known > 0 && cdef.rule != DiyRule::Seasonal;
-    const char* empty = cdef.rule == DiyRule::Favorites || (chip && diy_filter == 2) ? "0901"
+    const char* empty = cdef.rule == DiyRule::Favorites || (chip && filter == 2) ? "0901"
                         : cdef.rule == DiyRule::Craftable || cdef.rule == DiyRule::CraftableBoth ||
-                                (chip && diy_filter == 1)
+                                (chip && filter == 1)
                             ? "0902"
                         : cdef.rule == DiyRule::Seasonal ? "0905"
                                                          : "0904";
-    o_diy.T("diy.empty.txt", diy_rows.empty() ? Msg("LayoutMsg/MenuRecipe", empty) : "");
+    const bool no_fav = diy_rows.empty() && std::string_view{empty} == "0901";
+    // WHY: the German message 0901 says "no recipes", not "no favourites"
+    o_diy.T("diy.empty.txt", !diy_rows.empty() ? ""
+                             : no_fav && lang == static_cast<int>(Lang::EUde) ? "Du hast noch keine Favoriten"
+                                                                             : Msg("LayoutMsg/MenuRecipe", empty));
+    // WHY: the DIY app's tutorial (Dialog/DIALOG_Msg 5031) and its key guide's word (LayoutMsg/KeyGuide 3001)
+    o_diy.T("diy.empty.how",
+            !no_fav ? std::string{}
+            : lang == static_cast<int>(Lang::EUde)
+                ? "Öffne auf deinem NookPhone die Bastelanleitungen, wähle eine Anleitung und drücke die Taste, bei der „" +
+                      Msg("LayoutMsg/KeyGuide", "3001", "Favorit") + "“ steht."
+                : "Open DIY Recipes on your NookPhone, choose a recipe and press the button marked \"" +
+                      Msg("LayoutMsg/KeyGuide", "3001", "Favorite") + "\".");
+    o_diy.I("diy.empty.dy", no_fav ? -58 : 0);
     o_diy.T("diy.empty.icon", diy_rows.empty() ? std::string{Key} + "icon/menu/BookRecipe?s=132" : "");
     const std::string cname = Msg("String/STR_CategoryName", cdef.label);
     o_diy.T("diy.cat.sel.name", cname);
     o_diy.I("diy.cat.sel.w", widths.Measure(cname));
-    o_diy.I("diy.filter", diy_filter);
-    if (diy_sel < 0 || diy_sel >= static_cast<int>(diy_rows.size()))
-        diy_sel = diy_rows.empty() ? -1 : 0;
+    o_diy.I("diy.filter", filter);
+    std::vector<int64_t> uids;
+    for (const int i : diy_rows)
+        uids.push_back(recipes[i].uid);
+    diy_sel = pick::Row(uids, diy_pick.now.id, diy_pick.now.place);
+    if (diy_sel >= 0)
+        diy_pick.now = {uids[diy_sel], diy_sel};
     o_diy.I("diy.sel", diy_sel);
     for (size_t j = 0; j < diy_rows.size(); ++j) {
         const auto& r = recipes[diy_rows[j]];
@@ -801,8 +837,8 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             card += "&sel=1";
         o_diy.T("diy." + std::to_string(j) + ".card", card);
     }
-    if (diy_sel >= 0)
-        diy_shown = diy_rows[diy_sel];
+    diy_shown = diy_sel >= 0 ? diy_rows[diy_sel] : -1;
+    const bool listed = !game_list && diy_shown >= 0;
     if (diy_shown < 0) {
         o_diy.I("diy.sel.fav", 0);
         o_diy.I("diy.sel.favarg", -1);
@@ -888,15 +924,17 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
                                         : Msg("String/STR_CategoryName", lab[f], fb[f]);
         o_diy.T("diy.v5.c" + num(f), name + " " + num(n));
     }
-    o_diy.T("diy.v5.sec", diy_filter == 1 ? std::string{de ? "Jetzt machbar" : "Can make now"}
-                                          : Msg("String/STR_CategoryName", diy_filter == 2 ? "0903" : "3101",
-                                                diy_filter == 2 ? "Favorites" : "All"));
+    o_diy.T("diy.v5.sec", filter == 1 ? std::string{de ? "Jetzt machbar" : "Can make now"}
+                                          : Msg("String/STR_CategoryName", filter == 2 ? "0903" : "3101",
+                                                filter == 2 ? "Favorites" : "All"));
     const std::string dsub = de ? num(cat_known) + " von " + num(cat_total) + " Rezepten bekannt"
                                 : num(cat_known) + " of " + num(cat_total) + " recipes known";
     o_diy.T("diy.v5.sub", dsub);
     o_diy.I("diy.v5.sub.w", widths.Measure(dsub));
     o_diy.I("diy.v5.mats.w", widths.Measure(de ? "Material" : "Materials"));
     int64_t mats = 0;
+    int facts = 3;
+    bool lack = false;
     if (diy_shown >= 0) {
         const auto& r = recipes[diy_shown];
         std::string card = std::string{Key} + "ui/diy/card/" + std::to_string(r.uid) + "?w=250";
@@ -926,11 +964,20 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
                                  (storage && have_s.contains(m) ? have_s[m] : 0);
             most = std::min<int64_t>(most, need > 0 ? have / need : 0);
         }
-        o_diy.T("diy.v5.make", most > 0 ? (de ? "Du kannst " + num(most) + " machen"
+        const std::string make = most > 0 ? (de ? "Du kannst " + num(most) + " machen"
                                               : "You can make " + num(most) + " now")
-                                        : (de ? "Gerade nicht genug Material" : "Not enough to make it now"));
+                                        : (de ? "Gerade nicht genug Material" : "Not enough to make it now");
+        o_diy.T("diy.v5.make", make);
         o_diy.T("diy.v5.from", storage ? (de ? "Mit dem, was du trägst und lagerst" : "With what you carry and store")
                                        : (de ? "Mit dem, was du trägst" : "With what you carry"));
+        {
+            const auto more = [&](const std::string& t, int px) {
+                return std::clamp(help::Fit(t, [&](const std::string& v) { return DrawnW(widths, v, px); }, NameFits(314)).lines, 1, 2) - 1;
+            };
+            const int name = more(ItemTitle(s, r.item), 34) * 42;
+            o_diy.I("diy.v5.l.ndy", name);
+            o_diy.I("diy.v5.l.fdy", name + more(make, 26) * 32);
+        }
         mats = static_cast<int64_t>(std::min<size_t>(r.materials.size(), 6));
         for (int j = 0; j < mats; ++j) {
             const auto [m, need] = r.materials[j];
@@ -942,7 +989,11 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             const int64_t hp = have_p.contains(m) ? have_p[m] : 0;
             const int64_t hs = have_s.contains(m) ? have_s[m] : 0;
             const int64_t got = hp + (storage ? hs : 0);
-            o_diy.I(p + "k", mats * 2 + (got < need ? 1 : 0));
+            o_diy.I(p + "k", listed ? 0 : mats * 2 + (got < need ? 1 : 0));
+            lack = lack || got < need;
+            o_diy.I(p + "low", got < need ? 1 : 0);
+            o_diy.I(p + "ok", got < need ? 0 : 1);
+            o_diy.T(p + "num", num(got) + "/" + num(need));
             o_diy.T(p + "name", ItemTitle(s, m));
             o_diy.T(p + "need", (de ? "braucht " : "needs ") + num(need));
             o_diy.T(p + "short", got < need ? (de ? "noch " + num(need - got) + " nötig"
@@ -980,10 +1031,12 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             for (int k = 0; k < 6; ++k) {
                 const std::string q = "diy.v5.f" + num(k) + ".";
                 const bool on = k < static_cast<int>(f.size());
-                o_diy.I(q + "on", on);
+                o_diy.I(q + "on", on && !listed);
                 o_diy.T(q + "icon", on ? f[k].first : "");
                 o_diy.T(q + "txt", on ? f[k].second : "");
             }
+            facts = std::min(5, static_cast<int>(f.size()));
+            o_diy.I("diy.v5.l.f", listed ? facts : 0);
         }
     } else {
         for (const char* k : {"diy.v5.big", "diy.v5.cat", "diy.v5.make", "diy.v5.from"})
@@ -993,6 +1046,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
             o_diy.T("diy.v5.f" + num(k) + ".icon", "");
             o_diy.T("diy.v5.f" + num(k) + ".txt", "");
         }
+        o_diy.I("diy.v5.l.f", 0);
     }
     for (int j = static_cast<int>(mats); j < 6; ++j) {
         const std::string p = "diy.v5.m" + num(j) + ".";
@@ -1000,13 +1054,32 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         o_diy.T(p + "icon", "");
         o_diy.T(p + "line", "");
         o_diy.I(p + "k", 0);
+        o_diy.I(p + "low", 0);
+        o_diy.I(p + "ok", 0);
+        o_diy.T(p + "num", "");
         o_diy.T(p + "name", "");
         o_diy.T(p + "need", "");
         o_diy.T(p + "short", "");
         o_diy.T(p + "have", "");
     }
     o_diy.I("diy.v5.mn", mats);
-    o_diy.I("diy.v5.on", diy_shown >= 0);
+    o_diy.I("diy.v5.any", diy_shown >= 0);
+    o_diy.I("diy.v5.on", diy_shown >= 0 && !listed);
+    o_diy.I("diy.v5.l.on", listed);
+    o_diy.I("diy.v5.l.n", listed ? static_cast<int64_t>(diy_rows.size()) : 0);
+    const diy::Panel panel = diy::Place(facts, static_cast<int>(mats));
+    o_diy.I("diy.v5.l.tile", listed ? panel.tiles : 0);
+    o_diy.I("diy.v5.l.tall", listed ? panel.tall : 0);
+    o_diy.I("diy.v5.l.row", listed ? panel.rows : 0);
+    o_diy.I("diy.v5.l.my", panel.down);
+    o_diy.T("diy.v5.l.plates", !listed || mats == 0 ? std::string{}
+                                                    : std::string{Key} + "ui/paper/plates?w=" + num(diy::Width) + "&h=" + num(panel.high) + "&n=" + num(mats) + "&cols=" +
+                                                          num(panel.cols) + "&g=" + num(panel.gap) + "&c=f6efd8&r=14&ch=" + num(diy::Canvas));
+    for (int j = 0; j < diy::Most; ++j) {
+        const diy::Cell c = panel.cell[static_cast<size_t>(j)];
+        o_diy.I("diy.v5.m" + num(j) + ".x", c.x);
+        o_diy.I("diy.v5.m" + num(j) + ".y", c.y + (panel.tiles && !lack ? 17 : 0));
+    }
     if (diy_shown != diy_popped) {
         diy_pop.Start(diy_shown >= 0, live::NowMs());
         diy_popped = diy_shown;
@@ -1014,7 +1087,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     }
     o_diy.I("diy.v5.ms", diy_pop.Ms(live::NowMs()));
     o_diy.I("diy.v5.dense", mats > 4);
-    o_diy.I("diy.v5.keyon", diy_shown >= 0 && mats <= 2);
+    o_diy.I("diy.v5.keyon", diy_shown >= 0 && !listed && mats <= 2);
 }
 
 
@@ -1120,12 +1193,11 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
         o_bag.I("pk.v.band.qx", widths.Measure(band) * 4 / 10 + 28);
         const int64_t sell = NookPays(s, it.id);
         int held = 0, stor = 0;
+        const uint32_t key = KeyOf(it);
         for (int i = 0; i < s.pocket_slots && i < 40; ++i)
-            if (!s.pockets[i].Empty() && s.pockets[i].id == it.id)
+            if (!s.pockets[i].Empty() && KeyOf(s.pockets[i]) == key)
                 held += StackCount(cat, s.pockets[i]);
-        for (const auto& c : s.chest)
-            if (!c.Empty() && c.id == it.id)
-                stor += StackCount(cat, c);
+        stor = StoredCount(s, key);
         FactTags(o_bag, widths, "pk.v.", std::array<const char*, 3>{"sell", "held", "stor"},
                  std::array<std::string, 3>{de ? "Verkaufspreis" : "Sells for", de ? "Dabei" : "With you", de ? "Im Lager" : "In storage"},
                  std::array<std::string, 3>{sell > 0 ? Num(sell) : "", Num(held) + StackWord(it.id, held, de), chest ? Num(stor) : ""});

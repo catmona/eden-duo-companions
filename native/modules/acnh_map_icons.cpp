@@ -425,6 +425,10 @@ std::vector<MapIcon> MapIcons(const IslandInput& in, const MapView& v, Romfs* ro
                 key += "?side=" + std::to_string(MapPierSide(in.field_blocks));
                 if (in.hotel_state >= 0)
                     key += "&stage=" + std::to_string(in.hotel_state);
+            } else {
+                // WHY: LMapIconShip's own texture is the tailor's empty plot (FullMapIconTlr00) and frame 1 of LMapIconShip_Type is a sign that names nobody; the boat is only on the map while Redd is in it
+                ic.stage = 1;
+                key = "icon/npc/fox";
             }
             break;
         case MapIconKind::NpcHouse: {

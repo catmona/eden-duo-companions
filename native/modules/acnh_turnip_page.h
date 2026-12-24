@@ -57,6 +57,8 @@ public:
 
     std::vector<std::pair<std::string, int64_t>> ints;
     std::vector<std::pair<std::string, std::string>> texts;
+    std::string help;
+    static std::string HelpNoPrice(bool de);
 
 private:
     struct Values {

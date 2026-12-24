@@ -289,7 +289,7 @@ bool Page::Do(Notebook& b, std::string_view n, int64_t v, int64_t ms) {
     if (n != "note_accent" && n != "note_hold")
         accent_slot_ = -1;
     const auto changed = [&] {
-        turn_ms_ = ms, top_ = 0, ask_note_ = -1, popping_ = false, cross_row_ = -1, blink_ms_ = ms;
+        turn_ms_ = ms, top_ = 0, list_top_ = 0, ask_note_ = -1, popping_ = false, cross_row_ = -1, blink_ms_ = ms;
         Moves(ms, TurnMs);
     };
     if (n == "note_pick") {
@@ -332,7 +332,7 @@ bool Page::Do(Notebook& b, std::string_view n, int64_t v, int64_t ms) {
     }
     if (n == "note_wtick") {
         const std::vector<int> l = Listed(b);
-        const int i = list_top_ + static_cast<int>(v);
+        const int i = ListTop(static_cast<int>(l.size())) + static_cast<int>(v);
         if (v < 0 || i >= static_cast<int>(l.size()))
             return false;
         const int line = l[static_cast<size_t>(i)];
@@ -343,7 +343,8 @@ bool Page::Do(Notebook& b, std::string_view n, int64_t v, int64_t ms) {
     }
     if (n == "note_wmore") {
         const int count = static_cast<int>(Listed(b).size());
-        list_top_ = list_top_ + ListRows < count ? list_top_ + ListRows : 0;
+        const int top = ListTop(count);
+        list_top_ = top + ListRows < count ? top + ListRows : 0;
         Moves(ms, 120);
         return true;
     }
@@ -683,7 +684,7 @@ bool Page::Facts(Notebook& b, int64_t ms) {
         for (int i = 0; i < 5; ++i)
             I("note.v." + std::to_string(i) + ".d", i + 1 < k);
         const std::vector<int> l = ov_ ? std::vector<int>{} : Listed(b);
-        const int total = static_cast<int>(l.size()), top = std::min(list_top_, std::max(0, total - 1));
+        const int total = static_cast<int>(l.size()), top = ListTop(total);
         const int shown = std::clamp(total - top, 0, ListRows);
         I("note.w.n", shown);
         for (int i = 0; i < ListRows; ++i) {

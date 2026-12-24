@@ -14,6 +14,7 @@
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
 #include "acnh_field.h"
+#include "acnh_goods.h"
 #include "acnh_lang.h"
 #include "acnh_shops.h"
 
@@ -53,14 +54,13 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     const int st = live::SceneStructure(s.stage_name);
     if (st != 19 && !ForcedShop())
         shop_dismissed = false;
-    shop_in = ShopInside(s);
+    shop_in = ShopInside(s) && page_read::Cranny(s);
     Catalog* cat = services.catalog;
     o_shop.Clear();
     o_shop.I("shop.on", shop_in && !shop_dismissed && cat && lang >= 0 ? 1 : 0);
     if (!shop_in || !cat || lang < 0)
         return;
     const Lang l = static_cast<Lang>(lang);
-    // WHY: the pockets, wallet and shelf are read on every page every tick, so a failed read is absent, never an earlier copy
 
     if (s.clock_ok) {
         const auto at = shops::Now(0, Ordinance(), s.h, s.mi);
@@ -123,6 +123,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     o_shop.T("shop.after.s", pockets && s.wallet >= 0 ? "you have " + Num(s.wallet) + " now" : std::string{});
     o_shop.T("shop.sell.s", pockets ? std::string{"paid at once"} : std::string{});
     o_shop.T("shop.drop", pockets ? Num(sell * 4 / 5) : "");
+    o_shop.T("shop.drop.s", pockets ? "paid tomorrow" : "");
 
     // WHY: turnips sell at this half-day's price, Monday to Saturday
     const int64_t price = TurnipPrice(s);
@@ -136,36 +137,14 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     std::stable_sort(groups.begin(), groups.end(),
                      [](const Group& a, const Group& b) { return a.each * a.count > b.each * b.count; });
     const int nb = std::min<int>(6, static_cast<int>(groups.size()));
-    o_shop.I("shop.b.n", nb);
     o_shop.I("shop.b.none", pockets && nb == 0 ? 1 : 0);
-    for (int i = 0; i < 6; ++i) {
-        const std::string p = "shop.b." + std::to_string(i) + ".";
-        if (i >= nb) {
-            o_shop.I(p + "on", 0);
-            o_shop.T(p + "icon", "");
-            o_shop.T(p + "name", "");
-            o_shop.T(p + "count", "");
-            o_shop.T(p + "txt", "");
-            o_shop.I(p + "cx", 0);
-            o_shop.I(p + "cx2", 0);
-            o_shop.I(p + "l2", 0);
-            continue;
-        }
+    std::vector<pub::Good> best;
+    for (int i = 0; i < nb; ++i) {
         const Group& g = groups[static_cast<size_t>(i)];
-        o_shop.I(p + "on", 1);
-        o_shop.T(p + "icon", std::string{Key} + "icon/item/" + std::to_string(g.id) + "?s=96&trim=1");
-        const std::string nm = ItemTitle(s, g.id, g.free, false);
-        o_shop.T(p + "name", nm);
-        const std::string tx = Num(g.each * g.count), ct = "x" + std::to_string(g.count);
-        const int64_t nw = DrawnW(widths, nm, 26), cw = DrawnW(widths, ct, 26), tw = DrawnW(widths, tx, 34);
-        const bool cnt = g.count > 1 && nw > 0, two = nw > NameFits(GridNameW),
-                   low = cnt && (two || nw + 10 + cw > NameFits(GridNameW));
-        o_shop.I(p + "cx", cnt && !low ? nw + 10 : 0);
-        o_shop.I(p + "cx2", low && tw > 0 ? tw + 10 : 0);
-        o_shop.I(p + "l2", two ? 1 : 0);
-        o_shop.T(p + "count", cnt ? ct : "");
-        o_shop.T(p + "txt", tx);
+        best.push_back({std::string{Key} + "icon/item/" + std::to_string(g.id) + "?s=96&trim=1", ItemTitle(s, g.id, g.free, false) + (g.count > 1 ? " x" + std::to_string(g.count) : std::string{}),
+                        Num(g.each * g.count), {}});
     }
+    pub::GoodsTiles(o_shop, widths, "shop.b", {pub::GoodsLow3, pub::GoodsRow2}, pub::GoodsPick(widths, best, pub::GoodsLow3, pub::GoodsRow2), pub::BellW, best);
 
     // WHY: no cursor or showcase state names the shelf item looked at; the weekday's shelf is the first four of its 22 records at Land.Shop 0x48EF48
     {
@@ -181,45 +160,14 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         const bool shelf_on = have > 0;
         o_shop.I("shop.shelf.on", shelf_on ? 1 : 0);
         o_shop.T("shop.shelf.t", shelf_on ? "On the shelf today" : "");
-        constexpr int kC0 = 186, kDx = 289, kGap = 24, kL = 45, kR = 1195;
-        std::array<std::string, kShelfN> nm{};
-        std::array<int, kShelfN> nw{}; // WHY: the device draws text up to 6% wider than measured (NameFits)
+        std::vector<pub::Good> shelf;
         for (int k = 0; k < have; ++k) {
-            nm[static_cast<size_t>(k)] = ItemTitle(s, on[static_cast<size_t>(k)]->id, on[static_cast<size_t>(k)]->free, false);
-            nw[static_cast<size_t>(k)] = DrawnW(widths, nm[static_cast<size_t>(k)], 26) * 100 / 94;
+            const live::Item* it = on[static_cast<size_t>(k)];
+            const auto* ci = cat->FindItem(it->id);
+            shelf.push_back({std::string{Key} + "icon/item/" + std::to_string(it->id) + "?s=96&trim=1", ItemTitle(s, it->id, it->free, false),
+                             ci && ci->price > 0 ? Num(ci->price) : std::string{}, {}});
         }
-        std::array<bool, kShelfN> two{};
-        bool row2 = false;
-        for (int k = 0; k < have; ++k) {
-            const int w = nw[static_cast<size_t>(k)], c = kC0 + k * kDx;
-            const auto side = [&](int j) { return j < 0 || j >= have ? 0 : std::min(nw[static_cast<size_t>(j)], 270) / 2; };
-            const int lb = k == 0 ? kL : c - kDx + side(k - 1) + kGap, rb = k == kShelfN - 1 ? kR : c + kDx - side(k + 1) - kGap;
-            const bool one = w <= 270 || (w <= 340 && c - w / 2 >= lb && c + w / 2 <= rb);
-            two[static_cast<size_t>(k)] = !one;
-            row2 = row2 || !one;
-        }
-        o_shop.I("shop.s.yr", row2 ? -16 : 0);
-        o_shop.I("shop.s.yp", row2 ? 22 : 0);
-        for (int k = 0; k < kShelfN; ++k) {
-            const std::string p = "shop.s." + std::to_string(k) + ".";
-            const live::Item* it = k < have ? on[static_cast<size_t>(k)] : nullptr;
-            const bool two_k = it && two[static_cast<size_t>(k)];
-            o_shop.I(p + "yn", !row2 ? 0 : two_k ? -8 : 8);
-            const auto* ci = it ? cat->FindItem(it->id) : nullptr;
-            const int64_t pr = ci && ci->price > 0 ? ci->price : 0;
-            const std::string tx = pr ? Num(pr) : std::string{};
-            o_shop.I(p + "on", it ? 1 : 0);
-            o_shop.T(p + "icon", it ? std::string{Key} + "icon/item/" + std::to_string(it->id) + "?s=96&trim=1"
-                                    : std::string{});
-            std::string name = it ? nm[static_cast<size_t>(k)] : std::string{};
-            if (two_k) {
-                for (size_t sp = name.rfind(' '); sp != std::string::npos && sp > 0; sp = name.rfind(' ', sp - 1))
-                    if (DrawnW(widths, name.substr(0, sp), 26) * 100 / 94 <= 270) { name[sp] = '\n'; break; }
-            }
-            o_shop.T(p + "name", name);
-            o_shop.T(p + "txt", tx);
-            o_shop.I(p + "px", pr ? -(31 + DrawnW(widths, tx, 34)) / 2 : 0);
-        }
+        pub::GoodsTiles(o_shop, widths, "shop.s", {pub::GoodsShelf4}, pub::GoodsShelf4, pub::BellW, shelf);
         // WHY: with the shelf unread the card keeps what is still true (the shop's stage), under Timmy and Tommy's own photo
         o_shop.I("shop.look.on", shelf_on ? 0 : 1);
         o_shop.T("shop.look.icon", shelf_on ? std::string{} : std::string{Key} + "ui/npcphoto?who=rcm&s=190");
@@ -228,6 +176,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         o_shop.T("shop.look.price", "");
         o_shop.I("shop.look.sell", 0);
         o_shop.I("shop.rule.bot", shelf_on && nb <= 3 ? 1 : 0);
+        o_shop.I("shop.c3y", shelf_on ? 11 : 0);
     }
     // WHY: the save counts neither the days nor the Bells traded for the Cranny's upgrade; Land.Shop level (xs.shop_level_map) is 2 for the first Cranny, 3 the upgraded one
     const int stage = xs.shop_level_map;

@@ -201,9 +201,10 @@ inline int Cap(const live::LiveSnapshot& s) {
     bool ok = c > 0 && lv >= 1 && lv <= Top && c == Storage(lv);
     for (const int e : Expansions)
         ok = ok || (lv == Top && c == e);
-    if (ok || (c > 0 && lv < 1))
-        return c;
-    return lv >= 2 && lv <= Top ? Storage(lv) : -1;
+    const int cap = ok || (c > 0 && lv < 1) ? c : lv >= 2 && lv <= Top ? Storage(lv) : -1;
+    // WHY: a level read before a storage expansion would say "9,000 of 320"
+    const auto held = std::count_if(s.chest.begin(), s.chest.end(), [](const live::Item& it) { return !it.Empty(); });
+    return held > cap ? -1 : cap;
 }
 /// Bells paid on loans so far: the save's loans taken (PlayerHouse +0x18) less the loan left, else the table's
 /// loans for the levels reached less the loan left; -1 when the level or the loan is not read (or not true)

@@ -245,7 +245,9 @@ bool BuildCritterArt(Art& art, const ArtKey& key, const std::string& piece, Imag
     if (piece == "oval") {
         out = Image(w, h);
         const double ew = std::clamp(key.Int("ew", w), 2, w) / 2.0, eh = std::clamp(key.Int("eh", h), 2, h) / 2.0;
-        shape::Shape(out, 1, theme::Mode() ? shape::C(207, 211, 242) : shape::C(95, 107, 120),
+        const auto ink = theme::Mode() ? shape::C(207, 211, 242) : shape::C(95, 107, 120);
+        const theme::Scope raw{0};
+        shape::Shape(out, 1, ink,
                      [&](double x, double y) { return shape::Ellipse(x, y, w / 2.0, h / 2.0, ew, eh); });
         return true;
     }

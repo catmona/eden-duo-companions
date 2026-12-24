@@ -8,6 +8,8 @@
 #include "acnh_config.h"
 #include "acnh_publish_detail.h"
 #include "acnh_miles_pill.h"
+#include "acnh_on_hand.h"
+#include "acnh_stack_key.h"
 
 #include <algorithm>
 #include <cctype>
@@ -34,6 +36,8 @@
 #include "acnh_map.h"
 #include "acnh_msbt.h"
 #include "acnh_romfs.h"
+#include "acnh_help.h"
+#include "acnh_todo.h"
 #include "core/mods/modules/dsmod_module_sdk.h"
 
 namespace acnh {
@@ -327,6 +331,23 @@ const OwnWord Own[] = {
     {"chk.td.10", "Buy tickets", "Tickets kaufen"},
     {"chk.td.11", "Send a gift", "Verschenken"},
     {"chk.td.12", "Craft a DIY", "DIY basteln"},
+    {"td.today", "Today", "Heute"},
+};
+
+struct HelpWord {
+    const char* key;
+    const char* en;
+    const char* de;
+};
+constexpr HelpWord HelpWords[] = {
+    {"crit", "These are the critters you have never caught. \"Here now\" are out at this hour. \"Later today\" still come before midnight. Tap one to see where and when to find it.",
+     "Das sind die Tiere, die du noch nie gefangen hast. „Gerade da“ sind jetzt unterwegs. „Später heute“ kommen noch vor Mitternacht. Tippe eins an, um zu sehen, wo und wann es da ist."},
+    {"art", "Redd sells real works and fakes. The museum takes only real ones. Tap a work, then read \"Real\" and \"Fake\" to learn what to look for. Compare that with the work in Redd's shop before you buy it.",
+     "Reiner verkauft echte Werke und Fälschungen. Das Museum nimmt nur echte. Tippe ein Werk an und lies bei „Echt“ und „Fälschung“, worauf du achten musst. Vergleiche das mit dem Werk in Reiners Laden, bevor du es kaufst."},
+    {"flow", "Plant the two flowers side by side and water them. \"1 in 4\" beside a pair means: about one of four new flowers gets that color. This is for flowers from seed bags. Flowers that grew on your island can give other colors.",
+     "Pflanze die beiden Blumen nebeneinander und gieße sie. „1 von 4“ neben einem Paar heißt: Etwa eine von vier neuen Blumen bekommt diese Farbe. Das gilt für Blumen aus der Samentüte. Blumen, die auf deiner Insel gewachsen sind, können andere Farben geben."},
+    {"diy", "These are the recipes you know. Tap one to see what it needs. \"Can make now\" counts what you carry. When your storage counts too, the recipe says so.",
+     "Das sind die Anleitungen, die du kennst. Tippe eine an, um zu sehen, was du dafür brauchst. „Jetzt machbar“ zählt, was du trägst. Wenn auch dein Lager zählt, steht das bei der Anleitung."},
 };
 
 const char* const MonthFull[] = {"January",   "February", "March",    "April",
@@ -359,12 +380,14 @@ live::Need Publisher::WhatToRead() const {
     n.residents = page == 1 || page == 5 || page == 2;
     n.scene = true;
     // WHY: the phone's app (cExecContent) is told by the home grid's cursor, so the grid is read on every page while the phone is up
-    n.phone = page == 4 || page == 6 || pdrv_target >= 0 || phone_was_open;
+    n.phone = page == 4 || page == 6 || pdrv.Busy() || phone_was_open;
     n.recipes = n.recipes || n.phone;
     n.pockets = n.money = n.recipes = n.chest = n.today = n.kabu = n.profile = true;
     n.residents = n.museum = n.wish = true;
     if (pg2_scr > 0)
         n.phone = n.island = true;
+    if (HomeUnder())
+        n.today = n.island = n.villagers = true;
     if (tailor_in)
         n.villagers = true;
     return n;
@@ -492,6 +515,35 @@ int Publisher::PlayerFlag(const live::LiveSnapshot& s, std::string_view name) {
         return -1;
     const int uid = FlagUid("EventFlagsPlayerParam", name);
     return uid >= 0 && uid <= 0x7ff ? s.event_flags[uid] : -1;
+}
+
+bool Publisher::StorageServes(const live::LiveSnapshot& s) {
+    return PlayerFlag(s, "HasLookMyHouseExplain") > 0 && on_hand::StorageHere(s.stage_name, xs.home);
+}
+
+uint32_t Publisher::KeyOf(const live::Item& it) const {
+    const auto* ci = services.catalog ? services.catalog->FindItem(it.id) : nullptr;
+    return StackKey(it.id, it.free, ci ? std::string_view{ci->label} : std::string_view{});
+}
+
+const HomeStock& Publisher::Stored(const live::LiveSnapshot& s) {
+    if (Catalog* cat = services.catalog)
+        home_stock.Update(s.chest, Mix(s.chest_hash, cat->Items().size()), [&](const live::Item& it) {
+            return std::pair{KeyOf(it), pub::StackCount(*cat, it)};
+        });
+    return home_stock;
+}
+
+int Publisher::StoredCount(const live::LiveSnapshot& s, uint32_t key) {
+    return Stored(s).Of(key);
+}
+
+int64_t Publisher::Cash(const live::LiveSnapshot& s) const {
+    Catalog* cat = services.catalog;
+    return on_hand::Cash(s.wallet, s.pockets, cat && s.pockets_ok ? s.pocket_slots : 0, [&](uint16_t id) -> int64_t {
+        const auto* ci = cat->FindItem(id);
+        return ci && ci->kind == Crc32("Money") && ci->price > 0 ? ci->price : 0;
+    });
 }
 
 int Publisher::SeasonColumn(const live::LiveSnapshot& s, const char* name) {
@@ -899,7 +951,13 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
         const std::string v = own(t);
         o_static.T(std::string{"txt."} + t.key, v);
         o_static.I(std::string{"txt."} + t.key + ".w", widths.Measure(v));
+        if (const std::string_view k = t.key; k.starts_with("chk.td."))
+            todo_what[static_cast<size_t>(std::atoi(t.key + 7) - 1) % todo_what.size()] = v;
+        else if (k == "chk.every" || k == "chk.once" || k == "chk.week")
+            todo_often[k == "chk.every" ? 0 : k == "chk.once" ? 1 : 2] = v;
     }
+    for (const auto& t : HelpWords)
+        help::Put(o_static, t.key, de ? t.de : t.en, [&](const std::string& v) { return DrawnW(widths, v, help::Px); });
     for (const auto& t : fortune::Words) {
         const std::string v = de ? t.de : t.en;
         o_static.T(std::string{"txt."} + t.key, v);
@@ -1122,9 +1180,49 @@ void Publisher::LogState(const EdenDsmodHostApi& host, const live::LiveSnapshot&
         host.log(host.userdata, EDEN_DSMOD_LOG_INFO, line.c_str());
 }
 
+void Publisher::StepTabs(Out& o, int page, bool warm, bool under) {
+    const double now = std::chrono::duration<double, std::milli>(
+                           std::chrono::steady_clock::now().time_since_epoch()).count() + TabSyncMs;
+    const int tab = page == 2 && under ? 5 : page;
+    const int dm = tab == 1 ? 1 : 0, db = tab == 2 ? 1 : 0;
+    if (tab == 1 || tab == 2 || tab == 5) {
+        const bool changed = dm != tab_sim.map.target || db != tab_sim.bag.target;
+        if (!tab_sim.init || warm || (changed && !tab_slide))
+            tab_sim.Snap(dm, db);
+        else
+            tab_sim.Go(dm, db, now);
+    } else if (!tab_sim.init || under)
+        tab_sim.Snap(0, 0);
+    tab_slide = false;
+    const auto t = tab_sim.At(now);
+    // WHY: the runtime's own clock ends a slide up to a few frames after tabs::Ms, so a page stays published until then
+    if (t.em > 0)
+        tab_seen[0] = now;
+    if (t.eb > 0)
+        tab_seen[1] = now;
+    if (t.today)
+        tab_seen[2] = now;
+    const bool main = tab == 1 || tab == 2 || tab == 5;
+    for (int k = 0; k < 3; ++k)
+        tab_leaves[k] = main && !warm && tab != (k == 2 ? 5 : k + 1) && now - tab_seen[k] < TabTailMs;
+    o.I("tab.map", t.map);
+    o.I("tab.bag", t.bag);
+    o.I("tab.t", t.today || tab_leaves[2]);
+    today_on = t.today || tab_leaves[2];
+    o.I("tab.mapr", t.map_rest);
+    o.I("tab.bagr", t.bag_rest);
+    for (int k = 0; k < 3; ++k) {
+        const std::string ks = std::to_string(k);
+        o.I("tab.s" + ks, t.sel == k);
+        o.I("tab.u" + ks, t.sel != k);
+        o.I("tab.d" + ks, std::llround((t.x - tabs::Slot[k]) * 10.0));
+    }
+}
+
 void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& s_read,
-                        int64_t sample_us) {
+                        const live::Now& read, int64_t sample_us) {
     const live::LiveSnapshot& s = SoldView(s_read);
+    whole_read = !s.held && !xs.held;
     ReadWeather(s);
     ReadWild(s);
     LogState(host, s);
@@ -1136,13 +1234,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         if (Action(run.c_str(), press_arg) && stamp)
             land_ms = live::NowMs();
     }
-    {
-        const bool was = craft_pg;
-        craft_pg = craft.Step(s.player_ok && s.camera_ok, s.player.name, s.camera.name, s.phone_open,
-                              live::NowMs()) == CraftGate::Craft;
-        if (craft_pg && !was)
-            diy_sel = 0;
-    }
+    craft_pg = craft.Step(s.player_ok && s.camera_ok, s.player.name, s.camera.name, s.phone_open,
+                          live::NowMs()) == CraftGate::Craft;
     const int page = craft_pg ? 4 : this->page;
     if (s.lang_ok) {
         const Lang l = LangFromFolder(s.lang_folder, Lang::Count);
@@ -1155,7 +1248,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
 #endif
     // WHY: save data exists during the title attract scene, so the stage is read from the game's SafeString
     const bool data_ready = s.save_ok && s.personal_ok;
-    const bool raw_ready = data_ready && !s.stage_name.empty() &&
+    const bool raw_ready = data_ready && s.stage_ok &&
                            s.stage_name != "Title" && !s.loading;
     if (raw_ready == ready_shown) {
         ready_edge_ms = 0;
@@ -1163,7 +1256,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         const uint64_t now = live::NowMs();
         if (!ready_edge_ms)
             ready_edge_ms = now;
-        if (s.stage_name == "Title" ||
+        if (!data_ready || s.stage_name == "Title" ||
             now - ready_edge_ms >= (raw_ready ? ReadyUpMs : ReadyDownMs)) {
             ready_shown = raw_ready;
             ready_edge_ms = 0;
@@ -1238,43 +1331,6 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         status.I("pr.v", press_v);
         press_go = 0;
     }
-    {
-        const double now = std::chrono::duration<double, std::milli>(
-                               std::chrono::steady_clock::now().time_since_epoch()).count() + TabSyncMs;
-        const int dm = page == 1 ? 1 : 0, db = page == 2 ? 1 : 0;
-        if (page == 1 || page == 2 || page == 5) {
-            const bool changed = dm != tab_sim.map.target || db != tab_sim.bag.target;
-            if (!tab_sim.init || warm || (changed && !tab_slide))
-                tab_sim.Snap(dm, db);
-            else
-                tab_sim.Go(dm, db, now);
-        } else if (!tab_sim.init)
-            tab_sim.Snap(0, 0);
-        tab_slide = false;
-        const auto t = tab_sim.At(now);
-        // WHY: the runtime's own clock ends a slide up to a few frames after tabs::Ms, so a page stays published until then
-        if (t.em > 0)
-            tab_seen[0] = now;
-        if (t.eb > 0)
-            tab_seen[1] = now;
-        if (t.today)
-            tab_seen[2] = now;
-        const bool main = page == 1 || page == 2 || page == 5;
-        for (int k = 0; k < 3; ++k)
-            tab_leaves[k] = main && !warm && page != (k == 2 ? 5 : k + 1) && now - tab_seen[k] < TabTailMs;
-        status.I("tab.map", t.map);
-        status.I("tab.bag", t.bag);
-        status.I("tab.t", t.today || tab_leaves[2]);
-        today_on = t.today || tab_leaves[2];
-        status.I("tab.mapr", t.map_rest);
-        status.I("tab.bagr", t.bag_rest);
-        for (int k = 0; k < 3; ++k) {
-            const std::string ks = std::to_string(k);
-            status.I("tab.s" + ks, t.sel == k);
-            status.I("tab.u" + ks, t.sel != k);
-            status.I("tab.d" + ks, std::llround((t.x - tabs::Slot[k]) * 10.0));
-        }
-    }
     CalStatus(status);
     NoteStatus(status);
     note.Tick(static_cast<int64_t>(live::NowMs()));
@@ -1330,7 +1386,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         }
         status.I("td.pics", td_pics);
         if (!first_in) {
-            if (warm || (shown != 1 && shown != 2 && shown != 5))
+            if (warm || (shown != 1 && shown != 2 && shown != 5 && !HomeUnder()))
                 first_ms = -1;
             else {
                 if (first_ms < 0)
@@ -1351,6 +1407,22 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         status.I("pg.pics", pics_in);
         status.I("chk.stamp", acnh::pop::Stamp(chk_day, ms));
         status.I("chk.unstamp", acnh::pop::Unstamp(chk_day, ms));
+        if (host.get_i64) {
+            // WHY: the player's to-dos live in the package's kept flags, which the runtime answers live to get_i64 (runtime 22+)
+            std::array<int64_t, todo::Slots> slot{}, tick{};
+            for (int k = 0; k < todo::Slots; ++k) {
+                const std::string flag = "@flag:td." + std::to_string(k);
+                slot[k] = host.get_i64(host.userdata, flag.c_str(), 0);
+                tick[k] = host.get_i64(host.userdata, (flag + ".ck").c_str(), 0);
+            }
+            int i = 0;
+            for (const todo::Own& own : todo::List(slot, tick, chk_day)) {
+                const std::string p = "td.o." + std::to_string(i++) + ".";
+                status.T(p + "t", todo_what[own.what - 1]);
+                status.T(p + "s", todo_often[std::min(own.repeat, 2)]);
+                status.T(p + "pic", std::string{Key} + todo::Icons[own.what - 1] + "?s=48&trim=1");
+            }
+        }
     }
     status.T("acnh.lang", s.lang_ok ? s.lang_folder : "");
     status.T("acnh.err", s.diag);
@@ -1389,9 +1461,14 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     const int native_app = s.phone_ui.ok && s.phone_ui.cursor >= 0 &&
                                    s.phone_ui.cursor < static_cast<int>(s.phone_ui.ids.size())
                                ? s.phone_ui.ids[s.phone_ui.cursor] : -1;
-    phone_was_open = s.phone_open;
-    status.I("scene.diy", s.phone_open && s.phone.name == "cExecContent" &&
-                              (native_app == 3 || native_app == 4));
+    if (s.phone_ok)
+        phone_was_open = s.phone_open;
+    diy_app = s.phone_open && s.phone.name == "cExecContent" && (native_app == 3 || native_app == 4);
+    status.I("scene.diy", diy_app);
+    status.I("scene.recipes", craft_pg || diy_app);
+    const bool at_bench = CraftGate::Visit(s.player_ok && s.camera_ok, s.player.name, s.phone_open);
+    if (diy_pick.Bench(craft_pg || diy_app || (diy_pick.bench && at_bench)))
+        bench_filter = 0;
     status.I("scene.ok", s.scene_ok);
     status.I("scene.free", s.free);
     status.I("scene.phone", g_phone.Step(s.phone_open, scene_now));
@@ -1479,17 +1556,20 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         off.I("scene.sheet", 0);
         cc.phase = 0;
         tc_on = 0;
+        tk_sent = 0;
+        rs_up = false;
         card_who.clear();
         off.I("tc.on", 0);
+        StepTabs(off, page, warm, false);
         Emit(host, off);
         return;
     }
     {
         live::ExtraReader::Need xn;
         const bool card = !card_who.empty();
-        xn.book = page == 3 || warm || card || pg2_scr == 5;
+        xn.book = page == 3 || warm || card || pg2_scr == 5 || MomentAt(s) == 7;
         xn.today = page == 5 || page == 1 || page == 2 || warm || card;
-        xn.map = page == 1 || page == 5 || warm || s.stage_name.rfind("NpcHouse", 0) == 0;
+        xn.map = page == 1 || page == 5 || HomeUnder() || warm || talk.who == NpcLabel("Isabelle") || s.stage_name.rfind("NpcHouse", 0) == 0;
         xn.daily = true;
         if (xn.daily) {
             static const char* const Today[] = {"GetEmoticonTodayFlag", "RcoGotLoginBonusToday",
@@ -1525,11 +1605,6 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                 if (extra.land_museum_c[k] < 0)
                     extra.land_museum_c[k] = FlagUid("EventFlagsLandParam",
                                                      "MuseumConstruction" + std::to_string(k + 1));
-            static const char* const Gates[] = {"CountMarket1AfterBuild", "CountTailorBuild", "EnableTailorBuild",
-                                                "HghPeddlerPurchaceToday"};
-            for (int k = 0; k < 4; ++k)
-                if (extra.land_shop_gate[k] < 0)
-                    extra.land_shop_gate[k] = FlagUid("EventFlagsLandParam", Gates[k]);
             if (extra.land_early_bird < 0)
                 extra.land_early_bird = FlagUid("EventFlagsLandParam", "RegulationType2");
             if (extra.land_night_owl < 0)
@@ -1551,14 +1626,17 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                 extra.land_bridge_plus2 = FlagUid("EventFlagsLandParam", "RcoUnlockBridgeSlopePlus2");
             if (extra.flag_kk_count < 0)
                 extra.flag_kk_count = FlagUid("EventFlagsPlayerParam", "TotakekeLiveCount");
+            xs_hold.Undo(xs);
             if (lab_xs) {
                 xs = *lab_xs;
-            } else {
+            } else if (!s.save_held) {
                 const live::Guest g{host};
                 extra.Sample(g, s, xn, xs);
             }
+            xs_hold.Step(s, xs, live::NowMs());
+            whole_read = !s.held && !xs.held;
         }
-        if (fw_loaded && s.clock_ok &&
+        if (fw_loaded && s.clock_ok && whole_read &&
             (lab_xs ? (std::exchange(lab_field_rev, xs.field_rev + 1) != xs.field_rev + 1 ? (lab_field_n = 1) : lab_field_n++ < 2)
                     : extra.SampleField(live::Guest{host}, s, 2000, xs))) {
             const bool ok = xs.field_ok;
@@ -1630,6 +1708,17 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     Emit(host, o_pg2);
     BuildPlacesRd(s);
     Emit(host, o_rp);
+    {
+        Out card;
+        CardSend(card);
+        Emit(host, card);
+    }
+    const bool panel_over_home = HomeUnder();
+    {
+        Out tabs;
+        StepTabs(tabs, page, warm, panel_over_home);
+        Emit(host, tabs);
+    }
     if (warm) {
         BuildMap(s);
         Emit(host, o_map);
@@ -1671,7 +1760,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         Emit(host, o_turn);
         Emit(host, o_note);
     }
-    if ((tab_leaves[2] || page == 5) && host.publish_text) {
+    const bool home_under = page != 1 && page != 5 && panel_over_home;
+    if ((tab_leaves[2] || page == 5 || home_under) && host.publish_text) {
         host.publish_text(host.userdata, "island.name", Utf16ToUtf8(s.island_name).c_str());
         host.publish_text(host.userdata, "player.name", Utf16ToUtf8(s.player_name).c_str());
     }
@@ -1726,13 +1816,22 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     default:
         break;
     }
+    if (home_under) {
+        BuildMap(s);
+        Emit(host, o_map);
+        BuildShops(s);
+        Emit(host, o_shops);
+        PublishVillagerFocus(host, s);
+        BuildToday(s);
+        Emit(host, o_today);
+    }
     }
     BuildWardrobe(s);
     Emit(host, o_ward);
     BuildPmo(s);
     Emit(host, o_pmo);
     Out drive;
-    DrivePhone(s, drive);
+    DrivePhone(read, drive);
     Emit(host, drive);
     {
         const uint64_t now = live::NowMs();
@@ -1918,7 +2017,7 @@ bool Publisher::Action(const char* action, int64_t a) {
                 ++crit_list;
             }
             if (v == 4)
-                diy_sel = 0;
+                diy_pick.Opened();
         }
         page = v;
         return true;
@@ -1963,13 +2062,14 @@ bool Publisher::Action(const char* action, int64_t a) {
         return Action("ui_open", 25);
     }
     if (n == "rs_close") {
-        rp_dismissed = true;
+        rp_closed |= 1u << rp_was;
         o_rp.key = ~uint64_t{0};
         return true;
     }
     if (n == "rp_close") {
         // WHY: the places page covers m2 / s2 / pg2 / abd, so its Island button puts the page under it away too
-        rp_dismissed = m2_dismissed = s2_dismissed = pg2_dismissed = abd_dismissed = true;
+        rp_closed |= 1u << rp_was;
+        m2_dismissed = s2_dismissed = pg2_dismissed = abd_dismissed = true;
         o_rp.key = o_m2.key = o_s2.key = o_pg2.key = o_abd.key = ~uint64_t{0};
         return Action("ui_open", 25);
     }
@@ -2017,20 +2117,21 @@ bool Publisher::Action(const char* action, int64_t a) {
         const int count = std::max<int>(1, static_cast<int>(diy_cats.size()));
         diy_cat = n == "diy_cat" ? std::clamp(v, 0, count - 1)
                                  : (diy_cat + count + (v < 0 ? -1 : 1)) % count;
-        diy_sel = 0;
+        diy_pick.now = {};
         ++diy_list;
         return true;
     }
     if (n == "diy_filter") {
-        if (std::clamp(v, 0, 3) != diy_filter)
+        int& filter = diy_pick.bench ? bench_filter : diy_filter;
+        if (std::clamp(v, 0, 3) != filter)
             diy_flt_ms = live::NowMs();
-        diy_filter = std::clamp(v, 0, 3);
-        diy_sel = 0;
+        filter = std::clamp(v, 0, 3);
+        diy_pick.now = {};
         ++diy_list;
         return true;
     }
     if (n == "diy_sel") {
-        diy_sel = std::max(v, 0);
+        diy_pick.tap = std::max(v, 0);
         return true;
     }
     if (n == "phone_pg") {
@@ -2044,15 +2145,9 @@ bool Publisher::Action(const char* action, int64_t a) {
     if (n == "phone_open") {
         if (phone_pg_ms && live::NowMs() - phone_pg_ms < PhoneSlideMs)
             return false;
-        if (!phone_available || pdrv_target >= 0 || v < 0 || v >= static_cast<int>(apps.size()))
+        if (!phone_available || pdrv.Busy() || v < 0 || v >= static_cast<int>(apps.size()))
             return false;
-        pdrv_target = apps[v];
-        pdrv_pressed_a = false;
-        pdrv_settle = pdrv_waiting = pdrv_steps = 0;
-        pdrv_home_ms = pdrv_press_ms = 0;
-        pdrv_last_dpad = false;
-        pdrv_seen.clear();
-        pdrv_start_ms = live::NowMs();
+        pdrv.Start(apps[v], live::NowMs());
         return true;
     }
     return false;

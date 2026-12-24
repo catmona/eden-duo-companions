@@ -20,6 +20,7 @@
 #include "acnh_catalog.h"
 #include "acnh_flavor.h"
 #include "acnh_font.h"
+#include "acnh_goods.h"
 #include "acnh_lab.h"
 #include "acnh_lang_grammar.h"
 #include "acnh_map.h"
@@ -29,6 +30,7 @@
 #include "acnh_publish.h"
 #include "acnh_romfs.h"
 #include "acnh_types.h"
+#include "acnh_ui_theme.h"
 
 namespace {
 
@@ -100,10 +102,12 @@ void PubI(void*, const char* name, int64_t v) {
     g_host.out[name] = v;
 }
 void PubF(void*, const char* name, double v) {
-    g_host.out[name] = v;
+    if (std::isfinite(v))
+        g_host.out[name] = v;
 }
 void PubT(void*, const char* name, const char* v) {
-    g_host.out[name] = std::string{v ? v : ""};
+    if (v)
+        g_host.out[name] = std::string{v};
 }
 void PubA(void*, const char* name, uint64_t v) {
     g_host.out[name] = static_cast<int64_t>(v);
@@ -163,8 +167,10 @@ std::string Json(const std::map<std::string, Value>& m) {
             o += std::to_string(*i);
         else if (auto* d = std::get_if<double>(&v)) {
             char b[40];
-            std::snprintf(b, sizeof b, "%.9g", std::isfinite(*d) ? *d : 0.0);
+            std::snprintf(b, sizeof b, "%.9g", *d);
             o += b;
+            if (!std::strpbrk(b, ".e"))
+                o += ".0";
         } else
             Esc(o, std::get<std::string>(v));
     }
@@ -262,6 +268,36 @@ int main(int argc, char** argv) {
         o << "]}";
         std::printf("LAB tables %zu items\n", catalog.Items().size());
         return 0;
+    }
+    if (std::string{argv[3]} == "--texts") {
+        catalog.Load();
+        std::ofstream o(out_dir, std::ios::binary);
+        int n = 0;
+        const auto put = [&](std::string_view folder, const std::string& where, std::string t) {
+            std::replace(t.begin(), t.end(), '\n', '|');
+            std::replace(t.begin(), t.end(), '\r', '|');
+            o << folder << '\t' << where << '\t' << t << '\n';
+            ++n;
+        };
+        for (int li = 0; li < static_cast<int>(acnh::Lang::Count); ++li) {
+            const auto l = static_cast<acnh::Lang>(li);
+            const std::string_view folder = acnh::LangFolder(l);
+            for (const char* group : {"String", "LayoutMsg", "System"})
+                for (const std::string& path : catalog.MessagePaths(l, group))
+                    if (const auto m = catalog.Message(l, path))
+                        for (const auto& [label, raw] : m->All())
+                            put(folder, path + ":" + label, m->Text(label));
+            acnh::Catalog::Outfit of;
+            for (const auto& it : catalog.Items()) {
+                const std::string id = std::to_string(it.id);
+                put(folder, "name:" + id, catalog.PocketItemName(l, it.id, 0, false));
+                put(folder, "names:" + id, catalog.PocketItemName(l, it.id, 0, true));
+                if (catalog.OutfitOf(l, it.id, of))
+                    put(folder, "colour:" + id, of.colour);
+            }
+        }
+        std::printf("LAB texts %d lines\n", n);
+        return n ? 0 : 1;
     }
     if (std::string{argv[3]} == "--plates") {
         catalog.Load();
@@ -371,6 +407,158 @@ int main(int argc, char** argv) {
         std::printf("LAB NMTITLES titles=%d two_lines=%d %s\n", n, two, n && !two ? "PASS" : "FAIL");
         return n && !two ? 0 : 1;
     }
+    if (std::string{argv[3]} == "--goods") {
+        catalog.Load();
+        acnh::TextWidth widths{&romfs, &fonts};
+        constexpr std::string_view NoStart =
+            "\u3041\u3043\u3045\u3047\u3049\u3063\u3083\u3085\u3087\u308e\u30a1\u30a3\u30a5\u30a7\u30a9\u30c3\u30e3\u30e5\u30e7\u30ee\u30f5\u30f6\u30fc\u30fb"
+            "\u3001\u3002\u3005\u3099\u309a\u309d\u309e\u30fd\u30fe\uff61\uff63\uff64\uff65\uff67\uff68\uff69\uff6a\uff6b\uff6c\uff6d\uff6e\uff6f\uff70\uff9e\uff9f";
+        static constexpr std::pair<acnh::Lang, const char*> All[] = {
+            {acnh::Lang::USen, "USen"}, {acnh::Lang::EUde, "EUde"}, {acnh::Lang::EUfr, "EUfr"}, {acnh::Lang::EUru, "EUru"}, {acnh::Lang::EUnl, "EUnl"},
+            {acnh::Lang::JPja, "JPja"}, {acnh::Lang::CNzh, "CNzh"}, {acnh::Lang::TWzh, "TWzh"}, {acnh::Lang::KRko, "KRko"}};
+        const auto wide_script = [](const std::string& x) {
+            return std::any_of(x.begin(), x.end(), [](char ch) { return static_cast<unsigned char>(ch) >= 0xe3 && static_cast<unsigned char>(ch) <= 0xed; });
+        };
+        int bad = 0;
+        std::map<std::string, int> told;
+        const auto fault = [&](const char* what, const char* tag, int px, const std::string& t, std::string b) {
+            ++bad;
+            std::replace(b.begin(), b.end(), '\n', '|');
+            if (++told[std::string{what} + tag] <= 6)
+                std::printf("LAB GOODS %s %s %d \"%s\" -> \"%s\"\n", what, tag, px, t.c_str(), b.c_str());
+        };
+        const auto look = [&](const char* tag, const std::string& t, const std::string& b, int px, int room) {
+            for (size_t a = 0, e; a <= b.size(); a = e + 1) {
+                e = std::min(b.find('\n', a), b.size());
+                const std::string line = b.substr(a, e - a);
+                if (acnh::pub::LineW(widths, line, px) > room)
+                    fault("OVER", tag, px, t, b);
+                if (a > 0 && (line.starts_with('-') || line.starts_with(' ')))
+                    fault("START", tag, px, t, b);
+                if (e < b.size() && line.ends_with(' '))
+                    fault("END", tag, px, t, b);
+                if (a > 0 && line.size() >= 3 && static_cast<unsigned char>(line[0]) >= 0xe0 &&
+                    NoStart.find(line.substr(0, 3)) != std::string_view::npos)
+                    fault("START", tag, px, t, b);
+                if (e < b.size() && line.ends_with('-') && wide_script(t) && t.find(line) == std::string::npos)
+                    fault("HYPHEN", tag, px, t, b);
+            }
+        };
+        struct Box {
+            const char* id;
+            int room, lines;
+        };
+        std::vector<Box> all_boxes;
+        using namespace acnh::pub;
+        for (const GoodsForm& form : {GoodsBig3, GoodsTall3, GoodsTickets3, GoodsBig5, GoodsMid5, GoodsWide3, GoodsLow3, GoodsRow2, GoodsShelf4}) {
+            all_boxes.push_back({form.id, form.room, form.lines});
+            if (form.lines_tagged != form.lines)
+                all_boxes.push_back({"tagged", form.room, form.lines_tagged});
+        }
+        const std::vector<Box> counted{{GoodsWide3.id, GoodsWide3.room, GoodsWide3.lines}, {GoodsLow3.id, GoodsLow3.room, GoodsLow3.lines}, {GoodsRow2.id, GoodsRow2.room, GoodsRow2.lines}};
+        for (const auto& [l, tag] : All)
+            for (const char* count : {"", " x10"}) {
+                const std::vector<Box>& boxes = *count ? counted : all_boxes;
+                int n = 0;
+                std::vector<int> big(boxes.size());
+                for (const auto& it : catalog.Items()) {
+                    const std::string name = catalog.PocketItemName(l, it.id, 0, false);
+                    if (name.empty())
+                        continue;
+                    ++n;
+                    const std::string t = name + count;
+                    std::map<std::pair<int, int>, bool> known;
+                    for (size_t k = 0; k < boxes.size(); ++k) {
+                        const auto [at, fresh] = known.try_emplace({boxes[k].room, boxes[k].lines}, false);
+                        if (fresh) {
+                            const std::string b = FitName(widths, t, 26, boxes[k].room, boxes[k].lines, false);
+                            at->second = !b.empty();
+                            if (std::count(b.begin(), b.end(), '\n') >= boxes[k].lines)
+                                fault("LINES", tag, 26, t, b);
+                            look(tag, t, b.empty() ? FitName(widths, t, 20, boxes[k].room, 2, true) : b, b.empty() ? 20 : 26, boxes[k].room);
+                        }
+                        big[k] += at->second ? 1 : 0;
+                    }
+                }
+                std::printf("LAB GOODS %s%s names=%d at 26 px in", tag, count, n);
+                for (size_t k = 0; k < boxes.size(); ++k)
+                    std::printf(" %s(%dx%d):%.1f%%", boxes[k].id, boxes[k].room, boxes[k].lines, 100.0 * big[k] / std::max(1, n));
+                std::printf("\n");
+            }
+        for (int li = 0; li < static_cast<int>(acnh::Lang::Count); ++li) {
+            const auto l = static_cast<acnh::Lang>(li);
+            const std::string_view folder = acnh::LangFolder(l);
+            std::printf("LAB GOODS %.*s souvenirs in %s:", static_cast<int>(folder.size()), folder.data(), GoodsTickets3.id);
+            for (const char* label : {"FtrHotelMug", "FtrHotelClockW", "FtrHotelTowelrackWall", "FtrHotelSnowglobe"}) {
+                const auto it = std::find_if(catalog.Items().begin(), catalog.Items().end(), [&](const auto& x) { return x.label == label; });
+                const std::string t = it == catalog.Items().end() ? std::string{} : catalog.PocketItemName(l, it->id, 0, false);
+                std::printf(" \"%s\" %d", t.c_str(), t.empty() ? 0 : LineW(widths, t, 26));
+                if (t.empty())
+                    fault("NO NAME", "souvenir", 26, label, "");
+                else if (const std::string small = FitName(widths, t, 20, GoodsTickets3.room, 2, true);
+                         FitName(widths, t, 26, GoodsTickets3.room, GoodsTickets3.lines_tagged, false).empty() && small.find('\n') != std::string::npos)
+                    fault("TWO LINES UNDER A TAG", "souvenir", 20, t, small);
+            }
+            std::printf(" of %d\n", GoodsTickets3.room);
+        }
+        for (int li = 0; li < static_cast<int>(acnh::Lang::Count); ++li) {
+            const auto l = static_cast<acnh::Lang>(li);
+            const std::string_view folder = acnh::LangFolder(l);
+            int widest = 0;
+            std::string at;
+            for (int k = 0; k < 3; ++k)
+                for (const auto& c : catalog.Critters(k)) {
+                    const std::string t = catalog.PocketItemName(l, c.item, 0, false);
+                    if (const int w = LineW(widths, t, 34); w > widest)
+                        widest = w, at = t;
+                    // WHY: patch_r1223fu31.critter_names gives a name 500 px, and the bars start where the widest name on the page ends
+                    look("critter", t, t, 34, 500);
+                }
+            std::printf("LAB GOODS %.*s critters: widest \"%s\" %d of 500\n", static_cast<int>(folder.size()), folder.data(), at.c_str(), widest);
+        }
+        for (int li = 0; li < static_cast<int>(acnh::Lang::Count); ++li) {
+            const auto l = static_cast<acnh::Lang>(li);
+            const std::string_view folder = acnh::LangFolder(l);
+            int widest = 0, threes = 0, dishes = 0, things = 0, worded = 0;
+            std::string at;
+            const auto dish = [&](const std::string& t, int step) {
+                if (const int w = LineW(widths, t, 26) + step; w > widest)
+                    widest = w, at = t;
+                look("dish", t, t, 26, ListWrap2 - step);
+            };
+            for (const auto& r : catalog.Recipes())
+                if (r.data_type == acnh::Crc32("Cooking")) {
+                    const std::string name = catalog.PocketItemName(l, r.item, 0, false);
+                    const bool three = LineW(widths, name, 26) <= ListWrap3;
+                    dish(name, 0);
+                    if (r.materials.size() > static_cast<size_t>(MissMax))
+                        fault("MORE THAN THE TILE HOLDS", "dish", 32, name, std::to_string(r.materials.size()));
+                    for (const auto& [m, count] : r.materials) {
+                        const std::string t = catalog.PocketItemName(l, m, 0, false);
+                        dish(t, MissStep + MissAir);
+                        ++things, worded += LineW(widths, t, 26) <= MissWrap3 - MissStep - MissAir ? 1 : 0;
+                    }
+                    ++dishes, threes += three ? 1 : 0;
+                }
+            std::printf("LAB GOODS %.*s dishes: %d of %d fit a row of three, widest \"%s\" %d of %d, a missing thing's name beside its picture %d of %d\n", static_cast<int>(folder.size()), folder.data(), threes, dishes,
+                        at.c_str(), widest, ListWrap2, worded, things);
+        }
+        for (const char* t : {"\u6728\u88fd\u306etablecloth", "\u6728\u88fd\u306e\u30c6\u30fc\u30d6\u30ebtablecloth", "\uac00\uad6c\uc138\ud2b8tablecloth", "\u30ac\u30fc\u30c7\u30f3-\u30c6\u30fc\u30d6\u30eb\u30bb\u30c3\u30c8", "\u6728\u88fd-tablecloth",
+                              "\u30ab\u3099\u30fc\u30c6\u3099\u30f3\u30c6\u30fc\u30d5\u3099\u30eb\u30bb\u30c3\u30c8", "\uff7a\uff9e\uff70\uff99\uff83\uff9e\uff9d\uff84\uff9b\uff8c\uff68\uff70\uff7a\uff9e\uff70\uff99\uff83\uff9e\uff9d\uff84\uff9b\uff8c\uff68\uff70",
+                              "Bernsteinrosenkamelienanemone Weihnachtsbaumkugelanemone Kamelienanemonenspross Bernsteinrosen",
+                              "Kamelie - Bernsteinrosen", "Rose - Anemone - Tulpen", "Blaue Rose - Anemone"})
+            for (int room : {120, 150, 188, 204}) {
+                const std::string b = acnh::pub::FitName(widths, t, 26, room, 3, false);
+                if (!b.empty())
+                    look("made-up", t, b, 26, room);
+                int extra = 0;
+                const std::string c = acnh::BreakName(widths, t, 20, room, &extra, acnh::NameCuts::Syllables);
+                if (wide_script(t))
+                    look("made-up", t, c, 20, room * 106 / 100);
+            }
+        std::printf("LAB GOODS %s faults=%d\n", bad ? "FAIL" : "PASS", bad);
+        return bad ? 1 : 0;
+    }
     if (std::string{argv[3]} == "--names") {
         catalog.Load();
         acnh::TextWidth widths{&romfs, &fonts};
@@ -383,7 +571,12 @@ int main(int argc, char** argv) {
             return n;
         };
         for (const auto& [l, tag] : {std::pair{acnh::Lang::EUde, "EUde"}, std::pair{acnh::Lang::EUfr, "EUfr"},
-                                     std::pair{acnh::Lang::USfr, "USfr"}, std::pair{acnh::Lang::USen, "USen"}}) {
+                                     std::pair{acnh::Lang::USfr, "USfr"}, std::pair{acnh::Lang::USen, "USen"},
+                                     std::pair{acnh::Lang::EUru, "EUru"}, std::pair{acnh::Lang::EUnl, "EUnl"},
+                                     std::pair{acnh::Lang::JPja, "JPja"},
+                                     std::pair{acnh::Lang::CNzh, "CNzh"}, std::pair{acnh::Lang::TWzh, "TWzh"},
+                                     std::pair{acnh::Lang::KRko, "KRko"}}) {
+            const bool cjk = l == acnh::Lang::JPja || l == acnh::Lang::CNzh || l == acnh::Lang::TWzh || l == acnh::Lang::KRko;
             int n = 0, two = 0, hyph = 0, widest = 0;
             for (int k = 0; k < 3; ++k)
                 for (const auto& c : catalog.Critters(k)) {
@@ -393,11 +586,12 @@ int main(int argc, char** argv) {
                     if (t[0] >= 'a' && t[0] <= 'z')
                         t[0] = static_cast<char>(t[0] - 'a' + 'A');
                     int tw = 0;
-                    const std::string b = acnh::BreakName(widths, t, 20, acnh::MzNameW, &tw, true);
+                    const std::string b = acnh::BreakName(widths, t, 20, acnh::MzNameW, &tw, acnh::NameCuts::Syllables);
                     const size_t nl = b.find('\n');
                     const bool cut = nl != std::string::npos && nl > 0 && b[nl - 1] == '-' &&
                                      t.find(b.substr(0, nl)) == std::string::npos;
                     ++n, two += tw, hyph += cut;
+                    frag += cjk && cut ? 1 : 0;
                     if (cut)
                         std::printf("LAB NAME HYPH %s \"%s\" / \"%s\"\n", tag, b.substr(0, nl).c_str(), b.substr(nl + 1).c_str());
                     for (size_t a = 0, e; a <= b.size(); a = e + 1) {
@@ -410,7 +604,7 @@ int main(int argc, char** argv) {
                             ++over;
                             std::printf("LAB NAME OVER %s \"%s\" %d > %d\n", tag, line.c_str(), w, fit);
                         }
-                        if (tw && letters(line) < 3) {
+                        if (tw && letters(line) < (cjk ? 2 : 3)) {
                             ++frag;
                             std::printf("LAB NAME FRAGMENT %s \"%s\"\n", tag, line.c_str());
                         }
@@ -438,6 +632,8 @@ int main(int argc, char** argv) {
         if (scn.id.empty())
             scn.id = std::filesystem::path(argv[a]).stem().string();
         g_host.out.clear();
+        g_host.out["module_ready"] = int64_t{1};
+        g_host.out["module_error"] = int64_t{0};
         g_host.out["acnh.build_ok"] = int64_t{1};
         g_host.out["acnh.ver.idx"] = int64_t{acnh::flavor::BuildIndex("FF1D1C05670DB602")};
         // WHY: the module's Sample (01006F8002326000.cpp) publishes these two from the running game's build id, which the lab has none of; the lab shows the 3.0.3 id it needs for both
@@ -445,17 +641,50 @@ int main(int argc, char** argv) {
         g_host.out["acnh.ver.run"] = std::string{"ff1d1c05670db6021c85b624a710b963"};
         g_host.out["acnh.font"] = int64_t{1};
         g_host.out["boot.art"] = int64_t{1};
+        const auto seeded = g_host.out;
         g_host.props = scn.props;
         g_host.scn = &scn;
+        // WHY: on the device every page loads ui/th?n=<th.n>, which is how the module learns the look (Sentinel); the map's picture follows it
+        if (const auto n = scn.f64.find("th.n"); n != scn.f64.end()) {
+            acnh::Image dot;
+            acnh::theme::Sentinel("ui/th?n=" + std::to_string(static_cast<int>(n->second)), dot);
+        }
         acnh::Live* live = acnh::LiveCreate(api, services);
-        acnh::LiveLabSet(live, scn);
-        bool kept = false;
-        for (const auto& [name, arg] : scn.actions)
-            kept = kept || name.starts_with("note_");
-        for (int ms = 0; ms < scn.settle_ms; ms += scn.step_ms) {
+        // WHY: a console page is looked at long after it was opened, so a row's page is open from the first publish
+        acnh::lab::Scenario start = scn, rest = scn;
+        start.actions.resize(scn.Openings());
+        rest.actions.erase(rest.actions.begin(), rest.actions.begin() + static_cast<ptrdiff_t>(scn.Openings()));
+        acnh::LiveLabSet(live, start);
+        // WHY: the runtime runs the manifest's enforce rules every tick (mod_state.cpp:1481) and so hands over one kept flag a tick; a page at rest stands after the last one
+        const auto hand_over = [&] {
+            const auto at = g_host.out.find("kf.at");
+            const int64_t* slot = at == g_host.out.end() ? nullptr : std::get_if<int64_t>(&at->second);
+            return slot && *slot > 0 && acnh::LiveAction(live, "kf_next", 0);
+        };
+        // WHY: all kept flags are in before the row's time and its taps begin, and its clock stands meanwhile: kf_next in the tick of a tap takes the tap's press stamp away
+        const uint64_t begin_ms = acnh::live::NowMs();
+        const auto stand = [&] { acnh::lab::AdvanceMs(static_cast<int64_t>(begin_ms) - static_cast<int64_t>(acnh::live::NowMs())); };
+        for (int n = 0; n < 1000 && (n == 0 || hand_over()); ++n) {
+            g_host.out = seeded;
+            stand();
+            acnh::LiveSample(live, api);
+            acnh::LiveTick(live, api);
+        }
+        stand();
+        acnh::LiveLabSet(live, rest);
+        acnh::live::LiveSnapshot shown = scn.snap;
+        acnh::live::ExtraSnapshot shown_xs = scn.xs;
+        int ticks = 0;
+        for (int ms = 0; ms < scn.settle_ms; ms += scn.step_ms, ++ticks) {
             if (ms == scn.tap_ms)
                 for (const auto& [name, arg] : scn.tap_actions)
                     acnh::LiveAction(live, name.c_str(), arg);
+            PubI(nullptr, "lab.once.i", 1);
+            PubF(nullptr, "lab.once.f", 1);
+            PubT(nullptr, "lab.once.t", "1");
+            PubA(nullptr, "lab.once.a", 1);
+            // WHY: the Thor's runtime empties its values before every sample (Peanuts 0.2.2.1 mod_runtime.cpp:691-695) and the module sends the seeded ones again each tick; a value a page sends only once is gone there
+            g_host.out = seeded;
             if (ms == scn.later_ms) {
                 for (const auto& [k, x] : scn.later_props)
                     g_host.props[k] = x;
@@ -468,18 +697,42 @@ int main(int argc, char** argv) {
                     if (scn.later_has_snap)
                         now.snap = scn.later_snap;
                     now.actions.clear();
+                    shown = now.snap, shown_xs = now.xs;
                     acnh::LiveLabSet(live, now);
                 }
             }
+            for (const acnh::lab::Step& st : scn.steps)
+                if (ms == st.ms) {
+                    acnh::lab::Scenario now = scn;
+                    now.snap = st.snap;
+                    now.xs = st.xs;
+                    now.actions = st.actions;
+                    shown = now.snap, shown_xs = now.xs;
+                    acnh::LiveLabSet(live, now);
+                }
             acnh::lab::AdvanceMs(scn.step_ms);
             acnh::LiveSample(live, api);
             acnh::LiveTick(live, api);
-            if (kept) {
-                const auto at = g_host.out.find("kf.at");
-                const int64_t* slot = at == g_host.out.end() ? nullptr : std::get_if<int64_t>(&at->second);
-                if (slot && *slot > 0)
-                    acnh::LiveAction(live, "kf_next", 0);
+            hand_over();
+        }
+        for (int n = 0; n < 1000 && hand_over(); ++n) {
+            g_host.out = seeded;
+            acnh::LiveSample(live, api);
+            acnh::LiveTick(live, api);
+        }
+        for (int k = 0; k < scn.gap; ++k) {
+            if (k == 0) {
+                acnh::lab::Scenario now = scn;
+                now.snap = shown, now.xs = shown_xs;
+                for (const std::string& part : scn.gap_parts)
+                    acnh::lab::Unread(part, now.snap, now.xs);
+                now.actions.clear();
+                acnh::LiveLabSet(live, now);
             }
+            g_host.out = seeded;
+            acnh::lab::AdvanceMs(scn.step_ms);
+            acnh::LiveSample(live, api);
+            acnh::LiveTick(live, api);
         }
         // WHY: render.py --pics reads <id>.pics.txt ("key<TAB>file", file = int w, int h, RGBA rows) before its art2.exe pictures; art2.exe has no map code, so every map/ key goes through MapLoadImage here as on the Thor (01006F8002326000.cpp)
         {
@@ -512,6 +765,33 @@ int main(int argc, char** argv) {
         }
         acnh::LiveDestroy(live);
         g_host.scn = nullptr;
+        if (ticks == 0) {
+            std::printf("LAB %s BAD the row ran no tick\n", scn.id.c_str());
+            ++bad;
+        }
+        if (g_host.out.contains("lab.once.i") || g_host.out.contains("lab.once.f") || g_host.out.contains("lab.once.t") ||
+            g_host.out.contains("lab.once.a")) {
+            std::printf("LAB %s BAD a value sent once is still there after the next tick\n", scn.id.c_str());
+            ++bad;
+        }
+        if (const auto ok = scn.force.find("acnh.build_ok"); ok != scn.force.end() && ok->second == "0") {
+            // WHY: with another game version the module makes no Live and sends only what its Sample does (01006F8002326000.cpp)
+            std::erase_if(g_host.out, [&](const auto& x) { return !seeded.contains(x.first) && !scn.force.contains(x.first); });
+            g_host.out["clock.night"] = int64_t{0};
+        }
+        if (const auto at = g_host.out.find("kf.at"); at != g_host.out.end() && at->second != decltype(at->second){int64_t{0}}) {
+            std::printf("LAB %s BAD the kept flags were not all handed over\n", scn.id.c_str());
+            ++bad;
+        }
+        if (const auto stop = scn.force.find("module_error"); stop != scn.force.end() && stop->second != "0") {
+            // WHY: a module that threw is shut down and sends nothing more; the runtime sends these four itself (mod_module_host.cpp:599-607, :627-633)
+            g_host.out.clear();
+            g_host.out["module_ready"] = int64_t{0};
+            g_host.out["module_error"] = int64_t{1};
+            g_host.out["build_match"] = int64_t{0};
+            const auto text = scn.force.find("module_error_message");
+            g_host.out["module_error_message"] = text != scn.force.end() ? text->second : std::string{"The dual-screen module threw during execution."};
+        }
         std::ofstream o(out_dir + "/" + scn.id + ".values.json", std::ios::binary);
         o << Json(g_host.out);
         const auto pg = g_host.out.find("ui.pg");

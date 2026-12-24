@@ -446,7 +446,7 @@ bool Poster(Art& art, const ArtKey& key, const Pal& p, Image& out, std::string& 
         const Image tx = gameicons::From(art).text("ui", key.Int("de", 0) ? "Heute gesprochen" : "Talked today", 26, Cream);
         if (tx.Empty())
             return;
-        const int sw = tx.w + 40 + 34, sh = 48, x0 = B + 14, y0 = B + 14;
+        const int sw = tx.w + 40 + 34, sh = 48, x0 = B + 14, y0 = h - B - 14 - sh;
         Plate(art, out, x0, y0 + 4, x0 + sw, y0 + sh + 4, sh / 2, Th(Shade));
         Plate(art, out, x0, y0, x0 + sw, y0 + sh, sh / 2, Th(p.acc));
         Glyph(art, out, 11, x0 + 20 + 13, y0 + sh / 2.0, 26, Cream);
@@ -580,12 +580,14 @@ bool Fact(Art& art, const ArtKey& key, const Pal& p, Image& out) {
         Pin(art, out, W / 2.0 - 12, 0, 24 / 36.0, p.acc, true);
         return true;
     }
-    const int item = type == 9 ? key.Int("it", 0) : 0;
+    const int item = key.Int("it", 0);
     Disc(art, out, 18, dy, 64, type == 6 ? theme::IconPlate(p.light) : Th(p.acc));
     bool item_drawn = false;
     if (Image img; item > 0 && art.Load("icon/item/" + std::to_string(item), img) && !img.Empty()) {
-        Disc(art, out, 24, dy + 6, 52, Th(Cream));
-        draw::PasteC(out, draw::SizeTo(draw::CropAlpha(img, 8), 38, 0, 0), 50, dy + 32);
+        // WHY: beside the white signs of the other rows an item stands on the same disc; only the row that counts keeps the item's own white one
+        if (type == 9)
+            Disc(art, out, 24, dy + 6, 52, Th(Cream));
+        draw::PasteC(out, draw::SizeTo(draw::CropAlpha(img, 8), type == 9 ? 38 : 44, 0, 0), 50, dy + 32);
         item_drawn = true;
     }
     if (type == 9) {

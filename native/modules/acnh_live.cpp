@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "acnh_live.h"
+#include "acnh_live_save.h"
 #include "acnh_ui_theme.h"
 
 #include <algorithm>
@@ -22,9 +23,11 @@
 
 #include "acnh_bag.h"
 #include "acnh_config.h"
+#include "acnh_home_island.h"
 #include "acnh_lab.h"
 #include "acnh_lang.h"
 #include "acnh_nav.h"
+#include "acnh_photo_keep.h"
 #include "acnh_pins.h"
 #include "acnh_publish.h"
 #include "acnh_talk.h"
@@ -170,8 +173,11 @@ int Weekday(int y, int m, int d) {
 bool Reader::CheckPins(const Guest& g, std::string& diag) {
     dead_domains = 0;
     dead_pins.clear();
+    pins_read = true;
     for (const Pin* p : AllPins) {
-        if (!PinMatches(g, *p)) {
+        const PinState pin = ReadPin(g, *p);
+        pins_read = pins_read && pin != PinState::Unread;
+        if (pin != PinState::Same) {
             dead_domains |= PinDomains(p);
             if (dead_pins.size() < 200)
                 dead_pins += std::string{dead_pins.empty() ? "" : ","} + p->name;
@@ -286,21 +292,33 @@ bool Reader::PersonalData(const Guest& g, int player_no, uint64_t& personal, int
 
 int Reader::LocalPlayerNo(const Guest& g) const {
     uint8_t v = 0xff;
-    if (roots.pno_override && g.Get(roots.pno_override, v) && v < 8)
+    // WHY: the game takes the first of three bytes that is set, so one that is not readable must not pass the turn to the next: it names another player
+    if (roots.pno_override && !g.Get(roots.pno_override, v))
+        return -1;
+    if (roots.pno_override && v < 8)
         return v;
     uint64_t session = 0, x = 0;
-    if (roots.pno_session && g.Get(roots.pno_session, session) && IsHeapPtr(session) &&
-        g.Get(session, x) && IsHeapPtr(x)) {
+    if (roots.pno_session && !g.Get(roots.pno_session, session))
+        return -1;
+    if (IsHeapPtr(session) && !g.Get(session, x))
+        return -1;
+    if (IsHeapPtr(session) && IsHeapPtr(x)) {
         int8_t idx = -1;
         uint64_t from = roots.pno_local; // WHY: the pin's GOT slot holds this same byte's address
-        if (g.Get(x + 0x473, idx) && idx != -1) {
+        if (!g.Get(x + 0x473, idx))
+            return -1;
+        if (idx != -1) {
             const uint64_t ent =
                 x + 0x48 + (static_cast<uint8_t>(idx) < 8 ? uint64_t(uint8_t(idx)) << 7 : 0);
             uint32_t flags = 0;
-            if (g.Get(ent, flags) && (flags & 8))
+            if (!g.Get(ent, flags))
+                return -1;
+            if (flags & 8)
                 from = x + 0x471;
         }
-        if (from && g.Get(from, v) && v < 8)
+        if (from && !g.Get(from, v))
+            return -1;
+        if (from && v < 8)
             return v;
     }
     if (roots.pno_local && g.Get(roots.pno_local, v) && v < 8)
@@ -485,7 +503,7 @@ bool Reader::StateOf(const Guest& g, uint64_t sm, StateName& out) const {
     return g.Get(sm + 8, again) && again == cur;
 }
 
-uint64_t Reader::FindPlayerActor(const Guest& g, std::string& why) const {
+uint64_t Reader::FindPlayerActor(const Guest& g, std::string& why, bool& gone) const {
     // WHY: ActorList: mgr = [g]; head [mgr+0x10], count [mgr+0x20], node offset [mgr+0x24]; an entry is comp+0x290 of a component whose owner actor is at comp+0x48; the player's class name accessor (vtable slot 2) is the pinned PlayerActor one
     uint64_t mgr = 0, node = 0;
     int32_t count = 0, nodeoff = 0;
@@ -522,6 +540,7 @@ uint64_t Reader::FindPlayerActor(const Guest& g, std::string& why) const {
         for (int k = 0; whole && k < count; ++k)
             whole = g.Get(n, n);
         whole = whole && (n == 0 || n == end);
+        gone = whole && !players;
         why = players ? "several players" : (whole ? "no player in this scene" : "no player actor");
         return 0;
     }
@@ -935,12 +954,12 @@ void Reader::ReadScene(const Guest& g, LiveSnapshot& out) {
     uint64_t dev = 0;
     out.phone_ok = !(dead_domains & DPhone) && roots.device_mgr && g.Get(roots.device_mgr, dev) &&
                    IsHeapPtr(dev) && StateOf(g, dev + 0x440, out.phone);
-    out.player_ok = out.camera_ok = false;
+    out.player_ok = out.camera_ok = out.player_gone = false;
     out.actor_at = 0;
     const std::string was_talk = std::exchange(out.talk_label, {});
     if (!(dead_domains & DPlayer)) {
         std::string why;
-        const uint64_t actor = FindPlayerActor(g, why);
+        const uint64_t actor = FindPlayerActor(g, why, out.player_gone);
         out.actor_at = actor;
         uint64_t holder = 0;
         if (actor && g.Get(actor + 0x70, holder) && IsHeapPtr(holder))
@@ -1004,10 +1023,9 @@ void Reader::ReadScene(const Guest& g, LiveSnapshot& out) {
 
 void Reader::ReadPhone(const Guest& g, LiveSnapshot& out) {
     out.phone_ui = {};
-    if (dead_domains & DApps) {
-        phone_hold.Reset();
+    out.phone_ui_torn = false;
+    if (dead_domains & DApps)
         return;
-    }
     // WHY: the app table (static initializer 0x2e59b80) is read once the initializer has run (18 distinct ids 0..17)
     if (app_defs.empty() && roots.app_table && roots.app_order && roots.app_frames) {
         int32_t order[18];
@@ -1063,14 +1081,9 @@ void Reader::ReadPhone(const Guest& g, LiveSnapshot& out) {
     // WHY: home seq = [[root]+0x90] with the pinned vtable, present while the home grid is built
     uint64_t root = 0, seq = 0, vt = 0, arr = 0;
     if (!roots.phone_root || !g.Get(roots.phone_root, root) || !IsHeapPtr(root) ||
-        !g.Get(root + 0x90, seq) || !IsHeapPtr(seq) || !g.Get(seq, vt) || vt != roots.phone_seq_vt) {
-        phone_hold.Reset();
+        !g.Get(root + 0x90, seq) || !IsHeapPtr(seq) || !g.Get(seq, vt) || vt != roots.phone_seq_vt)
         return;
-    }
-    const auto torn = [&] {
-        if (phone_hold.Step(false, {}, NowMs(), hold::PhoneGapMs))
-            out.phone_ui = phone_hold.value;
-    };
+    const auto torn = [&] { out.phone_ui_torn = true; };
     int32_t v[4] = {};
     if (!g.Get(seq + 0x228, v[0]) || !g.Get(seq + 0x308, v[1]) || !g.Get(seq + 0x30c, v[2]) ||
         !g.Get(seq + 0x2b4, v[3]) || v[0] < 0 || v[0] > 18 || !g.Get(seq + 0x230, arr) ||
@@ -1093,7 +1106,6 @@ void Reader::ReadPhone(const Guest& g, LiveSnapshot& out) {
     }
     p.count = v[0], p.cursor = v[1], p.page = v[2], p.pages = v[3];
     p.ok = true;
-    phone_hold.Step(true, p, NowMs(), hold::PhoneGapMs);
 }
 
 void Reader::ReadIsland(const Guest& g, uint64_t main_dat, LiveSnapshot& out) {
@@ -1129,6 +1141,7 @@ void Reader::ReadIsland(const Guest& g, uint64_t main_dat, LiveSnapshot& out) {
 
 void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     ++out.serial;
+    out.game_gone = out.stage_ok = false;
     out.diag.clear();
     out.donated_ok = out.pockets_ok = out.tool_ok = false;
     out.wish = -1;
@@ -1136,30 +1149,39 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     out.pockets.fill(Item{});
     out.wallet = out.miles = out.bank = -1;
     out.house_level = -1, out.house_loan = out.house_paid = -1, out.chest_cap = -1;
-    out.kabu_ok = out.stock_ok = out.cranny_ok = out.flags_ok = false;
+    out.kabu_ok = out.stock_ok = out.cranny_ok = out.flags_ok = out.recipes_ok = false;
     out.weather_today = -1;
     out.residents.fill({});
     out.residents_ok = false;
     out.structures.clear();
     if (!resolved || g.host.main_base != main_base || g.host.main_size != main_size) {
         clock_hold.Reset();
-        tool_hold.Reset();
-        phone_hold.Reset();
-        tool_personal = 0;
+        home_known.Reset();
+        out.home = -1;
+        game_end = {};
         if (!Resolve(g, out.diag)) {
+            out.game_gone = true;
             out.code_ok = out.save_ok = out.personal_ok = out.clock_ok = out.lang_ok = false;
             out.pos_ok = out.scene_ok = out.phone_ok = out.player_ok = out.camera_ok = false;
             out.order_ok = false;
             out.scene_id = -1;
             out.stage_name.clear();
-            out.personal_at = out.actor_at = 0;
+            out.stage_ok = out.clock_held = false;
+            out.personal_at = out.actor_at = out.save_at = 0;
             out.player_no = -1;
             out.chest.clear();
             out.chest_hash = 0;
             chest_source = 0;
             return;
         }
+    } else if (!pins_read) {
+        CheckPins(g, out.diag);
     }
+    // WHY: the host keeps the addresses of a game that is closing, and every read of it fails from then on; a running game's code word can fail for a tick
+    uint32_t code = 0;
+    out.game_gone = game_end.Step(g.Get(main_base + PinSaveSlotData.offset, code), NowMs());
+    if (out.game_gone)
+        clock_hold.Reset();
     out.code_ok = dead_domains == 0;
     if (dead_domains)
         AddDiag(out.diag, "code");
@@ -1191,6 +1213,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
             const ClockRead& c = clock_hold.value;
             out.y = c.y, out.mo = c.mo, out.d = c.d, out.h = c.h, out.mi = c.mi, out.s = c.s, out.wday = c.wday;
         }
+        out.clock_held = out.clock_ok && !read;
     }
     out.lang_ok = !(dead_domains & DLang) && ReadLanguage(g, out);
     out.player_no = (dead_domains & DSave) && (dead_domains & DPos) ? -1 : LocalPlayerNo(g);
@@ -1237,6 +1260,8 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
         ReadVillagers(g, out);
     if (need.pockets && need.scene)
         ReadPocketCursor(g, out);
+    out.phone_ui = {};
+    out.phone_ui_torn = false;
     if (need.phone)
         ReadPhone(g, out);
 #if EDEN_ACNH_DIAGNOSTICS
@@ -1246,6 +1271,9 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
 
     uint64_t main_dat = 0;
     out.save_ok = !(dead_domains & DSave) && SaveData(g, main_dat, out.diag);
+    out.save_at = main_dat;
+    if (!main_dat || !g.Get(main_dat + 0x1E34C0 + 0x10, out.land_id))
+        out.land_id = 0;
     if (out.save_ok) {
         // WHY: the main.dat header's version words (GSaveMain.Version) start the blob
         uint32_t ver[2] = {};
@@ -1256,6 +1284,10 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     }
     if (out.save_ok) {
         out.main_dat = main_dat;
+        if (out.land_id && out.land_id != island_land) {
+            island_land = out.land_id;
+            island_source = chest_source = 0;
+        }
         uint8_t name[20], wa[4];
         if (g.Read(main_dat + M::IslandName, name, sizeof name))
             out.island_name = Utf16(name, 10);
@@ -1342,19 +1374,12 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     }
 
     uint64_t per = 0;
+    out.home = -1;
     out.personal_ok = out.save_ok && PersonalData(g, out.player_no, per, out.personal_slot);
     out.personal_at = out.personal_ok ? per : 0;
-    const auto held_tool = [&](bool read, uint16_t id) {
-        out.tool_ok = hold::Held(tool_hold, out.personal_ok && per == tool_personal, read, id, NowMs(),
-                                 hold::ToolGapMs);
-        out.tool_id = out.tool_ok ? tool_hold.value : uint16_t{0xFFFE};
-    };
-    if (!out.personal_ok || per != tool_personal) {
-        tool_hold.Reset();
-        tool_personal = out.personal_ok ? per : 0;
-    }
     if (!out.personal_ok) {
-        held_tool(false, 0);
+        home_known.Reset();
+        out.tool_id = 0xFFFE;
         if (out.save_ok)
             AddDiag(out.diag, "personal");
         out.chest.clear();
@@ -1370,7 +1395,8 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     {
         uint8_t a[8] = {}, b2[8] = {};
         const bool read = g.Read(per + P::ToolItem, a, 8) && g.Read(per + P::ToolItem, b2, 8) && std::memcmp(a, b2, 8) == 0;
-        held_tool(read, static_cast<uint16_t>(a[0] | a[1] << 8));
+        out.tool_ok = read;
+        out.tool_id = read ? static_cast<uint16_t>(a[0] | a[1] << 8) : uint16_t{0xFFFE};
     }
     if (need.pockets || need.money || need.recipes) {
         constexpr uint32_t span = P::ExpandBaggage + 1 - P::ItemBag;
@@ -1447,6 +1473,12 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
         if (uint32_t cap = 0; g.Get(per + P::ChestOpen, cap) && cap >= 1 && cap <= P::ChestCount)
             out.chest_cap = static_cast<int>(cap);
     }
+    {
+        uint32_t mine = 0, land = 0;
+        const bool read = g.Get(per + P::PlayerId, mine) && g.Get(main_dat + M::LandId, land);
+        out.home = home_known.Step(main_dat, per, read, mine, land, NowMs());
+        home_island::House(out, out.home == 1);
+    }
     if (need.critters) {
         // WHY: Fish[100] u16 + NewFlag[13] + Count u8, Insect[100] + [13] + Count, Dive[60] + [8] + Count
         uint8_t c[0x67DCD - P::Fish];
@@ -1507,6 +1539,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
             std::memcpy(out.recipe_made.data(), r + 0x100, 0x100);
             std::memcpy(out.recipe_new.data(), r + 0x200, 0x100);
             std::memcpy(out.recipe_fav.data(), r + 0x300, 0x100);
+            out.recipes_ok = true;
         }
     }
     if (need.today || need.profile) {
@@ -1558,6 +1591,7 @@ bool Reader::PassportJpeg(const Guest& g, std::vector<uint8_t>& jpeg) {
 
 }
 
+#ifndef EDEN_ACNH_READER_ONLY
 namespace acnh {
 
 class Live {
@@ -1568,11 +1602,12 @@ public:
     Services services;
     live::Reader reader;
     live::LiveSnapshot snap;
+    hold::Shown shown;
     Publisher publisher;
     bag::Writer bag;
     std::mutex jpeg_mutex;
-    std::vector<uint8_t> jpeg;
-    uint64_t jpeg_rev = 0, jpeg_hash = 0, jpeg_last_ms = 0;
+    PhotoKeep photo;
+    hold::SaveKey photo_key;
     std::atomic<int> lang{-1};
 #if EDEN_ACNH_LAB
     std::string lab_dir = lab::SwitchDir();
@@ -1614,7 +1649,7 @@ void LabActions(Live& live) {
             live.lab_cal.emplace_back(name, arg);
         else if ((name == "note_write" || name == "note_list") && !live.publisher.LabNoteReady())
             live.lab_note.emplace_back(name, arg);
-        else if (!live.publisher.Action(name.c_str(), arg))
+        else if (!live.lab_retry.empty() || !live.publisher.Action(name.c_str(), arg))
             live.lab_retry.emplace_back(name, arg);
 }
 bool LabSample(Live& live, const EdenDsmodHostApi& host) {
@@ -1647,6 +1682,7 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
             std::destroy_at(&live.publisher);
             [&]() noexcept { ::new (static_cast<void*>(&live.publisher)) Publisher{live.services}; }();
             live.publisher.LabGatesSet(gates);
+            live.shown = {};
             live.lab_retry.clear();
             LabActions(live);
         }
@@ -1672,6 +1708,8 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
     }
     const uint64_t serial = live.snap.serial;
     live.snap = live.lab_scn.snap;
+    live.snap.home = live.lab_scn.xs.home;
+    home_island::House(live.snap, live.snap.home == 1);
     live.snap.serial = serial + 1;
     live.publisher.LabExtra(&live.lab_scn.xs);
     return true;
@@ -1719,6 +1757,8 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
 #endif
     if (!lab_on)
         live->reader.Sample(g, need, live->snap);
+    const live::Now read{live->snap};
+    live::LiveSnapshot& shown = live->shown.Step(live->snap, live::NowMs());
 #if EDEN_ACNH_LAB
     if (!live->lab_press.empty() && live->publisher.Action("pr_f", live->lab_press.front()))
         live->lab_press.erase(live->lab_press.begin());
@@ -1728,20 +1768,26 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
         const Lang l = LangFromFolder(live->snap.lang_folder, Lang::Count);
         live->lang.store(l == Lang::Count ? -1 : static_cast<int>(l));
     }
+    if (const auto is = hold::SaveKey::Of(live->snap); is.Differs(live->photo_key)) {
+        std::lock_guard lock{live->jpeg_mutex};
+        live->photo.Drop();
+    }
+    live->photo_key.Learn(hold::SaveKey::Of(live->snap));
     if (need.profile && live->snap.personal_ok && !lab_on) {
-        const uint64_t now = live::NowMs();
-        if (now - live->jpeg_last_ms > 5000) {
-            live->jpeg_last_ms = now;
-            std::vector<uint8_t> j;
-            if (live->reader.PassportJpeg(g, j)) {
-                const uint64_t h = dsmod_sdk::Fnv1a64(j.data(), j.size());
-                std::lock_guard lock{live->jpeg_mutex};
-                if (h != live->jpeg_hash) {
-                    live->jpeg_hash = h;
-                    live->jpeg = std::move(j);
-                    ++live->jpeg_rev;
-                }
-            }
+        const live::LiveSnapshot& sn = live->snap;
+        const uint64_t who = dsmod_sdk::Fnv1a64(reinterpret_cast<const uint8_t*>(sn.player_name.data()), sn.player_name.size() * sizeof(sn.player_name[0])) ^
+                             dsmod_sdk::Fnv1a64(reinterpret_cast<const uint8_t*>(sn.island_name.data()), sn.island_name.size() * sizeof(sn.island_name[0])) * 31 ^ static_cast<uint64_t>(sn.player_no + 1);
+        bool due = false;
+        {
+            std::lock_guard lock{live->jpeg_mutex};
+            live->photo.For(who);
+            due = live->photo.Due(live::NowMs());
+        }
+        std::vector<uint8_t> j;
+        if (due && live->reader.PassportJpeg(g, j)) {
+            const uint64_t h = dsmod_sdk::Fnv1a64(j.data(), j.size());
+            std::lock_guard lock{live->jpeg_mutex};
+            live->photo.Take(std::move(j), h);
         }
     }
 #if EDEN_ACNH_DIAGNOSTICS
@@ -1751,14 +1797,14 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
 #else
     constexpr int64_t us = 0;
 #endif
-    live->publisher.Publish(host, live->snap, us);
+    live->publisher.Publish(host, shown, read, us);
 #if EDEN_ACNH_LAB
     live->lab_active = lab_on;
     if (lab_on)
         LabForce(*live, host);
 #endif
     if (!lab_on)
-        live->bag.Sample(host, g, live->snap, live->reader.roots.phone_root,
+        live->bag.Sample(host, g, read, live->reader.roots.phone_root,
                          live->publisher.Page() == 2, live->publisher.PhoneDriveBusy(),
                          live->publisher.BagSel());
 }
@@ -1798,10 +1844,10 @@ bool LivePassportJpeg(Live* live, std::vector<uint8_t>& jpeg, uint64_t& revision
     if (!live)
         return false;
     std::lock_guard lock{live->jpeg_mutex};
-    if (live->jpeg.empty())
+    if (live->photo.jpeg.empty())
         return false;
-    jpeg = live->jpeg;
-    revision = live->jpeg_rev;
+    jpeg = live->photo.jpeg;
+    revision = live->photo.rev;
     return true;
 }
 
@@ -1810,3 +1856,4 @@ int LiveLanguage(Live* live) {
 }
 
 }
+#endif

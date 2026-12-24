@@ -13,6 +13,7 @@
 
 #include "acnh_catalog.h"
 #include "acnh_lang.h"
+#include "acnh_ward_keep.h"
 
 namespace acnh {
 
@@ -30,7 +31,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     // WHY: the game's wardrobe: the player in cChestOperate with the camera in cTalkFtrAction
     const bool wsig = (s.player_ok && s.player.name == "cChestOperate") || ward_chooser;
     ward_bag = wsig;
-    if (!wsig)
+    if (!wsig && s.PlayerKnown())
         ward_dismissed = false;
     uint16_t id = 0xFFFE;
     Catalog::Outfit probe;
@@ -40,7 +41,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     if (s.bag_open && s.bag_cursor >= 0 && s.bag_cursor < static_cast<int>(s.pockets.size()) &&
         cloth_at(s.pockets[static_cast<size_t>(s.bag_cursor)].id))
         id = s.pockets[static_cast<size_t>(s.bag_cursor)].id;
-    else if (cloth_at(ward_last_id))
+    else if (ward::Keeps(ward_last_id, s) && cloth_at(ward_last_id))
         id = ward_last_id;
     else
         for (const auto& pk : s.pockets)
@@ -161,19 +162,18 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         kind = "Dress";
     else if (kind == "Cap" || kind == "Helmet")
         kind = "Headwear";
-    o_ward.T("txt.ward.kind", kind.empty()           ? of.colour
-                              : of.colours.empty() ? kind + "  \xC2\xB7  " + of.colour
-                                                   : kind);
+    else if (kind == "MarineSuit")
+        kind = "Wet suit";
     const int st1 = item ? item->style1 : 0, st2 = item && item->style2 != item->style1 ? item->style2 : 0;
     std::string style = st1 ? std::string{StyleWord[st1]} : std::string{};
     if (st2)
         style += style.empty() ? StyleWord[st2] : std::string{" / "} + StyleWord[st2];
+    const std::string facts = style.empty() ? std::string{} : style + " style";
+    o_ward.T("txt.ward.kind", kind.empty()           ? of.colour
+                              : of.colours.empty() ? kind + "  \xC2\xB7  " + of.colour
+                                                   : kind);
     const int price = item && item->price > 0 ? item->price / 4 : -1;
-    std::string facts = style.empty() ? std::string{} : style + " style";
-    if (price >= 0)
-        facts += facts.empty() ? "sells for" : " \xC2\xB7 sells for";
     // WHY: critic round 4, one format per kind: the price stands as Pockets stacks it (Sells for, the Bells bag, the sum)
-    facts = style.empty() ? std::string{} : style + " style";
     o_ward.T("txt.ward.facts", facts);
     o_ward.I("ward.bell.x", W(facts, 4) + 8);
     o_ward.I("ward.price.on", 0);
@@ -222,6 +222,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
         if (i >= n) {
             o_ward.T("txt." + p + "name", "");
             o_ward.T("txt." + p + "sname", "");
+            o_ward.T(p + "disc", "");
             continue;
         }
         const uint16_t c = of.colours[static_cast<size_t>(i)];

@@ -16,6 +16,10 @@ inline constexpr uint64_t ClockGapMs = 1000;
 inline constexpr uint64_t ToolGapMs = 500;
 inline constexpr uint64_t ActorGapMs = 500;
 inline constexpr uint64_t PhoneGapMs = 250;
+inline constexpr uint64_t SaveGapMs = 500;
+inline constexpr uint64_t StageGapMs = 500;
+inline constexpr uint64_t SceneGapMs = 500;
+inline constexpr uint64_t GameEndMs = 100;
 
 template <class T>
 struct Last {
@@ -31,6 +35,17 @@ struct Last {
     }
     void Reset() {
         *this = {};
+    }
+};
+
+struct GameEnd {
+    uint64_t failed_ms = 0;
+    bool Step(bool read, uint64_t now) {
+        if (read)
+            failed_ms = 0;
+        else if (!failed_ms)
+            failed_ms = now ? now : 1;
+        return !read && now - failed_ms >= GameEndMs;
     }
 };
 

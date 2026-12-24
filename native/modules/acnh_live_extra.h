@@ -28,6 +28,8 @@ struct ExtraSnapshot {
 
     bool visitors_ok = false;
     std::vector<std::string> visitors; ///< NPC labels: "ows" Celeste, "boc" Daisy Mae, "spn" Harvey
+    bool held = false;
+    bool online_ok = true;
     bool online = false;
     /// players in the online session, the host included: u8 [[[main+0x527d558]]+0x476], the count the pocket
     /// menu refuses on (0x307c33c, acnh_bag_pins.inc:47); read only while `online`, else -1 (unread shows nothing)
@@ -53,11 +55,6 @@ struct ExtraSnapshot {
     /// not read)
     int office_construction1 = -1, market_construction2 = -1;
     int museum_construction[3] = {-1, -1, -1};
-    /// Mabel and the Cranny (Land EventFlag values, -1 not read; the table's own notes): days since the small
-    /// Cranny opened (CountMarket1AfterBuild), the tailor's build-condition counter (CountTailorBuild, max 99),
-    /// the build conditions met (EnableTailorBuild), someone bought from Mabel on this visit
-    /// (HghPeddlerPurchaceToday)
-    int market_days = -1, tailor_count = -1, tailor_ready = -1, hgh_bought = -1;
     // WHY: land flags RegulationType2 and RegulationType3 say that Early Bird or Night Owl is in effect
     int early_bird = -1, night_owl = -1;
     /// map page residents (mapzoom lane): the island's players = Land.PlayerVillagerAccountTable
@@ -85,6 +82,7 @@ struct ExtraSnapshot {
     /// ShopTailor.TailorLevel, Museum.MuseumLevel, CampSite.CampSiteLevel (-1 = not read)
     int shop_level_map = -1, tailor_level = -1, museum_level = -1, camp_level = -1;
 
+    int home = -1;
     bool field_ok = false;             ///< the last read was whole and is the player's own island
     std::vector<uint8_t> field;        ///< main.dat 0x22F500, acnh_field.h LayerSize
     uint32_t field_rev = 0;            ///< bumps with every attempt, also a failed one
@@ -117,6 +115,7 @@ struct ExtraSnapshot {
     /// points), BeforeDevelopment (elements), TodayRankUpdate, Improvement{Life,Natural,Develop}Today, and
     /// ReputaionMyIsland (the island's stars)
     enum Rate { REvalUnlock, RClearKK, RLife, RNature, RDev, RToday, RUpLife, RUpNature, RUpDev, RStars, RateCount };
+    bool rating_ok = false;
     std::array<int, RateCount> rating = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     /// Land EventFlag RcoUnlockBridgeSlopePlus2: the Pro Construction License (2 more bridges and inclines), -1 not read
     int bridge_plus2 = -1;
@@ -143,8 +142,6 @@ public:
     int land_office_c1 = -1,
         land_market_c2 = -1;             ///< land OfficeConstruction1 / MarketConstruction2
     int land_museum_c[3] = {-1, -1, -1}; ///< land MuseumConstruction1/2/3
-    /// land CountMarket1AfterBuild, CountTailorBuild, EnableTailorBuild, HghPeddlerPurchaceToday
-    int land_shop_gate[4] = {-1, -1, -1, -1};
     int land_early_bird = -1, land_night_owl = -1;
     std::array<int, ExtraSnapshot::DailyCount> flag_daily = {-1, -1, -1, -1, -1, -1, -1, -1};
     std::array<int, ExtraSnapshot::PlaceCount> land_place = {-1, -1, -1, -1, -1, -1};
@@ -153,14 +150,19 @@ public:
 
 private:
     bool Resolve(const Guest& g);
+    void CheckPins(const Guest& g);
+    void Forget(ExtraSnapshot& out);
     /// The save manager, its set of save objects and the main.dat bytes of the running game.
     bool MainDat(const Guest& g, uint64_t& mgr, uint64_t& set, uint64_t& data) const;
-    bool resolved = false;
+    bool resolved = false, pins_read = false;
     uint64_t main_base = 0, main_size = 0;
     uint32_t dead = 0; ///< parts whose pins did not match
     uint64_t houses_ms = 0, houses_source = 0, field_ms = 0;
     std::vector<uint8_t> houses_buf; ///< reused for each houses refresh
     uint64_t daily_ms = 0;
+    uint64_t slow_save = 0, slow_personal = 0;
+    uint32_t slow_land = 0;
+    int slow_player = -1;
 
     uint64_t save_mgr = 0, session = 0;
 };

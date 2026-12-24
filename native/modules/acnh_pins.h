@@ -58,12 +58,17 @@ uint64_t PinData(const Guest& g, const CodePin& p, size_t a, size_t b) {
     return t ? g.Base() + t + static_cast<uint64_t>(g.DataDelta()) : 0;
 }
 
+enum class PinState { Unread, Other, Same };
+
 /// The pin's words are at main+offset of the running game (`Guest`: acnh_live.h live::Guest).
 template <class Guest>
-bool PinMatches(const Guest& g, const CodePin& p) {
+PinState ReadPin(const Guest& g, const CodePin& p) {
     std::vector<uint32_t> live(p.words.size());
-    return g.InMain(g.Base() + p.offset, live.size() * 4) &&
-           g.Read(g.Base() + p.offset, live.data(), live.size() * 4) && live == p.words;
+    if (!g.InMain(g.Base() + p.offset, live.size() * 4))
+        return PinState::Other;
+    if (!g.Read(g.Base() + p.offset, live.data(), live.size() * 4))
+        return PinState::Unread;
+    return live == p.words ? PinState::Same : PinState::Other;
 }
 
 } // namespace acnh

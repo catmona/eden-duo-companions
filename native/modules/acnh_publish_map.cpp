@@ -509,6 +509,8 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
     }
     uint64_t key = Mix(0x3a9, static_cast<uint64_t>(lang + 1));
     key = Mix(key, island_rev_sent);
+    const bool boat = s.visitor_ok && s.visitor_label == "fox";
+    key = Mix(key, boat);
     key = MixBytes(key, s.structures.data(), s.structures.size());
     key = MixBytes(key, s.field_blocks.data(), s.field_blocks.size());
     for (const auto& r : s.residents) {
@@ -538,12 +540,11 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
 #endif
     key = Mix(key, (uint64_t(xs.shop_level_map + 1) << 48) | (uint64_t(xs.tailor_level + 1) << 32) |
                        (uint64_t(xs.museum_level + 1) << 16) | uint64_t(xs.camp_level + 1));
-    key = Mix(key, static_cast<uint64_t>(s.player_no + 1));
+    key = Mix(key, (uint64_t(xs.home + 1) << 32) | uint64_t(s.player_no + 1));
     key = MixStr(key, Utf16ToUtf8(s.island_name));
     key = MixStr(key, Utf16ToUtf8(s.player_name));
     key = Mix(key, ribbon::ColourKey());
-    const int look_now = theme::Active();
-    const int map_look = look_now == 1 ? 2 : look_now == 2 ? 3 : (s.h >= 19 || s.h <= 4 || look_now == 3) ? 1 : 0;
+    const int map_look = theme::MapLook(s.h >= 19 || s.h <= 4);
     const bool map_night = map_look != 0;
     key = Mix(key, static_cast<uint64_t>(map_look));
     key = Mix(key, static_cast<uint64_t>(bar_rows + 1));
@@ -596,7 +597,9 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
         std::map<int, std::pair<float, float>> house_of_owner;
         std::map<int, int> house_stage;
         std::map<long, int> per_box;
-        const auto all_icons = MapIcons(in, kMapView, services.romfs);
+        auto all_icons = MapIcons(in, kMapView, services.romfs);
+        if (!boat)
+            std::erase_if(all_icons, [](const MapIcon& ic) { return ic.kind == MapIconKind::Ship; });
         pin_anchor.clear();
         icon_spots.clear();
         plate_icons.clear();
@@ -708,7 +711,8 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
             e.wz = px.second / kMapView.px_per_unit + kMapView.z0;
         };
         std::vector<live::ExtraSnapshot::MapPlayer> players = xs.players;
-        if (players.empty() && s.player_no >= 0) {
+        const bool own = xs.home != 0;
+        if (players.empty() && own && s.player_no >= 0) {
             live::ExtraSnapshot::MapPlayer me;
             me.no = s.player_no;
             me.name = s.player_name;
@@ -718,12 +722,12 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
                          [](const auto& a, const auto& b) { return a.days > b.days; });
         for (const auto& pl : players) {
             Entry e;
-            e.name = Utf16ToUtf8(pl.no == s.player_no && !s.player_name.empty() ? s.player_name
-                                                                                : pl.name);
+            e.name = Utf16ToUtf8(own && pl.no == s.player_no && !s.player_name.empty() ? s.player_name
+                                                                                       : pl.name);
             const std::string face_key =
                 pl.look_ok ? PlayerFaceKey(pl.look.data(), pl.look.size()) : std::string{};
             e.icon = !face_key.empty()      ? std::string{Key} + face_key + "?s=86"
-                     : pl.no == s.player_no ? std::string{Key} + "photo/passport?d=76&mask=1"
+                     : own && pl.no == s.player_no ? std::string{Key} + "photo/passport?d=76&mask=1"
                                             : std::string{Key} + "map/icon/playerhouse?w=60&h=42&s=86";
             e.selkey = std::string{Key} + "map/ressel?n=" + enc(e.name) + "&f=" + face + "&h=1";
             if (const auto h = player_house.find(pl.no); h != player_house.end()) {

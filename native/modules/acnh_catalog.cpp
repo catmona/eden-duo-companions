@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "acnh_catalog.h"
+#include "acnh_flower_icon.h"
 
 #include <algorithm>
 #include <charconv>
@@ -107,14 +108,10 @@ bool Catalog::LoadLocked() {
         menu[Crc32(label)] = im->Str(r, K("ResName", "string32"));
         menu_label[Crc32(label)] = label;
     }
-    // WHY: the Thor's item mod reuses 52 flower-bag rows of ItemMenuIcon for its own items (PltRose0 -> Durian, PltAnemone0 -> PltLemon, PltPansi2 -> SBalloon), so a flower item on a row whose picture names another thing takes the flower's own picture
     std::unordered_map<uint32_t, bool> flower_model;
     const auto flower_icon = [&](const std::string& item, uint32_t row) -> std::string {
         const auto l = menu_label.find(row);
-        if (l == menu_label.end() || !item.starts_with("Plt") || item.size() < 7 ||
-            !l->second.starts_with("Plt") || l->second.size() < 5 || l->second == menu[row] ||
-            (l->second.compare(3, 2, item, 3, 2) != 0 && l->second.find(item.substr(3, 4)) == std::string::npos) ||
-            menu[row].find(item.substr(3, 4)) != std::string::npos)
+        if (l == menu_label.end() || !OwnFlowerIcon(item, l->second, menu[row]))
             return {};
         auto [f, fresh] = flower_model.try_emplace(row, false);
         if (fresh)

@@ -39,6 +39,7 @@ int main() {
         CHECK(s.f64["@view_zoom:acnh_map"] == 1.5);
         CHECK(s.actions.size() == 3 && s.actions[0].first == "ui_open" && s.actions[0].second == 5 &&
               s.actions[2].first == "diag_off" && s.actions[2].second == 0);
+        CHECK(s.own == -1 && s.Openings() == 1);
         CHECK(s.snap.save_ok && s.snap.clock_ok && s.snap.h == 21 && s.snap.mi == 7 && s.snap.wallet == 98000);
         CHECK(s.snap.island_name.size() == 6 && s.snap.island_name[1] == u'\u014D');
         CHECK(s.snap.residents[0].present && s.snap.residents[0].species == 3 && s.snap.residents[0].born_ok &&
@@ -56,6 +57,10 @@ int main() {
         CHECK(l.later_ms == 1500 && l.later_props["debug.acnh.stale"] == "1" && l.later_props["debug.acnh.res"] == "2");
         CHECK(l.later_actions.empty());
         Scenario la;
+        Scenario tapped;
+        CHECK(Parse(R"({"own":1,"actions":[["ui_open",4],["diy_sel",3],["ui_open",5],["ui_open",4]]})", tapped, why));
+        CHECK(tapped.own == 1 && tapped.actions.size() == 4 && tapped.Openings() == 1);
+        CHECK(Parse(R"({"own":0,"actions":[["ui_open",4]]})", tapped, why) && tapped.Openings() == 0);
         CHECK(Parse(R"({"later":{"ms":3000,"actions":[["crit_kind",2],["cal_month"]]}})", la, why));
         CHECK(la.later_ms == 3000 && la.later_actions.size() == 2 && la.later_actions[0].first == "crit_kind" &&
               la.later_actions[0].second == 2 && la.later_actions[1].first == "cal_month" && la.later_actions[1].second == 0);
@@ -63,6 +68,11 @@ int main() {
         CHECK(Parse(R"({"tap":{"ms":2000,"actions":[["ev_bar_close",0]]},"later":{"ms":3000}})", tp, why));
         CHECK(tp.tap_ms == 2000 && tp.tap_actions.size() == 1 && tp.tap_actions[0].first == "ev_bar_close" &&
               tp.later_ms == 3000 && tp.later_actions.empty());
+        Scenario st;
+        CHECK(Parse(R"({"snap":{"wallet":5},"steps":[{"ms":500,"actions":[["rp_close",0]]},{"ms":900,"snap":{"wallet":-1}}]})", st, why));
+        CHECK(st.steps.size() == 2 && st.steps[0].ms == 500 && st.steps[0].snap.wallet == 5 &&
+              st.steps[0].actions.size() == 1 && st.steps[0].actions[0].first == "rp_close");
+        CHECK(st.steps[1].ms == 900 && st.steps[1].snap.wallet == -1 && st.steps[1].actions.empty());
         Scenario f;
         CHECK(Parse(R"({"force":{"ui.phone.pg":3,"acnh.build_ok":0,"ui.phone.app.txt":"Nook Miles+"}})", f, why));
         CHECK(f.force.size() == 3 && f.force["ui.phone.pg"] == "3" && f.force["acnh.build_ok"] == "0" &&

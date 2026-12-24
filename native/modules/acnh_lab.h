@@ -4,6 +4,7 @@
 // WHY: a release module carries none of the lab: its parser and snapshot copies are 1.2 MB of the module file
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -23,12 +24,20 @@
 
 namespace acnh::lab {
 
+struct Step {
+    int ms = 0;
+    std::vector<std::pair<std::string, int64_t>> actions;
+    live::LiveSnapshot snap;
+    live::ExtraSnapshot xs;
+};
+
 struct Scenario {
     std::string id;
     live::LiveSnapshot snap;
     live::ExtraSnapshot xs;
     std::map<std::string, std::string> props;              ///< debug.acnh.* the screen forces (host: the shim answers)
     std::vector<std::pair<std::string, int64_t>> actions;  ///< module actions, in order, once (ui_open 5, ...)
+    int own = -1;
     std::map<std::string, double> f64;                      ///< host get_f64 answers ("@view_zoom:acnh_map")
     int settle_ms = 3000; ///< simulated time the host runs (10 samples a second) before it takes the frame
     int step_ms = 100;    ///< "step_ms": the host's sample step (a finer one for in-between animation frames)
@@ -41,6 +50,9 @@ struct Scenario {
     live::ExtraSnapshot later_xs;
     bool later_has_snap = false; ///< "later":{"snap":{..}}: the snapshot changes at later_ms too (a clock read that fails)
     live::LiveSnapshot later_snap;
+    std::vector<Step> steps;
+    int gap = 0;
+    std::vector<std::string> gap_parts = {"save"};
     /// "force":{bind:value}: module outputs the scenario pins after every publish (a whole number -> i64, else text),
     /// for runtime-owned states no snapshot field reaches (ui.phone.*, acnh.build_ok, ui.nav).
     std::map<std::string, std::string> force;
@@ -50,10 +62,19 @@ struct Scenario {
     /// "reset":[arg,..]: pr_f writes that put the kept flags this step changed back; run when the next step starts or
     /// the lab ends, so no step's theme or turn.true is left for the next step or on the device.
     std::vector<int64_t> reset;
+    // WHY: the device runs a ui_open a tap sends in its turn; only those the row's own list begins with ("own": its length) may come before the first publish
+    size_t Openings() const {
+        const size_t most = own < 0 ? actions.size() : std::min(actions.size(), static_cast<size_t>(own));
+        size_t n = 0;
+        while (n < most && actions[n].first == "ui_open")
+            ++n;
+        return n;
+    }
 };
 
 /// Parses one scenario. False (and `why`) on malformed JSON or a non-object; unknown keys and wrong types are skipped.
 bool Parse(std::string_view json, Scenario& out, std::string& why);
+void Unread(std::string_view part, live::LiveSnapshot& s, live::ExtraSnapshot& xs);
 /// The device switch directory ("<files>/acnh-lab/") when it exists, else empty. Android only; empty elsewhere.
 std::string SwitchDir();
 /// The lab step the device asks for (prop debug.acnh.lab), -1 none.

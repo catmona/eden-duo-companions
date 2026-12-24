@@ -338,7 +338,7 @@ constexpr Field<S> SnapFields[] = {
         LAB_B(code_ok), LAB_B(save_ok), LAB_B(personal_ok), LAB_B(clock_ok), LAB_B(lang_ok),
         LAB_B(pos_ok), LAB_B(phone_ok), LAB_B(player_ok), LAB_B(camera_ok), LAB_B(order_ok),
         LAB_B(tool_ok), LAB_B(donated_ok), LAB_B(pockets_ok), LAB_B(kabu_ok), LAB_B(visitor_ok),
-        LAB_B(stock_ok), LAB_B(cranny_ok), LAB_B(flags_ok), LAB_B(villagers_ok), LAB_B(scene_ok), LAB_B(residents_ok),
+        LAB_B(stock_ok), LAB_B(cranny_ok), LAB_B(flags_ok), LAB_B(recipes_ok), LAB_B(villagers_ok), LAB_B(scene_ok), LAB_B(residents_ok),
         LAB_B(free), LAB_B(phone_open), LAB_B(bag_open), LAB_B(worn_open), LAB_B(loading),
         LAB_I(y), LAB_I(mo), LAB_I(d), LAB_I(h), LAB_I(mi), LAB_I(s), LAB_I(wday), LAB_I(player_no),
         LAB_I(personal_slot), LAB_I(hemi), LAB_I(scene_id), LAB_I(pocket_slots), LAB_I(bag_cursor),
@@ -384,6 +384,9 @@ constexpr Field<S> SnapFields[] = {
                  s.chest.push_back(ItemOf(x));
              while (s.chest.size() < live::P::ChestCount)
                  s.chest.push_back(live::Item{});
+             s.chest_hash = 1;
+             for (const live::Item& it : s.chest)
+                 s.chest_hash = (s.chest_hash ^ (uint64_t{it.id} << 32 | it.free)) * 1099511628211ull;
          }},
         {"caught",
          [](LiveSnapshot& s, const J& v) {
@@ -391,7 +394,7 @@ constexpr Field<S> SnapFields[] = {
                  Vec(v.a[k], s.caught[k]);
          }},
         {"donated", [](LiveSnapshot& s, const J& v) { Vec(v, s.donated); }},
-        {"recipe_collect", [](LiveSnapshot& s, const J& v) { Bits(v, s.recipe_collect); }},
+        {"recipe_collect", [](LiveSnapshot& s, const J& v) { Bits(v, s.recipe_collect), s.recipes_ok = true; }},
         {"recipe_made", [](LiveSnapshot& s, const J& v) { Bits(v, s.recipe_made); }},
         {"recipe_new", [](LiveSnapshot& s, const J& v) { Bits(v, s.recipe_new); }},
         {"recipe_fav", [](LiveSnapshot& s, const J& v) { Bits(v, s.recipe_fav); }},
@@ -471,12 +474,11 @@ namespace xf {
 using S = ExtraSnapshot;
 constexpr Field<S> ExtraFields[] = {
         LAB_B(collect_ok), LAB_B(nmp_ok), LAB_B(visitors_ok), LAB_B(online), LAB_B(kk_ok), LAB_I(online_players),
-        LAB_B(houses_ok), LAB_B(field_ok),
+        LAB_B(houses_ok), LAB_B(field_ok), LAB_I(home),
         LAB_I(five_quest), LAB_I(houses_rev), LAB_I(hotel_state), LAB_I(office_construction1),
         LAB_I(market_construction2), LAB_I(shop_level_map), LAB_I(tailor_level), LAB_I(museum_level),
         LAB_I(camp_level), LAB_I(field_rev), LAB_I(field_y), LAB_I(field_m), LAB_I(field_d),
-        LAB_I(land_id), LAB_I(recipes), LAB_I(market_days), LAB_I(tailor_count), LAB_I(tailor_ready), LAB_I(early_bird), LAB_I(night_owl),
-        LAB_I(hgh_bought), LAB_I(bridge_plus2),
+        LAB_I(land_id), LAB_I(recipes), LAB_I(early_bird), LAB_I(night_owl), LAB_I(bridge_plus2),
         {"collect",
          [](ExtraSnapshot& x, const J& v) {
              x.collect_bits.assign(0x754, 0);
@@ -560,7 +562,7 @@ constexpr Field<S> ExtraFields[] = {
         {"moving", [](ExtraSnapshot& x, const J& v) { Nums(v, x.moving); }},
         {"gave", [](ExtraSnapshot& x, const J& v) { Nums(v, x.gave); }},
         {"place", [](ExtraSnapshot& x, const J& v) { Nums(v, x.place); }},
-        {"rating", [](ExtraSnapshot& x, const J& v) { Nums(v, x.rating); }},
+        {"rating", [](ExtraSnapshot& x, const J& v) { Nums(v, x.rating); x.rating_ok = x.rating[ExtraSnapshot::REvalUnlock] >= 0; }},
     };
 }
 namespace {
@@ -570,6 +572,55 @@ namespace {
 #undef LAB_F
 #undef LAB_S
 
+}
+
+void Unread(std::string_view part, live::LiveSnapshot& s, live::ExtraSnapshot& xs) {
+    const auto player_off = [&] {
+        s.player_ok = s.free = false;
+        s.loading = true;
+        s.talk_label.clear();
+        s.talk_near.clear();
+    };
+    const auto camera_off = [&] {
+        s.camera_ok = s.free = s.bag_open = s.worn_open = false;
+        s.bag_cursor = -1;
+    };
+    if (part == "save" || part == "gone")
+        static_cast<live::SaveData&>(s) = {};
+    if (part == "gone") {
+        player_off();
+        camera_off();
+        s.phone_ok = s.phone_open = s.scene_ok = s.pos_ok = false;
+        s.stage_name.clear();
+        s.game_gone = true;
+    }
+    if (part == "extra") {
+        live::ExtraSnapshot off;
+        off.others = xs.others;
+        off.home = xs.home;
+        off.field_ok = xs.field_ok, off.field = xs.field, off.field_rev = xs.field_rev;
+        off.field_y = xs.field_y, off.field_m = xs.field_m, off.field_d = xs.field_d, off.land_id = xs.land_id;
+        off.online_ok = false;
+        xs = off;
+    }
+    if (part == "player_no") {
+        s.player_no = -1;
+        s.personal_ok = s.pos_ok = false;
+        s.personal_at = 0;
+    }
+    if (part == "player")
+        player_off();
+    if (part == "camera")
+        camera_off();
+    if (part == "phone") {
+        s.phone_ok = s.phone_open = false;
+        s.phone_ui_torn = s.phone_ui.ok;
+        s.phone_ui = {};
+    }
+    if (part == "stage")
+        s.stage_name.clear(), s.scene_id = -1;
+    if (part == "flags")
+        s.flags_ok = false;
 }
 
 bool Parse(std::string_view json, Scenario& out, std::string& why) {
@@ -584,6 +635,15 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
         out.id = v->s;
     if (const J* v = doc.Get("settle_ms"))
         out.settle_ms = static_cast<int>(v->I());
+    if (const J* v = doc.Get("own"))
+        out.own = static_cast<int>(v->I());
+    if (const J* v = doc.Get("gap"))
+        out.gap = static_cast<int>(v->I());
+    if (const J* v = doc.Get("gap_parts")) {
+        out.gap_parts.clear();
+        for (const J& p : v->a)
+            out.gap_parts.push_back(p.s);
+    }
     if (const J* v = doc.Get("step_ms"))
         out.step_ms = std::clamp(static_cast<int>(v->I()), 5, 100);
     if (const J* v = doc.Get("props"))
@@ -647,6 +707,28 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
             for (const auto& [k, x] : v->o)
                 if (const Field<LiveSnapshot>* f = Find(SnapFields, k))
                     f->set(out.later_snap, x);
+        }
+    if (const J* l = doc.Get("steps"))
+        for (const J& v : l->a) {
+            Step st{.snap = out.snap, .xs = out.xs};
+            if (const J* ms = v.Get("ms"))
+                st.ms = static_cast<int>(ms->I());
+            if (const J* s = v.Get("snap"))
+                for (const auto& [k, x] : s->o)
+                    if (const Field<LiveSnapshot>* f = Find(SnapFields, k))
+                        f->set(st.snap, x);
+            if (const J* s = v.Get("extra"))
+                for (const auto& [k, x] : s->o)
+                    if (const Field<live::ExtraSnapshot>* f = Find(xf::ExtraFields, k))
+                        f->set(st.xs, x);
+            if (const J* u = v.Get("unread"))
+                for (const J& p : u->a)
+                    Unread(p.s, st.snap, st.xs);
+            if (const J* ac = v.Get("actions"))
+                for (const J& a : ac->a)
+                    if (a.t == J::Arr && !a.a.empty() && a.a[0].t == J::Str)
+                        st.actions.emplace_back(a.a[0].s, a.a.size() > 1 ? a.a[1].I() : 0);
+            out.steps.push_back(std::move(st));
         }
     return true;
 }
