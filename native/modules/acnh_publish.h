@@ -636,7 +636,7 @@ private:
     PageOut o_abd{"abd.on"};
     bool abd_in = false, abd_dismissed = false;
     int phone_app_last = -1;       ///< the app under the home cursor, kept for cExecContent if the grid is gone
-    bool cpedia_dismissed = false;
+    bool cpedia_dismissed = false, cpedia_up = false;
     int CpediaKind(const live::LiveSnapshot& s);
     int64_t abd_voucher = -1; ///< a Bell voucher's Nook's price (0 = not found)
     void BuildAbd(const live::LiveSnapshot& s);

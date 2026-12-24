@@ -1698,9 +1698,12 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         if (ck > 0) {
             if (crit_kind != ck - 1)
                 CritKind(ck - 1);
+            else if (!cpedia_up)
+                ++crit_list;
             BuildCritters(s);
             Emit(host, o_crit);
         }
+        cpedia_up = ck > 0;
         Send(host, cp);
     }
     BuildFishWanted(s);
