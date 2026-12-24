@@ -269,6 +269,12 @@ private:
     void Give(const EdenDsmodHostApi& host, const Out& o);
     void EmitTop(const EdenDsmodHostApi& host, PageOut& p, const Out& top); ///< live values over the kept ones of a group, right after it
     void SendLeft(const EdenDsmodHostApi& host);
+    // WHY: what Home alone reads and a building changes in the tick it is entered (the neighbours, the place, the ribbon) stands as it was while the runtime fades Home out
+    void HoldHome(const EdenDsmodHostApi& host);
+    PageOut o_home;
+    uint32_t gates = 0, gates_was = 0, home_left_by = 0;
+    int home_rows = 0;
+    uint64_t home_sig = 0;
 #if EDEN_ACNH_LAB
     void LabOwn(const EdenDsmodHostApi& host, const Out& o, const PageOut* who);
     std::unordered_map<std::string, const PageOut*> lab_own; ///< which group sends a name; null: Send
@@ -857,7 +863,7 @@ private:
     /// (2 samples on, 600 ms off), so one stray "Title" sample cannot flip ui.pg
     SheetGate g_title, g_phone, g_load; ///< debounced open / close: one epoch per talk (acnh_sheet_gate.h)
     Out o_static, o_clock, o_status;
-    PageOut o_map, o_bag, o_crit{"", {"crit.c.in"}}, o_diy, o_today, o_phone;
+    PageOut o_map, o_bag, o_crit, o_diy, o_today, o_phone;
     std::vector<int> crit_rows; ///< catalog critter indices shown (kind crit_kind, filtered)
     std::array<std::vector<uint16_t>, 3>
         book_items; ///< Critterpedia lists (PictureBook BYML item ids)

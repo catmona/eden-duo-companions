@@ -536,7 +536,6 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     }
     const Row* cr = own.hours ? &own : nullptr;
     o_crit.I("crit.c.on", cr ? 1 : 0);
-    o_crit.I("crit.c.in", cr ? 1 : 0);
     if (!cr)
         return;
     const CritterInfo info = FindCritterInfo(*cat, k, all[cr->i].item);

@@ -775,6 +775,10 @@ void Publisher::Give(const EdenDsmodHostApi& host, const Out& o) {
         for (const auto& [n, v] : o.ints) {
             host.publish_i64(host.userdata, n.c_str(), v);
             sl_watch.Note(n, v);
+            if (n.ends_with(".on") || n.ends_with(".here"))
+                for (size_t g = 0; g < std::size(page_priority::HomeGates); ++g)
+                    if (const auto& e = page_priority::HomeGates[g]; n == e.name && (v == 1 || (e.every_value && v > 1)))
+                        gates |= uint32_t{1} << g;
         }
     if (host.publish_f64)
         for (const auto& [n, v] : o.floats)
@@ -884,6 +888,31 @@ void Publisher::SendLeft(const EdenDsmodHostApi& host) {
         if (Stands(*p, now))
             Give(host, p->was);
     }
+}
+
+void Publisher::HoldHome(const EdenDsmodHostApi& host) {
+    const double now = live::NowMsFine();
+    if (page_id.empty() || page_id == "main")
+        if (const uint32_t up = gates & ~gates_was; up && o_home.left < 0) {
+            home_left_by = up;
+            o_home.left = now;
+        }
+    if (!(gates & home_left_by))
+        o_home.left = -1.0;
+    if (Stands(o_home, now)) {
+        Give(host, o_home.was);
+        return;
+    }
+    Out& was = o_home.was;
+    was.Clear();
+    home_rows = ev_live_n;
+    home_sig = ev_bar_new.n;
+    for (const Out* const o : {static_cast<const Out*>(&o_npc), static_cast<const Out*>(&o_place), static_cast<const Out*>(&o_events), static_cast<const Out*>(&o_focus)}) {
+        was.ints.insert(was.ints.end(), o->ints.begin(), o->ints.end());
+        was.floats.insert(was.floats.end(), o->floats.begin(), o->floats.end());
+        was.texts.insert(was.texts.end(), o->texts.begin(), o->texts.end());
+    }
+    was.I("pg.first", first_in);
 }
 
 void Publisher::BuildStatic(const live::LiveSnapshot& s) {
@@ -1212,6 +1241,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     const live::LiveSnapshot& s = SoldView(s_read);
     whole_read = !s.held && !xs.held;
     ++sends;
+    gates_was = std::exchange(gates, 0);
     {
         const char* const at = host.get_text ? host.get_text(host.userdata, "__page") : nullptr;
         if (page_id != (at ? at : "")) {
@@ -1846,9 +1876,12 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         Out pop;
         for (auto& [k, v] : pops.Values(now))
             pop.I(std::move(k), v);
+        // WHY: h/patch_r1223fu29.py (td.show) chooses a page by it, so it ends with the Critterpedia, and crit.c.on stands while the page fades out
+        pop.I("crit.c.in", o_crit.sent == sends && on(o_crit, "crit.c.on"));
         Send(host, pop);
     }
     SendLeft(host);
+    HoldHome(host);
 }
 
 // WHY: kept flag slots, the same numbers as keptflags.py and the patches: 1 the day's island counts, 2-17 the calendar, 18-353 the notebook, 354 the ribbon, 355-362 the turnip book, 363 a save was ever read, 364 the best sale, 365 the places of the checklist the day's reports filled: it comes right after slot 1, whose counts it belongs to

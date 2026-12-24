@@ -71,7 +71,8 @@ int64_t BornKey(const live::LiveSnapshot::Resident& r) {
 }
 
 void Publisher::PublishHomeBar(const EdenDsmodHostApi& host) {
-    const home_bar::Frame f = home_bar.Step(live::NowMs(), ev_live_n, ev_bar_new.n);
+    const bool held = o_home.left >= 0;
+    const home_bar::Frame f = home_bar.Step(live::NowMs(), held ? home_rows : ev_live_n, held ? home_sig : ev_bar_new.n);
     bar_rows = f.rows;
     map_dy_now = f.dy;
     bar_sink_now = f.sink;
