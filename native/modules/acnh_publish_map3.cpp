@@ -657,7 +657,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     // WHY: MysteryTourParam gives some islands fewer kinds of insects and fish, and the island that is not read can be one of them
     o.T("mz.when", !ok                     ? std::string{}
                    : wild.clock && wild.open ? (de ? "Nach deiner Uhr, manche Inseln haben weniger" : "By your clock, some islands have fewer")
-                   : wild.clock              ? (de ? "Nach deiner Uhr, Ankunft unbekannt" : "By your clock, landing hour unknown")
+                   : wild.clock              ? (de ? "Nach deiner eigenen Uhr" : "Shown by your own clock")
                    : !stays.empty()          ? (de ? "Für die Tiere ist es " : "For critters it's ") + stays
                    : wild.open               ? (de ? "Manche Inseln haben weniger Tiere" : "Some islands have fewer critters")
                                              : std::string{});
@@ -746,7 +746,9 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     for (int k = 0; k < 3; ++k)
         none_k[k] = ok && kind_rows[k].empty(), wet_k[k] = none_k[k] && wet[k] > 0;
     const std::string none = tourwild::NoneLine(none_k, wet_k, de);
-    const int none_h = none.empty() ? 0 : NoneH * (DrawnW(widths, none, 20) > NameFits(MzMoreW) ? 2 : 1);
+    // WHY: patch_r1223fu30.py wraps this line at MzMoreW on up to three lines; a line ends at a word, so about a tenth of each stays empty
+    const int none_line = NameFits(MzMoreW) * 9 / 10;
+    const int none_h = none.empty() ? 0 : NoneH * std::clamp((DrawnW(widths, none, 20) + none_line - 1) / none_line, 1, 3);
     int band_rows[3] = {};
     for (int k = 0; k < 3; ++k)
         band_rows[k] = kind_rows[k].empty() ? 0 : 1;
@@ -781,7 +783,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         --band_rows[cut];
     }
     // WHY: patch_r1223fu30.py draws the card from this address, its rect is CardBox tall
-    const int card_h = !ok || total() > ColumnH - 80 ? CardH : std::max(total(), HeadH) + CardH - ColumnH;
+    const int card_h = !ok || total() > ColumnH - 80 ? CardH : total() + CardH - ColumnH;
     o.T("mz.card", std::string{Key} + "ui/card?w=436&h=" + std::to_string(card_h) + "&r=26&c=fffbe8&e=e2d3a6&t=2&sd=6&box=" + std::to_string(CardBox));
     int band_y = 0;
     for (int k = 0; k < 3; ++k) {

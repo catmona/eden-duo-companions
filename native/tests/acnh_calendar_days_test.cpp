@@ -107,6 +107,15 @@ std::string Today(const Page& p, const std::string& name) {
     return "not today";
 }
 
+std::string Carded(const Page& p, const std::string& name) {
+    if (p.at("cal.p.name") == name)
+        return p.at("cal.p.sub");
+    for (int i = 0; i < 6; ++i)
+        if (const std::string row = "cal.l." + std::to_string(i) + "."; p.at(row + "name") == name)
+            return p.at(row + "sub");
+    return "not on the card";
+}
+
 int Listed(const Page& p, const std::string& name) {
     int n = p.at("cal.p.name") == name;
     for (int i = 0; i < 6; ++i)
@@ -129,8 +138,10 @@ int main() {
             CHECK(When(on(5, d), "May Day") == "until May 7");
         for (const int d : {8, 20, 31})
             CHECK(When(on(5, d), "May Day") == "Apr 29 - May 7");
-        CHECK(When(Show(t, 2028, 5, DayOf(2028, 6, 21), hemi), "Gemini") == "until Jun 21");
-        CHECK(When(Show(t, 2028, 5, DayOf(2028, 6, 22), hemi), "Gemini") == "May 21 - Jun 21");
+        for (const int d : {21, 22}) {
+            const Page p = Show(t, 2028, 5, DayOf(2028, 6, d), hemi);
+            CHECK(Carded(p, "Gemini") == "from May 21" && Carded(p, "Taurus") == "until May 20" && When(p, "Gemini").empty());
+        }
         CHECK(on(5, 1).at(hemi ? "cal.v.2.pic" : "cal.v.1.pic").find("PlaneTicket") != std::string::npos);
         CHECK(on(4, 28).at("cal.v.34.pic").find("PlaneTicket") != std::string::npos);
         const auto month = [&](int mm) {

@@ -92,7 +92,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     }
     std::stable_sort(now.begin(), now.end(), [](const Row& a, const Row& b) { return a.leaving != b.leaving ? a.leaving : a.any < b.any; });
     const int nh = static_cast<int>(now.size()), nl = static_cast<int>(later.size());
-    constexpr int HereRows = 5, LaterRowsC = 3;
+    constexpr int HereRows = 5, CrittersRows = 7, CpediaRows = 8, TSlots = 6, LSlots = 7;
     const int nm = lists.this_month;
     const auto N = [](int n) { return std::to_string(n); };
     // WHY: a caught row fades out as the game's Post_ListOut (400 ms)
@@ -128,9 +128,9 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
             hole = r;
     }
     const int nd = static_cast<int>(now.size());
-    // WHY: patch_r1223fu30.py draws the third row 86 px below the second, which has room only when the card above holds less than its five rows
-    const int LaterRows = nd < HereRows ? 3 : 2;
     const bool one = known && nd == 0 && nl > 0;
+    // WHY: patch_r1223fu30.py: the Critters page has room for seven rows in two cards, the Critterpedia for eight, one card alone for eight on both
+    const int above = std::clamp(nd, 1, HereRows), LaterRows = one ? 3 : CrittersRows - above, LaterRowsC = one ? 3 : CpediaRows - above;
     const std::vector<Row>& up = one ? later : now;
     const int nu = std::min(one ? nl : nd, HereRows), lo = one ? HereRows : 0, nt = std::clamp(nl - lo, 0, LaterRows);
     o_crit.I("crit.v5.one", one ? 1 : 0);
@@ -361,10 +361,10 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     for (int r = 0; r < HereRows; ++r)
         put_row("crit.h." + std::to_string(r) + ".", r < nu && r != hole ? &up[r] : nullptr);
     pill_column(later, lo, nt);
-    for (int j = 0; j < 3; ++j)
+    for (int j = 0; j < TSlots; ++j)
         put_row("crit.t." + std::to_string(j) + ".", j < nt ? &later[lo + j] : nullptr);
     {
-        // WHY: the manifest's card holds two rows; without a row its words need 40 px less
+        // WHY: the manifest's card stands around two rows; without a row its words need 40 px less
         const int end_dy = nl == 0 ? -40 : (std::min(nl, LaterRows) - 2) * 86 + EdgeAir;
         o_crit.I("crit.v5.tdy", here_dy + end_dy);
         fill("crit.v5.tf0", 176 + end_dy);
@@ -397,13 +397,13 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     o_crit.I("crit.l.ax", !one && barred(later, lo, nlc) ? 1 : 0);
     o_crit.I("crit.h.ax", barred(up, 0, nu) ? 1 : 0);
     {
-        const int ldy = -(LaterRowsC - std::max(nlc, 1)) * 86 + (nlc ? EdgeAir : 0);
+        const int ldy = (std::max(nlc, 1) - 3) * 86 + (nlc ? EdgeAir : 0);
         o_crit.I("crit.v5.ldy", here_dy + ldy);
         fill("crit.v5.lf0", 261 + ldy);
         fill("crit.v5.lf1", 260 + ldy);
         fill("crit.v5.lf2", 266 + ldy);
     }
-    for (int r = 0; r < LaterRowsC; ++r) {
+    for (int r = 0; r < LSlots; ++r) {
         const std::string p = "crit.l." + std::to_string(r) + ".";
         if (r >= nlc) {
             for (const char* q : {"on", "sh.on", "bar.on", "now.on"})

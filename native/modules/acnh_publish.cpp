@@ -2123,7 +2123,7 @@ bool Publisher::Action(const char* action, int64_t a) {
         return true;
     }
     if (n == "crit_card") {
-        const int card = std::clamp(v, -1, 7);
+        const int card = std::clamp(v, -1, 10);
         if (card >= 0 && card != crit_card) {
             crit_pop_ms = live::NowMs();
             crit_hand_dx = 0;

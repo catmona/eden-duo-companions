@@ -515,7 +515,7 @@ private:
     bool Prewarming() const {
         return services.image_activity_ms && !prewarm_done;
     }
-    int crit_card = -1; ///< critter card: -1 shut, 0..4 a Here now row, 5..7 a Later today row
+    int crit_card = -1; ///< critter card: -1 shut, 0..4 a Here now row, 5..10 a Coming up row
     int bag_sel = -2, crit_kind = 0, crit_filter = 0, crit_sel = 0; ///< bag: -2 = first item at next publish
     int diy_cat = 0, diy_filter = 0, diy_sel = 0;
     int bench_filter = 0;
