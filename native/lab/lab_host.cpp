@@ -561,13 +561,26 @@ int main(int argc, char** argv) {
             acnh::theme::Sentinel("ui/th?n=" + std::to_string(static_cast<int>(n->second)), dot);
         }
         acnh::Live* live = acnh::LiveCreate(api, services);
-        acnh::LiveLabSet(live, scn);
+        acnh::lab::Scenario start = scn;
+        start.actions.clear();
+        acnh::LiveLabSet(live, start);
         // WHY: the runtime runs the manifest's enforce rules every tick (mod_state.cpp:1481) and so hands over one kept flag a tick; a page at rest stands after the last one
         const auto hand_over = [&] {
             const auto at = g_host.out.find("kf.at");
             const int64_t* slot = at == g_host.out.end() ? nullptr : std::get_if<int64_t>(&at->second);
             return slot && *slot > 0 && acnh::LiveAction(live, "kf_next", 0);
         };
+        // WHY: all kept flags are in before the row's time and its taps begin, and its clock stands meanwhile: kf_next in the tick of a tap takes the tap's press stamp away
+        const uint64_t begin_ms = acnh::live::NowMs();
+        const auto stand = [&] { acnh::lab::AdvanceMs(static_cast<int64_t>(begin_ms) - static_cast<int64_t>(acnh::live::NowMs())); };
+        for (int n = 0; n < 1000 && (n == 0 || hand_over()); ++n) {
+            g_host.out = seeded;
+            stand();
+            acnh::LiveSample(live, api);
+            acnh::LiveTick(live, api);
+        }
+        stand();
+        acnh::LiveLabSet(live, scn);
         int ticks = 0;
         for (int ms = 0; ms < scn.settle_ms; ms += scn.step_ms, ++ticks) {
             if (ms == scn.tap_ms)
@@ -598,11 +611,6 @@ int main(int argc, char** argv) {
             acnh::LiveSample(live, api);
             acnh::LiveTick(live, api);
             hand_over();
-        }
-        for (int n = 0; n < 1000 && hand_over(); ++n) {
-            g_host.out = seeded;
-            acnh::LiveSample(live, api);
-            acnh::LiveTick(live, api);
         }
         // WHY: render.py --pics reads <id>.pics.txt ("key<TAB>file", file = int w, int h, RGBA rows) before its art2.exe pictures; art2.exe has no map code, so every map/ key goes through MapLoadImage here as on the Thor (01006F8002326000.cpp)
         {
@@ -659,7 +667,8 @@ int main(int argc, char** argv) {
             g_host.out["module_ready"] = int64_t{0};
             g_host.out["module_error"] = int64_t{1};
             g_host.out["build_match"] = int64_t{0};
-            g_host.out["module_error_message"] = std::string{"The dual-screen module threw during execution."};
+            const auto text = scn.force.find("module_error_message");
+            g_host.out["module_error_message"] = text != scn.force.end() ? text->second : std::string{"The dual-screen module threw during execution."};
         }
         std::ofstream o(out_dir + "/" + scn.id + ".values.json", std::ios::binary);
         o << Json(g_host.out);
