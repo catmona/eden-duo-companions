@@ -838,7 +838,13 @@ int main(int argc, char** argv) {
         const auto hand_over = [&] {
             const auto at = g_host.out.find("kf.at");
             const int64_t* slot = at == g_host.out.end() ? nullptr : std::get_if<int64_t>(&at->second);
-            return slot && *slot > 0 && acnh::LiveAction(live, "kf_next", 0);
+            if (!slot || *slot <= 0)
+                return false;
+            const auto kept = scn.kept.find(static_cast<int>(*slot));
+            for (int b = 0; kept != scn.kept.end() && b < acnh::KeptFlags::Bits; ++b)
+                if (kept->second >> b & 1)
+                    acnh::LiveAction(live, "kf_bit", b);
+            return acnh::LiveAction(live, "kf_next", 0);
         };
         // WHY: all kept flags are in before the row's time and its taps begin, and its clock stands meanwhile: kf_next in the tick of a tap takes the tap's press stamp away
         const uint64_t begin_ms = acnh::live::NowMs();

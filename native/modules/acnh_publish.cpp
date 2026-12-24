@@ -1270,6 +1270,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     status.I("kf.done", kept.at == 0);
     status.I("fw.wait", !fw_loaded);
     status.I("fw.mem", fw_loaded ? fw.Save() : 0);
+    status.I("chk.mem", chk_kept.Save());
     PublishRibbonPick(status);
     seen.See(s.save_ok && s.personal_ok);
     status.I("boot.kwait", !seen.loaded);
@@ -1780,7 +1781,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     SendLeft(host);
 }
 
-// WHY: kept flag slots, the same numbers as keptflags.py and the patches: 1 the day's island counts, 2-17 the calendar, 18-353 the notebook, 354 the ribbon, 355-362 the turnip book, 363 a save was ever read, 364 the best sale
+// WHY: kept flag slots, the same numbers as keptflags.py and the patches: 1 the day's island counts, 2-17 the calendar, 18-353 the notebook, 354 the ribbon, 355-362 the turnip book, 363 a save was ever read, 364 the best sale, 365 the places of the checklist the day's reports filled: it comes right after slot 1, whose counts it belongs to
 int Publisher::KeptIn(int slot, int64_t v) {
     if (slot == sold_best::Slot)
         return sold_best.Load(v);
@@ -1792,9 +1793,14 @@ int Publisher::KeptIn(int slot, int64_t v) {
         if (!fw_loaded)
             fw.Load(v);
         fw_loaded = true;
-    } else if (slot <= cal::Slots + 1) {
-        CalAction("cal_load_" + std::to_string(slot - 2), v);
+        return chk_pop::Kept::Slot;
     }
+    if (slot == chk_pop::Kept::Slot) {
+        chk_kept.Load(v);
+        return 2;
+    }
+    if (slot <= cal::Slots + 1)
+        CalAction("cal_load_" + std::to_string(slot - 2), v);
     if (slot == ribbon::Slot) {
         rib.Load(v);
         return turnips::Book::FirstSlot;
