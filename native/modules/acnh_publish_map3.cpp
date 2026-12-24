@@ -87,7 +87,7 @@ constexpr std::string_view Tails[] = {
     "skarabäus", "schneeflocke", "fragment", "feder", "schildkröte", "krabbe", "schmerle", "barsch", "fisch", "hecht",
     "kopf", "flosser", "schnapper", "makrele", "alge", "muschel", "wurm", "strudelwurm", "schreckenkrebs", "schwamm",
     "tintenfisch",
-    "vlinder", "sprinkhaan", "kever", "schelp", "garnaal", "kreeft", "inktvis", "pissebed", "anemoon", "komkommer",
+    "vlinder", "sprinkhaan", "kever", "schelp", "garnaal", "kreeft", "inktvis", "pijlinktvis", "pissebed", "anemoon", "komkommer",
     "makreel", "goudvis", "schildpad", "beestje", "mandje",
     "page", "rijder", "waterwants", "schildwants", "hertkever", "blaadje", "bloesemblaadje", "veer", "ooggoudvis", "kruiper", "grondel",
     "kopvis", "doopvontschelp",
@@ -795,7 +795,6 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     const int card_h = !ok || (!bare && fill.tall > ColumnH - sizes.slack) ? CardH : tall + CardFoot;
     o.I("mz.wide", ok && bare ? 1 : 0);
     o.T("mz.card", std::string{Key} + "ui/card?w=" + (bare ? "1206" : "464") + "&h=" + std::to_string(card_h) + "&r=26&c=fffbe8&e=e2d3a6&t=2&sd=6&box=" + std::to_string(CardBox));
-    o.T("mz.sea", !ok || !bare ? "" : de ? "Die Karte dieser Insel ist nicht bekannt" : "This island's map isn't known");
     o.I("mz.sea.y", fill.tall + MoreGap);
     int band_y = 0, block = 0, at_slot = 0;
     for (int k = 0; k < 3; ++k) {
