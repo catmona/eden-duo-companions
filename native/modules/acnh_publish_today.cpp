@@ -35,6 +35,10 @@ using namespace pub;
 
 int64_t Publisher::ChkAutoMs(const std::string& key, bool on) {
     const uint64_t now = live::NowMs();
+    if (!whole_read) {
+        const auto was = chk_auto.find(key);
+        return was == chk_auto.end() ? chk_pop::None : was->second.Step(was->second.on, now);
+    }
     auto [it, fresh] = chk_auto.try_emplace(key, chk_pop::Auto{on, false, 0, now});
     return fresh ? chk_pop::None : it->second.Step(on, now);
 }
@@ -131,6 +135,8 @@ uint32_t Publisher::DropMask(const live::LiveSnapshot& s) {
 }
 
 void Publisher::UpdateDaily(const live::LiveSnapshot& s) {
+    if (!whole_read && !chk_rows.empty())
+        return;
     const int64_t gd = s.clock_ok ? pub::GameDay(s) : 0;
     uint64_t save = s.save_ok ? s.main_dat : 0;
     if (save)
@@ -277,6 +283,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         }
         o_today.T("pass.reg.txt", reg);
     }
+    o_today.I("miles.st", s.miles < 0 ? 1 : 2);
     if (s.miles >= 0) {
         o_today.T("miles.txt", Num(s.miles));
         o_today.I("miles.txt.w", widths.Measure(Num(s.miles)));

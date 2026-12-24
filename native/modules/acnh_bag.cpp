@@ -100,12 +100,13 @@ bool BuildMove(const Pockets& p, int a, int b, std::vector<Op>& ops, std::string
     ops.push_back(Personal(sb.FavOff(), &fb, &fa, 1));
     // relink 0x2716c30: the ToolPack follows the held item (same item bytes, new holder/index)
     const int linked = LinkedSlot(p);
+    std::array<uint8_t, 2> next = p.link;
     if (linked == a || linked == b) {
         const Slot& to = linked == a ? sb : sa;
-        const uint8_t now[2] = {p.link[0], p.link[1]};
-        const uint8_t next[2] = {static_cast<uint8_t>(to.holder), static_cast<uint8_t>(to.index)};
-        ops.push_back(Personal(ToolLink, now, next, 2));
+        next = {static_cast<uint8_t>(to.holder), static_cast<uint8_t>(to.index)};
     }
+    // WHY: the game can change the held tool after the pockets were read; the write fails then, because the link is not the one that was read
+    ops.push_back(Personal(ToolLink, p.link.data(), next.data(), 2));
     return true;
 }
 
@@ -190,6 +191,7 @@ bool BuildEquip(const Pockets& p, int s, const Item8& comp_item, bool holdable,
         return false;
     }
     const uint8_t link[2] = {static_cast<uint8_t>(sl.holder), static_cast<uint8_t>(sl.index)};
+    ops.push_back(Personal(sl.ItemOff(), it.data(), it.data(), 8));
     ops.push_back(Personal(ToolItem, p.tool.data(), it.data(), 8));
     ops.push_back(Personal(ToolLink, p.link.data(), link, 2));
     ops.push_back(Comp(comp_item, it));

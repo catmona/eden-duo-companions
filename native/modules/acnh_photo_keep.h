@@ -16,7 +16,11 @@ struct PhotoKeep {
     void For(uint64_t who) {
         if (who == owner)
             return;
-        owner = who, last_ms = hash = 0;
+        Drop();
+        owner = who;
+    }
+    void Drop() {
+        owner = last_ms = hash = 0;
         if (!jpeg.empty())
             jpeg.clear(), ++rev;
     }

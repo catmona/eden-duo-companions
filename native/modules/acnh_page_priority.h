@@ -33,6 +33,7 @@
 //   11    TalkHouse    a villager's house, "At home on" (tk.on)         every above
 //   12    OwnHouse     own house, hotel (pg2.on)                        every above
 //   13    Abd          Resident Services stage (abd.on)                 every above
+//   14    TalkPanel    a talk panel over Home (tk.on 2)                 every above
 //
 // Not in the table (manifest only, acnh_publish.cpp / h/patch_v5map.py): v5.mappg (the museum page the player opened
 // on the companion, the mystery island, the new-day and event pages) stays above everything, as the player picked it
@@ -59,6 +60,7 @@ enum class Pg : uint8_t {
     TalkHouse,
     OwnHouse,
     Abd,
+    TalkPanel,
     Count,
 };
 

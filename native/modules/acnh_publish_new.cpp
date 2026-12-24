@@ -107,7 +107,7 @@ const char* const WeekWords[] = {"Sunday",   "Monday", "Tuesday", "Wednesday",
 
 bool Publisher::NewAction(std::string_view n, int64_t v) {
     if (n == "nx_open") {
-        nx_scr = static_cast<int>(std::clamp<int64_t>(v, 0, 4));
+        nx_scr = static_cast<int>(std::clamp<int64_t>(v, 0, 3));
         nx_page = 0;
         ++ui_nav;
         return true;
@@ -131,7 +131,7 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
     const int scr = cat && lang >= 0 ? nx_scr : 0;
     o.I("nx.on", scr);
     o.I("nx.page", scr >= 1 ? 1 : 0);
-    for (int k = 1; k <= 4; ++k)
+    for (int k = 1; k <= 3; ++k)
         o.I("nx.s" + std::to_string(k), scr == k ? 1 : 0);
     const std::string ui = std::string{Key} + "ui/";
     const auto w34 = [&](const std::string& t) { return DrawnW(widths, t, 34); };
@@ -415,167 +415,8 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
             o.I(pp + "now", on ? 1 : 0);
             o.I(pp + "off", on ? 0 : 1);
         }
-    } else if (scr == 4) {
-        const Bcsv* race = cat->Table("NmlNpcRaceParam");
-        int n = 0, bless = 0;
-        bool known = false;
-        static const char* const Tier[] = {"New friends", "Friends", "Good friends",
-                                           "Best friends"};
-        struct Res {
-            std::string label;
-            int f;
-        };
-        std::vector<Res> res;
-        for (size_t v = 0; v < s.residents.size() && res.size() < 10; ++v) {
-            const auto& r = s.residents[v];
-            if (!r.present || !race || r.species >= race->Rows())
-                continue;
-            char label[24];
-            std::snprintf(label, sizeof label, "%s%02d",
-                          race->Str(r.species, Bcsv::Key("Label", "string8")).c_str(), r.variant);
-            if (!cat->FindVillager(label))
-                continue;
-            res.push_back({label, v < xs.friendship.size() ? xs.friendship[v] : -1});
-        }
-        for (const auto& rr : res) {
-            const bool helps = rr.f >= 0 && rr.f < 150;
-            bless += helps;
-            known = known || rr.f >= 0;
-        }
-        std::erase_if(res, [](const Res& r) { return r.f < 0 || r.f >= 150; });
-        std::stable_sort(res.begin(), res.end(),
-                         [](const Res& a, const Res& b) { return a.f < b.f; });
-        if (res.size() > 3)
-            res.resize(3);
-        for (const auto& rr : res) {
-            const std::string& label = rr.label;
-            const int f = rr.f;
-            const std::string p = "nx.r." + std::to_string(n) + ".";
-            const int tier = f < 0 ? -1 : f < 30 ? 0 : f < 100 ? 1 : f < 150 ? 2 : 3;
-            // WHY: her blessing (10,000 Bells) is offered for levels 1-4 only, i.e. under 150
-            // points (acnh-friendship-levels note)
-            const bool helps = f >= 0 && f < 150;
-            o.I(p + "on", 1);
-            o.T(p + "face", std::string{Key} + "icon/npc/" + label + "?s=84");
-            o.T(p + "name", cat->VillagerName(static_cast<Lang>(lang), label));
-            o.T(p + "lvl", tier < 0 ? "" : Tier[tier]);
-            o.I(p + "bless", helps ? 1 : 0);
-            o.I(p + "tier", tier + 1);
-            o.I(p + "big", res.size() <= 5 ? 1 : 0);
-            o.I(p + "small", res.size() > 5 ? 1 : 0);
-            ++n;
-        }
-        for (int k = n; k < 10; ++k) {
-            const std::string p = "nx.r." + std::to_string(k) + ".";
-            o.I(p + "on", 0);
-            o.T(p + "face", "");
-            o.T(p + "name", "");
-            o.T(p + "lvl", "");
-            o.I(p + "bless", 0);
-            o.I(p + "tier", 0);
-            o.I(p + "big", 0);
-            o.I(p + "small", 0);
-        }
-        o.I("nx.r.on", n > 0 ? 1 : 0);
-        o.I("nx.r.dx", (646 - std::min(n, 3) * 220) / 2);
-        o.I("nx.r.n", n);
-        o.I("nx.r.rows", (n + 1) / 2);
-        o.I("nx.r.one", n > 0 && n <= 5 ? 1 : 0);
-        o.I("nx.r.two", n > 5 ? 1 : 0);
-        o.I("nx.f.dy", n <= 5 ? 0 : 122);
-        title(Msg("String/Npc/STR_SNpcName", NpcLabel("Katrina"), "Katrina"), "");
-        o.T("nx.count", bless ? std::string{"A blessing still helps "} + Num(bless) +
-                                    (bless == 1 ? " resident" : " residents")
-                        : known ? std::string{"Every resident is a best friend"}
-                                : std::string{});
-        // WHY: what each reading does, in her own lines (Message TalkSNpc bpt/SP_bpt_02_Commune:
-        // one vision per kind for "will improve" and one for "will diminish")
-        const std::string her = "TalkSNpc/bpt/SP_bpt_02_Commune";
-        // WHY: her lines put a pause tag (0x0E ...) between phrases with no space, so the plain
-        // text is rebuilt with one
-        const auto plain = [&](const char* label) {
-            const auto msbt = services.catalog->Message(static_cast<Lang>(lang), her);
-            const std::u16string* raw = msbt ? msbt->Raw(label) : nullptr;
-            std::u16string out;
-            for (size_t i = 0; raw && i < raw->size();) {
-                const char16_t c = (*raw)[i];
-                if (c == 0x0E && i + 3 < raw->size()) {
-                    i += 4 + (size_t{(*raw)[i + 3]} + 1) / 2;
-                    while (!out.empty() && out.back() == u' ')
-                        out.pop_back();
-                    if (!out.empty())
-                        out += std::u16string_view{u".,!?…"}.find(out.back()) ==
-                                       std::u16string_view::npos
-                                   ? u"… "
-                                   : u" ";
-                    continue;
-                }
-                if (c == 0x0F) {
-                    i += 3;
-                    continue;
-                }
-                out += c == u'\n' ? u' ' : c;
-                ++i;
-            }
-            std::string s8 = Utf16ToUtf8(out);
-            for (size_t at; (at = s8.find("  ")) != std::string::npos;)
-                s8.erase(at, 1);
-            while (!s8.empty() && s8.back() == ' ')
-                s8.pop_back();
-            return s8;
-        };
-        // WHY: a vision is shown whole when it fits three lines, else up to its last phrase end
-        // that fits
-        // WHY: each vision gets at most three lines at 26 px in its tile (the game font's widths,
-        // the runtime's 6% wider ink): shown whole, else cut at its last sentence or pause end that
-        // fits
-        const int space = DrawnW(widths, " ", 26);
-        const auto lines_of = [&](const std::string& s) {
-            int n = 1, run = 0;
-            for (size_t a0 = 0; a0 < s.size();) {
-                size_t a1 = s.find(' ', a0);
-                if (a1 == std::string::npos)
-                    a1 = s.size();
-                const int w = DrawnW(widths, s.substr(a0, a1 - a0), 26);
-                if (run > 0 && run + space + w > 470)
-                    ++n, run = w;
-                else
-                    run += (run > 0 ? space : 0) + w;
-                a0 = a1 + 1;
-            }
-            return n;
-        };
-        const auto vision = [&](const char* label, const std::string& lead) {
-            const std::string v = plain(label);
-            std::vector<size_t> ends;
-            for (size_t k = 20; k < v.size(); ++k)
-                if (v[k] == '.' || v[k] == '!' || v[k] == '?')
-                    ends.push_back(k + 1);
-                else if (v.compare(k, 3, "…") == 0)
-                    ends.push_back(k + 3);
-            if (lines_of(lead + v) <= 3 || ends.empty())
-                return lead + v;
-            for (auto it = ends.rbegin(); it != ends.rend(); ++it)
-                if (lines_of(lead + v.substr(0, *it)) <= 3)
-                    return lead + v.substr(0, *it);
-            return lead + v.substr(0, ends.front());
-        };
-        static const char* const Menu[] = {"Coin", "Coffee", "Axe", "Medicine"};
-        static const char* const Kind[] = {"Money", "Friendship", "Belongings", "Health"};
-        static const char* const Good[] = {"111_03", "131_01", "151_01", "171_02"};
-        static const char* const Bad[] = {"121_03", "141_02", "161_03", "181_03"};
-        for (int k = 0; k < 4; ++k) {
-            const std::string p = "nx.f." + std::to_string(k) + ".";
-            o.T(p + "i", std::string{Key} + "icon/menu/" + Menu[k] + "?s=64&trim=1");
-            o.T(p + "n", Kind[k]);
-            const std::string up = vision(Good[k], "Luck up: ");
-            o.T(p + "g", up);
-            o.T(p + "b", vision(Bad[k], "Luck down: "));
-            // WHY: the luck-down lines follow the luck-up lines (one to three, 35 px apart: h/patch_r1220sys.py line_gap 15)
-            o.I(p + "dy", (std::min(lines_of(up), 3) - 3) * 35);
-        }
     }
-    if (scr == 0 || scr == 4)
+    if (scr == 0)
         used = 0;
     clear_from(used);
 

@@ -137,7 +137,7 @@ void Publisher::BuildSold(const live::LiveSnapshot& s) {
         sold_base_ok = false;
         return off();
     }
-    const bool good = s.pockets_ok && s.wallet >= 0;
+    const bool good = whole_read && s.pockets_ok && s.wallet >= 0;
     const uint64_t now = live::NowMs();
     std::unordered_map<uint16_t, int> cur;
     std::unordered_map<uint16_t, uint32_t> free_of;

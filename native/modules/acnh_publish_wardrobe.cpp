@@ -31,7 +31,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     // WHY: the game's wardrobe: the player in cChestOperate with the camera in cTalkFtrAction
     const bool wsig = (s.player_ok && s.player.name == "cChestOperate") || ward_chooser;
     ward_bag = wsig;
-    if (!wsig)
+    if (!wsig && s.PlayerKnown())
         ward_dismissed = false;
     uint16_t id = 0xFFFE;
     Catalog::Outfit probe;

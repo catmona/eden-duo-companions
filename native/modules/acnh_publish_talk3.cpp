@@ -125,6 +125,7 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
         key = MixItems(key, s.pockets);
         key = Mix(MixItems(key, s.chest), StorageServes(s) ? 1 : 0);
         key = MixBytes(key, s.recipe_collect.data(), s.recipe_collect.size() * sizeof(s.recipe_collect[0]));
+        key = Mix(key, s.recipes_ok);
     }
     if (o_ev3.key == key)
         return;
@@ -177,7 +178,7 @@ void Publisher::BuildEvent3(const live::LiveSnapshot& s) {
     std::stable_sort(set.begin(), set.end(), [&](const Catalog::Recipe* a, const Catalog::Recipe* b) {
         return orn(a) != orn(b) ? orn(a) < orn(b) : a->serial < b->serial;
     });
-    o.T("txt.ev3.note", std::to_string(learned) + " of " + std::to_string(set.size()) + " learned");
+    o.T("txt.ev3.note", !s.recipes_ok ? std::string{} : std::to_string(learned) + " of " + std::to_string(set.size()) + " learned");
     std::unordered_map<uint16_t, int> have_p, have_s;
     for (int i = 0; i < s.pocket_slots && i < 40; ++i)
         if (!s.pockets[i].Empty())

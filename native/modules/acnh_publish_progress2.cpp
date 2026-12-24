@@ -58,10 +58,13 @@ int Publisher::Pg2Of(const live::LiveSnapshot& s) const {
 
 void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
     const int forced = ForcedPg2();
-    const int want = !forced && page_priority::Yields(page_priority::Pg::OwnHouse, claims) ? 0 : Pg2Of(s);
-    if (want != pg2_was)
+    const int at = !forced && page_priority::Yields(page_priority::Pg::OwnHouse, claims) ? 0 : Pg2Of(s);
+    const bool storage = house::Cap(s) > 0 || std::any_of(s.chest.begin(), s.chest.end(), [](const live::Item& i) { return !i.Empty(); });
+    const int want = at == 2 && !storage ? 0 : at;
+    if (const int place = Pg2Of(s); place != pg2_was) {
         pg2_dismissed = false;
-    pg2_was = want;
+        pg2_was = place;
+    }
     Catalog* cat = services.catalog;
     const bool on = want > 0 && !pg2_dismissed && cat && lang >= 0;
     pg2_scr = want > 0 && cat && lang >= 0 ? want : 0;
@@ -307,7 +310,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         // WHY: the map's house mark is not drawn off the map page, so the game's home mark (IconCatHome) is used
         look(ui + "icon/house?s=190", std::string{Key} + "icon/npc/rco?s=34",
              "Built by Tom Nook",
-             lv >= 1 ? StageTitle(lv) : "Rooms not read");
+             lv >= 1 ? StageTitle(lv) : std::string{});
         if (loan > 0)
             band(s.bank >= loan ? 2 : 3, bell34, Num(loan) + " Bells left on the loan" +
                                 (s.bank >= loan ? ": your savings cover it" : ", paid at the ATM"));

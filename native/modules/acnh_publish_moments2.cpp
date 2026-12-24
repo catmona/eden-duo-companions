@@ -86,7 +86,7 @@ constexpr const char* kGreen = "2f7a5e";
 
 }
 
-int Publisher::Moment2Of(const live::LiveSnapshot& s) const {
+int Publisher::MomentAt(const live::LiveSnapshot& s) const {
     if (const int f = ForcedMoment())
         return f;
     // WHY: the game's menus: storage at home is cMenuWait with the camera on the room (pockets: cItemMenu, phone: cSmaphoMenu); the workbench is cFtrWorkbenchThinking with the camera in cItemMenu; cooking is cCooking (seen only in the state table); outdoors the tool and reactions rings are also cMenuWait on cNormalField
@@ -112,11 +112,39 @@ int Publisher::Moment2Of(const live::LiveSnapshot& s) const {
     return MomentOfTalk(m2_who);
 }
 
+bool Publisher::MomentRead(int moment, const live::LiveSnapshot& s) {
+    switch (moment) {
+    case 1:
+        return page_read::Pockets(s) || !s.chest.empty();
+    case 3:
+    case 5:
+        return page_read::Pockets(s);
+    case 6:
+        return page_read::Office(s);
+    case 8:
+        return page_read::Pockets(s) || PlayerFlag(s, "JohnnyPartsCount") >= 0;
+    default:
+        return true;
+    }
+}
+
+bool Publisher::MomentTalkRead(const std::string& who, const live::LiveSnapshot& s) {
+    return MomentRead(MomentOfTalk(who), s);
+}
+
+int Publisher::Moment2Of(const live::LiveSnapshot& s) {
+    const int moment = MomentAt(s);
+    return MomentRead(moment, s) ? moment : 0;
+}
+
 void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
+    const int at = MomentAt(s);
+    if (s.SceneKnown()) {
+        if (at != m2_was)
+            m2_dismissed = false;
+        m2_was = at;
+    }
     const int want = Moment2Of(s);
-    if (want != m2_was)
-        m2_dismissed = false;
-    m2_was = want;
     Catalog* cat = services.catalog;
     const bool on = want > 0 && !m2_dismissed && cat && lang >= 0;
     m2_scr = want > 0 && cat && lang >= 0 ? want : 0;
@@ -682,7 +710,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         title(kTitles[5], "");
         const uint16_t tk = by_label("MilePlaneTicket");
         const int t = tk ? in_pockets(tk) : 0;
-        look(tk ? icon(tk, 190) : "", "", "", "", tk ? name_of(tk) : "Nook Miles Tickets are not read");
+        look(tk ? icon(tk, 190) : "", "", "", "", tk ? name_of(tk) : std::string{});
         band(tk ? 1 : 0, "",
              t > 0 ? "You have " + Num(t) + " in your pockets, one per trip" : "None in your pockets yet");
         const int64_t tsell = tk ? sell_of(tk) : 0;
@@ -774,7 +802,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const Catalog::Item* rec = ask.empty() ? nullptr : ask[0];
         look(rec ? art(rec->id, 190) : "", "", "",
              own_ok ? "Song  \xC2\xB7  not in your music yet" : "Song  \xC2\xB7  a K.K. record",
-             rec ? name_of(rec->id) : own_ok && songs > 0 ? "You have every K.K. song" : "K.K.'s songs are not read");
+             rec ? name_of(rec->id) : own_ok && songs > 0 ? "You have every K.K. song" : std::string{});
         const bool sat = s.clock_ok && s.wday == 6;
         band_face = true;
         band_kk = true;
@@ -784,7 +812,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         facts({});
         hty = 50;
         bdy = 50;
-        pill("p1", "Your music", "");
+        pill("p1", own_ok ? "Your music" : "K.K.'s songs", "");
         const int days = s.clock_ok ? (6 - s.wday + 7) % 7 : -1;
         std::string when;
         if (days >= 0) {
@@ -811,7 +839,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         const std::string kk44 = std::string{Key} + "icon/npc/tkkA?s=44";
         const Tile show{"", kk44,
                         days < 0 ? "" : days == 0 ? "Tonight from 6 PM" : when + (days == 1 ? ", tomorrow" : ", in " + Num(days) + " days"), ""};
-        const std::string mine = own_ok ? Num(have) + " of " + Num(songs) + " songs" : songs > 0 ? Num(songs) + " K.K. songs" : "";
+        const std::string mine = own_ok ? Num(have) + " of " + Num(songs) + " songs" : songs > 0 ? Num(songs) + " songs in all" : "";
         short_tiles = tag_tiles = !mine.empty();
         if (!tag_tiles)
             tiles({});
@@ -898,9 +926,12 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     // WHY: critic 12-17: cooking and remake tiles had 8 px above and below their two lines; lifted pages have room under the card, so their tiles grow 16 px and the card 31 px
     const bool c3t = (want == 2 || (want == 3 && !p1_on)) && list_cols == 3 && list_n > 0;
     o.I("m2.c3t", c3t ? 1 : 0);
-    o.I("m2.c3y1", p2dy + (c3t ? 8 : 0));
-    o.I("m2.c3y2", p2dy + (c3t ? 23 : 0));
-    o.I("m2.p2dyb", p2dy + (c3t ? 31 : 0));
+    const int songs_dy = tag_tiles && list_cols == 3 ? 7 : 0;
+    o.I("m2.c3b1", p2dy + songs_dy);
+    o.I("m2.c3b2", p2dy + list_extra + songs_dy);
+    o.I("m2.c3y1", p2dy + songs_dy + (c3t ? 8 : 0));
+    o.I("m2.c3y2", p2dy + list_extra + songs_dy + (c3t ? 23 : 0));
+    o.I("m2.p2dyb", p2dy + songs_dy + (c3t ? 31 : 0));
     o.I("m2.t2l", tiles_n == 2 && !tag_tiles && !short_tiles ? 1 : 0);
     o.I("m2.t2s", tiles_n == 2 && !tag_tiles && short_tiles ? 1 : 0);
     o.I("m2.tg", tiles_n == 2 && tag_tiles ? 1 : 0);

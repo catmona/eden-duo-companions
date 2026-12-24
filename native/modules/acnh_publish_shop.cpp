@@ -54,14 +54,13 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     const int st = live::SceneStructure(s.stage_name);
     if (st != 19 && !ForcedShop())
         shop_dismissed = false;
-    shop_in = ShopInside(s);
+    shop_in = ShopInside(s) && page_read::Cranny(s);
     Catalog* cat = services.catalog;
     o_shop.Clear();
     o_shop.I("shop.on", shop_in && !shop_dismissed && cat && lang >= 0 ? 1 : 0);
     if (!shop_in || !cat || lang < 0)
         return;
     const Lang l = static_cast<Lang>(lang);
-    // WHY: the pockets, wallet and shelf are read on every page every tick, so a failed read is absent, never an earlier copy
 
     if (s.clock_ok) {
         const auto at = shops::At(shops::HoursOf(0, shops::kOrdinance), s.h, s.mi);

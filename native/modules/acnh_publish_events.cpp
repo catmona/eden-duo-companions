@@ -429,7 +429,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         rd.away = away;
         rd.place = !place_bar_lab.empty();
         rd.residents = s.residents_ok;
-        const bool real = ev_new::Complete(rd);
+        const bool real = whole_read && ev_new::Complete(rd);
         const int64_t at = ev_new.Step(keys, real, now_full);
         o.I("ev.new.ms", at == ev_new::None ? at
                                             : chk_pop::Stamp(static_cast<uint64_t>(at), static_cast<uint64_t>(now_full),
@@ -828,7 +828,7 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
                                : std::to_string(n) + " " + nm + L(" in your pockets", " in den Taschen"));
         }
         add(21, L("For it: a gift and a pearl", "Dafür: ein Geschenk und eine Perle"));
-        if (s.save_ok && cat) {
+        if (s.recipes_ok && cat) {
             int all = 0, got = 0;
             for (const auto& r : cat->Recipes())
                 if (const auto* it = cat->FindItem(r.item); it && it->label.find("Mermaid") != std::string::npos) {

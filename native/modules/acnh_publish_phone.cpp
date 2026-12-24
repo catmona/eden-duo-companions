@@ -101,82 +101,12 @@ void Publisher::BuildPhone(const live::LiveSnapshot& s) {
     o_phone.I("app.sel", app_sel);
 }
 
-void Publisher::DrivePhone(const live::LiveSnapshot& s, Out& o) {
-    // WHY: the phone's first open (ZL -> cChangeSmartPhone -> cExecDevice) takes well over 10 s headless and the grid ignores the D-pad while it animates, so presses are re-sent after 700 ms (A / B / ZL after 1.5 s) within a 20 s cursor budget and a 60 s guard
-    constexpr int Settle = 3;
-    constexpr uint64_t TotalMs = 60000, GridMs = 20000, HomeQuietMs = 700, DpadRetryMs = 700,
-                       RetryMs = 1500;
-    std::string press;
+void Publisher::DrivePhone(const live::Now& s, Out& o) {
     if (!phone_available)
-        pdrv_target = -1;
-    if (pdrv_target >= 0) {
-        const uint64_t now = live::NowMs();
-        const auto finish = [&] { pdrv_target = -1; };
-        const std::string seen = s.phone.name + "|" + std::to_string(s.phone_ui.ok) + "|" +
-                                 std::to_string(s.phone_ui.cursor) + "|" +
-                                 std::to_string(s.phone_ui.page) + "|" + std::to_string(s.free) +
-                                 "|" + s.camera.name;
-        if (seen != pdrv_seen) {
-            pdrv_seen = seen;
-            pdrv_settle = 0;
-            pdrv_waiting = 0;
-        }
-        const bool home = s.phone_ok && s.phone.name == "cExecDevice" && s.phone_ui.ok;
-        if (home && !pdrv_home_ms)
-            pdrv_home_ms = now;
-        const bool in_flight =
-            pdrv_waiting && now - pdrv_press_ms < (pdrv_last_dpad ? DpadRetryMs : RetryMs);
-        if (now - pdrv_start_ms > TotalMs || (pdrv_home_ms && now - pdrv_home_ms > GridMs) ||
-            pdrv_steps > 60) {
-            finish();
-        } else if (pdrv_pressed_a && !home && s.phone_open) {
-            finish();
-        } else if (pdrv_settle < Settle) {
-            ++pdrv_settle;
-        } else if (in_flight) {
-        } else if (home && now - pdrv_home_ms < HomeQuietMs) {
-        } else if (!s.phone_ok || !s.scene_ok) {
-            finish();
-        } else if (!s.phone_open) {
-            if (pdrv_pressed_a)
-                finish();
-            else if (s.camera_ok && s.camera.name == "cTakePhoto")
-                press = "b"; // WHY: Camera closes the phone sequence
-            else if (s.free)
-                press = "zl";
-            else if (pdrv_steps == 0)
-                finish();
-        } else if (!home) {
-            press = "b";
-        } else {
-            const auto& ids = s.phone_ui.ids;
-            const auto it = std::find(ids.begin(), ids.end(), pdrv_target);
-            if (it == ids.end()) {
-            } else {
-                const int t = static_cast<int>(it - ids.begin()), c = s.phone_ui.cursor;
-                const int tp = t / 9, cp = c / 9, tr = t % 9 / 3, cr = c % 9 / 3, tc = t % 3,
-                          cc = c % 3;
-                if (c == t)
-                    press = "a", pdrv_pressed_a = true;
-                else if (tp != cp)
-                    press = tp > cp ? "right"
-                                    : "left"; // WHY: right of column 3 / left of column 1 turns the page
-                else if (tr != cr)
-                    press = tr > cr ? "down" : "up";
-                else
-                    press = tc > cc ? "right" : "left";
-            }
-        }
-        if (!press.empty()) {
-            ++pdrv_steps;
-            pdrv_waiting = 1;
-            pdrv_press_ms = now;
-            pdrv_last_dpad =
-                press == "up" || press == "down" || press == "left" || press == "right";
-        }
-    }
+        pdrv.Drop();
+    const std::string press = pdrv.Step(s, s.MayPressPhone(phone_available), live::NowMs());
     o.I("pdrv.pending", press.empty() ? 0 : 1);
-    o.I("pdrv.idle", pdrv_target < 0 ? 1 : 0);
+    o.I("pdrv.idle", pdrv.Busy() ? 0 : 1);
     for (const char* b : {"a", "b", "x", "zl", "up", "down", "left", "right", "l", "r"})
         o.I(std::string{"pdrv."} + b, press == b ? 1 : 0);
 }

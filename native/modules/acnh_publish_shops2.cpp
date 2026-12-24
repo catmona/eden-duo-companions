@@ -47,7 +47,8 @@ int ForcedId() {
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
     char b[PROP_VALUE_MAX] = {};
     if (__system_property_get("debug.acnh.shops2", b) > 0)
-        return std::clamp(std::atoi(b), 0, 12);
+        if (const int id = std::clamp(std::atoi(b), 0, 12); id != 10)
+            return id;
 #endif
     return 0;
 }
@@ -69,13 +70,11 @@ int IdOf(std::string_view who) {
         return 8;
     if (who == "hgc")
         return 9;
-    if (who == "hgh")
-        return 10;
     return 0;
 }
 
 const char* const kTitles[] = {"", "Nook Shopping", "Daisy Mae", "C.J.", "Flick", "Jolly Redd",
-                               "Leif", "Kicks", "Saharah", "Label", "Mabel", "Nook Stop", "Able Sisters"};
+                               "Leif", "Kicks", "Saharah", "Label", "", "Nook Stop", "Able Sisters"};
 const char* const kSec1[] = {"If you order today", "If you buy now", "Next Sunday", "If you sell your fish to C.J.",
                              "If you sell your bugs to Flick", "If you buy it", "Her theme today", "To open the Able Sisters",
                              "Nook Miles+ today"};
@@ -116,6 +115,10 @@ bool Publisher::NookStopAt(const live::LiveSnapshot& s) const {
            s.camera.name == "cDemo" && s.talk_label.empty();
 }
 
+bool Publisher::ShopTalkRead(const std::string& who, const live::LiveSnapshot& s) const {
+    return page_read::ShopTalk(IdOf(who), s, xs.daily[live::ExtraSnapshot::Stop]);
+}
+
 void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     const int forced = ForcedId();
     const bool talking = talk.phase == TalkSession::Phase::Talk;
@@ -123,9 +126,11 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     const int talk_id = talking ? IdOf(talk.who) : 0;
     // WHY: inside the Able Sisters (structure 24) the shop screen shows what is sold; a talk there keeps it unless the talker has a screen
     const bool tailor_here = live::SceneStructure(s.stage_name) == 24;
-    const int id = forced ? forced : nookstop_in ? 1 : talk_id == 10 && tailor_here ? 12 : talk_id ? talk_id : tailor_here ? 12 : 0;
-    if (id == 0)
+    const int at = forced ? forced : nookstop_in ? 1 : talk_id ? talk_id : tailor_here ? 12 : 0;
+    if (at == 0 && s.SceneKnown())
         s2_dismissed = false;
+    const int id = page_read::ShopTalk(at, s, xs.daily[live::ExtraSnapshot::Stop]) ? at : 0;
+    nookstop_in = nookstop_in && id != 0;
     s2_in = id != 0;
     s2_id = id;
     Catalog* cat = services.catalog;
@@ -133,7 +138,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     const bool on = id != 0 && !s2_dismissed && cat && lang >= 0;
     o_s2.I("s2.on", on ? 1 : 0);
     o_s2.I("s2.id", on ? id : 0);
-    for (int i = 1; i <= 10; ++i)
+    for (int i = 1; i <= 9; ++i)
         o_s2.I("s2.is." + std::to_string(i), on && id == i && !(i == 1 && nookstop_in) ? 1 : 0);
     o_s2.I("s2.is.11", on && id == 1 && nookstop_in ? 1 : 0);
     o_s2.I("s2.is.12", on && id == 12 ? 1 : 0);
@@ -179,7 +184,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     std::string fact, kind, name, look_icon, look_bg, band_txt, band_icon, band_face;
     std::string kicon;
     std::string nr;
-    std::string nrt = "Not read yet";
+    std::string nrt;
     int band = -1;
     std::vector<Seg> segs;
     int s1 = 0, s2 = 0;
@@ -380,7 +385,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         break;
     }
     case 2: {
-        const int64_t price = s.kabu_sun > 0 && s.kabu_sun < 10000 ? s.kabu_sun : 0;
+        const int64_t price = s.kabu_ok && s.kabu_sun > 0 && s.kabu_sun < 10000 ? s.kabu_sun : 0;
         // WHY: the screen opens only while talking to her, and she visits on Sunday mornings
         const bool here = true;
         const uint16_t kabu = 2632; // WHY: item 2632 is a bunch of 10 turnips
@@ -403,7 +408,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             held += field::Turnips(s.pockets[i].id);
         const int64_t n = price > 0 && wallet_ok ? cash / (price * 10) * 10 : 0;
         if (here) {
-            fact = held > 0 ? Num(held) + " turnips in your pockets" : "No turnips in your pockets";
+            if (slots > 0)
+                fact = held > 0 ? Num(held) + " turnips in your pockets" : "No turnips in your pockets";
             if (price > 0) {
                 segs.push_back({0, "Her price today", true});
                 segs.push_back({1, "", false});
@@ -411,7 +417,7 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                 segs.push_back({0, "a turnip", true});
             }
             s1 = 1;
-            if (price > 0)
+            if (price > 0 && wallet_ok)
                 t1.push_back({"Enough Bells for", Num(n), "costs " + Num(n * price), 2, icon(kabu, 44)});
             t1.push_back({cash > wallet ? "Bells after" : "Wallet after", price > 0 && wallet_ok ? Num(cash - n * price) : "",
                           price > 0 && wallet_ok ? "if you buy them all" : "", 1, ""});
@@ -510,24 +516,22 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             }
             price_segs(std::string{who} + " pays", lk->each * 3 / 2);
         } else {
-            kind = std::string{"In your pockets"};
             nrt = std::string{"No "} + what + " in your pockets";
             nr = std::string{"Hold "} + (id == 3 ? "a fish" : "a bug") + " to see what " + who + " pays";
-            segs.push_back({0, std::string{who} + " pays", true});
-            segs.push_back({2, "", false});
-            segs.push_back({0, "Nook's Cranny", true});
         }
         s1 = id == 3 ? 3 : 4;
         int nkeep = 0;
         for (const auto& g : held)
             nkeep += s.donated_ok && !donated(g.id) ? 1 : 0;
-        t1.push_back({std::string{who} + " pays in all", slots ? Num(tot) : "",
-                      "for " + std::to_string(nf) + (id == 3 ? " fish" : nf == 1 ? " bug" : " bugs") +
-                          (nkeep > 0 ? ", " + std::to_string(nkeep) + " kept" : ""),
-                      1, ""});
-        t1.push_back({"Nook's would pay", slots ? Num(nk) : "", slots ? Num(tot - nk) + " less" : "", 1, ""});
+        if (nf > 0) {
+            t1.push_back({std::string{who} + " pays in all", Num(tot),
+                          "for " + std::to_string(nf) + (id == 3 ? " fish" : nf == 1 ? " bug" : " bugs") +
+                              (nkeep > 0 ? ", " + std::to_string(nkeep) + " kept" : ""),
+                          1, ""});
+            t1.push_back({"Nook's would pay", Num(nk), Num(tot - nk) + " less", 1, ""});
+        }
         s2 = id == 3 ? 2 : 3;
-        note = "best first";
+        note = nf > 0 ? "best first" : "";
         std::stable_sort(grid.begin(), grid.end(),
                          [](const Slot& a, const Slot& b) { return a.each * a.count > b.each * b.count; });
         if (lk && grid.size() > 1) {
@@ -725,10 +729,12 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             if (tk)
                 band_icon = icon(tk, 34);
             band_face = std::string{Key} + "icon/npc/cml";
-            if (tk) {
+            if (tk && slots > 0) {
                 const int p = count_in(tk, false), c = count_in(tk, true);
                 t1.push_back({"Saharah Tickets", std::to_string(p + c),
-                              std::to_string(p) + " in your pockets, " + std::to_string(c) + " in storage", 2,
+                              std::to_string(p) + " in your pockets" +
+                                  (s.chest.empty() ? std::string{} : ", " + std::to_string(c) + " in storage"),
+                              2,
                               icon(tk, 44)});
             }
         }
@@ -755,24 +761,10 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
         if (tk) {
             look_icon = icon(tk, 190);
             name = name_of(tk, 0);
-            kind = p + c == 0 ? "None in your pockets or storage"
+            kind = p + c == 0 ? std::string{"None in your pockets"} + (s.chest.empty() ? "" : " or storage")
                               : std::to_string(p + c) + (p + c == 1 ? " ticket, " : " tickets, ") + std::to_string(p) +
                                     " in your pockets";
-        } else {
-            nr = "Label's ticket is not read from the game";
         }
-        s1 = -1;
-        s2 = -1;
-        break;
-    }
-    case 10: {
-        // WHY: the game's EventFlagsLandParam EnableTailorBuild says whether the Able Sisters can be built
-        fact = xs.tailor_ready > 0 ? "Able Sisters: ready to be built" : "Able Sisters not built yet";
-        look_icon = std::string{Key} + "ui/npcphoto?who=hgh&s=190";
-        name = "Visiting today";
-        band = 2;
-        band_txt = "Find her in the plaza";
-        wallet_segs();
         s1 = -1;
         s2 = -1;
         break;
@@ -783,6 +775,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     if (!fact.empty())
         fact[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(fact[0])));
 
+    for (auto* ts : {&t1, &u})
+        std::erase_if(*ts, [](const Tile& t) { return t.val.empty(); });
     o_s2.T("s2.fact", fact);
     const bool cat_page = (id == 1 && !nookstop_in) || (id == 6 && grid_on && look_icon.find("npcphoto") != std::string::npos) ||
                           (id == 12 && look_icon.empty()),
@@ -790,11 +784,11 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
                sec1 = !t1.empty() && s1 >= 0 && !(id == 1 && nookstop_in && big);
     // WHY: the sections sit at fixed places (look card 134, section 1 452, section 2 756); a missing one lifts the rest
     const bool compact = !cat_page && (band < 0 || band_txt.empty());
-    const bool tiny = compact && segs.empty() && kind.empty();
+    const bool tiny = compact && segs.empty() && kind.empty() && nr.empty();
     // WHY: the merchant stands framed in the looking-at card, as the villager card frames its poster (photo, pins, name plate)
     const bool mf = id >= 2 && id != 11 && !cat_page && !look_icon.empty();
     const bool mf_disc = mf && look_icon.find("npcphoto") == std::string::npos;
-    static const char* const kWho[] = {"", "", "boc", "bey", "chy", "fox", "slo", "skk", "cml", "hgc", "hgh", "", "hgh"};
+    static const char* const kWho[] = {"", "", "boc", "bey", "chy", "fox", "slo", "skk", "cml", "hgc", "", "", "hgh"};
     // WHY: with a merchant the card is 20 short of full height (230 inside), so the item and the poster read as its main pictures
     const int cut = mf ? 20 : tiny ? 140 : compact ? 80 : 0;
     const int lift_px = (!cat_page ? (sec1 ? 0 : -320) : (sec1 ? -320 : -622)) - cut;
@@ -847,7 +841,6 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     o_s2.T("s2.look.nrs", nr);
     o_s2.I("s2.look.nr2", !nr.empty() && band < 0 ? 1 : 0);
     o_s2.I("s2.look.nr1", !nr.empty() && band >= 0 ? 1 : 0);
-    o_s2.T("s2.nrt", "Not read yet");
     for (int k = 0; k < 3; ++k)
         o_s2.I("s2.band.k" + std::to_string(k), band == k ? 1 : 0);
     o_s2.T("s2.band.txt", band >= 0 ? band_txt : "");
@@ -918,7 +911,6 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             o_s2.I(p + "pic", ic == 2 ? 1 : 0);
             o_s2.T(p + "src", ic == 2 ? t.pic : "");
             o_s2.I(p + "vx", ic ? 56 : 0);
-            o_s2.I(p + "nr", !t.lab.empty() && t.val.empty() ? 1 : 0);
         }
     };
     o_s2.I("s2.t.n2", sec1 && t1.size() <= 2 ? 1 : 0);
@@ -970,7 +962,6 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
     const bool m_on = !grid_on && u.empty() && !msg.empty();
     o_s2.I("s2.m.on", m_on ? 1 : 0);
     o_s2.T("s2.m.txt", m_on ? msg : "");
-    o_s2.T("s2.m.sub", m_on && msg.find("not read") != std::string::npos ? "It shows here once the module reads it" : "");
 }
 
 }

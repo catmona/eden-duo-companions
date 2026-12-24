@@ -45,7 +45,7 @@
 namespace acnh {
 class Catalog;
 namespace live {
-struct LiveSnapshot;
+struct Now;
 class Guest;
 } // namespace live
 
@@ -113,10 +113,10 @@ struct Op {
 };
 
 /// Rearrange: swap companion slots a and b (items + favourite bytes; the ToolPack link follows the
-/// held item). <= 5 ops. False (+why) when the move is not allowed.
+/// held item, and is expected unchanged when it does not move). 5 ops. False (+why) when the move is not allowed.
 bool BuildMove(const Pockets& p, int a, int b, std::vector<Op>& ops, std::string& why);
 /// Change the held tool to slot s while a tool is out (comp_item = the hand's current item):
-/// ToolPack item + link and the hand component, 3 ops. `holdable` = the SetTool test result.
+/// ToolPack item + link and the hand component, and the slot still holds the item, 4 ops. `holdable` = the SetTool test result.
 bool BuildEquip(const Pockets& p, int s, const Item8& comp_item, bool holdable,
                 std::vector<Op>& ops, std::string& why);
 // ---- any-slot silent equip through the deferred request R+0x4E0 (r7-equip.md) -----------------
@@ -232,6 +232,9 @@ uint16_t EffectiveId(const Item8& it, const uint32_t* wrap_color, const uint32_t
 class Writer {
 public:
     explicit Writer(Catalog* catalog) : catalog{catalog} {}
+    ~Writer();
+    Writer(const Writer&) = delete;
+    Writer& operator=(const Writer&) = delete;
     void SetWriteApi(const EdenDsmodHostWriteApi& api) {
         write = api;
         have_write = true;
@@ -240,7 +243,7 @@ public:
     /// bag.can_write, bag.msg, bag.card, the per-slot hok / fok gates, equip.*, ring.* and (while a
     /// drive runs) the shared pdrv.* gates, and bag.sel.nohold (r9, owner: 1 = the page's selected
     /// slot `selected` holds an item the held-item circle cannot take: the circle dims).
-    void Sample(const EdenDsmodHostApi& host, const live::Guest& g, const live::LiveSnapshot& s,
+    void Sample(const EdenDsmodHostApi& host, const live::Guest& g, const live::Now& s,
                 uint64_t ui_root, bool page_open, bool phone_drive_busy, int selected = -1);
     /// bag_move (argument from*64+to), bag_drop_<to> (argument = the dragged payload: a slot, or
     /// 100 = the equipped circle -> unequip), bag_equip <slot>, bag_unequip, bag_writes 0/1,
@@ -284,14 +287,18 @@ private:
         int req_first =
             -1; ///< the class's first slot swapped with the target for the request (-1 none)
         bool req_owned = false; ///< this drive successfully placed the pending request
+        bool req_zeroed = false; ///< this drive took the pending request back itself
+        bool req_linked = false; ///< the game linked the requested tool to its slot
         bool cancelled = false; ///< only owned cleanup may run after a gate closes
-        uint64_t personal = 0, actor = 0, record = 0; ///< identity at drive acceptance
+        uint64_t personal = 0, actor = 0, record = 0, table = 0; ///< identity at drive acceptance
+        int player_no = -1;
+        bool readable = false;
         Item8 displaced{};        ///< original item in the temporary first-class slot
         bool req_swapped = false; ///< the swap is in the pockets now (swap back before finishing)
         bool req_withdrawn =
             false; ///< not taken, swapped back: fall back on the next (fresh) sample
         int req_tries = 0;
-        uint64_t start_ms = 0;
+        uint64_t start_ms = 0, undo_ms = 0;
         std::string seen;
         Item8 item{};
     };
@@ -301,7 +308,7 @@ private:
         bool class43 = false;
         std::string why;
     };
-    bool ReadView(const live::Guest& g, const live::LiveSnapshot& s, uint64_t ui_root, View& v);
+    bool ReadView(const live::Guest& g, const live::Now& s, uint64_t ui_root, View& v);
     struct ItemFacts {
         bool row = false, kind_known = false;
         uint16_t kind = 0, storage = 0;
@@ -318,9 +325,15 @@ private:
     bool OverrideActive(const live::Guest& g, const View& v, int player_no, bool& ok);
     bool Apply(const View& v, const std::vector<Op>& ops);
     bool ApplyAbs(uint64_t at, const uint8_t* expect, const uint8_t* value, uint8_t size);
-    void StepDrive(const live::Guest& g, const live::LiveSnapshot& s, const View& v, bool view_ok,
+    void StepDrive(const live::Guest& g, const live::Now& s, const View& v, bool view_ok,
                    bool forward_allowed, std::string& press);
+    bool Linked(const View& v) const;
+    bool Unswap(const View& v, bool with_record = true);
+    bool Withdraw(const live::Guest& g, uint32_t& was);
+    bool Taking() const;
+    bool Undo(const live::Guest& g, const View& v, bool last_try);
     void StartMenuDrive();
+    void Release();
     void Finish(int result, std::string msg);
     void PublishNow(); ///< bag.msg / card / ring.open in the current tick (Action)
     /// The blocking card over the Pockets page (bag.card code, 0 = none) at `now`.
@@ -334,7 +347,7 @@ private:
     uint32_t ReqClassFor(const Pockets& p, int s, int& first) const;
     /// After the request route failed: equip by the direct swap / cycle / pocket menu, unequip
     /// directly.
-    void ReqFallback(const live::LiveSnapshot& s, const View& v);
+    void ReqFallback(const live::Now& s, const View& v);
 
     Catalog* catalog;
     EdenDsmodHostWriteApi write{};

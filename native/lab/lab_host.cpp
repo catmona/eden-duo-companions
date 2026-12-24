@@ -672,6 +672,8 @@ int main(int argc, char** argv) {
         }
         stand();
         acnh::LiveLabSet(live, rest);
+        acnh::live::LiveSnapshot shown = scn.snap;
+        acnh::live::ExtraSnapshot shown_xs = scn.xs;
         int ticks = 0;
         for (int ms = 0; ms < scn.settle_ms; ms += scn.step_ms, ++ticks) {
             if (ms == scn.tap_ms)
@@ -695,13 +697,39 @@ int main(int argc, char** argv) {
                     if (scn.later_has_snap)
                         now.snap = scn.later_snap;
                     now.actions.clear();
+                    shown = now.snap, shown_xs = now.xs;
                     acnh::LiveLabSet(live, now);
                 }
             }
+            for (const acnh::lab::Step& st : scn.steps)
+                if (ms == st.ms) {
+                    acnh::lab::Scenario now = scn;
+                    now.snap = st.snap;
+                    now.xs = st.xs;
+                    now.actions = st.actions;
+                    shown = now.snap, shown_xs = now.xs;
+                    acnh::LiveLabSet(live, now);
+                }
+            if (scn.forget)
+                g_host.out = seeded;
             acnh::lab::AdvanceMs(scn.step_ms);
             acnh::LiveSample(live, api);
             acnh::LiveTick(live, api);
             hand_over();
+        }
+        for (int k = 0; k < scn.gap; ++k) {
+            if (k == 0) {
+                acnh::lab::Scenario now = scn;
+                now.snap = shown, now.xs = shown_xs;
+                for (const std::string& part : scn.gap_parts)
+                    acnh::lab::Unread(part, now.snap, now.xs);
+                now.actions.clear();
+                acnh::LiveLabSet(live, now);
+            }
+            g_host.out = seeded;
+            acnh::lab::AdvanceMs(scn.step_ms);
+            acnh::LiveSample(live, api);
+            acnh::LiveTick(live, api);
         }
         // WHY: render.py --pics reads <id>.pics.txt ("key<TAB>file", file = int w, int h, RGBA rows) before its art2.exe pictures; art2.exe has no map code, so every map/ key goes through MapLoadImage here as on the Thor (01006F8002326000.cpp)
         {

@@ -40,9 +40,12 @@
 #include "acnh_collection.h"
 #include "acnh_live.h"
 #include "acnh_live_extra.h"
+#include "acnh_live_save.h"
 #include "acnh_map_layout.h"
 #include "acnh_note_page.h"
 #include "acnh_page_priority.h"
+#include "acnh_page_read.h"
+#include "acnh_phone_drive.h"
 #include "acnh_notebook.h"
 #include "acnh_sheet_gate.h"
 #include "acnh_statelog.h"
@@ -146,7 +149,7 @@ public:
 
     /// Which parts the next sample has to read (the open page).
     live::Need WhatToRead() const;
-    void Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& s, int64_t sample_us);
+    void Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& s, const live::Now& read, int64_t sample_us);
     bool Action(const char* action, int64_t argument);
     /// A tap's press stamp (acnh_press.h). Queue: a page change waits for the dip (true = taken, ok =
     /// the answer); Stamp: any other tap that ran.
@@ -161,7 +164,7 @@ public:
         return bag_sel;
     }
     bool PhoneDriveBusy() const {
-        return pdrv_target >= 0;
+        return pdrv.Busy();
     }
     /// The lab (acnh_lab.h): the data lane takes `xs` instead of reading the game; null = normal run.
     void LabExtra(const live::ExtraSnapshot* xs) {
@@ -341,7 +344,7 @@ private:
     void BuildScene(const live::LiveSnapshot& s, bool ready, Out& o);
     /// Talk card (tc.*), one per speaker, acnh_publish_scene.cpp; its pictures are the routes ui/t* (acnh_ui_tcard.cpp)
     void BuildCard(const live::LiveSnapshot& s, Out& o, bool up);
-    void DrivePhone(const live::LiveSnapshot& s, Out& o);
+    void DrivePhone(const live::Now& s, Out& o);
     /// acnh.diag.* (hidden overlay ui.diag, 5 taps on the phone clock) + one log line per change
     void BuildDiag(const EdenDsmodHostApi& host, const live::LiveSnapshot& s, int64_t sample_us);
     bool DiagAction(std::string_view action);
@@ -576,7 +579,14 @@ private:
     bool craft_pg = false;     ///< the craft list is up: the DIY page shows in place of the page the player picked
     int m2_was = 0, m2_scr = 0; ///< the moment asked for last tick; the one up (WhatToRead reads for it)
     std::string m2_who;        ///< the speaker of the talk that is up (BuildCard), "" none
-    int Moment2Of(const live::LiveSnapshot& s) const;
+    int MomentAt(const live::LiveSnapshot& s) const;
+    int Moment2Of(const live::LiveSnapshot& s);
+    bool MomentRead(int moment, const live::LiveSnapshot& s);
+    bool MomentTalkRead(const std::string& who, const live::LiveSnapshot& s);
+    bool ShopTalkRead(const std::string& who, const live::LiveSnapshot& s) const;
+    bool TalkNamed(const std::string& who);
+    bool VisitorHere(const std::string& who);
+    bool VisitorRead(const std::string& who, const live::LiveSnapshot& s);
     void BuildMoments2(const live::LiveSnapshot& s);
     Out o_s2;
     bool s2_dismissed = false; ///< the Island button sent it away until the talk ends
@@ -587,18 +597,26 @@ private:
     Out o_nx; ///< the new-family screens (acnh_publish_new.cpp): nx.* overlay over Home, nx.wx.* weather, mp.* players
     int nx_scr = 0, nx_page = 0;
     int clock_night = 0; ///< the night/day the clock last showed: the theme keeps it while the clock can't be read
-    bool nx_v2 = false; ///< the alternative layout's data: every K.K. song, Katrina's residents lowest level first
+    bool nx_v2 = false;
     void BuildNew(const live::LiveSnapshot& s);
     bool NewAction(std::string_view n, int64_t v);
     Out o_pg2;
-    bool pg2_dismissed = false; ///< the Island button closed it until the screen changes
+    bool pg2_dismissed = false;
     int pg2_was = 0, pg2_scr = 0;
     int Pg2Of(const live::LiveSnapshot& s) const;
     void BuildProgress2(const live::LiveSnapshot& s);
     Out o_rp;
+    struct {
+        bool up = false, at_home = false, who = false;
+    } card_in;
     int tk_on_last = 0;
+    int tk_sent = 0;
+    void StepTabs(Out& o, int page, bool warm, bool under);
+    bool HomeUnder() const { return rs_up || tk_sent == 2; }
     bool rs_up = false; ///< the one-fact sheet is over Home (acnh_publish_rdplaces.cpp); the talk card stays away under it
-    bool rp_dismissed = false; ///< the Island button closed the places screen until it changes
+    uint32_t rp_closed = 0;
+    bool PlaceHeld(int scr, const std::string& who, const live::LiveSnapshot& s);
+    bool RatingRead() const;
     int rp_was = 0;
     uint64_t rp_t0 = 0; ///< when the places screen last changed (its forms fade in after it)
     int s2_id = 0;      ///< BuildShops2's screen this tick (0 none)
@@ -678,15 +696,7 @@ private:
     int64_t rib_name_w = 0; ///< island.name.w, for the band's width
     void PublishRibbonPick(Out& o);
 
-    int pdrv_target = -1; ///< app id (0..17), -1 = idle
-    bool pdrv_pressed_a = false;
-    int pdrv_settle = 0, pdrv_waiting = 0, pdrv_steps = 0;
-    uint64_t pdrv_start_ms = 0;
-    uint64_t pdrv_home_ms =
-        0; ///< first sample the home grid was up during this drive (0 = not yet)
-    uint64_t pdrv_press_ms = 0; ///< time of the last press
-    bool pdrv_last_dpad = false;
-    std::string pdrv_seen;
+    PhoneDrive pdrv;
     std::vector<int> apps; ///< published app ids (phone order)
     bool diag_on = false;
     int diag_taps = 0;
@@ -710,7 +720,7 @@ private:
     std::string card_who;  ///< whose card is up or built beforehand, "" none: what it draws from is read (WhatToRead)
     std::string tc_key;    ///< (who, day, language) tc_out was built for
     int tc_on = 0;         ///< tc.on: the card art is up (the clock's phase is not idle)
-    int tk_mode = 0;       ///< the talk page for the card built: 1 a villager, 2 someone not named, 0 none (TalkPage)
+    int tk_mode = 0;
     /// What the talk page's villager card shows, each kind of fact in its own form (TalkPage): the likes line under
     /// the kicker, a notice band (moving away, a gift just handed over), the friendship path, the birthday line and the
     /// photo and poster slots. A section with nothing read is left out and the card closes up.
@@ -767,6 +777,7 @@ private:
     std::array<std::pair<int, int>, CardPieceCount> tc_base{}; ///< each piece's settled (x, y)
     /// Advances the clock for `wanted` (a card is wanted now) and publishes the piece binds, the
     /// labels and tc.on into `o`.
+    void CardSend(Out& o);
     void CardAnim(Out& o, bool wanted);
     /// Diagnostics only: the card forced by the property debug.acnh.card (PollCardPreview).
     struct CardPreview {
@@ -801,6 +812,8 @@ private:
     std::unordered_map<std::string, int> flag_uid; ///< "<table>/<key>" -> UniqueID
     live::ExtraReader extra; ///< data lane: Critterpedia mirror, NM+ x5, special visitors
     live::ExtraSnapshot xs;
+    hold::ExtraValues xs_hold;
+    bool whole_read = false;
     /// the lab (acnh_lab.h): when set, the data lane takes this instead of reading the game; null on a normal run
     const live::ExtraSnapshot* lab_xs = nullptr;
     uint32_t lab_field_rev = 0; ///< the lab island layer last handed to the flower watch (field_rev + 1)
