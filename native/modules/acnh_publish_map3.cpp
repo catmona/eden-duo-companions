@@ -255,7 +255,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     mm_was = here;
     uint64_t key = Mix(0x3a43, static_cast<uint64_t>(lang + 2));
     key = Mix(key, (uint64_t(ok) << 1) | uint64_t(clk) | (uint64_t(force) << 2) | (uint64_t(here) << 3) |
-                       (uint64_t(mm_visit) << 4));
+                       (uint64_t(mm_visit) << 4) | (uint64_t(s.clock_ok) << 32));
     key = Mix(key, clk ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = Mix(key, static_cast<uint64_t>(s.weather_today + 2));
     key = Mix(key, mus_key);
