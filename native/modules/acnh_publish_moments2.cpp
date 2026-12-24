@@ -928,9 +928,9 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
     o.I("m2.c3t", c3t ? 1 : 0);
     const int songs_dy = tag_tiles && list_cols == 3 ? 7 : 0;
     o.I("m2.c3b1", p2dy + songs_dy);
-    o.I("m2.c3b2", p2dy + list_extra + songs_dy);
+    o.I("m2.c3b2", p2dy + songs_dy);
     o.I("m2.c3y1", p2dy + songs_dy + (c3t ? 8 : 0));
-    o.I("m2.c3y2", p2dy + list_extra + songs_dy + (c3t ? 23 : 0));
+    o.I("m2.c3y2", p2dy + songs_dy + (c3t ? 23 : 0));
     o.I("m2.p2dyb", p2dy + songs_dy + (c3t ? 31 : 0));
     o.I("m2.t2l", tiles_n == 2 && !tag_tiles && !short_tiles ? 1 : 0);
     o.I("m2.t2s", tiles_n == 2 && !tag_tiles && short_tiles ? 1 : 0);
