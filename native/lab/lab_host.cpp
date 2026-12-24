@@ -652,8 +652,8 @@ int main(int argc, char** argv) {
         acnh::Live* live = acnh::LiveCreate(api, services);
         // WHY: a console page is looked at long after it was opened, so a row's page is open from the first publish
         acnh::lab::Scenario start = scn, rest = scn;
-        std::erase_if(start.actions, [](const auto& x) { return x.first != "ui_open"; });
-        std::erase_if(rest.actions, [](const auto& x) { return x.first == "ui_open"; });
+        start.actions.resize(scn.Openings());
+        rest.actions.erase(rest.actions.begin(), rest.actions.begin() + static_cast<ptrdiff_t>(scn.Openings()));
         acnh::LiveLabSet(live, start);
         // WHY: the runtime runs the manifest's enforce rules every tick (mod_state.cpp:1481) and so hands over one kept flag a tick; a page at rest stands after the last one
         const auto hand_over = [&] {

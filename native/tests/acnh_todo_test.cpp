@@ -32,6 +32,10 @@ int main() {
     CHECK(List({made(Day, 1, 3), 0, 0}, {-ticked(Day), 0, 0}, Day).size() == 1);
     CHECK(List({made(Day, 0, 13), 0, 0}, {0, 0, 0}, Day).empty());
 
+    const Guest redd{"Redd", true}, saharah{"Saharah", true}, wisp{"Wisp"}, kicks{"Kicks"};
+    CHECK(Joined({redd, saharah}, false) == "Shop with Redd and Saharah" && Joined({redd, saharah}, true) == "Bei Redd und Saharah einkaufen");
+    CHECK(Joined({redd, kicks, wisp}, false) == "Errands: Redd, Kicks and Wisp" && Joined({wisp, redd}, true) == "Zu erledigen: Wisp und Redd");
+
     std::printf(fails ? "FAIL %d\n" : "PASS acnh_todo\n", fails);
     return fails != 0;
 }

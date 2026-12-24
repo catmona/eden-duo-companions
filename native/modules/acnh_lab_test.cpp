@@ -39,6 +39,7 @@ int main() {
         CHECK(s.f64["@view_zoom:acnh_map"] == 1.5);
         CHECK(s.actions.size() == 3 && s.actions[0].first == "ui_open" && s.actions[0].second == 5 &&
               s.actions[2].first == "diag_off" && s.actions[2].second == 0);
+        CHECK(s.own == -1 && s.Openings() == 1);
         CHECK(s.snap.save_ok && s.snap.clock_ok && s.snap.h == 21 && s.snap.mi == 7 && s.snap.wallet == 98000);
         CHECK(s.snap.island_name.size() == 6 && s.snap.island_name[1] == u'\u014D');
         CHECK(s.snap.residents[0].present && s.snap.residents[0].species == 3 && s.snap.residents[0].born_ok &&
@@ -56,6 +57,10 @@ int main() {
         CHECK(l.later_ms == 1500 && l.later_props["debug.acnh.stale"] == "1" && l.later_props["debug.acnh.res"] == "2");
         CHECK(l.later_actions.empty());
         Scenario la;
+        Scenario tapped;
+        CHECK(Parse(R"({"own":1,"actions":[["ui_open",4],["diy_sel",3],["ui_open",5],["ui_open",4]]})", tapped, why));
+        CHECK(tapped.own == 1 && tapped.actions.size() == 4 && tapped.Openings() == 1);
+        CHECK(Parse(R"({"own":0,"actions":[["ui_open",4]]})", tapped, why) && tapped.Openings() == 0);
         CHECK(Parse(R"({"later":{"ms":3000,"actions":[["crit_kind",2],["cal_month"]]}})", la, why));
         CHECK(la.later_ms == 3000 && la.later_actions.size() == 2 && la.later_actions[0].first == "crit_kind" &&
               la.later_actions[0].second == 2 && la.later_actions[1].first == "cal_month" && la.later_actions[1].second == 0);

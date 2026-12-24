@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace acnh::todo {
@@ -30,6 +31,22 @@ inline std::vector<Own> List(const std::array<int64_t, Slots>& slot, const std::
             out.push_back(own);
     }
     return out;
+}
+
+struct Guest {
+    std::string name;
+    bool buy = false;
+};
+
+// WHY: the game marks Redd and Saharah as done only when something was bought, the others by a talk or their errand (acnh_visit_done.h)
+inline std::string Joined(const std::vector<Guest>& guests, bool de) {
+    std::string names;
+    bool buy = !guests.empty();
+    for (size_t i = 0; i < guests.size(); ++i) {
+        names += (i == 0 ? "" : i + 1 < guests.size() ? ", " : de ? " und " : " and ") + guests[i].name;
+        buy = buy && guests[i].buy;
+    }
+    return buy ? (de ? "Bei " + names + " einkaufen" : "Shop with " + names) : (de ? "Zu erledigen: " : "Errands: ") + names;
 }
 
 }

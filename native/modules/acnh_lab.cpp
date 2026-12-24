@@ -635,6 +635,8 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
         out.id = v->s;
     if (const J* v = doc.Get("settle_ms"))
         out.settle_ms = static_cast<int>(v->I());
+    if (const J* v = doc.Get("own"))
+        out.own = static_cast<int>(v->I());
     if (const J* v = doc.Get("gap"))
         out.gap = static_cast<int>(v->I());
     if (const J* v = doc.Get("gap_parts")) {

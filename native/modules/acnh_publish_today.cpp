@@ -29,6 +29,7 @@
 #include "acnh_msbt.h"
 #include "acnh_nm_short.h"
 #include "acnh_romfs.h"
+#include "acnh_todo.h"
 #include "acnh_visit_done.h"
 
 namespace acnh {
@@ -574,10 +575,8 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         }
     if (kk > 0 && std::find(vis.begin(), vis.end(), "tkkA") == vis.end())
         vis.push_back("tkkA");
-    if (vis.size() > 4)
-        vis.resize(4);
     o_today.I("visitor.ok", vis.empty() ? 0 : 1);
-    o_today.I("visitor.n", static_cast<int64_t>(vis.size()));
+    o_today.I("visitor.n", static_cast<int64_t>(std::min<size_t>(vis.size(), 4)));
     for (size_t j = 0; j < 4; ++j) {
         const std::string p = "visitor." + std::to_string(j) + ".";
         const std::string lab = j < vis.size() ? vis[j] : "";
@@ -593,7 +592,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         std::vector<std::pair<std::string, bool>> drop;
         for (const auto& v : vis)
             for (size_t k = 0; k < std::size(DropFlags); ++k)
-                if (v.starts_with(DropFlags[k].label)) {
+                if (drop.size() < 6 && v.starts_with(DropFlags[k].label)) {
                     drop.emplace_back(v, chk_day > 0 && (drop_mask >> k & 1));
                     break;
                 }
@@ -766,15 +765,16 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
         const char* en;
         const char* de;
         bool named;
+        bool buy = false;
     };
-    constexpr V Vs[] = {{"fox", "Shop at Redd's", "Bei Reiner einkaufen", false},
-                        {"cml", "Buy a rug from Saharah", "Bei Aziza einkaufen", false},
+    constexpr V Vs[] = {{"fox", "Shop at Redd's", "Bei Reiner einkaufen", false, true},
+                        {"cml", "Buy a rug from Saharah", "Bei Aziza einkaufen", false, true},
                         {"skk", "See Kicks", "Schuhe bei Schubert", false},
                         {"tkk", "K.K. plays tonight", "K.K. spielt heute Abend", false},
                         {"gst", "", "", true},
                         {"gul", "", "", true}};
     std::vector<Row> guests;
-    std::vector<std::string> names;
+    std::vector<todo::Guest> names;
     for (const auto& v : Vs)
         if (here(v.who)) {
             const std::string lab = *std::find_if(vis.begin(), vis.end(), [&](const std::string& x) { return x.starts_with(v.who); });
@@ -789,17 +789,14 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
                 continue;
             guests.push_back({v.named ? (de ? nm + " helfen" : "Help " + nm) : std::string{de ? v.de : v.en}, "",
                               "icon/npc/" + lab, did(lab)});
-            names.push_back(nm);
+            names.push_back({nm, v.buy});
         }
     const size_t left = room - rows.size();
     if (guests.size() > left && left > 0) {
         Row rest = guests[left - 1];
-        rest.t = (de ? "" : "Visit ") + names[left - 1];
-        for (size_t i = left; i < guests.size(); ++i) {
-            rest.t += (i + 1 < guests.size() ? ", " : de ? " und " : " and ") + names[i];
+        rest.t = todo::Joined({names.begin() + static_cast<ptrdiff_t>(left - 1), names.end()}, de);
+        for (size_t i = left; i < guests.size(); ++i)
             rest.done = rest.done && guests[i].done;
-        }
-        rest.t += de ? " besuchen" : "";
         guests.resize(left);
         guests.back() = rest;
     }
