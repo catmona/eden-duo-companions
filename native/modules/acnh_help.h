@@ -8,8 +8,9 @@
 
 namespace acnh::help {
 
-/// 94 % of the label's wrap of 860 (NameFits), so the runtime never wraps a line again.
-inline constexpr int Px = 26, Wide = 808, Line = 32, Over = 116, Under = 126, Middle = 540, Top = 300, Room = 480;
+// WHY: the runtime wraps at the drawn size, where glyph advances round up, so a line measured here stays below 94 % of the label's 860
+inline constexpr int Px = 26, Wide = 808, Lines = 7;
+inline constexpr int Line = 32, Over = 116, Under = 126, Middle = 540, Top = 300, Room = 480;
 
 struct Text {
     std::string words;
@@ -21,20 +22,38 @@ template <class Width>
 Text Fit(const std::string& t, const Width& width, int wide = Wide) {
     Text out;
     std::string line;
+    const auto done = [&] {
+        out.words += (out.lines++ ? "\n" : "") + line;
+        line.clear();
+    };
     for (size_t a = 0; a < t.size();) {
-        const size_t e = std::min(t.find(' ', a), t.size());
+        const size_t e = std::min(t.find_first_of(" \n", a), t.size());
         const std::string word = t.substr(a, e - a);
+        if (!line.empty() && width(line + " " + word) > wide)
+            done();
+        if (!line.empty())
+            line += " " + word;
+        else if (width(word) <= wide)
+            line = word;
+        else
+            // WHY: the runtime breaks a word wider than the label between its characters (mod_ui_text.cpp WrapText)
+            for (size_t i = 0; i < word.size();) {
+                size_t j = i + 1;
+                while (j < word.size() && (static_cast<unsigned char>(word[j]) & 0xc0) == 0x80)
+                    ++j;
+                const std::string unit = word.substr(i, j - i);
+                if (!line.empty() && width(line + unit) > wide)
+                    done();
+                line += unit;
+                i = j;
+            }
+        if (e < t.size() && t[e] == '\n')
+            done();
         a = e + 1;
-        if (!line.empty() && width(line + " " + word) > wide) {
-            out.words += line + "\n";
-            ++out.lines;
-            line.clear();
-        }
-        line += (line.empty() ? "" : " ") + word;
     }
-    out.words += line;
-    out.lines += !line.empty();
-    out.height = Over + out.lines * Line + Under;
+    if (!line.empty())
+        done();
+    out.height = Over + std::min(out.lines, Lines) * Line + Under;
     return out;
 }
 

@@ -32,6 +32,13 @@ int main() {
     p.Bench(true);
     p.Opened();
     CHECK(p.Bench(false) && p.now.id == -1);
+    p.tap = 3;
+    CHECK(p.Bench(true) && p.tap == -1);
+    p.tap = 3;
+    p.Bench(true);
+    CHECK(p.tap == 3);
+    p.Opened();
+    CHECK(p.tap == -1);
     std::printf(fails ? "FAIL %d\n" : "PASS acnh_pick\n", fails);
     return fails != 0;
 }

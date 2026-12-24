@@ -77,5 +77,13 @@ constexpr bool Phone_or_unread_closes() {
     return a == CraftGate::None && b == CraftGate::None;
 }
 static_assert(Phone_or_unread_closes());
+constexpr bool A_craft_is_one_visit() {
+    CraftGate g;
+    g.Step(true, "cFtrWorkbenchMaking", "cTalkFtrAction", false, 0);
+    const auto gap = g.Step(true, "cFtrWorkbenchThinking", "cTalkFtrAction", false, 100);
+    return gap == CraftGate::None && CraftGate::Visit(true, "cFtrWorkbenchThinking", false) && CraftGate::Visit(true, "cFtrWorkbenchMaking", false) &&
+           !CraftGate::Visit(true, "cWait", false) && !CraftGate::Visit(true, "cFtrWorkbenchThinking", true) && !CraftGate::Visit(false, "cFtrWorkbenchThinking", false);
+}
+static_assert(A_craft_is_one_visit());
 
 int main() { return 0; }

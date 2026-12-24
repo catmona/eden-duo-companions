@@ -332,7 +332,6 @@ const OwnWord Own[] = {
     {"td.today", "Today", "Heute"},
 };
 
-// WHY: the labels in quotes are the words on the page itself (Own, acnh_publish_v5pages.cpp, acnh_publish_collection.cpp)
 struct HelpWord {
     const char* key;
     const char* en;
@@ -1308,7 +1307,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     diy_app = s.phone_open && s.phone.name == "cExecContent" && (native_app == 3 || native_app == 4);
     status.I("scene.diy", diy_app);
     status.I("scene.recipes", craft_pg || diy_app);
-    if (diy_pick.Bench(craft_pg || diy_app))
+    const bool at_bench = CraftGate::Visit(s.player_ok && s.camera_ok, s.player.name, s.phone_open);
+    if (diy_pick.Bench(craft_pg || diy_app || (diy_pick.bench && at_bench)))
         bench_filter = 0;
     status.I("scene.ok", s.scene_ok);
     status.I("scene.free", s.free);
@@ -1945,7 +1945,7 @@ bool Publisher::Action(const char* action, int64_t a) {
         return true;
     }
     if (n == "diy_sel") {
-        diy_tap = std::max(v, 0);
+        diy_pick.tap = std::max(v, 0);
         return true;
     }
     if (n == "phone_pg") {

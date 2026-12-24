@@ -27,7 +27,7 @@ int main() {
             const int end = CellY + last.y + p.plate / 2;
             CHECK(end <= Foot && end >= Foot - 8);
             CHECK(CellY + p.cell[0].y - p.plate / 2 >= top);
-            CHECK(p.plate >= (p.tiles ? 250 : p.tall ? TwoLines : 36));
+            CHECK(p.plate >= (p.tiles ? 250 : p.tall ? RowOfTwoLines : 36));
             for (int k = 1; k < n; ++k) {
                 const Cell a = p.cell[static_cast<size_t>(k - 1)], b = p.cell[static_cast<size_t>(k)];
                 CHECK(p.tiles ? b.x > a.x && b.y == a.y : b.x == a.x && b.y - a.y == p.plate + p.gap);

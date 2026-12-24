@@ -19,8 +19,17 @@ namespace acnh {
 using namespace pub;
 
 void Publisher::BuildTurnips(const live::LiveSnapshot& s) {
-    if (!s.clock_ok || !s.kabu_ok || lang < 0)
+    const auto help_words = [&](const std::string& t) {
+        help::Put(o_turn, "turn", t, [&](const std::string& v) { return DrawnW(widths, v, help::Px); });
+    };
+    if (!s.clock_ok || !s.kabu_ok || lang < 0) {
+        const uint64_t unread = Mix(0x7e1, static_cast<uint64_t>(lang + 1));
+        if (turn_seen == 0 && o_turn.key != unread) {
+            help_words(turnips::Page::HelpNoPrice(lang == static_cast<int>(Lang::EUde)));
+            o_turn.key = unread;
+        }
         return;
+    }
     turnips::PageInput in;
     const int64_t today = GameDay(s);
     const int wday = static_cast<int>((today + 4) % 7); // WHY: 0 = Sunday; the game day runs 5 AM to 5 AM
@@ -92,7 +101,7 @@ void Publisher::BuildTurnips(const live::LiveSnapshot& s) {
     turn_page.Facts(ms);
     o_turn.ints = turn_page.ints;
     o_turn.texts = turn_page.texts;
-    help::Put(o_turn, "turn", turn_page.help, [&](const std::string& v) { return DrawnW(widths, v, help::Px); });
+    help_words(turn_page.help);
 }
 
 void Publisher::TurnipBook(const live::LiveSnapshot& s, Out& o) {

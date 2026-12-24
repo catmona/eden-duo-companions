@@ -19,6 +19,7 @@
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
+#include "acnh_date_words.h"
 #include "acnh_lang.h"
 #include "acnh_lang_grammar.h"
 #include "acnh_map.h"
@@ -704,12 +705,9 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
     bool gift = false;
     for (const auto& [day, who] : bd)
         if (!who.empty() && gm >= 1 && gm <= 12 && day - gdd <= 7 && !gift && rows.size() < room) {
-            char ml[16];
-            std::snprintf(ml, sizeof ml, "%04d", 200 + gm);
-            const std::string mon = Msg("LayoutMsg/MenuBookDetail", ml, std::string{MonthShort[gm - 1]} + ".");
             const std::string nm = cat ? cat->VillagerName(l, who) : std::string{};
             if (nm.empty()) continue;
-            const std::string when = de ? std::to_string(day) + ". " + mon : mon + " " + std::to_string(day);
+            const std::string when = dates::Day(l, [this](auto... a) { return Msg(a...); }, gm, day);
             std::string what = de ? "Geschenk für " + nm : nm + "'s birthday gift";
             if (DrawnW(widths, what, 26) + 16 + DrawnW(widths, when, 26) > 384)
                 what[what.rfind(' ')] = '\n';
@@ -771,7 +769,7 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
         done += rows[i].done;
     }
     o_today.I("td.v.n", static_cast<int64_t>(rows.size()));
-    o_today.T("td.v.head", rows.empty() ? "" : of(done, static_cast<int>(rows.size()))));
+    o_today.T("td.v.head", rows.empty() ? "" : of(done, static_cast<int>(rows.size())));
 }
 
 }

@@ -91,6 +91,11 @@ void Page::Set(const PageInput& next, int64_t ms, bool still) {
     to.profit = in.buy > 0 ? static_cast<double>(price_now(in) - in.buy) * in.Held() : 0;
 }
 
+std::string Page::HelpNoPrice(bool de) {
+    return de ? "Nepp und Schlepp nennen von Montag bis Samstag jeden Morgen und jeden Nachmittag einen neuen Preis. Jeder Preis bekommt hier einen Balken."
+              : "Timmy and Tommy name a new price every morning and every afternoon from Monday to Saturday. Each price gets a bar here.";
+}
+
 void Page::Facts(int64_t ms) {
     ints.clear();
     texts.clear();
@@ -153,7 +158,7 @@ void Page::Facts(int64_t ms) {
         const std::string both = !range || tall ? "" : lo == hi ? lo : lo + "-" + hi;
         T(at("r", i, ".v5"), !range ? "" : lo == hi ? lo : lo + "-" + hi);
         I(at("r", i, ".on"), range);
-        ahead = ahead || (range && lo != hi);
+        ahead = ahead || range;
         I(at("r", i, ".h"), top - low);
         I(at("r", i, ".lo"), -low);
         I(at("r", i, ".hi"), -top);
@@ -173,11 +178,10 @@ void Page::Facts(int64_t ms) {
     T("turn.cur.k", Back(cur, 23, 42));
     I("turn.later", coming);
     if (!has_price)
-        help = in.de ? "Nepp und Schlepp nennen von Montag bis Samstag jeden Morgen und jeden Nachmittag einen neuen Preis. Jeder Preis bekommt hier einen Balken."
-                     : "Timmy and Tommy name a new price every morning and every afternoon from Monday to Saturday. Each price gets a bar here.";
+        help = HelpNoPrice(in.de);
     else {
-        help = ahead ? (in.de ? "Ein Balken mit einer Zahl ist ein Preis von Nepp und Schlepp in dieser Woche. Ein Balken mit zwei Zahlen zeigt den niedrigsten und den höchsten Preis, der noch kommen kann."
-                              : "A bar with one number is a price Timmy and Tommy paid this week. A bar with two numbers shows the lowest and the highest price that can still come.")
+        help = ahead ? (in.de ? "Zuerst stehen die Preise, die Nepp und Schlepp diese Woche bezahlt haben. Die Balken danach gehen vom niedrigsten bis zum höchsten Preis, der noch kommen kann."
+                              : "First come the prices Timmy and Tommy paid this week. The bars after them go from the lowest to the highest price that can still come.")
                      : (in.de ? "Jeder Balken ist ein Preis von Nepp und Schlepp in dieser Woche." : "Each bar is a price Timmy and Tommy paid this week.");
         if (in.buy > 0)
             help += in.de ? " Über der gestrichelten Linie bekommst du mehr, als deine Rüben gekostet haben." : " Above the dashed line you earn more than your turnips cost.";

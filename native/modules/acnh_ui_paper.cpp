@@ -411,7 +411,6 @@ Image Beak(Art& art, int s, Rgba c) {
     return draw::MaskTint(draw::Resize(draw::FlipV(both), s, s / 2), c);
 }
 
-/// A card as high as its content: shade, edge, face and (seam=1) the green seam, w x h at 2,2 on a canvas ch high that keeps its size.
 Image Sheet(Art& art, const ArtKey& key) {
     const int w = std::clamp(key.Int("w", 940), 64, 1200), ch = std::clamp(key.Int("ch", 480), 64, 1080);
     const int h = std::clamp(key.Int("h", 420), 60, ch - 6);
@@ -429,7 +428,6 @@ Image Sheet(Art& art, const ArtKey& key) {
     return out;
 }
 
-/// n equal plates in one picture, in `cols` columns with a gap of g: w x h on a canvas ch high.
 Image Plates(Art& art, const ArtKey& key) {
     const int w = std::clamp(key.Int("w", 492), 64, 1200), ch = std::clamp(key.Int("ch", 364), 32, 1080);
     const int h = std::clamp(key.Int("h", 300), 32, ch), n = std::clamp(key.Int("n", 1), 1, 12), cols = std::clamp(key.Int("cols", 1), 1, n);

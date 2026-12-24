@@ -19,10 +19,15 @@ struct CraftGate {
 
     constexpr void Reset() { *this = CraftGate{}; }
 
+    /// The player is at the bench: the question, the list, a craft or a customizing. Step() has gaps between them.
+    static constexpr bool Visit(bool ok, std::string_view player, bool phone_open) {
+        constexpr std::string_view Bench = "cFtrWorkbench";
+        return ok && !phone_open && player.substr(0, Bench.size()) == Bench;
+    }
+
     /// One tick. `ok`: player and camera states were read; `phone_open`: the phone is up (never a workbench screen).
     constexpr Verdict Step(bool ok, std::string_view player, std::string_view camera, bool phone_open, uint64_t now) {
-        constexpr std::string_view Bench = "cFtrWorkbench";
-        if (!ok || phone_open || player.substr(0, Bench.size()) != Bench) {
+        if (!Visit(ok, player, phone_open)) {
             Reset();
             return None;
         }

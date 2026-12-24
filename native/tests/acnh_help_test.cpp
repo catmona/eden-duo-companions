@@ -42,7 +42,16 @@ int main() {
             line += c;
     CHECK(flat == text && lines == f.lines && lines > 1);
     CHECK(Fit("", wide).lines == 0 && Fit("one", wide).lines == 1);
-    CHECK(Fit(std::string(90, 'x'), wide).lines == 1);
+    const Text run = Fit(std::string(90, 'x'), wide);
+    CHECK(run.lines == 2 && run.words == std::string(57, 'x') + "\n" + std::string(33, 'x'));
+    std::string kana;
+    for (int k = 0; k < 30; ++k)
+        kana += "あ";
+    const Text ja = Fit("a " + kana, wide, 400);
+    CHECK(ja.lines == 5 && ja.words.substr(0, 2) == "a\n" && ja.words.size() == 2 + kana.size() + 3);
+    CHECK(Fit("one\ntwo", wide).lines == 2);
+    CHECK(Fit(std::string(57 * 8, 'x'), wide).height == Fit(std::string(57 * 7, 'x'), wide).height);
+    CHECK(Fit(std::string(57 * 8, 'x'), wide).height + 6 <= Room);
     Out a, b;
     Put(a, "x", "one", wide);
     Put(b, "x", text, wide);

@@ -24,11 +24,13 @@ struct Pick {
 struct Picks {
     Pick now, page;
     bool bench = false;
+    int tap = -1;
 
     bool Bench(bool on) {
         if (on == bench)
             return false;
         bench = on;
+        tap = -1;
         if (on)
             page = now;
         else
@@ -37,6 +39,7 @@ struct Picks {
     }
     void Opened() {
         now = page = {};
+        tap = -1;
     }
 };
 

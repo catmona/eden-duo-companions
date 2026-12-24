@@ -15,6 +15,7 @@
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
@@ -675,7 +676,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     key = MixItems(key, s.pockets);
     key = Mix(key, static_cast<uint64_t>(s.chest_hash));
     key = Mix(key, (uint64_t(diy_cat + 1) << 32) | (uint64_t(diy_filter + 1) << 16) | uint64_t(bench_filter + 1));
-    key = Mix(key, (uint64_t(diy_pick.now.id + 1) << 32) | (uint64_t(diy_tap + 1) << 16) | uint64_t(diy_pick.now.place + 1));
+    key = Mix(key, (uint64_t(diy_pick.now.id + 1) << 32) | (uint64_t(diy_pick.tap + 1) << 16) | uint64_t(diy_pick.now.place + 1));
     for (const char* f :
          {"MainmenuRecipe_v2", "OpenDIYRecipeEtcCategory", "OpenDIYRecipeSeasonCategory",
           "HotelUnlockDIYTrade", "HasLookMyHouseExplain"})
@@ -684,8 +685,8 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
                        uint64_t(s.hemi + 1));
     key = Mix(key, s.case_table != nullptr);
     const bool game_list = craft_pg || diy_app;
-    const int filter = game_list ? bench_filter : diy_filter;
-    key = Mix(key, game_list);
+    const int filter = diy_pick.bench ? bench_filter : diy_filter;
+    key = Mix(Mix(key, game_list), diy_pick.bench);
     const uint64_t base = key;
     key = Mix(base, diy_pop.Key(live::NowMs()));
     if (o_diy.key == key)
@@ -797,9 +798,8 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     if (diy_cat < 0 || diy_cat >= static_cast<int>(diy_cats.size()))
         diy_cat = 0;
     const DiyCatDef& cdef = DiyCats[diy_cats[diy_cat]];
-    if (diy_tap >= 0) {
-        diy_pick.now = {diy_tap < static_cast<int>(diy_rows.size()) ? int64_t{recipes[diy_rows[diy_tap]].uid} : -1, diy_tap};
-        diy_tap = -1;
+    if (const int tap = std::exchange(diy_pick.tap, -1); tap >= 0) {
+        diy_pick.now = {tap < static_cast<int>(diy_rows.size()) ? int64_t{recipes[diy_rows[tap]].uid} : -1, tap};
     }
     diy_rows.clear();
     for (const int i : known) {
@@ -1139,7 +1139,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     for (int j = 0; j < diy::Most; ++j) {
         const diy::Cell c = panel.cell[static_cast<size_t>(j)];
         o_diy.I("diy.v5.m" + num(j) + ".x", c.x);
-        o_diy.I("diy.v5.m" + num(j) + ".y", c.y + (panel.tiles && !lack ? 18 : 0));
+        o_diy.I("diy.v5.m" + num(j) + ".y", c.y + (panel.tiles && !lack ? 17 : 0));
     }
     if (diy_shown != diy_popped) {
         diy_pop.Start(diy_shown >= 0, live::NowMs());
