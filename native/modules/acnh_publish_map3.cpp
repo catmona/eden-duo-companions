@@ -365,6 +365,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     o.I("mm.force", force ? 1 : 0);
     o.I("mm.ok", ok ? 1 : 0);
     o.I("mm.here", here ? 1 : 0);
+    o.I("mm.in", here ? 1 : 0);
     o.I("mm.visit", mm_visit);
     const bool de = lang == static_cast<int>(Lang::EUde);
     const Lang l = static_cast<Lang>(std::max(lang, 0));

@@ -295,6 +295,7 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     o_nd.key = key;
     Out& o = o_nd;
     o.I("nd.on", on ? 1 : 0);
+    o.I("nd.in", on ? 1 : 0);
     o.I("nd.visit", nd_visit);
     if (!on)
         return;

@@ -397,13 +397,13 @@ void Publisher::PublishCritSlide(const EdenDsmodHostApi& host) {
         if (gone > 520)
             crit_pop_ms = 0;
     }
-    if (!host.publish_i64)
-        return;
-    host.publish_i64(host.userdata, "crit.slide", x);
-    host.publish_i64(host.userdata, "crit.hand.x", x + std::lround(crit_hand_dx * left));
-    host.publish_i64(host.userdata, "crit.hand.y", std::lround(crit_hand_dy * left));
-    host.publish_i64(host.userdata, "crit.pop", std::lround(pop * 1000));
-    host.publish_i64(host.userdata, "crit.pop.tile", std::lround(tile * 1000));
+    o_slide.Clear();
+    o_slide.I("crit.slide", x);
+    o_slide.I("crit.hand.x", x + std::lround(crit_hand_dx * left));
+    o_slide.I("crit.hand.y", std::lround(crit_hand_dy * left));
+    o_slide.I("crit.pop", std::lround(pop * 1000));
+    o_slide.I("crit.pop.tile", std::lround(tile * 1000));
+    Emit(host, o_slide);
 }
 
 /// The Critterpedia's own lists, read once. The StatusParam tables also hold creatures the game does not use.

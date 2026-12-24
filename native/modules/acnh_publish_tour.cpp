@@ -61,6 +61,7 @@ void Publisher::BuildTour(const live::LiveSnapshot& s) {
         return;
     o_tour.Clear();
     o_tour.key = key;
+    o_tour.I("mz.tour.on", p.field >= 0 ? 1 : 0);
     o_tour.I("mz.me.on", me ? 1 : 0);
     o_tour.I("mz.me.x", me ? PanelX + std::lround(me_x) : 0);
     o_tour.I("mz.me.y", me ? PanelY + std::lround(me_y) : 0);
