@@ -233,8 +233,8 @@ private:
             texts.emplace_back(n, std::move(v));
         }
     };
-    // WHY: the runtime draws a page once more in the tick it leaves it (mod_pages.cpp DrivePageTransition), a tick or two later while a raster runs:
-    // a page's values stand for TabTailMs after its gate turned 0 or it was not sent. The gate and `never`, the names ui.pg reads, do not
+    /// The values of one page. They stand for TabTailMs once its gate turns 0 or it is not sent; the gate and `never`, the names ui.pg reads, turn at once
+    // WHY: the runtime draws a page once more in the tick it leaves it, or a tick or two later while a raster runs (mod_pages.cpp DrivePageTransition)
     struct PageOut : Out {
         PageOut() = default;
         explicit PageOut(std::string_view g, std::initializer_list<std::string_view> n = {}) : gate(g), never(n) {}
