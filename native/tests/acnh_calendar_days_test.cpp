@@ -142,6 +142,11 @@ int main() {
             const Page p = Show(t, 2028, 5, DayOf(2028, 6, d), hemi);
             CHECK(Carded(p, "Gemini") == "from May 21" && Carded(p, "Taurus") == "until May 20" && When(p, "Gemini").empty());
         }
+        for (const int d : {1, 20, 21}) {
+            CHECK(Today(on(6, d), "Gemini") == "until Jun 21");
+            CHECK(Carded(on(6, d), "Gemini") == "until Jun 21");
+        }
+        CHECK(Today(on(6, 22), "Gemini") == "not today" && Carded(on(6, 22), "Gemini") == "not on the card");
         CHECK(on(5, 1).at(hemi ? "cal.v.2.pic" : "cal.v.1.pic").find("PlaneTicket") != std::string::npos);
         CHECK(on(4, 28).at("cal.v.34.pic").find("PlaneTicket") != std::string::npos);
         const auto month = [&](int mm) {

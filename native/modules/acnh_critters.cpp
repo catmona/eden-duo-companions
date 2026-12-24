@@ -52,7 +52,7 @@ constexpr InsectPlace InsectPlaces[] = {
     {"Dragonfly", 0, 0, "Flying by water", "Fliegt am Wasser", "Water", "Wasser"},
     {"Firefly", 0, 0, "Flying by water", "Fliegt am Wasser", "Water", "Wasser"},
     {"Fly", 0, 0, "By trash or rotten turnips", "Bei Müll oder faulen Rüben", "Trash", "Müll"},
-    {"Ant", 0, 0, "On rotten turnips or candy", "An faulen Rüben oder Bonbons", "Old turnips", "Alte Rüben"},
+    {"Ant", 0, 0, "On rotten turnips or candy", "An faulen Rüben oder Bonbons", "Turnips", "Rüben"},
     {"Flower", Rock, 0, "On rocks and bushes", "Auf Steinen und Büschen", "Bushes", "Büsche"},
     {"Flower", White, Yellow, "On white flowers", "Auf weißen Blumen", "White flowers", "Weiße Blumen"},
     {"Flower", 0, 0, "On flowers", "Auf Blumen", "Flowers", "Blumen"},

@@ -49,7 +49,7 @@ inline uint64_t MixStr(uint64_t h, std::string_view s) {
 struct TourPreset {
     int field = -1, item = -1;
 };
-TourPreset FindTourPreset(Catalog* cat, int tour_id);
+TourPreset FindTourPreset(Catalog* cat, int tour_id, bool boat);
 
 inline const char* const MonthShort[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};

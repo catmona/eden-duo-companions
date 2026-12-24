@@ -601,7 +601,7 @@ void Publisher::ReadWild(const live::LiveSnapshot& s) {
         return;
     Catalog* cat = services.catalog;
     const auto table = [&](const char* name) { return cat ? cat->Table(name) : nullptr; };
-    wild = tourwild::Arrive({table("MysteryTourParam"), table("MysteryTourFishParam"), table("MysteryTourInsectParam")}, s.tour_id, s.tour_mo, s.tour_h,
+    wild = tourwild::Arrive({table("MysteryTourParam"), table("MysteryTourFishParam"), table("MysteryTourInsectParam"), stage::BoatTour(s.stage_name)}, s.tour_id, s.tour_mo, s.tour_h,
                             stage::NookTour(s.stage_name) && s.clock_ok ? tourwild::Clock{s.mo, s.h} : tourwild::Clock{});
 }
 
@@ -643,7 +643,9 @@ critday::Months Publisher::WildMonths(int kind, uint16_t uid, uint16_t item, con
         return CritterMonths(*cat, kind, item, s);
     const Bcsv* t = kind == 0 ? cat->Table("InsectStatusParam") : kind == 1 ? cat->Table("FishStatusParam") : nullptr;
     const int bit = !t ? -1 : kind == 0 ? tourwild::InsectBit(*t, uid) : tourwild::ShadowBit(*t, uid);
-    return tourwild::Fixed(wild.ok && tourwild::Allowed(wild.rules, kind, bit) && ((CritterHours(*cat, kind, item, wild.mo, s.hemi) >> wild.h) & 1));
+    critday::Months m = tourwild::Fixed(wild.ok && tourwild::Allowed(wild.rules, kind, bit) && ((CritterHours(*cat, kind, item, wild.mo, s.hemi) >> wild.h) & 1));
+    m.any = kind == 0 && t && wild.ok && wild.rules.nest && tourwild::IsWasp(*t, uid);
+    return m;
 }
 
 int Publisher::WeatherNow(const live::LiveSnapshot& s) {

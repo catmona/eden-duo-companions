@@ -1216,6 +1216,7 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
     const std::string P = std::string{px} + ".";
     o.I(P + "ok", ok ? 1 : 0);
     int unsure = 0, open = 0;
+    bool others = false;
     const bool de = lang == static_cast<int>(Lang::EUde);
     struct Row {
         uint16_t uid, item;
@@ -1230,6 +1231,7 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
             if (donated.contains(c.item))
                 continue;
             const critday::Months m = WildMonths(kind, c.uid, c.item, s);
+            others |= !m.any && CritterMonths(*cat, kind, c.item, s).any;
             const int need = CritterWeather(*cat, kind, c.item);
             const bool maybe = critday::At(m, need, sky, s.h, s.h) == facts::May::Unknown;
             unsure += sky.size() == 24 && maybe;
@@ -1274,6 +1276,7 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
             nm = unsure ? (de ? "Es schneit" : "It's snowing")
                  : open ? (de ? "Je nach Wetter" : "It depends") : de ? "Alles gespendet" : "All donated";
             sub = open        ? (de ? "was da ist, hängt vom Wetter ab" : "the weather decides which bugs are out")
+                  : others    ? (de ? "jedes andere Insekt, das jetzt da ist" : "every other bug out at this hour")
                   : kind == 0 ? (de ? "jedes Insekt, das jetzt da ist" : "every bug out at this hour")
                               : (de ? "jedes Meerestier, das jetzt da ist" : "every sea creature out now");
         } else if (i == shown - 1 && total > shown) {

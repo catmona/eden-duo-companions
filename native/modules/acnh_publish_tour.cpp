@@ -16,7 +16,7 @@
 namespace acnh {
 using namespace pub;
 
-TourPreset pub::FindTourPreset(Catalog* cat, int tour_id) {
+TourPreset pub::FindTourPreset(Catalog* cat, int tour_id, bool boat) {
     TourPreset p;
     const Bcsv* t = cat && tour_id >= 0 ? cat->Table("MysteryTourParam") : nullptr;
     if (!t)
@@ -27,7 +27,7 @@ TourPreset pub::FindTourPreset(Catalog* cat, int tour_id) {
     if (!t->Has(uid) || !t->Has(field) || !t->Has(item))
         return p;
     for (size_t r = 0; r < t->Rows(); ++r)
-        if (static_cast<int>(t->U(r, uid)) == tour_id) {
+        if (static_cast<int>(t->U(r, uid)) == tour_id && tourwild::TourFits(*t, r, boat)) {
             // WHY: the stage build (3.0.3 main 0x1221ef0) reads this row's MysteryTourFieldUniqueID for Preset%d_Field
             p.field = static_cast<int>(t->U(r, field));
             p.item = static_cast<int>(t->U(r, item));
@@ -39,7 +39,7 @@ TourPreset pub::FindTourPreset(Catalog* cat, int tour_id) {
 void Publisher::BuildTour(const live::LiveSnapshot& s) {
     const int id = stage::OnTour(s.stage_name) ? s.tour_id : -1;
     const int look = theme::MapLook(s.h >= 19 || s.h <= 4);
-    const TourPreset p = FindTourPreset(services.catalog, id);
+    const TourPreset p = FindTourPreset(services.catalog, id, stage::BoatTour(s.stage_name));
     // WHY: the map image is 752 x 928 at the mystery page's sea panel (20, 128): patch_rdmap1.mystery_final, moved by patch_r1220map2
     constexpr int MapW = 752, MapH = 928, PanelX = 20, PanelY = 128;
     float me_x = 0, me_y = 0, vil_x = 0, vil_y = 0;

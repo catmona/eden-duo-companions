@@ -626,7 +626,8 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     key = Mix(key, (uint64_t(on) << 1) | uint64_t(clk) | (uint64_t(mz_visit) << 2));
     key = Mix(key, s.case_table != nullptr);
     key = Mix(key, WildKey());
-    key = Mix(key, clk ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
+    key = Mix(key, clk ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) : 0);
+    key = Mix(key, (uint64_t(s.clock_ok) << 32) | uint64_t(s.hemi + 1));
     key = Mix(key, xs.collect_ok ? MixBytes(1, xs.collect_bits.data(), xs.collect_bits.size()) : 0);
     const int slots = std::min<int>(s.pocket_slots, 40);
     key = Mix(key, s.pockets_ok ? 1 : 0);
@@ -656,7 +657,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         stays = critday::ClockWord(wild.h, de);
     // WHY: MysteryTourParam gives some islands fewer kinds of insects and fish, and the island that is not read can be one of them
     o.T("mz.when", !ok                     ? std::string{}
-                   : wild.clock && wild.open ? (de ? "Nach deiner Uhr, manche Inseln haben weniger" : "By your clock, some islands have fewer")
+                   : wild.clock && wild.open ? (de ? "Nach deiner Uhr, vielleicht weniger Tiere" : "By your clock, maybe fewer critters")
                    : wild.clock              ? (de ? "Nach deiner eigenen Uhr" : "Shown by your own clock")
                    : !stays.empty()          ? (de ? "Für die Tiere ist es " : "For critters it's ") + stays
                    : wild.open               ? (de ? "Manche Inseln haben weniger Tiere" : "Some islands have fewer critters")
@@ -667,6 +668,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     };
     std::vector<Row> kind_rows[3], kind_finds[3];
     int wet[3] = {}, dry[3] = {};
+    bool others = false;
     const auto in_book = [&](int k, uint16_t item) {
         const auto& book = cat->Book(k);
         return std::any_of(book.begin(), book.end(), [&](const auto& c) { return c.item == item; });
@@ -676,8 +678,12 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         std::vector<Row>& finds = kind_finds[k];
         if (ok)
             for (const auto& c : cat->Critters(k)) {
-                if (xs.Collected(c.item) || !WildMonths(k, c.uid, c.item, s).Out(s.h))
+                if (xs.Collected(c.item))
                     continue;
+                if (!WildMonths(k, c.uid, c.item, s).Out(s.h)) {
+                    others |= k == 0 && in_book(k, c.item) && CritterMonths(*cat, k, c.item, s).any;
+                    continue;
+                }
                 // WHY: the tour island's own weather is not read, so what needs rain is not promised there
                 if (k < 2 && (!in_book(k, c.item) || CritterWeather(*cat, k, c.item) == 4)) {
                     wet[k] += in_book(k, c.item);
@@ -745,7 +751,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     bool none_k[3], wet_k[3];
     for (int k = 0; k < 3; ++k)
         none_k[k] = ok && kind_rows[k].empty(), wet_k[k] = none_k[k] && wet[k] > 0;
-    const std::string none = tourwild::NoneLine(none_k, wet_k, de);
+    const std::string none = tourwild::NoneLine(none_k, wet_k, others, de);
     // WHY: patch_r1223fu30.py wraps this line at MzMoreW on up to three lines; a line ends at a word, so about a tenth of each stays empty
     const int none_line = NameFits(MzMoreW) * 9 / 10;
     const int none_h = none.empty() ? 0 : NoneH * std::clamp((DrawnW(widths, none, 20) + none_line - 1) / none_line, 1, 3);

@@ -20,6 +20,7 @@ struct Rules {
     bool read = false;
     bool none[3] = {};
     bool insects_any = true, fish_any = true;
+    bool nest = false;
     std::array<uint8_t, 12> insects{};
     uint32_t shadows = 0;
 };
@@ -28,7 +29,28 @@ struct Tables {
     const Bcsv* tour = nullptr;
     const Bcsv* fish = nullptr;
     const Bcsv* insect = nullptr;
+    bool boat = false;
 };
+
+// WHY: MysteryTourParam (3.0.3) holds both kinds of tour in one table: TourType Kappei is Kapp'n's boat, every other value an island of Orville's
+inline bool TourFits(const Bcsv& tour, size_t row, bool boat) {
+    const uint32_t type = Crc32("TourType.hshCstringRef");
+    return !tour.Has(type) || (tour.U(row, type) == Crc32("Kappei")) == boat;
+}
+
+// WHY: a Nook tour island gets one wasp nest in a tree (0x11045b0, 3.0.3), the bamboo island has none (0x11040ec); Kapp'n's islands and the May Day maze are built elsewhere
+inline bool TourNest(const Bcsv& tour, size_t row) {
+    const uint32_t type = Crc32("TourType.hshCstringRef"), items = Crc32("ItemPlacementKind.hshCstringRef");
+    return tour.Has(type) && tour.Has(items) && tour.U(row, type) == Crc32("Normal") && tour.U(row, items) != Crc32("Bamboo");
+}
+
+inline bool IsWasp(const Bcsv& status, uint16_t uid) {
+    const uint32_t id = Bcsv::Key("UniqueID", "u16"), kind = Crc32("Kind.hshCstringRef");
+    for (size_t r = 0; status.Has(kind) && r < status.Rows(); ++r)
+        if (status.U(r, id) == uid)
+            return status.U(r, kind) == Crc32("Hornet");
+    return false;
+}
 
 inline Rules Read(const Tables& t, int tour_id) {
     Rules out;
@@ -42,6 +64,9 @@ inline Rules Read(const Tables& t, int tour_id) {
     for (size_t r = 0; r < t.tour->Rows(); ++r) {
         if (static_cast<int>(t.tour->U(r, uid)) != tour_id)
             continue;
+        if (!TourFits(*t.tour, r, t.boat))
+            return {};
+        out.nest = TourNest(*t.tour, r);
         // WHY: the game's test 0x1b5fa60 of version 3.0.3: bit 0 is no insects, bit 1 is no fish
         out.none[0] = t.tour->U(r, status) & 1;
         out.none[1] = t.tour->U(r, status) & 2;
@@ -116,8 +141,8 @@ struct Here {
     bool tour = false, ok = true;
     int id = -1, mo = 0, h = -1;
     Rules rules;
-    bool clock = false; ///< month and hour are the island clock's: the date of departure is not read
-    bool open = false;  ///< the island's own limits are not read
+    bool clock = false;
+    bool open = false;
 };
 
 // WHY: a Nook tour leaves with the island's own month and hour, only Kapp'n's boat writes another month over them (0x1b5bb40, 3.0.3): the caller has a clock for the first alone
@@ -130,13 +155,14 @@ inline Here Arrive(const Tables& t, int id, int mo, int h, Clock home = {}) {
     if (!dated(mo, h))
         w.clock = true, w.mo = home.mo, w.h = home.h;
     w.open = !w.rules.read;
+    w.rules.nest |= w.open;
     w.rules.read = true;
     w.ok = true;
     return w;
 }
 
-/// One sentence for the kinds without anything new: 0 insects, 1 fish, 2 sea creatures; `wet` = some of them come with rain.
-inline std::string NoneLine(const bool (&none)[3], const bool (&wet)[3], bool de) {
+// WHY: `others` is an insect still to catch that only a shaken tree, old turnips or trash brings: the line must not say there is none
+inline std::string NoneLine(const bool (&none)[3], const bool (&wet)[3], bool others, bool de) {
     static constexpr const char* En[] = {"bugs", "fish", "sea creatures"};
     static constexpr const char* De[] = {"Insekten", "Fische", "Meerestiere"};
     const auto list = [&](bool rain, const char* last) {
@@ -152,9 +178,10 @@ inline std::string NoneLine(const bool (&none)[3], const bool (&wet)[3], bool de
         return out;
     };
     const std::string rain = list(true, de ? " und " : " and "), dry = list(false, de ? " oder " : " or ");
-    std::string out = rain.empty() ? "" : de ? "Neue " + rain + " nur bei Regen" : "New " + rain + " only if it rains";
+    const bool first = others && none[0] && wet[0], last = others && none[0] && !wet[0];
+    std::string out = rain.empty() ? "" : de ? (first ? "Andere neue " : "Neue ") + rain + " nur bei Regen" : (first ? "Other new " : "New ") + rain + " only if it rains";
     if (!dry.empty())
-        out += (out.empty() ? (de ? "Gerade" : "No") : (de ? ", gerade" : ", no")) + std::string{de ? " keine neuen " : " new "} + dry + (de ? "" : " right now");
+        out += (out.empty() ? (de ? "Gerade" : "No") : (de ? ", gerade" : ", no")) + std::string{de ? (last ? " keine anderen neuen " : " keine neuen ") : last ? " other new " : " new "} + dry + (de ? "" : " right now");
     return out;
 }
 
