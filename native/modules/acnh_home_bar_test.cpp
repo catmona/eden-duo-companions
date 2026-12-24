@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "acnh_home_bar.h"
-#include "acnh_ev_new.h"
 #include "acnh_press.h"
 
 #include <algorithm>
@@ -242,9 +241,6 @@ int main() {
     CHECK(f.dy == 47 && f.n == 0);
     f = b.Step(back + 3100, 1, sig + 3);
     CHECK(f.n == 1 && f.on == 1 && f.dy == -6);
-
-    CHECK(ev_new::Id(8, "a", false) == ev_new::Id(8, "b", false) && ev_new::Id(8, "a", false) != ev_new::Id(11, "a", false));
-    CHECK(ev_new::Id(10, "a", true) != ev_new::Id(10, "a", false) && ev_new::Id(3, "gul", false) == ev_new::Key(3, "gul", false));
 
     std::printf("%s (%d)\n", fails ? "FAIL" : "PASS", fails);
     return fails ? 1 : 0;

@@ -276,16 +276,16 @@ void Page::V5(const Values& v) {
             under = (de ? "Bester Preis bisher: " : "Best price so far: ") + Grouped(bp, de) + ", " +
                     (de ? DDe[best / 2] : DEn[best / 2]) + " " + (best % 2 == 0 ? (de ? "vorm." : "AM") : (de ? "nachm." : "PM"));
             if (best == in.now)
-                under = de ? "Der Preis heute ist der beste der Woche" : "Today's price is the week's best so far";
+                under = de ? "Der Preis heute ist bisher der beste der Woche" : "Today's price is the week's best so far";
             if (in.buy > 0 && gain != 0)
                 under += std::string{" ("} + (gain > 0 ? "+" : "") + Grouped(gain, de) +
-                         (de ? " pro R\xc3\xbc" "be zu Daisy Mae)" : " a turnip on Daisy Mae's)");
+                         (de ? " pro R\xc3\xbc" "be gegenüber Daisy Mae)" : " a turnip on Daisy Mae's)");
         }
     }
     T("turn.o.under", under);
     const std::string tops = in.buy > 0 ? Grouped(in.buy, de) : "";
-    T("turn.o.unk.s", known ? "" : has_price ? (tops.empty() ? (de ? "Kein Muster passt zu diesen Preisen: verkauf, wenn er steigt" : "No pattern fits these prices: sell when the price climbs")
-                                                             : (de ? "Kein Muster passt: verkauf ü" "ber Daisy Maes " + tops : "No pattern fits: sell above Daisy Mae's " + tops))
+    T("turn.o.unk.s", known ? "" : has_price ? (tops.empty() ? (de ? "Kein Muster passt zu diesen Preisen: verkaufe, wenn er steigt" : "No pattern fits these prices: sell when the price climbs")
+                                                             : (de ? "Kein Muster passt: verkaufe ü" "ber Daisy Maes " + tops : "No pattern fits: sell above Daisy Mae's " + tops))
                                    : de ? "Die Chancen kommen mit dem ersten Preis am Montag"
                                         : "The odds come with Monday's first price");
     static const char* const EnLow[4] = {"up and down", "big spike", "falling", "small spike"};

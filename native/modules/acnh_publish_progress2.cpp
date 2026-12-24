@@ -438,7 +438,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
              "",
              "", globe ? name_of(globe) : "");
         if (globe && xs.collect_ok) // WHY: PlayerOther.ItemCollectBit holds the items the catalog lists
-            look(globe ? ItemArt(*cat, globe, 190) : ui + "icon/hotel?s=190", std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit",
+            look(globe ? ItemArt(*cat, globe, 190) : ui + "icon/hotel?s=190", std::string{Key} + "ui/tex/LCatalogMenuShopBtn/DeviceIconShopCartL^t?w=34&h=34&fill=fit&c=6b5a3e&ink=1",
                  xs.Collected(globe) ? "In your catalog" : "Not in your catalog yet", name_of(globe));
         band(0, "", "");
         fy = -50;

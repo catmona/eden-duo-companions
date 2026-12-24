@@ -37,11 +37,6 @@ inline std::string Key(int row, const std::string& who, bool by_talk) {
     return std::to_string(row) + ':' + who;
 }
 
-inline std::string Id(int row, const std::string& who, bool by_talk) {
-    const std::string k = Key(row, who, by_talk);
-    return k.empty() ? std::to_string(row) + '#' : k;
-}
-
 struct NewLead {
     std::set<std::string> listed;
     bool seeded = false;
@@ -66,6 +61,25 @@ struct NewLead {
     }
     uint64_t Key(int64_t now) const {
         return chk_pop::Key(ms != None && now - ms < motion::BreatheMs, static_cast<uint64_t>(now));
+    }
+};
+
+struct Arrivals {
+    std::set<std::string> seen;
+    int64_t day = -1;
+    uint64_t n = 0;
+
+    void Step(const std::vector<std::string>& keys, int64_t today) {
+        if (today <= 0)
+            return;
+        if (today != day) {
+            seen.clear();
+            day = today;
+            ++n;
+        }
+        for (const auto& k : keys)
+            if (!k.empty() && seen.insert(k).second)
+                ++n;
     }
 };
 

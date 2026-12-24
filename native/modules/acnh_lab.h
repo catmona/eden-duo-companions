@@ -29,6 +29,7 @@ struct Step {
     std::vector<std::pair<std::string, int64_t>> actions;
     live::LiveSnapshot snap;
     live::ExtraSnapshot xs;
+    std::map<std::string, double> f64;
 };
 
 struct Scenario {
@@ -39,6 +40,7 @@ struct Scenario {
     std::vector<std::pair<std::string, int64_t>> actions;  ///< module actions, in order, once (ui_open 5, ...)
     int own = -1;
     std::map<std::string, double> f64;                      ///< host get_f64 answers ("@view_zoom:acnh_map")
+    std::map<int, int64_t> kept;
     int settle_ms = 3000; ///< simulated time the host runs (10 samples a second) before it takes the frame
     int step_ms = 100;    ///< "step_ms": the host's sample step (a finer one for in-between animation frames)
     int tap_ms = -1;
@@ -81,6 +83,9 @@ std::string SwitchDir();
 int StepProp();
 /// Host only: moves live::NowMs forward (simulated time). The device never calls it (the offset stays 0).
 void AdvanceMs(int64_t ms);
+void AdvanceTo(int64_t at);
+/// Host only: live::NowMs stands at `at` and moves by AdvanceMs alone (0 lets it run again), so a film gives the same values on every run.
+void HoldMs(int64_t at);
 
 }
 

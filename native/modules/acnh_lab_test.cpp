@@ -1,13 +1,25 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdio>
+#include <thread>
 
 #include "acnh_lab.h"
 
 namespace acnh::live {
-std::atomic<int64_t> now_offset_ms{0};
+std::atomic<int64_t> now_offset_ms{0}, now_held_ms{0};
+
+uint64_t NowMs() {
+    const int64_t held = now_held_ms.load();
+    return static_cast<uint64_t>((held ? held
+                                       : std::chrono::duration_cast<std::chrono::milliseconds>(
+                                             std::chrono::steady_clock::now().time_since_epoch())
+                                             .count()) +
+                                 now_offset_ms.load());
+}
 }
 
 static int fails = 0;
@@ -26,7 +38,7 @@ int main() {
     {
         Scenario s;
         const char* j = R"({"id":"pockets","settle_ms":1500,"props":{"debug.acnh.shop":"1","debug.acnh.res":2},
-            "f64":{"@view_zoom:acnh_map":1.5},"actions":[["ui_open",5],["bag_sel",3],["diag_off"]],
+            "f64":{"@view_zoom:acnh_map":1.5},"kept":{"2":20796112,"17":"x"},"actions":[["ui_open",5],["bag_sel",3],["diag_off"]],
             "snap":{"save_ok":true,"clock_ok":true,"h":21,"mi":7,"wallet":98000,"island_name":"Kōhaku",
                     "residents":[{"species":3,"variant":7,"personality":2,"born":[2020,3,20]}],
                     "pockets":[2612,[2297,3],{"id":4321,"n":7,"fav":1}],"unknown_key":1},
@@ -37,6 +49,7 @@ int main() {
         CHECK(s.later_ms == -1 && s.later_props.empty());
         CHECK(s.props["debug.acnh.shop"] == "1" && s.props["debug.acnh.res"] == "2");
         CHECK(s.f64["@view_zoom:acnh_map"] == 1.5);
+        CHECK(s.kept == (std::map<int, int64_t>{{2, 20796112}}));
         CHECK(s.actions.size() == 3 && s.actions[0].first == "ui_open" && s.actions[0].second == 5 &&
               s.actions[2].first == "diag_off" && s.actions[2].second == 0);
         CHECK(s.own == -1 && s.Openings() == 1);
@@ -88,6 +101,30 @@ int main() {
     {
         acnh::lab::AdvanceMs(250);
         CHECK(acnh::live::now_offset_ms.load() == 250);
+        acnh::lab::HoldMs(1000);
+        CHECK(acnh::live::now_held_ms.load() == 750);
+        acnh::lab::HoldMs(0);
+        CHECK(acnh::live::now_held_ms.load() == 0);
+        for (const bool held : {false, true}) {
+            const int64_t clock0 = static_cast<int64_t>(acnh::live::NowMs());
+            acnh::lab::HoldMs(held ? clock0 : 0);
+            int64_t ms = 0;
+            for (const int dt : {17, 50, 17, 33}) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                const auto from = std::chrono::steady_clock::now();
+                const int64_t before = static_cast<int64_t>(acnh::live::NowMs());
+                acnh::lab::AdvanceTo(clock0 + ms + dt);
+                ms += dt;
+                CHECK(!held || before < clock0 + ms);
+                const int64_t off = static_cast<int64_t>(acnh::live::NowMs()) - std::max(clock0 + ms, before);
+                const auto ran = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - from);
+                CHECK(off >= 0 && off <= (held ? 0 : ran.count() + 1));
+            }
+            const int64_t past = static_cast<int64_t>(acnh::live::NowMs());
+            acnh::lab::AdvanceTo(past - 100);
+            CHECK(static_cast<int64_t>(acnh::live::NowMs()) >= past);
+        }
+        acnh::lab::HoldMs(0);
         CHECK(acnh::lab::SwitchDir().empty() && acnh::lab::StepProp() == -1);
     }
     std::printf("%s acnh_lab_test (%d fail)\n", fails ? "FAIL" : "PASS", fails);

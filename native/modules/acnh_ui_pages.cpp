@@ -762,7 +762,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
     }
     if (g == "card") {
         const double w = key.Num("w", 200), h = key.Num("h", 120), r = key.Num("r", 44);
-        if (key.Flag("plain")) {
+        if (key.Flag("plain") || (key.Flag("sewn") && theme::Mode() == 2)) {
             const Rgba fill = theme::Fill(key.Col("c", C("fffbe8")));
             const theme::Scope raw{0};
             out = Card(art, w, h, fill, r);
@@ -898,7 +898,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             return false;
         out = draw::Resize(disc, d, d);
         // WHY: ButtonStripe damps light faces, so the cream close disc takes a stronger stripe to show one (DESIGN.md: every button striped)
-        constexpr double CloseStripeGain = 3;
+        constexpr double CloseStripeGain = 4.5;
         if (!key.params.contains("stripe"))
             ui::ButtonStripe(art, out, CloseStripeGain);
         return true;

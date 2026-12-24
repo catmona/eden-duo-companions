@@ -21,7 +21,18 @@
 
 namespace acnh {
 
-constexpr int FactX = 548, FactPad = 20, FactBarX = 760, FactBarW = 360, FactBarMin = 200, FactBoxBarW = 220;
+constexpr int FactX = 548, FactPad = 20, FactGap = 12, FactBarX = 760, FactBarW = 360, FactBarMin = 200, FactBoxX = 882, FactBoxBarW = 220;
+
+namespace {
+
+std::string CoveredDots(uint32_t hours, int x, int wide) {
+    if ((hours & 0x800001) != 0x800001 || (hours & 0xffffff) == 0xffffff)
+        return "";
+    const unsigned under = critday::UnderNow(x, wide, 24);
+    return under ? "&skip=" + std::to_string(under) : "";
+}
+
+}
 
 using namespace pub;
 
@@ -367,12 +378,14 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         }
         const bool bar = row->out && (row->out & 0xffffff) != 0xffffff;
         o_crit.I(p + "bar.on", bar ? 1 : 0);
-        o_crit.I(p + "now.on", row->out && row->when.empty() ? 1 : 0);
+        const bool marked = row->out && row->when.empty();
+        o_crit.I(p + "now.on", marked ? 1 : 0);
         o_crit.I(p + "day.on", row->out ? 1 : 0);
+        const int now_at = 12 + static_cast<int>((s.h + s.mi / 60.0) * bar_step);
         char mask[8];
         std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(row->out & 0xffffff));
-        o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24&wrap=1" + (bar_left ? "&left=" + std::to_string(bar_left) : std::string{}));
-        o_crit.I(p + "now.x", bar_left + 12 + static_cast<int>((s.h + s.mi / 60.0) * bar_step) - 5);
+        o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24&wrap=1" + (bar_left ? "&left=" + std::to_string(bar_left) : std::string{}) + (marked ? CoveredDots(row->out, now_at, BarW - bar_left) : std::string{}));
+        o_crit.I(p + "now.x", bar_left + now_at - 5);
     };
     pill_column(up, 0, nu);
     for (int r = 0; r < HereRows; ++r)
@@ -452,17 +465,23 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
             o_crit.T(p + "oval", std::string{Key} + "ui/crit/oval?w=60&h=18&ew=" + std::to_string(Oval[sh][0]) +
                                      "&eh=" + std::to_string(Oval[sh][1]));
         }
+        const bool marked = row.out && row.when.empty();
         o_crit.I(p + "bar.on", row.out ? 1 : 0);
-        o_crit.I(p + "now.on", row.out && row.when.empty() ? 1 : 0);
+        o_crit.I(p + "now.on", marked ? 1 : 0);
+        const int now_at = 12 + static_cast<int>((s.h + s.mi / 60.0) * bar_step);
         char mask[8];
         std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(row.out & 0xffffff));
-        o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24&wrap=1" + (bar_left ? "&left=" + std::to_string(bar_left) : std::string{}));
-        o_crit.I(p + "now.x", bar_left + 12 + static_cast<int>((s.h + s.mi / 60.0) * bar_step) - 5);
+        o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24&wrap=1" + (bar_left ? "&left=" + std::to_string(bar_left) : std::string{}) + (marked ? CoveredDots(row.out, now_at, BarW - bar_left) : std::string{}));
+        o_crit.I(p + "now.x", bar_left + now_at - 5);
     }
-    const int c = crit_card;
-    const Row* cr = c >= 0 && c < nu && c != hole             ? &up[c]
-                    : c >= HereRows && c - HereRows < nt      ? &later[lo + c - HereRows]
-                                                              : nullptr;
+    for (int r = 0; r < critday::Card::Rows; ++r)
+        crit_card.rows[r] = r < HereRows ? (r < nu && r != hole ? up[r].i : -1) : r - HereRows < nt ? later[lo + r - HereRows].i : -1;
+    crit_card.Listed();
+    crit_card.Step(todo);
+    const Row* cr = nullptr;
+    for (const std::vector<Row>* rows : {&now, &later})
+        for (const Row& row : *rows)
+            cr = crit_card.at >= 0 && row.i == crit_card.at ? &row : cr;
     o_crit.I("crit.c.on", cr ? 1 : 0);
     if (!cr)
         return;
@@ -482,50 +501,49 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         word = de ? std::string{"Schatten: "} + ShDe[sh] : std::string{ShEn[sh]} + " shadow";
     o_crit.T("crit.c.sh", word);
     o_crit.I("crit.c.sh.on", word.empty() ? 0 : 1);
-    o_crit.I("crit.c.y1", word.empty() ? 3 : -3);
-    o_crit.I("crit.c.y1i", word.empty() ? 3 : -3);
-    o_crit.I("crit.c.y2", word.empty() ? 12 : -6);
-    o_crit.I("crit.c.y2i", word.empty() ? 12 : -6);
+    o_crit.I("crit.c.y1", word.empty() ? 7 : 0);
+    o_crit.I("crit.c.y1i", word.empty() ? 7 : 0);
+    o_crit.I("crit.c.y2", word.empty() ? 23 : 0);
+    o_crit.I("crit.c.y2i", word.empty() ? 23 : 0);
     if (!word.empty())
         o_crit.T("crit.c.oval", std::string{Key} + "ui/crit/oval?w=60&h=18&ew=" + std::to_string(Oval[sh][0]) +
                                     "&eh=" + std::to_string(Oval[sh][1]));
     const bool given = std::find(s.donated.begin(), s.donated.end(), all[cr->i].item) != s.donated.end();
-    o_crit.T("crit.c.mus", given ? (de ? "Schon im Museum" : "In the museum")
-                                 : (de ? "Eugen braucht es noch" : "Blathers still needs it"));
+    const std::string mus = given ? (de ? "Schon im Museum" : "In the museum") : (de ? "Eugen braucht es noch" : "Blathers still needs it");
+    o_crit.T("crit.c.mus", mus);
     const std::string hrs = cr->any ? critday::AnyDay(de) : critday::HoursWord(cr->hours, de);
     o_crit.T("crit.c.hours", hrs);
     const std::string soon = cr->lead + cr->when;
-    const int room = 1118 - PillPad - 16 - (108 + tw(nm_, TypeScale(34)) + 48);
+    const int room = 1132 - PillPad - 16 - (108 + tw(nm_, TypeScale(34)) + 48);
     const int days = cr->status.empty() ? -1 : static_cast<int>(cal::MonthDays(s.y, s.mo)) - s.d;
     const std::string last = critday::LastDays(days, de), dated = days > 0 && !last.empty() ? cr->status + ", " + last : last;
     const std::string pill = !last.empty() ? (tw(dated, 5) <= room ? dated : last) : !cr->status.empty() ? cr->status : tw(soon, 5) <= room || cr->brief.empty() ? soon : cr->brief;
+    const int facts_w = std::max({DrawnW(widths, pr.empty() ? std::string{} : de ? "Verkauf: " + pr : "Sells for " + pr, 34),
+                                  DrawnW(widths, info.place[de], 34), DrawnW(widths, word, 34), DrawnW(widths, mus, 34), DrawnW(widths, hrs, 34)});
+    const bool box = s.clock_ok && cr->out && cr->stay && FactX + facts_w + FactPad <= FactBoxX - FactGap;
+    {
+        const int from = box ? 0 : std::max(0, FactX + DrawnW(widths, hrs, 34) + FactPad - FactBarX), wide_bar = (box ? FactBoxBarW : FactBarW) - from;
+        const int at = 12 + static_cast<int>((s.h + s.mi / 60.0) * (wide_bar - 24) / 24.0);
+        const bool bar_on = !box && cr->out && wide_bar >= FactBarMin && (cr->out & 0xffffff) != 0xffffff, marked = (box || bar_on) && soon.empty();
+        char mask[8];
+        std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(cr->out & 0xffffff));
+        const std::string bar = std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(from + wide_bar) + "&h=24&wrap=1" +
+                                (from ? "&left=" + std::to_string(from) : std::string{}) + (marked ? CoveredDots(cr->out, at, wide_bar) : std::string{});
+        o_crit.T("crit.c.h.bar", box || !cr->out ? std::string{} : bar);
+        o_crit.T("crit.c.bar", box ? bar : std::string{});
+        o_crit.I("crit.c.bar.on", bar_on ? 1 : 0);
+        o_crit.I("crit.c.now.on", marked ? 1 : 0);
+        o_crit.I("crit.c.now.x", from + at - 5);
+    }
     o_crit.T("crit.c.leave", pill);
     o_crit.I("crit.c.leave.on", pill.empty() ? 0 : 1);
     o_crit.I("crit.c.leave.hot", last.empty() ? 0 : 1);
-    const int pw = tw(pill, 5) + PillPad, px = 1118 - pw;
-    o_crit.I("crit.c.leave.dy", word.empty() ? -288 : -306);
+    const int pw = tw(pill, 5) + PillPad, px = 1132 - pw;
     o_crit.I("crit.c.leave.x", px);
     o_crit.I("crit.c.leave.w", pill.empty() ? 0 : pw);
     o_crit.I("crit.c.leave.cx", px + pw / 2);
     {
-        int end = std::max({DrawnW(widths, pr.empty() ? std::string{} : de ? "Verkauf: " + pr : "Sells for " + pr, 34),
-                            DrawnW(widths, info.place[de], 34), DrawnW(widths, word, 34),
-                            DrawnW(widths, de ? "Eugen braucht es noch" : "Blathers still needs it", 34),
-                            DrawnW(widths, hrs, 34)});
-        end += 522;
-        const bool box = end <= 870 && s.clock_ok && cr->out;
         o_crit.I("crit.c.box.on", box ? 1 : 0);
-        const int from = box ? 0 : std::max(0, FactX + DrawnW(widths, hrs, 34) + FactPad - FactBarX), wide_bar = (box ? FactBoxBarW : FactBarW) - from;
-        char mask[8];
-        std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(cr->out & 0xffffff));
-        const std::string bar = std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(from + wide_bar) + "&h=24&wrap=1" +
-                                (from ? "&left=" + std::to_string(from) : std::string{});
-        const bool bar_on = !box && cr->out && wide_bar >= FactBarMin && (cr->out & 0xffffff) != 0xffffff;
-        o_crit.T("crit.c.h.bar", box || !cr->out ? std::string{} : bar);
-        o_crit.T("crit.c.bar", box ? bar : std::string{});
-        o_crit.I("crit.c.bar.on", bar_on ? 1 : 0);
-        o_crit.I("crit.c.now.on", (box || bar_on) && soon.empty() ? 1 : 0);
-        o_crit.I("crit.c.now.x", from + 12 + static_cast<int>((s.h + s.mi / 60.0) * (wide_bar - 24) / 24.0) - 5);
         std::string st1, st2;
         if (const critday::Stay& c0 = cr->stay) {
             st1 = c0.from == s.h ? (de ? "Jetzt da" : "Out now") : (de ? "Ab " : "Out at ") + critday::ClockWord(c0.from, de);

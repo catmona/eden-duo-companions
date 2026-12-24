@@ -18,6 +18,7 @@
 #include "acnh_critters.h"
 #include "acnh_lang.h"
 #include "acnh_tour_list.h"
+#include "acnh_museum.h"
 
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
 #include <sys/system_properties.h>
@@ -355,7 +356,6 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     key = Mix(key, WeatherKey());
     key = Mix(key, mus_key);
     key = Mix(key, (uint64_t(s.reg_y) << 16) | (uint64_t(s.reg_m) << 8) | s.reg_d);
-    key = Mix(key, xs.collect_ok ? MixBytes(1, xs.collect_bits.data(), xs.collect_bits.size()) : 0);
     if (o_mm.key == key)
         return;
     o_mm.Clear();
@@ -364,6 +364,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     o.I("mm.force", force ? 1 : 0);
     o.I("mm.ok", ok ? 1 : 0);
     o.I("mm.here", here ? 1 : 0);
+    o.I("mm.in", here ? 1 : 0);
     o.I("mm.visit", mm_visit);
     const bool de = lang == static_cast<int>(Lang::EUde);
     const Lang l = static_cast<Lang>(std::max(lang, 0));
@@ -415,12 +416,12 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         critday::Stay stay;
         int need;
     };
-    std::vector<Row> now, later, rare, missing;
+    std::vector<Row> now, later, missing;
     int unsure = 0, open = 0, open_bugs = 0;
     const std::vector<int> sky = WeatherDay();
     if (clk)
         for (int k = 0; k < 3; ++k)
-            for (const auto& c : cat->Book(k)) {
+            for (const auto& c : cat->Critters(k)) {
                 const critday::Months m = CritterMonths(*cat, k, c.item, s);
                 const int need = CritterWeather(*cat, k, c.item);
                 const bool maybe = !donated.contains(c.item) && critday::At(m, need, sky, s.h, s.h) == facts::May::Unknown;
@@ -436,12 +437,9 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
                     continue;
                 if (!donated.contains(c.item))
                     (stay.from == s.h ? now : later).push_back(r);
-                if (xs.collect_ok && !xs.Collected(c.item))
-                    rare.push_back(r);
             }
     const auto by_price = [](const Row& a, const Row& b) { return a.stay.any != b.stay.any ? b.stay.any : a.price > b.price; };
     std::stable_sort(now.begin(), now.end(), by_price);
-    std::stable_sort(rare.begin(), rare.end(), by_price);
     std::vector<critday::Soon> soon;
     if (now.empty() && !missing.empty()) {
         std::vector<int> todo(missing.size());
@@ -474,7 +472,6 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         o.T("mm.bar", t);
         o.I("mm.bar.ok", t.empty() ? 0 : 1);
     }
-    const size_t rr = xs.collect_ok ? std::min<size_t>(rare.size(), 3) : 0;
     const int up = ok && !give ? -NoGiveUp : 0;
     size_t rows = std::min<size_t>(shown.size(), 5);
     std::string out_name[5];
@@ -603,20 +600,6 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     o.T("mm.fos.more", sets.size() > fos ? (de ? "und " : "and ") + std::to_string(sets.size() - fos) +
                                                (de ? (sets.size() == fos + 1 ? " weiteres" : " weitere") : " more")
                                          : "");
-    for (size_t i = 0; i < 3; ++i) {
-        const std::string p = "mm.rare." + std::to_string(i) + ".";
-        if (i >= rr) {
-            for (const char* f : {"icon", "name", "sub"})
-                o.T(p + f, "");
-            continue;
-        }
-        const Row& r = rare[i];
-        const std::string when = WhenText(r.stay, r.need, s.h, de);
-        o.T(p + "icon", pic(r, 96, 58));
-        o.T(p + "name", name(r.item));
-        o.T(p + "sub", std::string{KindWord(r.k, de)} + ", " + when);
-    }
-    o.I("mm.rare.n", clk && xs.collect_ok ? static_cast<int64_t>(rr) : -1);
 }
 
 // WHY: a mystery island's layout, name, rocks, fruit, dig spots and bottles have no reader
@@ -680,14 +663,14 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     std::vector<Row> kind_rows[3], kind_finds[3];
     int wet[3] = {}, dry[3] = {};
     const auto in_book = [&](int k, uint16_t item) {
-        const auto& book = cat->Book(k);
+        const auto& book = cat->Critters(k);
         return std::any_of(book.begin(), book.end(), [&](const auto& c) { return c.item == item; });
     };
     for (int k = 0; k < 3; ++k) {
         std::vector<Row>& rows = kind_rows[k];
         std::vector<Row>& finds = kind_finds[k];
         if (ok)
-            for (const auto& c : cat->Critters(k)) {
+            for (const auto& c : cat->CritterRows(k)) {
                 if (xs.Collected(c.item))
                     continue;
                 if (!WildMonths(k, c.uid, c.item, s).Out(s.h))
@@ -698,19 +681,19 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
                     continue;
                 }
                 const auto* it = cat->FindItem(c.item);
-                // WHY: the dive table (SeafoodStatusParam) also holds the Pearl (UnitIconPearl) and the communicator part (UnitIconPirateQuest); ItemParam names the 40 creatures "FtrDiveFish.."
-                if (k == 2 && it && !it->res_name.starts_with("FtrDiveFish")) {
-                    finds.push_back({c.uid, c.item, 0});
+                if (!it || !museum::Takes(k, it->res_name)) {
+                    if (it && k == 2)
+                        finds.push_back({c.uid, c.item, 0});
                     continue;
                 }
                 dry[k] += k < 2 && CritterWeather(*cat, k, c.item) == 3;
-                rows.push_back({c.uid, c.item, it && it->price > 0 ? it->price / 4 : 0});
+                rows.push_back({c.uid, c.item, it->price > 0 ? it->price / 4 : 0});
             }
         std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.price > b.price; });
     }
     // WHY: patch_r1223fu30.py: the column beside the map is 881 px from the first pill, 18 px under the card's frame, to 18 px above it, 416 px wide from x 786; without a map the card runs from x 20 to x 1226
     constexpr int ListX = 786, ListW = 416, WideX = 44, WideW = 1158, ColGap = 24, Icon = 56, ColumnH = 881, CardFoot = 47, CardH = ColumnH + CardFoot, CardBox = 934,
-                  SeaH = 42, NoneH = 24, MoreGap = 18, MoreH = 20, Pool = 36, Disc = 48, Free = -1, Taken = -2;
+                  SeaH = 46, NoneH = 24, MoreGap = 18, MoreH = 20, Pool = 36, Disc = 48, Free = -1, Taken = -2;
     const int kinds = static_cast<int>(!kind_rows[0].empty()) + static_cast<int>(!kind_rows[1].empty()) + static_cast<int>(!kind_rows[2].empty());
     const int block_w = bare && kinds ? (WideW - ColGap * (kinds - 1)) / kinds : ListW;
     tourlist::Sizes sizes;

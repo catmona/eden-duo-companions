@@ -123,6 +123,12 @@ void SaveValues::Step(live::LiveSnapshot& s, uint64_t now) {
     s.held |= PutAll(stock, land, fresh, s.stock_ok, now, SaveGapMs, s.stock_catalog, s.stock_leif, s.stock_redd, s.stock_tailor);
     s.held |= PutAll(museum, land, fresh, s.donated_ok, now, SaveGapMs, s.donated);
     s.held |= PutAll(recipes, me, fresh, s.recipes_ok, now, SaveGapMs, s.recipe_collect);
+    if (s.storage_idle) {
+        storage = {};
+        return;
+    }
+    bool stored = !s.chest.empty();
+    s.held |= PutAll(storage, me, fresh, stored, now, SaveGapMs, s.chest, s.chest_hash);
 }
 
 void SceneValues::Step(live::LiveSnapshot& s, uint64_t now) {

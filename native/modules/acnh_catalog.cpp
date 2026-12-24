@@ -3,6 +3,7 @@
 
 #include "acnh_catalog.h"
 #include "acnh_flower_icon.h"
+#include "acnh_museum.h"
 
 #include <algorithm>
 #include <charconv>
@@ -184,20 +185,16 @@ bool Catalog::LoadLocked() {
         const char* res_col;
         const char* res_type;
         const char* family;
-        const char* item_kind;
     };
     static constexpr std::array<Kind, 3> kinds{{
-        {"ResNameField", "string32", "Layout_BookInsectIcon_", "Insect"},
-        {"ResName", "string64", "Layout_BookFishIcon_", "Fish"},
-        {"ResName", "string64", "Layout_BookDiveFishIcon_", "DiveFish"},
+        {"ResNameField", "string32", "Layout_BookInsectIcon_"},
+        {"ResName", "string64", "Layout_BookFishIcon_"},
+        {"ResName", "string64", "Layout_BookDiveFishIcon_"},
     }};
     const std::array<const Bcsv*, 3> status{insect, fish, seafood};
-    std::unordered_map<uint16_t, uint32_t> kinds_of;
-    for (const auto& it : items)
-        kinds_of.emplace(it.id, it.kind);
     for (size_t k = 0; k < kinds.size(); ++k) {
         const Bcsv* t = status[k];
-        critters[k].reserve(t->Rows());
+        critter_rows[k].reserve(t->Rows());
         for (size_t r = 0; r < t->Rows(); ++r) {
             Critter c;
             c.uid = static_cast<uint16_t>(t->U(r, K("UniqueID", "u16")));
@@ -206,9 +203,10 @@ bool Catalog::LoadLocked() {
             c.res = t->Str(r, K(kinds[k].res_col, kinds[k].res_type));
             if (!c.res.empty())
                 c.book_icon = kinds[k].family + c.res;
-            if (kinds_of.contains(c.item) && kinds_of[c.item] == Crc32(kinds[k].item_kind))
-                book[k].push_back(c);
-            critters[k].push_back(std::move(c));
+            const auto it = item_index.find(c.item);
+            if (it != item_index.end() && museum::Takes(static_cast<int>(k), items[it->second].res_name))
+                critters[k].push_back(c);
+            critter_rows[k].push_back(std::move(c));
         }
     }
     if (const Bcsv* t = npc)
@@ -332,16 +330,16 @@ const std::vector<Catalog::Critter>& Catalog::Critters(int kind) {
     return LoadLocked() ? critters[static_cast<size_t>(std::clamp(kind, 0, 2))] : none;
 }
 
-const std::vector<Catalog::Critter>& Catalog::Book(int kind) {
+const std::vector<Catalog::Critter>& Catalog::CritterRows(int kind) {
     static const std::vector<Critter> none;
     std::scoped_lock lock{mutex};
-    return LoadLocked() ? book[static_cast<size_t>(std::clamp(kind, 0, 2))] : none;
+    return LoadLocked() ? critter_rows[static_cast<size_t>(std::clamp(kind, 0, 2))] : none;
 }
 
 const Catalog::Critter* Catalog::FindCritter(int kind, uint16_t uid) {
     if (kind < 0 || kind > 2)
         return nullptr;
-    for (const auto& c : Critters(kind))
+    for (const auto& c : CritterRows(kind))
         if (c.uid == uid)
             return &c;
     return nullptr;

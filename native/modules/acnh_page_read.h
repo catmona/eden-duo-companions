@@ -7,6 +7,17 @@
 namespace acnh::page_read {
 using live::LiveSnapshot;
 
+inline live::Need Wanted(int page, bool home_drawn) {
+    live::Need n;
+    n.pockets = n.money = n.critters = n.recipes = n.chest = n.today = n.kabu = n.profile = true;
+    n.residents = n.museum = n.wish = n.scene = n.villagers = true;
+    // WHY: the phone's app (cExecContent) is told by the home grid's cursor
+    n.phone = true;
+    // WHY: LandMaking is 150,528 bytes of the save, and only Home draws the ground
+    n.island = page == 1 || page == 5 || home_drawn;
+    return n;
+}
+
 inline bool Pockets(const LiveSnapshot& s) {
     return s.pocket_slots > 0;
 }

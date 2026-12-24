@@ -437,8 +437,10 @@ Image Plates(Art& art, const ArtKey& key) {
     const theme::Scope raw{0};
     const Image plate = Card(art, pw, ph, fill, key.Num("r", 14));
     Image out{w, ch};
-    for (int k = 0; k < n; ++k)
-        draw::Composite(out, plate, k % cols * (pw + g), k / cols * (ph + g));
+    for (int k = 0; k < n; ++k) {
+        const int in_row = std::min(cols, n - k / cols * cols);
+        draw::Composite(out, plate, (w - in_row * pw - (in_row - 1) * g) / 2 + k % cols * (pw + g), k / cols * (ph + g));
+    }
     return out;
 }
 

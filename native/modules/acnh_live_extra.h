@@ -126,6 +126,16 @@ public:
     struct Need {
         bool book = false, today = false, map = false;
         bool daily = false; ///< checklist facts
+
+        void Leave(ExtraSnapshot& x) const {
+            x.collect_ok = x.collect_ok && book;
+            x.nmp_ok = x.nmp_ok && today;
+            x.visitors_ok = x.visitors_ok && today;
+            x.houses_ok = x.houses_ok && map;
+            x.rating_ok = x.rating_ok && map;
+            if (!today)
+                x.visitors.clear();
+        }
     };
     /// `s` = this sample's main snapshot (personal address, phone state, game weekday).
     void Sample(const Guest& g, const LiveSnapshot& s, const Need& need, ExtraSnapshot& out);

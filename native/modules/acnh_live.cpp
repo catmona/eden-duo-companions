@@ -143,6 +143,14 @@ uint64_t NowMs() {
     );
 }
 
+double NowMsFine() {
+#if EDEN_ACNH_LAB
+    if (now_held_ms.load(std::memory_order_relaxed) || now_offset_ms.load(std::memory_order_relaxed))
+        return static_cast<double>(NowMs());
+#endif
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
 bool Guest::Read(uint64_t at, void* out, size_t n) const {
     // WHY: read_memory checks the range itself (is_mapped first, MODULE_GUIDE 1.3)
     if (!at || !n || at > std::numeric_limits<uint64_t>::max() - n || !host.read_memory)
@@ -1118,7 +1126,6 @@ void Reader::ReadIsland(const Guest& g, uint64_t main_dat, LiveSnapshot& out) {
         island_source = main_dat;
         island_last_ms = 0;
     }
-    out.island_rev = island_rev;
     if (island_rev && now - island_last_ms < 1000)
         return;
     island_buf[0].resize(M::LandMakingSize);
@@ -1145,6 +1152,7 @@ void Reader::ReadIsland(const Guest& g, uint64_t main_dat, LiveSnapshot& out) {
 
 void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     ++out.serial;
+    out.storage_idle = !need.chest;
     out.game_gone = out.stage_ok = false;
     out.diag.clear();
     out.donated_ok = out.pockets_ok = out.tool_ok = false;
@@ -1258,9 +1266,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
         ReadScene(g, out);
     out.villagers.clear();
     out.villagers_ok = false;
-    if (((need.villagers && (out.stage_name == "MainField" || stage::NookTour(out.stage_name))) ||
-         out.stage_name == "Title") &&
-        !(dead_domains & DPlayer))
+    if (need.Villagers(out.stage_name) && !(dead_domains & DPlayer))
         ReadVillagers(g, out);
     if (need.pockets && need.scene)
         ReadPocketCursor(g, out);
@@ -1291,6 +1297,7 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
         if (out.land_id && out.land_id != island_land) {
             island_land = out.land_id;
             island_source = chest_source = 0;
+            out.land_making.clear(), out.field_blocks.clear(), out.island_rev = 0;
         }
         uint8_t name[20], wa[4];
         if (g.Read(main_dat + M::IslandName, name, sizeof name))
@@ -1617,6 +1624,7 @@ public:
     std::string lab_dir = lab::SwitchDir();
     bool lab_host = false;
     int lab_step = -1;
+    bool lab_island = false;
     lab::Scenario lab_scn;
     decltype(lab::Scenario::actions) lab_retry;
     decltype(lab::Scenario::actions) lab_note;
@@ -1687,6 +1695,7 @@ bool LabSample(Live& live, const EdenDsmodHostApi& host) {
             [&]() noexcept { ::new (static_cast<void*>(&live.publisher)) Publisher{live.services}; }();
             live.publisher.LabGatesSet(gates);
             live.shown = {};
+            live.lab_island = false;
             live.lab_retry.clear();
             LabActions(live);
         }
@@ -1738,6 +1747,7 @@ void LiveLabSet(Live* live, const lab::Scenario& scenario) {
         return;
     live->lab_host = true;
     live->lab_step = 0;
+    live->lab_island = false;
     live->lab_scn = scenario;
     live->lab_retry.clear();
     live->publisher.LabNewScenario();
@@ -1761,6 +1771,13 @@ void LiveSample(Live* live, const EdenDsmodHostApi& raw_host) {
 #endif
     if (!lab_on)
         live->reader.Sample(g, need, live->snap);
+#if EDEN_ACNH_LAB
+    if (lab_on) {
+        live::Need kept = need;
+        kept.island = live->lab_island = live->lab_island || need.island;
+        kept.Leave(live->snap);
+    }
+#endif
     const live::Now read{live->snap};
     live::LiveSnapshot& shown = live->shown.Step(live->snap, live::NowMs());
 #if EDEN_ACNH_LAB

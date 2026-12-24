@@ -128,7 +128,7 @@ int main() {
     const Bcsv t = Table({{"MayDay", "Term", 7, 5, 1}, {"MayDay", "Term", 9, 4, 29}, {"Carnival", "Global", 0, 0, 0, 0, 0, 2, 28}});
     for (const int hemi : {0, 1}) {
         const auto on = [&](int m, int d) { return Show(t, 2028, m, DayOf(2028, m, d), hemi); };
-        CHECK(When(on(4, 28), "May Day") == "tomorrow");
+        CHECK(When(on(4, 28), "May Day") == "Apr 29");
         CHECK(When(on(4, 29), "May Day") == "until May 7");
         for (const int d : {1, 7}) {
             const Page p = on(5, d);
@@ -140,7 +140,7 @@ int main() {
             CHECK(When(on(5, d), "May Day") == "Apr 29 - May 7");
         for (const int d : {21, 22}) {
             const Page p = Show(t, 2028, 5, DayOf(2028, 6, d), hemi);
-            CHECK(Carded(p, "Gemini") == "from May 21" && Carded(p, "Taurus") == "until May 20" && When(p, "Gemini").empty());
+            CHECK(Carded(p, "Gemini") == "from May 21" && Carded(p, "Taurus") == "until May 20" && When(p, "Gemini") == "May 21");
         }
         for (const int d : {1, 20, 21}) {
             CHECK(Today(on(6, d), "Gemini") == "until Jun 21");
@@ -160,8 +160,8 @@ int main() {
         CHECK(Listed(on(5, 1), "May Day") == 1);
         CHECK(Listed(on(5, 8), "May Day") == 0);
 
-        CHECK(When(on(2, 27), "Festivale") == "tomorrow");
-        CHECK(When(on(2, 28), "Festivale") == "today");
+        CHECK(When(on(2, 27), "Festivale") == "Feb 28");
+        CHECK(When(on(2, 28), "Festivale") == "Feb 28");
         CHECK(Listed(on(2, 28), "Festivale") == 1);
         Weather sunny;
         sunny.now = 1;

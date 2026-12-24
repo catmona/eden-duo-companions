@@ -63,7 +63,7 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
 
     const auto book = [&](uint16_t item) {
         for (int k = 0; k < 3; ++k)
-            for (const auto& c : cat->Book(k))
+            for (const auto& c : cat->Critters(k))
                 if (c.item == item)
                     return k;
         return -1;

@@ -159,6 +159,7 @@ struct SaveData {
 struct LiveSnapshot : SaveData {
     bool save_held = false;
     bool held = false;
+    bool storage_idle = false;
     bool clock_held = false;
     bool game_gone = false;
     uint64_t save_at = 0;
@@ -277,7 +278,64 @@ struct Need {
          phone = false, kabu = false, villagers = false, ///< kabu: the turnip prices alone
          museum = false, ///< the donation list alone (critters reads it too)
          wish = false;   ///< the one flag with today's wishes
+    bool Villagers(std::string_view stage) const {
+        return stage == "Title" || (villagers && (stage == "MainField" || stage::NookTour(stage)));
+    }
+    void Leave(LiveSnapshot& s) const;
 };
+
+inline void Need::Leave(LiveSnapshot& s) const {
+    const LiveSnapshot none;
+    s.storage_idle = !chest;
+    if (!pockets && !money && !recipes) {
+        s.pockets = none.pockets, s.pocket_slots = 0, s.worn = none.worn;
+        s.wallet = -1, s.pockets_ok = false;
+    }
+    if (!money)
+        s.miles = s.bank = s.house_loan = s.house_paid = -1, s.house_level = s.chest_cap = -1;
+    if (!chest)
+        s.chest.clear(), s.chest_hash = 0;
+    if (!critters)
+        s.caught = none.caught;
+    if (!critters && !museum)
+        s.donated.clear(), s.donated_ok = false;
+    if (!wish)
+        s.wish = -1;
+    if (!recipes) {
+        s.recipe_collect = s.recipe_made = s.recipe_new = s.recipe_fav = none.recipe_collect;
+        s.recipes_ok = false;
+    }
+    if (!phone && !recipes)
+        s.flags_ok = false, s.event_flags = none.event_flags;
+    if (!phone)
+        s.phone_ui = {}, s.phone_ui_torn = false, s.app_defs.clear();
+    if (!today && !profile) {
+        s.nmp_order.clear(), s.nmp_flags = none.nmp_flags, s.nmp_reward = s.nmp_bonus = none.nmp_reward;
+        s.birth_m = s.birth_d = s.reg_m = s.reg_d = 0, s.reg_y = 0, s.fruit = none.fruit;
+    }
+    if (!today && !kabu)
+        s.kabu_ok = false, s.kabu_sun = 0, s.kabu = none.kabu, s.kabu_pat = none.kabu_pat;
+    if (!today) {
+        s.weather_today = s.visitor_today = s.visitor_wday = -1, s.visitor_label.clear();
+        s.visitor_ok = s.stock_ok = s.cranny_ok = false;
+        s.stock_catalog = none.stock_catalog, s.stock_leif = none.stock_leif, s.stock_redd = none.stock_redd;
+        s.stock_tailor = none.stock_tailor, s.stock_cranny = none.stock_cranny;
+    }
+    if (!residents && !island)
+        s.residents = none.residents, s.residents_ok = false, s.structures.clear();
+    if (!island)
+        s.land_making.clear(), s.field_blocks.clear(), s.island_rev = 0;
+    if (!scene) {
+        s.phone_ok = s.player_ok = s.camera_ok = s.player_gone = s.scene_ok = false;
+        s.free = s.phone_open = s.bag_open = s.loading = false;
+        s.phone = s.player = s.camera = {};
+        s.actor_at = 0, s.talk_label.clear(), s.talk_near.clear();
+    }
+    if (!pockets || !scene)
+        s.bag_cursor = -1, s.worn_open = false;
+    if (!Villagers(s.stage_name))
+        s.villagers.clear(), s.villagers_ok = false;
+}
 
 /// Guest memory over the host API (bounded, fail-closed reads).
 class Guest {
@@ -413,6 +471,8 @@ bool DecodeEncryptedInt(const uint8_t* p, int64_t& value);
 int Weekday(int y, int m, int d);
 /// Monotonic milliseconds.
 uint64_t NowMs();
+/// The same clock with its part of a millisecond, for a slide's place.
+double NowMsFine();
 
 int SceneStructure(std::string_view name);
 

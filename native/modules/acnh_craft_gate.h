@@ -16,6 +16,8 @@ struct CraftGate {
     bool customized = false; ///< the camera went to cItemMenu on this visit
     bool pair_seen = false;
     uint64_t pair_since = 0;
+    bool here = false;
+    Verdict last = None;
 
     constexpr void Reset() { *this = CraftGate{}; }
 
@@ -26,10 +28,19 @@ struct CraftGate {
 
     /// One tick. `ok`: player and camera states were read; `phone_open`: the phone is up (never a workbench screen).
     constexpr Verdict Step(bool ok, std::string_view player, std::string_view camera, bool phone_open, uint64_t now) {
+        if (!ok && !phone_open)
+            return last;
         if (!Visit(ok, player, phone_open)) {
             Reset();
             return None;
         }
+        here = true;
+        last = Read(player, camera, now);
+        return last;
+    }
+
+private:
+    constexpr Verdict Read(std::string_view player, std::string_view camera, uint64_t now) {
         if (player == "cFtrWorkbenchMaking" || player == "cFtrWorkbenchGetDemo") {
             customized = false;
             pair_seen = false;
@@ -53,6 +64,24 @@ struct CraftGate {
             pair_since = now;
         }
         return now - pair_since >= DwellMs ? Craft : None;
+    }
+};
+
+struct CraftPage {
+    bool up = false;
+    bool shut = false;
+
+    constexpr void Step(bool craft, bool at_bench) {
+        up = craft;
+        shut = shut && at_bench;
+    }
+
+    constexpr void Pick(int page) {
+        shut = page != 4 && (up || shut);
+    }
+
+    constexpr bool Shown() const {
+        return up && !shut;
     }
 };
 

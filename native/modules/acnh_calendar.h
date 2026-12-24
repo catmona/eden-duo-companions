@@ -24,6 +24,8 @@ int64_t DayOf(int y, int m, int d);
 Date DateOf(int64_t day);
 int WeekdayOf(int64_t day);
 int MonthDays(int y, int m);
+/// the day a birthday is kept on in year y: the game keeps February 29 on February 28 in a year without it
+int BirthdayIn(int y, int m, int d);
 
 /// Does the CalendarEventParam row fall on that day? hemi 0 north, 1 south, -1 unknown (then only
 /// rows that are the same in both).
@@ -91,8 +93,13 @@ struct Names {
     std::function<int(const std::string&)> width;
 };
 
+struct DaySign {
+    std::string pic, name;
+};
+DaySign SignOf(std::string_view label, Tongue t);
+
 struct Weather {
-    int now = -1, next = -1, hour = 0;
+    int now = -1, next = -1, hour = 0, clock = -1;
     bool night = false; // WHY: the game's night is 7 PM to 6 AM: a moon sky, and "Sunny" reads "Clear"
 };
 
@@ -122,15 +129,27 @@ struct View {
     uint32_t change = 1;
     int plate_slot = -1;
     std::array<int, 6> row_slot{-1, -1, -1, -1, -1, -1};
+    int64_t today = 0, turn_ms = 0;
+    bool list = false;
+    std::array<int64_t, Slots> tile{};
+    std::array<std::array<int, 2>, Slots> tile_at{};
+    int touch = -1, touch_x = 0, touch_y = 0;
+    int64_t touch_ms = 0;
 
     bool Loaded() const {
         return loaded == (1u << Slots) - 1;
     }
-    /// the module actions cal_*
+    void Turn(int64_t game_day, int64_t now_ms);
+    void Tiles(bool fresh);
+    int Finger(bool down, double x, double y, int64_t now_ms);
     bool Do(std::string_view action, int64_t a, int64_t today, int64_t now_ms);
     int FreeSlot(int64_t today) const;
+    int64_t Day() const;
+    std::vector<int> On(int64_t day) const;
 };
 
+constexpr int HoldDayMs = 500, TurnDrawMs = 200, HoldTileMs = 600, HoldSlop = 12, RingFromMs = 100, RingFullMs = 150;
+constexpr int TileX = 106, TileY = 198, TileW = 245, TileH = 144, TileDx = 261, TileDy = 156, TileCols = 4, TileRows = 4, HintDy = 34;
 constexpr int Pitch5 = 157, Pitch6 = 130;
 // WHY: the manifest's day-sheet event line (cal.sh.ev, checked by patch_r1221fu19.py SHEET_EV_W) is one 26 px line this wide
 inline constexpr int SheetEvW = 822;

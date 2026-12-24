@@ -57,11 +57,12 @@ void Publisher::BuildTour(const live::LiveSnapshot& s) {
     uint64_t key = Mix(Mix(0x7041, static_cast<uint64_t>(id + 1)), static_cast<uint64_t>(look));
     key = Mix(key, me ? (uint64_t(std::lround(me_x)) << 32 | uint64_t(std::lround(me_y))) + 1 : 0);
     key = Mix(MixStr(key, vil), vil.empty() ? 0 : (uint64_t(std::lround(vil_x)) << 32 | uint64_t(std::lround(vil_y))));
-    key = Mix(key, static_cast<uint64_t>(lang + 2));
+    key = Mix(Mix(key, static_cast<uint64_t>(lang + 2)), static_cast<uint64_t>(p.field + 1) << 32 | static_cast<uint32_t>(p.item + 1));
     if (o_tour.key == key)
         return;
     o_tour.Clear();
     o_tour.key = key;
+    o_tour.I("mz.tour.on", p.field >= 0 ? 1 : 0);
     o_tour.I("mz.me.on", me ? 1 : 0);
     o_tour.I("mz.me.x", me ? PanelX + std::lround(me_x) : 0);
     o_tour.I("mz.me.y", me ? PanelY + std::lround(me_y) : 0);

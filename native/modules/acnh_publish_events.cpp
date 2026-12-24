@@ -8,7 +8,6 @@
 #include "acnh_publish_detail.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cstdio>
 #include <string_view>
 
@@ -174,10 +173,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     const bool de = lang == static_cast<int>(Lang::EUde);
     const auto L = [de](const char* en, const char* dt) { return std::string{de ? dt : en}; };
-    const uint64_t now_ms = static_cast<uint64_t>(
-        std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::steady_clock::now().time_since_epoch())
-            .count());
+    const uint64_t now_ms = live::NowMs();
     const int64_t gd = s.clock_ok ? GameDay(s) : 0;
     const int gw = s.clock_ok ? WeekdayOf(gd) : -1;
 
@@ -450,20 +446,12 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         rd.residents = s.residents_ok;
         const bool real = whole_read && ev_new::Complete(rd);
         const int64_t at = ev_new.Step(keys, real, now_full);
+        ev_bar_new.Step(keys, gd);
         o.I("ev.new.ms", at == ev_new::None ? at
                                             : chk_pop::Stamp(static_cast<uint64_t>(at), static_cast<uint64_t>(now_full),
                                                              motion::BreatheMs, ev_new::None));
     }
     ev_live_n = static_cast<int>(live.size());
-    {
-        std::vector<std::string> ids;
-        for (size_t i = 0; i < live.size(); ++i)
-            ids.push_back(ev_new::Id(live[i], live_vis[i], kat_by_talk));
-        std::sort(ids.begin(), ids.end());
-        ev_bar_sig = Mix(0xba5, static_cast<uint64_t>(gd));
-        for (const auto& id : ids)
-            ev_bar_sig = MixStr(ev_bar_sig, id);
-    }
     o.I("ev.live.n", static_cast<int64_t>(live.size()));
     {
         const size_t n = std::min<size_t>(live.size(), 3);
@@ -673,7 +661,7 @@ void Publisher::UpdateMuseum(const live::LiveSnapshot& s) {
                 items = book_items[k];
             if (k < 3) {
                 if (items.empty())
-                    for (const auto& c : cat->Book(k))
+                    for (const auto& c : cat->Critters(k))
                         items.push_back(static_cast<uint16_t>(c.item));
                 continue;
             }

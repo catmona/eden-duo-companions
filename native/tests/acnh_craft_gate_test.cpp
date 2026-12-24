@@ -85,5 +85,56 @@ constexpr bool A_craft_is_one_visit() {
            !CraftGate::Visit(true, "cWait", false) && !CraftGate::Visit(true, "cFtrWorkbenchThinking", true) && !CraftGate::Visit(false, "cFtrWorkbenchThinking", false);
 }
 static_assert(A_craft_is_one_visit());
+constexpr bool An_unread_state_keeps_the_last_word() {
+    CraftGate g;
+    g.Step(true, "cFtrWorkbenchThinking", "cTalkFtrAction", false, 0);
+    const auto up = g.Step(true, "cFtrWorkbenchThinking", "cTalkFtrAction", false, D);
+    const auto unread = g.Step(false, "", "", false, D + 600);
+    const auto again = g.Step(true, "cFtrWorkbenchThinking", "cTalkFtrAction", false, D + 700);
+    const auto phone = g.Step(false, "", "", true, D + 800);
+    g.Step(true, "cFtrWorkbenchMaking", "cTalkFtrAction", false, D + 900);
+    const auto left = g.Step(true, "cWait", "cNormalRoom", false, D + 1000);
+    const auto after = g.Step(false, "", "", false, D + 1100);
+    return up == CraftGate::Craft && unread == CraftGate::Craft && again == CraftGate::Craft && phone == CraftGate::None &&
+           left == CraftGate::None && after == CraftGate::None;
+}
+static_assert(An_unread_state_keeps_the_last_word());
+
+constexpr bool A_picked_page_stays_until_the_bench_is_left() {
+    acnh::CraftPage p;
+    p.Step(true, true);
+    const bool up = p.Shown();
+    p.Pick(5);
+    const bool shut = !p.Shown();
+    p.Step(false, true);
+    p.Step(true, true);
+    const bool still = !p.Shown();
+    p.Pick(4);
+    const bool back = p.Shown();
+    p.Pick(5);
+    p.Step(false, false);
+    p.Step(true, true);
+    return up && shut && still && back && p.Shown();
+}
+static_assert(A_picked_page_stays_until_the_bench_is_left());
+constexpr bool A_second_page_picked_while_the_list_is_down_keeps_it_shut() {
+    acnh::CraftPage p;
+    p.Step(true, true);
+    p.Pick(5);
+    p.Step(false, true);
+    p.Pick(2);
+    p.Step(true, true);
+    const bool shut = !p.Shown();
+    p.Pick(4);
+    return shut && p.Shown();
+}
+static_assert(A_second_page_picked_while_the_list_is_down_keeps_it_shut());
+constexpr bool A_page_picked_before_the_list_does_not_shut_it() {
+    acnh::CraftPage p;
+    p.Pick(5);
+    p.Step(true, true);
+    return p.Shown();
+}
+static_assert(A_page_picked_before_the_list_does_not_shut_it());
 
 int main() { return 0; }

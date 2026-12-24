@@ -72,7 +72,7 @@ int64_t BornKey(const live::LiveSnapshot::Resident& r) {
 }
 
 void Publisher::PublishHomeBar(const EdenDsmodHostApi& host) {
-    const home_bar::Frame f = home_bar.Step(live::NowMs(), ev_live_n, ev_bar_sig);
+    const home_bar::Frame f = home_bar.Step(live::NowMs(), ev_live_n, ev_bar_new.n);
     bar_rows = f.rows;
     map_dy_now = f.dy;
     bar_sink_now = f.sink;
@@ -90,10 +90,10 @@ void Publisher::PublishHomeBar(const EdenDsmodHostApi& host) {
 void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
     const auto no_edge = [&] {
         swim_pin = SwimPin{};
-        if (host.publish_i64) {
-            host.publish_i64(host.userdata, "player.edge", 0);
-            host.publish_i64(host.userdata, "player.water", kWaterDry);
-        }
+        Out off;
+        off.I("player.edge", 0);
+        off.I("player.water", kWaterDry);
+        Emit(host, off);
     };
     if (!s.pos_ok || !host.publish_f64)
         return no_edge();
@@ -107,34 +107,34 @@ void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapsho
     }
     const EdgeFrame frame = CardFrameAt(bar_rows, rib_w_px, map_dy_now, bar_sink_now);
     const auto at = PlayerPinSpot(x, z);
-    host.publish_f64(host.userdata, "player.x", at[0]);
-    host.publish_f64(host.userdata, "player.z", at[1]);
+    o_pin.Clear();
+    o_pin.F("player.x", at[0]);
+    o_pin.F("player.z", at[1]);
     const auto home = scene == "MainField" ? PlayerHomeSpot(x, z, frame) : at;
-    host.publish_f64(host.userdata, "player.hx", home[0]);
-    host.publish_f64(host.userdata, "player.hz", home[1]);
+    o_pin.F("player.hx", home[0]);
+    o_pin.F("player.hz", home[1]);
     swim_pin.Update(x, z, scene == "MainField" && s.player_ok ? WaterOf(s.player.name) : kWaterDry, live::NowMs(), frame);
-    host.publish_f64(host.userdata, "map.edge.vx0", frame.x0);
-    host.publish_f64(host.userdata, "map.edge.vx1", frame.x1);
-    host.publish_f64(host.userdata, "map.edge.vy0", -frame.card_z1);
-    host.publish_f64(host.userdata, "map.edge.vy1", -frame.z0);
-    if (host.publish_i64) {
-        host.publish_i64(host.userdata, "player.edge", swim_pin.edge ? 1 : 0);
-        host.publish_i64(host.userdata, "player.edge.a", swim_pin.angle);
-        host.publish_i64(host.userdata, "player.water", swim_pin.water);
-    }
+    o_pin.F("map.edge.vx0", frame.x0);
+    o_pin.F("map.edge.vx1", frame.x1);
+    o_pin.F("map.edge.vy0", -frame.card_z1);
+    o_pin.F("map.edge.vy1", -frame.z0);
+    o_pin.I("player.edge", swim_pin.edge ? 1 : 0);
+    o_pin.I("player.edge.a", swim_pin.angle);
+    o_pin.I("player.water", swim_pin.water);
     if (swim_pin.edge) {
-        host.publish_f64(host.userdata, "player.edge.gx", swim_pin.gx);
-        host.publish_f64(host.userdata, "player.edge.gz", swim_pin.gz);
-        host.publish_f64(host.userdata, "player.edge.ax", swim_pin.ArrowX());
-        host.publish_f64(host.userdata, "player.edge.az", swim_pin.ArrowZ());
+        o_pin.F("player.edge.gx", swim_pin.gx);
+        o_pin.F("player.edge.gz", swim_pin.gz);
+        o_pin.F("player.edge.ax", swim_pin.ArrowX());
+        o_pin.F("player.edge.az", swim_pin.ArrowZ());
         if (host.publish_text) {
             const std::string d = "&d=" + std::to_string(swim_pin.far);
             const std::string glow = std::string{Key} + "map/edge/glow?e=" + std::to_string(swim_pin.ribbon ? kEdgeRibbon : swim_pin.side) + d;
             const std::string arrow = std::string{Key} + "map/edge/arrow?a=" + std::to_string(swim_pin.dir) + d;
-            host.publish_text(host.userdata, "map.edge.glow.key", glow.c_str());
-            host.publish_text(host.userdata, "map.edge.arrow.key", arrow.c_str());
+            o_pin.T("map.edge.glow.key", glow);
+            o_pin.T("map.edge.arrow.key", arrow);
         }
     }
+    Emit(host, o_pin);
 }
 
 // WHY: no save field holds where a villager is, so one without a live spot sits on their house
@@ -367,6 +367,8 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
                               (s.villagers_ok ? "whole" : s.villagers.empty() ? "none" : "partial") + ":" + sig;
         host.log(host.userdata, EDEN_DSMOD_LOG_INFO, l.c_str());
     }
+    o_npc.Clear();
+    o_npc.I("npc.on", island ? 1 : 0);
     for (int i = 0; i < VillagerSlots; ++i) {
         const std::string p = "npc." + std::to_string(i) + ".";
         const bool on = i < static_cast<int>(b.size());
@@ -391,15 +393,15 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
                 key = make(x.still ? head * 4 / 5 : head, x.cat == 3 ? "&rim=f7cf46&fill=fff3c4" : "");
                 hkey = make(head * 6 / 5, "&ring=ed9a21&fill=ed9a21");
             }
-            host.publish_text(host.userdata, (p + name).c_str(), key.c_str());
-            host.publish_text(host.userdata, (p + ringed).c_str(), hkey.c_str());
+            o_npc.T(p + name, key);
+            o_npc.T(p + ringed, hkey);
         };
         badge(50, 96, "key", "hkey");
         badge(70, 128, "zkey", "zhkey");
-        host.publish_f64(host.userdata, (p + "x").c_str(), on ? b[i].x : -9999.0);
-        host.publish_f64(host.userdata, (p + "z").c_str(), on ? b[i].z : -9999.0);
-        host.publish_f64(host.userdata, (p + "cat").c_str(), on ? b[i].cat : 0);
-        host.publish_f64(host.userdata, (p + "e").c_str(), on ? b[i].e : -1);
+        o_npc.F(p + "x", on ? b[i].x : -9999.0);
+        o_npc.F(p + "z", on ? b[i].z : -9999.0);
+        o_npc.F(p + "cat", on ? b[i].cat : 0);
+        o_npc.F(p + "e", on ? b[i].e : -1);
     }
     villager_shown.clear();
     plate_badges.clear();
@@ -414,10 +416,10 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
     const std::string chip = std::string{Key} + "ui/map/marker?s=40&c=68&dy=4";
     const std::string wl = NpcLabel("Wisp"), wisp = wl.empty() ? std::string{"gstA"} : wl;
     const std::string_view r0 = who.empty() ? std::string_view{wisp} : who[0], r1 = who.size() > 1 ? who[1] : r0;
-    host.publish_text(host.userdata, "map.fchip.0", (chip + "&npc=" + std::string{r0}).c_str());
-    host.publish_text(host.userdata, "map.fchip.1",
-                      (chip + "&in=0&npc=" + std::string{r1}).c_str());
-    host.publish_text(host.userdata, "map.fchip.2", (chip + "&rim=f7cf46&fill=fff3c4&npc=" + wisp).c_str());
+    o_npc.T("map.fchip.0", chip + "&npc=" + std::string{r0});
+    o_npc.T("map.fchip.1", chip + "&in=0&npc=" + std::string{r1});
+    o_npc.T("map.fchip.2", chip + "&rim=f7cf46&fill=fff3c4&npc=" + wisp);
+    Emit(host, o_npc);
 }
 
 std::array<long, 2> Publisher::FacPlate(const std::array<double, 5>& f, const live::LiveSnapshot& s, bool res) const {
@@ -432,6 +434,7 @@ std::array<long, 2> Publisher::FacPlate(const std::array<double, 5>& f, const li
 void Publisher::PublishVillagerFocus(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
     if (!host.publish_i64 || !host.publish_text)
         return;
+    o_focus.Clear();
     for (const bool res : {false, true})
         for (const auto& f : res ? res_fac_plates : fac_plates) {
             if (res && f[0] < mres_label.size() && !mres_label[static_cast<size_t>(f[0])].empty() &&
@@ -439,8 +442,8 @@ void Publisher::PublishVillagerFocus(const EdenDsmodHostApi& host, const live::L
                 continue;
             const auto at = FacPlate(f, s, res);
             const std::string q = "map.sel." + std::to_string(static_cast<int>(f[0])) + ".";
-            host.publish_i64(host.userdata, (q + "px").c_str(), at[0]);
-            host.publish_i64(host.userdata, (q + "py").c_str(), at[1]);
+            o_focus.I(q + "px", at[0]);
+            o_focus.I(q + "py", at[1]);
         }
     for (size_t e = 0; e < mres_label.size(); ++e) {
         if (mres_label[e].empty())
@@ -460,12 +463,12 @@ void Publisher::PublishVillagerFocus(const EdenDsmodHostApi& host, const live::L
         const auto shown = villager_shown.find(mres_label[e]);
         const float ringx = shown != villager_shown.end() ? shown->second.first : x;
         const std::string p = "mres." + std::to_string(e) + ".", q = "map.sel." + std::to_string(e) + ".";
-        host.publish_i64(host.userdata, (p + "rx0").c_str(), std::lround(x - kZoomTile));
-        host.publish_i64(host.userdata, (p + "rx1").c_str(), std::lround(x + kZoomTile));
-        host.publish_i64(host.userdata, (p + "ry0").c_str(), -std::lround(z + kZoomH / 4.f));
-        host.publish_i64(host.userdata, (p + "ry1").c_str(), -std::lround(z - kZoomH / 4.f));
-        host.publish_i64(host.userdata, (q + "x").c_str(), std::lround(ringx * 10.f));
-        host.publish_i64(host.userdata, (q + "y").c_str(), std::lround(z * 10.f));
+        o_focus.I(p + "rx0", std::lround(x - kZoomTile));
+        o_focus.I(p + "rx1", std::lround(x + kZoomTile));
+        o_focus.I(p + "ry0", -std::lround(z + kZoomH / 4.f));
+        o_focus.I(p + "ry1", -std::lround(z - kZoomH / 4.f));
+        o_focus.I(q + "x", std::lround(ringx * 10.f));
+        o_focus.I(q + "y", std::lround(z * 10.f));
         const SelView v = ResSelView(x, z, bar_rows);
         const bool out = it != villager_last.end();
         const double bx = shown != villager_shown.end() && out ? shown->second.first : ringx,
@@ -475,16 +478,14 @@ void Publisher::PublishVillagerFocus(const EdenDsmodHostApi& host, const live::L
                                        by - (out ? kSelBadgeUpPx : kHouseUpPx),
                                        e < mres_plate_w.size() ? mres_plate_w[e] : ResPlateW(nullptr, "ui", {}), bar_rows,
                                        PlateKeep(v, true, plate_icons, plate_badges, s));
-        host.publish_i64(host.userdata, (q + "px").c_str(), std::lround(v.X(plate[0]) * 10));
-        host.publish_i64(host.userdata, (q + "py").c_str(), std::lround(v.Z(plate[1]) * 10));
+        o_focus.I(q + "px", std::lround(v.X(plate[0]) * 10));
+        o_focus.I(q + "py", std::lround(v.Z(plate[1]) * 10));
         for (int bnd = 0; bnd < kIconBands; ++bnd)
-            host.publish_text(host.userdata, (q + "hk" + std::to_string(bnd)).c_str(),
-                              RingKey(IconBandScale(bnd), it != villager_last.end() ? 0 : HouseHalf).c_str());
-        host.publish_text(host.userdata, (q + "pk").c_str(),
-                          (e < mres_sel.size() && !mres_sel[e].empty() ? mres_sel[e] + "&part=2&mid=1"
-                                                                       : std::string{Key} + "map/none")
-                              .c_str());
+            o_focus.T(q + "hk" + std::to_string(bnd), RingKey(IconBandScale(bnd), it != villager_last.end() ? 0 : HouseHalf));
+        o_focus.T(q + "pk", e < mres_sel.size() && !mres_sel[e].empty() ? mres_sel[e] + "&part=2&mid=1"
+                                                                       : std::string{Key} + "map/none");
     }
+    Emit(host, o_focus);
 }
 
 void Publisher::BuildMap(const live::LiveSnapshot& s) {
@@ -492,6 +493,8 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
     if (xs.houses_ok)
         houses_save = s.main_dat;
     const bool houses = xs.houses_ok || (houses_save && houses_save == s.main_dat && !xs.npc_houses.empty());
+    if (s.land_id && std::exchange(island_land, s.land_id) != s.land_id)
+        island_rev_sent = 0;
     const uint32_t map_rev = s.island_rev * 4u + (static_cast<uint32_t>(xs.hotel_state + 1) & 3u);
     if (s.island_rev && map_rev != island_rev_sent &&
         s.land_making.size() == live::M::LandMakingSize &&
@@ -1051,7 +1054,7 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
         std::unordered_set<uint16_t> donated(s.donated.begin(), s.donated.end());
         const std::vector<int> sky = WildSky();
         for (int k : {1})
-            for (const auto& c : cat->Book(k)) {
+            for (const auto& c : cat->Critters(k)) {
                 if (donated.contains(c.item))
                     continue;
                 const critday::Stay stay = critday::Next(WildMonths(k, c.uid, c.item, s), CritterWeather(*cat, k, c.item), sky, s.h, s.h, s.h + 1);
@@ -1131,7 +1134,7 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     int pk = 0;
     std::set<uint16_t> fish;
     if (cat)
-        for (const auto& c : cat->Book(1))
+        for (const auto& c : cat->Critters(1))
             fish.insert(c.item);
     for (const uint16_t id : mus_give) {
         if (pk >= 6)
@@ -1227,7 +1230,7 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
     if (ok) {
         std::unordered_set<uint16_t> donated(s.donated.begin(), s.donated.end());
         const std::vector<int> sky = WildSky();
-        for (const auto& c : cat->Book(kind)) {
+        for (const auto& c : cat->Critters(kind)) {
             const critday::Months m = WildMonths(kind, c.uid, c.item, s);
             const int need = CritterWeather(*cat, kind, c.item);
             const facts::May here = critday::At(m, need, sky, s.h, s.h);
@@ -1352,7 +1355,7 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
 }
 
 void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, const char* px) {
-    const auto& w = fw.Counts();
+    const auto w = OwnDay();
     const facts::Sky sky = facts::Read(WeatherDay(), s.h);
     const bool wet_now = facts::Wet(sky.now), snow = facts::Snow(wet_now ? sky.now : sky.next_type);
     const int wet_from = !sky.fell ? sky.next : -1;

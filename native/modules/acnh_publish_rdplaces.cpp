@@ -199,6 +199,8 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
     o.I("rp.on", on ? scr : 0);
     o.I("rp.base", base);
     o.I("rs.on", 0);
+    for (const auto& [n, v] : rs_words.texts)
+        o.T(n, v);
     rs_up = false;
     o.I("rv.on", 0);
     o.T("rv.pic", "");
@@ -1067,10 +1069,13 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         o.SetI("rp.on", 0);
         o.SetI("rs.on", 1);
         rs_up = true;
-        o.T("rs.pic", sh_pic);
-        o.T("rs.kind", sh_kind);
-        o.T("rs.big", sh_big);
-        o.T("rs.sub", sh_sub);
+        rs_words.Clear();
+        rs_words.T("rs.pic", sh_pic);
+        rs_words.T("rs.kind", sh_kind);
+        rs_words.T("rs.big", sh_big);
+        rs_words.T("rs.sub", sh_sub);
+        for (const auto& [n, v] : rs_words.texts)
+            o.SetT(n, v);
         o.T("rp.row", kRow[scr]);
         o.key = Mix(Mix(Mix(0x5ee7, static_cast<uint64_t>(scr)), std::hash<std::string>{}(sh_big)),
                     std::hash<std::string>{}(sh_kind + "|" + sh_sub));

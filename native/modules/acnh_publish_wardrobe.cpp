@@ -215,7 +215,7 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
     }
     const int spare = n ? std::max(0, (E - X - sum) / n) : 0;
     o_ward.I("ward.n", n);
-    o_ward.T("txt.ward.nof", std::to_string(stored) + " of " + std::to_string(n));
+    o_ward.T("txt.ward.nof", Num(stored) + " of " + Num(n));
     int x = X;
     for (int i = 0; i < MaxCols; ++i) {
         const std::string p = "ward.c" + std::to_string(i) + ".";
@@ -223,6 +223,9 @@ void Publisher::BuildWardrobe(const live::LiveSnapshot& s) {
             o_ward.T("txt." + p + "name", "");
             o_ward.T("txt." + p + "sname", "");
             o_ward.T(p + "disc", "");
+            // WHY: the page's slots have no gate, an empty text or picture hides them, so the runtime reads their places at every count
+            o_ward.I(p + "cx", 2000);
+            o_ward.I(p + "dx", 2000);
             continue;
         }
         const uint16_t c = of.colours[static_cast<size_t>(i)];
