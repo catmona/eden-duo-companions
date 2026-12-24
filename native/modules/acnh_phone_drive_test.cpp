@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "acnh_phone_drive.h"
+
+#include <map>
+
 #include "acnh_test_world.h"
 
 using namespace acnh;
@@ -134,8 +137,35 @@ void ATornTickHoldsThePressBack() {
 }
 }
 
+int Buttons(const std::string& press) {
+    std::map<std::string, int64_t> sent;
+    SendPress(press, [&](const char* point, int64_t x) { sent[point] = x; });
+    int on = 0;
+    for (const auto& [point, x] : sent)
+        on += point != "pdrv.pending" && x > 0;
+    CHECK(sent.size() == 11 && sent.count("pdrv.pending") == 1);
+    CHECK(on == 0 || sent["pdrv.pending"] == 1);
+    CHECK(sent["pdrv.pending"] == (press.empty() ? 0 : 1));
+    return on;
+}
+
+void AButtonIsSentWithPending() {
+    CHECK(Buttons("") == 0);
+    for (const auto& [button, point] : PressPoints)
+        CHECK(Buttons(std::string{button}) == 1);
+    Drive a;
+    int pressed = 0;
+    for (int i = 0; i < 5; ++i)
+        pressed += Buttons(a.Tick(Closed()));
+    for (const int cursor : {0, 2})
+        for (int i = 0; i < 12; ++i)
+            pressed += Buttons(a.Tick(Grid(cursor)));
+    CHECK(pressed == 3);
+}
+
 int main() {
     AReadTickPresses();
+    AButtonIsSentWithPending();
     NoPressWhileAGateIsUnread();
     ATapThatCannotPressIsDropped();
     ATornTickHoldsThePressBack();

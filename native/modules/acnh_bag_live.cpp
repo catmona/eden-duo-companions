@@ -15,6 +15,7 @@
 #include "acnh_catalog.h"
 #include "acnh_lang.h"
 #include "acnh_live.h"
+#include "acnh_phone_drive.h"
 #include "acnh_pins.h"
 
 namespace acnh::bag {
@@ -58,11 +59,6 @@ const PubNames& Names() {
     }();
     return n;
 }
-
-constexpr std::pair<std::string_view, const char*> PdrvButtons[] = {
-    {"a", "pdrv.a"},   {"b", "pdrv.b"},       {"x", "pdrv.x"},       {"zl", "pdrv.zl"},
-    {"up", "pdrv.up"}, {"down", "pdrv.down"}, {"left", "pdrv.left"}, {"right", "pdrv.right"},
-    {"l", "pdrv.l"},   {"r", "pdrv.r"}};
 
 enum AddrId : size_t {
     AKindGot,   // WHY: GOT -> kind table {u32 count, +8 u16[]} per ItemParam row (HoldCmd 0x307fb6c)
@@ -1110,10 +1106,8 @@ void Writer::Sample(const EdenDsmodHostApi& host, const live::Guest& g, const li
               : std::string{});
     }
     if (DriveBusy()) {
-        I("pdrv.pending", press.empty() ? 0 : 1);
         I("pdrv.idle", 0);
-        for (const auto& [b, name] : PdrvButtons)
-            I(name, press == b ? 1 : 0);
+        SendPress(press, I);
     }
 }
 

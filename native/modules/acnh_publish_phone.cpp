@@ -105,10 +105,8 @@ void Publisher::DrivePhone(const live::Now& s, Out& o) {
     if (!phone_available)
         pdrv.Drop();
     const std::string press = pdrv.Step(s, s.MayPressPhone(phone_available), live::NowMs());
-    o.I("pdrv.pending", press.empty() ? 0 : 1);
     o.I("pdrv.idle", pdrv.Busy() ? 0 : 1);
-    for (const char* b : {"a", "b", "x", "zl", "up", "down", "left", "right", "l", "r"})
-        o.I(std::string{"pdrv."} + b, press == b ? 1 : 0);
+    SendPress(press, [&](const char* point, int64_t x) { o.I(point, x); });
 }
 
 }
