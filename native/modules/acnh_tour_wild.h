@@ -38,7 +38,7 @@ inline bool TourFits(const Bcsv& tour, size_t row, bool boat) {
     return !tour.Has(type) || (tour.U(row, type) == Crc32("Kappei")) == boat;
 }
 
-// WHY: a Nook tour island gets one wasp nest in a tree (0x11045b0, 3.0.3), the bamboo island has none (0x11040ec); Kapp'n's islands and the May Day maze are built elsewhere
+// WHY: a Nook tour island gets one wasp nest in a tree (0x11045b0, 3.0.3), the bamboo island (0x11040ec) and Kapp'n's islands get none; what the May Day maze does was not followed, so none is promised there
 inline bool TourNest(const Bcsv& tour, size_t row) {
     const uint32_t type = Crc32("TourType.hshCstringRef"), items = Crc32("ItemPlacementKind.hshCstringRef");
     return tour.Has(type) && tour.Has(items) && tour.U(row, type) == Crc32("Normal") && tour.U(row, items) != Crc32("Bamboo");
@@ -161,8 +161,8 @@ inline Here Arrive(const Tables& t, int id, int mo, int h, Clock home = {}) {
     return w;
 }
 
-// WHY: `others` is an insect still to catch that only a shaken tree, old turnips or trash brings: the line must not say there is none
-inline std::string NoneLine(const bool (&none)[3], const bool (&wet)[3], bool others, bool de) {
+// WHY: an insect that only a shaken tree, old turnips or trash brings is in no list by hour, so the line speaks of what is out, not of what is left to catch
+inline std::string NoneLine(const bool (&none)[3], const bool (&wet)[3], bool de) {
     static constexpr const char* En[] = {"bugs", "fish", "sea creatures"};
     static constexpr const char* De[] = {"Insekten", "Fische", "Meerestiere"};
     const auto list = [&](bool rain, const char* last) {
@@ -178,11 +178,10 @@ inline std::string NoneLine(const bool (&none)[3], const bool (&wet)[3], bool ot
         return out;
     };
     const std::string rain = list(true, de ? " und " : " and "), dry = list(false, de ? " oder " : " or ");
-    const bool first = others && none[0] && wet[0], last = others && none[0] && !wet[0];
-    std::string out = rain.empty() ? "" : de ? (first ? "Andere neue " : "Neue ") + rain + " nur bei Regen" : (first ? "Other new " : "New ") + rain + " only if it rains";
+    std::string out = rain.empty() ? "" : de ? "Neue " + rain + " nur bei Regen" : "New " + rain + " out only if it rains";
     if (!dry.empty())
-        out += (out.empty() ? (de ? "Gerade" : "No") : (de ? ", gerade" : ", no")) + std::string{de ? (last ? " keine anderen neuen " : " keine neuen ") : last ? " other new " : " new "} + dry + (de ? "" : " right now");
-    return out;
+        out += (out.empty() ? (de ? "Gerade" : "No") : (de ? ", gerade" : ", no")) + std::string{de ? " keine neuen " : " new "} + dry + (de ? "" : " out right now");
+    return out.empty() || !de ? out : out + " unterwegs";
 }
 
 } // namespace acnh::tourwild

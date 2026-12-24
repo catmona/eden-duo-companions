@@ -162,28 +162,23 @@ int main() {
         Want("a read tour does not take the clock", 1, all.ok && !all.clock && !all.open && all.mo == 7 && all.h == 23);
         Want("no clock either", 0, tourwild::Arrive(t, 1, 0, -1, {0, -1}).ok);
     }
-    const auto line = [&](std::array<int, 3> of, bool de, const std::string& want, bool others = false) {
+    const auto line = [&](std::array<int, 3> of, bool de, const std::string& want) {
         const bool none[3] = {of[0] > 0, of[1] > 0, of[2] > 0}, wet[3] = {of[0] > 1, of[1] > 1, of[2] > 1};
-        const std::string got = tourwild::NoneLine(none, wet, others, de);
+        const std::string got = tourwild::NoneLine(none, wet, de);
         Want("\"" + got + "\" for \"" + want + "\"", 1, got == want);
     };
-    line({1, 1, 0}, false, "No new bugs or fish right now");
-    line({1, 0, 0}, false, "No new bugs right now");
-    line({1, 1, 1}, false, "No new bugs, fish or sea creatures right now");
-    line({2, 2, 1}, false, "New bugs and fish only if it rains, no new sea creatures right now");
-    line({2, 0, 0}, false, "New bugs only if it rains");
-    line({1, 1, 1}, true, "Gerade keine neuen Insekten, Fische oder Meerestiere");
-    line({2, 2, 1}, true, "Neue Insekten und Fische nur bei Regen, gerade keine neuen Meerestiere");
+    line({1, 1, 0}, false, "No new bugs or fish out right now");
+    line({1, 0, 0}, false, "No new bugs out right now");
+    line({1, 1, 1}, false, "No new bugs, fish or sea creatures out right now");
+    line({2, 2, 1}, false, "New bugs and fish out only if it rains, no new sea creatures out right now");
+    line({2, 1, 0}, false, "New bugs out only if it rains, no new fish out right now");
+    line({2, 0, 0}, false, "New bugs out only if it rains");
+    line({1, 0, 0}, true, "Gerade keine neuen Insekten unterwegs");
+    line({1, 1, 1}, true, "Gerade keine neuen Insekten, Fische oder Meerestiere unterwegs");
+    line({2, 2, 1}, true, "Neue Insekten und Fische nur bei Regen, gerade keine neuen Meerestiere unterwegs");
+    line({2, 0, 0}, true, "Neue Insekten nur bei Regen unterwegs");
     line({0, 0, 0}, true, "");
-    line({0, 0, 0}, false, "", true);
-    line({1, 0, 0}, false, "No other new bugs right now", true);
-    line({1, 1, 1}, false, "No other new bugs, fish or sea creatures right now", true);
-    line({0, 1, 0}, false, "No new fish right now", true);
-    line({2, 1, 0}, false, "Other new bugs only if it rains, no new fish right now", true);
-    line({1, 2, 0}, false, "New fish only if it rains, no other new bugs right now", true);
-    line({1, 1, 0}, true, "Gerade keine anderen neuen Insekten oder Fische", true);
-    line({2, 1, 0}, true, "Andere neue Insekten nur bei Regen, gerade keine neuen Fische", true);
-    line({1, 2, 0}, true, "Neue Fische nur bei Regen, gerade keine anderen neuen Insekten", true);
+    line({0, 0, 0}, false, "");
     Want("at home", 1, tourwild::Here{}.ok && !tourwild::Here{}.tour);
 
     std::printf(fails ? "%d FAILED\n" : "acnh_tour_wild_test ok\n", fails);

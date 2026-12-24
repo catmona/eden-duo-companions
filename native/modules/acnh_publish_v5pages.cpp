@@ -217,10 +217,11 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     const std::string sep = "  \xc2\xb7  ";
     constexpr int LineX = 232, Right = 1180, BarX = 564, BarW = 436, PriceLift = 13, CpediaPriceLift = 19, TipW = 44;
     o_crit.I("crit.h.n", nu);
-    // WHY: patch_r1223fu30.py: the manifest's cards end 12 px below their last strip, 18 is the air at the strip's other sides
-    constexpr int EdgeAir = 6;
+    // WHY: patch_r1223fu30.py: the manifest's cards end 13 px (the first), 15 px (the second, Critters) and 11 px (the second, Critterpedia) below their last strip, 18 is the air at the strip's other sides
+    constexpr int EdgeAir = 5, NextAir = 3, NextAirC = 7;
+    constexpr int PillPad = 44;
     // WHY: the empty tile (pe.crit) is 136 px tall, one row is 86 px: the card holds the tile when nothing is out
-    const int card_dy = one ? (nu + nt - HereRows) * 86 : -(HereRows - std::clamp(nd, 1, HereRows)) * 86 + (nd == 0 ? 50 : 0) + (one || nd ? EdgeAir : 0);
+    const int card_dy = (one ? (nu + nt - HereRows) * 86 : -(HereRows - std::clamp(nd, 1, HereRows)) * 86 + (nd == 0 ? 50 : 0)) + (one || nd ? EdgeAir : 0);
     // WHY: patch_r1223fu30.py: the slots of the second card start this far below the sixth slot of the first one, on each of the two pages
     const int here_dy = one ? -118 : card_dy, cpedia_dy = one ? -126 : card_dy;
     o_crit.I("crit.v5.cdy", card_dy);
@@ -255,7 +256,19 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         longest = std::max(longest, r != hole ? pub::LineW(widths, name(now[r].i), 34) : 0);
     for (int r = 0; r < std::min(nl, lo + LaterRowsC); ++r)
         longest = std::max(longest, pub::LineW(widths, name(later[r].i), 34));
-    const int bar_left = std::clamp(NameX + longest + NameAir - BarX, 0, BarW / 2);
+    const auto wide = [](int w) { return static_cast<int>(w * miles_pill::DeviceWide); };
+    const auto soon_of = [&](const Row& row) {
+        return row.any ? critday::AnyDay(de) : row.lead + row.when + (row.by_weather ? sep + critday::HoursWord(row.hours, de) : "");
+    };
+    // WHY: a later row says when and where beside its bar: the bars start further right for that too, as far as the axis keeps its five hours
+    constexpr int LineAir = 10, AllHours = 100;
+    int words = 0;
+    for (int r = 0; r < std::min(nl, lo + LaterRowsC); ++r)
+        if (const Row& row = later[r]; row.out && !row.any && !(row.lead + row.when).empty()) {
+            const int end = LineX + wide(tw(soon_of(row) + sep + FindCritterInfo(*cat, k, all[row.i].item).near[de], 4)) + LineAir - BarX;
+            words = std::max(words, end <= AllHours ? end : 0);
+        }
+    const int bar_left = std::max(words, std::clamp(NameX + longest + NameAir - BarX, 0, BarW / 2));
     const double bar_step = (BarW - bar_left - 24) / 24.0;
     for (int q = 0; q < 5; ++q)
         o_crit.I("crit.ax.x" + std::to_string(q), std::lround(bar_left + q * 6 * (bar_step - (BarW - 24) / 24.0)));
@@ -283,11 +296,10 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         const int sh = k == 0 ? -1 : info.shadow;
         return sh >= 0 && sh < 8 ? std::string{(de ? ShDe : ShEn)[sh]} : std::string{};
     };
-    const auto wide = [](int w) { return static_cast<int>(w * miles_pill::DeviceWide); };
     const auto row_words = [&](const Row& row, const CritterInfo& info, const std::string& tail, int room) {
         const std::string place = short_place(info), hrs = critday::HoursWord(row.hours, de), end = tail.empty() ? tail : sep + tail;
         const std::string cut = place.substr(0, place.find(',')), near = info.near[de];
-        const std::string soon = row.any ? critday::AnyDay(de) : row.lead + row.when + (row.by_weather ? sep + hrs : ""), where = row.by_weather ? cut : place;
+        const std::string soon = soon_of(row), where = row.by_weather ? cut : place;
         const std::string brief = row.brief.empty() ? soon : row.brief;
         const std::vector<std::string> tries = !soon.empty()      ? std::vector{soon + sep + where + end, soon + sep + cut + end, soon + sep + near + end, soon + end, soon + sep + where, soon + sep + cut, soon + sep + near, soon, brief + sep + near, brief, row.when}
                                                : row.tail.empty() ? std::vector{place + sep + hrs + end, cut + sep + hrs + end, place + sep + hrs, cut + sep + hrs, hrs}
@@ -300,7 +312,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         const int bell = Right - tw(price(row.i), TypeScale(34)) - 10 - 34;
         return word.empty() ? bell - 12 - LineX : std::min(Right - tw(word, 4) - 12 - 60 - 12 - LineX, 700);
     };
-    const auto pill_w = [&](const Row& row) { return tw(row.status, 4) + 28; };
+    const auto pill_w = [&](const Row& row) { return tw(row.status, 4) + PillPad; };
     int pill_x = 0;
     const auto pill_fits = [&](const Row& row) {
         return !row.status.empty() && pill_x + pill_w(row) + TipW + 8 <= Right - tw(price(row.i), TypeScale(34)) - 10 - 34;
@@ -365,14 +377,14 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         put_row("crit.t." + std::to_string(j) + ".", j < nt ? &later[lo + j] : nullptr);
     {
         // WHY: the manifest's card stands around two rows; without a row its words need 40 px less
-        const int end_dy = nl == 0 ? -40 : (std::min(nl, LaterRows) - 2) * 86 + EdgeAir;
+        const int end_dy = nl == 0 ? -40 : (std::min(nl, LaterRows) - 2) * 86 + NextAir;
         o_crit.I("crit.v5.tdy", here_dy + end_dy);
         fill("crit.v5.tf0", 176 + end_dy);
         fill("crit.v5.tf1", 183 + end_dy);
     }
     const auto mline = [&](const Row& row, const CritterInfo& info) {
         const bool next = !row.lead.empty() || !row.when.empty();
-        return row_words(row, info, row.tail.empty() && !next && !row.any ? months(row.i) : row.tail, next && row.out ? BarX + bar_left - LineX - 10 : 702);
+        return row_words(row, info, row.tail.empty() && !next && !row.any ? months(row.i) : row.tail, next && row.out ? BarX + bar_left - LineX - LineAir : 702);
     };
     for (int r = 0; r < HereRows; ++r) {
         const std::string p = "crit.h." + std::to_string(r) + ".";
@@ -397,7 +409,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     o_crit.I("crit.l.ax", !one && barred(later, lo, nlc) ? 1 : 0);
     o_crit.I("crit.h.ax", barred(up, 0, nu) ? 1 : 0);
     {
-        const int ldy = (std::max(nlc, 1) - 3) * 86 + (nlc ? EdgeAir : 0);
+        const int ldy = (std::max(nlc, 1) - 3) * 86 + (nlc ? NextAirC : 0);
         o_crit.I("crit.v5.ldy", here_dy + ldy);
         fill("crit.v5.lf0", 261 + ldy);
         fill("crit.v5.lf1", 260 + ldy);
@@ -473,11 +485,12 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     const std::string hrs = cr->any ? critday::AnyDay(de) : critday::HoursWord(cr->hours, de);
     o_crit.T("crit.c.hours", hrs);
     const std::string soon = cr->lead + cr->when;
-    const int room = 1118 - 28 - 16 - (108 + tw(nm_, TypeScale(34)) + 48);
+    const int room = 1118 - PillPad - 16 - (108 + tw(nm_, TypeScale(34)) + 48);
     const std::string pill = !cr->status.empty() ? cr->status : tw(soon, 5) <= room || cr->brief.empty() ? soon : cr->brief;
     o_crit.T("crit.c.leave", pill);
     o_crit.I("crit.c.leave.on", pill.empty() ? 0 : 1);
-    const int pw = tw(pill, 5) + 28, px = 1118 - pw;
+    o_crit.I("crit.c.leave.hot", cr->status.empty() ? 0 : 1);
+    const int pw = tw(pill, 5) + PillPad, px = 1118 - pw;
     o_crit.I("crit.c.leave.dy", word.empty() ? -288 : -306);
     o_crit.I("crit.c.leave.x", px);
     o_crit.I("crit.c.leave.w", pill.empty() ? 0 : pw);
@@ -521,8 +534,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.T("crit.c.st3", box ? st3 : "");
     }
     for (int mo = 1; mo <= 12; ++mo) {
-        // WHY: patch_r1223fu30.py: 2 shows no chip
-        o_crit.I("crit.c.mo." + std::to_string(mo), cr->any ? 2 : CritterHours(*cat, k, all[cr->i].item, mo, s.hemi) ? 1 : 0);
+        o_crit.I("crit.c.mo." + std::to_string(mo), cr->any || CritterHours(*cat, k, all[cr->i].item, mo, s.hemi) ? 1 : 0);
         static const char* const En3[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                             "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
         static const char* const De3[12] = {"Jan", "Feb", "Mär", "Apr", "Mai", "Jun",

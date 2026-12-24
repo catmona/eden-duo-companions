@@ -119,16 +119,22 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         place_bar_ic = "module:acnh/icon/menu/Timer?s=48";
         break;
     case 3: {
-        rib = "Boat tour island";
+        const bool de = lang == static_cast<int>(Lang::EUde);
+        rib = de ? "Bootstour-Insel" : "Boat tour island";
+        // WHY: the pipeline's patch_v5typesize.py sizes the title's plate from the first plain string given to ta here, so the English one comes first and alone
         ta = "Worth doing here";
+        if (de)
+            ta = "Lohnt sich hier";
         // WHY: some of Kapp'n's islands have a season of their own, for bugs and fish too (KappeiTourInfoParam)
         const bool known = wild.ok, same = known && (!wild.tour || wild.mo == s.mo);
-        const std::string season = known && !same ? "as in " + MonthName(wild.mo) : std::string{};
-        a = {{Menu("Haniwa"), "Gyroids", "dig up the cracks"},
-             {Menu("HaniwaPiece"), "Gyroid fragment", "buried in the ground"},
-             {Menu("OreStone"), "Rocks", "stone, clay and iron"},
-             {Menu("Net"), "Bugs to catch", !known ? "season not known" : same ? "this month's bugs" : season},
-             {Menu("Fishingrod"), "Sea fish to catch", !known ? "season not known" : same ? "this month's sea fish" : season}};
+        const auto season = [&](const char* here) {
+            return !known ? std::string{de ? "Jahreszeit nicht bekannt" : "season not known"} : same ? std::string{here} : (de ? "wie im " : "as in ") + MonthName(wild.mo);
+        };
+        a = {{Menu("Haniwa"), de ? "Gyroiden" : "Gyroids", de ? "Risse aufgraben" : "dig up the cracks"},
+             {Menu("HaniwaPiece"), de ? "Gyroid-Fragment" : "Gyroid fragment", de ? "im Boden vergraben" : "buried in the ground"},
+             {Menu("OreStone"), de ? "Felsen" : "Rocks", de ? "Stein, Lehm, Eisen" : "stone, clay and iron"},
+             {Menu("Net"), de ? "Insekten fangen" : "Bugs to catch", season(de ? "Arten dieses Monats" : "this month's bugs")},
+             {Menu("Fishingrod"), de ? "Meeresfische angeln" : "Sea fish to catch", season(de ? "Arten dieses Monats" : "this month's sea fish")}};
         break;
     }
     case 4: {

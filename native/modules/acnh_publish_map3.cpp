@@ -656,7 +656,9 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     else if (ok && wild.tour && !tourwild::SameSlot(wild.h, s.h))
         stays = critday::ClockWord(wild.h, de);
     // WHY: MysteryTourParam gives some islands fewer kinds of insects and fish, and the island that is not read can be one of them
+    const std::string as_at = stays.empty() ? stays : (de ? (wild.mo != s.mo ? "Wie im " : "Wie um ") : wild.mo != s.mo ? "As in " : "As at ") + stays;
     o.T("mz.when", !ok                     ? std::string{}
+                   : wild.open && !stays.empty() ? as_at + (de ? ", evtl. weniger Tiere" : ", maybe fewer critters")
                    : wild.clock && wild.open ? (de ? "Nach deiner Uhr, vielleicht weniger Tiere" : "By your clock, maybe fewer critters")
                    : wild.clock              ? (de ? "Nach deiner eigenen Uhr" : "Shown by your own clock")
                    : !stays.empty()          ? (de ? "Für die Tiere ist es " : "For critters it's ") + stays
@@ -668,7 +670,6 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     };
     std::vector<Row> kind_rows[3], kind_finds[3];
     int wet[3] = {}, dry[3] = {};
-    bool others = false;
     const auto in_book = [&](int k, uint16_t item) {
         const auto& book = cat->Book(k);
         return std::any_of(book.begin(), book.end(), [&](const auto& c) { return c.item == item; });
@@ -680,10 +681,8 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             for (const auto& c : cat->Critters(k)) {
                 if (xs.Collected(c.item))
                     continue;
-                if (!WildMonths(k, c.uid, c.item, s).Out(s.h)) {
-                    others |= k == 0 && in_book(k, c.item) && CritterMonths(*cat, k, c.item, s).any;
+                if (!WildMonths(k, c.uid, c.item, s).Out(s.h))
                     continue;
-                }
                 // WHY: the tour island's own weather is not read, so what needs rain is not promised there
                 if (k < 2 && (!in_book(k, c.item) || CritterWeather(*cat, k, c.item) == 4)) {
                     wet[k] += in_book(k, c.item);
@@ -709,8 +708,8 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     std::vector<int> row_h[3], row_at[3];
     for (int k = 0; k < 3; ++k) {
         std::fill(std::begin(slot_k[k]), std::end(slot_k[k]), Free);
-        int used = 0;
-        // WHY: a name whose word is longer than its half of the row takes the whole row; the next short name fills the half it left open
+        int used = 0, next = 0;
+        // WHY: a name whose word is longer than its half of the row takes the whole row; a half left open before it stays open, because the rows go down by price
         for (size_t i = 0; i < kind_rows[k].size(); ++i) {
             const std::string title = ItemTitle(s, kind_rows[k][i].item);
             int extra = 0;
@@ -722,14 +721,10 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             }
             if (wide)
                 name = BreakName(widths, title, 20, WideW, &extra, NameCuts::None);
-            int at = wide ? used * PerRow : 0;
-            while (at < used * PerRow && slot_k[k][at] != Free)
-                ++at;
-            if (at >= Slots) {
-                if (wide)
-                    continue;
+            const int at = wide ? (next + PerRow - 1) / PerRow * PerRow : next;
+            if (at >= Slots)
                 break;
-            }
+            next = at + (wide ? PerRow : 1);
             used = std::max(used, at / PerRow + 1);
             slot_k[k][at] = static_cast<int>(i);
             if (wide)
@@ -751,17 +746,34 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     bool none_k[3], wet_k[3];
     for (int k = 0; k < 3; ++k)
         none_k[k] = ok && kind_rows[k].empty(), wet_k[k] = none_k[k] && wet[k] > 0;
-    const std::string none = tourwild::NoneLine(none_k, wet_k, others, de);
+    const std::string none = tourwild::NoneLine(none_k, wet_k, de);
     // WHY: patch_r1223fu30.py wraps this line at MzMoreW on up to three lines; a line ends at a word, so about a tenth of each stays empty
     const int none_line = NameFits(MzMoreW) * 9 / 10;
     const int none_h = none.empty() ? 0 : NoneH * std::clamp((DrawnW(widths, none, 20) + none_line - 1) / none_line, 1, 3);
     int band_rows[3] = {};
     for (int k = 0; k < 3; ++k)
         band_rows[k] = kind_rows[k].empty() ? 0 : 1;
-    auto has_more = [&](int k) { return band_rows[k] > 0 && (wet[k] || dry[k] || static_cast<int>(kind_rows[k].size()) > shown(k, band_rows[k])); };
+    // WHY: patch_r1223fu30.py gives this line two rows: how many stand in no row above it, and how many of all of them the rain keeps away
+    const auto more_of = [&](int k) {
+        const int all = static_cast<int>(kind_rows[k].size()), pn = shown(k, band_rows[k]), left = all - pn;
+        std::string more = left ? (de ? "und " : "and ") + std::to_string(left) + (de ? MoreDe(left, k) : " more") : std::string{};
+        if (pn && wet[k])
+            more += (more.empty() ? "" : ", ") + (de ? "bei Regen noch " + std::to_string(wet[k]) : std::to_string(wet[k]) + " more if it rains");
+        if (!pn || !dry[k])
+            return more;
+        const std::string of = std::to_string(dry[k]) + (de ? " von " : " of ") + std::to_string(all);
+        const std::string need = of + (de ? " nur ohne Regen" : dry[k] == 1 ? " needs dry weather" : " need dry weather");
+        if (more.empty())
+            return need;
+        return DrawnW(widths, more + ", " + need, 20) <= NameFits(MzMoreW) ? more + ", " + need : more + "\n" + need;
+    };
+    auto more_h = [&](int k) {
+        const std::string more = more_of(k);
+        return more.empty() ? 0 : MoreGap + MoreH + (more.find('\n') != std::string::npos ? NoneH : 0);
+    };
     auto last_top = [&](int k) { return row_at[k][band_rows[k] - 1]; };
     auto band_h = [&](int k) {
-        return band_rows[k] ? HeadH + last_top(k) + row_h[k][band_rows[k] - 1] + (has_more(k) ? MoreGap + MoreH : 0) + BandGap : 0;
+        return band_rows[k] ? HeadH + last_top(k) + row_h[k][band_rows[k] - 1] + more_h(k) + BandGap : 0;
     };
     auto total = [&] { return band_h(0) + band_h(1) + band_h(2) + (none.empty() ? -BandGap : none_h); };
     for (;;) {
@@ -834,18 +846,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         o.T(p + "names", names);
         const size_t pn = static_cast<size_t>(shown(k, band_rows[k]));
         o.I(p + "pn", static_cast<int64_t>(pn));
-        std::string more = rows.size() > pn ? (de ? "und " : "and ") + std::to_string(rows.size() - pn) +
-                                                  (de ? MoreDe(static_cast<int>(rows.size() - pn), k) : " more")
-                                            : std::string{};
-        if (pn && wet[k])
-            more += (more.empty() ? "" : ", ") + (de ? "bei Regen noch " + std::to_string(wet[k]) : std::to_string(wet[k]) + " more if it rains");
-        if (pn && dry[k]) {
-            const std::string all = std::to_string(rows.size()), some = std::to_string(dry[k]);
-            const std::string need = de ? some + " von " + all + " nur ohne Regen" : some + " of " + all + (dry[k] == 1 ? " needs" : " need") + " dry weather";
-            const std::string both = more.empty() ? need : more + ", " + need;
-            more = DrawnW(widths, both, 20) <= MzMoreW ? both : need;
-        }
-        o.T(p + "more", more);
+        o.T(p + "more", more_of(k));
         for (int i = 0; i < Slots; ++i) {
             const std::string q = p + std::to_string(i) + ".";
             const Row* it = i < band_rows[k] * PerRow && slot_k[k][i] >= 0 ? &rows[static_cast<size_t>(slot_k[k][i])] : nullptr;
