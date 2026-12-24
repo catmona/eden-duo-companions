@@ -877,6 +877,7 @@ int main(int argc, char** argv) {
             acnh::Image dot;
             acnh::theme::Sentinel("ui/th?n=" + std::to_string(static_cast<int>(n->second)), dot);
         }
+        acnh::MapSetFonts(&fonts);
         acnh::Live* live = acnh::LiveCreate(api, services);
         // WHY: a console page is looked at long after it was opened, so a row's page is open from the first publish
         acnh::lab::Scenario start = scn, rest = scn;
@@ -972,6 +973,9 @@ int main(int argc, char** argv) {
         {
             std::string index;
             int n = 0;
+            std::string land = std::to_string(shown_xs.hotel_state) + (shown_xs.houses_ok ? "h" : "-");
+            for (const auto* part : {&shown.land_making, &shown.structures, &shown.field_blocks, &shown_xs.npc_houses})
+                land.append(part->begin(), part->end()) += '|';
             std::vector<std::string> keys = manifest_keys;
             for (const auto& [k, v] : g_host.out)
                 if (const auto* t = std::get_if<std::string>(&v); t && t->starts_with("module:acnh/map/"))
@@ -980,7 +984,7 @@ int main(int argc, char** argv) {
                 if (index.find(key + '\t') != std::string::npos)
                     continue;
                 const std::string fn =
-                    "pic-" + std::to_string(std::hash<std::string>{}(key) & 0xffffffffffull) + ".bin";
+                    "pic-" + std::to_string(std::hash<std::string>{}(key + '\t' + land) & 0xffffffffffull) + ".bin";
                 if (std::filesystem::exists(out_dir + "/" + fn)) {
                     index += key + '\t' + fn + '\n';
                     continue;
