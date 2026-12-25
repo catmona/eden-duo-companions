@@ -392,7 +392,8 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
             if (best == 0)
                 now.push_back({npc + who + "?s=96", cat->VillagerName(l, who), de ? "Geburtstag heute" : "Birthday today"});
             else
-                soon.push_back({today + best, npc + who + "?s=64", cat->VillagerName(l, who), de ? "Geburtstag" : "Birthday"});
+                soon.push_back({today + best, npc + who + "?s=64", cat->VillagerName(l, who),
+                                best == 1 ? (de ? "Geburtstag morgen" : "Birthday tomorrow") : de ? "Geburtstag" : best < 100 ? "Birthday " + InDays(best, false) : "Birthday"});
         }
     }
     {
