@@ -32,15 +32,15 @@ constexpr uint64_t OpensAt(uint64_t first, uint64_t last, bool ready) {
     return std::min(last + press::DownMs + (ready ? 0 : HoldMs), first + press::DownMs + HoldMs);
 }
 
-enum Page : int { None = -1, Pockets, Critters, Diy, Check, Calendar, Turnips, Note, Art, Flowers, Pg2, Pages, Rest = Pages, Lists };
+enum Page : int { None = -1, Pockets, Critters, Diy, Check, Calendar, Turnips, Note, Art, Flowers, Pages, Rest = Pages, Lists };
 
 inline constexpr std::array<std::span<const std::string_view>, Pages> Fixed = {{
-    Keys_pockets, Keys_critters, Keys_diy, Keys_check, Keys_calendar, Keys_turnips, Keys_note, Keys_art, Keys_flowers, Keys_pg2}};
+    Keys_pockets, Keys_critters, Keys_diy, Keys_check, Keys_calendar, Keys_turnips, Keys_note, Keys_art, Keys_flowers}};
 
 /// The list of the page that is shown: a page of the card, or the rest (Home, and every page the game opens).
 inline Page Shown(int page, int tab, bool calendar, bool note, bool check, bool turnips) {
     if (page == 2)
-        return tab == 14 ? Art : tab == 15 ? Flowers : tab == 16 || tab == 17 ? Pg2 : Pockets;
+        return tab == 14 ? Art : tab == 15 ? Flowers : Pockets;
     return page == 3 ? Critters : page == 4 ? Diy : page != 5 ? Rest : turnips ? Turnips : check ? Check : calendar ? Calendar : note ? Note : Rest;
 }
 
@@ -51,7 +51,7 @@ inline Page Target(std::string_view action, int64_t a) {
         return v == 2 ? Pockets : v == 3 ? Critters : v == 4 ? Diy : None;
     }
     if (action == "coll_open")
-        return a == 14 ? Art : a == 15 ? Flowers : a == 16 || a == 17 ? Pg2 : None;
+        return a == 14 ? Art : a == 15 ? Flowers : None;
     if (action == "cal_open")
         return Calendar;
     if (action == "note_open")

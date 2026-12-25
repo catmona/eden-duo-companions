@@ -23,7 +23,7 @@ int main() {
     CHECK(Target("ui_open", 42) == Pockets && Target("ui_open", 3) == Critters && Target("ui_open", 44) == Diy);
     CHECK(Target("ui_open", 25) == None && Target("ui_open", 1) == None && Target("cal_close", 0) == None);
     CHECK(Target("pr_f", 131000) == Check && Target("pr_f", 431000) == Turnips && Target("pr_f", 21000) == None);
-    CHECK(Target("coll_open", 14) == Art && Target("coll_open", 15) == Flowers && Target("coll_open", 17) == Pg2);
+    CHECK(Target("coll_open", 14) == Art && Target("coll_open", 15) == Flowers && Target("coll_open", 16) == None);
     CHECK(Target("cal_open", 0) == Calendar && Target("note_open", 1) == Note);
 
     CHECK(Look(0, 0, false) == 0 && Look(0, 0, true) == 3 && Look(1, 0, true) == 0 && Look(2, 0, false) == 1 &&
@@ -118,7 +118,7 @@ int main() {
         q.Idle(0, ms += 300, false, false, 0, own);
         q.Idle(0, ms += 300, true, true, 0, own);
         CHECK(q.now == was);
-        run(0, Pg2);
+        run(0, Flowers);
         q.Idle(0, ms += 300, true, false, 0, own);
         CHECK(q.now.empty());
         asked.clear();
