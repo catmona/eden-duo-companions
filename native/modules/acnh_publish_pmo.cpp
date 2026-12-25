@@ -58,6 +58,11 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     if (key == o_pmo.key)
         return;
     o_pmo.key = key;
+    const Out was = o_pmo;
+    const auto stood = [&](const char* n) {
+        const auto e = std::find_if(was.ints.begin(), was.ints.end(), [&](const auto& x) { return x.first == n; });
+        return e == was.ints.end() ? 0 : e->second;
+    };
     o_pmo.Clear();
     o_pmo.I("pmo.on", 1);
 
@@ -166,9 +171,10 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         const bool museum = k >= 0 || kl == "Fossil" || kl == "Picture" || kl == "Sculpture";
         const bool donated = museum && s.donated_ok &&
                              std::find(s.donated.begin(), s.donated.end(), it.id) != s.donated.end();
-        o_pmo.I("pmo.band.on", museum && s.donated_ok ? 1 : 0);
-        o_pmo.I("pmo.band.done", donated ? 1 : 0);
-        o_pmo.I("pmo.band.todo", museum && s.donated_ok && !donated ? 1 : 0);
+        const bool band = museum && s.donated_ok;
+        o_pmo.I("pmo.band.on", band ? 1 : 0);
+        o_pmo.I("pmo.band.done", band ? donated : stood("pmo.band.done"));
+        o_pmo.I("pmo.band.todo", band ? !donated : stood("pmo.band.todo"));
         o_pmo.I("pmo.band.none", museum ? 0 : 1);
         o_pmo.T("txt.pmo.band", museum ? "" : "Not for the museum");
         const int64_t e = NookPays(s, it.id);
@@ -180,8 +186,8 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         o_pmo.I("pmo.kicon.on", 0);
         o_pmo.I("pmo.kicon.off", 0);
         o_pmo.I("pmo.band.on", 0);
-        o_pmo.I("pmo.band.done", 0);
-        o_pmo.I("pmo.band.todo", 0);
+        o_pmo.I("pmo.band.done", stood("pmo.band.done"));
+        o_pmo.I("pmo.band.todo", stood("pmo.band.todo"));
         o_pmo.I("pmo.band.none", 0);
         o_pmo.T("txt.pmo.band", "");
         FactTags(o_pmo, widths, "pmo.v.", kFactKeys, kFactWords, std::array<std::string, 3>{});

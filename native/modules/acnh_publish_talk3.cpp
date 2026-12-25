@@ -540,11 +540,47 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     if (one) {
         const int text = std::max(widths.Measure(now[0].l1) * 7 / 10, widths.Measure(now[0].l2) * 4 / 10);
         o.I("nd.one.x", (NdRowRoom - NdRowText - std::min(text, NdRowRoom - NdRowText)) / 2);
+        o.T("nd.one.icon", now[0].icon);
+        o.T("txt.nd.one.l1", now[0].l1);
+        o.T("txt.nd.one.l2", now[0].l2);
+    } else {
+        o.KeepRow(was, "nd.one.");
+        o.KeepRow(was, "txt.nd.one.");
     }
-    for (int k = 0; k < 3; ++k) {
-        const std::string p = "nd.t" + std::to_string(k) + ".";
-        o.I(p + "on", k < tn && !one ? 1 : 0);
-        if (k >= tn) {
+    const auto tiles = [&](const std::string& pre, int max, const std::vector<std::string>& things) {
+        const auto at = [](const auto& list, const std::string& n) {
+            const auto e = std::find_if(list.begin(), list.end(), [&](const auto& x) { return x.first == n; });
+            return e == list.end() ? decltype(e->second){} : e->second;
+        };
+        std::vector<int> thing(static_cast<size_t>(max), -1);
+        std::vector<bool> up(static_cast<size_t>(max)), placed(things.size());
+        const auto place = [&](const auto& fits) {
+            for (size_t i = 0; i < things.size(); ++i)
+                for (int k = 0; k < max && !placed[i]; ++k)
+                    if (thing[k] < 0 && fits(k, things[i]))
+                        thing[k] = static_cast<int>(i), placed[i] = true;
+        };
+        for (int k = 0; k < max; ++k)
+            up[k] = at(was.ints, pre + std::to_string(k) + ".on") == 1;
+        place([&](int k, const std::string& t) {
+            const std::string p = pre + std::to_string(k) + ".";
+            return up[k] && at(was.texts, p + "icon") + at(was.texts, "txt." + p + "day") == t;
+        });
+        place([&](int k, const std::string&) { return !up[k]; });
+        place([](int, const std::string&) { return true; });
+        return thing;
+    };
+    std::vector<std::string> facts, dates;
+    for (int k = 0; k < tn && !one; ++k)
+        facts.push_back(now[k].icon);
+    for (const Soon& x : soon)
+        dates.push_back(x.icon + std::to_string(CivilFromDays(x.day).d));
+    const std::vector<int> fact = tiles("nd.t", 3, facts), date = tiles("nd.c", 4, dates);
+    for (int t = 0; t < 3; ++t) {
+        const std::string p = "nd.t" + std::to_string(t) + ".";
+        const int k = fact[t];
+        o.I(p + "on", k >= 0 ? 1 : 0);
+        if (k < 0) {
             o.KeepRow(was, p);
             o.KeepRow(was, "txt." + p);
             continue;
@@ -554,10 +590,11 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
         o.T("txt." + p + "l1", now[k].l1);
         o.T("txt." + p + "l2", now[k].l2);
     }
-    for (int k = 0; k < 4; ++k) {
-        const std::string p = "nd.c" + std::to_string(k) + ".";
-        o.I(p + "on", k < cn ? 1 : 0);
-        if (k >= cn) {
+    for (int t = 0; t < 4; ++t) {
+        const std::string p = "nd.c" + std::to_string(t) + ".";
+        const int k = date[t];
+        o.I(p + "on", k >= 0 ? 1 : 0);
+        if (k < 0) {
             o.KeepRow(was, p);
             o.KeepRow(was, "txt." + p);
             continue;
