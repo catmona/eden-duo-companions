@@ -294,7 +294,7 @@ const OwnWord Own[] = {
     {"chk.tree", "Bell tree", "Geldbaum"},
     {"chk.gyro", "Gyroid", "Gyroid"},
     {"chk.furn", "Furniture", "Möbel"},
-    {"chk.react", "Reaction", "Reaktion"},
+    {"chk.react", "Reaction", "Reaktion", "String/STR_Common", "957", 130},
     {"chk.stop", "Nook Stop", "Nook Stop"},
     {"chk.bottle", "Bottle", "Flasche"},
     {"chk.rock", "Rocks", "Steine"},
