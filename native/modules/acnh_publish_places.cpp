@@ -283,7 +283,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             for (int i = 0; i < slots; ++i)
                 free += s.pockets[static_cast<size_t>(i)].Empty() ? 1 : 0;
             tb = "Your pockets";
-            b = {{std::string{Key} + "ui/icon/pocket?s=44", "Spaces free", "for what you buy here", Num(free)}};
+            b = {{std::string{Key} + "ui/icon/pocket?s=44", "Spaces free", "for your shopping", Num(free)}};
         }
         place_bar_lab = "Visiting a friend's island";
         place_bar_ic = Menu("PlaneTicket", 48);
