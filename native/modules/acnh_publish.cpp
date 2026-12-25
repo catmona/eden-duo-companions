@@ -456,6 +456,12 @@ std::string Publisher::Num(int64_t v) const {
     return v < 0 ? "-" + out : out;
 }
 
+static std::string FirstUpper(std::string t) {
+    if (!t.empty() && t[0] >= 'a' && t[0] <= 'z')
+        t[0] = static_cast<char>(t[0] - 'a' + 'A');
+    return t;
+}
+
 std::string Publisher::GameCase(const live::LiveSnapshot& s, std::string_view path,
                                 std::string_view label, std::string text) {
     // WHY: text writer 0x1aa26d0: tag 50:3 arms a one-shot flag, the next character is binary-searched in the {lower, upper} table; in Dutch an "I" makes a following "j" upper case too
@@ -488,9 +494,7 @@ std::string Publisher::ItemTitle(const live::LiveSnapshot& s, uint16_t id, uint3
     const Lang l = static_cast<Lang>(std::max(lang, 0));
     std::string t = GameCase(s, "LayoutMsg/MainScreen", "0101",
                              services.catalog->PocketItemName(l, id, contents, plural));
-    if (!s.case_table && !t.empty() && t[0] >= 'a' && t[0] <= 'z')
-        t[0] = static_cast<char>(t[0] - 'a' + 'A');
-    return t;
+    return s.case_table ? t : FirstUpper(std::move(t));
 }
 
 int Publisher::FlagUid(std::string_view table, std::string_view name) {
@@ -1132,7 +1136,7 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
         if (de || en || !t.path)
             return std::string{de ? t.de : t.en};
         // WHY: the game writes Latin letters full-width in JA / KO / ZH (ＤＩＹ); a one-word label draws them as NFKC half-width
-        const std::string g = HalfWidthAscii(Msg(t.path, t.label, t.en));
+        const std::string g = FirstUpper(HalfWidthAscii(Msg(t.path, t.label, t.en)));
         return DrawnW(widths, g, 20) * acnh::miles_pill::DeviceWide <= t.cap ? g : std::string{t.en};
     };
     for (const auto& t : Own) {
