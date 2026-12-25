@@ -150,6 +150,8 @@ CritterInfo FindCritterInfo(Catalog& cat, int kind, uint16_t item) {
                     o.speed = lv;
         o.place[0] = "On the sea floor";
         o.place[1] = "Auf dem Meeresgrund";
+        o.near[0] = "Sea floor";
+        o.near[1] = "Meeresgrund";
     } else if (item == Coelacanth) {
         o.place[0] = "Sea, only in the rain";
         o.place[1] = "Meer, nur bei Regen";
