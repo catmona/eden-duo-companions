@@ -270,7 +270,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         longest = std::max(longest, pub::LineW(widths, name(later[r].i), 34));
     const auto wide = [](int w) { return static_cast<int>(w * miles_pill::DeviceWide); };
     const auto soon_of = [&](const Row& row) {
-        return row.any ? critday::AnyDay(de) : row.lead + row.when + (row.by_weather ? sep + critday::HoursWord(row.hours, de) : "");
+        return row.any ? critday::HoursWord(0xffffff, de) : row.lead + row.when + (row.by_weather ? sep + critday::HoursWord(row.hours, de) : "");
     };
     const auto short_place = [&](const CritterInfo& info) {
         std::string p = info.place[de];
@@ -513,7 +513,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     const bool given = std::find(s.donated.begin(), s.donated.end(), all[cr->i].item) != s.donated.end();
     const std::string mus = given ? (de ? "Schon im Museum" : "In the museum") : (de ? "Eugen braucht es noch" : "Blathers still needs it");
     o_crit.T("crit.c.mus", mus);
-    const std::string hrs = cr->any ? critday::AnyDay(de) : critday::HoursWord(cr->hours, de);
+    const std::string hrs = critday::HoursWord(cr->any ? 0xffffff : cr->hours, de);
     o_crit.T("crit.c.hours", hrs);
     const std::string soon = cr->lead + cr->when;
     const int room = 1132 - PillPad - 16 - (108 + tw(nm_, TypeScale(34)) + 48);

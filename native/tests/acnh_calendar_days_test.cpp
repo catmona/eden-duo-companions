@@ -167,8 +167,13 @@ int main() {
         sunny.now = 1;
         const Page party = Show(t, 2028, 2, DayOf(2028, 2, 28), hemi, sunny);
         CHECK(party.at("cal.t.name") == "Festivale" && Today(party, "Sunny") == "All day");
-        sunny.rest = true;
+        sunny.held = acnh::facts::Held::RestOfDay;
         CHECK(Today(Show(t, 2028, 2, DayOf(2028, 2, 28), hemi, sunny), "Sunny") == "Rest of the day");
+        Weather turns;
+        turns.now = 2, turns.next = 1, turns.hour = 19;
+        CHECK(Today(Show(t, 2028, 2, DayOf(2028, 2, 28), hemi, turns), "Cloudy") == "Clear at 7 PM");
+        turns.hour = 7, turns.night = true;
+        CHECK(Today(Show(t, 2028, 2, DayOf(2028, 2, 28), hemi, turns), "Cloudy") == "Sunny at 7 AM");
         CHECK(When(on(2, 29), "Festivale") == "Feb 28");
         CHECK(When(on(3, 1), "Festivale") == "no such mark");
 

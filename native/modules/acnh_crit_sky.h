@@ -115,10 +115,6 @@ inline std::string ClockWord(int h, bool de) {
     return de ? std::to_string(h) + " Uhr" : std::to_string(h % 12 ? h % 12 : 12) + (h < 12 ? " AM" : " PM");
 }
 
-inline const char* AnyDay(bool de) {
-    return de ? "Jeden Tag" : "Any day";
-}
-
 /// How long a creature of its last month is still there, by the days after today; empty while that is more than a week off.
 inline std::string LastDays(int left, bool de) {
     if (left < 0 || left > 6)

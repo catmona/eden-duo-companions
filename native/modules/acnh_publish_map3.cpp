@@ -293,7 +293,7 @@ std::string Lower(std::string s) {
 
 std::string WhenText(const critday::Stay& stay, int need, int h, bool de) {
     if (stay.any)
-        return de ? "jeden Tag" : "any day";
+        return de ? "ganztags" : "all day";
     if (stay.from != h)
         return (de ? "ab " : "from ") + critday::ClockWord(stay.from % 24, de);
     return stay.all_day  ? (de ? "ganztags" : "all day")
@@ -652,14 +652,15 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     const std::string as_at = stays.empty() ? stays : (de ? (wild.mo != s.mo ? "Wie im " : "Wie um ") : wild.mo != s.mo ? "As in " : "As at ") + stays;
     o.T("mz.when", !ok                     ? std::string{}
                    : wild.open && !stays.empty() ? as_at + (de ? ", evtl. weniger Tiere" : ", maybe fewer critters")
-                   : wild.clock && wild.open ? (de ? "Nach deiner Uhr, vielleicht weniger Tiere" : "By your clock, maybe fewer critters")
-                   : wild.clock              ? (de ? "Nach deiner eigenen Uhr" : "Shown by your own clock")
+                   : wild.clock && wild.open ? (de ? "Tiere wie auf deiner Insel, evtl. weniger" : "Critters as on your island, maybe fewer")
+                   : wild.clock              ? (de ? "Monat und Uhrzeit wie auf deiner Insel" : "Same month and hour as on your island")
                    : !stays.empty()          ? (de ? "Für die Tiere ist es " : "For critters it's ") + stays
                    : wild.open               ? (de ? "Manche Inseln haben weniger Tiere" : "Some islands have fewer critters")
                                              : std::string{});
     struct Row {
         uint16_t uid, item;
         int64_t price;
+        bool dry = false;
     };
     std::vector<Row> kind_rows[3], kind_finds[3];
     int wet[3] = {}, dry[3] = {};
@@ -687,14 +688,15 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
                         finds.push_back({c.uid, c.item, 0});
                     continue;
                 }
-                dry[k] += k < 2 && CritterWeather(*cat, k, c.item) == 3;
-                rows.push_back({c.uid, c.item, it->price > 0 ? it->price / 4 : 0});
+                const bool hides = k < 2 && CritterWeather(*cat, k, c.item) == 3;
+                dry[k] += hides;
+                rows.push_back({c.uid, c.item, it->price > 0 ? it->price / 4 : 0, hides});
             }
         std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.price > b.price; });
     }
     // WHY: patch_r1223fu30.py: the column beside the map is 881 px from the first pill, 18 px under the card's frame, to 18 px above it, 416 px wide from x 786; without a map the card runs from x 20 to x 1226
     constexpr int ListX = 786, ListW = 416, WideX = 44, WideW = 1158, ColGap = 24, Icon = 56, ColumnH = 881, CardFoot = 47, CardH = ColumnH + CardFoot, CardBox = 934,
-                  SeaH = 46, ShutH = 170, GuestY = 724, GuestH = 224, CardGap = 20, CardDrop = 6, NoneH = 24, MoreGap = 18, MoreH = 20, Pool = 36, Disc = 48, Free = -1, Taken = -2;
+                  SeaH = 58, SeaGap = 30, ShutH = 170, GuestY = 724, GuestH = 224, CardGap = 20, CardDrop = 6, NoneH = 24, MoreGap = 18, MoreH = 20, Pool = 36, Disc = 48, Free = -1, Taken = -2;
     const int kinds = static_cast<int>(!kind_rows[0].empty()) + static_cast<int>(!kind_rows[1].empty()) + static_cast<int>(!kind_rows[2].empty());
     const int block_w = bare && kinds ? (WideW - ColGap * (kinds - 1)) / kinds : ListW;
     tourlist::Sizes sizes;
@@ -779,7 +781,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     const int card_h = !ok || (!bare && fill.tall > ColumnH - sizes.slack) ? CardH : tall + CardFoot;
     o.I("mz.wide", ok && bare ? 1 : 0);
     o.T("mz.card", std::string{Key} + "ui/card?w=" + (bare ? "1206" : "464") + "&h=" + std::to_string(card_h) + "&r=26&c=fffbe8&e=e2d3a6&t=2&sd=6&box=" + std::to_string(CardBox));
-    o.I("mz.sea.y", fill.tall + MoreGap);
+    o.I("mz.sea.y", fill.tall + SeaGap);
     o.I("mz.guest.y", !ok ? ShutH + CardGap - GuestY : bare ? card_h - CardDrop + CardGap - GuestY : 0);
     int band_y = 0, block = 0, at_slot = 0;
     for (int k = 0; k < 3; ++k) {
@@ -839,6 +841,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             const size_t c = static_cast<size_t>(i);
             const Row* it = c < slot_k[k].size() && slot_k[k][c] >= 0 ? &rows[static_cast<size_t>(slot_k[k][c])] : nullptr;
             o.I(q + "on", it ? 1 : 0);
+            o.I(q + "dry", it && it->dry ? 1 : 0);
             o.T(q + "pic", it ? std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" + std::to_string(it->uid) + "?w=72&h=72" : std::string{});
             o.T(q + "name", it ? names_k[k][c] : std::string{});
             o.I(q + "x", x + i % per * cell_w);
@@ -850,7 +853,7 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         at_slot += cells;
     }
     for (int i = at_slot; i < Pool; ++i)
-        for (const char* f : {".on", ".paid"})
+        for (const char* f : {".on", ".paid", ".dry"})
             o.I("mz.s." + std::to_string(i) + f, 0);
     o.T("mz.none", none);
     o.I("mz.none.on", none.empty() ? 0 : 1);

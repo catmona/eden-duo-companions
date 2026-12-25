@@ -16,6 +16,7 @@
 #endif
 
 #include "acnh_bcsv.h"
+#include "acnh_calendar.h"
 #include "acnh_catalog.h"
 #include "acnh_facts.h"
 #include "acnh_lang.h"
@@ -26,7 +27,6 @@ using namespace pub;
 
 namespace {
 constexpr int kk_start_h = 18;
-constexpr int celeste_h = 20;
 
 int WeekdayOf(int64_t day) { // WHY: 1970-01-01 was a Thursday
     return static_cast<int>(((day % 7) + 11) % 7);
@@ -308,11 +308,11 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             live_vis.push_back(v);
         }
     int wx_now = -1, wx_to = -1, wx_h = -1, wx_turn = -1, wx_turn_to = -1;
-    bool wx_whole = false;
+    facts::Held wx_held = facts::Held::Day;
     if (cat && s.clock_ok && s.weather_today >= 0) {
         const facts::Sky sky = facts::Read(WeatherDay(), s.h);
         wx_now = sky.now, wx_to = sky.next_type, wx_h = sky.next, wx_turn = sky.turn, wx_turn_to = sky.turn_type;
-        wx_whole = facts::HeldFor(WeatherDay(), s.h) == facts::Held::Day;
+        wx_held = facts::HeldFor(WeatherDay(), s.h);
         if (wx_h >= 0 || facts::Wet(wx_now)) {
             live.push_back(11);
             live_vis.emplace_back();
@@ -553,13 +553,12 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         case 4:
             ic = face("ows", 48);
             if (celeste_soon) {
-                lab = npc("ows") + L(": tonight at ", ": heute ab ") + clock_text(celeste_h);
+                lab = npc("ows") + L(": visiting tonight", ": heute Nacht zu Besuch");
                 no_left = true;
                 break;
             }
             lab = npc("ows") + L(": out tonight", ": heute Nacht da");
-            if (s.clock_ok && ends(i) - now_m > bar_time::ShowMin)
-                right = L("until 4 AM", "bis 4 Uhr"), no_left = true;
+            no_left = true;
             break;
         case 5: {
             lab = npc("tkkA") + L(": in the plaza", ": auf dem Platz");
@@ -611,23 +610,26 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             lab = place_kind == 1 ? L("Waiting for the game", "Warte auf das Spiel") : place_bar_lab;
             ic = place_bar_ic, no_left = true;
             break;
-        case 9:
-            lab = cat->VillagerName(l, res[bday].label) + L(": birthday today", ": hat heute Geburtstag");
-            ic = face(res[bday].label, 48);
+        case 9: {
+            std::vector<std::string> born;
+            for (size_t r = static_cast<size_t>(bday); r < res.size(); ++r)
+                if (res[r].bm == res[static_cast<size_t>(bday)].bm && res[r].bd == res[static_cast<size_t>(bday)].bd)
+                    born.push_back(cat->VillagerName(l, res[r].label));
+            lab = born.size() > 1 ? NameList(born, de) + L(": birthday today", ": Geburtstag") : born[0] + L(": birthday today", ": hat heute Geburtstag");
+            ic = face(res[static_cast<size_t>(bday)].label, 48);
             break;
+        }
         case 11: {
             const bool now_wet = facts::Wet(wx_now);
             const int t = now_wet ? wx_now : wx_to;
-            const bool lit = s.h >= 5 && s.h < 18;
             if (now_wet && wx_turn >= 0)
                 lab = facts::Heavier(wx_turn_to, t) ? wx_word(t) + L(", heavy from ", ", stark ab ") + clock_text(wx_turn)
-                      : de                          ? wx_word(t) + ", ab " + clock_text(wx_turn) + " " + wx_word(wx_turn_to)
-                                                    : wx_word(t) + " till " + clock_text(wx_turn) + ", then " + (facts::Snow(wx_turn_to) ? "snow" : "rain");
+                                                     : wx_word(t) + (de ? ", ab " + clock_text(wx_turn) + " leichter" : " till " + clock_text(wx_turn) + ", then lighter");
             else
-                lab = wx_word(t) + (wx_h < 0 ? (lit ? (wx_whole ? L(" all day", " den ganzen Tag") : L(", rest of the day", ", den Rest des Tages")) : std::string{L(" tonight", " heute Nacht")})
+                lab = wx_word(t) + (wx_h < 0 ? cal::Lasts(de ? cal::Tongue::De : cal::Tongue::En, wx_held, true)
                                          : (now_wet ? L(" till ", " bis ") : L(" from ", " ab ")) + clock_text(wx_h));
             ic = std::string{Key} + "ui/today/wx/" + std::to_string(t) + "?s=48&sky=1" +
-                 (s.h < 6 || s.h >= 19 ? "&n=1" : "");
+                 (facts::Dark(s.h) ? "&n=1" : "");
             no_left = true;
             break;
         }
@@ -762,12 +764,7 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
     if (who == "ows") {
         kick = L("Tonight", "Heute Nacht");
         add(4, L("Walking around the island", "Läuft über die Insel"));
-        if (evcard::CelesteSoon(s.h))
-            clock(celeste_h, L("Arrives tonight", "Kommt heute Abend"));
-        else if (s.h < 5)
-            clock(4, L("Leaves at 4", "Geht um 4 Uhr"));
-        else
-            clock(4, L("Leaves after midnight", "Geht nach Mitternacht"));
+        add(3, L("Visiting tonight", "Heute Nacht zu Besuch"));
         if (ev.wish >= 0)
             progress(27, L("Wishes tonight", "Wünsche heute"), ev.wish, 20);
         return true;

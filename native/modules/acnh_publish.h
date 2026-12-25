@@ -69,6 +69,12 @@ uint32_t CritterHours(Catalog& cat, int kind, uint16_t item, int mo, int hemi);
 bool CritterHoursRead(Catalog& cat, int kind);
 critday::Months CritterMonths(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s);
 std::string CrittersUnread(const live::LiveSnapshot& s, bool de);
+inline std::string NameList(const std::vector<std::string>& names, bool de) {
+    std::string out;
+    for (size_t i = 0; i < names.size(); ++i)
+        out += (i == 0 ? "" : i + 1 < names.size() ? ", " : de ? " und " : " and ") + names[i];
+    return out;
+}
 inline const char* MoreDe(int n, int kind) {
     return n != 1 ? " weitere" : kind == 1 ? " weiterer" : " weiteres";
 }

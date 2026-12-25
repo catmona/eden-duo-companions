@@ -74,21 +74,25 @@ inline Sky Read(const std::vector<int>& hours, int h) {
     return o;
 }
 
-// WHY: after dark the game's sunny and clear read alike ("Clear")
-constexpr int SkyWord(int t, int h) {
-    return (h < 6 || h >= 19) && t == 1 ? 0 : t;
+// WHY: the game's sky is dark from 7 PM to 6 AM, and its sunny and clear read alike then ("Clear")
+constexpr bool Dark(int h) {
+    return h < 6 || h >= 19;
 }
-/// What the word of hour `h` has held for, on a sky that changes no more before 5 AM: the whole game day, the whole night, or only the rest.
-enum class Held { Day, Night, Rest };
+constexpr int SkyWord(int t, int h) {
+    return Dark(h) && t == 1 ? 0 : t;
+}
+/// What the word of hour `h` has held for, on a sky that changes no more before 5 AM. The night runs from 7 PM to the end of the game day, so 5 AM is day.
+enum class Held { Day, RestOfDay, Night, RestOfNight };
 inline Held HeldFor(const std::vector<int>& hours, int h) {
-    bool day = hours.size() == 24, night = day && DayHour(h) >= DayHour(19);
+    const bool eve = DayHour(h) >= DayHour(19);
+    bool day = hours.size() == 24, night = day;
     for (int k = 0; k < 24 && day + night; ++k) {
         const int x = (k + 5) % 24;
         const bool one = SkyWord(hours[static_cast<std::size_t>(x)], x) == SkyWord(hours[static_cast<std::size_t>(h)], h);
         day = day && one;
         night = night && (one || k < DayHour(19));
     }
-    return day ? Held::Day : night ? Held::Night : Held::Rest;
+    return eve ? (night ? Held::Night : Held::RestOfNight) : day ? Held::Day : Held::RestOfDay;
 }
 
 // WHY: AppearWeather in the game reads 7 any, 3 not in rain, 4 only in rain

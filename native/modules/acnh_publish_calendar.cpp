@@ -127,7 +127,7 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     cal::Weather wx;
     wx.now = WeatherNow(s);
     wx.hour = wx.clock = s.h;
-    wx.night = s.h < 6 || s.h >= 19;
+    wx.night = facts::Dark(s.h);
     if (wx.now >= 0) {
         const auto hours = WeatherDay();
         for (int k = facts::DayHour(s.h) + 1; k < 24 && hours.size() == 24; ++k) {
@@ -138,8 +138,7 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
                 break;
             }
         }
-        const facts::Held held = facts::HeldFor(hours, s.h);
-        wx.rest = wx.next < 0 && held != facts::Held::Day && !(wx.night && held == facts::Held::Night);
+        wx.held = facts::HeldFor(hours, s.h);
     }
 
     static const char* const Full[] = {"January", "February", "March",     "April",   "May",      "June",

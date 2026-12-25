@@ -528,6 +528,18 @@ std::vector<int> View::On(int64_t day) const {
     return v;
 }
 
+std::string Lasts(Tongue t, facts::Held held, bool after) {
+    static constexpr const char* w[][4] = {{"All day", "Den ganzen Tag", "Toute la journée", "一日中"},
+                                           {"Rest of the day", "Den Rest des Tages", "Le reste de la journée", "このあとずっと"},
+                                           {"All night", "Die ganze Nacht", "Toute la nuit", "夜のあいだ"},
+                                           {"Rest of the night", "Den Rest der Nacht", "Le reste de la nuit", "このあとずっと"}};
+    std::string out = w[static_cast<int>(held)][static_cast<int>(t)];
+    if (!after || t == Tongue::Ja)
+        return out;
+    out[0] = static_cast<char>(out[0] - 'A' + 'a');
+    return (held == facts::Held::Day || held == facts::Held::Night ? " " : ", ") + out;
+}
+
 DaySign SignOf(std::string_view label, Tongue t) {
     const auto say = [&](const auto& i) {
         const char* const w[] = {i.en, i.de, i.fr, i.ja};
@@ -773,8 +785,8 @@ std::string WeatherWord(const Names& n, int t, bool night) {
     return n.Say(x[0], x[1], x[2], x[3]);
 }
 
-std::string WeatherAt(const Names& n, int t, bool night, int hour) {
-    const std::string w = WeatherWord(n, t, night), h = HourWord(hour, n.tongue);
+std::string WeatherAt(const Names& n, int t, int hour) {
+    const std::string w = WeatherWord(n, t, facts::Dark(hour)), h = HourWord(hour, n.tongue);
     return n.tongue == Tongue::Ja ? h + "から" + w : w + n.Say(" at ", " um ", " à ", "") + h;
 }
 
@@ -792,11 +804,7 @@ std::string EventHours(const Names& n, int begin, int end) {
 Say WeatherSay(const Names& n, const Weather& wx, int s) {
     return {"module:acnh/ui/today/wx/" + std::to_string(wx.night && wx.now == 1 ? 0 : wx.now) + "?s=" + std::to_string(s) + "&sky=1" + (wx.night ? "&n=1" : ""),
             WeatherWord(n, wx.now, wx.night),
-            wx.next >= 0 ? WeatherAt(n, wx.next, wx.night, wx.hour)
-            : wx.rest    ? n.Say(wx.night ? "Rest of the night" : "Rest of the day", wx.night ? "Den Rest der Nacht" : "Den Rest des Tages",
-                                 wx.night ? "Le reste de la nuit" : "Le reste de la journée", "このあとずっと")
-            : wx.night   ? n.Say("All night", "Die ganze Nacht", "Toute la nuit", "夜のあいだ")
-                         : AllDay(n)};
+            wx.next >= 0 ? WeatherAt(n, wx.next, wx.hour) : Lasts(n.tongue, wx.held)};
 }
 
 Say Tell(const Entry& e, int64_t day, const Names& n, int s, int clock = -1) {
@@ -1034,7 +1042,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         top.pic = "module:acnh/ui/today/wx/" + std::to_string(wx.night && wx.now == 1 ? 0 : wx.now) + "?s=124&sky=1" + (wx.night ? "&n=1" : "");
         top.name = WeatherWord(n, wx.now, wx.night);
         if (wx.next >= 0)
-            top.sub = WeatherAt(n, wx.next, wx.night, wx.hour);
+            top.sub = WeatherAt(n, wx.next, wx.hour);
     } else if (!list.empty()) {
         top = Tell(list[0], day, n, 124);
         next = 1;
