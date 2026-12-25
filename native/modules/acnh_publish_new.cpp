@@ -420,6 +420,8 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
         used = 0;
     clear_from(used);
 
+    Out& day = o_nx_day;
+    day.Clear();
     // WHY: the save holds only the game day's pattern (Land.Weather TodayWeatherPattern); the days
     // ahead come from the island's weather seed through code the module does not have
     std::vector<std::pair<int, int>> seg;
@@ -446,21 +448,21 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
         const int h = on ? seg[static_cast<size_t>(k)].first : 0,
                   t = on ? std::clamp(seg[static_cast<size_t>(k)].second, 0, 7) : 0;
         const bool night = h % 24 < 6 || h % 24 >= 19;
-        o.I(p + "on", on ? 1 : 0);
-        o.T(p + "pic", on ? std::string{Key} + "ui/today/wx/" + std::to_string(t) + "?s=72&sky=1" +
+        day.I(p + "on", on ? 1 : 0);
+        day.T(p + "pic", on ? std::string{Key} + "ui/today/wx/" + std::to_string(t) + "?s=72&sky=1" +
                                 (night ? "&n=1" : "")
                           : "");
-        o.T(p + "t", on ? (k == 0 ? cal::NowWord(tongue) : cal::HourWord(h, tongue)) : "");
-        o.T(p + "n", on ? Wx[t] : "");
+        day.T(p + "t", on ? (k == 0 ? cal::NowWord(tongue) : cal::HourWord(h, tongue)) : "");
+        day.T(p + "n", on ? Wx[t] : "");
     }
-    o.I("nx.wx.n", static_cast<int64_t>(std::min<size_t>(seg.size(), 6)));
+    day.I("nx.wx.n", static_cast<int64_t>(std::min<size_t>(seg.size(), 6)));
     bool wx_top = false;
     for (const auto& [k, v] : o_cal.texts)
         if (k == "cal.t.pic")
             wx_top = v.find("ui/today/wx/") != std::string::npos;
     const bool strip = wx_top && seg.size() > 1;
-    o.I("nx.wx.strip", strip ? 1 : 0);
-    o.I("nx.wx.keep", strip ? 0 : 1);
+    day.I("nx.wx.strip", strip ? 1 : 0);
+    day.I("nx.wx.keep", strip ? 0 : 1);
     std::string line;
     for (size_t k = 0; k < seg.size() && k < 3; ++k) {
         const int t = std::clamp(seg[k].second, 0, 7);
@@ -471,11 +473,11 @@ void Publisher::BuildNew(const live::LiveSnapshot& s) {
             line += ", " + std::string{1, static_cast<char>(std::tolower(w[0]))} + w.substr(1) +
                     " at " + ClockHour(seg[k].first);
     }
-    o.T("nx.wx.line", line);
+    day.T("nx.wx.line", line);
 
     const int mp = static_cast<int>(
         std::count_if(xs.others.begin(), xs.others.end(), [](const auto& p) { return p.look_ok; }));
-    o.I("mp.n", mp);
+    day.I("mp.n", mp);
 }
 
 } // namespace acnh

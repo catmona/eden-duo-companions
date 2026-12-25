@@ -358,11 +358,11 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     }
     if (s.visitor_ok && s.visitor_today > 0 && !s.visitor_label.empty() && s.visitor_label != "boc" && visit::Here(s.visitor_label, Weekday(today), s.h))
         rows.push_back({npc + s.visitor_label + "?s=80",
-                        Msg("String/Npc/STR_SNpcName", s.visitor_label, s.visitor_label) + ": " + visit::Today(visit::Of(s.visitor_label).where).en,
+                        NpcName(s.visitor_label) + ": " + visit::Today(visit::Of(s.visitor_label).where).en,
                         VisitWhat(s.visitor_label, de)});
     if (s.visitor_ok && s.visitor_today > 0 && !s.visitor_label.empty() && s.visitor_label != "boc" && visit::Here(s.visitor_label, Weekday(today), s.h))
         now.push_back({npc + s.visitor_label + "?s=96",
-                       Msg("String/Npc/STR_SNpcName", s.visitor_label, s.visitor_label),
+                       NpcName(s.visitor_label),
                        de ? visit::Today(visit::Of(s.visitor_label).where).de
                           : visit::Today(visit::Of(s.visitor_label).where).en});
     Row later;
