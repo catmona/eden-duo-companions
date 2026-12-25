@@ -340,7 +340,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         return word.empty() ? bell - 12 - LineX : std::min(Right - tw(word, 4) - 12 - 60 - 12 - LineX, 700);
     };
     const auto pill_w = [&](const Row& row) { return tw(row.status, 4) + PillPad; };
-    const auto pill_at = [&](const Row& row) { return LineX + pub::LineW(widths, name(row.i), 34) + 8; };
+    const auto pill_at = [&](const Row& row) { return LineX + pub::LineW(widths, name(row.i), 34) + 2; };
     const auto pill_fits = [&](const Row& row) {
         return !row.status.empty() && pill_at(row) + pill_w(row) + TipW + 8 <= Right - tw(price(row.i), TypeScale(34)) - 10 - 34;
     };
