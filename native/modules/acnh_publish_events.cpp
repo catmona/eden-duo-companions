@@ -616,6 +616,8 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
                 if (res[r].bm == res[static_cast<size_t>(bday)].bm && res[r].bd == res[static_cast<size_t>(bday)].bd)
                     born.push_back(cat->VillagerName(l, res[r].label));
             lab = born.size() > 1 ? NameList(born, de) + L(": birthday today", ": Geburtstag") : born[0] + L(": birthday today", ": hat heute Geburtstag");
+            if (born.size() > 1 && DrawnW(widths, lab, 26) > NameFits(LiveLabelW))
+                lab = NameList(born, de) + L(": birthday", ": Geburtstag");
             ic = face(res[static_cast<size_t>(bday)].label, 48);
             break;
         }
