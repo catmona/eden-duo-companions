@@ -60,20 +60,20 @@ constexpr Words Say(Desk d, bool de) {
     case Desk::Nook:
         return de ? Words{"Nicht gespendet - bring es Tom Nook", "Bring es Tom Nook", "Noch nicht gespendet",
                           "Tom Nook sammelt es für Eugen", "Gib es Tom Nook", "Er sammelt für das Museum", "rco"}
-                  : Words{"Not donated yet - bring it to Tom Nook", "Bring it to Tom Nook to donate", "Not donated yet",
+                  : Words{"Not donated - bring it to Tom Nook", "Bring it to Tom Nook to donate", "Not donated yet",
                           "Tom Nook collects it for Blathers", "Give it to Tom Nook", "He collects for the museum", "rco"};
     case Desk::Keep:
-        return de ? Words{"Nicht gespendet - behalte es für Eugen", "Behalte es für Eugen", "Noch nicht gespendet", "Behalte es für Eugen", "", "", "owl"}
+        return de ? Words{"Nicht gespendet - für Eugen behalten", "Behalte es für Eugen", "Noch nicht gespendet", "Behalte es für Eugen", "", "", "owl"}
                   : Words{"Not donated yet - keep it for Blathers", "Keep it for Blathers", "Not donated yet", "Keep it for Blathers", "", "", "owl"};
     case Desk::Site:
-        return de ? Words{"Nicht gespendet - behalte es für Eugen", "Behalte es für Eugen", "Noch nicht gespendet", "Behalte es für Eugen",
+        return de ? Words{"Nicht gespendet - für Eugen behalten", "Behalte es für Eugen", "Noch nicht gespendet", "Behalte es für Eugen",
                           "Behalte es für Eugen", "Das Museum wird gebaut", "owl"}
                   : Words{"Not donated yet - keep it for Blathers", "Keep it for Blathers", "Not donated yet", "Keep it for Blathers",
                           "Keep it for Blathers", "The museum is being built", "owl"};
     case Desk::Shut:
         return de ? Words{"Nicht gespendet - Museum gerade zu", "Das Museum ist gerade zu", "Noch nicht gespendet",
                           "Behalte es - Museum gerade zu", "Behalte es für Eugen", "Das Museum ist gerade zu", "owl"}
-                  : Words{"Not donated - museum closed for now", "The museum is closed for now", "Not donated yet",
+                  : Words{"Not donated yet - museum is closed", "The museum is closed for now", "Not donated yet",
                           "Keep it - museum closed for now", "Keep it for Blathers", "The museum is closed for now", "owl"};
     case Desk::Tent:
         return de ? Words{"Nicht gespendet - bring es zu Eugen", "Bring es Eugen in sein Zelt", "Eugen braucht es noch",
