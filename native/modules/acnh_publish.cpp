@@ -1470,8 +1470,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             pics_in = (want != 2 && want != 3 && want != 4) || (ahead_hit && (want == 2 || !ahead_first));
         }
         if (!pics_in && page_seen == want)
-            pics_in = (!cover_capped && !ahead_hit) || (!busy && live::NowMs() - act >= motion::CoverQuietMs && ms - page_ms >= motion::CoverHoldMs) ||
-                      ms - page_ms >= motion::PicsMaxMs || ms < page_ms;
+            pics_in = cover::Shows(ms - page_ms, cover_capped, ahead_hit, !busy && live::NowMs() - act >= motion::CoverQuietMs);
         status.I("pg.pics", pics_in);
         status.I("chk.stamp", acnh::pop::Stamp(ChecklistDay(s), ms));
         status.I("chk.unstamp", acnh::pop::Unstamp(ChecklistDay(s), ms));
@@ -2261,7 +2260,7 @@ void Publisher::AskAhead(const EdenDsmodHostApi& host, const live::LiveSnapshot&
         services.ahead_own->At(ahead::Shown(page, coll_open ? coll_tab : 0, cal_view.open, note_open, ui_nav > 0 && flag("@flag:chk.open") == ui_nav,
                                             ui_nav > 0 && flag("@flag:turn.open") == ui_nav));
     if (!press_run.empty()) {
-        if (ahead_to >= 0 && !ahead_q.Pressed()) {
+        if (ahead_to >= 0 && (!ahead_q.Pressed() || ahead_q.Stale(look))) {
             auto own = services.ahead_own->Of(ahead_to);
             if (ahead_to == ahead::Pockets && s.personal_ok)
                 for (const live::Item& it : s.pockets)

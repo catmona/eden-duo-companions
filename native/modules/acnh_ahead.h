@@ -141,8 +141,11 @@ public:
     void Press(int page, int look, uint64_t ms, const std::vector<std::string>& own) {
         now = List(page, look, own);
         pressed = page;
+        press_look = look;
         asked_ms = ms;
     }
+    /// The look turned between the press and the opening (dusk with "Time of day"): ask again.
+    bool Stale(int look) const { return pressed >= 0 && press_look != look; }
     /// The pressed page's pictures are in: the host has asked, nothing is on its way.
     bool Ready(uint64_t ms, bool busy, uint64_t act) const {
         return pressed < 0 || (ms - asked_ms >= AskMs && !busy && ms - act >= QuietMs);
@@ -192,7 +195,7 @@ public:
     bool Done(int p) const { return done[static_cast<size_t>(p)]; }
 
 private:
-    int look_now = -1, page = None, pressed = None;
+    int look_now = -1, page = None, pressed = None, press_look = -1;
     uint64_t asked_ms = 0;
     size_t at = 0;
     std::vector<std::string> todo;

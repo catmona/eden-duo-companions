@@ -18,4 +18,11 @@ inline constexpr bool Lifts(int64_t since_ms, bool warm, bool quiet, bool enteri
            since_ms >= (entering ? motion::CoverEarlyMs : motion::CoverHoldMs);
 }
 
+/// Whether a page whose paper has lifted shows its pictures (pg.pics; Pockets' paper itself waits for it).
+/// capped: the paper lifted at its limit, not because the pictures were in; asked_ahead: they were asked for before it opened.
+inline constexpr bool Shows(int64_t since_ms, bool capped, bool asked_ahead, bool quiet) {
+    // WHY: a fade still going when the page has grown blinks for a frame on the Thor (Peanuts 0.2.2.1)
+    return since_ms < 0 || (!capped && !asked_ahead) || (quiet && since_ms >= motion::CoverHoldMs) || since_ms >= motion::PicsMaxMs;
+}
+
 } // namespace acnh::cover

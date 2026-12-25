@@ -86,8 +86,11 @@ int main() {
         q.Press(Calendar, 1, 1000, {});
         CHECK(q.now.size() > 40 && !q.Ready(1020, false, 0));
         CHECK(!q.Ready(1100, true, 1090) && !q.Ready(1100, false, 1090) && q.Ready(1100, false, 1050));
+        CHECK(!q.Stale(1) && q.Stale(3));
+        q.Press(Calendar, 3, 1100, {});
+        CHECK(!q.Stale(3) && q.now == List(Calendar, 3, {}) && !q.Ready(1120, false, 0));
         q.Opened();
-        CHECK(q.now.empty() && q.Seen(Calendar) && !q.Seen(Art) && !q.Pressed());
+        CHECK(q.now.empty() && q.Seen(Calendar) && !q.Seen(Art) && !q.Pressed() && !q.Stale(0));
     }
     {
         Queue q;
