@@ -354,11 +354,11 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
     }
     if (s.visitor_ok && s.visitor_today > 0 && !s.visitor_label.empty() && s.visitor_label != "boc")
         rows.push_back({npc + s.visitor_label + "?s=80",
-                        Msg("String/Npc/STR_SNpcName", s.visitor_label, s.visitor_label) + " is on the plaza today",
+                        NpcName(s.visitor_label) + " is on the plaza today",
                         VisitWhat(s.visitor_label, de)});
     if (s.visitor_ok && s.visitor_today > 0 && !s.visitor_label.empty() && s.visitor_label != "boc")
         now.push_back({npc + s.visitor_label + "?s=96",
-                       Msg("String/Npc/STR_SNpcName", s.visitor_label, s.visitor_label),
+                       NpcName(s.visitor_label),
                        de ? "Heute auf dem Platz" : "On the plaza today"});
     Row later;
     if (const Bcsv* race = cat->Table("NmlNpcRaceParam")) {

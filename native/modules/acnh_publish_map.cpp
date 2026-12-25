@@ -71,7 +71,8 @@ int64_t BornKey(const live::LiveSnapshot::Resident& r) {
 }
 
 void Publisher::PublishHomeBar(const EdenDsmodHostApi& host) {
-    const home_bar::Frame f = home_bar.Step(live::NowMs(), ev_live_n, ev_bar_new.n);
+    const bool held = o_home.left >= 0;
+    const home_bar::Frame f = home_bar.Step(live::NowMs(), held ? home_rows : ev_live_n, held ? home_sig : ev_bar_new.n);
     bar_rows = f.rows;
     map_dy_now = f.dy;
     bar_sink_now = f.sink;
@@ -87,39 +88,48 @@ void Publisher::PublishHomeBar(const EdenDsmodHostApi& host) {
 
 // WHY: inside a building the position is in room coordinates, so the pin goes on the building's icon, where the game's Map app puts it
 void Publisher::PublishPin(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
-    const auto no_edge = [&] {
-        swim_pin = SwimPin{};
-        Out off;
-        off.I("player.edge", 0);
-        off.I("player.water", kWaterDry);
-        Emit(host, off);
+    const auto edge = [&](bool on, int water) {
+        Out o;
+        o.I("player.edge", on ? 1 : 0);
+        o.I("player.water", water);
+        Send(host, o);
     };
-    if (!s.pos_ok || !host.publish_f64)
-        return no_edge();
+    if (!host.publish_f64)
+        return edge(false, kWaterDry);
+    const EdgeFrame frame = CardFrameAt(bar_rows, rib_w_px, map_dy_now, bar_sink_now);
+    o_pin.Clear();
+    o_pin.F("map.edge.vx0", frame.x0);
+    o_pin.F("map.edge.vx1", frame.x1);
+    o_pin.F("map.edge.vy0", -frame.card_z1);
+    o_pin.F("map.edge.vy1", -frame.z0);
+    const auto nowhere = [&] {
+        swim_pin = SwimPin{};
+        edge(false, kWaterDry);
+        o_pin.I("pin.on", 0);
+        for (const char* const n : {"player.x", "player.z", "player.hx", "player.hz"})
+            o_pin.F(n, -9999.0);
+        Emit(host, o_pin);
+    };
+    if (!s.pos_ok)
+        return nowhere();
     const std::string_view scene = s.stage_name;
     double x = s.px, z = s.pz;
     if (scene != "MainField") {
         const auto a = pin_anchor.find(live::SceneStructure(scene));
         if (a == pin_anchor.end())
-            return no_edge();
+            return nowhere();
         x = a->second.first, z = a->second.second;
     }
-    const EdgeFrame frame = CardFrameAt(bar_rows, rib_w_px, map_dy_now, bar_sink_now);
     const auto at = PlayerPinSpot(x, z);
-    o_pin.Clear();
+    o_pin.I("pin.on", 1);
     o_pin.F("player.x", at[0]);
     o_pin.F("player.z", at[1]);
     const auto home = scene == "MainField" ? PlayerHomeSpot(x, z, frame) : at;
     o_pin.F("player.hx", home[0]);
     o_pin.F("player.hz", home[1]);
     swim_pin.Update(x, z, scene == "MainField" && s.player_ok ? WaterOf(s.player.name) : kWaterDry, live::NowMs(), frame);
-    o_pin.F("map.edge.vx0", frame.x0);
-    o_pin.F("map.edge.vx1", frame.x1);
-    o_pin.F("map.edge.vy0", -frame.card_z1);
-    o_pin.F("map.edge.vy1", -frame.z0);
-    o_pin.I("player.edge", swim_pin.edge ? 1 : 0);
+    edge(swim_pin.edge, swim_pin.water);
     o_pin.I("player.edge.a", swim_pin.angle);
-    o_pin.I("player.water", swim_pin.water);
     if (swim_pin.edge) {
         o_pin.F("player.edge.gx", swim_pin.gx);
         o_pin.F("player.edge.gz", swim_pin.gz);
@@ -484,7 +494,7 @@ void Publisher::PublishVillagerFocus(const EdenDsmodHostApi& host, const live::L
         o_focus.T(q + "pk", e < mres_sel.size() && !mres_sel[e].empty() ? mres_sel[e] + "&part=2&mid=1"
                                                                        : std::string{Key} + "map/none");
     }
-    Emit(host, o_focus);
+    EmitTop(host, o_map, o_focus);
 }
 
 void Publisher::BuildMap(const live::LiveSnapshot& s) {
@@ -554,7 +564,6 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
         o_map.Clear();
         o_map.key = key;
         const std::string island = Utf16ToUtf8(s.island_name);
-        o_map.T("island.name", island);
         rib_name_w = widths.Measure(island);
         o_map.I("island.name.w", rib_name_w);
         PublishRibbon(island, static_cast<int>(rib_name_w),
@@ -589,7 +598,6 @@ void Publisher::BuildMap(const live::LiveSnapshot& s) {
                         std::lround(kZoomZ0 + kZoomTile * static_cast<float>(t / kZoomTilesX)));
             }
         }
-        o_map.T("player.name", Utf16ToUtf8(s.player_name));
         IslandInput in;
         in.structures = s.structures;
         in.field_blocks = s.field_blocks;

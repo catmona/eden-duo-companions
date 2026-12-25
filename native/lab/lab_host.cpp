@@ -50,6 +50,8 @@ struct Host {
     std::map<std::string, Value> out;
     const acnh::lab::Scenario* scn = nullptr;
     std::map<std::string, std::string> props;
+    std::string page;            ///< what "__page" says
+    std::set<std::string> twice; ///< the names two groups of the module send
     std::map<std::string, double> now;
 };
 Host g_host;
@@ -152,6 +154,10 @@ void PubA(void*, const char* name, uint64_t v) {
 }
 void Nop(void*) {}
 void Log(void*, uint32_t level, const char* msg) {
+    if (msg && std::strncmp(msg, "ACNH two groups", 15) == 0) {
+        g_host.twice.insert(msg);
+        return;
+    }
     if (level <= 1 && msg && std::strncmp(msg, "ACNH lab", 8) != 0)
         std::fprintf(stderr, "  log %u %s\n", level, msg);
 }
@@ -161,6 +167,9 @@ int64_t GetI(void*, const char* name, int64_t fallback) {
     if (g_host.scn)
         if (auto it = g_host.scn->f64.find(name); it != g_host.scn->f64.end())
             return static_cast<int64_t>(it->second);
+    if (auto it = g_host.out.find(name); it != g_host.out.end())
+        if (const int64_t* v = std::get_if<int64_t>(&it->second))
+            return *v;
     return fallback;
 }
 double GetF(void*, const char* name, double fallback) {
@@ -170,6 +179,9 @@ double GetF(void*, const char* name, double fallback) {
         if (auto it = g_host.scn->f64.find(name); it != g_host.scn->f64.end())
             return it->second;
     return fallback;
+}
+const char* GetT(void*, const char* name) {
+    return std::strcmp(name, "__page") == 0 && !g_host.page.empty() ? g_host.page.c_str() : nullptr;
 }
 uint64_t Tick(void*) {
     return static_cast<uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
@@ -260,6 +272,7 @@ int main(int argc, char** argv) {
     api.read_romfs = ReadRomfs;
     api.get_i64 = GetI;
     api.get_f64 = GetF;
+    api.get_text = GetT;
 
     const auto t0 = std::chrono::steady_clock::now();
     acnh::Romfs romfs{&api};
@@ -908,6 +921,8 @@ int main(int argc, char** argv) {
         acnh::lab::HoldMs(86'400'000);
         g_host.props = scn.props;
         g_host.scn = &scn;
+        g_host.page = scn.pages.empty() ? std::string{} : scn.pages.front().second;
+        g_host.twice.clear();
         g_host.now.clear();
         // WHY: on the device every page loads ui/th?n=<th.n>, which is how the module learns the look (Sentinel); the map's picture follows it
         if (const auto n = scn.f64.find("th.n"); n != scn.f64.end()) {
@@ -954,16 +969,19 @@ int main(int argc, char** argv) {
         acnh::live::ExtraSnapshot shown_xs = scn.xs;
         int ticks = 0;
         for (int ms = 0; ms < scn.settle_ms; ms += scn.step_ms, ++ticks) {
-            if (ms == scn.tap_ms)
+            if (scn.Due(scn.tap_ms, ms))
                 for (const auto& [name, arg] : scn.tap_actions)
                     acnh::LiveAction(live, name.c_str(), arg);
+            for (const auto& [at, id] : scn.pages)
+                if (at < ms || &id == &scn.pages.front().second)
+                    g_host.page = id;
             PubI(nullptr, "lab.once.i", 1);
             PubF(nullptr, "lab.once.f", 1);
             PubT(nullptr, "lab.once.t", "1");
             PubA(nullptr, "lab.once.a", 1);
             // WHY: the Thor's runtime empties its values before every sample (Peanuts 0.2.2.1 mod_runtime.cpp:691-695) and the module sends the seeded ones again each tick; a value a page sends only once is gone there
             g_host.out = seeded;
-            if (ms == scn.later_ms) {
+            if (scn.Due(scn.later_ms, ms)) {
                 for (const auto& [k, x] : scn.later_props)
                     g_host.props[k] = x;
                 for (const auto& [name, arg] : scn.later_actions)
@@ -980,7 +998,7 @@ int main(int argc, char** argv) {
                 }
             }
             for (const acnh::lab::Step& st : scn.steps)
-                if (ms == st.ms) {
+                if (scn.Due(st.ms, ms)) {
                     acnh::lab::Scenario now = scn;
                     now.snap = st.snap;
                     now.xs = st.xs;
@@ -1049,8 +1067,16 @@ int main(int argc, char** argv) {
         }
         acnh::LiveDestroy(live);
         g_host.scn = nullptr;
+        for (const std::string& what : g_host.twice) {
+            std::printf("LAB %s BAD %s\n", scn.id.c_str(), what.c_str());
+            ++bad;
+        }
         if (ticks == 0) {
             std::printf("LAB %s BAD the row ran no tick\n", scn.id.c_str());
+            ++bad;
+        }
+        for (const std::string& what : scn.NeverRan((ticks - 1) * scn.step_ms)) {
+            std::printf("LAB %s BAD %s\n", scn.id.c_str(), what.c_str());
             ++bad;
         }
         if (g_host.out.contains("lab.once.i") || g_host.out.contains("lab.once.f") || g_host.out.contains("lab.once.t") ||

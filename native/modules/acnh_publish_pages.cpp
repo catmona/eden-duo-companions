@@ -260,8 +260,6 @@ void Publisher::BuildBag(const live::LiveSnapshot& s) {
     o_bag.T("bag.sel.img", bag_sel >= 0 ? std::string{Key} + "ui/paper/balloon?w=" + std::to_string(body) +
                                               "&h=66&tip=" + std::to_string(middle - left)
                                         : "");
-    if (s.miles >= 0)
-        o_bag.T("miles.txt", Num(s.miles));
     if (s.bank >= 0)
         o_bag.T("bank.txt", Num(s.bank));
     if (s.wallet >= 0)
@@ -439,6 +437,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     key = Mix(key, static_cast<uint64_t>(s.h));
     key = Mix(key, s.clock_ok);
     key = Mix(key, crit_caught::Key(crit_caught_ms, live::NowMs()));
+    key = Mix(key, crit_band_off && live::NowMs() - crit_band_off >= motion::PageTailMs);
     if (o_crit.key == key)
         return;
     o_crit.Clear();
@@ -598,9 +597,11 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     if (crit_sel != crit_par_sel || crit_list != crit_par_list) {
         crit_par ^= 1;
         const bool travels = crit_list == crit_par_list && crit_sel >= 0 && crit_par_sel >= 0;
-        crit_hand_dx = travels ? (crit_par_sel % 8 - crit_sel % 8) * CritCellW : 0;
-        crit_hand_dy = travels ? (crit_par_sel / 8 - crit_sel / 8) * CritCellH : 0;
-        crit_pop_ms = crit_quiet || crit_sel < 0 ? 0 : live::NowMs();
+        if (!cpedia_up) {
+            crit_hand_dx = travels ? (crit_par_sel % 8 - crit_sel % 8) * CritCellW : 0;
+            crit_hand_dy = travels ? (crit_par_sel / 8 - crit_sel / 8) * CritCellH : 0;
+            crit_pop_ms = crit_quiet || crit_sel < 0 ? 0 : live::NowMs();
+        }
         crit_par_sel = crit_sel;
         crit_par_list = crit_list;
     }
@@ -770,6 +771,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         return std::count_if(known.begin(), known.end(),
                              [&](int i) { return in_cat(c, recipes[i]); });
     };
+    const int cat_was = diy_cat >= 0 && diy_cat < static_cast<int>(diy_cats.size()) ? diy_cats[diy_cat] : -1;
     diy_cats.clear();
     for (size_t c = 0; c < std::size(DiyCats); ++c) {
         const auto& d = DiyCats[c];
@@ -807,6 +809,8 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
         if (on)
             diy_cats.push_back(static_cast<int>(c));
     }
+    if (cat_was >= 0)
+        diy_cat = static_cast<int>(std::ranges::find(diy_cats, cat_was) - diy_cats.begin());
     if (diy_cat < 0 || diy_cat >= static_cast<int>(diy_cats.size()))
         diy_cat = 0;
     const DiyCatDef& cdef = DiyCats[diy_cats[diy_cat]];

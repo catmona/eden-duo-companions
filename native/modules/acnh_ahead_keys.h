@@ -348,6 +348,8 @@ inline constexpr std::string_view Keys_check[] = {
     "ui/sec/ring?d=72&th=@",
     "ui/day/tick?d=26",
     "ui/sec/ring?d=70&th=@",
+    "ui/capsule?w=72&h=26&c=7a6444&th=@",
+    "ui/capsule?w=84&h=26&c=7a6444&th=@",
     "ui/sec/box?k=talk&w=544&h=284&th=@&rows=0-63",
     "ui/sec/box?k=talk&w=520&h=284&th=@&rows=0-63",
     "ui/sec/box?k=talk&w=544&h=284&th=@&rows=255-29",

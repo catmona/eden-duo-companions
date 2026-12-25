@@ -45,6 +45,7 @@ struct Scenario {
     int loads = 0;        ///< "loads": ms a picture asked for ahead takes to land; 0 = the module hears of no pictures
     int step_ms = 100;    ///< "step_ms": the host's sample step (a finer one for in-between animation frames)
     int tap_ms = -1;
+    std::vector<std::pair<int, std::string>> pages; ///< "pages":[[ms, id],..]: the page the runtime turns to in the tick at ms, as its "__page" says it from the next tick on (none: a host without it)
     std::vector<std::pair<std::string, int64_t>> tap_actions;
     int later_ms = -1;    ///< "later":{"ms":..,"props":{..}}: at this simulated time the host adds later_props (-1 none)
     std::map<std::string, std::string> later_props; ///< props that change partway through the run (a read that fails)
@@ -73,6 +74,11 @@ struct Scenario {
             ++n;
         return n;
     }
+    std::vector<int> finger;
+    /// A change timed `at` belongs to the first tick at or after it.
+    bool Due(int at, int ms) const { return at >= 0 && at <= ms && ms - at < step_ms; }
+    /// What of the row's own time never ran when its last tick was at `last_ms`, one line each.
+    std::vector<std::string> NeverRan(int last_ms) const;
 };
 
 /// Parses one scenario. False (and `why`) on malformed JSON or a non-object; unknown keys and wrong types are skipped.

@@ -679,6 +679,13 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
                 if (a.t == J::Arr && !a.a.empty() && a.a[0].t == J::Str)
                     out.later_actions.emplace_back(a.a[0].s, a.a.size() > 1 ? a.a[1].I() : 0);
     }
+    if (const J* v = doc.Get("pages"))
+        for (const J& p : v->a)
+            if (p.a.size() == 2)
+                out.pages.emplace_back(static_cast<int>(p.a[0].I()), p.a[1].s);
+    if (const J* v = doc.Get("finger"))
+        for (const J& t : v->a)
+            out.finger.push_back(static_cast<int>(t.I()));
     if (const J* v = doc.Get("f64"))
         for (const auto& [k, x] : v->o)
             out.f64[k] = x.n;
@@ -749,6 +756,24 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
             out.steps.push_back(std::move(st));
         }
     return true;
+}
+
+std::vector<std::string> Scenario::NeverRan(int last_ms) const {
+    std::vector<std::string> out;
+    const auto see = [&](const char* what, bool is, int at) {
+        if (is && (at < 0 || at > last_ms))
+            out.push_back(std::string{what} + (at < 0 ? " has no time" : " at " + std::to_string(at) + " ms never ran") +
+                          ": the last tick is at " + std::to_string(last_ms) + " ms");
+    };
+    see("the tap", !tap_actions.empty(), tap_ms);
+    see("the later change", !later_props.empty() || !later_actions.empty() || later_has_xs || later_has_snap, later_ms);
+    for (const Step& st : steps)
+        see("the step", true, st.ms);
+    for (const auto& [at, id] : pages)
+        see("the page's turn", true, at);
+    for (const int at : finger)
+        see("the finger", true, at);
+    return out;
 }
 
 std::string SwitchDir() {
