@@ -128,7 +128,7 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     wx.now = WeatherNow(s);
     wx.hour = wx.clock = s.h;
     wx.night = facts::Dark(s.h);
-    const bool fair = ja;
+    const bool fair = lang == static_cast<int>(Lang::JPja);
     if (wx.now >= 0) {
         const auto hours = WeatherDay();
         for (int k = facts::DayHour(s.h) + 1; k < 24 && hours.size() == 24; ++k) {
