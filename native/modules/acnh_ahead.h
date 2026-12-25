@@ -44,12 +44,12 @@ inline Page Shown(int page, int tab, bool calendar, bool note, bool check, bool 
     return page == 3 ? Critters : page == 4 ? Diy : page != 5 ? Rest : turnips ? Turnips : check ? Check : calendar ? Calendar : note ? Note : Rest;
 }
 
-/// The page a press opens. The arguments are the package's (actions tab.*, chk.open, turn.open, coll_open).
 // WHY: the host loads what the page it shows draws, and only these two draw the pixels that ask; "" is a host that does not name its page
 constexpr bool Asks(std::string_view page_id) {
     return page_id.empty() || page_id == "main" || page_id == "check";
 }
 
+/// The page a press opens. The arguments are the package's (actions tab.*, chk.open, turn.open, coll_open).
 inline Page Target(std::string_view action, int64_t a) {
     if (action == "ui_open") {
         const int64_t v = a > 40 ? a - 40 : a > 20 ? a - 20 : a;

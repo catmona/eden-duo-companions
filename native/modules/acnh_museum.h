@@ -67,14 +67,14 @@ constexpr Words Say(Desk d, bool de) {
                   : Words{"Not donated yet - keep it for Blathers", "Keep it for Blathers", "Not donated yet", "Keep it for Blathers", "", "", "owl"};
     case Desk::Site:
         return de ? Words{"Nicht gespendet - für Eugen behalten", "Behalte es für Eugen", "Noch nicht gespendet", "Behalte es für Eugen",
-                          "Behalte es für Eugen", "Das Museum wird gebaut", "owl"}
+                          "Gib es Eugen später", "Das Museum wird gebaut", "owl"}
                   : Words{"Not donated yet - keep it for Blathers", "Keep it for Blathers", "Not donated yet", "Keep it for Blathers",
-                          "Keep it for Blathers", "The museum is being built", "owl"};
+                          "Give it to Blathers later", "The museum is being built", "owl"};
     case Desk::Shut:
         return de ? Words{"Nicht gespendet - Museum gerade zu", "Das Museum ist gerade zu", "Noch nicht gespendet",
-                          "Behalte es - Museum gerade zu", "Behalte es für Eugen", "Das Museum ist gerade zu", "owl"}
+                          "Behalte es - Museum gerade zu", "Gib es Eugen später", "Das Museum ist gerade zu", "owl"}
                   : Words{"Not donated yet - museum is closed", "The museum is closed for now", "Not donated yet",
-                          "Keep it - museum closed for now", "Keep it for Blathers", "The museum is closed for now", "owl"};
+                          "Keep it - museum closed for now", "Give it to Blathers later", "The museum is closed for now", "owl"};
     case Desk::Tent:
         return de ? Words{"Nicht gespendet - bring es zu Eugen", "Bring es Eugen in sein Zelt", "Eugen braucht es noch",
                           "Eugen braucht es noch", "Gib es Eugen", "Spende es in seinem Zelt", "owl"}
@@ -91,17 +91,17 @@ constexpr Words Say(Desk d, bool de) {
     }
 }
 
-/// The words for a find that is given already: on the card of a catch, on the critter's card, at the drop-off box, and whose face stands there.
+/// The words for a find that is given already: on the card of a catch, on the critter's card, in Pockets, at the drop-off box, and whose face stands there.
 struct Has {
-    const char *catch_band, *card, *box, *face;
+    const char *catch_band, *card, *bag, *box, *face;
 };
 
 constexpr Has Given(Desk d, bool de) {
     if (d == Desk::Open || d == Desk::Shut)
-        return de ? Has{"Schon im Museum", "Schon im Museum", "Eugen hat es schon", "owl"}
-                  : Has{"Already in the museum", "In the museum", "Blathers has this one", "owl"};
+        return de ? Has{"Schon im Museum", "Schon im Museum", "Im Museum ausgestellt", "Eugen hat es schon", "owl"}
+                  : Has{"Already in the museum", "In the museum", "Donated to the museum", "Blathers has this one", "owl"};
     const char* const given = de ? "Schon gespendet" : "Already donated";
-    return {given, given, d == Desk::Nook ? (de ? "Tom Nook hat es schon" : "Tom Nook has this one") : d == Desk::Unread ? given : de ? "Eugen hat es schon" : "Blathers has this one",
+    return {given, given, given, d == Desk::Nook ? (de ? "Tom Nook hat es schon" : "Tom Nook has this one") : d == Desk::Unread ? given : de ? "Eugen hat es schon" : "Blathers has this one",
             d == Desk::Nook ? "rco" : "owl"};
 }
 

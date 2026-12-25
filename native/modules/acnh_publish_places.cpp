@@ -25,7 +25,7 @@ using namespace pub;
 
 namespace {
 
-constexpr int RowsA = 6, RowsB = 3;
+constexpr int RowsA = 6, RowsB = 3, Ring = 6;
 
 std::string Resized(std::string k, int px) {
     const size_t q = k.find("s=");
@@ -107,6 +107,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
 
     std::string rib, ta, tb;
     std::vector<Row> a, b;
+    std::array<std::pair<std::string, int>, Ring> ring{};
     place_bar_lab.clear(), place_bar_ic.clear(), place_bar_who.clear();
     switch (kind) {
     case 1:
@@ -144,12 +145,13 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             int shop;
             const char* who;
             const char* sub;
-            int place;
+            int place, ring;
         };
         using Xs = live::ExtraSnapshot;
-        static constexpr Stall kStall[] = {{6, "Tortimer", "home storage", Xs::StandTtl},     {2, "Kicks", "shoes and bags", Xs::StandSkk},
-                                           {3, "Saharah", "rugs and wallpaper", Xs::StandCml}, {4, "Cyrus", "remakes, with Reese", Xs::StandAlp},
-                                           {7, "Redd", "4,980", Xs::StandFox}, {5, "Leif", "plants and shrubs", Xs::StandSlo}};
+        // WHY: no game table read here has the plaza's layout, so each stand has one place of the ring for itself
+        static constexpr Stall kStall[] = {{6, "Tortimer", "home storage", Xs::StandTtl, 0},     {2, "Kicks", "shoes and bags", Xs::StandSkk, 2},
+                                           {3, "Saharah", "rugs and wallpaper", Xs::StandCml, 3}, {4, "Cyrus", "remakes, with Reese", Xs::StandAlp, 4},
+                                           {7, "Redd", "4,980", Xs::StandFox, 5}, {5, "Leif", "plants and shrubs", Xs::StandSlo, 1}};
         int stands = 0;
         struct Sorted {
             Row r;
@@ -180,6 +182,8 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             } else {
                 order = shops::kHours[static_cast<size_t>(k.shop)].close;
             }
+            if (!r.off && !lab.empty())
+                ring[static_cast<size_t>(k.ring)] = {std::string{Key} + "ui/map/marker?c=96&s=50&npc=" + lab, r.dim ? 2 : 1};
             rows.push_back({std::move(r), order});
         }
         std::stable_sort(rows.begin(), rows.end(), [](const Sorted& x, const Sorted& y) { return x.order < y.order; });
@@ -334,18 +338,17 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             o_place.I(p + "off", r.off);
             o_place.I(p + "face", r.face);
             o_place.I(p + "bell", r.bell);
-            {
-                const size_t at = r.pic.find("icon/npc/");
-                std::string lab = at == std::string::npos ? std::string{} : r.pic.substr(at + 9);
-                lab = lab.substr(0, lab.find('?'));
-                o_place.T(p + "mk", r.face && !lab.empty() ? std::string{Key} + "ui/map/marker?c=96&s=50&npc=" + lab : std::string{});
-            }
             o_place.I(p + "bx", r.bell ? -DrawnW(widths, r.sub, 26) : 0);
             o_place.I(p + "bx20", r.bell ? -DrawnW(widths, r.sub, 20) : 0);
         }
     };
     rows("a", ta, a, RowsA);
     rows("b", tb, b, RowsB);
+    for (size_t i = 0; i < ring.size(); ++i) {
+        const std::string p = "place.ring." + std::to_string(i) + ".";
+        o_place.T(p + "mk", ring[i].first);
+        o_place.I(p + "on", ring[i].second);
+    }
     o_place.key = Mix(0x9ace, static_cast<uint64_t>(kind));
 }
 

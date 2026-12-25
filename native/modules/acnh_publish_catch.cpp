@@ -103,7 +103,7 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
         for (const char* n : {"catch.kind", "catch.lead", "catch.name", "catch.pic", "catch.nook", "catch.p2",
                               "catch.p2.lab", "catch.months", "catch.where", "catch.band.in.txt"})
             o_catch.T(n, "");
-        for (const char* n : {"catch.band.on", "catch.band.in", "catch.p2.on", "catch.tick.on", "catch.tick.x", "catch.all"})
+        for (const char* n : {"catch.band.on", "catch.band.in", "catch.new.on", "catch.p2.on", "catch.tick.on", "catch.tick.x", "catch.all"})
             o_catch.I(n, 0);
         for (int i = 0; i < 12; ++i) {
             o_catch.I("catch.m." + std::to_string(i), 0);
@@ -144,7 +144,8 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
     const bool given = s.donated_ok && std::find(s.donated.begin(), s.donated.end(), c.item) != s.donated.end();
     const museum::Desk desk = MuseumDesk(s, static_cast<museum::Find>(k));
     const museum::Words say = museum::Say(desk, de);
-    const bool lack = s.donated_ok && wanted && !given && desk != museum::Desk::Unread;
+    const bool fresh = s.donated_ok && wanted && !given, lack = fresh && desk != museum::Desk::Unread;
+    put("catch.new.on", fresh);
     put("catch.band.on", lack);
     put("catch.band.owl", lack && desk != museum::Desk::Nook);
     put("catch.band.nook", lack && desk == museum::Desk::Nook);

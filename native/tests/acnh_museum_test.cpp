@@ -60,12 +60,15 @@ int main() {
     CHECK(names(Desk::Nook, "Tom Nook") == 8 && names(Desk::Open, "Tom Nook") == 0);
     CHECK(names(Desk::Open, "Blathers") == 5 && names(Desk::Open, "Eugen") == 5 && names(Desk::Tent, "Blathers") == 5);
     CHECK(names(Desk::Unread, "Blathers") + names(Desk::Unread, "Eugen") + names(Desk::Unread, "Tom Nook") == 0);
+    for (const bool de : {false, true})
+        for (const Desk d : {Desk::Nook, Desk::Tent, Desk::Site, Desk::Shut, Desk::Open})
+            CHECK(std::string_view{Say(d, de).give} != Say(d, de).wants && std::string_view{Say(d, de).give} != Say(d, de).bring);
     CHECK(!*Say(Desk::Unread, false).give && *Say(Desk::Shut, true).give);
     CHECK(names(Desk::Site, "Tom Nook") + names(Desk::Keep, "Tom Nook") == 0 && names(Desk::Site, "Blathers") == 4 && names(Desk::Keep, "Blathers") == 3);
     CHECK(!*Say(Desk::Keep, true).give && std::string_view{Say(Desk::Site, false).where} == "The museum is being built");
     for (const bool de : {false, true}) {
         for (const Desk d : {Desk::Unread, Desk::Nook, Desk::Tent, Desk::Site})
-            for (const char* t : {Given(d, de).catch_band, Given(d, de).card, Given(d, de).box})
+            for (const char* t : {Given(d, de).catch_band, Given(d, de).card, Given(d, de).bag, Given(d, de).box})
                 CHECK(std::string_view{t}.find("useum") == std::string_view::npos);
         CHECK(std::string_view{Given(Desk::Nook, de).box}.starts_with("Tom Nook") && std::string_view{Given(Desk::Nook, de).face} == "rco");
         CHECK(std::string_view{Given(Desk::Tent, de).box} == Given(Desk::Open, de).box && std::string_view{Given(Desk::Tent, de).face} == "owl");

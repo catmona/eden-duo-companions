@@ -175,14 +175,16 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         const bool museum = k >= 0 || kl == "Fossil" || kl == "Picture" || kl == "Sculpture";
         const bool donated = museum && s.donated_ok &&
                              std::find(s.donated.begin(), s.donated.end(), it.id) != s.donated.end();
+        const bool de = lang == static_cast<int>(Lang::EUde);
+        const museum::Has has = museum::Given(MuseumDesk(), de);
         const museum::Desk desk = MuseumDesk(s, k >= 0 ? static_cast<museum::Find>(k) : kl == "Fossil" ? museum::Find::Fossil : museum::Find::Art);
         const bool lack = museum && s.donated_ok && !donated;
         const bool band = (museum && donated) || (lack && desk != museum::Desk::Unread);
         o_pmo.I("pmo.band.on", band ? 1 : 0);
         o_pmo.I("pmo.band.done", band ? donated : stood("pmo.band.done"));
         o_pmo.I("pmo.band.todo", band ? !donated : stood("pmo.band.todo"));
-        o_pmo.T("pmo.band.txt", band ? std::string{museum::Say(desk, lang == static_cast<int>(Lang::EUde)).band} : stood_t("pmo.band.txt"));
-        o_pmo.T("pmo.band.pic", band ? std::string{Key} + (desk == museum::Desk::Nook ? "icon/npc/rco?s=34" : "map/icon/museum?s=34") : stood_t("pmo.band.pic"));
+        o_pmo.T("pmo.band.txt", band ? std::string{donated ? has.bag : museum::Say(desk, de).band} : stood_t("pmo.band.txt"));
+        o_pmo.T("pmo.band.pic", band ? std::string{Key} + ((donated ? std::string_view{has.face} == "rco" : desk == museum::Desk::Nook) ? "icon/npc/rco?s=34" : "map/icon/museum?s=34") : stood_t("pmo.band.pic"));
         o_pmo.I("pmo.band.none", museum ? 0 : 1);
         o_pmo.T("txt.pmo.band", museum ? "" : "Not for the museum");
         const int64_t e = NookPays(s, it.id);

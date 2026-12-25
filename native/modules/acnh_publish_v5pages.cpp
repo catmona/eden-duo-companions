@@ -505,19 +505,25 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     if (sh >= 0 && sh < 8)
         word = de ? std::string{"Schatten: "} + ShDe[sh] : std::string{ShEn[sh]} + " shadow";
     o_crit.T("crit.c.sh", word);
-    o_crit.I("crit.c.sh.on", word.empty() ? 0 : 1);
-    o_crit.I("crit.c.y1", word.empty() ? 7 : 0);
-    o_crit.I("crit.c.y1i", word.empty() ? 7 : 0);
-    o_crit.I("crit.c.y2", word.empty() ? 23 : 0);
-    o_crit.I("crit.c.y2i", word.empty() ? 23 : 0);
+    const int facts = 3 + !word.empty() + s.donated_ok, down1 = facts == 5 ? 0 : facts == 4 ? 7 : 20, down2 = facts == 5 ? 0 : facts == 4 ? 23 : 62;
+    o_crit.I("crit.c.sh.on", facts == 5);
+    o_crit.I("crit.c.three", facts == 3);
+    o_crit.I("crit.c.shd", !word.empty());
+    o_crit.I("crit.c.y1", down1);
+    o_crit.I("crit.c.y1i", down1);
+    o_crit.I("crit.c.y2", down2);
+    o_crit.I("crit.c.y2i", down2);
+    o_crit.I("crit.c.y3", facts == 5 ? 0 : 39);
+    o_crit.I("crit.c.y4", facts == 3 ? -13 : 0);
     if (!word.empty())
         o_crit.T("crit.c.oval", std::string{Key} + "ui/crit/oval?w=60&h=18&ew=" + std::to_string(Oval[sh][0]) +
                                     "&eh=" + std::to_string(Oval[sh][1]));
     const bool given = std::find(s.donated.begin(), s.donated.end(), all[cr->i].item) != s.donated.end();
-    const std::string mus = !s.donated_ok ? (de ? "Spende unbekannt" : "Not known if donated")
+    const std::string mus = !s.donated_ok ? std::string{}
                             : given ? std::string{museum::Given(MuseumDesk(), de).card}
                                     : std::string{museum::Say(MuseumDesk(s, static_cast<museum::Find>(k)), de).lack};
     o_crit.T("crit.c.mus", mus);
+    o_crit.I("crit.c.mus.on", s.donated_ok);
     const std::string hrs = critday::HoursWord(cr->any ? 0xffffff : cr->hours, de);
     o_crit.T("crit.c.hours", hrs);
     const std::string soon = cr->lead + cr->when;
