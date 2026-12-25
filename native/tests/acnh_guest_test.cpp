@@ -57,16 +57,16 @@ int main() {
         CHECK(List({{"a"}, {"b"}, {"c"}, {"d"}, {"e"}, {"f"}}, 10, 6).more == 0);
     }
     CHECK(TileScale(79) == 1000 && TileScale(100) == 1000 && TileScale(110) == 870 && TileScale(112) == 800);
-    for (int w = 60; w <= 114; ++w)
+    for (int w = 60; w <= 120; ++w)
         CHECK(w * TileScale(w) / 1000 <= (w > TileRoom ? 96 : TileRoom));
     CHECK(TileClear(95, 75) && TileClear(109, 37) && TileClear(114, 80));
     CHECK(!TileClear(95, 101) && TileClear(114, 104) && TileClear(79, 101));
     {
         using X = std::vector<long>;
         CHECK((Seats({{63}, {40}, {90}, {68}, {56}}, 3, 170, 260) == X{85, 170, 255, 128, 213}));
-        const X six = Seats({{50, 72}, {94}, {79, 88}, {94}, {72}, {53}}, 3, 170, 260);
+        const X six = Seats({{50, 72}, {94}, {79, 84}, {94}, {72}, {53}}, 3, 170, 260);
         CHECK(six[1] - six[0] == six[2] - six[1] && six[4] - six[3] == six[5] - six[4] && six[1] - six[0] <= six[4] - six[3] + 4);
-        CHECK(six[0] - 36 >= 36 && six[2] + 44 <= 304 && six[3] - 47 >= 40 && six[5] + 35 <= 300);
+        CHECK(six[0] - 36 >= 40 && six[2] + 42 <= 300 && six[3] - 47 >= 40 && six[5] + 35 <= 300);
         const X wide = Seats({{100}, {80}, {50}, {60}, {60}, {60}}, 3, 170, 260);
         CHECK(wide[0] - 50 >= 40 && wide[2] + 35 <= 300 && wide[1] - wide[0] == 95);
     }

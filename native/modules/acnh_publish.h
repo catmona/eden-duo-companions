@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "core/mods/dsmod_module_abi.h"
+#include "acnh_lab.h"
 #include "acnh_pop.h"
 #include "acnh_press.h"
 #include "acnh_calendar.h"
@@ -237,28 +238,49 @@ private:
             texts.emplace_back(n, std::move(v));
         }
     };
-    /// The values of one page. They stand for TabTailMs once its gate turns 0 or it is not sent; the gate and `never`, the names ui.pg reads, turn at once
-    // WHY: the runtime draws a page once more in the tick it leaves it, or a tick or two later while a raster runs (mod_pages.cpp DrivePageTransition)
+    // WHY: the runtime turns a page only while no finger is down (mod_pages.cpp:88) and draws the left one once more from the values of its next free publish, which a map raster holds up (mod_redraw.cpp:775-801), so these stand until motion::PageTailMs after "__page" changed; the gate and `never`, which ui.pg reads, turn at once; the host does not say that a finger is down, so without a turn they end after motion::PageWaitMs, marks and sheets over a page that stays (over_page) after PageTailMs, and a part `of` a page that is still up at once
     struct PageOut : Out {
         PageOut() = default;
-        explicit PageOut(std::string_view g, std::initializer_list<std::string_view> n = {}) : gate(g), never(n) {}
+        explicit PageOut(std::string_view g, std::initializer_list<std::string_view> n = {}, const PageOut* page = nullptr)
+            : gate(g), never(n), of(page) {}
         PageOut& operator=(Out o) {
             Out::operator=(std::move(o));
             return *this;
         }
-        void Leave(double now);
+        void Leave(double now, bool off);
         std::string_view gate;
         std::vector<std::string_view> never;
+        const PageOut* of = nullptr;
+        bool over_page = false; ///< a mark or a sheet over a page that stays
         Out was;
         bool open = false;
-        double until = 0.0;
+        double left = -1.0; ///< when it was left; below 0 nothing stands
         uint64_t sent = 0;
+        const Out* top = nullptr; ///< what EmitTop sent over it
     };
     uint64_t sends = 0;
-    void Emit(const EdenDsmodHostApi& host, const Out& o);
+    std::string page_id;      ///< the page the runtime shows ("__page"), empty on a host that does not say it
+    double page_turned = 0.0; ///< when it changed
+    double page_before = 0.0; ///< when it changed the time before: a page left two turns ago is not drawn again
+    bool Stands(PageOut& p, double now) const;
+    void Send(const EdenDsmodHostApi& host, const Out& o); ///< what is sent in every tick, whatever page is up
+    void Send(const EdenDsmodHostApi& host, const PageOut& p) = delete;
     void Emit(const EdenDsmodHostApi& host, PageOut& p);
     std::vector<PageOut*> pages_out; ///< every PageOut that was sent once
+    void Give(const EdenDsmodHostApi& host, const Out& o);
+    void EmitTop(const EdenDsmodHostApi& host, PageOut& p, const Out& top); ///< live values over the kept ones of a group, right after it
     void SendLeft(const EdenDsmodHostApi& host);
+    // WHY: what Home alone reads and a building changes in the tick it is entered (the neighbours, the place, the ribbon) stands as it was while the runtime fades Home out
+    void HoldHome(const EdenDsmodHostApi& host);
+    uint32_t HomeLeaves(const EdenDsmodHostApi& host) const;
+    PageOut o_home;
+    uint32_t gates_was = 0, home_left_by = 0;
+    int home_rows = 0;
+    uint64_t home_sig = 0;
+#if EDEN_ACNH_LAB
+    void LabOwn(const EdenDsmodHostApi& host, const Out& o, const PageOut* who);
+    std::unordered_map<std::string, const PageOut*> lab_own; ///< which group sends a name; null: Send
+#endif
 
     void BuildStatic(const live::LiveSnapshot& s); ///< txt.* in the game language
     void BuildClock(const live::LiveSnapshot& s);
@@ -557,6 +579,9 @@ private:
     uint32_t crit_gone_hours = 0;
     bool crit_gone_leaving = false;
     uint64_t crit_caught_ms = 0; ///< NowMs of the catch, 0 = none
+    std::string crit_band_t1, crit_band_t2;
+    int crit_band_y = 0;
+    uint64_t crit_band_off = 0; ///< NowMs of the tick the band closed in: it keeps what it shows motion::PageTailMs long, 0 = none
     /// 0 none, 1 the row fades out (ListOutMs), 2 the band in its place (CaughtBandMs), the build key reads it
     int CritCaughtPhase() const;
     /// Motion of the Critterpedia's cells: another kind slides them in (crit.slide, px, from the side
@@ -602,7 +627,7 @@ private:
     PageOut o_mz{"mz.on", {"mz.visit"}}; ///< map-mystery: mz.* on a mystery tour island, what is worth catching there
     void BuildMystery(const live::LiveSnapshot& s);
     bool mz_was = false;
-    PageOut o_tour{"mz.tour.on"}; ///< map-mystery: mz.tour.* which tour island (MysteryTourParam UniqueID) and its preset ids
+    PageOut o_tour{"mz.tour.on", {}, &o_mz}; ///< map-mystery: mz.tour.* which tour island (MysteryTourParam UniqueID) and its preset ids
     void BuildTour(const live::LiveSnapshot& s);
     bool mm_was = false;
     int mm_visit = 0;
@@ -623,6 +648,7 @@ private:
     bool abd_in = false, abd_dismissed = false;
     int phone_app_last = -1;       ///< the app under the home cursor, kept for cExecContent if the grid is gone
     bool cpedia_dismissed = false;
+    bool cpedia_up = false;
     int CpediaKind(const live::LiveSnapshot& s);
     int64_t abd_voucher = -1; ///< a Bell voucher's Nook's price (0 = not found)
     void BuildAbd(const live::LiveSnapshot& s);
@@ -647,7 +673,8 @@ private:
     bool nookstop_in = false;  ///< the Nook Stop terminal / Nook Shopping is up (page_priority NookStop; s2 id 1)
     bool NookStopAt(const live::LiveSnapshot& s) const; ///< Resident Services, at the terminal (not a counter talk)
     void BuildShops2(const live::LiveSnapshot& s);
-    PageOut o_nx; ///< the new-family screens (acnh_publish_new.cpp): nx.* overlay over Home, nx.wx.* weather, mp.* players
+    PageOut o_nx{"nx.on", {"nx.page", "nx.s1", "nx.s2", "nx.s3"}}; ///< the new-family screens (acnh_publish_new.cpp): nx.* overlay over Home
+    Out o_nx_day; ///< nx.wx.* weather, mp.* players
     int nx_scr = 0, nx_page = 0;
     int clock_night = 0; ///< the night/day the clock last showed: the theme keeps it while the clock can't be read
     bool nx_v2 = false;
@@ -658,9 +685,10 @@ private:
     int pg2_was = 0, pg2_scr = 0;
     int Pg2Of(const live::LiveSnapshot& s) const;
     void BuildProgress2(const live::LiveSnapshot& s);
-    Out rs_words;
-    PageOut o_rp{"rp.on", {"rp.base", "rs.on"}};
-    PageOut o_scene, o_card, o_pin, o_npc{"npc.on"}, o_focus, o_slide, o_names;
+    PageOut o_rp{"rp.on", {"rp.base"}};
+    PageOut o_rs{"rs.on"}, o_rv{"rv.on", {}, &o_mz}; ///< the one-fact sheet over Home; the villager on the mystery island
+    PageOut o_scene, o_card, o_pin{"pin.on"}, o_npc{"npc.on"}, o_slide, o_names;
+    Out o_focus;
     struct {
         bool up = false, at_home = false, who = false;
     } card_in;
@@ -686,7 +714,7 @@ private:
     bool pmo_dismissed = false; ///< the Island button closed it until the pockets close
     bool pmo_bag = false, pmo_shown = false;
     void BuildPmo(const live::LiveSnapshot& s);
-    PageOut o_sold;
+    PageOut o_sold{"sold.on", {}, &o_shop};
     bool sold_on = false, sold_base_ok = false;
     std::unordered_map<uint16_t, int> sold_base, sold_from; ///< pockets counts before the last wallet change, before the sale
     std::vector<std::pair<uint16_t, int>> sold_rows;

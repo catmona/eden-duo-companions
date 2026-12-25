@@ -205,7 +205,7 @@ void Publisher::HomeTile(const std::vector<guest::Guest>& all, int hour) {
 }
 
 void Publisher::UpdateDaily(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
-    const int64_t gd = s.clock_ok ? pub::GameDay(s) : 0;
+    const int64_t gd = ChecklistDay(s);
     const auto by_hand = [&](const std::string& k) {
         return host.get_i64 && chk_pop::Ticked(host.get_i64(host.userdata, ("@flag:ck." + k).c_str(), 0), gd);
     };
@@ -373,7 +373,6 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     o_today.I("miles.st", s.miles < 0 ? 1 : 2);
     o_today.I("miles.txt.w", s.miles < 0 ? 0 : widths.Measure(Num(s.miles)));
     if (s.miles >= 0) {
-        o_today.T("miles.txt", Num(s.miles));
         // WHY: the Nook Stop's Nook Miles Ticket costs 2,000 miles
         const bool de = l == Lang::EUde;
         const int64_t nmt = s.miles / 2000;
@@ -524,14 +523,13 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     }
     // WHY: the game day turns at 5:00 AM; the package stores a manual tick as the game day number, so an old tick reads unticked without a write
     {
-        const int64_t gd = s.clock_ok ? pub::GameDay(s) : 0;
+        const int64_t gd = ChecklistDay(s);
         const int gw = s.clock_ok ? static_cast<int>(((gd % 7) + 11) % 7) : -1; // WHY: 1970-01-01 was a Thursday
         chk_day = gd;
         if (gd > 0 && gd != chk_auto_day) {
             chk_auto.clear();
             chk_auto_day = gd;
         }
-        o_today.I("chk.day", gd);
         o_today.I("chk.gw", gw);
         o_today.I("chk.nmp.n", n);
         o_today.I("chk.nmp.done", nmp_done);
@@ -697,7 +695,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         for (int j = 0; j < nd; ++j) {
             const guest::Guest& g = drop[static_cast<size_t>(j)];
             const bool rest = list.more > 0 && j + 1 == nd, later = !rest && !g.done && g.stay.At(s.h) == guest::When::Later;
-            seat.push_back({pub::LineW(widths, rest ? more_word() : NpcName(g.who), 20), !later ? 0 : g.who == "ows" ? 88 : 72});
+            seat.push_back({pub::LineW(widths, rest ? more_word() : NpcName(g.who), 20), !later ? 0 : g.who == "ows" ? 84 : 72});
             const int row = j / cols, in_row = row ? nd - cols : cols;
             at[static_cast<size_t>(j)] = std::lround(mid + (j % cols - (in_row - 1) / 2.0) * step);
         }

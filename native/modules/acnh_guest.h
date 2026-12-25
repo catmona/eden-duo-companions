@@ -105,10 +105,10 @@ inline Listed List(std::vector<Guest> all, int h, size_t room) {
 
 /// Drop by's faces from three in a row on: their middles, cols in the first row, the rest under it. The step is the
 /// widest that keeps names and plates apart and both rows in the card's room, up to 92 px, else each row takes its
-/// own; a row whose outer names differ stands with the same space to both edges. A plate may stand 4 px further out than a name.
+/// own; a row whose outer names differ stands with the same space to both edges.
 struct Seat {
     int name = 0, plate = 0;
-    double Half() const { return std::max({70, name, plate - 8}) / 2.0; }
+    double Half() const { return std::max({70, name, plate}) / 2.0; }
 };
 inline std::vector<long> Seats(const std::vector<Seat>& all, int cols, int mid, int room) {
     const int nd = static_cast<int>(all.size());
@@ -118,7 +118,7 @@ inline std::vector<long> Seats(const std::vector<Seat>& all, int cols, int mid, 
         int step = 76;
         for (int j = first + 1; j < end; ++j) {
             const Seat &a = at(j - 1), &b = at(j);
-            step = std::max({step, (a.name + b.name + 1) / 2 + 4, (std::max(70, a.plate) + std::max(70, b.plate) + 1) / 2 + 4});
+            step = std::max({step, (a.name + b.name + 1) / 2 + 2, (std::max(70, a.plate) + std::max(70, b.plate) + 1) / 2 + 4});
         }
         return step;
     };

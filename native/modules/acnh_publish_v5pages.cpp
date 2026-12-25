@@ -231,7 +231,10 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     // WHY: a caught row fades out as the game's Post_ListOut (400 ms)
     {
         int gone = -1;
-        if (s.clock_ok && crit_shown_k == k && crit_shown_list == crit_list &&
+        const bool same = crit_shown_k == k && crit_shown_list == crit_list;
+        if (!same)
+            crit_caught_ms = 0;
+        if (s.clock_ok && same &&
             crit_shown_n == static_cast<int>(todo.size()) + 1)
             for (int r = 0; r < static_cast<int>(crit_shown.size()); ++r)
                 if (std::find(todo.begin(), todo.end(), crit_shown[r]) == todo.end())
@@ -273,7 +276,6 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     o_crit.I("crit.gone.r", phase ? hole >= 0 ? hole : std::min(crit_gone_r, nd - 1) : -1);
     o_crit.I("crit.caught.ms", phase ? chk_pop::Stamp(crit_caught_ms, live::NowMs(), motion::ListOutMs + motion::CaughtBandMs, 0) : 0);
     o_crit.I("crit.band.on", hole >= 0 ? 1 : 0);
-    o_crit.I("crit.band.y", std::max(hole, 0) * 86);
     if (hole >= 0) {
         char at[24];
         const int h12 = crit_gone_h % 12 == 0 ? 12 : crit_gone_h % 12;
@@ -281,12 +283,21 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
             std::snprintf(at, sizeof at, "%d:%02d", crit_gone_h, crit_gone_mi);
         else
             std::snprintf(at, sizeof at, "%d:%02d %s", h12, crit_gone_mi, crit_gone_h < 12 ? "AM" : "PM");
-        o_crit.T("crit.band.t1", de ? name(crit_gone_i) + " um " + at + " Uhr gefangen" : name(crit_gone_i) + " caught at " + at);
-        o_crit.T("crit.band.t2", de ? "Bring es Eugen ins Museum" : "Bring it to Blathers to donate");
-    } else {
-        o_crit.T("crit.band.t1", "");
-        o_crit.T("crit.band.t2", "");
+        crit_band_t1 = de ? name(crit_gone_i) + " um " + at + " Uhr gefangen" : name(crit_gone_i) + " caught at " + at;
+        crit_band_t2 = de ? "Bring es Eugen ins Museum" : "Bring it to Blathers to donate";
+        crit_band_y = hole * 86;
+        crit_band_off = 0;
+    } else if (!crit_band_off && !crit_band_t1.empty()) {
+        crit_band_off = live::NowMs();
+    } else if (crit_band_off && live::NowMs() - crit_band_off >= motion::PageTailMs) {
+        crit_band_t1.clear();
+        crit_band_t2.clear();
+        crit_band_y = 0;
+        crit_band_off = 0;
     }
+    o_crit.I("crit.band.y", crit_band_y);
+    o_crit.T("crit.band.t1", crit_band_t1);
+    o_crit.T("crit.band.t2", crit_band_t2);
     // WHY: patch_r1223fu31.critter_names: every name keeps 34 px; where one runs past the bars' start (BarX), all bars and their hours start further right
     constexpr int NameX = 228, NameAir = 6;
     int longest = 0;
