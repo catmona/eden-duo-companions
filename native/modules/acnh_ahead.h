@@ -45,6 +45,11 @@ inline Page Shown(int page, int tab, bool calendar, bool note, bool check, bool 
 }
 
 /// The page a press opens. The arguments are the package's (actions tab.*, chk.open, turn.open, coll_open).
+// WHY: the host loads what the page it shows draws, and only these two draw the pixels that ask; "" is a host that does not name its page
+constexpr bool Asks(std::string_view page_id) {
+    return page_id.empty() || page_id == "main" || page_id == "check";
+}
+
 inline Page Target(std::string_view action, int64_t a) {
     if (action == "ui_open") {
         const int64_t v = a > 40 ? a - 40 : a > 20 ? a - 20 : a;
@@ -283,6 +288,7 @@ public:
     bool Seen(int p) const { return Opens(p) > 0; }
     bool Full() const { return full; }
     bool Done(int p) const { return done[static_cast<size_t>(p)]; }
+    int Finished() const { return static_cast<int>(std::count(done.begin(), done.begin() + Pages, true)); }
 
 private:
     int look_now = -1, page = None, pressed = None, press_look = -1, late = 0;

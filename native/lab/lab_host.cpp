@@ -83,6 +83,9 @@ struct Loads {
                 activity = now;
             inflight = left;
         }
+        // WHY: the runtime loads only what the shown page draws, and only Home and the Daily checklist draw the pixels that ask ahead
+        if (!g_host.page.empty() && g_host.page != "main" && g_host.page != "check")
+            return;
         const auto n = g_host.out.find("ahead.n");
         const int64_t* count = n == g_host.out.end() ? nullptr : std::get_if<int64_t>(&n->second);
         for (int64_t i = 0; count && i < *count; ++i)

@@ -150,7 +150,7 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
     put("catch.band.nook", lack && desk == museum::Desk::Nook);
     o_catch.T("catch.band.txt", say.band);
     put("catch.band.in", given);
-    o_catch.T("catch.band.in.txt", de ? "Schon im Museum" : "Already in the museum");
+    o_catch.T("catch.band.in.txt", museum::Given(MuseumDesk(), de).catch_band);
     {
         std::string w = info.place[de ? 1 : 0], h;
         const uint32_t hrs = s.hemi >= 0 && month ? CritterHours(*cat, k, c.item, month, s.hemi) : 0;

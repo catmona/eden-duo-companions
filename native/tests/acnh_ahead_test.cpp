@@ -23,6 +23,7 @@ int main() {
     CHECK(Target("ui_open", 42) == Pockets && Target("ui_open", 3) == Critters && Target("ui_open", 44) == Diy);
     CHECK(Target("ui_open", 25) == None && Target("ui_open", 1) == None && Target("cal_close", 0) == None);
     CHECK(Target("pr_f", 131000) == Check && Target("pr_f", 431000) == Turnips && Target("pr_f", 21000) == None);
+    CHECK(Asks("") && Asks("main") && Asks("check") && !Asks("pockets") && !Asks("diy") && !Asks("critters"));
     CHECK(Target("coll_open", 14) == Art && Target("coll_open", 15) == Flowers && Target("coll_open", 16) == None);
     CHECK(Target("cal_open", 0) == Calendar && Target("note_open", 1) == Note);
 

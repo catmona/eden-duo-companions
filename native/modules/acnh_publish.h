@@ -571,6 +571,7 @@ private:
     std::string press_name;
     std::string press_run;     ///< a page change waiting for the dip and for the page's pictures ("" = none)
     ahead::Queue ahead_q;
+    int ahead_said = -1; ///< what the log said last: look, pages asked, store full
     int ahead_to = ahead::None;       ///< the page that press opens
     bool AheadReady() const;
     void AskAhead(const EdenDsmodHostApi& host, const live::LiveSnapshot& s);
@@ -876,11 +877,11 @@ private:
     std::string house_closed;
     bool tk_house = false;  ///< the talk page is up for the house, not for a talk
     bool tk_live = false;   ///< the talk page is up for a talk or a villager's card (not the house): a moment (acnh_page_priority.h)
-    uint32_t claims = 0;    ///< the pages that want the screen (page_priority::Bit), set once a tick by UpdateClaims
+    uint32_t claims = 0;    ///< the pages that want the screen (page_priority::Bit), set once a tick by Claims
     statelog::Watch sl_watch; ///< the published values the ui.pg chain reads (Emit feeds it)
     statelog::Logger sl_log;  ///< "ACNH state" line on a change (acnh_statelog.h)
     void LogState(const EdenDsmodHostApi& host, const live::LiveSnapshot& s);
-    void UpdateClaims(const live::LiveSnapshot& s);
+    uint32_t Claims(const live::LiveSnapshot& s);
     std::string card_who;  ///< whose card is up or built beforehand, "" none
     std::string tc_key;    ///< (who, day, language) tc_out was built for
     int tc_on = 0;         ///< tc.on: the card art is up (the clock's phase is not idle)

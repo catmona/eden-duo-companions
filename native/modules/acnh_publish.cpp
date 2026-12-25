@@ -1332,7 +1332,7 @@ void Publisher::BuildClock(const live::LiveSnapshot& s) {
     o_clock.I("txt.crit.chip.1.w", widths.Measure(mon_short));
 }
 
-void Publisher::UpdateClaims(const live::LiveSnapshot& s) {
+uint32_t Publisher::Claims(const live::LiveSnapshot& s) {
     using page_priority::Bit;
     using page_priority::Pg;
     const int m2 = Moment2Of(s);
@@ -1357,7 +1357,7 @@ void Publisher::UpdateClaims(const live::LiveSnapshot& s) {
         c |= Bit(Pg::Wardrobe);
     if (tk_live)
         c |= Bit(Pg::TalkLive);
-    claims = c;
+    return c;
 }
 
 void Publisher::LogState(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
@@ -1430,7 +1430,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     LogState(host, s);
     AskAhead(host, s);
     ahead_in = false;
-    if (ahead_to >= 0 && page_priority::TookOver(press_claims, claims)) {
+    if (ahead_to >= 0 && page_priority::TookOver(press_claims, Claims(s))) {
         press_run.clear();
         ahead_to = ahead::None;
         ahead_q.Turn(ahead::None);
@@ -1879,7 +1879,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     }
     BuildShopMoment(s);
     Emit(host, o_shop);
-    UpdateClaims(s);
+    claims = Claims(s);
     BuildSold(s_read);
     Emit(host, o_sold);
     BuildTailor(s);
@@ -2430,9 +2430,13 @@ void Publisher::AskAhead(const EdenDsmodHostApi& host, const live::LiveSnapshot&
             ahead_q.Press(ahead_to, look, now, own);
         }
     } else {
-        ahead_q.Idle(look, now, prewarm_done && (page_id.empty() || page_id == "main" || page_id == "check"), services.image_inflight && services.image_inflight->load() > 0,
+        ahead_q.Idle(look, now, prewarm_done && ahead::Asks(page_id), services.image_inflight && services.image_inflight->load() > 0,
                      services.image_activity_ms->load(), *services.ahead_own);
     }
+    if (const int say = look * 100 + ahead_q.Finished() * 2 + ahead_q.Full(); host.log && std::exchange(ahead_said, say) != say)
+        host.log(host.userdata, EDEN_DSMOD_LOG_INFO,
+                 ("acnh ahead: look " + std::to_string(look) + ", " + std::to_string(ahead_q.Finished()) + " of " + std::to_string(int{ahead::Pages}) + " pages asked" +
+                  (ahead_q.Full() ? ", store full" : "")).c_str());
     Out o;
     o.I("ahead.n", static_cast<int64_t>(ahead_q.now.size()));
     for (size_t i = 0; i < ahead_q.now.size(); ++i)
@@ -2450,7 +2454,7 @@ bool Publisher::PressQueue(std::string_view action, int64_t argument, bool& ok) 
     if (press_run.empty())
         press_first = live::NowMs();
     press_run = std::string{action};
-    ahead_to = ahead::Target(action, argument);
+    ahead_to = ahead::Asks(page_id) ? ahead::Target(action, argument) : ahead::None;
     ahead_q.Turn(ahead_to);
     press_claims = claims;
     press_arg = argument;

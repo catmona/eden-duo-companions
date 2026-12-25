@@ -246,6 +246,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
             s.donated_ok && std::find(s.donated.begin(), s.donated.end(), it.id) != s.donated.end();
         const museum::Desk desk = MuseumDesk(s, museum::FindOf(static_cast<size_t>(wing - std::begin(kMus))));
         const museum::Words say = museum::Say(desk, de);
+        const museum::Has has = museum::Given(MuseumDesk(), de);
         const bool wanted = museum && s.donated_ok && !donated;
         static const std::tuple<uint32_t, const char*, const char*> kKind[] = {
             {Crc32("Fossil"), "Fossil", "Fossil"}, {Crc32("Insect"), "Bug", "Insekt"}, {Crc32("Fish"), "Fish", "Fisch"},
@@ -278,7 +279,7 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         if (wanted)
             band(3, std::string{Key} + "icon/npc/" + say.face + "?s=36&trim=1", say.wants);
         else if (museum && donated)
-            band(2, std::string{Key} + "icon/npc/owl?s=36&trim=1", L("Blathers has this one", "Eugen hat es schon"));
+            band(2, std::string{Key} + "icon/npc/" + has.face + "?s=36&trim=1", has.box);
         else if (inside)
             band(1, ui + "icon/box?s=36", L("Only the counter buys them", "Nur die Kasse kauft sie"));
         else if (counter > 0)

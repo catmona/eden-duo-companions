@@ -91,4 +91,18 @@ constexpr Words Say(Desk d, bool de) {
     }
 }
 
+/// The words for a find that is given already: on the card of a catch, on the critter's card, at the drop-off box, and whose face stands there.
+struct Has {
+    const char *catch_band, *card, *box, *face;
+};
+
+constexpr Has Given(Desk d, bool de) {
+    if (d == Desk::Open || d == Desk::Shut)
+        return de ? Has{"Schon im Museum", "Schon im Museum", "Eugen hat es schon", "owl"}
+                  : Has{"Already in the museum", "In the museum", "Blathers has this one", "owl"};
+    const char* const given = de ? "Schon gespendet" : "Already donated";
+    return {given, given, d == Desk::Nook ? (de ? "Tom Nook hat es schon" : "Tom Nook has this one") : d == Desk::Unread ? given : de ? "Eugen hat es schon" : "Blathers has this one",
+            d == Desk::Nook ? "rco" : "owl"};
+}
+
 } // namespace acnh::museum

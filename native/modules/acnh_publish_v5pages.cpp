@@ -515,7 +515,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
                                     "&eh=" + std::to_string(Oval[sh][1]));
     const bool given = std::find(s.donated.begin(), s.donated.end(), all[cr->i].item) != s.donated.end();
     const std::string mus = !s.donated_ok ? (de ? "Spende unbekannt" : "Not known if donated")
-                            : given ? (de ? "Schon im Museum" : "In the museum")
+                            : given ? std::string{museum::Given(MuseumDesk(), de).card}
                                     : std::string{museum::Say(MuseumDesk(s, static_cast<museum::Find>(k)), de).lack};
     o_crit.T("crit.c.mus", mus);
     const std::string hrs = critday::HoursWord(cr->any ? 0xffffff : cr->hours, de);
