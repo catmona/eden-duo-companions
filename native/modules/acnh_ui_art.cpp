@@ -748,6 +748,12 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
         Image raw;
         if (!Build(base, raw) || raw.Empty())
             return false;
+        if (const Image other = RingFace(key.Str("with")); !other.Empty()) {
+            Image both{raw.w * 31 / 20, raw.h * 31 / 20};
+            draw::Composite(both, raw, 0, 0);
+            draw::Composite(both, draw::Fit(other, raw.w, raw.h), both.w - raw.w, both.h - raw.h);
+            raw = std::move(both);
+        }
         if (key.Num("trim", 0) > 0) {
             Image t = draw::CropAlpha(raw, 8);
             if (!t.Empty())

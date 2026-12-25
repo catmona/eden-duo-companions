@@ -84,7 +84,7 @@ Names English() {
 
 using Page = std::map<std::string, std::string>;
 
-Page Show(const Bcsv& t, int y, int m, int64_t today, int hemi = 1, const std::vector<Birthday>& born = {}, bool kk = false) {
+Page Show(const Bcsv& t, int y, int m, int64_t today, int hemi = 1, const std::vector<Birthday>& born = {}, bool kk = false, const Weather& wx = {}) {
     Input in;
     in.y = y;
     in.m = m;
@@ -96,7 +96,7 @@ Page Show(const Bcsv& t, int y, int m, int64_t today, int hemi = 1, const std::v
     const Date at = DateOf(today);
     v.sel = at.y == y && at.m == m ? at.d : 1;
     Facts f;
-    BuildFacts(v, Compute(in), today, Weather{}, English(), f);
+    BuildFacts(v, Compute(in), today, wx, English(), f);
     Page p;
     p.insert(f.texts.begin(), f.texts.end());
     return p;
@@ -469,6 +469,11 @@ int main() {
         CHECK(Told(q, "Birthdays") == "Ann 2, Bob 3, Cid 4, Dan 25");
     }
 
+    const std::vector<Birthday> july = {{7, 8, "Jeremiah"}, {7, 10, "Toby"}, {7, 31, "Julianna"}};
+    for (const int d : {1, 9, 20})
+        for (const auto& [name, days] : std::vector<std::pair<const char*, const char*>>{{"Birthdays", "Jeremiah Jul 8, Toby Jul 10"}, {"Julianna's birthday", "Jul 31"}})
+            CHECK(When(Show(Table({}), 2026, 7, DayOf(2026, 7, d), 1, july), name) == days);
+
     const std::vector<int> now = {2, 3, 4, 5, 6, 10, 12};
     const Page p = Show(october(now), 2026, 10, DayOf(2026, 10, 1));
     for (size_t i = 0; i < now.size(); ++i)
@@ -481,6 +486,22 @@ int main() {
     const Page nine = Show(Table(autumn), 2026, 11, DayOf(2026, 11, 2), 0);
     CHECK(Told(nine, "Fishing Tourney") == "Nov 30" && Told(nine, "Sagittarius") == "Nov 23");
     CHECK(Listed(Show(t, 2026, 8, DayOf(2026, 8, 2)), "Fireworks Show") == 1);
+
+    const auto card = [&](const std::vector<Birthday>& born, const char* key) { return Show(t, 2026, 6, DayOf(2026, 6, 10), 1, born).at(key); };
+    const std::vector<Birthday> ann = {{6, 10, "Ann"}}, bob = {{6, 10, "Ann"}, {6, 10, "Bob"}}, cid = {{6, 10, "Ann"}, {6, 10, "Bob"}, {6, 10, "Cid"}};
+    CHECK(card(ann, "cal.t.more").empty());
+    CHECK(card(bob, "cal.t.1.sub") == "until Jun 21" && card(bob, "cal.t.more") == "and 1 more");
+    Weather rain;
+    rain.now = 0;
+    CHECK(Show(t, 2026, 6, DayOf(2026, 6, 10), 1, cid, false, rain).at("cal.t.more") == "and 2 more");
+    CHECK(card(cid, "cal.t.1.sub") == "Birthday" && card(cid, "cal.t.more") == "and 2 more");
+
+    for (const auto& [clock, words] : std::vector<std::pair<int, const char*>>{{5, "Turnips until noon"}, {11, "Turnips until noon"}, {12, "Left at noon"}, {21, "Left at noon"}, {3, "Left at noon"}, {-1, "Turnips until noon"}}) {
+        Weather at;
+        at.clock = clock;
+        const Page p = Show(Table({}), 2026, 7, DayOf(2026, 7, 19), 0, {}, false, at);
+        CHECK(Card(p, "boc") == Subs{words} && p.at("cal.p.name") == "boc" && p.at("cal.p.sub") == words);
+    }
 
     HoldingADay(t);
     TheHintStandsInEmptyCells(t);

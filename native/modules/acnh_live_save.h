@@ -67,7 +67,8 @@ private:
     using Snap = live::LiveSnapshot;
 
     Last<std::string> stage;
-    Last<int> scene_id, tour;
+    Last<int> scene_id;
+    Last<std::tuple<int, int, int>> tour;
     Last<std::tuple<live::StateName, bool, std::string, std::string>> player;
     Last<std::tuple<live::StateName, bool, int, bool>> camera;
     Last<std::tuple<live::StateName, bool>> phone;

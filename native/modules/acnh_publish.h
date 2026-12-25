@@ -4,6 +4,7 @@
 // WHY: the host clears the snapshot every sample, so composed values are cached and re-emitted, and rebuilt only when their inputs change
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -35,9 +36,12 @@
 #include "acnh_motion.h"
 #include "acnh_chk_pop.h"
 #include "acnh_ev_new.h"
+#include "acnh_crit_sky.h"
+#include "acnh_facts.h"
 #include "acnh_home_bar.h"
 #include "acnh_kept.h"
 #include "acnh_seen.h"
+#include "acnh_shops.h"
 #include "acnh_sold_best.h"
 #include "acnh_ribbon.h"
 #include "acnh_turnip_book.h"
@@ -58,6 +62,7 @@
 #include "acnh_sheet_gate.h"
 #include "acnh_statelog.h"
 #include "acnh_talk.h"
+#include "acnh_tour_wild.h"
 #include "acnh_types.h"
 
 namespace acnh {
@@ -65,6 +70,18 @@ namespace acnh {
 /// Clock hours (bit h) critter `item` of `kind` (0 insect, 1 fish, 2 sea) appears in month `mo`
 /// (1-12), hemisphere `hemi`: 0 = not this month (acnh_publish_pages.cpp ActiveHours)
 uint32_t CritterHours(Catalog& cat, int kind, uint16_t item, int mo, int hemi);
+bool CritterHoursRead(Catalog& cat, int kind);
+critday::Months CritterMonths(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s);
+std::string CrittersUnread(const live::LiveSnapshot& s, bool de);
+inline std::string NameList(const std::vector<std::string>& names, bool de, const char* last = nullptr) {
+    std::string out;
+    for (size_t i = 0; i < names.size(); ++i)
+        out += (i == 0 ? "" : i + 1 < names.size() ? ", " : last ? last : de ? " und " : " and ") + names[i];
+    return out;
+}
+inline const char* MoreDe(int n, int kind) {
+    return n != 1 ? " weitere" : kind == 1 ? " weiterer" : " weiteres";
+}
 
 /// Width the runtime measures for `text` at text_scale 10 with the package font ("ui:40":
 /// Seurat-B + ParkExt from the player's romfs), i.e. Canvas::MeasureText(text, 10).
@@ -98,6 +115,8 @@ inline int DrawnW(TextWidth& w, const std::string& text, int px) {
 inline constexpr int SoldNameW = 272;
 /// The runtime wraps at the drawn size, where glyph advances round up, so a name past 94 % of its line already takes two lines.
 constexpr int NameFits(int wrap) { return wrap * 94 / 100; }
+// WHY: patch_r1223fu30.py _bare_x wraps the words of a Home bar line at this width; the first row has the X
+constexpr int LiveLabelW(size_t row) { return row == 0 ? 566 : 608; }
 // WHY: the pipeline's patch_r1221fu19.py SMALL_NAME wraps a 20 px Nook Miles+ name at this width from the row's bar
 inline constexpr int NmSmallNameW = 240;
 // WHY: the pipeline's patch_r1221fu16cal.py sets the month card's "Next" line (cal.v.now) to this wrap at one size
@@ -111,10 +130,12 @@ struct NmTitle {
 };
 NmTitle NmFitTitle(Catalog& cat, TextWidth& widths, Lang l, const std::string& lab, uint32_t item, const std::string& reward,
                    const std::vector<uint16_t>* case_table);
-/// The mystery tour's critter name column (pipeline patch_r1220map2.py NAME_W).
-inline constexpr int MzNameW = 138;
+/// The mystery tour's critter name column (pipeline patch_r1223fu30.py _tour).
+inline constexpr int MzNameW = 152;
+inline constexpr int MzMoreW = 400;
 enum class NameCuts { None, Seams, Syllables };
-std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* extra, NameCuts cuts);
+std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* extra, NameCuts cuts,
+                      bool words_first = false);
 bool WithoutSpaces(const std::string& t);
 struct WordCut {
     size_t at;
@@ -123,8 +144,8 @@ struct WordCut {
 std::vector<WordCut> WordStarts(const std::string& t);
 
 // WHY: critic 12-20/21 (D1): facts as plates sharing one row, icon, word and number on one centred line; pipeline patch_r1220pages.py tags() places the widgets
-constexpr int TagRow = 872, TagGap2 = 34, TagIcon = 40, TagGap = 10;
-constexpr int TagW(int n) { return n <= 0 ? 0 : (TagRow - (n - 1) * TagGap2) / n; }
+constexpr int TagRow = 872, TagOne = 340, TagGap2 = 34, TagIcon = 40, TagGap = 10;
+constexpr int TagW(int n) { return n <= 0 ? 0 : n == 1 ? TagOne : (TagRow - (n - 1) * TagGap2) / n; }
 template <class O, size_t N>
 void FactTags(O& o, TextWidth& w, const std::string& pre, const std::array<const char*, N>& keys,
               const std::array<std::string, N>& words, const std::array<std::string, N>& vals) {
@@ -221,6 +242,16 @@ private:
         }
         void T(std::string n, std::string v) {
             texts.emplace_back(std::move(n), std::move(v));
+        }
+        /// The last values of a row that is not in the list any more: they stand while it fades out
+        void KeepRow(const Out& was, const std::string& row) {
+            const auto keep = [&](const auto& from, auto& to) {
+                for (const auto& e : from)
+                    if (e.first.starts_with(row) && std::none_of(to.begin(), to.end(), [&](const auto& x) { return x.first == e.first; }))
+                        to.push_back(e);
+            };
+            keep(was.ints, ints);
+            keep(was.texts, texts);
         }
         /// Replace a value already in the list (or add it): the per-tick flags over a cached body
         void SetI(const std::string& n, int64_t v) {
@@ -356,8 +387,10 @@ private:
     std::vector<std::string> ev_live_who; ///< ... and whose card each chip opens
     ev_new::NewLead ev_new;        ///< which event in Home's list is new (ev.new.ms, acnh_ev_new.h)
     struct EvDay {
-        std::string bday, vis, kat, host; ///< labels: birthday resident, visitor, Katrina, season host
-        int tourney = 0, tour_state = 0, kk_state = 0, season = 0, season_in = -1, wish = -1;
+        std::vector<std::string> born;    ///< labels of the residents whose birthday it is
+        std::string vis, kat, host; ///< labels: visitor, Katrina, season host
+        int tourney = 0, tour_state = 0, kk_state = 0, season = 0, season_in = -1, season_more = 0, wish = -1;
+        int season_end = -1, tour_end = 18;
         int64_t gd = 0, kk_on = 0;
     } ev;
     struct CardLine {
@@ -437,22 +470,50 @@ private:
     /// The name of a character by the key the save has for it.
     std::string NpcName(const std::string& lab);
     void HomeTile(const std::vector<guest::Guest>& all, int hour);
+    shops::Ordinance Ordinance() const {
+        return shops::OrdinanceOf(xs.early_bird, xs.night_owl);
+    }
     /// UniqueID of an EventFlags<table> key ("EventFlagsPlayerParam" / "EventFlagsLandParam"), -1.
     int FlagUid(std::string_view table, std::string_view name);
     /// SeasonCalendar column `name` (_N/_S by hemisphere) of the game day (hours 0-4 = the day
     /// before): the first row whose Month/Day is on or after that day (0x98ae20); -1 unknown.
     int SeasonColumn(const live::LiveSnapshot& s, const char* name);
+    std::vector<int> WeatherDay() const;
+    uint64_t WeatherKey() const;
+    void ReadWeather(const live::LiveSnapshot& s);
+    void ReadWild(const live::LiveSnapshot& s);
+    uint64_t WildKey() const;
+    std::string MonthName(int mo);
+    std::string MonthWord(int mo);
+    std::string SoonText(int kind, uint16_t item, const critday::Soon& c, const live::LiveSnapshot& s);
+    std::vector<int> WildSky() const;
+    critday::Months WildMonths(int kind, uint16_t uid, uint16_t item, const live::LiveSnapshot& s);
+    tourwild::Here wild;
+    std::vector<int> weather_day;
+    uint64_t weather_key = 0;
     /// The game's weather type at the current hour (GetWeatherType 0x98d8a8), -1 unknown.
     int WeatherNow(const live::LiveSnapshot& s);
     /// Calendar-event day test of the event manager (CalendarEventParam), for IsSeasonal's
     /// SelectCalendarEvent rows: `label` on the game day (or within its ReadyDays before it).
     bool EventOn(const live::LiveSnapshot& s, std::string_view label, bool with_ready);
+    bool EventDay(std::string_view label, int64_t day, int hemi) const;
+    facts::Part EventPart(std::string_view label, int h, int* until = nullptr);
+    std::unordered_map<std::string, std::pair<int, int>> event_hours;
+    static constexpr int SeasonDays = 29;
+    std::array<int8_t, SeasonDays> season_run{};
+    std::tuple<const void*, int64_t, int> season_of{nullptr, -1, -2};
+    const std::array<int8_t, SeasonDays>& SeasonsFrom(int64_t day, int hemi);
     /// The event manager's date test for one CalendarEventParam row on `day` (days since
     /// 1970-01-01; 0x775530 without the label dispatch): year rule, date columns, Term span.
     bool RowOn(const Bcsv& t, size_t row, int64_t day, int hemi) const;
     /// K.K. Slider's concert on the game day (0x27d4550): 0 none, 1 NormalLive,
     /// 2 BirthdayLive, 3 FirstLive, -1 unknown (inputs not read).
     int KkDay(const live::LiveSnapshot& s, const live::ExtraSnapshot& x);
+    int NextKk(const live::LiveSnapshot& s);
+    bool CrannyShut(const live::LiveSnapshot& s) const;
+    int64_t TurnipPrice(const live::LiveSnapshot& s) const;
+    int64_t NookUnit(const live::LiveSnapshot& s, uint16_t item) const;
+    int64_t NookPays(const live::LiveSnapshot& s, uint16_t item) const;
     /// The DIY app's Seasonal Recipes rule for one recipe (today, hemisphere).
     bool SeasonalRecipe(const live::LiveSnapshot& s, const Catalog::Recipe& r);
     /// `text` as the game writes it into message `path`/`label`: when the label starts with the
@@ -595,8 +656,6 @@ private:
     int crit_shown_k = -1, crit_shown_n = -1;
     uint32_t crit_shown_list = 0;
     int crit_gone_i = -1, crit_gone_r = -1, crit_gone_h = 0, crit_gone_mi = 0;
-    uint32_t crit_gone_hours = 0;
-    bool crit_gone_leaving = false;
     uint64_t crit_caught_ms = 0; ///< NowMs of the catch, 0 = none
     std::string crit_band_t1, crit_band_t2;
     int crit_band_y = 0;
@@ -646,6 +705,7 @@ private:
     PageOut o_mz{"mz.on", {"mz.visit"}}; ///< map-mystery: mz.* on a mystery tour island, what is worth catching there
     void BuildMystery(const live::LiveSnapshot& s);
     bool mz_was = false;
+    bool mz_guest = false;
     PageOut o_tour{"mz.tour.on", {}, &o_mz}; ///< map-mystery: mz.tour.* which tour island (MysteryTourParam UniqueID) and its preset ids
     void BuildTour(const live::LiveSnapshot& s);
     bool mm_was = false;

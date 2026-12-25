@@ -42,15 +42,13 @@ struct CardRole {
     const char *a1_en, *a1_de;
 };
 constexpr CardRole CardRoles[] = {
-    {"rcm", 2, "Shopkeeper", "Ladeninhaber", 2, "Nook's Cranny", "Nooks Laden", 3, "8 AM - 10 PM",
-     "8 - 22 Uhr"},
-    {"rct", 2, "Shopkeeper", "Ladeninhaber", 2, "Nook's Cranny", "Nooks Laden", 3, "8 AM - 10 PM",
-     "8 - 22 Uhr"},
+    {"rcm", 2, "Shopkeeper", "Ladeninhaber", 2, "Nook's Cranny", "Nooks Laden", 0, "", ""},
+    {"rct", 2, "Shopkeeper", "Ladeninhaber", 2, "Nook's Cranny", "Nooks Laden", 0, "", ""},
     {"rco", 3, "Resident Services", "Bürgerservice", 5, "Home loans and island plans",
      "Hauskredite und Inselpläne", 0, "", ""},
     {"doc", 3, "Airport", "Flughafen", 22, "Flights and mail", "Flüge und Post", 0, "", ""},
     {"hgh", 2, "Able Sisters", "Schneiderei", 17, "Clothes and accessories",
-     "Kleidung und Accessoires", 3, "9 AM - 9 PM", "9 - 21 Uhr"},
+     "Kleidung und Accessoires", 0, "", ""},
     {"hgs", 2, "Able Sisters", "Schneiderei", 19, "Custom designs", "Eigene Designs", 0, "", ""},
     {"hgc", 2, "Able Sisters", "Schneiderei", 9, "Fashion challenges", "Mode-Aufgaben", 0, "", ""},
     {"pge", 2, "The Roost", "Café", 23, "Coffee in the museum", "Kaffee im Museum", 0, "", ""},
@@ -265,6 +263,9 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                    std::to_string(xs.friendship[k]);
         key += "/g" + std::to_string(gift_id) + "." + std::to_string(gift_free);
         key += at_home ? "/h" : "/t";
+        key += "/o" + std::to_string(static_cast<int>(Ordinance()));
+        key += s.save_ok ? "/s" : "";
+        key += "/r" + std::to_string(gift_free < 2048 ? (s.recipe_collect[gift_free >> 3] >> (gift_free & 7)) & 1 : 0);
         if (s.pockets_ok)
             for (const auto& it : s.pockets)
                 key += "," + std::to_string(it.id);
@@ -306,10 +307,11 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             };
             std::vector<R> rows;
             const bool panel_tap = has_day && talk.phase == TalkSession::Phase::Tap;
+            const bool day_born = std::find(ev.born.begin(), ev.born.end(), who) != ev.born.end();
             int badge = 0;
             if (panel_tap) {
                 const std::string b3 = who.substr(0, 3);
-                badge = who == ev.bday                                       ? 1
+                badge = day_born                                             ? 1
                         : ev.season && who == ev.host                        ? (ev.season == 1 ? 21 : 29)
                         : b3 == "gul" || b3 == "kpp"                         ? 24
                         : b3 == "hgh" || b3 == "skk" || b3 == "hgc"          ? 17
@@ -405,7 +407,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 R r;
                 r.type = 6;
                 rows.assign(4, r);
-            } else if (panel_tap && who == ev.bday && services.catalog) {
+            } else if (panel_tap && day_born && services.catalog) {
                 kind = 4;
                 name = services.catalog->VillagerName(static_cast<Lang>(std::max(lang, 0)), who);
                 kick = day_kick;
@@ -439,6 +441,14 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 if (!has_day && role) {
                     text_row(role->i0, L(role->a0_en, role->a0_de));
                     text_row(role->i1, L(role->a1_en, role->a1_de));
+                    const std::string_view r = role->lab;
+                    if (const int shop = r == "rcm" || r == "rct" ? 0 : r == "hgh" ? 1 : -1;
+                        shop >= 0 && Ordinance() != shops::Ordinance::Unknown) {
+                        const shops::Hours w = shops::HoursOf(shop, Ordinance());
+                        const auto pm = [](int h) { return std::to_string(h > 12 ? h - 12 : h) + (h < 12 ? " AM" : " PM"); };
+                        text_row(3, de ? std::to_string(w.open) + " - " + std::to_string(w.close) + " Uhr"
+                                       : pm(w.open) + " - " + pm(w.close));
+                    }
                 }
             } else {
                 Catalog* cat = services.catalog;

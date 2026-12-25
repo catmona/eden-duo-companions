@@ -63,9 +63,8 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     const Lang l = static_cast<Lang>(lang);
 
     if (s.clock_ok) {
-        const auto at = shops::At(shops::HoursOf(0, shops::kOrdinance), s.h, s.mi);
-        // WHY: an ordinance keeps the shop open past the fixed table's close, so inside it the line only says it is open now
-        o_shop.T("shop.hours", at.open ? "Open until " + Clock(at.hour) : std::string{"Open now"});
+        const auto at = shops::Now(0, Ordinance(), s.h, s.mi);
+        o_shop.T("shop.hours", at && at->open ? "Open until " + Clock(at->hour) : std::string{"Open now"});
     } else {
         o_shop.T("shop.hours", "");
     }
@@ -78,18 +77,12 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     // WHY: ItemParam.ItemKind is the CRC32 of the bare word ("Fruit"); the fish table's art-less rows (uid 136 "Stone") are junk, not a catch
     static const uint32_t kFruit = Crc32("Fruit");
     const auto kind_of = [&](uint16_t id) -> int {
-        for (int k = 0; k < 2; ++k)
+        for (int k = 0; k < 3; ++k)
             for (const auto& c : cat->Critters(k))
-                if (c.item == id && !c.res.empty())
+                if (c.item == id)
                     return k;
         const auto* ci = cat->FindItem(id);
-        return ci && ci->kind == kFruit ? 2 : -1;
-    };
-    const auto unit = [&](uint16_t id) -> int64_t {
-        const auto* ci = cat->FindItem(id);
-        if (!ci || ci->price <= 0)
-            return 0;
-        return id == s.fruit ? ci->price / 20 : ci->price / 4;
+        return ci && ci->kind == kFruit ? 3 : -1;
     };
 
     struct Group {
@@ -109,7 +102,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
         turnips += field::Turnips(it.id);
         if (kind_of(it.id) < 0)
             continue;
-        const int64_t each = unit(it.id);
+        const int64_t each = NookUnit(s, it.id);
         const int n = StackCount(*cat, it);
         if (each <= 0 || n <= 0)
             continue;
@@ -133,11 +126,7 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     o_shop.T("shop.drop.s", pockets ? "paid tomorrow" : "");
 
     // WHY: turnips sell at this half-day's price, Monday to Saturday
-    int64_t price = 0;
-    if (s.clock_ok && s.kabu_ok && s.wday >= 1 && s.wday <= 6)
-        price = s.kabu[2 + (s.wday - 1) * 2 + (s.h >= 12 ? 1 : 0)];
-    if (price >= 10000)
-        price = 0;
+    const int64_t price = TurnipPrice(s);
     o_shop.I("shop.turn.on", price > 0 ? 1 : 0);
     o_shop.I("shop.turn.off", price > 0 ? 0 : 1);
     o_shop.T("shop.turn.txt", price > 0 ? Num(price * turnips) : "");

@@ -6,11 +6,13 @@
 #include <cstdint>
 #include <string_view>
 
+#include "acnh_stage.h"
+
 namespace acnh::on_hand {
 
 // WHY: DIY benches and kitchens take from home storage, except on another island (game text DIALOG_Msg 10101)
-inline bool AnotherIsland(std::string_view stage) {
-    return stage.starts_with("MysteryTour") || stage.find("KappeiIsland") != std::string_view::npos;
+inline bool AnotherIsland(std::string_view name) {
+    return stage::OnTour(name);
 }
 
 inline bool StorageHere(std::string_view stage, int home) {

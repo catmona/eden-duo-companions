@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "acnh_bcsv.h"
+#include "acnh_facts.h"
 #include "acnh_lang.h"
 
 namespace acnh::cal {
@@ -47,6 +48,7 @@ struct Entry {
     int slot = -1;
     int64_t from = 0, to = 0;
     std::string who;
+    int begin = -1, end = -1;
 };
 
 struct Birthday {
@@ -96,10 +98,13 @@ struct DaySign {
     std::string pic, name;
 };
 DaySign SignOf(std::string_view label, Tongue t);
+/// "All day", "Rest of the night": how long a sky lasts that changes no more; `after` a word of the weather in one line: "Rain all day".
+std::string Lasts(Tongue t, facts::Held held, bool after = false);
 
 struct Weather {
-    int now = -1, next = -1, hour = 0;
-    bool night = false; // WHY: the game's night is 7 PM to 6 AM: a moon sky, and "Sunny" reads "Clear"
+    int now = -1, next = -1, hour = 0, clock = -1;
+    facts::Held held = facts::Held::Day; ///< with no change to come
+    bool night = false;
 };
 
 struct Facts {

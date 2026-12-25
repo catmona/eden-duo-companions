@@ -21,6 +21,7 @@
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
+#include "acnh_crit_sky.h"
 #include "acnh_critters.h"
 #include "acnh_lang.h"
 #include "acnh_lang_grammar.h"
@@ -275,7 +276,7 @@ void Publisher::PublishVillagers(const EdenDsmodHostApi& host, const live::LiveS
         }
     }
     // WHY: villagers are also read on a mystery tour for its own map; their tour-field spots must not move home's badges
-    const bool tour = s.stage_name.starts_with("MysteryTour");
+    const bool tour = stage::OnTour(s.stage_name);
     if (!island) {
         villager_last.clear();
         villager_seen.clear();
@@ -1021,12 +1022,14 @@ TileText TileFit(TextWidth& w, std::string& name, std::string& sub) {
 }
 }
 
-// WHY: the mitten crab is a fish; squid and sea butterfly are dived
 void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
-    const bool ok = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 && s.donated_ok;
+    const bool ok = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 && s.donated_ok &&
+                    CritterHoursRead(*cat, 1) && wild.ok && !wild.clock;
     uint64_t key = Mix(0xf15b, static_cast<uint64_t>(lang + 2));
-    key = Mix(key, ok ? (uint64_t(s.mo) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
+    key = Mix(key, (static_cast<uint64_t>(s.y) << 1) | (s.case_table ? 1 : 0));
+    key = Mix(Mix(key, WeatherKey()), WildKey());
+    key = Mix(key, ok ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = MixBytes(key, s.donated.data(), s.donated.size() * 2);
     key = MixBytes(key, mus_give.data(), mus_give.size() * 2);
     const int slots = std::min<int>(s.pocket_slots, 40);
@@ -1052,25 +1055,21 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
         int k;
         uint16_t uid, item;
         int64_t price;
+        critday::Stay stay;
     };
     std::vector<Row> rows;
     if (ok) {
         std::unordered_set<uint16_t> donated(s.donated.begin(), s.donated.end());
-        // WHY: squid and sea butterfly are sea creatures, dived for
+        const std::vector<int> sky = WildSky();
         for (int k : {1})
             for (const auto& c : cat->Critters(k)) {
                 if (donated.contains(c.item))
                     continue;
-                // WHY: the game's fish table holds the two dived ones too
-                std::string en = cat->ItemName(Lang::USen, c.item);
-                for (char& ch : en)
-                    ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-                if (en == "squid" || en == "sea butterfly")
-                    continue;
-                if (!(CritterHours(*cat, k, c.item, s.mo, s.hemi) & (1u << s.h)))
+                const critday::Stay stay = critday::Next(WildMonths(k, c.uid, c.item, s), CritterWeather(*cat, k, c.item), sky, s.h, s.h, s.h + 1);
+                if (!stay)
                     continue;
                 const auto* it = cat->FindItem(c.item);
-                rows.push_back({k, c.uid, c.item, it && it->price > 0 ? it->price / 4 : 0});
+                rows.push_back({k, c.uid, c.item, it && it->price > 0 ? it->price / 4 : 0, stay});
             }
         std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.price > b.price; });
     }
@@ -1101,12 +1100,10 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
         if (r.k == 2)
             place = de ? "Tauchen" : "Diving";
         std::string when;
-        const uint32_t hrs = CritterHours(*cat, r.k, r.item, s.mo, s.hemi);
-        if (hrs != 0xffffffu) {
-            int e = s.h, n = 0;
-            while (n < 24 && (hrs & (1u << ((e + 1) % 24))))
-                e = (e + 1) % 24, ++n;
-            const int end = (e + 1) % 24;
+        if (r.stay.by_sky) {
+            when = critday::WhileText(CritterWeather(*cat, r.k, r.item), de);
+        } else if (!r.stay.all_day) {
+            const int end = r.stay.to % 24;
             const int h12 = end % 12 == 0 ? 12 : end % 12;
             when = std::string{de ? "bis " : "to "} +
                    (de ? std::to_string(end) + " Uhr" : std::to_string(h12) + (end < 12 ? " AM" : " PM"));
@@ -1137,7 +1134,7 @@ void Publisher::BuildFishWanted(const live::LiveSnapshot& s) {
     }
     std::string more;
     if (rows.size() > shown) {
-        more = std::to_string(rows.size() - shown) + (de ? " weitere, billiger" : " more, cheaper");
+        more = std::to_string(rows.size() - shown) + (de ? std::string{MoreDe(static_cast<int>(rows.size() - shown), 1)} + ", billiger" : " more, cheaper");
         if (rows[shown].price)
             more += (de ? ", bis " : ", up to ") + Num(rows[shown].price);
     }
@@ -1216,30 +1213,20 @@ int ToolE(const std::vector<ToolRow>& rows) {
 
 void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, const char* px) {
     Catalog* cat = services.catalog;
-    const bool ok = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 && s.donated_ok;
+    const bool ok = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 && s.donated_ok &&
+                    CritterHoursRead(*cat, kind) && wild.ok && !wild.clock;
     uint64_t key = Mix(0x7001 + kind, static_cast<uint64_t>(lang + 2));
-    key = Mix(key, ok ? (uint64_t(s.mo) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
+    key = Mix(key, s.case_table != nullptr);
+    key = Mix(key, ok ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
     key = MixBytes(key, s.donated.data(), s.donated.size() * 2);
-    key = Mix(key, static_cast<uint64_t>(s.weather_today + 2));
+    key = Mix(Mix(key, WeatherKey()), WildKey());
     if (o.key == key)
         return;
     o.Clear();
     o.key = key;
     const std::string P = std::string{px} + ".";
     o.I(P + "ok", ok ? 1 : 0);
-    // WHY: a bug that comes out in one weather only (the snail in the rain) is out when that hour's weather is its own
-    std::vector<int> wx;
-    if (kind == 0 && cat && s.weather_today >= 0)
-        wx = cat->WeatherHours(s.weather_today);
-    const auto wx_ok = [&](uint16_t item, int h) {
-        if (wx.size() != 24)
-            return true;
-        const int need = FindCritterInfo(*cat, kind, item).weather;
-        if (need <= 0 || need == 7)
-            return true;
-        const int t = wx[static_cast<size_t>(h)];
-        return (need & (t <= 1 ? 1 : t <= 3 ? 2 : 4)) != 0;
-    };
+    int unsure = 0, open = 0;
     const bool de = lang == static_cast<int>(Lang::EUde);
     struct Row {
         uint16_t uid, item;
@@ -1247,23 +1234,27 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
         int from;
     };
     std::vector<Row> now, later;
+    bool any_out = false;
     if (ok) {
         std::unordered_set<uint16_t> donated(s.donated.begin(), s.donated.end());
+        const std::vector<int> sky = WildSky();
         for (const auto& c : cat->Critters(kind)) {
+            const critday::Months m = WildMonths(kind, c.uid, c.item, s);
+            const int need = CritterWeather(*cat, kind, c.item);
+            const facts::May here = critday::At(m, need, sky, s.h, s.h);
+            any_out |= here != facts::May::No;
             if (donated.contains(c.item))
                 continue;
-            const uint32_t hrs = CritterHours(*cat, kind, c.item, s.mo, s.hemi);
+            const bool maybe = here == facts::May::Unknown;
+            unsure += sky.size() == 24 && maybe;
+            open += maybe;
             const auto* it = cat->FindItem(c.item);
             const int64_t price = it && it->price > 0 ? it->price / 4 : 0;
-            if ((hrs & (1u << s.h)) && wx_ok(c.item, s.h)) {
+            const critday::Stay stay = critday::Next(m, need, sky, s.h, s.h, 24);
+            if (stay.from == s.h)
                 now.push_back({c.uid, c.item, price, -1});
-                continue;
-            }
-            for (int h = s.h + 1; h < 24; ++h)
-                if ((hrs & (1u << h)) && wx_ok(c.item, h)) {
-                    later.push_back({c.uid, c.item, price, h});
-                    break;
-                }
+            else if (stay)
+                later.push_back({c.uid, c.item, price, stay.from});
         }
         const auto dear = [](const Row& a, const Row& b) { return a.price > b.price; };
         std::stable_sort(now.begin(), now.end(), dear);
@@ -1294,11 +1285,16 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
         if (!ok) {
         } else if (i >= shown) {
         } else if (card == 0 && total == 0) {
-            nm = de ? "Alles gespendet" : "All donated";
-            sub = kind == 0 ? (de ? "jedes Insekt, das jetzt da ist" : "every bug out at this hour")
-                            : (de ? "jedes Meerestier, das jetzt da ist" : "every sea creature out now");
+            nm = unsure ? (de ? "Es schneit" : "It's snowing")
+                 : open ? (de ? "Je nach Wetter" : "It depends")
+                 : !any_out ? (de ? "Gerade keine da" : "None out now") : de ? "Alles gespendet" : "All donated";
+            sub = !any_out    ? (de ? (kind == 0 ? "keine Insekten um diese Zeit" : "keine Meerestiere um diese Zeit")
+                                    : (kind == 0 ? "no bugs at this hour" : "no sea creatures at this hour"))
+                  : open      ? (de ? "was da ist, hängt vom Wetter ab" : "the weather decides which bugs are out")
+                  : kind == 0 ? (de ? "jedes Insekt, das jetzt da ist" : "every bug out at this hour")
+                              : (de ? "jedes Meerestier, das jetzt da ist" : "every sea creature out now");
         } else if (i == shown - 1 && total > shown) {
-            nm = std::to_string(total - i) + (de ? " weitere" : " more");
+            nm = std::to_string(total - i) + (de ? MoreDe(total - i, kind) : " more");
             icon = std::string{Key} + "ui/crit/pic/" + std::to_string(kind) + "/" + std::to_string(rows[i].uid) +
                    "?w=64&h=64";
             if (rows[i].price)
@@ -1368,19 +1364,9 @@ void Publisher::BuildToolWanted(const live::LiveSnapshot& s, int kind, Out& o, c
 
 void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, const char* px) {
     const auto w = OwnDay();
-    int rain_now = 0, rain_from = -1;
-    if (services.catalog && s.clock_ok && s.weather_today >= 0) {
-        const auto hours = services.catalog->WeatherHours(s.weather_today);
-        if (hours.size() == 24) {
-            for (int k = 0; k <= (s.h + 19) % 24; ++k) { // WHY: the game day starts at 5 AM
-                const int t = hours[static_cast<size_t>((5 + k) % 24)];
-                rain_now = rain_now || t == 4 || t == 5;
-            }
-            for (int h = s.h + 1; h < 24 && rain_from < 0; ++h)
-                if (hours[static_cast<size_t>(h)] == 4 || hours[static_cast<size_t>(h)] == 5)
-                    rain_from = h;
-        }
-    }
+    const facts::Sky sky = facts::Read(WeatherDay(), s.h);
+    const bool wet_now = facts::Wet(sky.now), snow = facts::Snow(wet_now ? sky.now : sky.next_type);
+    const int wet_from = !sky.fell ? sky.next : -1;
     uint64_t key = Mix(0x7d00 + screen, (static_cast<uint64_t>(lang + 2) << 16) | MuseumKey(s));
     key = Mix(key, (uint64_t(w.fossils) << 40) | (uint64_t(w.spot) << 32) | (uint64_t(w.rocks) << 24) |
                        (uint64_t(w.trees) << 16) | (uint64_t(w.nests) << 8) | uint64_t(w.money));
@@ -1388,7 +1374,8 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
                        (uint64_t(w.ok_trees) << 1) | uint64_t(w.ok_nests));
     key = Mix(key, (uint64_t(xs.field_ok) << 60) | (uint64_t(chk_field.gyroids) << 40) |
                        (uint64_t(chk_field.flowers) << 20) | uint64_t(chk_field.watered));
-    key = Mix(key, (uint64_t(rain_now) << 8) | uint64_t(rain_from + 1) | (uint64_t(s.h) << 16));
+    key = Mix(key, (uint64_t(sky.fell) << 10) | (uint64_t(wet_now) << 9) | (uint64_t(snow) << 8) | uint64_t(wet_from + 1) |
+                       (uint64_t(s.h) << 16));
     if (o.key == key)
         return;
     o.Clear();
@@ -1399,6 +1386,11 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
         std::string icon, name, sub, val;
         bool bell = false;
     };
+    const std::string wet_at =
+        wet_from < 0 ? std::string{}
+        : de         ? (snow ? "Schnee ab " : "Regen ab ") + std::to_string(wet_from) + " Uhr"
+                     : (snow ? "Snow from " : "Rain from ") + std::to_string(wet_from % 12 ? wet_from % 12 : 12) +
+                   (wet_from < 12 ? " AM" : " PM");
     std::vector<Row> rows;
     int count = -1;
     const auto left = [](int of, int done) { return std::max(of - done, 0); };
@@ -1472,8 +1464,11 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
         break;
     }
     default: {
-        if (rain_now) {
-            rows.push_back({"icon/menu/Rose7", de ? "Es regnet" : "Raining",
+        if (sky.fell) {
+            rows.push_back({"icon/menu/Rose7",
+                            !wet_now ? (de ? "Blumen" : "Flowers")
+                            : snow   ? (de ? "Es schneit" : "Snowing")
+                                     : (de ? "Es regnet" : "Raining"),
                             de ? "jede Blume ist gegossen" : "every flower is watered", ""});
         } else if (xs.field_ok && chk_field.flowers > 0) {
             const int n = left(chk_field.flowers, chk_field.watered);
@@ -1484,11 +1479,8 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
                             ""});
             count = n;
         }
-        if (!rain_now && rain_from >= 0) {
-            const int h12 = rain_from % 12 == 0 ? 12 : rain_from % 12;
-            rows.push_back({"icon/menu/Rose7", de ? "Regen ab " + num(rain_from) + " Uhr"
-                                                  : "Rain from " + num(h12) + (rain_from < 12 ? " AM" : " PM"),
-                            de ? "gießt jede Blume" : "it waters every flower", ""});
+        if (wet_from >= 0) {
+            rows.push_back({"icon/menu/Rose7", wet_at, de ? "gießt jede Blume" : "it waters every flower", ""});
         }
         break;
     }
@@ -1521,7 +1513,7 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
                  "Möbelbäume");
             break;
         default:
-            if (!rain_now && xs.field_ok && chk_field.flowers > 0) {
+            if (!sky.fell && xs.field_ok && chk_field.flowers > 0) {
                 const int k = left(chk_field.flowers, chk_field.watered);
                 if (k > 0)
                     parts.push_back(k == 1 ? (de ? "eine Blume zu gießen" : "a flower to water")
@@ -1576,8 +1568,8 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
                 t.push_back({"icon/menu/Leaf", de ? "Möbelbäume" : "Furniture trees", of(w.trees, 2), w.trees >= 2});
             break;
         default:
-            if (rain_now)
-                t.push_back({"icon/menu/Rose7", de ? "Vom Regen gegossen" : "Watered by the rain", "", 1});
+            if (sky.fell)
+                t.push_back({"icon/menu/Rose7", de ? "Alle gegossen" : "All watered", "", 1});
             else if (xs.field_ok && chk_field.flowers > 0)
                 t.push_back({"icon/menu/Rose7", de ? "Blumen gegossen" : "Flowers watered",
                              of(chk_field.watered, chk_field.flowers), chk_field.watered >= chk_field.flowers});
@@ -1593,11 +1585,8 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
         }
         o.I(P + "tn", static_cast<int64_t>(std::min<size_t>(t.size(), 3)));
         std::string rain;
-        if (screen == 3 && !rain_now && rain_from >= 0) {
-            const int h12 = rain_from % 12 == 0 ? 12 : rain_from % 12;
-            rain = de ? "Regen ab " + num(rain_from) + " Uhr gießt jede Blume"
-                      : "Rain from " + num(h12) + (rain_from < 12 ? " AM" : " PM") + " waters every flower";
-        }
+        if (screen == 3 && wet_from >= 0)
+            rain = wet_at + (de ? " gießt jede Blume" : " waters every flower");
         o.T(P + "rain", rain);
         static const char* const WhatEn[] = {"Dig", "Rocks", "Trees", "Flowers"};
         static const char* const WhatDe[] = {"Graben", "Steine", "Bäume", "Blumen"};

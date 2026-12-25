@@ -9,43 +9,58 @@
 
 namespace acnh::critday {
 
-/// Critters still to catch: out now, out later today, or first out tomorrow; hours(i, mo) is
-/// critter i's 24-bit mask. WHY: on a month's last day tomorrow is in the next month, so its list
-/// takes next month's hours (none: left out)
-struct Split {
-    std::vector<std::pair<int, uint32_t>> now, later, tomorrow;
-    int this_month = 0;
+// WHY: the game picks creatures by the clock's own month, so a new month's come at midnight, not at the game day's 5 AM
+struct Months {
+    uint32_t is = 0, next = 0, after = 0;
+    // WHY: InsectAppearParam gives the wasp, the ant and the fly no hour in any month: a shaken tree, old turnips or trash bring them, on any day at any hour
+    bool any = false;
+    constexpr Months() = default;
+    constexpr Months(uint32_t same) : is(same), next(same), after(same) {}
+    constexpr Months(uint32_t i, uint32_t n, uint32_t a) : is(i), next(n), after(a) {}
+    constexpr bool operator==(const Months&) const = default;
+
+    constexpr uint32_t On(int x) const {
+        return x < 24 ? is : x < 48 ? next : after;
+    }
+    constexpr bool Out(int x) const {
+        return any || ((On(x) >> (x % 24)) & 1);
+    }
 };
 
 template <class Hours>
-Split Classify(const std::vector<int>& todo, int mo, int h, bool last_day, Hours hours) {
-    Split out;
-    const int next = mo % 12 + 1;
-    for (const int i : todo) {
-        const uint32_t m = hours(i, mo);
-        if (m) {
-            ++out.this_month;
-            if ((m >> h) & 1) {
-                out.now.push_back({i, m});
-                continue;
-            }
-            if ((m & 0xffffff) >> (h + 1)) {
-                out.later.push_back({i, m});
-                continue;
-            }
-        }
-        const uint32_t t = last_day ? hours(i, next) : m;
-        if (t)
-            out.tomorrow.push_back({i, t});
+Months MonthsOn(int mo, int d, int days, Hours hours) {
+    const int then = mo % 12 + 1;
+    Months m{hours(mo), hours(d >= days ? then : mo), hours(d + 1 >= days ? then : mo)};
+    m.any = true;
+    for (int x = 1; x <= 12 && m.any; ++x)
+        m.any = !hours(x);
+    return m;
+}
+
+template <class Hours, class Days>
+int LastOut(int mo, int d, Hours hours, Days days) {
+    if (hours(mo))
+        return 0;
+    int ago = d;
+    for (int back = 1; back < 12; ++back) {
+        const int m = (mo - 1 - back + 12) % 12 + 1;
+        if (hours(m))
+            return ago;
+        ago += days(m);
     }
-    return out;
+    return -1;
+}
+
+enum class Been { Unknown, No, Yes };
+constexpr Been HasBeen(int ago, int64_t player_days) {
+    return player_days < 0 ? Been::Unknown : ago >= 0 && ago <= player_days ? Been::Yes : Been::No;
 }
 
 struct Card {
-    static constexpr int Rows = 7;
+    static constexpr int Rows = 11;
     int at = -1, asked = -1;
     bool listed = false;
-    int rows[Rows] = {-1, -1, -1, -1, -1, -1, -1};
+    int rows[Rows] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
 
     void Open(int row) {
         const bool some = row >= 0 && row < Rows;

@@ -345,7 +345,7 @@ constexpr Field<S> SnapFields[] = {
         LAB_I(tool_id), LAB_I(wallet), LAB_I(miles), LAB_I(bank), LAB_I(house_level), LAB_I(house_loan),
         LAB_I(house_paid), LAB_I(chest_cap), LAB_I(birth_m), LAB_I(birth_d), LAB_I(fruit), LAB_I(reg_y),
         LAB_I(reg_m), LAB_I(reg_d), LAB_I(wish), LAB_I(kabu_sun), LAB_I(kabu_pat), LAB_I(weather_today),
-        LAB_I(visitor_today), LAB_I(visitor_wday), LAB_I(island_rev), LAB_I(personal_at), LAB_I(actor_at), LAB_I(tour_id),
+        LAB_I(visitor_today), LAB_I(visitor_wday), LAB_I(island_rev), LAB_I(personal_at), LAB_I(actor_at), LAB_I(tour_id), LAB_I(tour_mo), LAB_I(tour_h),
         LAB_F(px), LAB_F(py), LAB_F(pz),
         LAB_S(diag), LAB_S(lang_folder), LAB_S(stage_name), LAB_S(visitor_label), LAB_S(talk_label),
         LAB_S(talk_near),
@@ -481,7 +481,7 @@ constexpr Field<S> ExtraFields[] = {
         LAB_I(five_quest), LAB_I(houses_rev), LAB_I(hotel_state), LAB_I(office_construction1),
         LAB_I(market_construction2), LAB_I(shop_level_map), LAB_I(tailor_level), LAB_I(museum_level),
         LAB_I(camp_level), LAB_I(field_rev), LAB_I(field_y), LAB_I(field_m), LAB_I(field_d),
-        LAB_I(land_id), LAB_I(recipes), LAB_I(bridge_plus2),
+        LAB_I(land_id), LAB_I(recipes), LAB_I(early_bird), LAB_I(night_owl), LAB_I(bridge_plus2),
         {"collect",
          [](ExtraSnapshot& x, const J& v) {
              x.collect_bits.assign(0x754, 0);

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "acnh_publish.h"
+#include "acnh_event_card.h"
 #include "acnh_publish_detail.h"
 
 #include <algorithm>
@@ -11,10 +12,12 @@
 #include <vector>
 
 #include "acnh_catalog.h"
+#include "acnh_facts.h"
 #include "acnh_goods.h"
 #include "acnh_lang.h"
 #include "acnh_motion.h"
 #include "acnh_shops.h"
+#include "acnh_visit.h"
 
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
 #include <sys/system_properties.h>
@@ -25,6 +28,11 @@ namespace acnh {
 using namespace pub;
 
 namespace {
+std::string HourMin(int m) {
+    const std::string mins = std::to_string(m % 60) + " min";
+    return m < 60 ? mins : std::to_string(m / 60) + " h" + (m % 60 ? " " + mins : std::string{});
+}
+
 
 int ForcedRp() {
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
@@ -172,7 +180,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         else if (place_kind == 5 && pg2_scr == 0 && !page_priority::Yields(Pg::OwnHouse, claims) &&
                  (page_read::Pockets(s) || xs.place[live::ExtraSnapshot::HotelRooms] >= 0))
             scr = Hotel;
-        else if (!who.empty() && s.stage_name.find("MysteryTour") != std::string::npos)
+        else if (!who.empty() && stage::NookTour(s.stage_name))
             scr = Dreamie;
     }
     const bool at_hotel =
@@ -194,6 +202,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
     if (!rs_up)
         o_rs.never = page_id == "main" ? std::vector<std::string_view>{"rs.in"} : std::vector<std::string_view>{};
     rs_up = false;
+    mz_guest = false;
     o_rs.Clear();
     o_rs.I("rs.on", 0);
     o_rs.I("rs.in", 0);
@@ -214,6 +223,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
                 residents += r.present ? 1 : 0;
         }
         const std::string nm = Msg("String/Npc/STR_NNpcName", who, who);
+        mz_guest = true;
         o_rv.SetI("rv.on", 1);
         o_rv.T("rv.head", "On this island");
         o_rv.T("rv.pic", std::string{Key} + "ui/npcphoto?who=" + who + "&s=288");
@@ -708,8 +718,8 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         if (s.bank >= 0 && s.clock_ok && s.mo >= 1 && s.mo <= 12) {
             static const char* const mon[] = {"Jan.", "Feb.", "Mar.",  "Apr.", "May",  "June",
                                               "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."};
-            itxt = std::string{"Interest on "} + mon[s.mo % 12] + " 1: about " +
-                   Num(s.bank / 2000) + " Bells";
+            itxt = std::string{"Interest on "} + mon[pub::GameDate(s).m % 12] + " 1: " +
+                   (facts::Interest(s.bank) < facts::MostInterest ? "about " : "") + Num(facts::Interest(s.bank)) + " Bells";
         }
         const std::string purse = s.wallet >= 0 ? Num(s.wallet) : "", owed = loan > 0 ? Num(loan) : "";
         if (s.bank >= 0)
@@ -925,7 +935,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         std::string left;
         if (s.clock_ok) {
             const int now = s.h * 60 + s.mi, m = ((5 * 60 - now) % 1440 + 1440) % 1440;
-            left = std::to_string(m / 60) + " h " + std::to_string(m % 60) + " min left";
+            left = HourMin(m) + " left";
         }
         if (need <= 5) {
             std::vector<std::pair<std::string, bool>> v;
@@ -993,7 +1003,7 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             if (!s.clock_ok)
                 return std::string{};
             const int now = s.h * 60 + s.mi, m = ((h * 60 - now) % 1440 + 1440) % 1440;
-            return std::to_string(m / 60) + " h " + std::to_string(m % 60) + " min left";
+            return HourMin(m);
         };
         if (who == "seo") {
             title(name, "");
@@ -1025,12 +1035,12 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         } else if (who == "ows") {
             title(name, "Tonight");
             std::vector<std::pair<std::string, bool>> gave;
-            for (const auto& [flag, text] : {std::pair{"OwsPresentTodayRecipe", "Gave you a recipe tonight"},
+            for (const auto& [flag, text] : {std::pair{"OwsPresentTodayRecipe", "Gave you a gift tonight"},
                                              std::pair{"OwsPresentThisZodiacRecipe", "Gave you this star sign's recipe"}})
                 if (const int v = PlayerFlag(s, flag); v >= 0)
                     gave.push_back({text, v > 0});
-            feature(pic, "", until(4).empty() ? "Visiting tonight" : until(4),
-                    ui + "icon/timer?s=56", s.wish >= 0 ? Num(s.wish) + " wishes made tonight" : "",
+            feature(pic, "", s.clock_ok && !evcard::CelesteSoon(s.h) ? "Walking around the island" : "Comes to the island",
+                    ui + "icon/island?s=56", s.wish >= 0 ? Num(s.wish) + " wishes made tonight" : "",
                     -1, gave, {}, "");
         } else if (who == "otg" || who == "otgB") {
             title(name, "");
@@ -1046,13 +1056,14 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
             const std::string wl = NpcLabel("Wisp");
             title(Msg("String/Npc/STR_SNpcName", wl.empty() ? who : wl, "Wisp"), "Tonight");
             hero(ui + "npcphoto?who=" + who + "&s=220", "",
-                 until(4).empty() ? "Visiting tonight" : until(4), 0, "", "", {});
+                 until(5).empty() ? "Visiting tonight" : until(5) + " left", 0, "", "", {});
             sh_pic = ui + "npcphoto?who=" + who + "&s=340";
-            std::string until4 = until(4);
-            if (const size_t e = until4.rfind(" left"); e != std::string::npos)
-                until4.resize(e);
-            sh_kind = Msg("String/Npc/STR_SNpcName", wl.empty() ? who : wl, "Wisp") + " leaves in";
-            sh_big = until4.empty() ? "Visiting tonight" : until4;
+            const visit::Stay stay = visit::Of(who);
+            const bool out = stay.from < 0 || facts::PartOf(stay.from, stay.until, s.h) == facts::Part::On;
+            const std::string left = until(out ? 5 : stay.from);
+            const bool de = lang == static_cast<int>(Lang::EUde);
+            sh_kind = Msg("String/Npc/STR_SNpcName", wl.empty() ? who : wl, "Wisp") + (out ? (de ? " geht in" : " leaves in") : de ? " kommt in" : " comes in");
+            sh_big = left.empty() ? "Visiting tonight" : left;
         }
         break;
     }

@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <cstdio>
 
-#include "acnh_crit_day.h"
+#include "acnh_crit_sky.h"
 
 static int fails = 0;
 #define CHECK(c)                                                                                   \
@@ -35,28 +35,42 @@ uint32_t Hours(int i, int mo) {
 } // namespace
 
 int main() {
-    using acnh::critday::Classify;
     const std::vector<int> todo{0, 1, 2};
+    const auto sort = [&](int mo, int h, bool last_day) {
+        return acnh::critday::Sort(todo, mo, h, std::vector<int>(24, 1), [&](int i) { return acnh::critday::MonthsOn(mo, last_day ? 30 : 15, 30, [&](int m) { return Hours(i, m); }); }, [](int) { return 7; }, Hours);
+    };
+    using acnh::critday::When;
 
     {
-        const auto s = Classify(todo, 11, 21, true, Hours);
-        CHECK(s.now.empty());
-        CHECK(s.later.size() == 1 && s.later[0].first == 2);
-        CHECK(s.tomorrow.size() == 1 && s.tomorrow[0].first == 1 && s.tomorrow[0].second == Day);
+        const auto s = sort(11, 21, true);
+        CHECK(s.now.empty() && s.soon.size() == 3);
+        CHECK(s.soon[0].i == 2 && s.soon[0].when == When::Today && s.soon[0].at == 23);
+        CHECK(s.soon[1].i == 1 && s.soon[1].when == When::Clock && s.soon[1].at == 28 && s.soon[1].hours == Day);
+        CHECK(s.soon[2].i == 0 && s.soon[2].when == When::Month && s.soon[2].month == 1);
         CHECK(s.this_month == 2);
     }
     {
-        const auto s = Classify(todo, 11, 21, false, Hours);
-        CHECK(s.tomorrow.size() == 1 && s.tomorrow[0].first == 0 && s.tomorrow[0].second == Day);
+        const auto s = sort(11, 21, false);
+        CHECK(s.soon[1].i == 0 && s.soon[1].when == When::Clock && s.soon[1].hours == Day);
+        CHECK(s.soon[2].i == 1 && s.soon[2].when == When::Month && s.soon[2].month == 12);
     }
     {
-        const auto s = Classify(todo, 11, 12, true, Hours);
-        CHECK(s.now.size() == 1 && s.now[0].first == 0);
-        CHECK(s.tomorrow.size() == 1 && s.tomorrow[0].first == 1);
+        const auto s = sort(11, 12, true);
+        CHECK(s.now == std::vector<int>{0});
+        CHECK(s.soon.size() == 2 && s.soon[0].i == 2 && s.soon[1].i == 1 && s.soon[1].at == 28);
     }
     {
-        const auto s = Classify(todo, 12, 21, true, Hours);
-        CHECK(s.tomorrow.size() == 1 && s.tomorrow[0].first == 0);
+        const auto s = sort(12, 21, true);
+        CHECK(s.soon.size() == 3 && s.soon[1].i == 0 && s.soon[1].when == When::Clock);
+    }
+    {
+        const auto months = [](int mo, int d, int days) { return acnh::critday::MonthsOn(mo, d, days, [](int m) { return static_cast<uint32_t>(m); }); };
+        CHECK(months(6, 28, 30) == acnh::critday::Months(6, 6, 6));
+        CHECK(months(6, 29, 30) == acnh::critday::Months(6, 6, 7));
+        CHECK(months(6, 30, 30) == acnh::critday::Months(6, 7, 7));
+        CHECK(months(12, 31, 31) == acnh::critday::Months(12, 1, 1));
+        CHECK(months(1, 1, 31) == acnh::critday::Months(1, 1, 1));
+        CHECK(months(2, 28, 29) == acnh::critday::Months(2, 2, 3));
     }
     {
         acnh::critday::Card c;

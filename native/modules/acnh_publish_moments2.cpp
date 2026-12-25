@@ -196,10 +196,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
                 n += StackCount(*cat, s.pockets[i]);
         return n;
     };
-    const auto sell_of = [&](uint16_t id) -> int64_t {
-        const auto* ci = cat->FindItem(id);
-        return ci && ci->price > 0 ? ci->price / 4 : 0;
-    };
+    const auto sell_of = [&](uint16_t id) { return NookUnit(s, id); };
     const std::string bell34 = ui + "icon/bellc?s=34", bell44 = ui + "icon/bellc?s=44", bell26 = ui + "icon/bellc?s=26";
     // WHY: the Nook Miles ticket of the shop list (LBtnListShopBtn Icon_Mile_S^t), not the pale menu mark
     const std::string mile34 = ui + "icon/miles?s=34", mile44 = ui + "icon/miles?s=44";
@@ -452,10 +449,10 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
             o.T("m2.tk", tk);
             o.I("m2.tk.on", tk.empty() ? 0 : 1);
             o.I("m2.v.fy", tk.empty() ? -44 : 0);
-            const int64_t sell = sell_of(it.id);
+            const int64_t sell = NookPays(s, it.id);
             FactTags(o, widths, "m2.v.", std::array<const char*, 3>{"sell", "held", "stor"},
                      std::array<std::string, 3>{"Sells for", "With you", "In storage"},
-                     std::array<std::string, 3>{sell > 0 ? Num(sell) : "", Num(h.pockets), chest_read ? Num(h.home) : ""});
+                     std::array<std::string, 3>{sell > 0 ? Num(sell) : "", Num(h.pockets) + StackWord(it.id, h.pockets, false), chest_read ? Num(h.home) : ""});
         }
         pill("p1", "", "");
         tiles({});
@@ -870,7 +867,8 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         look(rec ? art(rec->id, 190) : "", "", "",
              own_ok ? "Song  \xC2\xB7  not in your music yet" : "Song  \xC2\xB7  a K.K. record",
              rec ? name_of(rec->id) : own_ok && songs > 0 ? "You have every K.K. song" : std::string{});
-        const bool sat = s.clock_ok && s.wday == 6;
+        const int days = NextKk(s);
+        const bool sat = days == 0;
         band_face = true;
         band_kk = true;
         band(3, std::string{Key} + "icon/npc/tkkA?s=40",
@@ -880,24 +878,14 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         hty = 50;
         bdy = 50;
         pill("p1", own_ok ? "Your music" : "K.K.'s songs", "");
-        const int days = s.clock_ok ? (6 - s.wday + 7) % 7 : -1;
         std::string when;
         if (days >= 0) {
             static const char* const mon[] = {"Jan.", "Feb.", "Mar.", "Apr.", "May", "June",
                                               "July", "Aug.", "Sep.", "Oct.", "Nov.", "Dec."};
-            int y = s.y, mo = s.mo, d = s.d + days;
-            const auto dim = [](int yy, int mm) {
-                static const int n[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-                return mm == 2 && (yy % 4 == 0 && (yy % 100 != 0 || yy % 400 == 0)) ? 29 : n[(mm - 1) % 12];
-            };
-            if (mo >= 1 && mo <= 12) {
-                while (d > dim(y, mo)) {
-                    d -= dim(y, mo);
-                    if (++mo > 12)
-                        mo = 1, ++y;
-                }
-                when = "Sat. " + std::string{mon[mo - 1]} + " " + std::to_string(d);
-            }
+            static const char* const week[] = {"Sun.", "Mon.", "Tue.", "Wed.", "Thu.", "Fri.", "Sat."};
+            const int64_t at = pub::GameDay(s) + days;
+            const pub::Ymd g = pub::CivilFromDays(at);
+            when = std::string{week[((at % 7) + 11) % 7]} + " " + mon[g.m - 1] + " " + std::to_string(g.d);
         }
         const std::string note = rec && !rec->menu_icon.empty() && rec->menu_icon.rfind("Layout_MenuIcon_", 0) == 0
                                      ? std::string{Key} + "icon/menu/" + rec->menu_icon.substr(16) + "?s=44&trim=1"
@@ -905,7 +893,7 @@ void Publisher::BuildMoments2(const live::LiveSnapshot& s) {
         // WHY: critic 12-20 (D1): "Your music" read as label-over-value blocks; each fact is a plate with its icon and one line
         const std::string kk44 = std::string{Key} + "icon/npc/tkkA?s=44";
         const Tile show{"", kk44,
-                        days < 0 ? "" : days == 0 ? "Tonight from 6 PM" : when + (days == 1 ? ", tomorrow" : ", in " + Num(days) + " days"), ""};
+                        days < 0 ? "" : days == 0 ? "Tonight from 6 PM" : days == 1 ? "Tomorrow from 6 PM" : when + ", in " + Num(days) + " days", ""};
         const std::string mine = own_ok ? Num(have) + " of " + Num(songs) + " songs" : songs > 0 ? Num(songs) + " songs in all" : "";
         short_tiles = tag_tiles = !mine.empty();
         if (!tag_tiles)

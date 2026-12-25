@@ -12,12 +12,18 @@
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
+#include "acnh_field.h"
 #include "acnh_live.h"
 #include "core/mods/modules/dsmod_module_sdk.h"
 
 namespace acnh::pub {
 
 inline constexpr std::string_view Key = "module:acnh/";
+
+/// The picture address of a villager's face, with a second one's beside it
+inline std::string FacePic(const std::string& who, int px, const std::string& with = {}) {
+    return std::string{Key} + "icon/npc/" + who + "?s=" + std::to_string(px) + (with.empty() ? "" : "&with=" + with);
+}
 
 inline uint64_t Mix(uint64_t h, uint64_t v) {
     h ^= v + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
@@ -48,7 +54,7 @@ inline uint64_t MixStr(uint64_t h, std::string_view s) {
 struct TourPreset {
     int field = -1, item = -1;
 };
-TourPreset FindTourPreset(Catalog* cat, int tour_id);
+TourPreset FindTourPreset(Catalog* cat, int tour_id, bool boat);
 
 inline const char* const MonthShort[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
@@ -75,6 +81,10 @@ inline std::string ItemArt(Catalog& cat, uint16_t id, int px) {
     }
     const std::string q = "?s=" + std::to_string(px) + "&trim=1";
     return std::string{Key} + (arc.empty() ? "icon/item/" + std::to_string(id) + q : "icon/ftr/" + arc + q);
+}
+
+inline const char* StackWord(uint16_t id, int n, bool de) {
+    return n <= 0 || field::Turnips(id) <= 0 ? "" : de ? " Stapel" : n == 1 ? " stack" : " stacks";
 }
 
 inline int StackCount(Catalog& cat, const live::Item& it) {
@@ -138,7 +148,7 @@ inline Ymd CivilFromDays(int64_t z) {
     const int m = static_cast<int>(mp < 10 ? mp + 3 : mp - 9);
     return {static_cast<int>(yoe + era * 400 + (m <= 2)), m, d};
 }
-/// The game's date (turns at 5 AM): every date, weekday and month shown or compared uses this.
+// WHY: the game's own day turns at 5 AM; a creature's month does not, it is the clock's (s.mo), new at midnight
 inline Ymd GameDate(const live::LiveSnapshot& s) {
     return CivilFromDays(GameDay(s));
 }

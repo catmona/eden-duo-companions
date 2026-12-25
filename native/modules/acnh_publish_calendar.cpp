@@ -72,7 +72,7 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     uint64_t key = Mix(cal_view.change, static_cast<uint64_t>(today));
     for (const int v : {int(s.h), int(s.mi), int(s.d), int(lang), int(s.hemi), int(s.weather_today), int(s.birth_m), int(s.birth_d)})
         key = Mix(key, static_cast<uint64_t>(v));
-    key = MixStr(key, Utf16ToUtf8(s.player_name));
+    key = MixStr(Mix(key, WeatherKey()), Utf16ToUtf8(s.player_name));
     for (const auto& r : s.residents)
         key = Mix(key, r.present ? static_cast<uint64_t>(r.species) * 256 + r.variant + 1 : 0);
     key = Mix(key, xs.kk_ok && !xs.online);
@@ -126,24 +126,20 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
 
     cal::Weather wx;
     wx.now = WeatherNow(s);
-    wx.hour = s.h;
-    wx.night = s.h < 6 || s.h >= 19;
-    // WHY: after dark the game's sunny and clear read alike ("Clear")
-    const auto same = [](int t, int h) { return (h < 6 || h >= 19) && t == 1 ? 0 : t; };
+    wx.hour = wx.clock = s.h;
+    wx.night = facts::Dark(s.h);
+    const bool fair = lang == static_cast<int>(Lang::JPja);
     if (wx.now >= 0) {
-        const auto hours = cat->WeatherHours(s.weather_today);
-        const bool snow = SeasonColumn(s, "Snow") >= 1;
-        const int end = s.h <= 4 ? 5 : 24; // WHY: the weather pattern changes with the game day at 5 AM
-        for (int h = s.h + 1; h < end && h < static_cast<int>(hours.size()); ++h) {
-            int t = hours[static_cast<size_t>(h)];
-            if (snow && (t == 4 || t == 5))
-                t += 2;
-            if (same(t, h) != same(wx.now, s.h)) {
+        const auto hours = WeatherDay();
+        for (int k = facts::DayHour(s.h) + 1; k < 24 && hours.size() == 24; ++k) {
+            const int h = (k + 5) % 24, t = hours[static_cast<size_t>(h)];
+            if (facts::SkyWord(t, h, fair) != facts::SkyWord(wx.now, s.h, fair)) {
                 wx.next = t;
                 wx.hour = h;
                 break;
             }
         }
+        wx.held = facts::HeldFor(hours, s.h, fair);
     }
 
     static const char* const Full[] = {"January", "February", "March",     "April",   "May",      "June",

@@ -786,6 +786,12 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             draw::Paste(o, out, 0, 0);
             out = std::move(o);
         }
+        // WHY: a widget's rect is fixed and a picture is stretched to it, so a card that closes up keeps the rect's height as empty room
+        if (const int box = std::min(key.Int("box", 0), 1080); box > out.h) {
+            Image o{out.w, box};
+            draw::Paste(o, out, 0, 0);
+            out = std::move(o);
+        }
         return true;
     }
     if (g == "tips") {

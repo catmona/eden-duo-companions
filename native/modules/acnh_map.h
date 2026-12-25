@@ -285,7 +285,7 @@ int ResPlateInk(Romfs& romfs, std::string_view face, const std::string& name);
 /// (48 x 48 land-making units), placed in the middle of a home-sized grid with no coast acres.
 bool TourPresetInput(Romfs& romfs, int field, IslandInput& in);
 /// Key "<field>?w=&h=" (after "map/tour/"): that island drawn as the home map draws its land, framed
-/// in w x h with a sand rim and the sea see-through.
+/// in w x h with a sand rim and the sea see-through; "&cx=&cy=" leaves that many px of empty sea off each side.
 bool TourMapImage(Romfs& romfs, std::string_view key, Image& out);
 /// A spot on the tour field (world x, z as the player's and the villagers' positions) in a w x h tour map
 /// image; false when it falls outside the image.

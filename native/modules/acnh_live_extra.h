@@ -55,6 +55,8 @@ struct ExtraSnapshot {
     /// not read)
     int office_construction1 = -1, market_construction2 = -1;
     int museum_construction[3] = {-1, -1, -1};
+    // WHY: land flags RegulationType2 and RegulationType3 say that Early Bird or Night Owl is in effect
+    int early_bird = -1, night_owl = -1;
     /// map page residents (mapzoom lane): the island's players = Land.PlayerVillagerAccountTable
     /// entries with a non-zero AccountUid (main.dat 0x1e34c0 + 0x48 k), name from that entry's
     /// PlayerId, PastDaysFromMade (personal.dat 0x1352e) from the player's loaded personal data
@@ -155,6 +157,7 @@ public:
     int land_office_c1 = -1,
         land_market_c2 = -1;             ///< land OfficeConstruction1 / MarketConstruction2
     int land_museum_c[3] = {-1, -1, -1}; ///< land MuseumConstruction1/2/3
+    int land_early_bird = -1, land_night_owl = -1;
     std::array<int, ExtraSnapshot::DailyCount> flag_daily = {-1, -1, -1, -1, -1, -1, -1, -1};
     std::array<int, ExtraSnapshot::PlaceCount> land_place = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     std::array<int, ExtraSnapshot::RateCount> land_rating = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};

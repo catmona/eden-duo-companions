@@ -1248,12 +1248,18 @@ void Reader::Sample(const Guest& g, const Need& need, LiveSnapshot& out) {
     out.pos_ok = !(dead_domains & DPos) && ReadPosition(g, out.player_no, out);
     if (out.scene_id != named_scene)
         out.stage_name.clear();
-    out.tour_id = -1;
-    if (!(dead_domains & DTour) && out.stage_name.starts_with("MysteryTour")) {
-        uint64_t object = 0;
+    out.tour_id = -1, out.tour_mo = 0, out.tour_h = -1;
+    if (!(dead_domains & DTour) && stage::OnTour(out.stage_name)) {
+        uint64_t object = 0, date = 0;
         uint16_t id = 0;
-        if (g.Get(roots.tour, object) && IsHeapPtr(object) && g.Get(object + 8, id))
+        if (g.Get(roots.tour, object) && IsHeapPtr(object) && g.Get(object + 8, id)) {
             out.tour_id = id;
+            // WHY: the object starts with the date of departure (u16 year, u8 month, day, hour); Kapp'n's boat writes the island's own month and day over it (0x1b5bb40, 3.0.3)
+            const bool read = g.Get(object, date);
+            const int y = date & 0xffff, mo = (date >> 16) & 0xff, d = (date >> 24) & 0xff, h = (date >> 32) & 0xff;
+            if (read && y >= 2000 && y <= 2060 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && h <= 23)
+                out.tour_mo = mo, out.tour_h = h;
+        }
     }
 
     if (need.scene)

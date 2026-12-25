@@ -8,10 +8,12 @@
 #include <algorithm>
 #include <charconv>
 
+#include "acnh_live.h"
 #include "acnh_romfs.h"
 
 namespace acnh {
 namespace {
+constexpr uint64_t RetryMs = 2000;
 // WHY: the enum columns' key scheme is unknown: these are the raw keys found in the data, the names beside them are leads (Treeki's spec), the joins are data-verified
 constexpr uint32_t ColItemKind = 0x5270eb75;   // WHY: ItemParam "ItemKind"
 constexpr uint32_t ColItemMenu = 0x348d7b06;   // WHY: ItemParam "ItemMenu"
@@ -69,12 +71,18 @@ const Bcsv* Catalog::Table(std::string_view name) {
     std::scoped_lock lock{mutex};
     if (const auto it = tables.find(name); it != tables.end())
         return it->second.get();
+    const uint64_t now = live::NowMs();
+    const auto f = failed.find(name);
+    if (f != failed.end() && now - f->second < RetryMs)
+        return nullptr;
     std::vector<uint8_t> bytes;
-    if (!romfs.Read("Bcsv/" + std::string{name} + ".bcsv", bytes))
-        return nullptr;
     auto t = std::make_unique<Bcsv>();
-    if (!t->Parse(std::move(bytes)))
+    if (!romfs.Read("Bcsv/" + std::string{name} + ".bcsv", bytes) || !t->Parse(std::move(bytes))) {
+        failed.insert_or_assign(std::string{name}, now);
         return nullptr;
+    }
+    if (f != failed.end())
+        failed.erase(f);
     const Bcsv* raw = t.get();
     tables.emplace(std::string{name}, std::move(t));
     return raw;
@@ -423,7 +431,12 @@ struct Byml {
 std::vector<int> Catalog::WeatherHours(int pattern) {
     std::scoped_lock lock{mutex};
     std::vector<uint8_t> pack, file;
-    if (!weather_tried && romfs.Read("Pack/StaticParam.pack", pack)) {
+    constexpr std::string_view Pack = "Pack/StaticParam.pack";
+    const uint64_t now = live::NowMs();
+    const auto f = failed.find(Pack);
+    if (!weather_tried && (f == failed.end() || now - f->second >= RetryMs) && (!romfs.Read(Pack, pack) || pack.empty()))
+        failed.insert_or_assign(std::string{Pack}, now);
+    if (!pack.empty()) {
         weather_tried = true;
         if (Romfs::SarcFind(pack, "Param/Weather/WeatherPattern.byml", file)) {
             // WHY: WeatherType enum names as the game's string table (0x482fec8) spells them

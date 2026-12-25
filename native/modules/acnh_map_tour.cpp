@@ -104,13 +104,17 @@ bool TourMapImage(Romfs& rf, std::string_view key, Image& out) {
     int field = -1;
     if (std::from_chars(q.path.data(), q.path.data() + q.path.size(), field).ec != std::errc{})
         return false;
-    const int w = q.Int("w", 0), h = q.Int("h", 0);
-    if (w <= 0 || h <= 0 || w > 2048 || h > 2048)
+    const int frame_w = q.Int("w", 0), frame_h = q.Int("h", 0), cx = q.Int("cx", 0), cy = q.Int("cy", 0);
+    if (frame_w <= 0 || frame_h <= 0 || frame_w > 2048 || frame_h > 2048 || cx < 0 || cy < 0 || cx * 2 >= frame_w || cy * 2 >= frame_h)
         return false;
+    const int w = frame_w - 2 * cx, h = frame_h - 2 * cy;
     IslandInput in;
     if (!TourPresetInput(rf, field, in))
         return false;
-    const MapView v = TourView(w, h);
+    MapView v = TourView(frame_w, frame_h);
+    v.w = w, v.h = h;
+    v.x0 += cx / v.px_per_unit;
+    v.z0 += cy / v.px_per_unit;
     static IslandMapGenerator gen;
     static std::mutex mu;
     std::lock_guard lk{mu};
@@ -152,6 +156,42 @@ bool TourMapImage(Romfs& rf, std::string_view key, Image& out) {
                              (0.5f + rnd() * 0.5f) * kTile});
         }
     }
+    // WHY: the preset's rivers stop about two tiles in from the coast with a wavy, half clear edge, so where a river meets a side is read at three depths, without the holes and hairlines of that edge
+    const auto far_off = [&](int side) {
+        const bool across = side < 2, first = side % 2 == 0;
+        const int n = across ? h : w;
+        std::vector<uint8_t> open(static_cast<size_t>(n));
+        for (int i = 0; i < n; ++i) {
+            int wet = 0;
+            for (const float in : {1.5f, 2.5f, 4.f}) {
+                const float deep = first ? kL0 + in * kTile : kL1 - in * kTile;
+                const int px = across ? to_px(deep + kX0, v.x0, w) : i, py = across ? i : to_px(deep + kZ0, v.z0, h);
+                wet += alpha[size_t(py) * w + px] < 128;
+            }
+            open[static_cast<size_t>(i)] = wet >= 2;
+        }
+        const auto drop = [&](uint8_t what, float least) {
+            for (int a = 0, b = 0; a < n; a = b) {
+                for (b = a; b < n && open[static_cast<size_t>(b)] == open[static_cast<size_t>(a)];)
+                    ++b;
+                if (open[static_cast<size_t>(a)] == what && a > 0 && b < n && (b - a) / v.px_per_unit < least)
+                    std::fill(open.begin() + a, open.begin() + b, static_cast<uint8_t>(!what));
+            }
+        };
+        drop(0, kTile / 2);
+        drop(1, kTile);
+        std::vector<float> off(static_cast<size_t>(n), 1e9f);
+        for (int i = 0, last = -1; i < n; ++i) {
+            last = open[static_cast<size_t>(i)] ? i : last;
+            off[static_cast<size_t>(i)] = last < 0 ? 1e9f : (i - last) / v.px_per_unit;
+        }
+        for (int i = n - 1, last = -1; i >= 0; --i) {
+            last = open[static_cast<size_t>(i)] ? i : last;
+            off[static_cast<size_t>(i)] = std::min(off[static_cast<size_t>(i)], last < 0 ? 1e9f : (last - i) / v.px_per_unit);
+        }
+        return off;
+    };
+    const std::vector<float> river[4] = {far_off(0), far_off(1), far_off(2), far_off(3)};
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             uint8_t* p = &out.rgba[(size_t(y) * w + x) * 4];
@@ -175,25 +215,20 @@ bool TourMapImage(Romfs& rf, std::string_view key, Image& out) {
             }
             bool mouth = false;
             const float ex = std::min(wx - kL0, kL1 - wx), ez = std::min(wz - kL0, kL1 - wz);
-            if (sea <= 0 && std::min(ex, ez) < 2.f * kTile && (ex < ez) != (ez < ex)) {
+            if (sea <= 0 && std::min(ex, ez) < 2.5f * kTile && (ex < ez) != (ez < ex)) {
                 // WHY: the mouth widens as it crosses the sand, so its banks meet the coast in a curve, not a square cut
                 const float out_d = std::max(0.f, -std::min(ex, ez)), fan = 0.7f * out_d * out_d / (out_d + kTile);
-                auto water = [&](float in, float lat) {
-                    const float sx = ex < ez ? (wx < kMid ? kL0 + in : kL1 - in) : wx + lat;
-                    const float sz = ez < ex ? (wz < kMid ? kL0 + in : kL1 - in) : wz + lat;
-                    return alpha[size_t(to_px(sz + kZ0, v.z0, h)) * w + to_px(sx + kX0, v.x0, w)] < 255;
-                };
-                for (const float lat : {0.f, -fan, fan})
-                    mouth = mouth || int(water(1.5f * kTile, lat)) + water(2.5f * kTile, lat) + water(4.f * kTile, lat) >= 2;
+                mouth = river[ex < ez ? (wx < kMid ? 0 : 1) : wz < kMid ? 2 : 3][static_cast<size_t>(ex < ez ? y : x)] <= fan;
             }
-            if (mouth) {
-                set(0x7fd8c1);
-            } else if (rock && grass > 0) {
+            if (rock && grass > 0) {
                 set(lit ? 0x878b9c : 0x7a7e8f);
+            } else if (mouth) {
+                set(0x7fd8c1);
             } else if (sea > 0) {
                 std::memset(p, 0, 4);
             } else if (grass > 0) {
-                const bool dot = (x / 6 + y / 6) % 2 == 0 && x % 6 == 2 && y % 6 == 2;
+                const int fx = x + cx, fy = y + cy;
+                const bool dot = (fx / 6 + fy / 6) % 2 == 0 && fx % 6 == 2 && fy % 6 == 2;
                 set(dot ? 0xdcd893 : 0xe6e3a0);
             } else if (p[3] < 255) {
                 const int a = p[3];

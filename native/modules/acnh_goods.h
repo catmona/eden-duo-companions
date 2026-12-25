@@ -32,7 +32,7 @@ struct GoodsForm {
 constexpr int GoodsMax = 10, BellW = 23, TicketW = 34;
 constexpr GoodsForm GoodsBig3{"f3", 3, 340, 1, 1, 242, 260}, GoodsTall3{"g3", 3, 340, 2, 2, 260, 276},
     GoodsTickets3{"t3", 3, 340, 1, 1, 242, 260}, GoodsBig5{"f5", 5, 204, 3, 2, 262, 274, 20}, GoodsMid5{"m5", 5, 204, 2, 2, 232, 246},
-    GoodsWide3{"h3", 3, 228, 2, 2, 142, 160}, GoodsLow3{"p3", 3, 254, 1, 1, 98, 108}, GoodsRow2{"r2", 2, 320, 1, 1, 62, 70}, GoodsShelf4{"s4", 4, 244, 2, 2, 214, 232};
+    GoodsWide3{"h3", 3, 228, 2, 2, 142, 160}, GoodsLow3{"p3", 3, 254, 1, 1, 98, 108}, GoodsRow2{"r2", 2, 330, 1, 1, 62, 70}, GoodsShelf4{"s4", 4, 244, 2, 2, 214, 232};
 
 inline int LineW(TextWidth& w, const std::string& t, int px) {
     // WHY: the device draws a line up to 6 % wider than TextWidth measures it

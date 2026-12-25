@@ -3,6 +3,7 @@
 
 #include "acnh_calendar.h"
 #include "acnh_motion.h"
+#include "acnh_visit.h"
 
 #include <algorithm>
 #include <array>
@@ -139,6 +140,7 @@ constexpr EventInfo Events[] = {
     {"Fireworks5", "Fireworks Show", "Feuerwerk", "Feux d'artifice", "花火大会", "icon/npc/rco", false},
     {"Easter", "Bunny Day", "Häschentag", "Fête des œufs", "イースター", "icon/npc/pyn", false},
     {"NewYear", "New Year's Day", "Neujahr", "Jour de l'an", "正月", "ui/cal/party", false},
+    {"Carnival", "Festivale", "Karneval", "Carnaval", "カーニバル", "icon/npc/pck", false},
     {"LunarNewYear", "Lunar New Year", "Mondneujahr", "Nouvel an lunaire", "春節", "ui/cal/party", false},
     {"MayDay", "May Day", "Maifeiertag", "1er mai", "メーデー", "icon/menu/PlaneTicket", true},
     {"EarthDay", "Nature Day", "Tag der Natur", "Jour de la nature", "アースデー", "icon/npc/slo", true},
@@ -370,6 +372,7 @@ Month Compute(const Input& in) {
             d = e.to;
         }
     }
+    std::vector<Entry> running;
     for (int d = 1; d <= o.days; ++d) {
         const int64_t day = first + d - 1;
         auto& v = o.day[static_cast<size_t>(d)];
@@ -382,15 +385,25 @@ Month Compute(const Input& in) {
             named[static_cast<size_t>(info[r])] = true;
             Entry e{Kind::Event, info[r]};
             if (!Events[info[r]].term) {
+                const uint32_t kb = Bcsv::Key("EventBegin", "u8"), ke = Bcsv::Key("EventEnd", "u8");
+                if (ev->Has(kb) && ev->Has(ke))
+                    e.begin = static_cast<int>(ev->U(r, kb)) % 24, e.end = static_cast<int>(ev->U(r, ke)) % 24;
                 v.push_back(e);
                 continue;
             }
             e.kind = Kind::Term;
-            EventRun(*ev, r, day, in.hemi == 1 ? "South" : "North", e.from, e.to);
+            // WHY: the game's table splits one season over rows of different years; the season is all of them
+            const char* H = in.hemi == 1 ? "South" : "North";
+            EventRun(*ev, r, day, H, e.from, e.to);
+            for (size_t q = r + 1; q < info.size(); ++q)
+                if (int64_t from = 0, to = 0; info[q] == info[r] && EventOn(*ev, q, day, in.hemi) && EventRun(*ev, q, day, H, from, to))
+                    e.from = std::min(e.from, from), e.to = std::max(e.to, to);
             if (d == 1 || day == e.from)
                 o.seasons.push_back(e);
             if (day == e.from)
                 terms.push_back(e);
+            else if (d == 1)
+                running.push_back(e);
         }
         for (const auto& b : in.birthdays) {
             if (b.m == in.m && BirthdayIn(in.y, b.m, b.d) == d) {
@@ -407,6 +420,11 @@ Month Compute(const Input& in) {
             if (e.kind == Kind::Season && e.from == day)
                 v.push_back(e);
         v.insert(v.end(), terms.begin(), terms.end());
+        if (!running.empty() && std::all_of(v.begin(), v.end(), [](const Entry& e) { return e.kind == Kind::Kk || e.kind == Kind::Daisy; })) {
+            if (day <= running.front().to)
+                v.push_back(running.front());
+            running.erase(running.begin());
+        }
         for (int s = 0; s < Slots; ++s) {
             const int64_t p = in.reminders[static_cast<size_t>(s)];
             const int todo = static_cast<int>(p % 100);
@@ -508,6 +526,18 @@ std::vector<int> View::On(int64_t day) const {
             v.push_back(i);
     }
     return v;
+}
+
+std::string Lasts(Tongue t, facts::Held held, bool after) {
+    static constexpr const char* w[][4] = {{"All day", "Den ganzen Tag", "Toute la journée", "一日中"},
+                                           {"Rest of the day", "Den Rest des Tages", "Le reste de la journée", "このあとずっと"},
+                                           {"All night", "Die ganze Nacht", "Toute la nuit", "夜のあいだ"},
+                                           {"Rest of the night", "Den Rest der Nacht", "Le reste de la nuit", "このあとずっと"}};
+    std::string out = w[static_cast<int>(held)][static_cast<int>(t)];
+    if (!after || t == Tongue::Ja)
+        return out;
+    out[0] = static_cast<char>(out[0] - 'A' + 'a');
+    return (held == facts::Held::Day || held == facts::Held::Night ? " " : ", ") + out;
 }
 
 DaySign SignOf(std::string_view label, Tongue t) {
@@ -687,6 +717,11 @@ std::string From(const Names& n, int64_t at) {
     return n.tongue == Tongue::Ja ? d + "から" : n.Say("from ", "ab ", "dès le ", "") + d;
 }
 
+std::string Span(const Names& n, int64_t from, int64_t to) {
+    const Date a = DateOf(from), b = DateOf(to);
+    return n.date(a.m, a.d) + n.Say(" - ", " - ", " - ", "〜") + n.date(b.m, b.d);
+}
+
 std::string YourBirthday(const Names& n) {
     return n.Say("Your birthday", "Dein Geburtstag", "Ton anniversaire", "あなたのたんじょうび");
 }
@@ -750,18 +785,35 @@ std::string WeatherWord(const Names& n, int t, bool night) {
     return n.Say(x[0], x[1], x[2], x[3]);
 }
 
-std::string WeatherAt(const Names& n, int t, bool night, int hour) {
-    const std::string w = WeatherWord(n, t, night), h = HourWord(hour, n.tongue);
+std::string WeatherAt(const Names& n, int t, int hour) {
+    const std::string w = WeatherWord(n, t, facts::Dark(hour)), h = HourWord(hour, n.tongue);
     return n.tongue == Tongue::Ja ? h + "から" + w : w + n.Say(" at ", " um ", " à ", "") + h;
 }
 
-Say Tell(const Entry& e, int64_t day, const Names& n, int s) {
+std::string AllDay(const Names& n) {
+    return n.Say("All day", "Den ganzen Tag", "Toute la journée", "一日中");
+}
+
+std::string EventHours(const Names& n, int begin, int end) {
+    if (begin < 0)
+        return n.Say("Event", "Veranstaltung", "Événement", "イベント");
+    // WHY: the game's day runs from 5 AM to 5 AM
+    return begin == 5 && end == 5 ? AllDay(n) : HourWord(begin, n.tongue) + n.Say(" - ", " - ", " - ", "〜") + HourWord(end, n.tongue);
+}
+
+Say WeatherSay(const Names& n, const Weather& wx, int s) {
+    return {"module:acnh/ui/today/wx/" + std::to_string(wx.night && wx.now == 1 ? 0 : wx.now) + "?s=" + std::to_string(s) + "&sky=1" + (wx.night ? "&n=1" : ""),
+            WeatherWord(n, wx.now, wx.night),
+            wx.next >= 0 ? WeatherAt(n, wx.next, wx.hour) : Lasts(n.tongue, wx.held)};
+}
+
+Say Tell(const Entry& e, int64_t day, const Names& n, int s, int clock = -1) {
     const auto window = [&] { return day < e.from ? From(n, e.from) : Until(n, e.to); };
     switch (e.kind) {
     case Kind::Event:
     case Kind::Term: {
         const EventInfo& i = Events[e.id];
-        return {Pic(i.pic, s), n.Say(i.en, i.de, i.fr, i.ja), e.kind == Kind::Term ? window() : n.Say("Event", "Veranstaltung", "Événement", "イベント"), 2};
+        return {Pic(i.pic, s), n.Say(i.en, i.de, i.fr, i.ja), e.kind == Kind::Term ? window() : EventHours(n, e.begin, e.end), 2};
     }
     case Kind::Birthday:
         if (n.villager(e.who).empty())
@@ -773,7 +825,8 @@ Say Tell(const Entry& e, int64_t day, const Names& n, int s) {
         return {Pic("icon/npc/tkkA", s), n.npc("tkkA"), n.Say("Concert", "Konzert", "Concert", "ライブ"), 3};
     case Kind::Daisy:
         return {Pic("icon/npc/boc", s), n.npc("boc"),
-                n.Say("Turnips until noon", "Rüben bis 12 Uhr", "Navets jusqu'à midi", "カブは正午まで"), 3};
+                clock >= 0 && visit::Gone("boc", clock) ? n.Say("Left at noon", "Ist seit 12 Uhr weg", "Partie à midi", "正午に帰りました")
+                                                        : n.Say("Turnips until noon", "Rüben bis 12 Uhr", "Navets jusqu'à midi", "カブは正午まで"), 3};
     case Kind::Season: {
         const SeasonInfo& i = Seasons[e.id];
         const std::string sign = SignPic(i.item);
@@ -805,8 +858,9 @@ struct Mark {
     std::string legend;
     bool tip = false;
     bool after = false;
-    int64_t to = 0;
+    int64_t from = 0, to = 0;
     std::string note;
+    int64_t began = 0;
     bool told = false;
 };
 
@@ -820,12 +874,12 @@ Mark MarkOf(const Entry& e, const Names& n) {
     case Kind::Term: {
         const EventInfo& i = Events[e.id];
         const DaySign d = SignOf(i.label, n.tongue);
-        return {d.pic, d.name, std::string{"e:"} + i.en, d.name, false, false, e.to};
+        return {d.pic, d.name, std::string{"e:"} + i.en, d.name, false, false, e.from, e.to};
     }
     case Kind::Season: {
         const SeasonInfo& i = Seasons[e.id];
         const DaySign d = SignOf(i.en, n.tongue);
-        return {d.pic, d.name, std::string{"s:"} + i.en, d.name, false, false, e.to};
+        return {d.pic, d.name, std::string{"s:"} + i.en, d.name, false, false, e.from, e.to};
     }
     default:
         return {};
@@ -916,6 +970,10 @@ const char* FaceOf(Kind k) {
     return k == Kind::Daisy ? "icon/npc/boc" : "icon/npc/tkkA";
 }
 
+bool Began(const Entry& e, int64_t day) {
+    return e.kind == Kind::Term && e.from < day;
+}
+
 const Entry* FirstLabelled(const std::vector<Entry>& list) {
     for (const Entry& e : list)
         if (Labelled(e.kind))
@@ -971,19 +1029,20 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     o.T("cal.p.title", ja ? std::to_string(v.sel) + "日(" + n.weekday(WeekdayOf(day)) + ")"
                           : n.weekday(WeekdayOf(day)) + (de ? ", " : " ") + std::to_string(v.sel) + (de ? "." : ""));
     const auto& list = mo.day[static_cast<size_t>(v.sel)];
+    const int clock = day == today ? wx.clock : -1;
     Say top;
     v.plate_slot = -1;
     v.row_slot.fill(-1);
     size_t next = 0;
     if (!list.empty() && list[0].kind != Kind::Season) {
-        top = Tell(list[0], day, n, 124);
+        top = Tell(list[0], day, n, 124, clock);
         v.plate_slot = list[0].slot;
         next = 1;
     } else if (day == today && wx.now >= 0) {
         top.pic = "module:acnh/ui/today/wx/" + std::to_string(wx.night && wx.now == 1 ? 0 : wx.now) + "?s=124&sky=1" + (wx.night ? "&n=1" : "");
         top.name = WeatherWord(n, wx.now, wx.night);
         if (wx.next >= 0)
-            top.sub = WeatherAt(n, wx.next, wx.night, wx.hour);
+            top.sub = WeatherAt(n, wx.next, wx.hour);
     } else if (!list.empty()) {
         top = Tell(list[0], day, n, 124);
         next = 1;
@@ -1016,7 +1075,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     o.I("cal.l.small", count > 4 ? static_cast<int64_t>(count) : 0);
     for (size_t i = 0; i < 6; ++i) {
         const std::string p = "cal.l." + std::to_string(i) + ".";
-        const Say t = i < count ? Tell(rows[i], day, n, count > 4 ? 50 : 72) : Say{};
+        const Say t = i < count ? Tell(rows[i], day, n, count > 4 ? 50 : 72, clock) : Say{};
         v.row_slot[i] = i < count ? rows[i].slot : -1;
         o.T(p + "pic", t.pic);
         o.T(p + "name", t.name);
@@ -1188,7 +1247,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             for (const Dated& x : all)
                 tl.push_back(x.e);
         const auto tell = [&](const Entry& e, int px) {
-            Say r = Tell(e, tday, n, px);
+            Say r = Tell(e, tday, n, px, here ? wx.clock : -1);
             if (const auto at = find(e); at != all.end())
                 r.sub = when(*at);
             return r;
@@ -1202,11 +1261,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             carded.push_back(tl[0]);
             k = 1;
         } else if (tday == today && wx.now >= 0) {
-            t.pic = "module:acnh/ui/today/wx/" + std::to_string(wx.night && wx.now == 1 ? 0 : wx.now) + "?s=96&sky=1" + (wx.night ? "&n=1" : "");
-            t.name = WeatherWord(n, wx.now, wx.night);
-            t.sub = wx.next >= 0 ? WeatherAt(n, wx.next, wx.night, wx.hour)
-                    : wx.night   ? n.Say("All night", "Die ganze Nacht", "Toute la nuit", "夜のあいだ")
-                                 : n.Say("All day", "Den ganzen Tag", "Toute la journée", "一日中");
+            t = WeatherSay(n, wx, 96);
         } else if (!tl.empty()) {
             t = tell(tl[0], 96);
             t.pic += "&trim=1";
@@ -1217,6 +1272,7 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             calm = true;
         }
         std::vector<Entry> more(tl.begin() + static_cast<ptrdiff_t>(std::min(k, tl.size())), tl.end());
+        const size_t own = static_cast<size_t>(std::count_if(more.begin(), more.end(), [](const Entry& e) { return e.kind != Kind::Season && e.kind != Kind::Term; }));
         for (const Entry& e : mo.seasons)
             if (here && tday >= e.from && tday <= e.to &&
                 std::none_of(more.begin(), more.end(), [&](const Entry& x) { return x.kind == e.kind && x.id == e.id; }) &&
@@ -1232,11 +1288,22 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
         o.T("cal.t.pic", t.pic);
         o.T("cal.t.name", t.name);
         o.T("cal.t.sub", t.sub);
-        const size_t rn = std::min<size_t>(more.size(), CardRows - 1);
+        std::vector<Say> lines;
+        for (const Entry& e : more)
+            lines.push_back(tell(e, 44));
+        const bool sky = k == 1 && tl[0].kind != Kind::Season && tday == today && wx.now >= 0;
+        if (sky)
+            lines.insert(lines.begin() + static_cast<ptrdiff_t>(own), WeatherSay(n, wx, 44));
+        const size_t rn = std::min<size_t>(lines.size(), CardRows - 1);
+        const size_t off = lines.size() - rn - (sky && own >= rn ? 1 : 0);
+        const bool one = off == 1;
+        o.T("cal.t.more", !here || off == 0 ? std::string{}
+                                            : n.Say("and ", "", "et ", "ほか") + std::to_string(off) +
+                                                  n.Say(" more", one ? " weiteres" : " weitere", one ? " autre" : " autres", "件"));
         o.I("cal.t.rn", static_cast<int64_t>(rn));
-        carded.insert(carded.end(), more.begin(), more.begin() + static_cast<ptrdiff_t>(rn));
+        carded.insert(carded.end(), more.begin(), more.begin() + static_cast<ptrdiff_t>(rn - (sky && own < rn ? 1 : 0)));
         for (size_t j = 0; j < 2; ++j) {
-            const Say r = j < rn ? tell(more[j], 44) : Say{};
+            const Say r = j < rn ? lines[j] : Say{};
             const std::string p = "cal.t." + std::to_string(j) + ".";
             o.T(p + "pic", r.pic.empty() ? "" : r.pic + "&trim=1");
             o.T(p + "name", r.name);
@@ -1268,7 +1335,9 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
             for (const Entry& e : list) {
                 if (!Labelled(e.kind))
                     continue;
-                const Mark own = MarkOf(e, n);
+                Mark own = MarkOf(e, n);
+                if (Began(e, first + d - 1))
+                    own.began = e.from;
                 if (e.kind == Kind::Event)
                     marked[own.key].push_back(first + d - 1);
                 const auto known = std::find_if(legend.begin(), legend.end(), [&](const auto& x) { return x.first.key == own.key; });
@@ -1372,9 +1441,11 @@ void BuildFacts(View& v, const Month& mo, int64_t today, const Weather& wx, cons
     std::vector<std::array<std::string, 3>> krows;
     std::vector<bool> tips, after;
     for (const auto& [mk, d] : legend) {
-        const std::string sub = !mk.note.empty()                       ? mk.note
-                              : mk.to > 0 && first + d - 1 <= today ? Until(n, mk.to)
-                                                                    : n.date(mo.m, d);
+        const int64_t from = mk.began ? mk.began : first + d - 1;
+        const Date day_of = DateOf(from);
+        const std::string sub = !mk.note.empty()               ? mk.note
+                              : mk.to > 0 && from <= today ? mk.to < today ? Span(n, mk.from, mk.to) : Until(n, mk.to)
+                                                           : n.date(day_of.m, day_of.d);
         krows.push_back({mk.pic.empty() ? "" : KeyPic(mk.pic), mk.legend, sub});
         tips.push_back(mk.tip);
         after.push_back(mk.after);
@@ -1401,7 +1472,7 @@ int64_t NextMarkDay(const Month& a, const Month& b, int64_t today) {
     for (const Month* mo : {&a, &b}) {
         const int64_t first = DayOf(mo->y, mo->m, 1);
         for (int d = 1; d <= mo->days; ++d)
-            if (first + d - 1 > today && FirstLabelled(mo->day[static_cast<size_t>(d)]))
+            if (const Entry* e = first + d - 1 > today ? FirstLabelled(mo->day[static_cast<size_t>(d)]) : nullptr; e && !Began(*e, first + d - 1))
                 return first + d - 1;
     }
     return -1;
@@ -1430,7 +1501,7 @@ std::string NextMark(const Month& a, const Month& b, int64_t today, const Names&
             if (first + d - 1 <= today)
                 continue;
             const Entry* e = FirstLabelled(mo->day[static_cast<size_t>(d)]);
-            if (!e)
+            if (!e || Began(*e, first + d - 1))
                 continue;
             std::string what;
             if (e->kind == Kind::Birthday)

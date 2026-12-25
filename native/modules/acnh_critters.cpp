@@ -19,14 +19,14 @@ constexpr uint32_t ColShadow = 0xac0ebe24, ColFishPlace = 0x0de2a3be, ColInsectK
                    ColInsectWeather = 0xa103c985, ColCaptureLevel = 0xafeb1bf1, ColActionType = 0xfbace208;
 
 struct Place {
-    const char *value, *en, *de;
+    const char *value, *en, *de, *en_near, *de_near;
 };
-constexpr Place FishPlaces[] = {{"River", "River", "Fluss"},
-                                {"RiverCliffTop", "River, on the clifftop", "Fluss, auf der Klippe"},
-                                {"BrackishWater", "River mouth", "Flussmündung"},
-                                {"Pond", "Pond", "Teich"},
-                                {"Sea", "Sea", "Meer"},
-                                {"SeaBeachBridge", "Pier", "Pier"}};
+constexpr Place FishPlaces[] = {{"River", "River", "Fluss", "River", "Fluss"},
+                                {"RiverCliffTop", "River, on the clifftop", "Fluss, auf der Klippe", "Cliff", "Klippe"},
+                                {"BrackishWater", "River mouth", "Flussmündung", "Mouth", "Mündung"},
+                                {"Pond", "Pond", "Teich", "Pond", "Teich"},
+                                {"Sea", "Sea", "Meer", "Sea", "Meer"},
+                                {"SeaBeachBridge", "Pier", "Pier", "Pier", "Pier"}};
 
 // WHY: InsectStatusParam.AppearFg: the classes of FgMainParam.InsectParam
 enum Fg : uint32_t {
@@ -40,41 +40,41 @@ enum Fg : uint32_t {
 struct InsectPlace {
     const char* kind;
     uint32_t with, without;
-    const char *en, *de;
+    const char *en, *de, *en_near, *de_near;
 };
 constexpr InsectPlace InsectPlaces[] = {
-    {"Butterfly", Dark, Yellow, "By black, blue or purple flowers", "Schwarze, blaue, lila Blumen"},
-    {"Butterfly", Yellow, 0, "Flying by flowers", "Fliegt bei Blumen"},
-    {"Butterfly", 0, 0, "Flying about", "Fliegt umher"},
-    {"HoneyBee", 0, 0, "Flying by flowers", "Fliegt bei Blumen"},
-    {"Mosquito", 0, 0, "Flying about", "Fliegt umher"},
-    {"Moth", 0, 0, "Flying by lights", "Fliegt bei Licht"},
-    {"Dragonfly", 0, 0, "Flying by water", "Fliegt am Wasser"},
-    {"Firefly", 0, 0, "Flying by water", "Fliegt am Wasser"},
-    {"Fly", 0, 0, "By trash or rotten turnips", "Bei Müll oder faulen Rüben"},
-    {"Ant", 0, 0, "On rotten turnips or candy", "An faulen Rüben oder Bonbons"},
-    {"Flower", Rock, 0, "On rocks and bushes", "Auf Steinen und Büschen"},
-    {"Flower", White, Yellow, "On white flowers", "Auf weißen Blumen"},
-    {"Flower", 0, 0, "On flowers", "Auf Blumen"},
-    {"Beetle", Palm, Oak, "On palm trees", "An Palmen"},
-    {"Beetle", 0, 0, "On trees of any kind", "An allen Bäumen"},
-    {"Cicada", 0, 0, "On hardwood trees and cedars", "An Laub- und Nadelbäumen"},
-    {"CastOffSkin", 0, 0, "On hardwood trees and cedars", "An Laub- und Nadelbäumen"},
-    {"Stump", 0, 0, "On tree stumps", "Auf Baumstümpfen"},
-    {"Spider", 0, 0, "Shake a tree", "Bäume schütteln"},
-    {"Hornet", 0, 0, "Shake a tree", "Bäume schütteln"},
-    {"Leaf", 0, 0, "Under trees, looks like a leaf", "Unter Bäumen, als Blatt getarnt"},
-    {"PillBug", 0, 0, "Hit a rock", "Auf Steine schlagen"},
-    {"Locust", 0, 0, "On the ground", "Auf dem Boden"},
-    {"TigerBeetle", 0, 0, "On the ground", "Auf dem Boden"},
-    {"Scorpion", 0, 0, "On the ground", "Auf dem Boden"},
-    {"Tumblebug", 0, 0, "Rolling a snowball", "Rollt einen Schneeball"},
-    {"MoleCricket", 0, 0, "Dig where it chirps", "Unter der Erde, wo es zirpt"},
-    {"WaterStrider", 0, 0, "On rivers and ponds", "Auf Flüssen und Teichen"},
-    {"WaterBeetle", 0, 0, "On rivers and ponds", "Auf Flüssen und Teichen"},
-    {"HermitCrab", 0, 0, "On the beach, looks like a shell", "Am Strand, als Muschel getarnt"},
-    {"SeaSlater", 0, 0, "On rocks at the beach", "Auf Felsen am Strand"},
-    {"Flea", 0, 0, "On residents", "Auf Bewohnern"},
+    {"Butterfly", Dark, Yellow, "By black, blue or purple flowers", "Schwarze, blaue, lila Blumen", "Dark flowers", "Dunkle Blumen"},
+    {"Butterfly", Yellow, 0, "Flying by flowers", "Fliegt bei Blumen", "Flowers", "Blumen"},
+    {"Butterfly", 0, 0, "Flying about", "Fliegt umher", "Flying", "Fliegt"},
+    {"HoneyBee", 0, 0, "Flying by flowers", "Fliegt bei Blumen", "Flowers", "Blumen"},
+    {"Mosquito", 0, 0, "Flying about", "Fliegt umher", "Flying", "Fliegt"},
+    {"Moth", 0, 0, "Flying by lights", "Fliegt bei Licht", "Lights", "Licht"},
+    {"Dragonfly", 0, 0, "Flying by water", "Fliegt am Wasser", "Water", "Wasser"},
+    {"Firefly", 0, 0, "Flying by water", "Fliegt am Wasser", "Water", "Wasser"},
+    {"Fly", 0, 0, "By trash or rotten turnips", "Bei Müll oder faulen Rüben", "Trash", "Müll"},
+    {"Ant", 0, 0, "On rotten turnips or candy", "An faulen Rüben oder Bonbons", "Turnips", "Rüben"},
+    {"Flower", Rock, 0, "On rocks and bushes", "Auf Steinen und Büschen", "Bushes", "Büsche"},
+    {"Flower", White, Yellow, "On white flowers", "Auf weißen Blumen", "White flowers", "Weiße Blumen"},
+    {"Flower", 0, 0, "On flowers", "Auf Blumen", "Flowers", "Blumen"},
+    {"Beetle", Palm, Oak, "On palm trees", "An Palmen", "Palms", "Palmen"},
+    {"Beetle", 0, 0, "On trees of any kind", "An allen Bäumen", "Trees", "Bäume"},
+    {"Cicada", 0, 0, "On hardwood trees and cedars", "An Laub- und Nadelbäumen", "Trees", "Bäume"},
+    {"CastOffSkin", 0, 0, "On hardwood trees and cedars", "An Laub- und Nadelbäumen", "Trees", "Bäume"},
+    {"Stump", 0, 0, "On tree stumps", "Auf Baumstümpfen", "Stumps", "Stümpfe"},
+    {"Spider", 0, 0, "Shake a tree", "Bäume schütteln", "Trees", "Bäume"},
+    {"Hornet", 0, 0, "Shake a tree", "Bäume schütteln", "Trees", "Bäume"},
+    {"Leaf", 0, 0, "Under trees, looks like a leaf", "Unter Bäumen, als Blatt getarnt", "Trees", "Bäume"},
+    {"PillBug", 0, 0, "Hit a rock", "Auf Steine schlagen", "Rocks", "Steine"},
+    {"Locust", 0, 0, "On the ground", "Auf dem Boden", "Ground", "Boden"},
+    {"TigerBeetle", 0, 0, "On the ground", "Auf dem Boden", "Ground", "Boden"},
+    {"Scorpion", 0, 0, "On the ground", "Auf dem Boden", "Ground", "Boden"},
+    {"Tumblebug", 0, 0, "Rolling a snowball", "Rollt einen Schneeball", "Snowballs", "Schneebälle"},
+    {"MoleCricket", 0, 0, "Dig where it chirps", "Unter der Erde, wo es zirpt", "Digging", "Graben"},
+    {"WaterStrider", 0, 0, "On rivers and ponds", "Auf Flüssen und Teichen", "Water", "Wasser"},
+    {"WaterBeetle", 0, 0, "On rivers and ponds", "Auf Flüssen und Teichen", "Water", "Wasser"},
+    {"HermitCrab", 0, 0, "On the beach, looks like a shell", "Am Strand, als Muschel getarnt", "Beach", "Strand"},
+    {"SeaSlater", 0, 0, "On rocks at the beach", "Auf Felsen am Strand", "Beach", "Strand"},
+    {"Flea", 0, 0, "On residents", "Auf Bewohnern", "Residents", "Bewohner"},
 };
 
 constexpr const char* Shadows[] = {"SS", "S", "M", "L", "LL", "LLL", "U", "J", "K"}; // WHY: shadow sizes J and K: a fin
@@ -116,6 +116,8 @@ void Insect(const Bcsv& t, int row, CritterInfo& o) {
         if (t.U(row, ColInsectKind) == Crc32(p.kind) && (fg & p.with) == p.with && !(fg & p.without)) {
             o.place[0] = p.en;
             o.place[1] = p.de;
+            o.near[0] = p.en_near;
+            o.near[1] = p.de_near;
             break;
         }
     if ((fg & Dark) && !(fg & Yellow))
@@ -148,17 +150,29 @@ CritterInfo FindCritterInfo(Catalog& cat, int kind, uint16_t item) {
                     o.speed = lv;
         o.place[0] = "On the sea floor";
         o.place[1] = "Auf dem Meeresgrund";
+        o.near[0] = "Sea floor";
+        o.near[1] = "Meeresgrund";
     } else if (item == Coelacanth) {
-        o.place[0] = "Sea, only in rain or snow";
-        o.place[1] = "Meer, nur bei Regen oder Schnee";
+        o.place[0] = "Sea, only in the rain";
+        o.place[1] = "Meer, nur bei Regen";
+        o.near[0] = "Sea";
+        o.near[1] = "Meer";
     } else if (t->Has(ColFishPlace)) {
         for (const auto& p : FishPlaces)
             if (t->U(row, ColFishPlace) == Crc32(p.value)) {
                 o.place[0] = p.en;
                 o.place[1] = p.de;
+                o.near[0] = p.en_near;
+                o.near[1] = p.de_near;
             }
     }
     return o;
+}
+
+int CritterWeather(Catalog& cat, int kind, uint16_t item) {
+    if (kind == 0)
+        return FindCritterInfo(cat, kind, item).weather;
+    return kind == 1 && item == Coelacanth ? 4 : 7;
 }
 
 }

@@ -290,8 +290,11 @@ void ExtraReader::Sample(const Guest& g, const LiveSnapshot& s, const Need& need
         };
         for (size_t i = 0; i < out.daily.size(); ++i)
             out.daily[i] = flag(s.personal_at ? s.personal_at + P::EventFlag : 0, flag_daily[i], 0x800);
+        const uint64_t land = s.save_ok && s.main_dat ? s.main_dat + 0x22ED00 : 0;
         for (size_t i = 0; i < out.place.size(); ++i)
-            out.place[i] = flag(s.save_ok && s.main_dat ? s.main_dat + 0x22ED00 : 0, land_place[i], 640);
+            out.place[i] = flag(land, land_place[i], 640);
+        out.early_bird = flag(land, land_early_bird, 640);
+        out.night_owl = flag(land, land_night_owl, 640);
         // WHY: villager memory: 10 x 0x13230 from main.dat 0x120, 8 records of 0x5F0 from +4 = the player it is about (PlayerId, as personal 0xC248), then one byte per EventFlagsNpcMemoryParam id
         constexpr size_t IdSize = 0x38;
         std::array<uint8_t, IdSize> me{};

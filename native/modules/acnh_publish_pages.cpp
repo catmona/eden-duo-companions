@@ -20,6 +20,8 @@
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
 #include "acnh_crit_caught.h"
+#include "acnh_crit_sky.h"
+#include "acnh_crit_table.h"
 #include "acnh_critters.h"
 #include "acnh_diy_panel.h"
 #include "acnh_goods.h"
@@ -129,58 +131,11 @@ const DiyCatDef DiyCats[] = {{"1801", 0, DiyRule::All},
                              {"1803", 14, DiyRule::Favorites},
                              {"1818", 16, DiyRule::DiyRequests}};
 
-/// Hours (bit h = clock hour h) a critter appears in month `mo` (1-12) in hemisphere `hemi`: any
-/// non-zero slot of its appear-table row(s). Slots -> hour pieces of the Critterpedia detail bar:
-/// insects Morning 4-8, Daytime 8-16, Evening1 16-17, Evening2 17-19, Night 19-23, Midnight 23-4;
-/// fish / sea creatures MorningAndEvening 4-9 + 16-21, Daytime 9-16, Night 21-4.
 uint32_t ActiveHours(Catalog& cat, int kind, uint16_t item, int mo, int hemi) {
-    static const char* const InsectMonth[] = {"January",   "Februay", "March",    "April",
-                                              "May",       "June",    "July",     "August",
-                                              "September", "October", "November", "December"};
-    static const char* const Short[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
-                                        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-    const auto span = [](int a, int b) { return ((1u << b) - 1) & ~((1u << a) - 1); };
-    struct Slot {
-        const char* name;
-        uint32_t hours;
-    };
-    const Slot Ins[] = {{"Morning", span(4, 8)},    {"Daytime", span(8, 16)},
-                        {"Evening1", span(16, 17)}, {"Evening2", span(17, 19)},
-                        {"Night", span(19, 23)},    {"Midnight", span(23, 24) | span(0, 4)}};
-    const Slot Fsh[] = {{"MorningAndEvening", span(4, 9) | span(16, 21)},
-                        {"Daytime", span(9, 16)},
-                        {"Night", span(21, 24) | span(0, 4)}};
-    if (mo < 1 || mo > 12)
-        return 0;
     uint32_t out = 0;
-    const auto scan = [&](const char* table, const Slot* slots, size_t n,
-                          const std::string& month) {
-        const Bcsv* t = cat.Table(table);
-        if (!t)
-            return;
-        const uint32_t area_u8 = Bcsv::Key("AppearArea", "u8"), kitem = Bcsv::Key("ItemID", "u16");
-        for (size_t r = 0; r < t->Rows(); ++r) {
-            if (t->U(r, kitem) != item)
-                continue;
-            if (t->Has(area_u8) ? static_cast<int>(t->U(r, area_u8)) != hemi
-                                : (t->Has(0x64330cb0) &&
-                                   t->U(r, 0x64330cb0) != Crc32(hemi ? "South" : "North")))
-                continue;
-            for (size_t i = 0; i < n; ++i) {
-                const uint32_t kc = Bcsv::Key("Prob" + month + slots[i].name, "u16");
-                if (t->Has(kc) && t->U(r, kc) > 0)
-                    out |= slots[i].hours;
-            }
-        }
-    };
-    if (kind == 0) {
-        scan("InsectAppearParam", Ins, std::size(Ins), InsectMonth[mo - 1]);
-    } else if (kind == 1) {
-        scan("FishAppearRiverParam", Fsh, std::size(Fsh), Short[mo - 1]);
-        scan("FishAppearSeaParam", Fsh, std::size(Fsh), Short[mo - 1]);
-    } else {
-        scan("SeafoodAppearParam", Fsh, std::size(Fsh), Short[mo - 1]);
-    }
+    for (const char* table : critday::Tables(kind))
+        if (const Bcsv* t = table ? cat.Table(table) : nullptr)
+            out |= critday::TableHours(*t, kind, item, mo, hemi);
     return out;
 }
 
@@ -188,6 +143,25 @@ uint32_t ActiveHours(Catalog& cat, int kind, uint16_t item, int mo, int hemi) {
 
 uint32_t CritterHours(Catalog& cat, int kind, uint16_t item, int mo, int hemi) {
     return ActiveHours(cat, kind, item, mo, hemi);
+}
+
+bool CritterHoursRead(Catalog& cat, int kind) {
+    for (const char* table : critday::Tables(kind))
+        if (table && !cat.Table(table))
+            return false;
+    return true;
+}
+
+critday::Months CritterMonths(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s) {
+    return critday::MonthsOn(s.mo, s.d, cal::MonthDays(s.y, s.mo), [&](int mo) { return ActiveHours(cat, kind, item, mo, s.hemi); });
+}
+
+std::string CrittersUnread(const live::LiveSnapshot& s, bool de) {
+    const std::string once = de ? "\nSie erscheint, sobald deine Insel geladen ist" : "\nIt shows up once your island is loaded";
+    return !s.clock_ok ? (de ? "Die Inselzeit ist nicht zu sehen" : "The island's time can't be seen") + once
+           : s.hemi < 0 ? (de ? "Die Jahreszeit deiner Insel ist nicht bekannt" : "Your island's season isn't known") + once
+           : de         ? "Die Liste der Tiere ist nicht lesbar"
+                        : "The list of creatures can't be read";
 }
 
 void Publisher::BuildBag(const live::LiveSnapshot& s) {
@@ -208,8 +182,9 @@ void Publisher::BuildBag(const live::LiveSnapshot& s) {
     key = Mix(key, (uint64_t(s.donated.size()) << 32) | s.fruit);
     for (uint16_t id : s.donated)
         key = Mix(key, id);
-    key = Mix(key, (uint64_t(s.kabu_sun) << 8) | uint64_t(s.clock_ok ? s.wday * 2 + (s.h >= 12) : 99));
+    key = Mix(key, (uint64_t(s.kabu_sun) << 8) | uint64_t(s.clock_ok ? s.wday * 3 + (s.h >= 12 ? 2 : s.h >= 5) : 99));
     key = MixBytes(key, reinterpret_cast<const uint8_t*>(s.kabu.data()), sizeof s.kabu);
+    key = Mix(key, static_cast<uint64_t>(TurnipPrice(s)));
     if (o_bag.key == key)
         return;
     o_bag.Clear();
@@ -281,12 +256,8 @@ void Publisher::BagRows(const live::LiveSnapshot& s, Catalog& cat) {
     if (bag_sel >= 0) {
         const live::Item& it = s.pockets[bag_sel];
         // WHY: sell price is ItemParam.Price / 4; the island's own fruit sells for a fifth of the foreign price (LEAD)
-        const auto* ci = cat.FindItem(it.id);
-        if (ci && ci->price > 0) {
-            const int64_t v = it.id == s.fruit ? ci->price / 20 : ci->price / 4;
-            if (v > 0)
-                row("d", nd, "sell", Num(v) + bells);
-        }
+        if (const int64_t v = NookPays(s, it.id); v > 0)
+            row("d", nd, "sell", Num(v) + bells);
         bool critter = false;
         for (int k = 0; k < 3 && !critter; ++k)
             for (const auto& c : cat.Critters(k))
@@ -329,10 +300,7 @@ void Publisher::BagRows(const live::LiveSnapshot& s, Catalog& cat) {
     if (!s.chest.empty())
         row("s", ns, "storage", Num(stored));
     if (s.clock_ok) {
-        const int64_t v = s.wday == 0 ? s.kabu_sun
-                          : s.wday >= 1 && s.wday <= 6
-                              ? s.kabu[2 + (s.wday - 1) * 2 + (s.h >= 12 ? 1 : 0)]
-                              : 0;
+        const int64_t v = cal::WeekdayOf(GameDay(s)) == 0 ? s.kabu_sun : TurnipPrice(s);
         if (v > 0)
             row("s", ns, "turnip", Num(v) + bells);
     }
@@ -431,11 +399,13 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     key = Mix(key, static_cast<uint64_t>(crit_sel + 1));
     key = Mix(key, static_cast<uint64_t>(crit_card.at + 2));
     key = Mix(key, static_cast<uint64_t>(crit_list));
-    key = Mix(key, (uint64_t(s.mo) << 8) | uint64_t(s.hemi + 1));
+    key = Mix(key, (uint64_t(s.mo) << 16) | (uint64_t(s.d) << 8) | uint64_t(s.hemi + 1));
+    key = Mix(key, (uint64_t(s.reg_y) << 16) | (uint64_t(s.reg_m) << 8) | s.reg_d);
     key = Mix(key, s.order_ok);
     key = Mix(key, s.case_table != nullptr);
-    key = Mix(key, static_cast<uint64_t>(s.h));
-    key = Mix(key, s.clock_ok);
+    key = Mix(Mix(key, WeatherKey()), static_cast<uint64_t>(s.h));
+    key = Mix(key, (static_cast<uint64_t>(s.y) << 8) | static_cast<uint64_t>(s.mi / 5));
+    key = Mix(key, (static_cast<uint64_t>(cat && CritterHoursRead(*cat, k)) << 1) | static_cast<uint64_t>(s.clock_ok));
     key = Mix(key, crit_caught::Key(crit_caught_ms, live::NowMs()));
     key = Mix(key, crit_band_off && live::NowMs() - crit_band_off >= motion::PageTailMs);
     if (o_crit.key == key)
@@ -447,7 +417,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
                                                            {"crit.v5.hf2", 412}, {"crit.v5.lf0", 261},
                                                            {"crit.v5.lf1", 260}, {"crit.v5.lf2", 266}};
         for (const auto& [n, v] : Full)
-            o_crit.I(n, v);
+            o_crit.I(n, v * 10 + 5);
         return;
     }
     const Lang l = static_cast<Lang>(std::max(lang, 0));
@@ -488,48 +458,6 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
                     illustrated[k].push_back(static_cast<int>(i));
         book = illustrated[k];
     }
-    // WHY: AppearArea 0 = north / 1 = south (LEAD)
-    std::unordered_set<uint16_t> month_ok;
-    if (crit_filter == 1 && s.clock_ok && s.hemi >= 0) {
-        static const char* const InsectMonth[] = {"January",   "Februay", "March",    "April",
-                                                  "May",       "June",    "July",     "August",
-                                                  "September", "October", "November", "December"};
-        const auto scan = [&](const char* table, const std::vector<std::string>& cols) {
-            const Bcsv* t = cat->Table(table);
-            if (!t)
-                return;
-            const uint32_t area_u8 = Bcsv::Key("AppearArea", "u8");
-            for (size_t r = 0; r < t->Rows(); ++r) {
-                if (t->Has(area_u8) && static_cast<int>(t->U(r, area_u8)) != s.hemi)
-                    continue;
-                if (!t->Has(area_u8) && t->Has(0x64330cb0) &&
-                    t->U(r, 0x64330cb0) != Crc32(s.hemi ? "South" : "North"))
-                    continue;
-                for (const auto& c : cols)
-                    if (t->Has(Bcsv::Key(c, "u16")) && t->U(r, Bcsv::Key(c, "u16")) > 0) {
-                        month_ok.insert(static_cast<uint16_t>(t->U(r, Bcsv::Key("ItemID", "u16"))));
-                        break;
-                    }
-            }
-        };
-        if (k == 0) {
-            std::vector<std::string> cols;
-            for (const char* slot :
-                 {"Morning", "Daytime", "Evening1", "Evening2", "Night", "Midnight"})
-                cols.push_back(std::string{"Prob"} + InsectMonth[s.mo - 1] + slot);
-            scan("InsectAppearParam", cols);
-        } else {
-            std::vector<std::string> cols;
-            for (const char* slot : {"MorningAndEvening", "Daytime", "Night"})
-                cols.push_back(std::string{"Prob"} + MonthShort[s.mo - 1] + slot);
-            if (k == 1) {
-                scan("FishAppearRiverParam", cols);
-                scan("FishAppearSeaParam", cols);
-            } else {
-                scan("SeafoodAppearParam", cols);
-            }
-        }
-    }
     crit_rows.clear();
     int n_caught = 0, n_donated = 0;
     for (const int i : book) {
@@ -539,8 +467,11 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
         n_donated += donated.contains(c.item);
         if (crit_filter == 2 && got)
             continue;
-        if (crit_filter == 1 && !month_ok.contains(c.item))
-            continue;
+        if (crit_filter == 1) {
+            const critday::Months m = s.clock_ok && s.hemi >= 0 ? CritterMonths(*cat, k, c.item, s) : critday::Months{};
+            if (!m.any && !m.is)
+                continue;
+        }
         crit_rows.push_back(i);
     }
     // WHY: the game's Critterpedia lays its list out column-major, 5 rows high, scrolling sideways; display cell d = book entry 40 (d / 40) + 5 (d % 8) + (d % 40) / 8 matches one screen of it
@@ -564,6 +495,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     o_crit.T("crit.don.txt", std::to_string(n_donated) + (de ? " gespendet" : " donated"));
     o_crit.T("crit.empty.txt", !crit_rows.empty() ? ""
                                : crit_filter == 2 ? (de ? "Du hast alle gefangen!" : "You caught them all!")
+                               : !s.clock_ok || s.hemi < 0 || !CritterHoursRead(*cat, k) ? CrittersUnread(s, de)
                                : de               ? "Diesen Monat gibt es nichts zu fangen"
                                                   : "Nothing to catch this month");
     o_crit.I("crit.list", crit_list);
@@ -620,10 +552,11 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     o_crit.I("crit.flt.par", crit_flt_par);
     // WHY: slot -> hours = the detail layout's bar panes (romfs Layout/LBookDetail W_InsectBar_* / W_FishBar_* and TimeOnOff groups, code 0x2e3bed0)
     {
+        const int month = s.clock_ok ? s.mo : 0;
         uint32_t hours = 0;
         if (crit_sel >= 0 && s.clock_ok && s.hemi >= 0)
             for (int i = 0; i < 12 && !hours; ++i)
-                hours = ActiveHours(*cat, k, all[crit_rows[crit_sel]].item, (s.mo - 1 + i) % 12 + 1, s.hemi);
+                hours = ActiveHours(*cat, k, all[crit_rows[crit_sel]].item, (month - 1 + i) % 12 + 1, s.hemi);
         for (int h = 0; h < 24; ++h)
             o_crit.I("crit.sel.hr." + std::to_string(h), (hours >> h) & 1);
         // WHY: ArtKey reads numbers only up to 1 << 20, so the hour mask goes as hex text
@@ -631,7 +564,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
         std::snprintf(mask, sizeof mask, "%06x", static_cast<unsigned>(hours & 0xffffff));
         o_crit.T("crit.sel.bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=1056&h=28&wrap=1");
         o_crit.I("crit.now.h", s.clock_ok ? s.h : -1);
-        o_crit.I("crit.now.mo", s.clock_ok ? s.mo : 0);
+        o_crit.I("crit.now.mo", month);
         // WHY: the game's short month names are MenuBookDetail 0201..0212
         static const char* const MoEn[] = {"Jan.", "Feb.", "Mar.", "Apr.", "May", "June",
                                            "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."};
@@ -696,6 +629,7 @@ void Publisher::BuildDiy(const live::LiveSnapshot& s) {
     key = Mix(key, StorageServes(s) ? 1 : 0);
     key = Mix(key, (uint64_t(s.y) << 24) | (uint64_t(s.mo) << 16) | (uint64_t(s.d) << 8) |
                        uint64_t(s.hemi + 1));
+    key = Mix(key, s.clock_ok ? static_cast<uint64_t>(GameDay(s)) : 0);
     key = Mix(key, s.case_table != nullptr);
     const bool game_list = craft_pg.up || diy_app;
     const int filter = diy_pick.bench ? bench_filter : diy_filter;
@@ -1293,8 +1227,7 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
         o_bag.I("pk.v.bandk", band.empty() ? 0 : kind == 0 ? 3 : kind > 0 ? 1 : 2);
         o_bag.I("pk.v.band.qa", kind == 0 ? 1 : 0);
         o_bag.I("pk.v.band.qx", widths.Measure(band) * 4 / 10 + 28);
-        const auto* ci = cat.FindItem(it.id);
-        const int64_t sell = ci && ci->price > 0 ? (it.id == s.fruit ? ci->price / 20 : ci->price / 4) : 0;
+        const int64_t sell = NookPays(s, it.id);
         int held = 0, stor = 0;
         const uint32_t key = KeyOf(it);
         for (int i = 0; i < s.pocket_slots && i < 40; ++i)
@@ -1303,12 +1236,13 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
         stor = StoredCount(s, key);
         FactTags(o_bag, widths, "pk.v.", std::array<const char*, 3>{"sell", "held", "stor"},
                  std::array<std::string, 3>{de ? "Verkaufspreis" : "Sells for", de ? "Dabei" : "With you", de ? "Im Lager" : "In storage"},
-                 std::array<std::string, 3>{sell > 0 ? Num(sell) : "", Num(held), chest ? Num(stor) : ""});
+                 std::array<std::string, 3>{sell > 0 ? Num(sell) : "", Num(held) + StackWord(it.id, held, de), chest ? Num(stor) : ""});
     }
     // WHY: Nook's pays ItemParam price / 4, the island's own fruit / 20
     const int free_ = std::max(0, s.pocket_slots - used);
     const bool full = s.pocket_slots > 0 && free_ == 0;
     int64_t total = 0;
+    bool unpriced = false;
     int64_t low = -1;
     uint16_t low_id = 0xFFFE;
     int low_n = 0;
@@ -1317,8 +1251,8 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
         const int n = it.Empty() ? 0 : StackCount(cat, it);
         if (n <= 0)
             continue;
-        const auto* ci = cat.FindItem(it.id);
-        const int64_t v = ci && ci->price > 0 ? (it.id == s.fruit ? ci->price / 20 : ci->price / 4) : 0;
+        const int64_t v = NookPays(s, it.id);
+        unpriced = unpriced || (v <= 0 && field::Turnips(it.id) > 0);
         total += v * n;
         if (v > 0 && (low < 0 || v * n < low)) {
             low = v * n;
@@ -1326,10 +1260,12 @@ void Publisher::PocketsV5(const live::LiveSnapshot& s, Catalog& cat) {
             low_n = n;
         }
     }
-    o_bag.T("pk.b.l.free", total <= 0 ? (de ? "Verkaufswert" : "Sells for")
+    o_bag.T("pk.b.l.free", unpriced ? total > 0 ? (de ? "Ohne die Rüben bringt alles" : "Without the turnips it sells for")
+                                                : (de ? "Gerade kein Rübenpreis" : "No turnip price right now")
+                           : total <= 0 ? (de ? "Verkaufswert" : "Sells for")
                            : full     ? (de ? "Voll · alles bringt" : "Full · all of it sells for")
                                       : (de ? "Alles verkauft bringt" : "All of it sells for"));
-    o_bag.T("pk.b.free", s.pocket_slots <= 0 ? "" : Num(total) + (de ? " Sternis" : " Bells"));
+    o_bag.T("pk.b.free", s.pocket_slots <= 0 || (unpriced && total <= 0) ? "" : Num(total) + (de ? " Sternis" : " Bells"));
     o_bag.I("pk.b.full", full ? 1 : 0);
     // WHY: critic 12-16: "Room 40 spaces free" repeats the header's "0 of 40": with nothing to drop the column goes
     o_bag.I("pk.b.sx", low > 0 ? 0 : -398);  // WHY: patch_r1220pages.py STOR_X - DROP_X: with nothing to drop the storage line moves to the card's left

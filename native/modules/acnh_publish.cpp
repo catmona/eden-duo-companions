@@ -29,6 +29,8 @@
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
 #include "acnh_cover.h"
+#include "acnh_critters.h"
+#include "acnh_facts.h"
 #include "acnh_held.h"
 #include "acnh_lang.h"
 #include "acnh_lang_grammar.h"
@@ -219,6 +221,8 @@ const OwnWord Own[] = {
     {"chk.nodrop", "Nobody today", "Heute niemand"},
     {"chk.every2", "Every day - Hold to remove", "Jeden Tag - Halten zum Löschen"},
     {"chk.once2", "Once - Hold to remove", "Einmal - Halten zum Löschen"},
+    {"catch.new", "New!", "Neu!"},
+    {"mz.title", "Mystery tour", "Inselausflug"},
     {"chk.back", "Back", "Zurück"},
     {"v5.island", "Island", "Insel"},
     {"v5.pages", "Pages", "Seiten"},
@@ -257,7 +261,6 @@ const OwnWord Own[] = {
     {"v5.mom.mfos", "Fossils to finish", "Offene Fossilien"},
     {"v5.mom.mrare", "Rare, not caught", "Selten, nicht gefangen"},
     {"v5.mom.mpk0", "Nothing in your pockets the museum lacks", "Nichts in der Tasche, das dem Museum fehlt"},
-    {"v5.mom.mout0", "Everything out now is donated", "Alles, was jetzt da ist, ist gespendet"},
     {"v5.mom.mfos0", "No fossil half done", "Kein Fossil halb fertig"},
     {"v5.mom.mrare0", "Nothing rare out now", "Gerade nichts Seltenes da"},
     {"v5.mom.zworth", "Never caught, out now", "Nie gefangen, jetzt unterwegs"},
@@ -271,7 +274,7 @@ const OwnWord Own[] = {
     {"map.shops", "Shops", "Läden"},
     {"crit.todo", "Not Caught", "Nicht gefangen"},
     {"crit.v5.here", "Here now", "Gerade da"},
-    {"crit.v5.later", "Later today", "Später heute"},
+    {"crit.v5.later", "Coming up", "Demnächst"},
     {"diy.v5.recipe", "Recipe", "Rezept"},
     {"diy.v5.know", "In your recipe book", "In deinem Rezeptbuch"},
     {"diy.v5.mats", "Materials", "Material"},
@@ -305,6 +308,7 @@ const OwnWord Own[] = {
     {"chk.pm", "PM", "Nachm."},
     {"chk.pick", "Tap one to add it", "Zum Hinzufügen tippen"},
     {"chk.add", "Add a to-do", "Aufgabe hinzufügen"},
+    {"chk.plus", "+ Add a to-do", "+ Neue Aufgabe"},
     {"chk.new", "Add a to-do", "Neue Aufgabe"},
     {"chk.ok", "Add", "Hinzufügen"},
     {"chk.icon", "Pick one", "Auswählen"},
@@ -313,7 +317,8 @@ const OwnWord Own[] = {
     {"chk.once", "Once", "Einmal"},
     {"cal.title", "Calendar", "Kalender"},
     {"cal.island", "Island", "Insel"},
-    {"cal.marks", "Calendar marks", "Kalender-Symbole"},
+    {"cal.marks", "Marks", "Symbole"},
+    {"nd.title", "New day", "Neuer Tag"},
     {"cal.once", "Once", "Einmal"},
     {"cal.back", "Back", "Zurück"},
     {"cal.ok", "Add", "Hinzufügen"},
@@ -366,8 +371,8 @@ struct HelpWord {
 constexpr HelpWord HelpWords[] = {
     {"leave", "The red date is the last day this critter is here. After that it stays away for some months. Tap the critter to see all its months.",
      "Das rote Datum ist der letzte Tag, an dem dieses Tier hier ist. Danach bleibt es einige Monate weg. Tippe das Tier an und du siehst alle seine Monate."},
-    {"crit", "These are the critters you have never caught. \"Here now\" are out at this hour. \"Later today\" still come before midnight. Tap one to see where and when to find it.",
-     "Das sind die Tiere, die du noch nie gefangen hast. „Gerade da“ sind jetzt unterwegs. „Später heute“ kommen noch vor Mitternacht. Tippe eins an, um zu sehen, wo und wann es da ist."},
+    {"crit", "These are the critters you have never caught. \"Here now\" are out at this hour. \"Coming up\" says when the others come, the soonest first. Tap one to see where and when to find it.",
+     "Das sind die Tiere, die du noch nie gefangen hast. „Gerade da“ sind jetzt unterwegs. „Demnächst“ sagt, wann die anderen kommen, das nächste zuerst. Tippe eins an, um zu sehen, wo und wann es da ist."},
     {"art", "Redd sells real works and fakes. The museum takes only real ones. Tap a work, then read \"Real\" and \"Fake\" to learn what to look for. Compare that with the work in Redd's shop before you buy it.",
      "Reiner verkauft echte Werke und Fälschungen. Das Museum nimmt nur echte. Tippe ein Werk an und lies bei „Echt“ und „Fälschung“, worauf du achten musst. Vergleiche das mit dem Werk in Reiners Laden, bevor du es kaufst."},
     {"flow", "Plant the two flowers side by side and water them. \"1 in 4\" beside a pair means: about one of four new flowers gets that color. This is for flowers from seed bags. Flowers that grew on your island can give other colors.",
@@ -452,6 +457,12 @@ std::string Publisher::Num(int64_t v) const {
     return v < 0 ? "-" + out : out;
 }
 
+static std::string FirstUpper(std::string t) {
+    if (!t.empty() && t[0] >= 'a' && t[0] <= 'z')
+        t[0] = static_cast<char>(t[0] - 'a' + 'A');
+    return t;
+}
+
 std::string Publisher::GameCase(const live::LiveSnapshot& s, std::string_view path,
                                 std::string_view label, std::string text) {
     // WHY: text writer 0x1aa26d0: tag 50:3 arms a one-shot flag, the next character is binary-searched in the {lower, upper} table; in Dutch an "I" makes a following "j" upper case too
@@ -484,9 +495,7 @@ std::string Publisher::ItemTitle(const live::LiveSnapshot& s, uint16_t id, uint3
     const Lang l = static_cast<Lang>(std::max(lang, 0));
     std::string t = GameCase(s, "LayoutMsg/MainScreen", "0101",
                              services.catalog->PocketItemName(l, id, contents, plural));
-    if (!s.case_table && !t.empty() && t[0] >= 'a' && t[0] <= 'z')
-        t[0] = static_cast<char>(t[0] - 'a' + 'A');
-    return t;
+    return s.case_table ? t : FirstUpper(std::move(t));
 }
 
 int Publisher::FlagUid(std::string_view table, std::string_view name) {
@@ -563,17 +572,86 @@ int Publisher::SeasonColumn(const live::LiveSnapshot& s, const char* name) {
     return -1;
 }
 
-int Publisher::WeatherNow(const live::LiveSnapshot& s) {
+std::vector<int> Publisher::WeatherDay() const {
+    return weather_day;
+}
+
+uint64_t Publisher::WeatherKey() const {
+    return weather_key;
+}
+
+void Publisher::ReadWeather(const live::LiveSnapshot& s) {
+    weather_day.clear();
+    weather_key = Mix(0x3ea7, static_cast<uint64_t>(s.weather_today + 2));
     // WHY: GetWeatherType 0x98d8a8: the game day's pattern (offline: the save's TodayWeatherPattern), its mWeatherType at the clock hour; on a snow day (SeasonCalendar Snow >= 1, 0x98ae20) rain -> snow, heavy rain -> heavy snow
     if (!services.catalog || !s.clock_ok || s.weather_today < 0)
-        return -1;
-    const auto hours = services.catalog->WeatherHours(s.weather_today);
-    if (hours.size() != 24 || s.h < 0 || s.h > 23)
-        return -1;
-    int t = hours[s.h];
-    if ((t == 4 || t == 5) && SeasonColumn(s, "Snow") >= 1)
-        t = t == 4 ? 6 : 7;
-    return t;
+        return;
+    auto hours = services.catalog->WeatherHours(s.weather_today);
+    if (hours.size() != 24)
+        return;
+    const bool snow = SeasonColumn(s, "Snow") >= 1;
+    for (int& t : hours) {
+        t = facts::Fallen(t, snow);
+        weather_key = Mix(weather_key, static_cast<uint64_t>(t + 2));
+    }
+    weather_day = std::move(hours);
+}
+
+void Publisher::ReadWild(const live::LiveSnapshot& s) {
+    wild = {};
+    if (!stage::OnTour(s.stage_name))
+        return;
+    Catalog* cat = services.catalog;
+    const auto table = [&](const char* name) { return cat ? cat->Table(name) : nullptr; };
+    wild = tourwild::Arrive({table("MysteryTourParam"), table("MysteryTourFishParam"), table("MysteryTourInsectParam"), stage::BoatTour(s.stage_name)}, s.tour_id, s.tour_mo, s.tour_h,
+                            stage::NookTour(s.stage_name) && s.clock_ok ? tourwild::Clock{s.mo, s.h} : tourwild::Clock{});
+}
+
+std::string Publisher::MonthName(int mo) {
+    char lab[8];
+    std::snprintf(lab, sizeof lab, "%03d", mo);
+    return Msg("String/STR_Month", lab, MonthFull[mo - 1]);
+}
+
+std::string Publisher::MonthWord(int mo) {
+    static const char* const MoEn[] = {"Jan.", "Feb.", "Mar.", "Apr.", "May", "June",
+                                       "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."};
+    char lab[8];
+    std::snprintf(lab, sizeof lab, "%04d", 200 + mo);
+    return Msg("LayoutMsg/MenuBookDetail", lab, MoEn[mo - 1]);
+}
+
+std::string Publisher::SoonText(int kind, uint16_t item, const critday::Soon& c, const live::LiveSnapshot& s) {
+    Catalog& cat = *services.catalog;
+    const bool dated = s.personal_ok && s.reg_y && s.reg_m && s.reg_d;
+    const int64_t player_days = dated ? std::max<int64_t>(cal::DayOf(s.y, s.mo, s.d) - cal::DayOf(s.reg_y, s.reg_m, s.reg_d), 0) : -1;
+    const int ago = critday::LastOut(s.mo, s.d, [&](int mo) { return CritterHours(cat, kind, item, mo, s.hemi); }, [&](int mo) { return cal::MonthDays(mo > s.mo ? s.y - 1 : s.y, mo); });
+    return critday::SoonWord(c, CritterMonths(cat, kind, item, s), CritterWeather(cat, kind, item), WeatherDay(), s.h, c.month ? MonthWord(c.month) : std::string{}, critday::HasBeen(ago, player_days),
+                             lang == static_cast<int>(Lang::EUde));
+}
+
+uint64_t Publisher::WildKey() const {
+    return Mix(Mix(Mix(0x3d1a, (wild.tour ? 2u : 0u) | (wild.ok ? 1u : 0u) | (wild.clock ? 4u : 0u) | (wild.open ? 8u : 0u)), static_cast<uint64_t>(wild.id + 1)), static_cast<uint64_t>(wild.mo * 32 + wild.h + 1));
+}
+
+// WHY: the weather of a tour island comes from a seed of its own that is not read
+std::vector<int> Publisher::WildSky() const {
+    return wild.tour ? std::vector<int>{} : WeatherDay();
+}
+
+critday::Months Publisher::WildMonths(int kind, uint16_t uid, uint16_t item, const live::LiveSnapshot& s) {
+    Catalog* cat = services.catalog;
+    if (!wild.tour)
+        return CritterMonths(*cat, kind, item, s);
+    const Bcsv* t = kind == 0 ? cat->Table("InsectStatusParam") : kind == 1 ? cat->Table("FishStatusParam") : nullptr;
+    const int bit = !t ? -1 : kind == 0 ? tourwild::InsectBit(*t, uid) : tourwild::ShadowBit(*t, uid);
+    critday::Months m = tourwild::Fixed(wild.ok && tourwild::Allowed(wild.rules, kind, bit) && ((CritterHours(*cat, kind, item, wild.mo, s.hemi) >> wild.h) & 1));
+    m.any = kind == 0 && t && wild.ok && wild.rules.nest && tourwild::IsWasp(*t, uid);
+    return m;
+}
+
+int Publisher::WeatherNow(const live::LiveSnapshot& s) {
+    return facts::Read(WeatherDay(), s.h).now;
 }
 
 // WHY: gen_manifest's phone_pager anim is 250 ms ease_in_out, plus one runtime tick of publish latency
@@ -619,6 +697,40 @@ bool Publisher::RowOn(const Bcsv& t, size_t row, int64_t day, int hemi) const {
     return false;
 }
 
+bool Publisher::EventDay(std::string_view label, int64_t day, int hemi) const {
+    const Bcsv* t = services.catalog ? services.catalog->Table("CalendarEventParam") : nullptr;
+    if (!t)
+        return false;
+    const uint32_t klab = Bcsv::Key("LabelLong", "string64");
+    for (size_t r = 0; r < t->Rows(); ++r)
+        if (t->Str(r, klab) == label && RowOn(*t, r, day, hemi))
+            return true;
+    return false;
+}
+
+facts::Part Publisher::EventPart(std::string_view label, int h, int* until) {
+    if (until)
+        *until = 5;
+    auto at = event_hours.find(std::string{label});
+    if (at == event_hours.end()) {
+        const Bcsv* t = services.catalog ? services.catalog->Table("CalendarEventParam") : nullptr;
+        const uint32_t kb = Bcsv::Key("EventBegin", "u8"), ke = Bcsv::Key("EventEnd", "u8");
+        if (!t || !t->Has(kb) || !t->Has(ke))
+            return facts::Part::On;
+        at = event_hours.emplace(label, std::pair{-1, -1}).first;
+        const uint32_t klab = Bcsv::Key("LabelLong", "string64");
+        for (size_t r = 0; r < t->Rows() && at->second.first < 0; ++r)
+            if (t->Str(r, klab) == label)
+                at->second = {static_cast<int>(t->U(r, kb)) % 24, static_cast<int>(t->U(r, ke)) % 24};
+    }
+    const auto [begin, end] = at->second;
+    if (begin < 0)
+        return facts::Part::On;
+    if (until)
+        *until = end;
+    return facts::PartOf(begin, end, h);
+}
+
 bool Publisher::EventOn(const live::LiveSnapshot& s, std::string_view label, bool with_ready) {
     // WHY: Ready (0x77a8f0): the event day is 1..ReadyDays days after the game day
     if (!services.catalog || !s.clock_ok)
@@ -626,24 +738,61 @@ bool Publisher::EventOn(const live::LiveSnapshot& s, std::string_view label, boo
     const Bcsv* t = services.catalog->Table("CalendarEventParam");
     if (!t)
         return false;
-    const uint32_t klab = Bcsv::Key("LabelLong", "string64");
-    size_t row = t->Rows();
-    for (size_t r = 0; r < t->Rows(); ++r)
-        if (t->Str(r, klab) == label) {
-            row = r;
-            break;
-        }
-    if (row == t->Rows())
-        return false;
     const int64_t today = GameDay(s);
-    if (RowOn(*t, row, today, s.hemi))
+    if (EventDay(label, today, s.hemi))
         return true;
-    const uint32_t kready = Bcsv::Key("ReadyDays", "u8");
-    const int ready = with_ready && t->Has(kready) ? static_cast<int>(t->U(row, kready)) : 0;
-    for (int k = 1; k <= ready; ++k)
-        if (RowOn(*t, row, today + k, s.hemi))
-            return true;
+    if (!with_ready)
+        return false;
+    const uint32_t klab = Bcsv::Key("LabelLong", "string64"), kready = Bcsv::Key("ReadyDays", "u8");
+    if (!t->Has(kready))
+        return false;
+    for (size_t r = 0; r < t->Rows(); ++r) {
+        if (t->Str(r, klab) != label)
+            continue;
+        for (int k = 1; k <= static_cast<int>(t->U(r, kready)); ++k)
+            if (RowOn(*t, r, today + k, s.hemi))
+                return true;
+    }
     return false;
+}
+
+int Publisher::NextKk(const live::LiveSnapshot& s) {
+    if (!s.clock_ok)
+        return -1;
+    live::LiveSnapshot c = s;
+    for (int k = facts::PartOf(5, 0, s.h) == facts::Part::Over ? 1 : 0; k < 14; ++k) {
+        const Ymd d = CivilFromDays(GameDay(s) + k);
+        c.y = d.y, c.mo = d.m, c.d = d.d, c.h = 12;
+        const int kk = KkDay(c, xs);
+        if (kk != 0)
+            return kk > 0 ? k : -1;
+    }
+    return -1;
+}
+
+bool Publisher::CrannyShut(const live::LiveSnapshot& s) const {
+    const auto shop = s.clock_ok ? shops::Now(0, Ordinance(), s.h, s.mi) : std::nullopt;
+    return shop && shops::DayMinute(s.h, s.mi) >= shop->b;
+}
+
+int64_t Publisher::TurnipPrice(const live::LiveSnapshot& s) const {
+    if (CrannyShut(s) && !ShopInside(s))
+        return 0;
+    const int half = s.clock_ok && s.kabu_ok ? facts::TurnipHalf(static_cast<int>(((GameDay(s) % 7) + 11) % 7), s.h) : -1; // WHY: 1970-01-01 was a Thursday
+    const uint32_t v = half < 0 ? 0 : s.kabu[static_cast<size_t>(2 + half)];
+    return v < 10000 ? v : 0;
+}
+
+int64_t Publisher::NookUnit(const live::LiveSnapshot& s, uint16_t item) const {
+    if (field::Turnips(item) > 0)
+        return TurnipPrice(s);
+    const auto* it = services.catalog ? services.catalog->FindItem(item) : nullptr;
+    // WHY: the shop pays a quarter of ItemParam Price, a twentieth for the island's own fruit
+    return !it || it->price <= 0 ? 0 : item == s.fruit ? it->price / 20 : it->price / 4;
+}
+
+int64_t Publisher::NookPays(const live::LiveSnapshot& s, uint16_t item) const {
+    return NookUnit(s, item) * std::max(field::Turnips(item), 1);
 }
 
 int Publisher::KkDay(const live::LiveSnapshot& s, const live::ExtraSnapshot& x) {
@@ -988,7 +1137,7 @@ void Publisher::BuildStatic(const live::LiveSnapshot& s) {
         if (de || en || !t.path)
             return std::string{de ? t.de : t.en};
         // WHY: the game writes Latin letters full-width in JA / KO / ZH (ＤＩＹ); a one-word label draws them as NFKC half-width
-        const std::string g = HalfWidthAscii(Msg(t.path, t.label, t.en));
+        const std::string g = FirstUpper(HalfWidthAscii(Msg(t.path, t.label, t.en)));
         return DrawnW(widths, g, 20) * acnh::miles_pill::DeviceWide <= t.cap ? g : std::string{t.en};
     };
     for (const auto& t : Own) {
@@ -1276,6 +1425,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             page_before = std::exchange(page_turned, live::NowMsFine());
         }
     }
+    ReadWeather(s);
+    ReadWild(s);
     LogState(host, s);
     AskAhead(host, s);
     ahead_in = false;
@@ -1675,6 +1826,10 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                 if (extra.land_museum_c[k] < 0)
                     extra.land_museum_c[k] = FlagUid("EventFlagsLandParam",
                                                      "MuseumConstruction" + std::to_string(k + 1));
+            if (extra.land_early_bird < 0)
+                extra.land_early_bird = FlagUid("EventFlagsLandParam", "RegulationType2");
+            if (extra.land_night_owl < 0)
+                extra.land_night_owl = FlagUid("EventFlagsLandParam", "RegulationType3");
             static const char* const Rates[] = {"IslandEvaluationUnlock",
                                                 "IslandEvaluationClearTkkLive",
                                                 "SzaIslandEvaluationBeforeLife",

@@ -15,6 +15,7 @@
 #include "acnh_config.h"
 #include "acnh_home_island.h"
 #include "acnh_live_hold.h"
+#include "acnh_stage.h"
 #include "core/mods/dsmod_module_abi.h"
 
 namespace acnh::live {
@@ -190,6 +191,7 @@ struct LiveSnapshot : SaveData {
     /// On a mystery tour island: the tour's MysteryTourParam UniqueID (PinTourId), else -1. An id with no row is
     /// one of the game's starter islands, picked by a fresh random number that is stored nowhere.
     int tour_id = -1;
+    int tour_mo = 0, tour_h = -1;
 
     int bag_cursor = -1;  ///< the game's pocket menu cursor slot while it is open, else -1
     bool worn_open = false; ///< the pockets' worn panel ("Remove what?") is open: pocket menu state cLookPlayerInfo
@@ -277,7 +279,7 @@ struct Need {
          museum = false, ///< the donation list alone (critters reads it too)
          wish = false;   ///< the one flag with today's wishes
     bool Villagers(std::string_view stage) const {
-        return stage == "Title" || (villagers && (stage == "MainField" || stage.starts_with("MysteryTour")));
+        return stage == "Title" || (villagers && (stage == "MainField" || stage::NookTour(stage)));
     }
     void Leave(LiveSnapshot& s) const;
 };

@@ -48,7 +48,7 @@ void ForInts(live::ExtraSnapshot& x, F f) {
     for (int& v : x.museum_construction)
         f(i++, v);
     for (int* v : {&x.recipes, &x.hotel_state, &x.office_construction1, &x.market_construction2, &x.shop_level_map,
-                   &x.tailor_level, &x.museum_level, &x.camp_level, &x.bridge_plus2})
+                   &x.tailor_level, &x.museum_level, &x.camp_level, &x.bridge_plus2, &x.early_bird, &x.night_owl})
         f(i++, *v);
 }
 }
@@ -138,7 +138,8 @@ void SceneValues::Step(live::LiveSnapshot& s, uint64_t now) {
     KeepStage(stage, s, true, now);
     s.held |= !read && !s.stage_name.empty();
     s.held |= Put(scene_id, true, true, s.scene_id >= 0, s.scene_id, now, StageGapMs);
-    s.held |= Put(tour, s.stage_name.starts_with("MysteryTour"), true, s.tour_id >= 0, s.tour_id, now, StageGapMs);
+    bool tour_ok = stage::TourRead(s.tour_id, s.tour_mo, s.tour_h);
+    s.held |= PutAll(tour, stage::OnTour(s.stage_name), true, tour_ok, now, StageGapMs, s.tour_id, s.tour_mo, s.tour_h);
 
     bool part = false;
     const bool here = !s.player_gone;

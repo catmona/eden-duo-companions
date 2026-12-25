@@ -89,7 +89,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
     int kind = 0;
     if (!s.save_ok || s.island_name.empty())
         kind = 1;
-    else if (st.find("KappeiIsland") != std::string::npos)
+    else if (stage::BoatTour(st))
         kind = 3;
     else if (st.find("PhotoStudio") != std::string::npos)
         kind = 4;
@@ -118,15 +118,25 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         place_bar_lab = "Waiting for the game";
         place_bar_ic = "module:acnh/icon/menu/Timer?s=48";
         break;
-    case 3:
-        rib = "Boat tour island";
+    case 3: {
+        const bool de = lang == static_cast<int>(Lang::EUde);
+        rib = de ? "Bootstour-Insel" : "Boat tour island";
+        // WHY: the pipeline's patch_v5typesize.py sizes the title's plate from the first plain string given to ta here, so the English one comes first and alone
         ta = "Worth doing here";
-        a = {{Menu("Haniwa"), "Gyroids", "dig up the cracks"},
-             {Menu("HaniwaPiece"), "Gyroid fragment", "buried on every island"},
-             {Menu("OreStone"), "Rocks", "stone, clay and iron"},
-             {Menu("Net"), "Bugs to catch", "this month's bugs"},
-             {Menu("Fishingrod"), "Sea fish to catch", "this month's sea fish"}};
+        if (de)
+            ta = "Lohnt sich hier";
+        // WHY: some of Kapp'n's islands have a season of their own, for bugs and fish too (KappeiTourInfoParam)
+        const bool known = wild.ok, same = known && (!wild.tour || wild.mo == s.mo);
+        const auto season = [&](const char* here) {
+            return !known ? std::string{de ? "Saison unbekannt" : "season not known"} : same ? std::string{here} : (de ? "wie im " : "as in ") + MonthName(wild.mo);
+        };
+        a = {{Menu("Haniwa"), de ? "Gyroiden" : "Gyroids", de ? "Risse aufgraben" : "dig up the cracks"},
+             {Menu("HaniwaPiece"), de ? "Gyroid-Fragment" : "Gyroid fragment", de ? "im Boden vergraben" : "buried in the ground"},
+             {Menu("OreStone"), de ? "Felsen" : "Rocks", de ? "Stein, Lehm, Eisen" : "stone, clay and iron"},
+             {Menu("Net"), de ? "Insekten fangen" : "Bugs to catch", season(de ? "Arten dieses Monats" : "this month's bugs")},
+             {Menu("Fishingrod"), de ? "Meeresfische angeln" : "Sea fish to catch", season(de ? "Arten dieses Monats" : "this month's sea fish")}};
         break;
+    }
     case 4: {
         rib = "Harv's island";
         ta = "Plaza stalls";
@@ -161,7 +171,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             } else if (s.visitor_ok && s.visitor_today > 0 && !lab.empty() && s.visitor_label == lab) {
                 r.sub = "on your plaza today", r.v = "closed", r.dim = 1, order = 100000;
             } else if (s.clock_ok) {
-                const auto st = shops::At(shops::HoursOf(k.shop, shops::kOrdinance), s.h, s.mi);
+                const auto st = shops::At(shops::kHours[static_cast<size_t>(k.shop)], s.h, s.mi);
                 if (st.open)
                     r.v = HourWord(st.hour), r.sub = k.shop == 7 ? std::string{k.sub} : "until " + HourWord(st.hour),
                     r.bell = k.shop == 7 ? 1 : 0, order = st.left;
@@ -249,15 +259,17 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
             const std::string& pic;
             const char* name;
         } kShop[] = {{0, kLeaf, "Nook's Cranny"}, {1, kTailor, "Able Sisters"}};
-        for (const auto& k : kShop) {
-            Row r{k.pic, k.name};
-            if (s.clock_ok) {
-                const auto st = shops::At(shops::HoursOf(k.shop, shops::kOrdinance), s.h, s.mi);
-                r.sub = ShopLine(st);
-                if (!st.open)
+        for (const auto& k : kShop)
+            if (const auto st = s.clock_ok ? shops::Now(k.shop, Ordinance(), s.h, s.mi) : std::nullopt) {
+                Row r{k.pic, k.name};
+                r.sub = ShopLine(*st);
+                if (!st->open)
                     r.v = "closed", r.dim = 1;
+                a.push_back(std::move(r));
             }
-            a.push_back(std::move(r));
+        if (const bool german = lang == static_cast<int>(Lang::EUde); a.empty()) {
+            a.push_back({kLeaf, kShop[0].name, german ? "Zeiten an der Tür" : "hours: on the door"});
+            a.push_back({kTailor, kShop[1].name, german ? "hier auch" : "here too"});
         }
         a.push_back({std::string{Key} + "ui/icon/bellc?s=44", "Your wallet", "bells to spend here",
                      s.wallet >= 0 ? Num(s.wallet) : ""});

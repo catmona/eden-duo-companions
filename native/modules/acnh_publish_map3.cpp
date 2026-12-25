@@ -5,6 +5,7 @@
 #include "acnh_publish_detail.h"
 
 #include <algorithm>
+#include <numeric>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -13,8 +14,10 @@
 
 #include "acnh_bcsv.h"
 #include "acnh_catalog.h"
+#include "acnh_crit_sky.h"
 #include "acnh_critters.h"
 #include "acnh_lang.h"
+#include "acnh_tour_list.h"
 #include "acnh_museum.h"
 
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
@@ -67,7 +70,7 @@ bool AfterOf(uint32_t a) {
 bool WordStart(uint32_t a, uint32_t b) {
     return MayPart(a, b) && !Hira(b) && (Kata(a) != Kata(b) || Hira(a) || Unspaced(a) != Unspaced(b));
 }
-// WHY: the last words the game's German ItemName lists use in 2 or more compounds, then those of its Dutch creatures; without one a name is cut at a plain syllable
+// WHY: the last words the game's German ItemName lists use in 2 or more compounds, then those of its German and its Dutch creatures; without one a name is cut at a plain syllable
 constexpr std::string_view Tails[] = {
     "modell", "boden", "tapete", "kleid", "wand", "teppich", "spross", "setzling", "rucksack", "tisch", "brille",
     "schirm", "schuhe", "shirt", "tasche", "jacke", "stiefel", "türkranz", "gemälde", "türschild", "mütze",
@@ -81,8 +84,14 @@ constexpr std::string_view Tails[] = {
     "kostüm", "anlage", "jeanshose", "pullover", "robe", "hocker", "geschenk", "shorts", "weste", "trägertop",
     "strickmütze", "laterne", "kissen", "kanne", "skulptur", "hängelampe", "kuchen", "dose", "werkzeugkasten",
     "hortensienspross",
-    "vlinder", "sprinkhaan", "kever", "schelp", "garnaal", "kreeft", "inktvis", "pissebed", "anemoon", "komkommer",
+    "schwanz", "schrecke", "anbeterin", "mantis", "larvenhaut", "jungfer", "grille", "käfer", "hirschkäfer", "wanze",
+    "skarabäus", "schneeflocke", "fragment", "feder", "schildkröte", "krabbe", "schmerle", "barsch", "fisch", "hecht",
+    "kopf", "flosser", "schnapper", "makrele", "alge", "muschel", "wurm", "strudelwurm", "schreckenkrebs", "schwamm",
+    "tintenfisch",
+    "vlinder", "sprinkhaan", "kever", "schelp", "garnaal", "kreeft", "inktvis", "pijlinktvis", "pissebed", "anemoon", "komkommer",
     "makreel", "goudvis", "schildpad", "beestje", "mandje",
+    "page", "rijder", "waterwants", "schildwants", "hertkever", "blaadje", "bloesemblaadje", "veer", "ooggoudvis", "kruiper", "grondel",
+    "kopvis", "doopvontschelp",
 };
 struct Cp {
     size_t at;
@@ -222,18 +231,24 @@ std::vector<WordCut> WordStarts(const std::string& t) {
 }
 
 // WHY: the runtime wraps a name past NameFits on its own and the lab does not, so the break is made here for both
-std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* extra, NameCuts cuts) {
+std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int* extra, NameCuts cuts, bool words_first) {
     *extra = 0;
     const int fit = NameFits(wrap);
     std::vector<std::string> lines;
     const bool unspaced = WithoutSpaces(t);
     bool done = false;
+    const auto attempt = [&](int n, NameCuts how) {
+        if (done || (how > cuts && !(unspaced && how == NameCuts::Seams)) || (n > 2 && cuts == NameCuts::None))
+            return;
+        lines.clear();
+        done = Lines(w, t, px, fit, n, how, unspaced, &lines);
+    };
+    if (words_first)
+        for (const int n : {2, 3})
+            attempt(n, NameCuts::None);
     for (const int n : {2, 3})
         for (const NameCuts how : {NameCuts::None, NameCuts::Seams, NameCuts::Syllables})
-            if (!done && (how <= cuts || (unspaced && how == NameCuts::Seams)) && (n == 2 || cuts != NameCuts::None)) {
-                lines.clear();
-                done = Lines(w, t, px, fit, n, how, unspaced, &lines);
-            }
+            attempt(n, how);
     if (!done) {
         *extra = 1;
         size_t sp = t.find(' ');
@@ -249,7 +264,10 @@ std::string BreakName(TextWidth& w, const std::string& t, int px, int wrap, int*
 }
 
 namespace {
-constexpr int MusTextW = 198, NameLine = 22;
+// WHY: patch_r1223fu30.py _museum_tiles draws the names this wide, "horned beetle" needs it
+constexpr int MusNameW = 208;
+constexpr int NoGiveUp = 106;
+constexpr int NameLine = 22, NameRise = 28;
 
 bool Prop(const char* name) {
 #if EDEN_ACNH_DIAGNOSTICS && defined(__ANDROID__)
@@ -273,37 +291,14 @@ std::string Lower(std::string s) {
     return s;
 }
 
-std::string ClockText(int h, bool de) {
-    h = ((h % 24) + 24) % 24;
-    return de ? std::to_string(h) + " Uhr"
-              : std::to_string(h % 12 == 0 ? 12 : h % 12) + (h < 12 ? " AM" : " PM");
-}
-
-// WHY: the game day turns at 5 AM
-std::vector<int> HoursLeft(int h) {
-    std::vector<int> v;
-    for (int x = h;; x = (x + 1) % 24) {
-        v.push_back(x);
-        if (x == 4 || v.size() >= 24)
-            break;
-    }
-    return v;
-}
-
-std::string WhenText(uint32_t hrs, int h, bool de, bool* now) {
-    *now = hrs & (1u << h);
-    if (hrs == 0xffffffu)
+std::string WhenText(const critday::Stay& stay, int need, int h, bool de) {
+    if (stay.any)
         return de ? "ganztags" : "all day";
-    if (*now) {
-        int e = h, n = 0;
-        while (n < 24 && (hrs & (1u << ((e + 1) % 24))))
-            e = (e + 1) % 24, ++n;
-        return (de ? "bis " : "until ") + ClockText(e + 1, de);
-    }
-    for (const int x : HoursLeft(h))
-        if (hrs & (1u << x))
-            return (de ? "ab " : "from ") + ClockText(x, de);
-    return {};
+    if (stay.from != h)
+        return (de ? "ab " : "from ") + critday::ClockWord(stay.from % 24, de);
+    return stay.all_day  ? (de ? "ganztags" : "all day")
+           : stay.by_sky ? critday::WhileText(need, de)
+                         : (de ? "bis " : "until ") + critday::ClockWord(stay.to % 24, de);
 }
 
 const char* KindWord(int k, bool de) {
@@ -346,17 +341,21 @@ void FossilSplit(const std::string& en, std::string& set, std::string& part) {
 void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     const bool force = Prop("debug.acnh.museum");
-    const bool ok = cat && lang >= 0 && mus_known && !wings[0].items.empty();
-    const bool clk = ok && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12;
+    const bool ok = cat && lang >= 0 && mus_known && s.donated_ok && !wings[0].items.empty();
+    const bool clk = ok && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 &&
+                     CritterHoursRead(*cat, 0) && CritterHoursRead(*cat, 1) && CritterHoursRead(*cat, 2);
     const bool here = force || s.stage_name.starts_with("IdrMuseum");
     if (here && !mm_was)
         mm_visit = (mm_visit + 1) % 900;
     mm_was = here;
     uint64_t key = Mix(0x3a43, static_cast<uint64_t>(lang + 2));
     key = Mix(key, (uint64_t(ok) << 1) | uint64_t(clk) | (uint64_t(force) << 2) | (uint64_t(here) << 3) |
-                       (uint64_t(mm_visit) << 4));
-    key = Mix(key, clk ? (uint64_t(s.mo) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
+                       (uint64_t(mm_visit) << 4) | (uint64_t(s.clock_ok) << 32));
+    key = Mix(key, clk ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
+    key = Mix(key, (static_cast<uint64_t>(s.y) << 16) | (static_cast<uint64_t>(s.hemi + 1) << 8) | (s.case_table ? 1 : 0));
+    key = Mix(key, WeatherKey());
     key = Mix(key, mus_key);
+    key = Mix(key, (uint64_t(s.reg_y) << 16) | (uint64_t(s.reg_m) << 8) | s.reg_d);
     if (o_mm.key == key)
         return;
     o_mm.Clear();
@@ -407,35 +406,51 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     }
     o.I("mm.give.n", ok ? give : -1);
     o.T("mm.give.more", ok && mus_give.size() > 4
-                            ? (de ? "und " + std::to_string(mus_give.size() - 4) + " weitere"
+                            ? (de ? "und " + std::to_string(mus_give.size() - 4) + (mus_give.size() == 5 ? " weiteres" : " weitere")
                                   : "and " + std::to_string(mus_give.size() - 4) + " more")
                             : "");
     struct Row {
         int k;
         uint16_t uid, item;
         int64_t price;
-        uint32_t hrs;
+        critday::Stay stay;
+        int need;
     };
-    std::vector<Row> now, later;
+    std::vector<Row> now, later, missing;
+    int unsure = 0, open = 0, open_bugs = 0;
+    const std::vector<int> sky = WeatherDay();
     if (clk)
         for (int k = 0; k < 3; ++k)
             for (const auto& c : cat->Critters(k)) {
-                const uint32_t hrs = CritterHours(*cat, k, c.item, s.mo, s.hemi);
-                if (!hrs)
-                    continue;
+                const critday::Months m = CritterMonths(*cat, k, c.item, s);
+                const int need = CritterWeather(*cat, k, c.item);
+                const bool maybe = !donated.contains(c.item) && critday::At(m, need, sky, s.h, s.h) == facts::May::Unknown;
+                open += maybe;
+                open_bugs += k != 1 && maybe;
+                unsure += sky.size() == 24 && maybe;
+                const critday::Stay stay = critday::Next(m, need, sky, s.h, s.h, 24);
                 const auto* it = cat->FindItem(c.item);
-                const Row r{k, c.uid, c.item, it && it->price > 0 ? it->price / 4 : 0, hrs};
-                bool out_now = false;
-                const bool today = !WhenText(hrs, s.h, de, &out_now).empty();
-                if (!donated.contains(c.item)) {
-                    if (out_now)
-                        now.push_back(r);
-                    else if (today)
-                        later.push_back(r);
-                }
+                const Row r{k, c.uid, c.item, it && it->price > 0 ? it->price / 4 : 0, stay, need};
+                if (!donated.contains(c.item) && std::find(mus_give.begin(), mus_give.end(), c.item) == mus_give.end())
+                    missing.push_back(r);
+                if (!stay)
+                    continue;
+                if (!donated.contains(c.item))
+                    (stay.from == s.h ? now : later).push_back(r);
             }
-    const auto by_price = [](const Row& a, const Row& b) { return a.price > b.price; };
+    const auto by_price = [](const Row& a, const Row& b) { return a.stay.any != b.stay.any ? b.stay.any : a.price > b.price; };
     std::stable_sort(now.begin(), now.end(), by_price);
+    std::vector<critday::Soon> soon;
+    if (now.empty() && !missing.empty()) {
+        std::vector<int> todo(missing.size());
+        std::iota(todo.begin(), todo.end(), 0);
+        const auto of = [&](int i) -> const Row& { return missing[static_cast<size_t>(i)]; };
+        soon = critday::Sort(todo, s.mo, s.h, sky, [&](int i) { return CritterMonths(*cat, of(i).k, of(i).item, s); }, [&](int i) { return of(i).need; },
+                             [&](int i, int mo) { return CritterHours(*cat, of(i).k, of(i).item, mo, s.hemi); }).soon;
+    }
+    std::vector<Row> shown = now;
+    for (const critday::Soon& c : soon)
+        shown.push_back(missing[static_cast<size_t>(c.i)]);
     const auto pic = [](const Row& r, int w, int h) {
         return std::string{Key} + "ui/crit/pic/" + std::to_string(r.k) + "/" + std::to_string(r.uid) +
                "?w=" + std::to_string(w) + "&h=" + std::to_string(h);
@@ -446,6 +461,10 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         std::string t;
         if (clk && (nb || ns)) {
             t = (de ? "Museum: " : "Museum: ") + std::to_string(nb + ns) + (de ? " jetzt zu fangen" : " to catch now");
+        } else if (clk && open_bugs && sky.size() != 24) {
+            t = de ? "Museum: Was da ist, hängt vom Wetter ab" : "Museum: what is out depends on the weather";
+        } else if (clk && open_bugs) {
+            t = de ? "Museum: bei Schnee unsicher, was da ist" : "Museum: not sure what is out in the snow";
         } else if (clk) {
             t = de ? "Museum: alle Insekten und Meerestiere von jetzt gespendet"
                : "Museum: all bugs and sea creatures out now donated";
@@ -453,7 +472,30 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
         o.T("mm.bar", t);
         o.I("mm.bar.ok", t.empty() ? 0 : 1);
     }
-    const size_t rows = std::min<size_t>(now.size(), 5);
+    const int up = ok && !give ? -NoGiveUp : 0;
+    size_t rows = std::min<size_t>(shown.size(), 5);
+    std::string out_name[5];
+    int more_lines[5] = {}, row_lines[3] = {}, row_dy[3] = {};
+    const auto break_names = [&] {
+        for (size_t i = 0; i < rows; ++i)
+            out_name[i] = BreakName(widths, name(shown[i].item), 26, MusNameW, &more_lines[i], NameCuts::Syllables, true);
+        return std::count_if(more_lines, more_lines + rows, [](int n) { return n > 0; });
+    };
+    const auto broken = break_names();
+    // WHY: a name grows upward: the third row has room for one line more, else two taller rows fill the card
+    const int* two = std::find(more_lines, more_lines + 5, 1);
+    if (rows == 5 && broken == 1 && two != more_lines + 5 && soon.empty()) {
+        const auto at = shown.begin() + (two - more_lines);
+        std::rotate(at, at + 1, shown.begin() + 5);
+        break_names();
+        row_dy[2] = NameRise / 2;
+    } else {
+        rows = broken ? std::min<size_t>(rows, 4) : rows;
+        for (size_t i = 0; i < rows; ++i)
+            row_lines[i / 2] = std::max(row_lines[i / 2], more_lines[i]);
+        row_dy[0] = row_lines[0] ? row_lines[0] * NameRise - 8 : 0;
+        row_dy[1] = row_dy[0] + row_lines[1] * NameRise;
+    }
     for (size_t i = 0; i < 5; ++i) {
         const std::string p = "mm.out." + std::to_string(i) + ".";
         if (i >= rows) {
@@ -461,33 +503,47 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
                 o.T(p + f, "");
             o.I(p + "bx", 0);
             o.I(p + "ny", 0);
+            o.I(p + "dy", 0);
+            o.I(p + "iy", 0);
             continue;
         }
-        const Row& r = now[i];
+        const Row& r = shown[i];
         const CritterInfo info = FindCritterInfo(*cat, r.k, r.item);
-        bool on = false;
         std::string place = r.k == 2 ? (de ? "Tauchen" : "Diving") : info.place[de ? 1 : 0];
-        const std::string when = WhenText(r.hrs, s.h, de, &on);
-        const auto join = [&] { return place + (place.empty() ? "" : ", ") + when; };
+        const std::string when = soon.empty() ? WhenText(r.stay, r.need, s.h, de)
+                                 : soon[i].when == critday::When::Today ? (de ? "Ab " : "From ") + critday::ClockWord(soon[i].at, de)
+                                                                        : SoonText(r.k, r.item, soon[i], s);
+        const auto join = [&] { return soon.empty() && !place.empty() ? place + ", " + when : when; };
         // WHY: the line under the name is one line (pipeline patch_rdmap1.py MUS_W) so the price row stays level across the row
-        if (DrawnW(widths, join(), 20) > NameFits(MusTextW))
-            place = place.substr(0, place.find(" ("));
-        std::string sub = DrawnW(widths, join(), 20) > NameFits(MusTextW) ? when : join();
-        int two = 0;
-        const std::string nm = BreakName(widths, name(r.item), 26, MusTextW, &two, NameCuts::None);
+        if (DrawnW(widths, join(), 20) > NameFits(MusNameW))
+            place = info.near[de ? 1 : 0];
+        std::string sub = DrawnW(widths, join(), 20) > NameFits(MusNameW) ? when : join();
         o.T(p + "icon", pic(r, 96, 58));
-        o.T(p + "name", nm);
-        o.I(p + "ny", two ? -28 : 0);
+        o.T(p + "name", out_name[i]);
+        o.I(p + "ny", up + row_dy[i / 2] - more_lines[i] * NameRise);
+        o.I(p + "dy", up + row_dy[i / 2]);
+        o.I(p + "iy", up + row_dy[i / 2] - more_lines[i] * NameRise / 2);
         o.T(p + "sub", sub);
         o.T(p + "price", r.price ? Num(r.price) : "");
         o.I(p + "bx", r.price ? -DrawnW(widths, Num(r.price), 26) : 0);
     }
-    o.I("mm.out.n", clk ? static_cast<int64_t>(rows) : -1);
+    o.I("mm.out.n", lang < 0 ? -1 : static_cast<int64_t>(rows));
+    o.T("mm.lost", ok || lang < 0 ? "" : de ? "Die Museumsliste ist gerade nicht lesbar\nSie erscheint, sobald deine Insel geladen ist" : "The museum's list can't be read right now\nIt shows up once your island is loaded");
+    o.I("mm.up", up);
+    o.T("mm.out.t", soon.empty() ? (de ? "Jetzt da, fehlt noch" : "Out now, not donated") : de ? "Demnächst" : "Coming up");
+    o.T("mm.none", rows || !ok ? "" : !clk ? CrittersUnread(s, de) : got == all ? (de ? "Das Museum hat alle Tiere" : "The museum has every critter") : de ? "Sonst fehlt nichts" : "Nothing else is missing");
     std::string more;
-    if (clk && (now.size() > rows || !later.empty())) {
+    if (!soon.empty()) {
+        more = unsure ? (de ? "Bei Schnee unsicher, was da ist" : "Not sure what is out in the snow")
+               : open ? (de ? "Was da ist, hängt vom Wetter ab" : "What is out depends on the weather")
+               : de   ? "Alles, was jetzt da ist, ist gespendet"
+                      : "Everything out now is donated";
+        if (soon.size() > rows)
+            more += ", " + std::to_string(soon.size() - rows) + (de ? " weitere später" : " more to come");
+    } else if (clk && (now.size() > rows || !later.empty())) {
         const size_t m = now.size() - rows;
         if (m)
-            more = std::to_string(m) + (de ? " weitere jetzt da" : " more out now");
+            more = std::to_string(m) + (de ? MoreDe(static_cast<int>(m), now[rows].k) : " more") + (de ? " jetzt da" : " out now");
         if (!later.empty())
             more += (more.empty() ? "" : ", ") + std::to_string(later.size()) +
                     (de ? " später heute" : " later today");
@@ -542,7 +598,7 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
     }
     o.I("mm.fos.n", ok ? static_cast<int64_t>(fos) : -1);
     o.T("mm.fos.more", sets.size() > fos ? (de ? "und " : "and ") + std::to_string(sets.size() - fos) +
-                                               (de ? " weitere" : " more")
+                                               (de ? (sets.size() == fos + 1 ? " weiteres" : " weitere") : " more")
                                          : "");
 }
 
@@ -550,14 +606,20 @@ void Publisher::BuildMuseumPage(const live::LiveSnapshot& s) {
 void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     Catalog* cat = services.catalog;
     const bool force = Prop("debug.acnh.mystery");
-    const bool on = force || s.stage_name.starts_with("MysteryTour");
-    const bool clk = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12;
+    const bool on = force || stage::NookTour(s.stage_name);
+    const bool clk = cat && lang >= 0 && s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12 &&
+                     CritterHoursRead(*cat, 0) && CritterHoursRead(*cat, 1) && CritterHoursRead(*cat, 2) && wild.ok;
     if (on && !mz_was)
         ++mz_visit;
     mz_was = on;
+    const bool bare = on && FindTourPreset(cat, stage::OnTour(s.stage_name) ? s.tour_id : -1, stage::BoatTour(s.stage_name)).field < 0;
     uint64_t key = Mix(0x3157, static_cast<uint64_t>(lang + 2));
+    key = Mix(key, (bare ? 1 : 0) | (mz_guest ? 2 : 0));
     key = Mix(key, (uint64_t(on) << 1) | uint64_t(clk) | (uint64_t(mz_visit) << 2));
-    key = Mix(key, clk ? (uint64_t(s.mo) << 16) | (uint64_t(s.h) << 8) | uint64_t(s.hemi + 1) : 0);
+    key = Mix(key, s.case_table != nullptr);
+    key = Mix(key, WildKey());
+    key = Mix(key, clk ? (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) | (uint64_t(s.h) << 8) : 0);
+    key = Mix(key, (uint64_t(s.clock_ok) << 32) | uint64_t(s.hemi + 1));
     key = Mix(key, xs.collect_ok ? MixBytes(1, xs.collect_bits.data(), xs.collect_bits.size()) : 0);
     const int slots = std::min<int>(s.pocket_slots, 40);
     key = Mix(key, s.pockets_ok ? 1 : 0);
@@ -570,105 +632,186 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     Out& o = o_mz;
     o.I("mz.on", on ? 1 : 0);
     o.I("mz.visit", mz_visit);
+    o.I("mz.guest", mz_guest ? 1 : 0);
     const bool de = lang == static_cast<int>(Lang::EUde);
     const Lang l = static_cast<Lang>(std::max(lang, 0));
     const bool ok = on && clk && xs.collect_ok;
     o.I("mz.ok", ok ? 1 : 0);
+    std::string why;
+    if (on && lang >= 0 && !ok)
+        why = cat && !clk ? CrittersUnread(s, de)
+              : de        ? "Was du schon gefangen hast, ist nicht bekannt\nEs erscheint, sobald deine Insel geladen ist"
+                          : "What you've caught so far isn't known\nIt shows up once your island is loaded";
+    o.T("mz.why", why);
+    std::string stays;
+    if (ok && wild.tour && wild.mo != s.mo)
+        stays = MonthName(wild.mo) + ", " + critday::ClockWord(wild.h, de);
+    else if (ok && wild.tour && !tourwild::SameSlot(wild.h, s.h))
+        stays = critday::ClockWord(wild.h, de);
+    // WHY: MysteryTourParam gives some islands fewer kinds of insects and fish, and the island that is not read can be one of them
+    const std::string as_at = stays.empty() ? stays : (de ? (wild.mo != s.mo ? "Wie im " : "Wie um ") : wild.mo != s.mo ? "As in " : "As at ") + stays;
+    o.T("mz.when", !ok                     ? std::string{}
+                   : wild.open && !stays.empty() ? as_at + (de ? ", evtl. weniger Tiere" : ", maybe fewer critters")
+                   : wild.clock && wild.open ? (de ? "Tiere wie auf deiner Insel, evtl. weniger" : "Critters as on your island, maybe fewer")
+                   : wild.clock              ? (de ? "Monat und Uhrzeit wie auf deiner Insel" : "Same month and hour as on your island")
+                   : !stays.empty()          ? (de ? "Für die Tiere ist es " : "For critters it's ") + stays
+                   : wild.open               ? (de ? "Manche Inseln haben weniger Tiere" : "Some islands have fewer critters")
+                                             : std::string{});
     struct Row {
         uint16_t uid, item;
         int64_t price;
+        bool dry = false;
     };
     std::vector<Row> kind_rows[3], kind_finds[3];
+    int wet[3] = {}, dry[3] = {};
+    const auto in_book = [&](int k, uint16_t item) {
+        const auto& book = cat->Critters(k);
+        return std::any_of(book.begin(), book.end(), [&](const auto& c) { return c.item == item; });
+    };
     for (int k = 0; k < 3; ++k) {
         std::vector<Row>& rows = kind_rows[k];
         std::vector<Row>& finds = kind_finds[k];
         if (ok)
             for (const auto& c : cat->CritterRows(k)) {
-                if (xs.Collected(c.item) || !(CritterHours(*cat, k, c.item, s.mo, s.hemi) & (1u << s.h)))
+                if (xs.Collected(c.item))
                     continue;
+                if (!WildMonths(k, c.uid, c.item, s).Out(s.h))
+                    continue;
+                // WHY: the tour island's own weather is not read, so what needs rain is not promised there
+                if (k < 2 && (!in_book(k, c.item) || CritterWeather(*cat, k, c.item) == 4)) {
+                    wet[k] += in_book(k, c.item);
+                    continue;
+                }
                 const auto* it = cat->FindItem(c.item);
                 if (!it || !museum::Takes(k, it->res_name)) {
                     if (it && k == 2)
                         finds.push_back({c.uid, c.item, 0});
                     continue;
                 }
-                // WHY: the two dived ones stand in the fish table
-                if (const std::string en = k == 1 ? cat->ItemName(Lang::USen, c.item) : std::string{}; en == "squid" || en == "sea butterfly")
-                    continue;
-                rows.push_back({c.uid, c.item, it->price > 0 ? it->price / 4 : 0});
+                const bool hides = k < 2 && CritterWeather(*cat, k, c.item) == 3;
+                dry[k] += hides;
+                rows.push_back({c.uid, c.item, it->price > 0 ? it->price / 4 : 0, hides});
             }
         std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.price > b.price; });
     }
-    // WHY: the column beside the map is 892 px from the first pill to 18 px above the card's bottom; rows fill it
-    constexpr int PerRow = 2, MaxRows = 6, HeadH = 72, RowH = 80, RowGap = 18, BandGap = 35, EmptyH = 28, MoreGap = 18,
-                  MoreH = 20, ColumnH = 892;
+    // WHY: patch_r1223fu30.py: the column beside the map is 881 px from the first pill, 18 px under the card's frame, to 18 px above it, 416 px wide from x 786; without a map the card runs from x 20 to x 1226
+    constexpr int ListX = 786, ListW = 416, WideX = 44, WideW = 1158, ColGap = 24, Icon = 56, ColumnH = 881, CardFoot = 47, CardH = ColumnH + CardFoot, CardBox = 934,
+                  SeaH = 58, SeaGap = 30, ShutH = 170, GuestY = 724, GuestH = 224, CardGap = 20, CardDrop = 6, NoneH = 24, MoreGap = 18, MoreH = 20, Pool = 36, Disc = 48, Free = -1, Taken = -2;
+    const int kinds = static_cast<int>(!kind_rows[0].empty()) + static_cast<int>(!kind_rows[1].empty()) + static_cast<int>(!kind_rows[2].empty());
+    const int block_w = bare && kinds ? (WideW - ColGap * (kinds - 1)) / kinds : ListW;
+    tourlist::Sizes sizes;
+    sizes.per = !bare ? 2 : kinds == 3 ? 1 : kinds == 2 ? 2 : 4;
+    sizes.room = ColumnH - (bare ? SeaH + (mz_guest ? GuestH : 0) : 0);
+    sizes.pool = Pool;
+    sizes.side = bare;
+    static_assert(ListW / 2 - Icon == MzNameW);
+    const int per = sizes.per, cell_w = block_w / per, name_w = cell_w - Icon;
     std::vector<std::string> names_k[3];
-    std::vector<int> extra_k[3], row_h[3], row_at[3];
+    std::vector<int> extra_k[3], slot_k[3];
+    tourlist::Kind lists[3];
     for (int k = 0; k < 3; ++k) {
-        for (size_t i = 0; i < kind_rows[k].size() && i < 12; ++i) {
+        lists[k].all = static_cast<int>(kind_rows[k].size());
+        for (size_t i = 0; i < kind_rows[k].size(); ++i) {
+            const std::string title = ItemTitle(s, kind_rows[k][i].item);
             int extra = 0;
-            names_k[k].push_back(BreakName(widths, ItemTitle(s, kind_rows[k][i].item), 20, MzNameW, &extra, NameCuts::Syllables));
-            extra_k[k].push_back(extra);
+            std::string name = BreakName(widths, title, 20, name_w, &extra, NameCuts::Seams);
+            bool wide = false;
+            for (size_t a = 0, e = 0; e != std::string::npos; a = e + 1) {
+                e = name.find('\n', a);
+                wide |= DrawnW(widths, name.substr(a, e - a), 20) > NameFits(name_w);
+            }
+            wide = wide && per > 1;
+            if (wide) {
+                name = BreakName(widths, title, 20, block_w - Icon, &extra, NameCuts::None);
+                slot_k[k].resize((slot_k[k].size() + static_cast<size_t>(per) - 1) / static_cast<size_t>(per) * static_cast<size_t>(per), Free);
+            }
+            slot_k[k].push_back(static_cast<int>(i));
+            names_k[k].resize(slot_k[k].size()), extra_k[k].resize(slot_k[k].size());
+            names_k[k].back() = name, extra_k[k].back() = extra;
+            if (wide)
+                slot_k[k].resize(slot_k[k].size() + static_cast<size_t>(per) - 1, Taken);
         }
-        int at = 0;
-        for (int r = 0; r < MaxRows; ++r) {
-            int h = 52;
-            for (size_t i = static_cast<size_t>(r * PerRow); i < static_cast<size_t>((r + 1) * PerRow) && i < extra_k[k].size(); ++i)
-                h = std::max(h, 40 + NameLine * extra_k[k][i]);
-            row_h[k].push_back(h);
-            row_at[k].push_back(at);
-            at += h + RowGap;
+        for (size_t at = 0; at < slot_k[k].size(); at += static_cast<size_t>(per)) {
+            int more = 0, n = 0;
+            for (size_t i = at; i < std::min(at + static_cast<size_t>(per), slot_k[k].size()); ++i)
+                if (slot_k[k][i] >= 0)
+                    more = std::max(more, extra_k[k][i]), ++n;
+            lists[k].height.push_back(std::max(52, 40 + NameLine * more));
+            lists[k].names.push_back(n);
         }
     }
-    int band_rows[3] = {};
+    bool none_k[3], wet_k[3];
     for (int k = 0; k < 3; ++k)
-        band_rows[k] = kind_rows[k].empty() ? 0 : 1;
-    auto has_more = [&](int k) { return static_cast<int>(kind_rows[k].size()) > band_rows[k] * PerRow; };
-    auto last_top = [&](int k) { return row_at[k][band_rows[k] - 1]; };
-    auto band_h = [&](int k) {
-        return HeadH + (band_rows[k] ? last_top(k) + row_h[k][band_rows[k] - 1] : EmptyH) + (has_more(k) ? MoreGap + MoreH : 0);
+        none_k[k] = ok && kind_rows[k].empty(), wet_k[k] = none_k[k] && wet[k] > 0;
+    const std::string none = tourwild::NoneLine(none_k, wet_k, de);
+    const bool solo = !none.empty() && kinds == 0;
+    // WHY: patch_r1223fu30.py wraps this line at MzMoreW, and beside its picture at ListW - Icon, on up to three lines
+    const int none_fit = NameFits(solo ? ListW - Icon : MzMoreW);
+    int none_lines = none.empty() ? 0 : 1;
+    for (size_t a = 0, end = 0; end < none.size();) {
+        const size_t next = std::min(none.find(' ', end + 1), none.size());
+        if (DrawnW(widths, none.substr(a, next - a), 20) > none_fit && end > a)
+            ++none_lines, a = end + 1;
+        end = next;
+    }
+    const int none_text = NoneH * std::min(none_lines, 3);
+    const int none_h = solo ? std::max(none_text, Disc) : none_text;
+    sizes.below = none_h;
+    // WHY: patch_r1223fu30.py gives this line two rows: how many stand in no row above it, and how many of all of them the rain keeps away
+    const int more_w = NameFits(std::min(MzMoreW, block_w));
+    // WHY: patch_r1223fu30.py _hides draws the small rain picture of the creatures in front of this line, HideMark to its left
+    constexpr int HideMark = 28, HideGap = 14;
+    struct Under {
+        std::string more, hide;
+        int x = 0, y = 0;
     };
-    auto total = [&] { return 2 * BandGap + band_h(0) + band_h(1) + band_h(2); };
-    for (;;) {
-        int best = -1, most = 0;
-        for (int k = 0; k < 3; ++k) {
-            const int hidden = static_cast<int>(kind_rows[k].size()) - band_rows[k] * PerRow;
-            if (band_rows[k] == 0 || band_rows[k] >= MaxRows || hidden <= most)
-                continue;
-            ++band_rows[k];
-            if (total() <= ColumnH)
-                best = k, most = hidden;
-            --band_rows[k];
-        }
-        if (best < 0)
-            break;
-        ++band_rows[best];
-    }
-    for (;;) {
-        int most = 1, cut = -1;
-        for (int k = 0; k < 3; ++k)
-            if (band_rows[k] > most)
-                most = band_rows[k], cut = k;
-        if (total() <= ColumnH || cut < 0)
-            break;
-        --band_rows[cut];
-    }
-    int band_y = 0;
+    const auto more_of = [&](int k, int rows) {
+        const int all = lists[k].all, pn = tourlist::NamesIn(lists[k], rows), left = all - pn;
+        std::string more = left ? (de ? "und " : "and ") + std::to_string(left) + (de ? MoreDe(left, k) : " more") : std::string{};
+        if (pn && wet[k])
+            more += (more.empty() ? "" : ", ") + (de ? "bei Regen noch " + std::to_string(wet[k]) : std::to_string(wet[k]) + " more if it rains");
+        if (!pn || !dry[k])
+            return Under{more};
+        const std::string of = std::to_string(dry[k]) + (de ? " von " : " of ") + std::to_string(all);
+        const std::string need = of + (de ? " nur ohne Regen" : dry[k] == 1 ? " hides from rain" : " hide from rain");
+        if (more.empty())
+            return Under{more, need, HideMark};
+        const int at = DrawnW(widths, more, 20) + HideGap + HideMark;
+        return at + DrawnW(widths, need, 20) <= more_w ? Under{more, need, at} : Under{more, need, HideMark, NoneH};
+    };
+    const auto under = [&](int k, int rows) {
+        const Under u = more_of(k, rows);
+        return u.more.empty() && u.hide.empty() ? 0 : MoreGap + MoreH + u.y;
+    };
+    const tourlist::Fill fill = tourlist::Fit(lists, sizes, under);
+    const int tall = fill.tall + (bare ? SeaH : 0);
+    const int card_h = !ok || (!bare && fill.tall > ColumnH - sizes.slack) ? CardH : tall + CardFoot;
+    o.I("mz.wide", ok && bare ? 1 : 0);
+    o.T("mz.card", std::string{Key} + "ui/card?w=" + (bare ? "1206" : "464") + "&h=" + std::to_string(card_h) + "&r=26&c=fffbe8&e=e2d3a6&t=2&sd=6&box=" + std::to_string(CardBox));
+    o.I("mz.sea.y", fill.tall + SeaGap);
+    o.I("mz.guest.y", !ok ? ShutH + CardGap - GuestY : bare ? card_h - CardDrop + CardGap - GuestY : 0);
+    int band_y = 0, block = 0, at_slot = 0;
     for (int k = 0; k < 3; ++k) {
         const std::vector<Row>& rows = kind_rows[k];
         const std::vector<Row>& finds = kind_finds[k];
         const std::string p = "mz." + std::to_string(k) + ".";
-        o.I(p + "y", band_y);
-        const int top_y = band_y;
-        o.I(p + "rows", band_rows[k]);
-        o.I(p + "my", band_rows[k] > 0 ? top_y + last_top(k) + row_h[k][band_rows[k] - 1] + MoreGap - RowH : top_y);
-        band_y += band_h(k) + BandGap;
+        const int top_y = band_y, rows_k = fill.rows[k], rows_h = tourlist::RowsH(lists[k], rows_k, fill.gap);
+        const int x = bare && rows_k ? WideX + block * (block_w + ColGap) - ListX : 0;
+        block += rows_k ? 1 : 0;
+        o.I(p + "x", x);
+        o.I(p + "y", top_y);
+        o.I(p + "rows", rows_k);
+        o.I(p + "dash", rows_k && top_y ? 1 : 0);
+        o.I(p + "my", top_y + rows_h + MoreGap);
+        if (!bare && rows_k)
+            band_y += sizes.head + rows_h + under(k, rows_k) + sizes.band;
         o.I(p + "n", ok ? static_cast<int64_t>(rows.size()) : -1);
-        o.T(p + "none", ok && rows.empty() ? (de ? "Gerade nichts Neues" : "Nothing new out now") : "");
         static const char* const En[] = {"bugs", "fish", "sea creatures"};
         static const char* const De[] = {"Insekten", "Fische", "Meerestiere"};
         const int64_t top = rows.empty() ? 0 : rows.front().price;
-        const std::string head = ok ? std::to_string(rows.size()) + " " + (de ? De : En)[k] +
+        static const char* const OneEn[] = {"bug", "fish", "sea creature"};
+        static const char* const OneDe[] = {"Insekt", "Fisch", "Meerestier"};
+        const std::string head = ok ? std::to_string(rows.size()) + " " + (rows.size() == 1 ? (de ? OneDe : OneEn) : (de ? De : En))[k] +
                                           (top > 0 ? (de ? ", bis" : ", up to") : "")
                                     : "";
         o.T(p + "head", head);
@@ -686,35 +829,50 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
             for (size_t i = 0; i < n; ++i)
                 names += (i ? ", " : "") + ItemTitle(s, rows[i].item);
             if (n < rows.size())
-                names += (de ? " und " : " and ") + std::to_string(rows.size() - n) + (de ? " weitere" : " more");
+                names += (de ? " und " : " and ") + std::to_string(rows.size() - n) + (de ? MoreDe(static_cast<int>(rows.size() - n), k) : " more");
             names += tail;
             if (DrawnW(widths, names, 20) <= 600) // WHY: about 10% of the room is kept for the runtime font
                 break;
         }
         o.T(p + "names", names);
-        const size_t pn = std::min<size_t>(rows.size(), static_cast<size_t>(band_rows[k] * PerRow));
-        o.I(p + "pn", static_cast<int64_t>(pn));
-        o.T(p + "more", rows.size() > pn ? (de ? "und " : "and ") + std::to_string(rows.size() - pn) +
-                                               (de ? " weitere" : " more")
-                                         : std::string{});
-        for (size_t i = 0; i < 12; ++i) {
-            const std::string q = p + std::to_string(i) + ".";
-            o.T(q + "pic", i < pn ? std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" +
-                                        std::to_string(rows[i].uid) + "?w=72&h=72"
-                                  : std::string{});
-            const int at = top_y + (i / PerRow < MaxRows ? row_at[k][i / PerRow] : 0) - static_cast<int>(i / PerRow) * RowH;
-            o.T(q + "name", i < pn ? names_k[k][i] : std::string{});
-            o.I(q + "ny", at);
-            o.I(q + "dy", at);
-            o.I(q + "py", at + (i < pn ? extra_k[k][i] * NameLine : 0));
-            const std::string price = i < pn && rows[i].price > 0 ? Num(rows[i].price) : std::string{};
-            o.T(q + "price", price);
-            o.I(q + "bx", price.empty() ? 0 : -DrawnW(widths, price, 26));
+        o.I(p + "pn", tourlist::NamesIn(lists[k], rows_k));
+        const Under u = more_of(k, rows_k);
+        o.T(p + "more", u.more);
+        o.T(p + "hide", u.hide);
+        o.I(p + "hide.on", u.hide.empty() ? 0 : 1);
+        o.I(p + "hx", x + u.x);
+        o.I(p + "hy", top_y + rows_h + MoreGap + u.y);
+        const int cells = rows_k * per;
+        o.I(p + "at", at_slot);
+        o.I(p + "cells", cells);
+        int row_y = top_y;
+        for (int i = 0; i < cells; ++i) {
+            if (i && i % per == 0)
+                row_y += lists[k].height[static_cast<size_t>(i / per - 1)] + fill.gap;
+            const std::string q = "mz.s." + std::to_string(at_slot + i) + ".";
+            const size_t c = static_cast<size_t>(i);
+            const Row* it = c < slot_k[k].size() && slot_k[k][c] >= 0 ? &rows[static_cast<size_t>(slot_k[k][c])] : nullptr;
+            o.I(q + "on", it ? 1 : 0);
+            o.I(q + "dry", it && it->dry ? 1 : 0);
+            o.T(q + "pic", it ? std::string{Key} + "ui/crit/pic/" + std::to_string(k) + "/" + std::to_string(it->uid) + "?w=72&h=72" : std::string{});
+            o.T(q + "name", it ? names_k[k][c] : std::string{});
+            o.I(q + "x", x + i % per * cell_w);
+            o.I(q + "dy", row_y);
+            o.I(q + "py", row_y + (it ? extra_k[k][c] * NameLine : 0));
+            o.I(q + "paid", it && it->price > 0 ? 1 : 0);
+            o.T(q + "price", it && it->price > 0 ? Num(it->price) : std::string{});
         }
-        // WHY: trim=1 drops each menu icon texture's own margin, which differs between tools
-        static const char* const Tool[] = {"Net", "Fishingrod", "ShellFishAsari"};
-        o.T(p + "icon", ok ? std::string{Key} + "icon/menu/" + Tool[k] + "?s=58&trim=1" : std::string{});
+        at_slot += cells;
     }
+    for (int i = at_slot; i < Pool; ++i)
+        for (const char* f : {".on", ".paid", ".dry"})
+            o.I("mz.s." + std::to_string(i) + f, 0);
+    o.T("mz.none", none);
+    o.I("mz.none.on", none.empty() ? 0 : 1);
+    o.I("mz.none.x", bare ? WideX - ListX : 0);
+    o.I("mz.none.y", (bare ? fill.tall - none_h : band_y) + (none_h - none_text) / 2);
+    o.I("mz.none.solo", solo ? 1 : 0);
+    o.I("mz.none.dy", (none_h - Disc) / 2);
     o.T("mz.home.icon", std::string{Key} + "icon/npc/" + NpcLabel("Wilbur") + "?s=96");
     o.T("mz.home.name", Msg("String/Npc/STR_SNpcName", NpcLabel("Wilbur"), "Wilbur"));
     int free = 0;

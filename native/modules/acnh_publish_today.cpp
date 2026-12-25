@@ -31,6 +31,7 @@
 #include "acnh_romfs.h"
 #include "acnh_todo.h"
 #include "acnh_visit_done.h"
+#include "acnh_visit.h"
 
 namespace acnh {
 using namespace pub;
@@ -251,16 +252,8 @@ void Publisher::UpdateDaily(const EdenDsmodHostApi& host, const live::LiveSnapsh
     add("react", xs.daily[D::React] > 0);
     add("stop", xs.daily[D::Stop] > 0);
     add("kicks", xs.daily[D::KicksTalk] > 0 || xs.daily[D::KicksBuy] > 0);
-    // WHY: rain waters every flower; the pattern belongs to the game day, snow does not count
-    bool rained = false;
-    if (gd > 0 && services.catalog && s.weather_today >= 0 && SeasonColumn(s, "Snow") < 1) {
-        const auto hours = services.catalog->WeatherHours(s.weather_today);
-        for (int k = 0; hours.size() == 24 && k <= (s.h + 19) % 24; ++k) {
-            const int t = hours[static_cast<size_t>((5 + k) % 24)];
-            rained = rained || t == 4 || t == 5;
-        }
-    }
-    count("water", field::Watered(xs.field_ok, chk_field, rained));
+    // WHY: rain and snow both water every flower, also when they fell earlier in the game day
+    count("water", field::Watered(xs.field_ok, chk_field, facts::Read(WeatherDay(), s.h).fell));
     add("star", PlayerFlag(s, "PrayStarToday") > 0);
     add("trip", PlayerFlag(s, "KppTakeTourTodayFlag") > 0 || PlayerFlag(s, "DodSingleFlightToday") > 0);
 }
@@ -275,6 +268,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     key = Mix(key, (uint64_t(s.kabu_sun) << 32) | static_cast<uint32_t>(s.weather_today + 1));
     key = Mix(key, (uint64_t(s.y) << 32) | (uint64_t(s.mo) << 24) | (uint64_t(s.d) << 16) |
                        uint64_t(s.h));
+    key = Mix(Mix(key, WeatherKey()), s.clock_ok);
     key = Mix(key, (uint64_t(s.birth_m) << 24) | (uint64_t(s.birth_d) << 16) | s.fruit);
     for (const auto& c : s.caught)
         key = MixBytes(key, c.data(), c.size() * sizeof(c[0]));
@@ -290,7 +284,9 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     key = Mix(key, (uint64_t(xs.nmp_ok) << 40) | static_cast<uint32_t>(xs.five_quest + 1));
     for (const auto& v : xs.visitors)
         key = MixStr(key, v);
-    key = Mix(key, static_cast<uint64_t>(xs.kk_ok));
+    key = Mix(key, (static_cast<uint64_t>(xs.online) << 3) | (static_cast<uint64_t>(s.personal_ok) << 2) |
+                       (static_cast<uint64_t>(xs.kk_ok) << 1) | (s.case_table ? 1 : 0));
+    key = MixBytes(key, s.nmp_bonus.data(), sizeof(s.nmp_bonus));
     key = MixBytes(key, xs.kk_land.data(), xs.kk_land.size() * 2);
     key = MixBytes(key, xs.kk_temp.data(), xs.kk_temp.size() * 2);
     for (const auto& p : xs.kk_players)
@@ -501,7 +497,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     o_today.I("kabu.sun", s.kabu_sun);
     // WHY: the game day runs from 5:00 AM
     const int gwd = s.h <= 4 ? (s.wday + 6) % 7 : s.wday;
-    const int now = s.clock_ok && gwd >= 1 ? (gwd - 1) * 2 + (s.h >= 12 || s.h <= 4 ? 1 : 0) : -1;
+    const int now = s.clock_ok && gwd >= 0 ? facts::TurnipHalf(gwd, s.h) : -1;
     o_today.I("kabu.now", now);
     double vmax = s.kabu_sun;
     for (int i = 0; i < 12; ++i)
@@ -536,9 +532,8 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         // WHY: ShopKabuka slot of the game day; PM from noon, or 0-4 AM of the next calendar day
         const bool sun = gw == 0;
         const int am = gw >= 1 ? (gw - 1) * 2 : 0;
-        const bool pm_time = s.h >= 12 || s.h <= 4;
         const int tam = sun ? (s.kabu_sun > 0) : (gw >= 1 && s.kabu[am + 2] > 0);
-        const int tpm = !sun && gw >= 1 && pm_time && s.kabu[am + 3] > 0;
+        const int tpm = !sun && gw >= 1 && facts::TurnipHalf(gw, s.h) % 2 == 1 && s.kabu[am + 3] > 0;
         o_today.I("chk.sun", sun);
         o_today.I("chk.turn.n", gw < 0 ? 0 : sun ? 1 : 2);
         o_today.I("chk.turn.0", tam);
@@ -547,7 +542,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         o_today.I("chk.turn.0.dms", ChkAutoMs("turn0", tam != 0));
         o_today.I("chk.turn.1.dms", ChkAutoMs("turn1", tpm != 0));
         o_today.I("chk.turn.am", gw >= 1 ? am : -1);
-        o_today.I("chk.turn.pmq", gw >= 1 && !(pm_time && s.kabu[am + 3] > 0) ? am + 1 : -1);
+        o_today.I("chk.turn.pmq", gw >= 1 && !tpm ? am + 1 : -1);
         for (const ChkRow& r : chk_rows) {
             o_today.I("chk.auto." + r.key, r.on);
             o_today.I("chk.auto." + r.key + ".dms", ChkAutoMs("a." + r.key, r.on));
@@ -579,8 +574,8 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     std::erase_if(bd, [&](const auto& b) { return b.first < gdt.d; });
     if (bd.size() > 3)
         bd.resize(3);
-    if (s.clock_ok && s.hemi >= 0 && gdt.m >= 1 && gdt.m <= 12) {
-        const int prev = gdt.m == 1 ? 12 : gdt.m - 1, next = gdt.m == 12 ? 1 : gdt.m + 1;
+    if (s.clock_ok && s.hemi >= 0 && s.mo >= 1 && s.mo <= 12) {
+        const int prev = s.mo == 1 ? 12 : s.mo - 1, next = s.mo == 12 ? 1 : s.mo + 1;
         struct Hit {
             bool got;
             int kind;
@@ -590,7 +585,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         for (int k = 0; k < 3; ++k) {
             const auto& got = s.caught[k];
             for (const auto& c : cat->Critters(k)) {
-                if (!CritterHours(*cat, k, c.item, gdt.m, s.hemi))
+                if (!CritterHours(*cat, k, c.item, s.mo, s.hemi))
                     continue;
                 const bool g = std::find(got.begin(), got.end(), c.item) != got.end();
                 if (!CritterHours(*cat, k, c.item, prev, s.hemi))
@@ -619,8 +614,8 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         std::snprintf(lab, sizeof lab, "%04d", 200 + mo);
         return Msg("LayoutMsg/MenuBookDetail", lab, std::string{MonthShort[mo - 1]} + ".");
     };
-    if (s.clock_ok && gdt.m >= 1 && gdt.m <= 12)
-        o_today.T("mon.name", month(gdt.m));
+    if (s.clock_ok && s.mo >= 1 && s.mo <= 12)
+        o_today.T("mon.name", month(s.mo));
     for (size_t j = 0; j < bd.size(); ++j) {
         const std::string p = "bday." + std::to_string(j) + ".";
         if (bd[j].second.empty()) {
@@ -643,9 +638,9 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         o_today.I(p + "today", bd[j].first == gdt.d);
     }
     // WHY: TodayVisitor 0x27d6b0c; names String/Npc/STR_SNpcName, faces Layout_NpcIcon_<label>; special visitors VisitorSpNpcList 0x24aa590: Celeste, K.K. (not decoded), Daisy Mae, Harvey
-    std::vector<std::string> vis;
+    std::vector<std::string> day;
     if (s.visitor_ok && s.visitor_today > 0 && !s.visitor_label.empty())
-        vis.push_back(s.visitor_label);
+        day.push_back(s.visitor_label);
     // WHY: Celeste and Harvey both call 0x27d4550 first and return 0 on a K.K. day
     const int kk = KkDay(s, xs);
     if (xs.visitors_ok)
@@ -653,11 +648,13 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
             if (kk > 0 && (v == "ows" || v == "spn"))
                 continue;
             if (kk > 0 && v == "boc")
-                vis.push_back("tkkA");
-            vis.push_back(v);
+                day.push_back("tkkA");
+            day.push_back(v);
         }
-    if (kk > 0 && std::find(vis.begin(), vis.end(), "tkkA") == vis.end())
-        vis.push_back("tkkA");
+    if (kk > 0 && std::find(day.begin(), day.end(), "tkkA") == day.end())
+        day.push_back("tkkA");
+    std::vector<std::string> vis = day;
+    std::erase_if(vis, [&](const std::string& v) { return s.clock_ok && visit::Gone(v, s.h); });
     o_today.I("visitor.ok", vis.empty() ? 0 : 1);
     o_today.I("visitor.n", static_cast<int64_t>(std::min<size_t>(vis.size(), 4)));
     for (size_t j = 0; j < 4; ++j) {
@@ -677,7 +674,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     // WHY: patch_r1223fu31.drop_card: the card is DropMore wider and the residents' as much narrower
     const int drop_more = DropMore;
     {
-        std::vector<guest::Guest> guests = GuestsToday(s, vis);
+        std::vector<guest::Guest> guests = GuestsToday(s, day);
         // WHY: the visitors are the home island's; on a trip or on somebody else's island none of them is there
         HomeTile(at_home ? guests : std::vector<guest::Guest>{}, s.h);
         for (size_t k = 0; k < DropPlaces; ++k)

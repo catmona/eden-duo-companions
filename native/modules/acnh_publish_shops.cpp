@@ -45,6 +45,7 @@ void Publisher::BuildShops(const live::LiveSnapshot& s) {
     const uint64_t now = live::NowMs();
     Stand& b = stand;
     const uint64_t key = (static_cast<uint64_t>(ok ? s.h * 60 + s.mi : 2000) << 16) |
+                         (static_cast<uint64_t>(Ordinance()) << 4) |
                          (static_cast<uint64_t>(lang + 1) << 8) | (services.catalog ? 2u : 0u);
     if (b.shops_key != key) {
         b.shops_key = key;
@@ -60,7 +61,7 @@ void Publisher::BuildShops(const live::LiveSnapshot& s) {
         board::Side side{.shops = true, .title = de ? "Läden" : "Shops"};
         side.now = ok ? shops::DayMinute(s.h, s.mi) / 12 * 12 : -1;
         for (int i = 0; i < 8; ++i) {
-            const shops::State st = shops::At(shops::HoursOf(i, shops::kOrdinance), s.h, s.mi);
+            const auto st = shops::Now(i, Ordinance(), s.h, s.mi);
             const std::string label = i ? NpcLabel(Who[i]) : std::string{};
             board::Row r;
             r.name = i == 0   ? std::string{de ? "Nooks Laden" : "Nook's Cranny"}
@@ -68,12 +69,16 @@ void Publisher::BuildShops(const live::LiveSnapshot& s) {
                      : i == 4 ? name("Cyrus") + " & " + name("Reese")
                               : name(Who[i]);
             r.icon = i == 0 ? "leaf" : label.empty() ? std::string{} : "icon/npc/" + label + "?";
-            if (ok) {
-                r.line = (st.open ? (de ? "bis " : "until ") : (de ? "ab " : "opens ")) + hour(st.hour);
-                r.tone = !st.open ? 0 : st.left > 60 ? 1 : 2;
+            if (!st) {
+                r.line = de ? "Zeiten unbekannt" : "hours not known";
+            } else {
+                if (ok) {
+                    r.line = (st->open ? (de ? "bis " : "until ") : (de ? "ab " : "opens ")) + hour(st->hour);
+                    r.tone = !st->open ? 0 : st->left > 60 ? 1 : 2;
+                }
+                r.a = st->a;
+                r.b = st->b;
             }
-            r.a = st.a;
-            r.b = st.b;
             side.rows.push_back(std::move(r));
         }
         if (const int c = board::Put(side); c != b.want[1])

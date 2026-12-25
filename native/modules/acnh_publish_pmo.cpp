@@ -52,28 +52,33 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     key = Mix(key, s.case_table != nullptr);
     key = Mix(key, MuseumKey(s));
     key = Mix(key, worn ? 1 : 0);
+    key = Mix(key, static_cast<uint64_t>(TurnipPrice(s)));
     for (const auto& w : s.worn)
         key = Mix(key, (uint64_t{w.id} << 32) | w.free);
     if (key == o_pmo.key)
         return;
     o_pmo.key = key;
+    const Out was = o_pmo;
+    const auto stood = [&](const char* n) {
+        const auto e = std::find_if(was.ints.begin(), was.ints.end(), [&](const auto& x) { return x.first == n; });
+        return e == was.ints.end() ? 0 : e->second;
+    };
+    const auto stood_t = [&](const char* n) {
+        const auto e = std::find_if(was.texts.begin(), was.texts.end(), [&](const auto& x) { return x.first == n; });
+        return e == was.texts.end() ? std::string{} : e->second;
+    };
     o_pmo.Clear();
     o_pmo.I("pmo.on", 1);
 
     const auto book = [&](uint16_t item) {
         for (int k = 0; k < 3; ++k)
             for (const auto& c : cat->Critters(k))
-                if (c.item == item && !c.res.empty()) // WHY: the fish table's art-less "Stone" row is no catch
+                if (c.item == item)
                     return k;
         return -1;
     };
     static const uint32_t kFruit = Crc32("Fruit"); // WHY: ItemKind is the CRC32 of the bare word
-    const auto each = [&](uint16_t item) -> int64_t {
-        const auto* ci = cat->FindItem(item);
-        if (!ci || ci->price <= 0)
-            return 0;
-        return item == s.fruit ? ci->price / 20 : ci->price / 4;
-    };
+    const auto each = [&](uint16_t item) { return NookUnit(s, item); };
     // WHY: the ItemKind label is matched by its CRC, whatever its prefix
     const auto kind_label = [&](const auto* ci) {
         std::string kl;
@@ -172,24 +177,27 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
                              std::find(s.donated.begin(), s.donated.end(), it.id) != s.donated.end();
         const museum::Desk desk = MuseumDesk(s, k >= 0 ? static_cast<museum::Find>(k) : kl == "Fossil" ? museum::Find::Fossil : museum::Find::Art);
         const bool lack = museum && s.donated_ok && !donated;
-        o_pmo.I("pmo.band.on", (museum && donated) || (lack && desk != museum::Desk::Unread) ? 1 : 0);
-        o_pmo.I("pmo.band.done", donated ? 1 : 0);
-        o_pmo.I("pmo.band.todo", lack && desk != museum::Desk::Unread ? 1 : 0);
-        o_pmo.T("pmo.band.txt", museum::Say(desk, false).band);
-        o_pmo.T("pmo.band.pic", std::string{Key} + (desk == museum::Desk::Nook ? "icon/npc/rco?s=34" : "map/icon/museum?s=34"));
+        const bool band = (museum && donated) || (lack && desk != museum::Desk::Unread);
+        o_pmo.I("pmo.band.on", band ? 1 : 0);
+        o_pmo.I("pmo.band.done", band ? donated : stood("pmo.band.done"));
+        o_pmo.I("pmo.band.todo", band ? !donated : stood("pmo.band.todo"));
+        o_pmo.T("pmo.band.txt", band ? std::string{museum::Say(desk, lang == static_cast<int>(Lang::EUde)).band} : stood_t("pmo.band.txt"));
+        o_pmo.T("pmo.band.pic", band ? std::string{Key} + (desk == museum::Desk::Nook ? "icon/npc/rco?s=34" : "map/icon/museum?s=34") : stood_t("pmo.band.pic"));
         o_pmo.I("pmo.band.none", museum ? 0 : 1);
         o_pmo.T("txt.pmo.band", museum ? "" : "Not for the museum");
-        const int64_t e = each(it.id);
+        const int64_t e = NookPays(s, it.id);
         int held = 0, stor = 0;
         count_of(it, held, stor);
         FactTags(o_pmo, widths, "pmo.v.", kFactKeys, kFactWords,
-                 std::array<std::string, 3>{e > 0 ? Num(e) : "", Num(held), s.chest.empty() ? "" : Num(stor)});
+                 std::array<std::string, 3>{e > 0 ? Num(e) : "", Num(held) + StackWord(it.id, held, false), s.chest.empty() ? "" : Num(stor)});
     } else {
         o_pmo.I("pmo.kicon.on", 0);
         o_pmo.I("pmo.kicon.off", 0);
         o_pmo.I("pmo.band.on", 0);
-        o_pmo.I("pmo.band.done", 0);
-        o_pmo.I("pmo.band.todo", 0);
+        o_pmo.I("pmo.band.done", stood("pmo.band.done"));
+        o_pmo.I("pmo.band.todo", stood("pmo.band.todo"));
+        o_pmo.T("pmo.band.txt", stood_t("pmo.band.txt"));
+        o_pmo.T("pmo.band.pic", stood_t("pmo.band.pic"));
         o_pmo.I("pmo.band.none", 0);
         o_pmo.T("txt.pmo.band", "");
         FactTags(o_pmo, widths, "pmo.v.", kFactKeys, kFactWords, std::array<std::string, 3>{});

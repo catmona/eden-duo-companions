@@ -486,6 +486,10 @@ bool Draw(Pen& p, const std::string& g, const std::string& n) {
         const double cy = d / 2 - lip / 2;
         p.Disc(d / 2, cy, d * 0.76, disc);
         const double t = d / 48;
+        if (key.Flag("x")) {
+            p.Bold(Cross, d / 2, cy, d * 0.39, d * 0.02, ink);
+            return true;
+        }
         for (const auto& [x, y] : {std::pair{0.0, 0.0}, {t, 0.0}, {-t, 0.0}, {0.0, t}, {0.0, -t}})
             p.Put(sign, d / 2 + x, cy + y, d * 0.38);
         return true;

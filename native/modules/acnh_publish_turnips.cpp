@@ -33,7 +33,7 @@ void Publisher::BuildTurnips(const live::LiveSnapshot& s) {
     turnips::PageInput in;
     const int64_t today = GameDay(s);
     const int wday = static_cast<int>((today + 4) % 7); // WHY: 0 = Sunday; the game day runs 5 AM to 5 AM
-    in.now = wday == 0 ? -1 : (wday - 1) * 2 + (s.h >= 12 || s.h <= 4 ? 1 : 0);
+    in.now = facts::TurnipHalf(wday, s.h);
     const auto bells = [](uint32_t v) { return v < 10000 ? static_cast<int>(v) : 0; };
     in.buy = bells(s.kabu_sun);
     for (size_t i = 0; i < in.price.size(); ++i)
@@ -48,13 +48,15 @@ void Publisher::BuildTurnips(const live::LiveSnapshot& s) {
     }
     in.de = static_cast<Lang>(lang) == Lang::EUde;
     in.hour = s.h;
+    if (Ordinance() != shops::Ordinance::Unknown)
+        in.close = CrannyShut(s) ? 0 : shops::HoursOf(0, Ordinance()).close;
     in.width = [this](const std::string& t, int scale) { return widths.Measure(t) * scale / 10; };
 
     const int64_t ms = static_cast<int64_t>(live::NowMs());
     const bool still = turn_seen == 0 || ms - turn_seen > 1500;
     turn_seen = ms;
     uint64_t key = Mix(static_cast<uint64_t>(today), static_cast<uint64_t>(lang));
-    for (const int v : {in.now, in.buy, in.owned, in.stored, in.hour >= 12 ? 1 : 0})
+    for (const int v : {in.now, in.buy, in.owned, in.stored, in.hour >= 12 ? 1 : 0, in.close})
         key = Mix(key, static_cast<uint64_t>(v));
     key = MixBytes(key, in.price.data(), sizeof in.price);
     in.last = book.LastPattern();
@@ -110,7 +112,7 @@ void Publisher::TurnipBook(const live::LiveSnapshot& s, Out& o) {
     if (whole_read && s.clock_ok && s.kabu_ok) {
         const int64_t today = GameDay(s);
         const int wday = static_cast<int>((today + 4) % 7);
-        const int now = wday == 0 ? -1 : (wday - 1) * 2 + (s.h >= 12 || s.h <= 4 ? 1 : 0);
+        const int now = facts::TurnipHalf(wday, s.h);
         const auto bells = [](uint32_t v) { return v < 10000 ? static_cast<int>(v) : 0; };
         std::array<int, 12> price{};
         for (size_t i = 0; i < price.size(); ++i)
