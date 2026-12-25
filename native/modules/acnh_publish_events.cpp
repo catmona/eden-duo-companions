@@ -24,7 +24,6 @@ using namespace pub;
 
 namespace {
 constexpr int kk_start_h = 18;
-constexpr int celeste_h = 20;
 
 int WeekdayOf(int64_t day) { // WHY: 1970-01-01 was a Thursday
     return static_cast<int>(((day % 7) + 11) % 7);
@@ -522,13 +521,12 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         case 4:
             ic = face("ows", 48);
             if (celeste_soon) {
-                lab = npc("ows") + L(": tonight at ", ": heute ab ") + clock_text(celeste_h);
+                lab = npc("ows") + L(": visiting tonight", ": heute Nacht zu Besuch");
                 no_left = true;
                 break;
             }
             lab = npc("ows") + L(": out tonight", ": heute Nacht da");
-            if (s.clock_ok && ends(i) - now_m > bar_time::ShowMin)
-                right = L("until 4 AM", "bis 4 Uhr"), no_left = true;
+            no_left = true;
             break;
         case 5: {
             lab = npc("tkkA") + L(": in the plaza", ": auf dem Platz");
@@ -716,12 +714,7 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
     if (who == "ows") {
         kick = L("Tonight", "Heute Nacht");
         add(4, L("Walking around the island", "Läuft über die Insel"));
-        if (evcard::CelesteSoon(s.h))
-            clock(celeste_h, L("Arrives tonight", "Kommt heute Abend"));
-        else if (s.h < 5)
-            clock(4, L("Leaves at 4", "Geht um 4 Uhr"));
-        else
-            clock(4, L("Leaves after midnight", "Geht nach Mitternacht"));
+        add(3, L("Visiting tonight", "Heute Nacht zu Besuch"));
         if (ev.wish >= 0)
             progress(27, L("Wishes tonight", "Wünsche heute"), ev.wish, 20);
         return true;

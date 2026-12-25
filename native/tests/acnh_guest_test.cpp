@@ -32,7 +32,7 @@ int main() {
         CHECK(here(daisy, h) == (h >= 5 && h < 12));
         CHECK(here(tourney, h) == (h >= 5 && h < 20));
     }
-    CHECK(VisitorStay("boc").to == 12 && VisitorStay("tkkA").from == 18 && VisitorStay("gstA").from == 20);
+    CHECK(VisitorStay("boc").to == 12 && VisitorStay("tkkA").from == 5 && VisitorStay("tkkA").to == 0 && VisitorStay("gstA").from == 20);
     CHECK(here(VisitorStay("gulB"), 3) && here(VisitorStay("gulB"), 10) && here(VisitorStay("fox"), 23));
     CHECK(here(VisitorStay("skk"), 21) && VisitorStay("skk").At(22) == When::Gone && VisitorStay("slo").At(2) == When::Gone);
     CHECK(jack.At(10) == When::Later && jack.At(1) == When::Gone && daisy.At(3) == When::Gone && owl.At(4) == When::Gone);
@@ -56,11 +56,20 @@ int main() {
         CHECK(full.show.size() == 6 && full.more == 3 && full.all == 8 && full.done == 1 && full.show[0].who == "b");
         CHECK(List({{"a"}, {"b"}, {"c"}, {"d"}, {"e"}, {"f"}}, 10, 6).more == 0);
     }
-    CHECK(TileScale(79) == 1000 && TileScale(100) == 1000 && TileScale(101) < 900);
+    CHECK(TileScale(79) == 1000 && TileScale(92) == 1000 && TileScale(93) == 870 && TileScale(112) == 800);
     for (int w = 60; w <= 114; ++w)
         CHECK(w * TileScale(w) / 1000 <= TileRoom);
     CHECK(TileClear(95, 75) && TileClear(109, 37) && TileClear(114, 80));
-    CHECK(!TileClear(95, 101) && !TileClear(114, 104) && TileClear(79, 101));
+    CHECK(!TileClear(92, 95) && TileClear(95, 101) && TileClear(114, 104) && TileClear(79, 101));
+    {
+        using X = std::vector<long>;
+        CHECK((Seats({{63}, {40}, {90}, {68}, {56}}, 3, 170, 260) == X{85, 170, 255, 128, 213}));
+        const X six = Seats({{50, 72}, {94}, {79, 88}, {94}, {72}, {53}}, 3, 170, 260);
+        CHECK(six[1] - six[0] == six[2] - six[1] && six[4] - six[3] == six[5] - six[4] && six[1] - six[0] <= six[4] - six[3] + 4);
+        CHECK(six[0] - 36 >= 36 && six[2] + 44 <= 304 && six[3] - 47 >= 40 && six[5] + 35 <= 300);
+        const X wide = Seats({{100}, {80}, {50}, {60}, {60}, {60}}, 3, 170, 260);
+        CHECK(wide[0] - 50 >= 40 && wide[2] + 35 <= 300 && wide[1] - wide[0] == 95);
+    }
     std::printf(fails ? "FAIL %d\n" : "PASS\n", fails);
     return fails ? 1 : 0;
 }

@@ -638,7 +638,7 @@ void DayFace(Image& img) {
                 rim = rim || x + dx < 0 || y + dy < 0 || x + dx >= img.w || y + dy >= img.h || img.At(x + dx, y + dy)[3] < 128;
             edge += rim, light += rim && Lum(p) > 0.6;
         }
-    if (edge && light * 5 >= edge)
+    if (edge && light * 3 >= edge)
         Outline(img, std::max(1, (std::min(img.w, img.h) + 20) / 40), Rgba{0xa5, 0x8c, 0x5c, 255});
 }
 /// A face for a disc: wide and tall ones look equally big on the canvas of side s.

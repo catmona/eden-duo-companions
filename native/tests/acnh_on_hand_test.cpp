@@ -35,6 +35,10 @@ int main() {
     CHECK(!acnh::on_hand::StorageHere("PlayerHouse0", 0));
     CHECK(acnh::on_hand::StorageHere("PlayerHouse0", -1));
     CHECK(!acnh::on_hand::StorageHere("MysteryTour", 1));
+    for (const char* away : {"MysteryTour", "KappeiIsland01", "IdrHotelLobby", "HotelRoom", "PhotoStudioIsland", "Paradise01"})
+        CHECK(!acnh::on_hand::OnHomeIsland(away, 1));
+    CHECK(acnh::on_hand::OnHomeIsland("MainField", 1) && acnh::on_hand::OnHomeIsland("PlayerHouse0", -1) && acnh::on_hand::OnHomeIsland("", -1));
+    CHECK(!acnh::on_hand::OnHomeIsland("MainField", 0));
     std::printf(fails ? "FAIL %d\n" : "PASS\n", fails);
     return fails ? 1 : 0;
 }

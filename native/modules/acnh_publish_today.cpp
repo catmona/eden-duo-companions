@@ -27,6 +27,7 @@
 #include "acnh_goods.h"
 #include "acnh_msbt.h"
 #include "acnh_nm_short.h"
+#include "acnh_on_hand.h"
 #include "acnh_romfs.h"
 #include "acnh_todo.h"
 #include "acnh_visit_done.h"
@@ -97,7 +98,8 @@ NmTitle NmFitTitle(Catalog& cat, TextWidth& widths, Lang l, const std::string& l
 
 namespace {
 /// Who the "Drop by" card can tick: the player flag(s) the game sets on the day of the talk (for
-/// Brewster the coffee, for Kapp'n the tour, for Katrina the fortune). A visitor of acnh_visit_done.h is not here: his
+/// Brewster the coffee, for Kapp'n the tour, for Katrina the fortune, for Label her task, for Jingle the sleigh he
+/// gives when every present is handed out). Each one is cleared daily (EventFlagsPlayerParam 0x5140e4b4 = 1). A visitor of acnh_visit_done.h is not here: his
 /// deed there ticks him on the to-do list too.
 struct DropFlag {
     std::string_view label;
@@ -117,7 +119,8 @@ constexpr DropFlag DropFlags[] = {
     {"chy", "ChyDaily_TalkFirstDay", "ChyEvent_TalkFirst"},
     {"bey", "BeyDaily_TalkFirstDay", "BeyEvent_TalkFirst"},
     {"spn", "SpnTalkAtHomelandToday"},
-    {"rei", "ReiFinishQuest1", "ReiGetReward1"},
+    {"rei", "ReiGetReward3"},
+    {"hgc", "KotonoQuestClearFlag"},
     {"pkn", "PknTalkTodayFlag"},
     {"pck", "PckTalkTodayFlag"},
     {"pyn", "PynTalkEasterDayFlag"},
@@ -166,19 +169,16 @@ std::vector<guest::Host> Publisher::HostsToday(const live::LiveSnapshot& s) {
 /// Everybody who can come by today with his hours and whether he was met; Home's tile and "Drop by" both read this one.
 std::vector<guest::Guest> Publisher::GuestsToday(const live::LiveSnapshot& s, const std::vector<std::string>& vis) {
     const auto flag = [&](const char* f) { return PlayerFlag(s, f); };
-    const bool pyn_before = flag("PynTalkPreVisitDayFlag") > 0;
     const uint32_t mask = DropMask(s);
     std::vector<guest::Guest> all;
     const auto add = [&](std::string_view who, guest::Stay stay, bool met) {
         const auto k = std::find_if(std::begin(DropFlags), std::end(DropFlags), [&](const DropFlag& f) { return who.starts_with(f.label); });
-        if (k == std::end(DropFlags) && !visit::Has(who))
-            return;
         met = met || (k == std::end(DropFlags) ? visit::Done(who, flag) : (mask >> (k - std::begin(DropFlags)) & 1) != 0);
         all.push_back({std::string{who}, stay, chk_day > 0 && met});
     };
     for (const guest::Host& h : HostsToday(s))
         if (std::find(vis.begin(), vis.end(), h.who) == vis.end())
-            add(h.who, h.stay, h.event.empty() && pyn_before);
+            add(h.who, h.stay, h.who == "fox" && flag("FoxFirstTalkTodayFireworksFlag") > 0);
     for (const auto& v : vis)
         add(v, guest::VisitorStay(v), false);
     return all;
@@ -302,8 +302,9 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         key = Mix(key, static_cast<uint64_t>(r.on) + 2 * static_cast<uint64_t>(r.hand) + 1);
     const uint32_t drop_mask = DropMask(s);
     key = Mix(key, drop_mask + 1ull);
-    key = Mix(key, static_cast<uint64_t>(PlayerFlag(s, "PynTalkPreVisitDayFlag") > 0));
-    key = Mix(key, (uint64_t(xs.online) << 8) | (uint64_t(xs.kk_ok) << 9) | (uint64_t(xs.home + 1) << 10) | uint64_t(place_kind & 255));
+    key = Mix(key, static_cast<uint64_t>(PlayerFlag(s, "FoxFirstTalkTodayFireworksFlag") > 0));
+    const bool at_home = on_hand::OnHomeIsland(s.stage_name, xs.home);
+    key = Mix(key, uint64_t(xs.online) | (uint64_t(xs.kk_ok) << 1) | (uint64_t(at_home) << 2));
     key = MixBytes(key, xs.kk_land.data(), xs.kk_land.size() * sizeof(xs.kk_land[0]));
     key = MixBytes(key, xs.kk_temp.data(), xs.kk_temp.size() * sizeof(xs.kk_temp[0]));
     key = Mix(key, visit::Mask([&](const char* f) { return PlayerFlag(s, f); }) + 1ull);
@@ -680,8 +681,7 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
     {
         std::vector<guest::Guest> guests = GuestsToday(s, vis);
         // WHY: the visitors are the home island's; on a trip or on somebody else's island none of them is there
-        const bool here = xs.home != 0 && !(place_kind >= 2 && place_kind <= 7);
-        HomeTile(here ? guests : std::vector<guest::Guest>{}, s.h);
+        HomeTile(at_home ? guests : std::vector<guest::Guest>{}, s.h);
         for (size_t k = 0; k < DropPlaces; ++k)
             if (xs.place[k] > 0)
                 guests.push_back({std::string{DropFlags[k].label}, {}, chk_day > 0 && (drop_mask >> k & 1)});
@@ -690,55 +690,42 @@ void Publisher::BuildToday(const live::LiveSnapshot& s) {
         const int nd = static_cast<int>(drop.size()), cols = nd <= 2 ? std::max(nd, 1) : (nd + 1) / 2;
         const double step = cols == 1 ? 0 : (cols == 2 ? (nd == 2 ? 118 : 104) : 76);
         // WHY: patch_r1223fu31.drop_card: with three names a row the card is DropMore wider and the residents' as much narrower, so the outer names keep 18 px to its edge
-        constexpr int Face = 72, Air = 8, Room = 236;
-        std::vector<int> wide(drop.size());
-        for (int j = 0; cols == 3 && j < nd; ++j) {
-            wide[static_cast<size_t>(j)] = std::max(Face, pub::LineW(widths, NpcName(drop[static_cast<size_t>(j)].who), 20));
-        }
         const int mid = 158 + drop_more / 2;
+        const auto more_word = [&] { return std::string{l == Lang::EUde ? "weitere" : "more"}; };
         std::vector<long> at(drop.size());
+        std::vector<guest::Seat> seat;
         for (int j = 0; j < nd; ++j) {
+            const guest::Guest& g = drop[static_cast<size_t>(j)];
+            const bool rest = list.more > 0 && j + 1 == nd, later = !rest && !g.done && g.stay.At(s.h) == guest::When::Later;
+            seat.push_back({pub::LineW(widths, rest ? more_word() : NpcName(g.who), 20), !later ? 0 : g.who == "ows" ? 88 : 72});
             const int row = j / cols, in_row = row ? nd - cols : cols;
             at[static_cast<size_t>(j)] = std::lround(mid + (j % cols - (in_row - 1) / 2.0) * step);
         }
-        // WHY: six faces stand 76 px apart; names wider than that would run into each other, so their row takes the card's width
-        for (int first = 0; cols == 3 && first < nd; first += cols) {
-            const int n = std::min(cols, nd - first);
-            int sum = 0;
-            bool meet = false;
-            for (int j = first; j < first + n; ++j) {
-                sum += wide[static_cast<size_t>(j)];
-                meet = meet || (j > first && (wide[static_cast<size_t>(j - 1)] + wide[static_cast<size_t>(j)]) / 2 + Air > step);
-            }
-            if (!meet || n < 2)
-                continue;
-            const int air = std::clamp((Room + drop_more - sum) / (n - 1), 0, Air);
-            int x = mid - (sum + air * (n - 1)) / 2;
-            for (int j = first; j < first + n; ++j) {
-                at[static_cast<size_t>(j)] = x + wide[static_cast<size_t>(j)] / 2;
-                x += wide[static_cast<size_t>(j)] + air;
-            }
-        }
+        if (cols == 3)
+            at = guest::Seats(seat, cols, mid, 236 + drop_more);
         for (size_t j = 0; j < drop.size(); ++j) {
             const std::string p = "chk.drop." + std::to_string(j);
             const auto& [who, stay, on] = drop[j];
             const bool rest = list.more > 0 && j + 1 == drop.size(), later = !on && stay.At(s.h) == guest::When::Later;
-            o_today.T(p + ".icon", std::string{Key} + "icon/npc/" + who +
+            o_today.T(p + ".icon", rest ? std::string{} : std::string{Key} + "icon/npc/" + who +
                                       (nd == 1 ? "?s=131" : (nd == 2 ? "?s=106" : (nd <= 4 ? "?s=86" : "?s=72"))));
-            o_today.T(p + ".name", rest ? std::string{l == Lang::EUde ? "weitere" : "more"} : NpcName(who));
-            o_today.T(p + ".chip", rest ? "+" + std::to_string(list.more) : later ? clock(stay.from) : std::string{});
-            o_today.I(p + ".far", rest || later);
+            o_today.T(p + ".name", rest ? more_word() : NpcName(who));
+            const bool night = who == "ows";
+            o_today.T(p + ".chip", !later || rest ? std::string{} : night ? std::string{l == Lang::EUde ? "nachts" : "tonight"} : clock(stay.from));
+            o_today.I(p + ".far", !later || rest ? 0 : night ? 2 : 1);
             const int row = static_cast<int>(j) / cols;
             o_today.I(p + ".x", at[j]);
-            o_today.I(p + ".y", nd == 1 ? 226 : (nd == 2 ? 222 : 190 + row * 105));
+            o_today.I(p + ".y", nd == 1 ? 226 : (nd == 2 ? 237 : 190 + row * 105));
             o_today.I(p + ".nm", nd >= 3);
             o_today.I(p + ".ny", nd >= 3 ? 190 + row * 105 + (nd <= 4 ? 99 : 94) : 0);
-            o_today.I(p + ".cy", nd == 1 ? 322 : nd == 2 ? 306 : 190 + row * 105 + (nd <= 4 ? 57 : 52));
+            o_today.I(p + ".cy", nd == 1 ? 318 : nd == 2 ? 315 : 190 + row * 105 + (nd <= 4 ? 51 : 46));
             o_today.I(p + ".done", on && !rest);
             o_today.I(p + ".dms", ChkAutoMs("drop." + who, on && !rest));
         }
         for (size_t j = drop.size(); j < DropRoom; ++j)
             o_today.I("chk.drop." + std::to_string(j) + ".nm", 0), o_today.I("chk.drop." + std::to_string(j) + ".far", 0);
+        o_today.I("chk.drop.rest", list.more > 0);
+        o_today.T("chk.drop.rest.t", list.more > 0 ? "+" + std::to_string(list.more) : std::string{});
         o_today.I("chk.drop.n", list.all);
         o_today.I("chk.drop.done", list.done);
         o_today.T("chk.drop.face", drop.empty() ? "" : std::string{Key} + "icon/npc/" + drop[0].who + "?s=46");
