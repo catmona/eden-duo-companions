@@ -62,11 +62,21 @@ struct Loads {
     std::atomic<int> inflight{0};
     acnh::ahead::Learned own;
     std::set<std::string> known;
+    std::vector<std::string> next; ///< asked for in the last tick
     int each = 0;
+    bool late = false;
     uint64_t free_at = 0;
 
+    void Begin(const std::string& key, uint64_t now) {
+        free_at = std::max(free_at, now) + each, ++inflight, activity = now;
+        const std::string_view k = std::string_view{key}.substr(std::string_view{"module:acnh/"}.size());
+        own.Saw(k);
+        own.Gave(k, 0);
+    }
     void Tick() {
         const uint64_t now = acnh::live::NowMs();
+        for (const auto& key : std::exchange(next, {}))
+            Begin(key, now);
         if (inflight > 0) {
             const int left = free_at > now ? static_cast<int>((free_at - now + each - 1) / each) : 0;
             if (left < inflight)
@@ -78,8 +88,10 @@ struct Loads {
         for (int64_t i = 0; count && i < *count; ++i)
             if (const auto at = g_host.out.find("ahead." + std::to_string(i)); at != g_host.out.end())
                 if (const auto* key = std::get_if<std::string>(&at->second); key && known.insert(*key).second) {
-                    free_at = std::max(free_at, now) + each, ++inflight, activity = now;
-                    own.Saw(std::string_view{*key}.substr(std::string_view{"module:acnh/"}.size()));
+                    if (late)
+                        next.push_back(*key);
+                    else
+                        Begin(*key, now);
                 }
     }
 };
@@ -932,6 +944,7 @@ int main(int argc, char** argv) {
         acnh::MapSetFonts(&fonts);
         Loads loads;
         loads.each = scn.loads;
+        loads.late = scn.loads_late;
         services.image_activity_ms = scn.loads ? &loads.activity : nullptr;
         services.image_inflight = scn.loads ? &loads.inflight : nullptr;
         services.ahead_own = scn.loads ? &loads.own : nullptr;

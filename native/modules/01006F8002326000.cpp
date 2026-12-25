@@ -234,6 +234,7 @@ public:
             return true;
         }
         ahead_own.Saw(logical);
+        const auto gave = [this, &img, asked = logical] { ahead_own.Gave(asked, static_cast<size_t>(img.w) * static_cast<size_t>(img.h) * 4); };
         // WHY: runtime 17 hosts ask for a paged font atlas as "module:acnh/font/<spec>?p=<n>"
         int font_page = -1;
         if (logical.starts_with("font/")) {
@@ -253,6 +254,7 @@ public:
             keep ? std::string{logical} + '#' + std::to_string(static_cast<int>(art.Language())) : "";
         if (keep && packed.Get(kept_key, img)) {
             sink(receiver, static_cast<u32>(img.w), static_cast<u32>(img.h), img.rgba.data(), img.rgba.size());
+            gave();
             return true;
         }
         // WHY: the host keeps 64 MB of pictures and one full page is 5 MB, so a page's paper is asked for in row pieces ("<key>?rows=<y>-<h>")
@@ -323,6 +325,7 @@ public:
              img.rgba.size());
         if (keep)
             packed.Put(kept_key, img);
+        gave();
         return true;
     }
 

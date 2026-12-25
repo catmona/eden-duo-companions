@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <algorithm>
 #include <cstdio>
 #include <set>
 #include <string>
@@ -124,6 +125,157 @@ int main() {
         run(2, Art);
         for (const auto& k : List(Art, 2, {}))
             CHECK(asked.contains(k));
+    }
+    {
+        // a second tap on another tile while the first waits
+        Queue q;
+        q.Press(Calendar, 0, 1000, {});
+        q.Turn(Calendar);
+        CHECK(q.Pressed());
+        q.Turn(Diy);
+        CHECK(!q.Pressed() && !q.Seen(Calendar) && q.now.empty());
+        q.Press(Diy, 0, 1060, {});
+        CHECK(q.now == List(Diy, 0, {}) && !q.Ready(1080, false, 0));
+        q.Turn(None);
+        q.Opened();
+        CHECK(q.now.empty() && !q.Seen(Diy));
+        CHECK(OpensAt(1000, 1000, true) == 1133 && OpensAt(1000, 1000, false) == 1383);
+        CHECK(OpensAt(1000, 1060, true) == 1193 && OpensAt(1000, 1060, false) == 1383 && OpensAt(1000, 1900, true) == 1383);
+    }
+    {
+        // a whole quiet round on Home, every picture told back as the host loads it: the shops' pictures stay learned
+        Learned own;
+        Queue q;
+        own.At(Rest);
+        for (int i = 0; i < 300; ++i)
+            own.Saw("ui/shop?n=" + std::to_string(i) + "&th=0");
+        own.At(Art);
+        own.Saw("ui/own?th=0");
+        std::set<std::string> store;
+        for (const int home : {int{Rest}, int{Check}}) {
+            own.At(home);
+            uint64_t ms = 10000;
+            for (int i = 0; i < 9000; ++i, ms += 50) {
+                q.Idle(home == Rest ? 0 : 1, ms, true, false, 0, own);
+                for (const auto& k : q.now)
+                    if (store.insert(k).second) {
+                        own.Saw(k);
+                        own.Gave(k, 1000);
+                    }
+            }
+            CHECK(q.now.empty() && !q.Full());
+            for (int p = 0; p < Pages; ++p)
+                for (const auto& k : List(p, home == Rest ? 0 : 1, {}))
+                    CHECK(q.Done(p) && store.contains(k));
+        }
+        const auto rest = own.Of(Rest);
+        CHECK(rest.size() == 300 && rest.front() == "ui/shop?n=0&th=@" && own.Of(Check).empty() && own.Of(Art).size() == 1);
+    }
+    {
+        // the store is full: a picture it had is asked for again, and nothing more is asked in this look
+        Learned own;
+        Queue q;
+        own.At(Rest);
+        q.Idle(0, 1000, true, false, 0, own);
+        own.Saw("bg/home");
+        own.Gave("bg/home", 1000);
+        own.Saw("font/a?p=1");
+        own.Gave("font/a?p=1", 1000);
+        own.Saw("font/a?p=1");
+        q.Idle(0, 1300, true, false, 0, own);
+        CHECK(!q.now.empty() && !q.Full());
+        own.Saw("bg/home");
+        q.Idle(0, 1600, true, false, 0, own);
+        CHECK(q.now.empty() && q.Full());
+        q.Idle(0, 9000, true, false, 0, own);
+        CHECK(q.now.empty());
+        q.Press(Diy, 0, 9100, {});
+        CHECK(q.now == List(Diy, 0, {}));
+        q.Opened();
+        q.Idle(2, 9500, true, false, 0, own);
+        CHECK(!q.Full() && !q.now.empty());
+    }
+    {
+        // Home and a full page of paper take 50 MiB, each picture asked ahead 1 MiB: asking ends when the store has no room, not when the lists end
+        constexpr size_t Mib = size_t{1} << 20;
+        Learned own;
+        Queue q;
+        q.Press(Turnips, 0, 0, {});
+        q.Opened();
+        uint64_t ms = 1000;
+        q.Idle(0, ms, false, false, 0, own);
+        own.Gave("bg/paper", 30 * Mib);
+        own.Gave("bg/paper", 30 * Mib);
+        own.Gave("ui/home?th=0", 20 * Mib);
+        CHECK(!own.Full());
+        std::vector<std::string> store;
+        const auto run = [&](int look, size_t one) {
+            store.clear();
+            for (int i = 0; i < 900; ++i, ms += 300) {
+                q.Idle(look, ms, true, false, 0, own);
+                for (const auto& k : q.now)
+                    if (std::find(store.begin(), store.end(), k) == store.end()) {
+                        store.push_back(k);
+                        if (one)
+                            own.Gave(k, one);
+                    }
+            }
+        };
+        run(0, Mib);
+        const auto first = List(Turnips, 0, {});
+        CHECK(q.Full() && store.size() >= 10 && store.size() < 10 + Batch && std::equal(store.begin(), store.begin() + 8, first.begin()));
+        // the other look: the old look's pictures are the first to go, the paper stays
+        run(1, Mib);
+        CHECK(q.Full() && store.size() >= 30 && store.size() < 30 + Batch);
+        // there and back: what the host still has is not loaded a second time and counts all the same
+        const size_t had = store.size();
+        q.Idle(0, ms, false, false, 0, own);
+        run(1, 0);
+        CHECK(q.Full() && store.size() == had);
+    }
+    {
+        // a batch that never comes to rest: asked for once more after 2 s, then no more; off the asking pages it is asked for again later
+        Learned own;
+        Queue q;
+        q.Idle(0, 1000, true, false, 0, own);
+        const auto first = q.now;
+        CHECK(first.size() == Batch);
+        q.Idle(0, 2900, true, true, 2900, own);
+        CHECK(q.now == first);
+        q.Idle(0, 3000, true, true, 3000, own);
+        CHECK(q.now.empty() && !q.Full());
+        q.Idle(0, 3300, true, false, 3000, own);
+        CHECK(q.now == first);
+        q.Idle(0, 3400, false, false, 3000, own);
+        q.Idle(0, 3700, true, false, 3000, own);
+        CHECK(q.now == first);
+        q.Idle(0, 4000, true, false, 3000, own);
+        CHECK(q.now != first && !q.now.empty());
+        q.Idle(0, 6100, true, true, 6100, own);
+        CHECK(!q.Full());
+        q.Idle(0, 6300, true, false, 6100, own);
+        q.Idle(0, 8400, true, true, 8400, own);
+        CHECK(q.Full() && q.now.empty());
+    }
+    {
+        // the page opened most is asked for first
+        Learned own;
+        Queue q;
+        for (const int p : {int{Art}, int{Turnips}, int{Turnips}, int{Pockets}}) {
+            q.Press(p, 0, 0, {});
+            q.Opened();
+        }
+        std::vector<int> order;
+        uint64_t ms = 1000;
+        q.Idle(0, ms, true, false, 0, own);
+        q.Idle(1, ms, true, false, 0, own);
+        for (int i = 0; i < 9000; ++i, ms += 300) {
+            q.Idle(1, ms, true, false, 0, own);
+            for (int p = 0; p < Lists; ++p)
+                if (q.Done(p) && std::find(order.begin(), order.end(), p) == order.end())
+                    order.push_back(p);
+        }
+        CHECK(order.size() == size_t{Lists} && order[0] == Turnips && order[1] == Pockets && order[2] == Art && order[3] == Rest && order[4] == Critters);
     }
     std::printf("%s\n", fails ? "FAILED" : "PASS");
     return fails ? 1 : 0;

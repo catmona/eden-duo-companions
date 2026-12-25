@@ -12,6 +12,8 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "acnh_ahead_keys.h"
@@ -20,8 +22,15 @@
 namespace acnh::ahead {
 
 inline constexpr int Looks = 4, Most = 160, Batch = 8, Kept = 64, KeptRest = 512;
-/// A press waits at most this long after its dip for the page's pictures; a background batch comes this often.
-inline constexpr uint64_t HoldMs = 250, QuietMs = 34, AskMs = 50, StepMs = 250;
+/// A press waits at most this long after its dip for the page's pictures; a background batch comes this often and gets this long, twice.
+inline constexpr uint64_t HoldMs = 250, QuietMs = 34, AskMs = 50, StepMs = 250, BatchMs = 2000;
+// WHY: the host keeps 64 MiB of pictures and drops the one used longest ago (mod_module_services.cpp ImageBudget); the rest is for what Home loads next
+inline constexpr size_t StoreBytes = size_t{60} << 20;
+
+/// When a waiting page change runs: after the last tap's dip or its pictures' wait, and however often tiles are tapped, one full wait after the first tap.
+constexpr uint64_t OpensAt(uint64_t first, uint64_t last, bool ready) {
+    return std::min(last + press::DownMs + (ready ? 0 : HoldMs), first + press::DownMs + HoldMs);
+}
 
 enum Page : int { None = -1, Pockets, Critters, Diy, Check, Calendar, Turnips, Note, Art, Flowers, Pg2, Pages, Rest = Pages, Lists };
 
@@ -85,22 +94,64 @@ inline std::string NoLook(std::string_view key) {
     return out;
 }
 
+/// Whether a page of the card has this address in its fixed list (no_look: the same from NoLook).
+inline bool Listed(int page, std::string_view key, std::string_view no_look) {
+    const auto& fixed = Fixed[static_cast<size_t>(page)];
+    return std::any_of(fixed.begin(), fixed.end(), [&](std::string_view f) { return f == no_look || (f.size() > 2 && f[1] == '|' ? f.substr(2) : f) == key; });
+}
+
 /// The addresses a page asked for by itself (they follow the save): the host's asset thread tells them, the publisher reads them.
 class Learned {
 public:
+    /// A new look: the pictures of the old one are the first to go, those without a look stay counted.
+    void Fresh() {
+        std::scoped_lock l{lock};
+        bytes = 0;
+        for (auto& [k, g] : got) {
+            g.here = g.here && !g.look;
+            g.counted = g.counted && !g.look;
+            bytes += g.counted ? g.bytes : 0;
+        }
+        pushed = false;
+    }
+    /// The host has this one now.
+    void Gave(std::string_view key, size_t size) {
+        std::scoped_lock l{lock};
+        Got& g = got[std::hash<std::string_view>{}(key)];
+        bytes += size - (g.counted ? g.bytes : 0);
+        g = {size, !NoLook(key).empty(), !key.starts_with("font/"), true};
+    }
+    /// These are asked for ahead; what is in the store from an earlier look counts too, the host does not load it again.
+    void Count(std::span<const std::string> asked) {
+        std::scoped_lock l{lock};
+        for (const auto& k : asked)
+            if (const auto g = got.find(std::hash<std::string_view>{}(k)); g != got.end() && !std::exchange(g->second.counted, true))
+                bytes += g->second.bytes;
+    }
+    // WHY: the host asks for a picture only when it is not in its store, and only another picture can push it out of there
+    bool Full() const {
+        std::scoped_lock l{lock};
+        return pushed || bytes >= StoreBytes;
+    }
     void At(int page) {
         std::scoped_lock l{lock};
         now = page;
     }
+    /// The host loads this one. Home and the Checklist hold the asking pixels: what another page has in a list is asked for there and is not theirs.
     void Saw(std::string_view key) {
         const std::string k = NoLook(key);
         std::scoped_lock l{lock};
+        const auto had = got.find(std::hash<std::string_view>{}(key));
+        pushed = pushed || (had != got.end() && had->second.here);
         if (now < 0 || k.empty())
             return;
+        const bool asks = now == Rest || now == Check;
+        for (int p = 0; p < Lists; ++p) {
+            const auto& theirs = keys[static_cast<size_t>(p)];
+            if ((p == now || asks) && ((p < Pages && Listed(p, key, k)) || std::find(theirs.begin(), theirs.end(), k) != theirs.end()))
+                return;
+        }
         auto& own = keys[static_cast<size_t>(now)];
-        const std::span<const std::string_view> fixed = now < Pages ? Fixed[static_cast<size_t>(now)] : std::span<const std::string_view>{};
-        if (std::find(own.begin(), own.end(), k) != own.end() || std::find(fixed.begin(), fixed.end(), k) != fixed.end())
-            return;
         own.push_back(k);
         if (own.size() > (now < Pages ? Kept : KeptRest))
             own.pop_front();
@@ -114,6 +165,14 @@ public:
 private:
     mutable std::mutex lock;
     int now = None;
+    /// here: the host was given it in this look; counted: it takes room in the store
+    struct Got {
+        size_t bytes = 0;
+        bool look = false, here = false, counted = false;
+    };
+    bool pushed = false;
+    size_t bytes = 0;
+    std::unordered_map<size_t, Got> got;
     std::array<std::deque<std::string>, Lists> keys;
 };
 
@@ -143,6 +202,14 @@ public:
         pressed = page;
         press_look = look;
         asked_ms = ms;
+        at = from;
+    }
+    /// The tap goes to another page (or to none): the one before was never opened.
+    void Turn(int page) {
+        if (pressed < 0 || pressed == page)
+            return;
+        pressed = None;
+        now.clear();
     }
     /// The look turned between the press and the opening (dusk with "Time of day"): ask again.
     bool Stale(int look) const { return pressed >= 0 && press_look != look; }
@@ -152,33 +219,52 @@ public:
     }
     void Opened() {
         if (pressed >= 0)
-            seen[static_cast<size_t>(pressed)] = true;
+            ++opens[static_cast<size_t>(pressed)];
         pressed = None;
         now.clear();
     }
 
-    /// In the quiet, while a page that asks ahead is shown: eight pictures at a time, the pages seen before the others. Rest was seen by definition.
-    void Idle(int look, uint64_t ms, bool free, bool busy, uint64_t act, const Learned& own) {
+    /// In the quiet, while a page that holds the asking pixels is shown (free): eight pictures at a time, the page opened most first, until the store is full. Rest counts as opened once.
+    void Idle(int look, uint64_t ms, bool free, bool busy, uint64_t act, Learned& own) {
         if (look != look_now) {
             done.fill(false);
             done[Rest] = look_now < 0;
-            seen[Rest] = true;
             look_now = look;
             page = None;
+            full = false;
+            late = 0;
+            own.Fresh();
         }
         if (pressed >= 0)
             return;
-        if (!free || busy || ms - act < QuietMs || ms - asked_ms < StepMs)
+        if (full = full || own.Full(); full) {
+            now.clear();
             return;
+        }
+        if (!free) {
+            at = from;
+            return;
+        }
+        if (busy || ms - act < QuietMs) {
+            if (!now.empty() && ms - asked_ms >= BatchMs) {
+                now.clear();
+                at = from;
+                full = ++late == 2;
+            }
+            return;
+        }
+        if (ms - asked_ms < StepMs)
+            return;
+        if (!now.empty())
+            late = 0;
         if (page >= 0 && at >= todo.size()) {
             done[static_cast<size_t>(page)] = true;
             page = None;
         }
         if (page < 0) {
-            for (const bool first : {true, false})
-                for (int p = 0; page < 0 && p < Lists; ++p)
-                    if (!done[static_cast<size_t>(p)] && seen[static_cast<size_t>(p)] == first)
-                        page = p;
+            for (int p = 0; p < Lists; ++p)
+                if (!done[static_cast<size_t>(p)] && (page < 0 || Opens(p) > Opens(page)))
+                    page = p;
             if (page < 0) {
                 now.clear();
                 return;
@@ -186,20 +272,26 @@ public:
             todo = List(page, look, own.Of(page));
             at = 0;
         }
+        from = at;
         now.assign(todo.begin() + static_cast<ptrdiff_t>(at), todo.begin() + static_cast<ptrdiff_t>(std::min(at + Batch, todo.size())));
         at = std::min(at + Batch, todo.size());
+        own.Count(now);
         asked_ms = ms;
     }
     bool Pressed() const { return pressed >= 0; }
-    bool Seen(int p) const { return seen[static_cast<size_t>(p)]; }
+    int Opens(int p) const { return p == Rest ? 1 : opens[static_cast<size_t>(p)]; }
+    bool Seen(int p) const { return Opens(p) > 0; }
+    bool Full() const { return full; }
     bool Done(int p) const { return done[static_cast<size_t>(p)]; }
 
 private:
-    int look_now = -1, page = None, pressed = None, press_look = -1;
+    int look_now = -1, page = None, pressed = None, press_look = -1, late = 0;
+    bool full = false;
     uint64_t asked_ms = 0;
-    size_t at = 0;
+    size_t from = 0, at = 0;
     std::vector<std::string> todo;
-    std::array<bool, Lists> done{}, seen{};
+    std::array<bool, Lists> done{};
+    std::array<int, Lists> opens{};
 };
 
 }

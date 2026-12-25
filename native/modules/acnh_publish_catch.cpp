@@ -164,7 +164,7 @@ void Publisher::BuildCatch(const live::LiveSnapshot& s) {
     o_catch.T("catch.pic", std::string{Key} + "ui/crit/wpic/" + std::to_string(k) + "/" + std::to_string(c.uid) +
                                (all_year ? "?w=332&h=420" : "?w=332&h=332") + "&full=1&water=" + std::to_string(water));
     const bool given = s.donated_ok && std::find(s.donated.begin(), s.donated.end(), c.item) != s.donated.end();
-    const museum::Desk desk = MuseumDesk();
+    const museum::Desk desk = MuseumDesk(s, static_cast<museum::Find>(k));
     const museum::Words say = museum::Say(desk, de);
     const bool lack = s.donated_ok && !given && desk != museum::Desk::Unread;
     put("catch.band.on", lack);

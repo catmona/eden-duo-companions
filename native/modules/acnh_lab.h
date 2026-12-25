@@ -43,6 +43,7 @@ struct Scenario {
     std::map<int, int64_t> kept;
     int settle_ms = 3000; ///< simulated time the host runs (10 samples a second) before it takes the frame
     int loads = 0;        ///< "loads": ms a picture asked for ahead takes to land; 0 = the module hears of no pictures
+    bool loads_late = false; ///< "loads_late": they begin to load a tick after they are asked for
     int step_ms = 100;    ///< "step_ms": the host's sample step (a finer one for in-between animation frames)
     int tap_ms = -1;
     std::vector<std::pair<int, std::string>> pages; ///< "pages":[[ms, id],..]: the page the runtime turns to in the tick at ms, as its "__page" says it from the next tick on (none: a host without it)

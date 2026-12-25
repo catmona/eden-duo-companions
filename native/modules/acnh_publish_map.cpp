@@ -1381,7 +1381,7 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
                     rain_from = h;
         }
     }
-    uint64_t key = Mix(0x7d00 + screen, (static_cast<uint64_t>(lang + 2) << 4) | static_cast<uint64_t>(MuseumDesk()));
+    uint64_t key = Mix(0x7d00 + screen, (static_cast<uint64_t>(lang + 2) << 16) | MuseumKey(s));
     key = Mix(key, (uint64_t(w.fossils) << 40) | (uint64_t(w.spot) << 32) | (uint64_t(w.rocks) << 24) |
                        (uint64_t(w.trees) << 16) | (uint64_t(w.nests) << 8) | uint64_t(w.money));
     key = Mix(key, (uint64_t(w.ok_fossils) << 4) | (uint64_t(w.ok_spot) << 3) | (uint64_t(w.ok_rocks) << 2) |
@@ -1403,12 +1403,13 @@ void Publisher::BuildToolDaily(const live::LiveSnapshot& s, int screen, Out& o, 
     int count = -1;
     const auto left = [](int of, int done) { return std::max(of - done, 0); };
     const auto num = [](int n) { return std::to_string(n); };
+    const auto takes = [](museum::Desk d) { return d == museum::Desk::Open || d == museum::Desk::Tent; };
     switch (screen) {
     case 0: {
         if (w.ok_fossils) {
             const int n = left(4, w.fossils);
             rows.push_back({"icon/menu/Fossil", de ? "Fossilien" : "Fossils",
-                            n ? (MuseumDesk() == museum::Desk::Open || MuseumDesk() == museum::Desk::Tent
+                            n ? (takes(MuseumDesk(s, museum::Find::Fossil))
                                    ? (de ? "noch in der Erde, für Eugen" : "still in the ground, for Blathers")
                                    : (de ? "noch in der Erde" : "still in the ground"))
                               : (de ? "alle 4 ausgegraben" : "all 4 dug up today"),

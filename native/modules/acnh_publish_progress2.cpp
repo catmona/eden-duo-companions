@@ -230,12 +230,13 @@ void Publisher::BuildProgress2(const live::LiveSnapshot& s) {
         const int64_t n = StackCount(*cat, it);
         const int64_t counter = ci && ci->price > 0 ? ci->price / 4 * n : 0;
         const int64_t box = counter * 8 / 10;
-        static const uint32_t kMus[] = {Crc32("Fossil"), Crc32("Insect"), Crc32("Fish"), Crc32("DiveFish"),
+        static const uint32_t kMus[] = {Crc32("Insect"), Crc32("Fish"), Crc32("DiveFish"), Crc32("Fossil"),
                                         Crc32("Picture"), Crc32("Sculpture")};
-        const bool museum = ci && std::find(std::begin(kMus), std::end(kMus), ci->kind) != std::end(kMus);
+        const auto wing = ci ? std::find(std::begin(kMus), std::end(kMus), ci->kind) : std::end(kMus);
+        const bool museum = wing != std::end(kMus);
         const bool donated =
             s.donated_ok && std::find(s.donated.begin(), s.donated.end(), it.id) != s.donated.end();
-        const museum::Desk desk = MuseumDesk();
+        const museum::Desk desk = MuseumDesk(s, museum::FindOf(static_cast<size_t>(wing - std::begin(kMus))));
         const museum::Words say = museum::Say(desk, false);
         const bool wanted = museum && s.donated_ok && !donated;
         static const std::pair<uint32_t, const char*> kKind[] = {

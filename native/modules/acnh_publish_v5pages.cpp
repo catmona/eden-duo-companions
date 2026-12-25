@@ -284,7 +284,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         else
             std::snprintf(at, sizeof at, "%d:%02d %s", h12, crit_gone_mi, crit_gone_h < 12 ? "AM" : "PM");
         crit_band_t1 = de ? name(crit_gone_i) + " um " + at + " Uhr gefangen" : name(crit_gone_i) + " caught at " + at;
-        crit_band_t2 = museum::Say(MuseumDesk(), de).bring;
+        crit_band_t2 = museum::Say(MuseumDesk(s, static_cast<museum::Find>(k)), de).bring;
         crit_band_y = hole * 86;
         crit_band_off = 0;
     } else if (!crit_band_off && !crit_band_t1.empty()) {
@@ -570,7 +570,9 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.T("crit.c.oval", std::string{Key} + "ui/crit/oval?w=60&h=18&ew=" + std::to_string(Oval[sh][0]) +
                                     "&eh=" + std::to_string(Oval[sh][1]));
     const bool given = std::find(s.donated.begin(), s.donated.end(), all[cr->i].item) != s.donated.end();
-    const std::string mus = given ? (de ? "Schon im Museum" : "In the museum") : std::string{museum::Say(MuseumDesk(), de).lack};
+    const std::string mus = !s.donated_ok ? (de ? "Spende unbekannt" : "Not known if donated")
+                            : given ? (de ? "Schon im Museum" : "In the museum")
+                                    : std::string{museum::Say(MuseumDesk(s, static_cast<museum::Find>(k)), de).lack};
     o_crit.T("crit.c.mus", mus);
     const std::string hrs = HoursText(cr->hours, de);
     o_crit.T("crit.c.hours", hrs);

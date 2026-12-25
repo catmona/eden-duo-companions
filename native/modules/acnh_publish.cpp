@@ -1278,7 +1278,13 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     }
     LogState(host, s);
     AskAhead(host, s);
-    if (press_ms && !press_run.empty() && live::NowMs() - press_ms >= acnh::press::DownMs + (AheadReady() ? 0 : ahead::HoldMs)) {
+    ahead_in = false;
+    if (ahead_to >= 0 && page_priority::TookOver(press_claims, claims)) {
+        press_run.clear();
+        ahead_to = ahead::None;
+        ahead_q.Turn(ahead::None);
+    }
+    if (press_ms && !press_run.empty() && live::NowMs() >= ahead::OpensAt(press_first, press_ms, AheadReady())) {
         const std::string run = std::move(press_run);
         press_run.clear();
         ahead_in = services.image_activity_ms && ahead_to >= 0 && AheadReady();
@@ -1357,12 +1363,8 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
             const uint64_t t = live::NowMs() - clock_press_ms;
             sc = acnh::press::Dip(t);
             down = t < acnh::press::DownMs ? 1 : 0;
-            if (t >= acnh::press::DownMs || t > 5000) {
+            if (t >= acnh::press::DownMs)
                 clock_press_ms = 0;
-                const bool stamp = acnh::press::LandStamp("cal_open", 0, page, cal_view.open);
-                if (CalAction("cal_open", 0) && stamp)
-                    land_ms = live::NowMs();
-            }
         }
         status.I("v5.clock.press", sc);
         status.I("v5.clock.down", down);
@@ -1424,7 +1426,6 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         if (changed) {
             page_ms = ms, cover_act = act, cover_enter = shown != page_at;
             ahead_hit = ahead_in && want;
-            ahead_in = false;
             if (ahead_hit)
                 page_seen = want, cover_capped = false;
         }
@@ -2052,8 +2053,13 @@ bool Publisher::Action(const char* action, int64_t a) {
     if (n == "v5_clock") {
         if (cal_today == 0)
             return false;
-        clock_press_ms = live::NowMs();
-        return true;
+        bool ok = false;
+        if (!PressQueue("cal_open", 0, ok))
+            return false;
+        press_key = acnh::press::Key(n, 0);
+        press_name = n;
+        clock_press_ms = press_ms;
+        return ok;
     }
     if (n == "ev_bar_close")
         return home_bar.Close(live::NowMs());
@@ -2269,7 +2275,7 @@ void Publisher::AskAhead(const EdenDsmodHostApi& host, const live::LiveSnapshot&
             ahead_q.Press(ahead_to, look, now, own);
         }
     } else {
-        ahead_q.Idle(look, now, prewarm_done && (page == 1 || page == 5), services.image_inflight && services.image_inflight->load() > 0,
+        ahead_q.Idle(look, now, prewarm_done && (page_id.empty() || page_id == "main" || page_id == "check"), services.image_inflight && services.image_inflight->load() > 0,
                      services.image_activity_ms->load(), *services.ahead_own);
     }
     Out o;
@@ -2286,8 +2292,12 @@ bool Publisher::PressQueue(std::string_view action, int64_t argument, bool& ok) 
         ok = false;
         return true;
     }
+    if (press_run.empty())
+        press_first = live::NowMs();
     press_run = std::string{action};
     ahead_to = ahead::Target(action, argument);
+    ahead_q.Turn(ahead_to);
+    press_claims = claims;
     press_arg = argument;
     press_key = acnh::press::Key(action, argument);
     press_name = action;

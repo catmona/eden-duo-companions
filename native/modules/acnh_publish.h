@@ -385,6 +385,12 @@ private:
     museum::Desk MuseumDesk() const {
         return museum::DeskOf(xs.museum_level, xs.museum_construction[0], xs.museum_construction[1], xs.museum_construction[2]);
     }
+    museum::Desk MuseumDesk(const live::LiveSnapshot& s, museum::Find f) const {
+        return museum::DeskFor(MuseumDesk(), f, xs.museum_level, s.donated_ok ? static_cast<int>(s.donated.size()) : -1);
+    }
+    uint64_t MuseumKey(const live::LiveSnapshot& s) const {
+        return (static_cast<uint64_t>(std::min<size_t>(s.donated.size(), museum::TentTakes)) << 11) | (static_cast<uint64_t>(MuseumDesk()) << 8) | (static_cast<uint64_t>(xs.museum_level + 1) << 4) | (s.donated_ok ? 1 : 0);
+    }
     std::array<int, 5> wing_shown{}, wing_from{}; ///< as drawn (counts up) and when the card rose
     uint64_t wing_ms = 0;
     unsigned wing_rise = ~0u;
@@ -498,6 +504,8 @@ private:
     bool pics_in = true;       ///< pg.pics: DIY's or Critterpedia's pictures shown (latched per open)
     int64_t ui_nav = 1;
     uint64_t press_ms = 0;     ///< the last tap's press (0 = none); press_key carries its dip
+    uint64_t press_first = 0;  ///< the first tap since a page change waits
+    uint32_t press_claims = 0; ///< the game's pages that were up at the tap
     std::string press_key;     ///< acnh::press::Key of that tap
     std::string press_name;
     std::string press_run;     ///< a page change waiting for the dip and for the page's pictures ("" = none)

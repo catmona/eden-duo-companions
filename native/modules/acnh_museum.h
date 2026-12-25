@@ -20,12 +20,35 @@ constexpr bool Works(int level, int c1, int c2, int c3) {
     return (level == 2 && c1 >= 1) || (level == 3 && c2 >= 1) || (level == 4 && c3 > 0);
 }
 
-/// who takes a find today; Shut = builders are in the museum
-enum class Desk { Unread, Nook, Tent, Shut, Open };
+/// who takes a find today; Site = the first building goes up, Shut = builders are in the museum, Keep = nobody yet, Blathers later
+enum class Desk { Unread, Nook, Tent, Site, Shut, Open, Keep };
 
 constexpr Desk DeskOf(int level, int c1, int c2, int c3) {
-    return level < 0 ? Desk::Unread : level == 0 ? Desk::Nook : level == 1 ? Desk::Tent
-           : Works(level, c1, c2, c3) ? Desk::Shut : Desk::Open;
+    const int flag = level == 1 || level == 2 ? c1 : level == 3 ? c2 : level == 4 ? c3 : 0;
+    if (level < 0 || flag < 0)
+        return Desk::Unread;
+    if (level < 2)
+        return level == 0 ? Desk::Nook : flag > 0 ? Desk::Site : Desk::Tent;
+    return !Works(level, c1, c2, c3) ? Desk::Open : level == 2 ? Desk::Site : Desk::Shut;
+}
+
+enum class Find { Bug, Fish, Sea, Fossil, Art };
+
+// WHY: SP_rco_04_DonationReward 015_04 (Tom Nook has "five outstanding specimens" and Blathers comes), SP_owl_22_Museum_RenualQuest 204 (no art in the tent), SP_owl_01_MuseumTent 191 and 192 (once he has his 15 he takes nothing more)
+inline constexpr int NookTakes = 5, TentTakes = 15;
+
+/// An item's kind (ItemParam ItemKind) as what the museum has a wing for: the place in `kinds` (Insect, Fish, DiveFish, Fossil, Picture, Sculpture).
+constexpr Find FindOf(size_t kind) {
+    return static_cast<Find>(kind < 4 ? kind : 4);
+}
+
+/// The same for one kind of find, with what the museum has already (-1 not read). Unread = the game says nothing sure.
+constexpr Desk DeskFor(Desk d, Find f, int level, int given) {
+    if (d == Desk::Nook)
+        return f == Find::Fossil || f == Find::Art || given >= NookTakes ? Desk::Keep : f == Find::Sea || given < 0 ? Desk::Unread : d;
+    if (d == Desk::Tent)
+        return f == Find::Art ? Desk::Keep : given < 0 || given >= TentTakes ? Desk::Unread : d;
+    return d == Desk::Open && f == Find::Art && level < 3 ? Desk::Unread : d;
 }
 
 struct Words {
@@ -39,6 +62,14 @@ constexpr Words Say(Desk d, bool de) {
                           "Tom Nook sammelt es für Eugen", "Gib es Tom Nook", "Er sammelt für das Museum", "rco"}
                   : Words{"Not donated yet - bring it to Tom Nook", "Bring it to Tom Nook to donate", "Not donated yet",
                           "Tom Nook collects it for Blathers", "Give it to Tom Nook", "He collects for the museum", "rco"};
+    case Desk::Keep:
+        return de ? Words{"Noch nicht gespendet - behalte es für Eugen", "Behalte es für Eugen", "Noch nicht gespendet", "Behalte es für Eugen", "", "", "owl"}
+                  : Words{"Not donated yet - keep it for Blathers", "Keep it for Blathers", "Not donated yet", "Keep it for Blathers", "", "", "owl"};
+    case Desk::Site:
+        return de ? Words{"Noch nicht gespendet - behalte es für Eugen", "Behalte es für Eugen", "Noch nicht gespendet", "Behalte es für Eugen",
+                          "Behalte es für Eugen", "Das Museum wird gebaut", "owl"}
+                  : Words{"Not donated yet - keep it for Blathers", "Keep it for Blathers", "Not donated yet", "Keep it for Blathers",
+                          "Keep it for Blathers", "The museum is being built", "owl"};
     case Desk::Shut:
         return de ? Words{"Noch nicht gespendet - Museum gerade zu", "Das Museum ist gerade zu", "Noch nicht gespendet",
                           "Behalte es - Museum gerade zu", "Behalte es für Eugen", "Das Museum ist gerade zu", "owl"}

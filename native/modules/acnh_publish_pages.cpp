@@ -427,7 +427,7 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
         key = MixBytes(key, v.data(), v.size() * 2);
     key = Mix(key, xs.collect_ok);
     key = MixBytes(key, xs.collect_bits.data(), xs.collect_bits.size());
-    key = Mix(MixBytes(key, s.donated.data(), s.donated.size() * 2), static_cast<uint64_t>(MuseumDesk()));
+    key = Mix(MixBytes(key, s.donated.data(), s.donated.size() * 2), MuseumKey(s));
     key = Mix(key, static_cast<uint64_t>(crit_sel + 1));
     key = Mix(key, static_cast<uint64_t>(crit_card.at + 2));
     key = Mix(key, static_cast<uint64_t>(crit_list));

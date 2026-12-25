@@ -72,4 +72,8 @@ static_assert(Winner(Only(Pg::OwnHouse)) == Pg::OwnHouse);
 static_assert(Winner(Only(Pg::OwnHouse) | Bit(Pg::Pockets) | Bit(Pg::MenuMoment)) == Pg::MenuMoment);
 static_assert(Winner(Only(Pg::Abd) | Bit(Pg::TalkMoment)) == Pg::TalkMoment);
 
+// a moment that comes while a tapped page waits takes the screen; one that was up at the tap, and a standing page, do not
+static_assert(TookOver(0, Only(Pg::TalkLive)) && TookOver(Only(Pg::OwnHouse), Only(Pg::OwnHouse) | Bit(Pg::ShopIn)));
+static_assert(!TookOver(Only(Pg::TalkLive), Only(Pg::TalkLive)) && !TookOver(Only(Pg::TalkLive), 0) && !TookOver(0, Only(Pg::Abd) | Bit(Pg::TalkPanel)));
+
 int main() {}

@@ -50,7 +50,7 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
     key = Mix(key, static_cast<uint64_t>(s.chest_hash) ^ (s.chest.empty() ? 0 : 1));
     key = Mix(key, (uint64_t(s.donated.size()) << 32) | s.fruit);
     key = Mix(key, s.case_table != nullptr);
-    key = Mix(key, (static_cast<uint64_t>(MuseumDesk()) << 1) | (s.donated_ok ? 1 : 0));
+    key = Mix(key, MuseumKey(s));
     key = Mix(key, worn ? 1 : 0);
     for (const auto& w : s.worn)
         key = Mix(key, (uint64_t{w.id} << 32) | w.free);
@@ -170,7 +170,7 @@ void Publisher::BuildPmo(const live::LiveSnapshot& s) {
         const bool museum = k >= 0 || kl == "Fossil" || kl == "Picture" || kl == "Sculpture";
         const bool donated = museum && s.donated_ok &&
                              std::find(s.donated.begin(), s.donated.end(), it.id) != s.donated.end();
-        const museum::Desk desk = MuseumDesk();
+        const museum::Desk desk = MuseumDesk(s, k >= 0 ? static_cast<museum::Find>(k) : kl == "Fossil" ? museum::Find::Fossil : museum::Find::Art);
         const bool lack = museum && s.donated_ok && !donated;
         o_pmo.I("pmo.band.on", (museum && donated) || (lack && desk != museum::Desk::Unread) ? 1 : 0);
         o_pmo.I("pmo.band.done", donated ? 1 : 0);

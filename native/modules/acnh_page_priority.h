@@ -84,6 +84,11 @@ constexpr bool Yields(Pg self, uint32_t claims) {
     return (claims & higher) != 0;
 }
 
+/// A moment of the game that was not up `before` wants the screen now.
+constexpr bool TookOver(uint32_t before, uint32_t now) {
+    return (now & ~before & (Bit(Pg::Tailor) - 1)) != 0;
+}
+
 /// The page that shows for a claims mask, or Count when empty.
 constexpr Pg Winner(uint32_t claims) {
     for (unsigned i = 0; i < static_cast<unsigned>(Pg::Count); ++i)
