@@ -104,13 +104,17 @@ bool TourMapImage(Romfs& rf, std::string_view key, Image& out) {
     int field = -1;
     if (std::from_chars(q.path.data(), q.path.data() + q.path.size(), field).ec != std::errc{})
         return false;
-    const int w = q.Int("w", 0), h = q.Int("h", 0);
-    if (w <= 0 || h <= 0 || w > 2048 || h > 2048)
+    const int frame_w = q.Int("w", 0), frame_h = q.Int("h", 0), cx = q.Int("cx", 0), cy = q.Int("cy", 0);
+    if (frame_w <= 0 || frame_h <= 0 || frame_w > 2048 || frame_h > 2048 || cx < 0 || cy < 0 || cx * 2 >= frame_w || cy * 2 >= frame_h)
         return false;
+    const int w = frame_w - 2 * cx, h = frame_h - 2 * cy;
     IslandInput in;
     if (!TourPresetInput(rf, field, in))
         return false;
-    const MapView v = TourView(w, h);
+    MapView v = TourView(frame_w, frame_h);
+    v.w = w, v.h = h;
+    v.x0 += cx / v.px_per_unit;
+    v.z0 += cy / v.px_per_unit;
     static IslandMapGenerator gen;
     static std::mutex mu;
     std::lock_guard lk{mu};
@@ -223,7 +227,8 @@ bool TourMapImage(Romfs& rf, std::string_view key, Image& out) {
             } else if (sea > 0) {
                 std::memset(p, 0, 4);
             } else if (grass > 0) {
-                const bool dot = (x / 6 + y / 6) % 2 == 0 && x % 6 == 2 && y % 6 == 2;
+                const int fx = x + cx, fy = y + cy;
+                const bool dot = (fx / 6 + fy / 6) % 2 == 0 && fx % 6 == 2 && fy % 6 == 2;
                 set(dot ? 0xdcd893 : 0xe6e3a0);
             } else if (p[3] < 255) {
                 const int a = p[3];
