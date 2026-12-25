@@ -823,10 +823,8 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
             const std::string nm = cat ? cat->VillagerName(l, who) : std::string{};
             if (nm.empty()) continue;
             const std::string when = dates::Day(l, [this](auto... a) { return Msg(a...); }, gm, day);
-            std::string what = de ? "Geschenk für " + nm : nm + "'s birthday gift";
-            if (DrawnW(widths, what, 26) + 16 + DrawnW(widths, when, 26) > 384)
-                what[what.rfind(' ')] = '\n';
-            rows.push_back({what, when,
+            const int free = 384 - 16 - pub::LineW(widths, when, 26);
+            rows.push_back({todo::Gift(nm, de, [&](const std::string& t) { return pub::LineW(widths, t, 26) <= free; }), when,
                             "icon/menu/WPaperGreen", false});
             gift = true;
         }
@@ -859,7 +857,7 @@ void Publisher::TodoFacts(const live::LiveSnapshot& s, int gm, int gdd,
     const size_t left = room - rows.size();
     if (guests.size() > left && left > 0) {
         Row rest = guests[left - 1];
-        rest.t = todo::Joined({names.begin() + static_cast<ptrdiff_t>(left - 1), names.end()}, de);
+        rest.t = todo::Joined({names.begin() + static_cast<ptrdiff_t>(left - 1), names.end()}, de, [&](const std::string& t) { return pub::LineW(widths, t, 26) <= 400; });
         for (size_t i = left; i < guests.size(); ++i)
             rest.done = rest.done && guests[i].done;
         guests.resize(left);

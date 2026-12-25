@@ -152,8 +152,9 @@ void Publisher::BuildShopMoment(const live::LiveSnapshot& s) {
     std::vector<pub::Good> best;
     for (int i = 0; i < nb; ++i) {
         const Group& g = groups[static_cast<size_t>(i)];
-        best.push_back({std::string{Key} + "icon/item/" + std::to_string(g.id) + "?s=96&trim=1", ItemTitle(s, g.id, g.free, false) + (g.count > 1 ? " x" + std::to_string(g.count) : std::string{}),
+        best.push_back({std::string{Key} + "icon/item/" + std::to_string(g.id) + "?s=96&trim=1", ItemTitle(s, g.id, g.free, false),
                         Num(g.each * g.count), {}});
+        best.back().count = g.count;
     }
     pub::GoodsTiles(o_shop, widths, "shop.b", {pub::GoodsLow3, pub::GoodsRow2}, pub::GoodsPick(widths, best, pub::GoodsLow3, pub::GoodsRow2), pub::BellW, best);
 

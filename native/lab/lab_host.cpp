@@ -528,7 +528,7 @@ int main(int argc, char** argv) {
             if (form.lines_tagged != form.lines)
                 all_boxes.push_back({"tagged", form.room, form.lines_tagged});
         }
-        const std::vector<Box> counted{{GoodsWide3.id, GoodsWide3.room, GoodsWide3.lines}, {GoodsLow3.id, GoodsLow3.room, GoodsLow3.lines}, {GoodsRow2.id, GoodsRow2.room, GoodsRow2.lines}};
+        const std::vector<Box> counted{{GoodsWide3.id, GoodsWide3.room, GoodsWide3.lines}, {GoodsLow3.id, GoodsLow3.room, GoodsLow3.lines}};
         for (const auto& [l, tag] : All)
             for (const char* count : {"", " x10"}) {
                 const std::vector<Box>& boxes = *count ? counted : all_boxes;
@@ -548,7 +548,10 @@ int main(int argc, char** argv) {
                             at->second = !b.empty();
                             if (std::count(b.begin(), b.end(), '\n') >= boxes[k].lines)
                                 fault("LINES", tag, 26, t, b);
-                            look(tag, t, b.empty() ? FitName(widths, t, 20, boxes[k].room, 2, true) : b, b.empty() ? 20 : 26, boxes[k].room);
+                            const std::string small = b.empty() ? FitName(widths, t, 20, boxes[k].room, 2, true) : b;
+                            if (boxes[k].id == std::string_view{GoodsRow2.id} && small.find('\n') != std::string::npos)
+                                fault("TWO LINES", tag, 20, t, small);
+                            look(tag, t, small, b.empty() ? 20 : 26, boxes[k].room);
                         }
                         big[k] += at->second ? 1 : 0;
                     }

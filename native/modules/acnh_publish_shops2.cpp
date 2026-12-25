@@ -960,9 +960,8 @@ void Publisher::BuildShops2(const live::LiveSnapshot& s) {
             tag = ng > 3 ? "" : "1 kept";
         else if (tag == "fake")
             tag = "Fake";
-        const std::string count = g.count > 1 ? " x" + std::to_string(g.count) : std::string{};
-        goods.push_back({ItemArt(*cat, g.id, 96), name_of(g.id, g.free) + count,
-                         g.each > 0 ? Num(g.each * g.count) : std::string{}, tag, tag == "Real", g.tag == "real, donated", false, g.fact});
+        goods.push_back({ItemArt(*cat, g.id, 96), name_of(g.id, g.free),
+                         g.each > 0 ? Num(g.each * g.count) : std::string{}, tag, tag == "Real", g.tag == "real, donated", false, g.fact, g.count});
     }
     const pub::GoodsForm form = !big ? (ng <= 3 ? pub::GoodsWide3 : pub::GoodsPick(widths, goods, pub::GoodsLow3, pub::GoodsRow2))
                                 : id == 1 || (ng > 6 && ng < 10) ? pub::GoodsListForm(widths, goods)

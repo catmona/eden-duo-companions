@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <string>
@@ -39,14 +40,36 @@ struct Guest {
 };
 
 // WHY: the game marks Redd and Saharah as done only when something was bought, the others by a talk or their errand (acnh_visit_done.h)
-inline std::string Joined(const std::vector<Guest>& guests, bool de) {
-    std::string names;
-    bool buy = !guests.empty();
-    for (size_t i = 0; i < guests.size(); ++i) {
-        names += (i == 0 ? "" : i + 1 < guests.size() ? ", " : de ? " und " : " and ") + guests[i].name;
-        buy = buy && guests[i].buy;
-    }
-    return buy ? (de ? "Bei " + names + " einkaufen" : "Shop with " + names) : (de ? "Zu erledigen: " : "Errands: ") + names;
+/// The fullest of these words that stands on the row's one line.
+template <class Fits>
+std::string Joined(const std::vector<Guest>& guests, bool de, const Fits& fits) {
+    const size_t n = guests.size();
+    const auto list = [&](size_t take, const char* last) {
+        std::string t;
+        for (size_t i = 0; i < take; ++i)
+            t += (i == 0 ? "" : i + 1 < take ? ", " : last) + guests[i].name;
+        return t;
+    };
+    const std::string names = list(n, de ? " und " : " and ");
+    std::vector<std::string> forms;
+    if (n > 0 && std::all_of(guests.begin(), guests.end(), [](const Guest& g) { return g.buy; }))
+        forms = {de ? "Bei " + names + " einkaufen" : "Shop with " + names, (de ? "Einkauf: " : "Shop: ") + names};
+    else
+        forms = {(de ? "Zu erledigen: " : "Errands: ") + names};
+    forms.push_back((de ? "Zu " : "See ") + names);
+    forms.push_back(list(n, ", "));
+    for (size_t take = n; take > 1; --take)
+        forms.push_back(list(take - 1, ", ") + " +" + std::to_string(n - take + 1));
+    const auto it = std::find_if(forms.begin(), forms.end(), fits);
+    return it == forms.end() ? forms.back() : *it;
+}
+
+template <class Fits>
+std::string Gift(const std::string& name, bool de, const Fits& fits) {
+    const std::array<std::string, 4> forms{de ? "Geschenk für " + name : name + "'s birthday gift", (de ? "Geschenk: " : "Gift for ") + name,
+                                           (de ? "Für " : "Gift: ") + name, name};
+    const auto it = std::find_if(forms.begin(), forms.end(), fits);
+    return it == forms.end() ? forms.back() : *it;
 }
 
 }

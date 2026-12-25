@@ -235,7 +235,7 @@ void Publisher::BuildPlace(const live::LiveSnapshot& s) {
         place_bar_lab = have >= 0 ? "Hotel Tickets in your pockets: " + Num(have) : "At the hotel";
         place_bar_ic = std::string{Key} + "ui/icon/ticket?s=48";
         b = {{std::string{Key} + "ui/icon/ticket?s=44", "Hotel tickets",
-              std::to_string(kTicketsPerDesign) + " earned for each room you design", have >= 0 ? Num(have) : ""}};
+              std::to_string(kTicketsPerDesign) + " per room design", have >= 0 ? Num(have) : ""}};
         break;
     }
     case 6: {

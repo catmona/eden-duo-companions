@@ -18,12 +18,14 @@ struct Good {
     std::string icon, name, price, tag;
     bool real = false, donated = false, dim = false;
     std::string fact = {};
+    int count = 1;
 };
 
 struct GoodsForm {
     const char* id;
     int cols, room, lines, lines_tagged;
     int h, row, trim = 0;
+    constexpr bool CountApart() const { return cols == 2; }
     constexpr int Height(int n) const { return h + (n - 1) / cols * row; }
 };
 
@@ -147,9 +149,14 @@ inline std::string HaveWords(TextWidth& w, const diy::Form& form, bool de, const
     return forms[2];
 }
 
+/// The two-column rows have the count on the picture, so every name of the game stands on their one line; the other tiles have it after the name.
+inline std::string NameIn(const Good& g, const GoodsForm& form) {
+    return g.count > 1 && !form.CountApart() ? g.name + " x" + std::to_string(g.count) : g.name;
+}
+
 inline bool AllFit(TextWidth& w, const std::vector<Good>& goods, const GoodsForm& form) {
     return std::all_of(goods.begin(), goods.end(), [&](const Good& g) {
-        return g.name.empty() || !FitName(w, g.name, 26, form.room, g.tag.empty() ? form.lines : form.lines_tagged, false).empty();
+        return g.name.empty() || !FitName(w, NameIn(g, form), 26, form.room, g.tag.empty() ? form.lines : form.lines_tagged, false).empty();
     });
 }
 
@@ -163,7 +170,9 @@ inline GoodsForm GoodsListForm(TextWidth& w, const std::vector<Good>& goods) {
 
 template <class O>
 int GoodsTiles(O& o, TextWidth& w, const std::string& pre, const std::vector<GoodsForm>& forms, const GoodsForm& form,
-               int coin_w, const std::vector<Good>& goods, int lift = 0) {
+               int coin_w, std::vector<Good> goods, int lift = 0) {
+    for (Good& g : goods)
+        g.name = NameIn(g, form);
     const int n = std::min(GoodsMax, static_cast<int>(goods.size()));
     for (const GoodsForm& f : forms)
         o.I(pre + ".n." + f.id, std::string_view(form.id) == f.id ? n : 0);
@@ -180,6 +189,7 @@ int GoodsTiles(O& o, TextWidth& w, const std::string& pre, const std::vector<Goo
         shown[static_cast<size_t>(k)] = fits ? big[static_cast<size_t>(k)] : FitName(w, goods[static_cast<size_t>(k)].name, 20, form.room, 2, true);
     o.I(pre + ".up", std::any_of(goods.begin(), goods.begin() + n, [](const Good& g) { return !g.tag.empty(); }) ? 0 : -4);
     const bool trims = std::any_of(forms.begin(), forms.end(), [](const GoodsForm& f) { return f.trim > 0; });
+    const bool counts = std::any_of(forms.begin(), forms.end(), [](const GoodsForm& f) { return f.CountApart(); });
     const auto low = [&](int row) {
         for (int k = row * form.cols; k < std::min(n, (row + 1) * form.cols); ++k)
             if (std::count(shown[static_cast<size_t>(k)].begin(), shown[static_cast<size_t>(k)].end(), '\n') >=
@@ -208,6 +218,11 @@ int GoodsTiles(O& o, TextWidth& w, const std::string& pre, const std::vector<Goo
         o.I(p + "grey", g.tag == "Fake" ? 1 : 0);
         o.I(p + "green", !g.tag.empty() && g.real ? 1 : 0);
         o.I(p + "dim", k < n && g.dim ? 1 : 0);
+        if (counts) {
+            const std::string many = g.count > 1 && form.CountApart() ? (g.count < 1000 ? "x" : "") + std::to_string(g.count) : std::string{};
+            o.T(p + "cnt", many);
+            o.I(p + "con", many.empty() ? 0 : many.size() < 4 ? 1 : 2);
+        }
         if (!trims)
             continue;
         const int less = k < n && low(k / form.cols) ? form.trim : 0;
