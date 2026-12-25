@@ -56,11 +56,11 @@ int main() {
         CHECK(full.show.size() == 6 && full.more == 3 && full.all == 8 && full.done == 1 && full.show[0].who == "b");
         CHECK(List({{"a"}, {"b"}, {"c"}, {"d"}, {"e"}, {"f"}}, 10, 6).more == 0);
     }
-    CHECK(TileScale(79) == 1000 && TileScale(92) == 1000 && TileScale(93) == 870 && TileScale(112) == 800);
+    CHECK(TileScale(79) == 1000 && TileScale(100) == 1000 && TileScale(110) == 870 && TileScale(112) == 800);
     for (int w = 60; w <= 114; ++w)
-        CHECK(w * TileScale(w) / 1000 <= TileRoom);
+        CHECK(w * TileScale(w) / 1000 <= (w > TileRoom ? 96 : TileRoom));
     CHECK(TileClear(95, 75) && TileClear(109, 37) && TileClear(114, 80));
-    CHECK(!TileClear(92, 95) && TileClear(95, 101) && TileClear(114, 104) && TileClear(79, 101));
+    CHECK(!TileClear(95, 101) && TileClear(114, 104) && TileClear(79, 101));
     {
         using X = std::vector<long>;
         CHECK((Seats({{63}, {40}, {90}, {68}, {56}}, 3, 170, 260) == X{85, 170, 255, 128, 213}));

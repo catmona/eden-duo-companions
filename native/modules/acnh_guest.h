@@ -155,9 +155,9 @@ inline std::vector<long> Seats(const std::vector<Seat>& all, int cols, int mid, 
 
 /// Home's tile is one of four, 97 px apart; its name is centred under the face. Room is the widest name that keeps
 /// clear of the card's edge there; with a wider one all four names of the row take a smaller step.
-constexpr int TileStep = 97, TileRoom = 92, TileGap = 5;
+constexpr int TileStep = 97, TileRoom = 100, TileGap = 5;
 constexpr int TileScale(int name_w) {
-    return name_w <= TileRoom ? 1000 : name_w <= 105 ? 870 : 800;
+    return name_w <= TileRoom ? 1000 : name_w <= 110 ? 870 : 800;
 }
 constexpr bool TileClear(int name_w, int left_w) {
     return TileStep - (name_w + left_w + 1) * TileScale(name_w) / 2000 >= TileGap;
