@@ -41,7 +41,6 @@
 // Within one rank class two pages do not coexist, so ties never matter.
 
 #include <cstdint>
-#include <string_view>
 
 namespace acnh::page_priority {
 
@@ -94,15 +93,21 @@ constexpr Pg Winner(uint32_t claims) {
 }
 
 struct Gate {
-    std::string_view name;
+    const char* name;
     bool every_value;
+    const char* closed_flag = nullptr;
+    const char* visit = nullptr;
+    const char* unless_gate = nullptr;
 };
 
 // WHY: h/patch_r1223fu26.py stops the build when these are not the names ui.pg turns away from Home by
 inline constexpr Gate HomeGates[] = {
     {"m2.on", true},    {"s2.on", true},      {"pmo.on", false}, {"shop.on", true},   {"cpedia.on", true},
     {"ward.on", false}, {"tk.on", false},     {"tailor.on", false}, {"pg2.on", true}, {"abd.on", true},
-    {"rp.on", true},    {"nd.on", false},     {"mz.on", false},  {"mm.here", false},
+    {"rp.on", true},
+    {"nd.on", false, "@flag:v5.ndoff", "nd.visit", "mz.on"},
+    {"mz.on", false, "@flag:v5.mzoff", "mz.visit"},
+    {"mm.here", false, "@flag:v5.musoff", "mm.visit"},
 };
 
 } // namespace acnh::page_priority

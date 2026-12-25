@@ -597,9 +597,11 @@ void Publisher::BuildCritters(const live::LiveSnapshot& s) {
     if (crit_sel != crit_par_sel || crit_list != crit_par_list) {
         crit_par ^= 1;
         const bool travels = crit_list == crit_par_list && crit_sel >= 0 && crit_par_sel >= 0;
-        crit_hand_dx = travels ? (crit_par_sel % 8 - crit_sel % 8) * CritCellW : 0;
-        crit_hand_dy = travels ? (crit_par_sel / 8 - crit_sel / 8) * CritCellH : 0;
-        crit_pop_ms = crit_quiet || crit_sel < 0 ? 0 : live::NowMs();
+        if (!cpedia_up) {
+            crit_hand_dx = travels ? (crit_par_sel % 8 - crit_sel % 8) * CritCellW : 0;
+            crit_hand_dy = travels ? (crit_par_sel / 8 - crit_sel / 8) * CritCellH : 0;
+            crit_pop_ms = crit_quiet || crit_sel < 0 ? 0 : live::NowMs();
+        }
         crit_par_sel = crit_sel;
         crit_par_list = crit_list;
     }

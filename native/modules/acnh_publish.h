@@ -271,8 +271,9 @@ private:
     void SendLeft(const EdenDsmodHostApi& host);
     // WHY: what Home alone reads and a building changes in the tick it is entered (the neighbours, the place, the ribbon) stands as it was while the runtime fades Home out
     void HoldHome(const EdenDsmodHostApi& host);
+    uint32_t HomeLeaves(const EdenDsmodHostApi& host) const;
     PageOut o_home;
-    uint32_t gates = 0, gates_was = 0, home_left_by = 0;
+    uint32_t gates_was = 0, home_left_by = 0;
     int home_rows = 0;
     uint64_t home_sig = 0;
 #if EDEN_ACNH_LAB
@@ -636,7 +637,8 @@ private:
     PageOut o_abd{"abd.on"};
     bool abd_in = false, abd_dismissed = false;
     int phone_app_last = -1;       ///< the app under the home cursor, kept for cExecContent if the grid is gone
-    bool cpedia_dismissed = false, cpedia_up = false;
+    bool cpedia_dismissed = false;
+    bool cpedia_up = false;
     int CpediaKind(const live::LiveSnapshot& s);
     int64_t abd_voucher = -1; ///< a Bell voucher's Nook's price (0 = not found)
     void BuildAbd(const live::LiveSnapshot& s);

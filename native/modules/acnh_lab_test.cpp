@@ -109,6 +109,9 @@ int main() {
         CHECK(Parse(R"({"later":{"ms":3000,"snap":{"wallet":1}}})", l, why));
         CHECK(l.NeverRan(2900).size() == 1 && l.NeverRan(3000).empty());
         CHECK(Parse(R"({"later":{"actions":[["ui_open",5]]}})", l = {}, why) && l.NeverRan(2900)[0].starts_with("the later change has no time"));
+        CHECK(Parse(R"({"pages":[[0,"waiting"],[3000,"main"]],"finger":[2100,3100]})", l = {}, why) && l.NeverRan(3100).empty());
+        CHECK((l.NeverRan(2900) == std::vector<std::string>{"the page's turn at 3000 ms never ran: the last tick is at 2900 ms",
+                                                           "the finger at 3100 ms never ran: the last tick is at 2900 ms"}));
     }
     {
         acnh::lab::AdvanceMs(250);

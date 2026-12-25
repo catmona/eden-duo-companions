@@ -381,7 +381,7 @@ const char* const MonthFull[] = {"January",   "February", "March",    "April",
 }
 
 Publisher::Publisher(const Services& s) : services{s}, widths{s.romfs, s.fonts} {
-    o_pin.over_page = o_npc.over_page = o_nx.over_page = o_sold.over_page = true;
+    o_pin.over_page = o_npc.over_page = o_nx.over_page = o_sold.over_page = o_rv.over_page = true;
 }
 Publisher::~Publisher() = default;
 
@@ -775,10 +775,6 @@ void Publisher::Give(const EdenDsmodHostApi& host, const Out& o) {
         for (const auto& [n, v] : o.ints) {
             host.publish_i64(host.userdata, n.c_str(), v);
             sl_watch.Note(n, v);
-            if (n.ends_with(".on") || n.ends_with(".here"))
-                for (size_t g = 0; g < std::size(page_priority::HomeGates); ++g)
-                    if (const auto& e = page_priority::HomeGates[g]; n == e.name && (v == 1 || (e.every_value && v > 1)))
-                        gates |= uint32_t{1} << g;
         }
     if (host.publish_f64)
         for (const auto& [n, v] : o.floats)
@@ -857,8 +853,11 @@ void Publisher::Emit(const EdenDsmodHostApi& host, PageOut& p) {
     const double now = live::NowMsFine();
     if (p.open)
         p.Leave(now, false);
-    if (Stands(p, now))
-        Give(host, p.was);
+    if (!Stands(p, now))
+        return;
+    if (p.of && p.of->open)
+        std::erase_if(p.was.ints, [&](const auto& e) { return e.first == p.gate; });
+    Give(host, p.was);
 }
 
 void Publisher::EmitTop(const EdenDsmodHostApi& host, PageOut& p, const Out& top) {
@@ -891,13 +890,30 @@ void Publisher::SendLeft(const EdenDsmodHostApi& host) {
     }
 }
 
+uint32_t Publisher::HomeLeaves(const EdenDsmodHostApi& host) const {
+    if (!host.get_i64)
+        return 0;
+    const auto at = [&](const char* n) { return host.get_i64(host.userdata, n, 0); };
+    uint32_t out = 0;
+    for (size_t g = 0; g < std::size(page_priority::HomeGates); ++g) {
+        const page_priority::Gate& e = page_priority::HomeGates[g];
+        const int64_t v = at(e.name);
+        if ((v == 1 || (e.every_value && v > 1)) && !(e.unless_gate && at(e.unless_gate) == 1) && !(e.closed_flag && at(e.closed_flag) == at(e.visit)))
+            out |= uint32_t{1} << g;
+    }
+    return out;
+}
+
 void Publisher::HoldHome(const EdenDsmodHostApi& host) {
     const double now = live::NowMsFine();
-    if (page_id.empty() || page_id == "main")
-        if (const uint32_t up = gates & ~gates_was; up && o_home.left < 0) {
-            home_left_by = up;
+    const bool home = page_id.empty() || page_id == "main";
+    const uint32_t gates = HomeLeaves(host);
+    if (home && (gates & ~gates_was) && !o_home.was.ints.empty()) {
+        home_left_by = gates;
+        if (o_home.left < 0)
             o_home.left = now;
-        }
+    }
+    gates_was = gates;
     if (!(gates & home_left_by))
         o_home.left = -1.0;
     if (Stands(o_home, now)) {
@@ -906,6 +922,8 @@ void Publisher::HoldHome(const EdenDsmodHostApi& host) {
     }
     Out& was = o_home.was;
     was.Clear();
+    if (!home)
+        return;
     home_rows = ev_live_n;
     home_sig = ev_bar_new.n;
     for (const Out* const o : {static_cast<const Out*>(&o_npc), static_cast<const Out*>(&o_place), static_cast<const Out*>(&o_events), static_cast<const Out*>(&o_focus)}) {
@@ -1242,7 +1260,6 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
     const live::LiveSnapshot& s = SoldView(s_read);
     whole_read = !s.held && !xs.held;
     ++sends;
-    gates_was = std::exchange(gates, 0);
     {
         const char* const at = host.get_text ? host.get_text(host.userdata, "__page") : nullptr;
         if (page_id != (at ? at : "")) {
@@ -1700,6 +1717,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
                 CritKind(ck - 1);
             else if (!cpedia_up)
                 ++crit_list;
+            cpedia_up = true;
             BuildCritters(s);
             Emit(host, o_crit);
         }
@@ -1988,7 +2006,7 @@ bool Publisher::Action(const char* action, int64_t a) {
     }
     if (n == "diag_tap" || n == "diag_off")
         return DiagAction(n);
-    if (n == "ev_open_slot" && !home_bar.Taps(live::NowMs()))
+    if (n == "ev_open_slot" && (o_home.left >= 0 || !home_bar.Taps(live::NowMs())))
         return false;
     if (n == "ev_open" || n == "ev_open_slot") {
         const auto it = std::find(ev_live_list.begin(), ev_live_list.end(), v);

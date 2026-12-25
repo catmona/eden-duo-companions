@@ -73,6 +73,7 @@ struct Scenario {
             ++n;
         return n;
     }
+    std::vector<int> finger;
     /// A change timed `at` belongs to the first tick at or after it.
     bool Due(int at, int ms) const { return at >= 0 && at <= ms && ms - at < step_ms; }
     /// What of the row's own time never ran when its last tick was at `last_ms`, one line each.

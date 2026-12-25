@@ -136,6 +136,9 @@ int64_t GetI(void*, const char* name, int64_t fallback) {
     if (g_host.scn)
         if (auto it = g_host.scn->f64.find(name); it != g_host.scn->f64.end())
             return static_cast<int64_t>(it->second);
+    if (auto it = g_host.out.find(name); it != g_host.out.end())
+        if (const int64_t* v = std::get_if<int64_t>(&it->second))
+            return *v;
     return fallback;
 }
 double GetF(void*, const char* name, double fallback) {

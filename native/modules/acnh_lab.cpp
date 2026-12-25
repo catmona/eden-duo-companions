@@ -681,6 +681,9 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
         for (const J& p : v->a)
             if (p.a.size() == 2)
                 out.pages.emplace_back(static_cast<int>(p.a[0].I()), p.a[1].s);
+    if (const J* v = doc.Get("finger"))
+        for (const J& t : v->a)
+            out.finger.push_back(static_cast<int>(t.I()));
     if (const J* v = doc.Get("f64"))
         for (const auto& [k, x] : v->o)
             out.f64[k] = x.n;
@@ -764,6 +767,10 @@ std::vector<std::string> Scenario::NeverRan(int last_ms) const {
     see("the later change", !later_props.empty() || !later_actions.empty() || later_has_xs || later_has_snap, later_ms);
     for (const Step& st : steps)
         see("the step", true, st.ms);
+    for (const auto& [at, id] : pages)
+        see("the page's turn", true, at);
+    for (const int at : finger)
+        see("the finger", true, at);
     return out;
 }
 
