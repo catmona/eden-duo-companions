@@ -86,6 +86,8 @@ int main() {
         CHECK(st.steps.size() == 2 && st.steps[0].ms == 500 && st.steps[0].snap.wallet == 5 &&
               st.steps[0].actions.size() == 1 && st.steps[0].actions[0].first == "rp_close");
         CHECK(st.steps[1].ms == 900 && st.steps[1].snap.wallet == -1 && st.steps[1].actions.empty());
+        CHECK(Parse(R"({"steps":[{"ms":500,"taps":[["cal_open",0]]}]})", st = {}, why) && st.steps[0].actions.empty() && st.steps[0].taps.size() == 1 &&
+              st.steps[0].taps[0].first == "cal_open");
         Scenario f;
         CHECK(Parse(R"({"force":{"ui.phone.pg":3,"acnh.build_ok":0,"ui.phone.app.txt":"Nook Miles+"}})", f, why));
         CHECK(f.force.size() == 3 && f.force["ui.phone.pg"] == "3" && f.force["acnh.build_ok"] == "0" &&

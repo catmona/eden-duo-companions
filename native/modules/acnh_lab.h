@@ -26,7 +26,8 @@ namespace acnh::lab {
 
 struct Step {
     int ms = 0;
-    std::vector<std::pair<std::string, int64_t>> actions;
+    std::vector<std::pair<std::string, int64_t>> actions; ///< done at once, as a console does it, without a press
+    std::vector<std::pair<std::string, int64_t>> taps;    ///< as a finger does it, with its press
     live::LiveSnapshot snap;
     live::ExtraSnapshot xs;
     std::map<std::string, double> f64;

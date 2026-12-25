@@ -751,10 +751,11 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
             if (const J* u = v.Get("unread"))
                 for (const J& p : u->a)
                     Unread(p.s, st.snap, st.xs);
-            if (const J* ac = v.Get("actions"))
-                for (const J& a : ac->a)
-                    if (a.t == J::Arr && !a.a.empty() && a.a[0].t == J::Str)
-                        st.actions.emplace_back(a.a[0].s, a.a.size() > 1 ? a.a[1].I() : 0);
+            for (const auto& [name, list] : {std::pair{"actions", &st.actions}, std::pair{"taps", &st.taps}})
+                if (const J* ac = v.Get(name))
+                    for (const J& a : ac->a)
+                        if (a.t == J::Arr && !a.a.empty() && a.a[0].t == J::Str)
+                            list->emplace_back(a.a[0].s, a.a.size() > 1 ? a.a[1].I() : 0);
             out.steps.push_back(std::move(st));
         }
     return true;

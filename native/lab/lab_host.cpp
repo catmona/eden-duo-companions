@@ -1012,6 +1012,8 @@ int main(int argc, char** argv) {
             }
             for (const acnh::lab::Step& st : scn.steps)
                 if (scn.Due(st.ms, ms)) {
+                    for (const auto& [name, arg] : st.taps)
+                        acnh::LiveAction(live, name.c_str(), arg);
                     acnh::lab::Scenario now = scn;
                     now.snap = st.snap;
                     now.xs = st.xs;
