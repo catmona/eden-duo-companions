@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "acnh_publish.h"
+#include "acnh_event_card.h"
 #include "acnh_publish_detail.h"
 
 #include <algorithm>
@@ -1031,12 +1032,12 @@ void Publisher::BuildPlacesRd(const live::LiveSnapshot& s) {
         } else if (who == "ows") {
             title(name, "Tonight");
             std::vector<std::pair<std::string, bool>> gave;
-            for (const auto& [flag, text] : {std::pair{"OwsPresentTodayRecipe", "Gave you a recipe tonight"},
+            for (const auto& [flag, text] : {std::pair{"OwsPresentTodayRecipe", "Gave you a gift tonight"},
                                              std::pair{"OwsPresentThisZodiacRecipe", "Gave you this star sign's recipe"}})
                 if (const int v = PlayerFlag(s, flag); v >= 0)
                     gave.push_back({text, v > 0});
-            feature(pic, "", "Visiting tonight",
-                    ui + "icon/timer?s=56", s.wish >= 0 ? Num(s.wish) + " wishes made tonight" : "",
+            feature(pic, "", s.clock_ok && !evcard::CelesteSoon(s.h) ? "Walking around the island" : "Comes to the island",
+                    ui + "icon/island?s=56", s.wish >= 0 ? Num(s.wish) + " wishes made tonight" : "",
                     -1, gave, {}, "");
         } else if (who == "otg" || who == "otgB") {
             title(name, "");

@@ -307,10 +307,11 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
             };
             std::vector<R> rows;
             const bool panel_tap = has_day && talk.phase == TalkSession::Phase::Tap;
+            const bool day_born = std::find(ev.born.begin(), ev.born.end(), who) != ev.born.end();
             int badge = 0;
             if (panel_tap) {
                 const std::string b3 = who.substr(0, 3);
-                badge = who == ev.bday                                       ? 1
+                badge = day_born                                             ? 1
                         : ev.season && who == ev.host                        ? (ev.season == 1 ? 21 : 29)
                         : b3 == "gul" || b3 == "kpp"                         ? 24
                         : b3 == "hgh" || b3 == "skk" || b3 == "hgc"          ? 17
@@ -406,7 +407,7 @@ void Publisher::BuildCard(const live::LiveSnapshot& s, Out& o, bool up) {
                 R r;
                 r.type = 6;
                 rows.assign(4, r);
-            } else if (panel_tap && who == ev.bday && services.catalog) {
+            } else if (panel_tap && day_born && services.catalog) {
                 kind = 4;
                 name = services.catalog->VillagerName(static_cast<Lang>(std::max(lang, 0)), who);
                 kick = day_kick;

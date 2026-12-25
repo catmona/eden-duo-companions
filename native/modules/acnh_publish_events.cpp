@@ -183,7 +183,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         int bm = 0, bd = 0;
     };
     std::vector<Res> res;
-    int bday = -1;
+    std::vector<std::string> born;
     const Ymd gdate = CivilFromDays(gd);
     for (const auto& r : s.residents) {
         if (!r.present || !race || r.species >= race->Rows())
@@ -195,8 +195,8 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         if (!v)
             continue;
         Res e{label, v->birth_month, v->birth_day};
-        if (s.clock_ok && bday < 0 && e.bm == gdate.m && e.bd == gdate.d)
-            bday = static_cast<int>(res.size());
+        if (s.clock_ok && e.bm == gdate.m && e.bd == gdate.d)
+            born.push_back(e.label);
         res.push_back(std::move(e));
     }
     // WHY: the host is in the plaza 5 AM-8 PM (the event table's NpcBegin and NpcEnd), the rounds are inside those hours
@@ -274,8 +274,8 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             museum = true;
         if (on(8))
             airport = true;
-        if (on(9) && bday < 0 && !res.empty())
-            bday = std::clamp(f.variant, 0, static_cast<int>(res.size()) - 1);
+        if (on(9) && born.empty() && !res.empty())
+            born.push_back(res[static_cast<size_t>(std::clamp(f.variant, 0, static_cast<int>(res.size()) - 1))].label);
         if (on(2) && vis.empty())
             vis = "spn";
         if (f.sheet == 10)
@@ -285,7 +285,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
 #endif
 
     std::vector<int> live;
-    if (bday >= 0)
+    if (!born.empty())
         live.push_back(9);
     if (airport)
         live.push_back(8);
@@ -380,7 +380,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         }
         case 7: return "owl";
         case 8: return "dod";
-        case 9: return res[static_cast<size_t>(bday)].label;
+        case 9: return born[0];
         case 10: return kat;
         case 12: return place_bar_who;
         default: return {};
@@ -392,8 +392,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     for (size_t i = 0; i < live.size(); ++i)
         ev_live_who.push_back(who_of_v(live[i], live_vis[i]));
     ev = {};
-    if (bday >= 0)
-        ev.bday = who_of(9);
+    ev.born = born;
     ev.vis = vis, ev.kat = kat, ev.tourney = tourney, ev.tour_state = tour_state, ev.kk_state = kk_state;
     ev.season = season, ev.season_in = season_in, ev.season_more = season_more, ev.gd = gd;
     ev.season_end = season_last ? season_end : -1, ev.tour_end = tour_end;
@@ -424,7 +423,8 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
     key = Mix(key, (static_cast<uint64_t>(s.kabu_sun) << 20) | static_cast<uint64_t>(now_m));
     for (const auto& r : res)
         key = MixStr(key, r.label);
-    key = MixStr(key, ev.bday);
+    for (const std::string& who : ev.born)
+        key = MixStr(key, who);
     key = MixStr(MixStr(key, place_bar_lab), place_bar_ic);
     key = Mix(key, mus_give.size());
     const int64_t now_full = static_cast<int64_t>(live::NowMs());
@@ -611,14 +611,17 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             ic = place_bar_ic, no_left = true;
             break;
         case 9: {
-            std::vector<std::string> born;
-            for (size_t r = static_cast<size_t>(bday); r < res.size(); ++r)
-                if (res[r].bm == res[static_cast<size_t>(bday)].bm && res[r].bd == res[static_cast<size_t>(bday)].bd)
-                    born.push_back(cat->VillagerName(l, res[r].label));
-            lab = born.size() > 1 ? NameList(born, de) + L(": birthday today", ": Geburtstag") : born[0] + L(": birthday today", ": hat heute Geburtstag");
-            if (born.size() > 1 && DrawnW(widths, lab, 26) > NameFits(LiveLabelW))
-                lab = NameList(born, de) + L(": birthday", ": Geburtstag");
-            ic = face(res[static_cast<size_t>(bday)].label, 48);
+            std::vector<std::string> names;
+            for (const std::string& who : born)
+                names.push_back(cat->VillagerName(l, who));
+            const std::string today = born.size() > 1 ? L(": birthday today", ": heute Geburtstag") : L(": birthday today", ": hat heute Geburtstag");
+            std::string pair = NameList(names, de);
+            if (DrawnW(widths, pair + today, 26) > NameFits(LiveLabelW))
+                pair = NameList(names, de, " & ");
+            lab = pair + today;
+            if (DrawnW(widths, lab, 26) > NameFits(LiveLabelW))
+                lab = NameList(names, de) + L(": birthday", ": Geburtstag");
+            ic = FacePic(born[0], 48, born.size() > 1 ? born[1] : std::string{});
             break;
         }
         case 11: {
@@ -740,7 +743,7 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
     Catalog* cat = services.catalog;
     if (who.empty())
         return false;
-    if (who == ev.bday) {
+    if (std::find(ev.born.begin(), ev.born.end(), who) != ev.born.end()) {
         kick = L("Birthday today", "Hat heute Geburtstag");
         add(5, L("Party at home", "Feier zu Hause"));
         return true;
@@ -765,8 +768,13 @@ bool Publisher::EventCard(const live::LiveSnapshot& s, const std::string& who, s
     }
     if (who == "ows") {
         kick = L("Tonight", "Heute Nacht");
-        add(4, L("Walking around the island", "Läuft über die Insel"));
-        add(3, L("Visiting tonight", "Heute Nacht zu Besuch"));
+        const bool soon = evcard::CelesteSoon(s.h);
+        add(4, soon ? L("Comes to the island", "Kommt auf die Insel") : L("Walking around the island", "Läuft über die Insel"));
+        // WHY: the flag's own remark in the game's table: a recipe or a material from her today
+        if (const int gift = PlayerFlag(s, "OwsPresentTodayRecipe"); gift >= 0)
+            add(21, gift > 0 ? L("You have her gift", "Du hast ihr Geschenk")
+                    : soon   ? L("Brings you a gift", "Bringt dir ein Geschenk")
+                             : L("Has a gift for you", "Hat ein Geschenk für dich"));
         if (ev.wish >= 0)
             progress(27, L("Wishes tonight", "Wünsche heute"), ev.wish, 20);
         return true;

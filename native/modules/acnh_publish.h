@@ -69,10 +69,10 @@ uint32_t CritterHours(Catalog& cat, int kind, uint16_t item, int mo, int hemi);
 bool CritterHoursRead(Catalog& cat, int kind);
 critday::Months CritterMonths(Catalog& cat, int kind, uint16_t item, const live::LiveSnapshot& s);
 std::string CrittersUnread(const live::LiveSnapshot& s, bool de);
-inline std::string NameList(const std::vector<std::string>& names, bool de) {
+inline std::string NameList(const std::vector<std::string>& names, bool de, const char* last = nullptr) {
     std::string out;
     for (size_t i = 0; i < names.size(); ++i)
-        out += (i == 0 ? "" : i + 1 < names.size() ? ", " : de ? " und " : " and ") + names[i];
+        out += (i == 0 ? "" : i + 1 < names.size() ? ", " : last ? last : de ? " und " : " and ") + names[i];
     return out;
 }
 inline const char* MoreDe(int n, int kind) {
@@ -362,7 +362,8 @@ private:
     std::vector<std::string> ev_live_who; ///< ... and whose card each chip opens
     ev_new::NewLead ev_new;        ///< which event in Home's list is new (ev.new.ms, acnh_ev_new.h)
     struct EvDay {
-        std::string bday, vis, kat, host; ///< labels: birthday resident, visitor, Katrina, season host
+        std::vector<std::string> born;    ///< labels of the residents whose birthday it is
+        std::string vis, kat, host; ///< labels: visitor, Katrina, season host
         int tourney = 0, tour_state = 0, kk_state = 0, season = 0, season_in = -1, season_more = 0, wish = -1;
         int season_end = -1, tour_end = 18;
         int64_t gd = 0, kk_on = 0;

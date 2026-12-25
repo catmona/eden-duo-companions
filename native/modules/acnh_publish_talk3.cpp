@@ -396,16 +396,19 @@ void Publisher::BuildNewDay(const live::LiveSnapshot& s) {
         if (!who.empty())
             (best < 8 ? rows.emplace_back() : later) = {npc + who[0] + "?s=80", all + "'s birthday: " + DLong(today + best), InDays(best, true)};
         // WHY: patch_v5rdhome1.py draws a name under a picture of today at 34 px in 360 px and under a date at 26 px in 262 px
-        const bool one = DrawnW(widths, all, best ? 26 : 34) <= NameFits(best ? 262 : 360);
+        // WHY: today's row holds three pictures: a visitor, the turnips and K.K. keep theirs, so then the pair takes one
+        const bool one = DrawnW(widths, all, best ? 26 : 34) <= NameFits(best ? 262 : 360) || (best == 0 && now.size() + who.size() > 3);
+        const std::string said = one && names.size() > 1 && DrawnW(widths, all, best ? 26 : 34) > NameFits(best ? 262 : 360) ? names[0] + " +" + std::to_string(names.size() - 1) : all;
+        const std::string with = one && who.size() > 1 ? who[1] : std::string{};
         const std::string when = best == 0           ? (de ? "Geburtstag heute" : "Birthday today")
                                  : best == 1         ? (de ? "Geburtstag morgen" : "Birthday tomorrow")
                                  : de || best >= 100 ? (de ? "Geburtstag" : "Birthday")
                                                      : "Birthday " + InDays(best, false);
         for (size_t i = 0; i < (one ? std::min<size_t>(who.size(), 1) : who.size()); ++i)
             if (best == 0)
-                now.insert(now.begin() + static_cast<ptrdiff_t>(i), {npc + who[i] + "?s=96", one ? all : names[i], when});
+                now.insert(now.begin() + static_cast<ptrdiff_t>(i), {FacePic(who[i], 96, with), one ? said : names[i], when});
             else
-                soon.push_back({today + best, npc + who[i] + "?s=64", one ? all : names[i], when});
+                soon.push_back({today + best, FacePic(who[i], 64, with), one ? said : names[i], when});
     }
     {
         int64_t xe = -1, r2s = -1, r2e = -1;

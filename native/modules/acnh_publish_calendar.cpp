@@ -128,17 +128,18 @@ void Publisher::BuildCalendar(const live::LiveSnapshot& s) {
     wx.now = WeatherNow(s);
     wx.hour = wx.clock = s.h;
     wx.night = facts::Dark(s.h);
+    const bool fair = ja;
     if (wx.now >= 0) {
         const auto hours = WeatherDay();
         for (int k = facts::DayHour(s.h) + 1; k < 24 && hours.size() == 24; ++k) {
             const int h = (k + 5) % 24, t = hours[static_cast<size_t>(h)];
-            if (facts::SkyWord(t, h) != facts::SkyWord(wx.now, s.h)) {
+            if (facts::SkyWord(t, h, fair) != facts::SkyWord(wx.now, s.h, fair)) {
                 wx.next = t;
                 wx.hour = h;
                 break;
             }
         }
-        wx.held = facts::HeldFor(hours, s.h);
+        wx.held = facts::HeldFor(hours, s.h, fair);
     }
 
     static const char* const Full[] = {"January", "February", "March",     "April",   "May",      "June",

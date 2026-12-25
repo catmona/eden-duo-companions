@@ -128,6 +128,10 @@ void HowLong() {
     stars[12] = 1;
     CHECK(HeldFor(stars, 13) == Held::RestOfDay && HeldFor(stars, 22) == Held::Night);
     CHECK(HeldFor({}, 12) == Held::RestOfDay && !Dark(18) && Dark(19) && Dark(5) && !Dark(6));
+    std::vector<int> mixed(24, 1);
+    mixed[9] = mixed[16] = 0;
+    CHECK(HeldFor(mixed, 14) == Held::RestOfDay && HeldFor(mixed, 14, true) == Held::Day);
+    CHECK(SkyWord(1, 14, true) == SkyWord(0, 14, true) && SkyWord(1, 14) != SkyWord(0, 14));
 }
 } // namespace
 

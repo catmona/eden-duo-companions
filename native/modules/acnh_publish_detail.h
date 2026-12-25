@@ -20,6 +20,11 @@ namespace acnh::pub {
 
 inline constexpr std::string_view Key = "module:acnh/";
 
+/// The picture address of a villager's face, with a second one's beside it
+inline std::string FacePic(const std::string& who, int px, const std::string& with = {}) {
+    return std::string{Key} + "icon/npc/" + who + "?s=" + std::to_string(px) + (with.empty() ? "" : "&with=" + with);
+}
+
 inline uint64_t Mix(uint64_t h, uint64_t v) {
     h ^= v + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
     return h;

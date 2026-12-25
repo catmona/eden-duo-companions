@@ -227,7 +227,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
     static const char* const ShDe[] = {"Winzig", "Klein", "Mittel", "Groß", "Sehr groß", "Riesig", "Lang", "Mit Flosse"};
     static const int Oval[][2] = {{14, 6}, {22, 8}, {30, 10}, {38, 12}, {48, 15}, {60, 18}, {60, 10}, {38, 12}};
     const std::string sep = "  \xc2\xb7  ";
-    constexpr int LineX = 232, Right = 1180, BarX = 564, BarW = 436, PriceLift = 13, CpediaPriceLift = 19, TipW = 44;
+    constexpr int LineX = 232, Right = 1180, BarX = 564, BarW = 436, PriceLift = 15, CpediaPriceLift = 16, TipW = 44;
     o_crit.I("crit.h.n", nu);
     // WHY: patch_r1223fu30.py: the manifest's cards end 13 px (the first), 15 px (the second, Critters) and 11 px (the second, Critterpedia) below their last strip, 18 is the air at the strip's other sides
     constexpr int EdgeAir = 5, NextAir = 3, NextAirC = 7;
@@ -318,8 +318,8 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         const std::string soon = soon_of(row), where = row.by_weather ? cut : place;
         const std::string brief = row.brief.empty() ? soon : row.brief;
         const std::vector<std::string> tries = !soon.empty()      ? std::vector{soon + sep + where + end, soon + sep + cut + end, soon + sep + near + end, soon + end, soon + sep + where, soon + sep + cut, soon + sep + near, soon, brief + sep + near, brief, row.when}
-                                               : row.tail.empty() ? std::vector{place + sep + hrs + end, cut + sep + hrs + end, place + sep + hrs, cut + sep + hrs, hrs}
-                                                                  : std::vector{place + sep + hrs + end, cut + sep + hrs + end, hrs + end, place + sep + hrs, cut + sep + hrs, hrs};
+                                               : row.tail.empty() ? std::vector{hrs + sep + place + end, hrs + sep + cut + end, hrs + sep + place, hrs + sep + cut, hrs}
+                                                                  : std::vector{hrs + sep + place + end, hrs + sep + cut + end, hrs + end, hrs + sep + place, hrs + sep + cut, hrs};
         const auto fits = [&](const std::string& t) { return wide(tw(t, 4)) <= room; };
         const auto best = std::find_if(tries.begin(), tries.end(), fits);
         return best == tries.end() ? tries.back() : *best;
@@ -329,15 +329,9 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         return word.empty() ? bell - 12 - LineX : std::min(Right - tw(word, 4) - 12 - 60 - 12 - LineX, 700);
     };
     const auto pill_w = [&](const Row& row) { return tw(row.status, 4) + PillPad; };
-    int pill_x = 0;
+    const auto pill_at = [&](const Row& row) { return LineX + pub::LineW(widths, name(row.i), 34) + 16; };
     const auto pill_fits = [&](const Row& row) {
-        return !row.status.empty() && pill_x + pill_w(row) + TipW + 8 <= Right - tw(price(row.i), TypeScale(34)) - 10 - 34;
-    };
-    const auto pill_column = [&](const std::vector<Row>& rows, int from, int n) {
-        pill_x = 0;
-        for (int r = from; r < from + n; ++r)
-            if (!rows[r].status.empty() && !(&rows == &now && r == hole))
-                pill_x = std::max(pill_x, LineX + pub::LineW(widths, name(rows[r].i), 34) + 16);
+        return !row.status.empty() && pill_at(row) + pill_w(row) + TipW + 8 <= Right - tw(price(row.i), TypeScale(34)) - 10 - 34;
     };
     const auto put_row = [&](const std::string& p, const Row* row) {
         const int row_dy = p.starts_with("crit.t.") ? here_dy : 0;
@@ -363,7 +357,7 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.T(p + "line", row_words(*row, info, tail, line_room(*row, word)));
         o_crit.T(p + "leave", pill);
         o_crit.I(p + "leave.on", pill.empty() ? 0 : 1);
-        const int pw = pill_w(*row);
+        const int pw = pill_w(*row), pill_x = pill_at(*row);
         o_crit.I(p + "leave.x", pill_x);
         o_crit.I(p + "leave.w", pill.empty() ? 0 : pw);
         o_crit.I(p + "leave.cx", pill_x + pw / 2);
@@ -387,10 +381,8 @@ void Publisher::CritV5(const live::LiveSnapshot& s, int k, const std::vector<int
         o_crit.T(p + "bar", std::string{Key} + "ui/crit/hours?m=" + mask + "&w=" + std::to_string(BarW) + "&h=24&wrap=1" + (bar_left ? "&left=" + std::to_string(bar_left) : std::string{}) + (marked ? CoveredDots(row->out, now_at, BarW - bar_left) : std::string{}));
         o_crit.I(p + "now.x", bar_left + now_at - 5);
     };
-    pill_column(up, 0, nu);
     for (int r = 0; r < HereRows; ++r)
         put_row("crit.h." + std::to_string(r) + ".", r < nu && r != hole ? &up[r] : nullptr);
-    pill_column(later, lo, nt);
     for (int j = 0; j < TSlots; ++j)
         put_row("crit.t." + std::to_string(j) + ".", j < nt ? &later[lo + j] : nullptr);
     {

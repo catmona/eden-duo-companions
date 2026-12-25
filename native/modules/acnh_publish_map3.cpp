@@ -759,22 +759,29 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
     sizes.below = none_h;
     // WHY: patch_r1223fu30.py gives this line two rows: how many stand in no row above it, and how many of all of them the rain keeps away
     const int more_w = NameFits(std::min(MzMoreW, block_w));
+    // WHY: patch_r1223fu30.py _hides draws the small rain picture of the creatures in front of this line, HideMark to its left
+    constexpr int HideMark = 28, HideGap = 14;
+    struct Under {
+        std::string more, hide;
+        int x = 0, y = 0;
+    };
     const auto more_of = [&](int k, int rows) {
         const int all = lists[k].all, pn = tourlist::NamesIn(lists[k], rows), left = all - pn;
         std::string more = left ? (de ? "und " : "and ") + std::to_string(left) + (de ? MoreDe(left, k) : " more") : std::string{};
         if (pn && wet[k])
             more += (more.empty() ? "" : ", ") + (de ? "bei Regen noch " + std::to_string(wet[k]) : std::to_string(wet[k]) + " more if it rains");
         if (!pn || !dry[k])
-            return more;
+            return Under{more};
         const std::string of = std::to_string(dry[k]) + (de ? " von " : " of ") + std::to_string(all);
         const std::string need = of + (de ? " nur ohne Regen" : dry[k] == 1 ? " hides from rain" : " hide from rain");
         if (more.empty())
-            return need;
-        return DrawnW(widths, more + ", " + need, 20) <= more_w ? more + ", " + need : more + "\n" + need;
+            return Under{more, need, HideMark};
+        const int at = DrawnW(widths, more, 20) + HideGap + HideMark;
+        return at + DrawnW(widths, need, 20) <= more_w ? Under{more, need, at} : Under{more, need, HideMark, NoneH};
     };
     const auto under = [&](int k, int rows) {
-        const std::string more = more_of(k, rows);
-        return more.empty() ? 0 : MoreGap + MoreH + (more.find('\n') != std::string::npos ? NoneH : 0);
+        const Under u = more_of(k, rows);
+        return u.more.empty() && u.hide.empty() ? 0 : MoreGap + MoreH + u.y;
     };
     const tourlist::Fill fill = tourlist::Fit(lists, sizes, under);
     const int tall = fill.tall + (bare ? SeaH : 0);
@@ -829,7 +836,12 @@ void Publisher::BuildMystery(const live::LiveSnapshot& s) {
         }
         o.T(p + "names", names);
         o.I(p + "pn", tourlist::NamesIn(lists[k], rows_k));
-        o.T(p + "more", more_of(k, rows_k));
+        const Under u = more_of(k, rows_k);
+        o.T(p + "more", u.more);
+        o.T(p + "hide", u.hide);
+        o.I(p + "hide.on", u.hide.empty() ? 0 : 1);
+        o.I(p + "hx", x + u.x);
+        o.I(p + "hy", top_y + rows_h + MoreGap + u.y);
         const int cells = rows_k * per;
         o.I(p + "at", at_slot);
         o.I(p + "cells", cells);

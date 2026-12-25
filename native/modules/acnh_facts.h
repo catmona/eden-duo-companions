@@ -78,17 +78,18 @@ inline Sky Read(const std::vector<int>& hours, int h) {
 constexpr bool Dark(int h) {
     return h < 6 || h >= 19;
 }
-constexpr int SkyWord(int t, int h) {
-    return Dark(h) && t == 1 ? 0 : t;
+/// `fair`: the language has one word for a clear and a sunny sky
+constexpr int SkyWord(int t, int h, bool fair = false) {
+    return (fair || Dark(h)) && t == 1 ? 0 : t;
 }
 /// What the word of hour `h` has held for, on a sky that changes no more before 5 AM. The night runs from 7 PM to the end of the game day, so 5 AM is day.
 enum class Held { Day, RestOfDay, Night, RestOfNight };
-inline Held HeldFor(const std::vector<int>& hours, int h) {
+inline Held HeldFor(const std::vector<int>& hours, int h, bool fair = false) {
     const bool eve = DayHour(h) >= DayHour(19);
     bool day = hours.size() == 24, night = day;
     for (int k = 0; k < 24 && day + night; ++k) {
         const int x = (k + 5) % 24;
-        const bool one = SkyWord(hours[static_cast<std::size_t>(x)], x) == SkyWord(hours[static_cast<std::size_t>(h)], h);
+        const bool one = SkyWord(hours[static_cast<std::size_t>(x)], x, fair) == SkyWord(hours[static_cast<std::size_t>(h)], h, fair);
         day = day && one;
         night = night && (one || k < DayHour(19));
     }
