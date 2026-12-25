@@ -475,11 +475,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         o.T("ev.live.0.label", pl);
         o.I("ev.live.0.label.w", widths.Measure(pl));
         o.T("ev.live.0.icon", place_bar_ic);
-        o.T("ev.live.0.left", "");
-        o.I("ev.live.0.left.w", 0);
-        o.T("ev.live.0.timer", "");
         o.I("ev.live.0.urg", 0);
-        o.I("ev.live.0.go", place_bar_who.empty() ? 0 : 1);
     }
     if (!cat)
         return;
@@ -508,11 +504,6 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         if (b == "kpp" || b == "spn") return L(": in the plaza", ": auf dem Platz");
         return {};
     };
-    const auto hm_text = [&](int m) {
-        const int hh = m / 60, mm = m % 60;
-        return de ? (hh ? std::to_string(hh) + " Std. " : std::string{}) + std::to_string(mm) + " Min."
-                  : (hh ? std::to_string(hh) + " h " : std::string{}) + std::to_string(mm) + " min";
-    };
     const auto clock_text = [&](int h) {
         h %= 24;
         return de ? std::to_string(h) + " Uhr"
@@ -524,7 +515,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
                                             "Starker Schnee"};
     const auto wx_word = [&](int t) { return L(wx_en[std::clamp(t, 0, 7)], wx_de[std::clamp(t, 0, 7)]); };
     for (size_t i = 0; i < live.size(); ++i) {
-        std::string lab, ic, right;
+        std::string lab, ic;
         bool no_left = false;
         switch (live[i]) {
         case 2: {
@@ -537,7 +528,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
             else
                 lab += where(v);
             if (v.rfind("gul", 0) == 0)
-                right = L("until 5 AM", "bis 5 Uhr"), no_left = true;
+                no_left = true;
             break;
         }
         case 3:
@@ -563,12 +554,7 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         case 5: {
             lab = npc("tkkA") + L(": in the plaza", ": auf dem Platz");
             ic = face("tkkA", 48);
-            const int to = kk_start_h * 60 - now_m;
-            if (kk_state == 2) {
-                no_left = true;
-                if (s.clock_ok && to > 0 && to <= 6 * 60)
-                    right = L("in ", "in ") + hm_text(to);
-            }
+            no_left = kk_state == 2;
             break;
         }
         case 6:
@@ -616,10 +602,10 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
                 names.push_back(cat->VillagerName(l, who));
             const std::string today = born.size() > 1 ? L(": birthday today", ": heute Geburtstag") : L(": birthday today", ": hat heute Geburtstag");
             std::string pair = NameList(names, de);
-            if (DrawnW(widths, pair + today, 26) > NameFits(LiveLabelW))
+            if (DrawnW(widths, pair + today, 26) > NameFits(LiveLabelW(i)))
                 pair = NameList(names, de, " & ");
             lab = pair + today;
-            if (DrawnW(widths, lab, 26) > NameFits(LiveLabelW))
+            if (DrawnW(widths, lab, 26) > NameFits(LiveLabelW(i)))
                 lab = NameList(names, de) + L(": birthday", ": Geburtstag");
             ic = FacePic(born[0], 48, born.size() > 1 ? born[1] : std::string{});
             break;
@@ -642,21 +628,14 @@ void Publisher::BuildEvents(const live::LiveSnapshot& s) {
         }
         const std::string p = "ev.live." + std::to_string(i) + ".";
         const int left = ends(i) - now_m;
-        const bool timed = bar_time::Timed(s.clock_ok, no_left, left);
-        if (timed)
-            right = de ? "noch " + hm_text(left) : hm_text(left) + " left";
         {
             const size_t colon = lab.find(": ");
-            if (DrawnW(widths, lab, 26) > NameFits(LiveLabelW) && colon != std::string::npos)
+            if (DrawnW(widths, lab, 26) > NameFits(LiveLabelW(i)) && colon != std::string::npos)
                 lab.resize(colon);
         }
         o.T(p + "label", lab);
         o.I(p + "label.w", widths.Measure(lab));
         o.T(p + "icon", ic);
-        o.I(p + "go", i < ev_live_who.size() && !ev_live_who[i].empty() ? 1 : 0);
-        o.T(p + "left", right);
-        o.I(p + "left.w", widths.Measure(right));
-        o.T(p + "timer", timed ? std::string{Key} + "ui/icon/timer?s=28" : std::string{});
         o.I(p + "urg", bar_time::Urgent(s.clock_ok, no_left, left) ? 1 : 0);
     }
     for (size_t i = live.size(); i < 3; ++i)

@@ -113,8 +113,8 @@ inline int DrawnW(TextWidth& w, const std::string& text, int px) {
 inline constexpr int SoldNameW = 272;
 /// The runtime wraps at the drawn size, where glyph advances round up, so a name past 94 % of its line already takes two lines.
 constexpr int NameFits(int wrap) { return wrap * 94 / 100; }
-// WHY: patch_r1221fu18.py wraps the words of a Home bar line at this width, one row
-inline constexpr int LiveLabelW = 520;
+// WHY: patch_r1223fu30.py _bare_x wraps the words of a Home bar line at this width; the first row has the X
+constexpr int LiveLabelW(size_t row) { return row == 0 ? 566 : 608; }
 // WHY: the pipeline's patch_r1221fu19.py SMALL_NAME wraps a 20 px Nook Miles+ name at this width from the row's bar
 inline constexpr int NmSmallNameW = 240;
 // WHY: the pipeline's patch_r1221fu16cal.py sets the month card's "Next" line (cal.v.now) to this wrap at one size
