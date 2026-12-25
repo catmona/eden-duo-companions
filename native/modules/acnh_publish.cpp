@@ -1435,10 +1435,10 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         ahead_to = ahead::None;
         ahead_q.Turn(ahead::None);
     }
-    if (press_ms && !press_run.empty() && live::NowMs() >= ahead::OpensAt(press_first, press_ms, AheadReady())) {
+    if (press_ms && !press_run.empty() && live::NowMs() >= ahead::OpensAt(press_first, press_ms, AheadWaits())) {
         const std::string run = std::move(press_run);
         press_run.clear();
-        ahead_in = services.image_activity_ms && ahead_to >= 0 && AheadReady();
+        ahead_in = services.image_activity_ms && ahead_q.Pressed() && AheadReady();
         ahead_first = ahead_to >= 0 && !ahead_q.Seen(ahead_to);
         if (services.ahead_own)
             services.ahead_own->At(ahead_to);
@@ -2411,6 +2411,10 @@ bool Publisher::AheadReady() const {
            ahead_q.Ready(live::NowMs(), services.image_inflight && services.image_inflight->load() > 0, services.image_activity_ms->load());
 }
 
+bool Publisher::AheadWaits() const {
+    return !AheadReady() && services.ahead_own && ahead_q.Soon(live::NowMs(), ahead::OpensAt(press_first, press_ms, true), *services.ahead_own);
+}
+
 void Publisher::AskAhead(const EdenDsmodHostApi& host, const live::LiveSnapshot& s) {
     if (!services.image_activity_ms || !services.ahead_own || !host.get_i64)
         return;
@@ -2422,12 +2426,17 @@ void Publisher::AskAhead(const EdenDsmodHostApi& host, const live::LiveSnapshot&
                                             ui_nav > 0 && flag("@flag:turn.open") == ui_nav));
     if (!press_run.empty()) {
         if (ahead_to >= 0 && (!ahead_q.Pressed() || ahead_q.Stale(look))) {
-            auto own = services.ahead_own->Of(ahead_to);
-            if (ahead_to == ahead::Pockets && s.personal_ok)
-                for (const live::Item& it : s.pockets)
-                    if (!it.Empty())
-                        own.push_back("icon/item/" + std::to_string(it.id) + "?s=96&trim=1");
-            ahead_q.Press(ahead_to, look, now, own);
+            // WHY: the host takes four pictures a tick, first come first served (mod_module_services.cpp), so a list asked while the store is full stands before the page's own pictures and makes them later
+            if (services.ahead_own->Full()) {
+                ahead_q.Turn(ahead::None);
+            } else {
+                auto own = services.ahead_own->Of(ahead_to);
+                if (ahead_to == ahead::Pockets && s.personal_ok)
+                    for (const live::Item& it : s.pockets)
+                        if (!it.Empty())
+                            own.push_back("icon/item/" + std::to_string(it.id) + "?s=96&trim=1");
+                ahead_q.Press(ahead_to, look, now, own, *services.ahead_own);
+            }
         }
     } else {
         ahead_q.Idle(look, now, prewarm_done && ahead::Asks(page_id), services.image_inflight && services.image_inflight->load() > 0,

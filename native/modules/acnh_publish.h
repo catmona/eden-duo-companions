@@ -574,6 +574,7 @@ private:
     int ahead_said = -1; ///< what the log said last: look, pages asked, store full
     int ahead_to = ahead::None;       ///< the page that press opens
     bool AheadReady() const;
+    bool AheadWaits() const;
     void AskAhead(const EdenDsmodHostApi& host, const live::LiveSnapshot& s);
     bool ahead_in = false, ahead_hit = false; ///< its pictures were in when it opened; the page that shows opened so
     bool ahead_first = false;                 ///< ... for the first time

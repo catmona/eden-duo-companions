@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -63,26 +64,22 @@ struct Loads {
     acnh::ahead::Learned own;
     std::set<std::string> known;
     std::vector<std::string> next; ///< asked for in the last tick
+    std::deque<std::pair<std::string, uint64_t>> waiting; ///< with the time each one lands
     int each = 0;
     bool late = false;
     uint64_t free_at = 0;
 
     void Begin(const std::string& key, uint64_t now) {
         free_at = std::max(free_at, now) + each, ++inflight, activity = now;
-        const std::string_view k = std::string_view{key}.substr(std::string_view{"module:acnh/"}.size());
-        own.Saw(k);
-        own.Gave(k, 0);
+        waiting.emplace_back(key.substr(std::string_view{"module:acnh/"}.size()), free_at);
+        own.Saw(waiting.back().first);
     }
     void Tick() {
         const uint64_t now = acnh::live::NowMs();
         for (const auto& key : std::exchange(next, {}))
             Begin(key, now);
-        if (inflight > 0) {
-            const int left = free_at > now ? static_cast<int>((free_at - now + each - 1) / each) : 0;
-            if (left < inflight)
-                activity = now;
-            inflight = left;
-        }
+        for (; !waiting.empty() && waiting.front().second <= now; waiting.pop_front(), --inflight, activity = now)
+            own.Gave(waiting.front().first, 0);
         // WHY: the runtime loads only what the shown page draws, and only Home and the Daily checklist draw the pixels that ask ahead
         if (!g_host.page.empty() && g_host.page != "main" && g_host.page != "check")
             return;
@@ -951,6 +948,8 @@ int main(int argc, char** argv) {
         Loads loads;
         loads.each = scn.loads;
         loads.late = scn.loads_late;
+        if (scn.loads_full)
+            loads.own.Gave("the pictures of the start", acnh::ahead::StoreBytes);
         services.image_activity_ms = scn.loads ? &loads.activity : nullptr;
         services.image_inflight = scn.loads ? &loads.inflight : nullptr;
         services.ahead_own = scn.loads ? &loads.own : nullptr;

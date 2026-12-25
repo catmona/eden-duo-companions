@@ -22,14 +22,14 @@
 namespace acnh::ahead {
 
 inline constexpr int Looks = 4, Most = 160, Batch = 8, Kept = 64, KeptRest = 512;
-/// A press waits at most this long after its dip for the page's pictures; a background batch comes this often and gets this long, twice.
-inline constexpr uint64_t HoldMs = 250, QuietMs = 34, AskMs = 50, StepMs = 250, BatchMs = 2000;
+/// A press waits at most this long after its dip, and only for pictures that can be in by then; a background batch comes this often and gets this long, twice.
+inline constexpr uint64_t HoldMs = 80, QuietMs = 34, AskMs = 50, StepMs = 250, BatchMs = 2000;
 // WHY: the host keeps 64 MiB of pictures and drops the one used longest ago (mod_module_services.cpp ImageBudget); the rest is for what Home loads next
 inline constexpr size_t StoreBytes = size_t{60} << 20;
 
-/// When a waiting page change runs: after the last tap's dip or its pictures' wait, and however often tiles are tapped, one full wait after the first tap.
-constexpr uint64_t OpensAt(uint64_t first, uint64_t last, bool ready) {
-    return std::min(last + press::DownMs + (ready ? 0 : HoldMs), first + press::DownMs + HoldMs);
+/// When a waiting page change runs: after the last tap's dip, or its pictures' wait; however often tiles are tapped, two dips after the first tap.
+constexpr uint64_t OpensAt(uint64_t first, uint64_t last, bool wait) {
+    return std::min(last + press::DownMs + (wait ? HoldMs : 0), first + 2 * press::DownMs);
 }
 
 enum Page : int { None = -1, Pockets, Critters, Diy, Check, Calendar, Turnips, Note, Art, Flowers, Pages, Rest = Pages, Lists };
@@ -138,6 +138,14 @@ public:
         std::scoped_lock l{lock};
         return pushed || bytes >= StoreBytes;
     }
+    /// How many of these the host was not given in this look. Nothing is known of a full store: what it was given may be out of it again.
+    size_t Missing(std::span<const std::string> asked) const {
+        std::scoped_lock l{lock};
+        return static_cast<size_t>(std::count_if(asked.begin(), asked.end(), [&](const std::string& k) {
+            const auto g = got.find(std::hash<std::string_view>{}(k));
+            return g == got.end() || !g->second.here;
+        }));
+    }
     void At(int page) {
         std::scoped_lock l{lock};
         now = page;
@@ -202,8 +210,9 @@ public:
     std::vector<std::string> now;
 
     /// A press on the way to a page: all of its pictures at once.
-    void Press(int page, int look, uint64_t ms, const std::vector<std::string>& own) {
+    void Press(int page, int look, uint64_t ms, const std::vector<std::string>& own, const Learned& store) {
         now = List(page, look, own);
+        lacked = store.Missing(now);
         pressed = page;
         press_look = look;
         asked_ms = ms;
@@ -221,6 +230,14 @@ public:
     /// The pressed page's pictures are in: the host has asked, nothing is on its way.
     bool Ready(uint64_t ms, bool busy, uint64_t act) const {
         return pressed < 0 || (ms - asked_ms >= AskMs && !busy && ms - act >= QuietMs);
+    }
+    // WHY: the host takes four pictures a tick (mod_module_services.cpp), so a page not seen yet needs half a second and more, and a wait that cannot see the end of it only makes the page late
+    /// The pressed page's last pictures are in by then, at the pace they came since the press.
+    bool Soon(uint64_t ms, uint64_t by, const Learned& store) const {
+        if (pressed < 0 || store.Full())
+            return false;
+        const uint64_t left = store.Missing(now), came = lacked > left ? lacked - left : 0;
+        return left == 0 || (came > 0 && ms + left * (ms - asked_ms) / came + QuietMs <= by);
     }
     void Opened() {
         if (pressed >= 0)
@@ -294,7 +311,7 @@ private:
     int look_now = -1, page = None, pressed = None, press_look = -1, late = 0;
     bool full = false;
     uint64_t asked_ms = 0;
-    size_t from = 0, at = 0;
+    size_t from = 0, at = 0, lacked = 0;
     std::vector<std::string> todo;
     std::array<bool, Lists> done{};
     std::array<int, Lists> opens{};

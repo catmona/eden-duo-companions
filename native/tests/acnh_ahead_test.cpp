@@ -85,11 +85,11 @@ int main() {
     {
         Queue q;
         CHECK(q.Ready(1000, true, 1000));
-        q.Press(Calendar, 1, 1000, {});
+        q.Press(Calendar, 1, 1000, {}, {});
         CHECK(q.now.size() > 40 && !q.Ready(1020, false, 0));
         CHECK(!q.Ready(1100, true, 1090) && !q.Ready(1100, false, 1090) && q.Ready(1100, false, 1050));
         CHECK(!q.Stale(1) && q.Stale(3));
-        q.Press(Calendar, 3, 1100, {});
+        q.Press(Calendar, 3, 1100, {}, {});
         CHECK(!q.Stale(3) && q.now == List(Calendar, 3, {}) && !q.Ready(1120, false, 0));
         q.Opened();
         CHECK(q.now.empty() && q.Seen(Calendar) && !q.Seen(Art) && !q.Pressed() && !q.Stale(0));
@@ -97,7 +97,7 @@ int main() {
     {
         Queue q;
         Learned own;
-        q.Press(Art, 0, 0, {});
+        q.Press(Art, 0, 0, {}, own);
         q.Opened();
         std::set<std::string> asked;
         uint64_t ms = 10000;
@@ -130,18 +130,40 @@ int main() {
     {
         // a second tap on another tile while the first waits
         Queue q;
-        q.Press(Calendar, 0, 1000, {});
+        q.Press(Calendar, 0, 1000, {}, {});
         q.Turn(Calendar);
         CHECK(q.Pressed());
         q.Turn(Diy);
         CHECK(!q.Pressed() && !q.Seen(Calendar) && q.now.empty());
-        q.Press(Diy, 0, 1060, {});
+        q.Press(Diy, 0, 1060, {}, {});
         CHECK(q.now == List(Diy, 0, {}) && !q.Ready(1080, false, 0));
         q.Turn(None);
         q.Opened();
         CHECK(q.now.empty() && !q.Seen(Diy));
-        CHECK(OpensAt(1000, 1000, true) == 1133 && OpensAt(1000, 1000, false) == 1383);
-        CHECK(OpensAt(1000, 1060, true) == 1193 && OpensAt(1000, 1060, false) == 1383 && OpensAt(1000, 1900, true) == 1383);
+        CHECK(OpensAt(1000, 1000, false) == 1133 && OpensAt(1000, 1000, true) == 1213);
+        CHECK(OpensAt(1000, 1060, false) == 1193 && OpensAt(1000, 1060, true) == 1266 && OpensAt(1000, 1900, false) == 1266 && OpensAt(1000, 1130, false) == 1263);
+    }
+    {
+        // the wait is only for pictures that will be in: at the device's pace (one in 8 ms) a page not seen yet does not wait, one with its last few does; a full store says nothing
+        const auto waits = [](size_t lack, uint64_t each, bool full) {
+            Learned own;
+            Queue q;
+            const auto keys = List(Calendar, 0, {});
+            for (size_t i = lack; i < keys.size(); ++i)
+                own.Gave(keys[i], 1000);
+            if (full)
+                own.Gave("bg/start", StoreBytes);
+            q.Press(Calendar, 0, 1000, {}, own);
+            CHECK(q.now == keys && own.Missing(q.now) == lack);
+            for (size_t i = 0; i < lack && (i + 1) * each <= 133; ++i)
+                own.Gave(keys[i], 1000);
+            return q.Soon(1133, OpensAt(1000, 1000, true), own);
+        };
+        const size_t all = List(Calendar, 0, {}).size();
+        CHECK(!waits(all, 8, false) && !waits(all, 200, false) && !waits(1, 200, false) && !waits(30, 8, false));
+        CHECK(waits(all, 1, false) && waits(20, 8, false) && waits(0, 8, false));
+        CHECK(!waits(all, 8, true) && !waits(20, 8, true) && !waits(0, 8, true));
+        CHECK(!Queue{}.Soon(1133, 1213, {}));
     }
     {
         // a whole quiet round on Home, every picture told back as the host loads it: the shops' pictures stay learned
@@ -190,7 +212,7 @@ int main() {
         CHECK(q.now.empty() && q.Full());
         q.Idle(0, 9000, true, false, 0, own);
         CHECK(q.now.empty());
-        q.Press(Diy, 0, 9100, {});
+        q.Press(Diy, 0, 9100, {}, own);
         CHECK(q.now == List(Diy, 0, {}));
         q.Opened();
         q.Idle(2, 9500, true, false, 0, own);
@@ -201,7 +223,7 @@ int main() {
         constexpr size_t Mib = size_t{1} << 20;
         Learned own;
         Queue q;
-        q.Press(Turnips, 0, 0, {});
+        q.Press(Turnips, 0, 0, {}, own);
         q.Opened();
         uint64_t ms = 1000;
         q.Idle(0, ms, false, false, 0, own);
@@ -263,7 +285,7 @@ int main() {
         Learned own;
         Queue q;
         for (const int p : {int{Art}, int{Turnips}, int{Turnips}, int{Pockets}}) {
-            q.Press(p, 0, 0, {});
+            q.Press(p, 0, 0, {}, own);
             q.Opened();
         }
         std::vector<int> order;
