@@ -144,7 +144,7 @@ int main() {
         CHECK(OpensAt(1000, 1060, false) == 1193 && OpensAt(1000, 1060, true) == 1266 && OpensAt(1000, 1900, false) == 1266 && OpensAt(1000, 1130, false) == 1263);
     }
     {
-        // the wait is only for pictures that will be in: at the device's pace (one in 8 ms) a page not seen yet does not wait, one with its last few does; a full store says nothing
+        // the wait is only for pictures that will be in: at the device's pace (one in 4 ms) a page not seen yet does not wait, one with its last few does; a full store says nothing
         const auto waits = [](size_t lack, uint64_t each, bool full) {
             Learned own;
             Queue q;
@@ -161,6 +161,7 @@ int main() {
         };
         const size_t all = List(Calendar, 0, {}).size();
         CHECK(!waits(all, 8, false) && !waits(all, 200, false) && !waits(1, 200, false) && !waits(30, 8, false));
+        CHECK(!waits(all, 4, false) && !waits(60, 4, false) && waits(40, 4, false) && !waits(40, 4, true));
         CHECK(waits(all, 1, false) && waits(20, 8, false) && waits(0, 8, false));
         CHECK(!waits(all, 8, true) && !waits(20, 8, true) && !waits(0, 8, true));
         CHECK(!Queue{}.Soon(1133, 1213, {}));

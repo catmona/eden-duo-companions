@@ -231,7 +231,7 @@ public:
     bool Ready(uint64_t ms, bool busy, uint64_t act) const {
         return pressed < 0 || (ms - asked_ms >= AskMs && !busy && ms - act >= QuietMs);
     }
-    // WHY: the host takes four pictures a tick (mod_module_services.cpp), so a page not seen yet needs half a second and more, and a wait that cannot see the end of it only makes the page late
+    // WHY: the host takes four pictures a tick (mod_module_services.cpp), so a page not seen yet needs 300 ms and more, and a wait that cannot see the end of it only makes the page late
     /// The pressed page's last pictures are in by then, at the pace they came since the press.
     bool Soon(uint64_t ms, uint64_t by, const Learned& store) const {
         if (pressed < 0 || store.Full())
