@@ -5,9 +5,7 @@
 // Made by the pipeline (h/join_pics.py).
 #include <array>
 #include <span>
-#include <string>
 #include <string_view>
-#include <vector>
 
 namespace acnh::joined {
 
@@ -496,14 +494,5 @@ inline constexpr std::array<Sheet, 18> Sheets = {{
     {"flowers3", " flowers ", 427, 204, Parts_flowers3},
     {"cover4", " art critters diy flowers ", 1192, 171, Parts_cover4},
 }};
-
-/// The addresses of the sheets a page draws in a look (0 to 3), without "module:acnh/".
-inline std::vector<std::string> Keys(std::string_view page, int look) {
-    std::vector<std::string> out;
-    for (const Sheet& s : Sheets)
-        if (s.pages.find(" " + std::string{page} + " ") != std::string_view::npos)
-            out.push_back("ui/joined/" + std::string{s.name} + "?th=" + std::to_string(look));
-    return out;
-}
 
 }

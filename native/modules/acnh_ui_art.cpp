@@ -681,7 +681,6 @@ bool Art::LoadRows(std::string_view text, int row_at, int rows, Image& out) {
 /// ui/joined/<name>?th=<look>: the fixed pictures a page draws when it opens, side by side in one (acnh_joined.h).
 // WHY: the host lets four finished pictures through per tick, whatever their size (mod_module_services.cpp module_asset_completed)
 bool Art::BuildJoined(std::string_view name, int look, Image& out) {
-    // WHY: with a texture of the game not there a card still has its size and no pixel
     const auto blank = [](const Image& img) {
         for (size_t p = 3; p < img.rgba.size(); p += 4)
             if (img.rgba[p])
@@ -702,7 +701,12 @@ bool Art::BuildJoined(std::string_view name, int look, Image& out) {
             key.resize(rows - 1);
         }
         Image pic;
-        if (!(rows == std::string::npos ? Load(key, pic) : LoadRows(key, row_at, part.h, pic)) || pic.w != part.w || pic.h != part.h || blank(pic)) {
+        bool made = false;
+        try {
+            made = rows == std::string::npos ? Load(key, pic) : LoadRows(key, row_at, part.h, pic);
+        } catch (...) {
+        }
+        if (!made || pic.w != part.w || pic.h != part.h || blank(pic)) {
             ui::NoteGap("ui/joined/" + std::string{name} + ": " + key);
             ++missing;
             Forget(key);
@@ -711,8 +715,8 @@ bool Art::BuildJoined(std::string_view name, int look, Image& out) {
         for (int y = 0; y < part.h; ++y)
             std::memcpy(out.At(part.x, part.y + y), pic.At(0, y), static_cast<size_t>(part.w) * 4);
     }
-    // WHY: the host asks again 2 and 4 seconds after a failure (mod_module_services.cpp GetModuleImage); after that a page without one picture is better than a page without all of them
-    constexpr int Tries = 3;
+    // WHY: the host asks again 2 seconds after a failure (mod_module_services.cpp GetModuleImage)
+    constexpr int Tries = 2;
     std::scoped_lock lock{mutex};
     int& tries = joined_missing[std::string{name} + '#' + std::to_string(look)];
     tries = missing ? tries + 1 : 0;
