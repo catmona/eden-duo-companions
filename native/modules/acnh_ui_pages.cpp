@@ -2080,41 +2080,52 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         out = draw::Masked(t, mask);
         return !out.Empty();
     }
-    if (g ==
-        "swatch") {
-        const int theme = num(2, -1);
-        const double w = key.Num("w", 250), h = key.Num("h", 120);
+    if (g == "swatchcut") {
+        const int theme = num(2, -1), w = key.Int("w", 250), h = key.Int("h", 120);
         Image full;
         ArtKey bg;
-        if (theme < 0 || !ArtKey::Parse("bg/" + std::to_string(theme) + "/theme", bg) ||
+        if (theme < 0 || w < 5 || h < 5 || !ArtKey::Parse("bg/" + std::to_string(theme) + "/theme", bg) ||
             !BuildBackground(art, bg, full))
             return false;
+        const int lw = (full.w + 1) / 2, lh = (full.h + 1) / 2;
+        std::vector<double> light(static_cast<size_t>(lw) * lh);
+        for (int y = 0; y < lh; ++y)
+            for (int x = 0; x < lw; ++x) {
+                const uint8_t* q = full.At(x * 2, y * 2);
+                light[static_cast<size_t>(y) * lw + x] = (q[0] * 299 + q[1] * 587 + q[2] * 114) / 1000.0;
+            }
         int bx = 0, by = 0;
         double best = -1;
         // WHY: BACKGROUNDS.tsv 32 and 33 are clamped stripe bands on base c5ff72, so a 40 px search step finds them
-        for (int ox = 0; ox < full.w - static_cast<int>(w); ox += 40)
-            for (int oy = 0; oy < full.h - static_cast<int>(h); oy += 40) {
+        for (int ox = 0; ox < full.w - w; ox += 40)
+            for (int oy = 0; oy < full.h - h; oy += 40) {
                 double s = 0, s2 = 0;
-                int nn = 0;
-                for (int y = oy; y < oy + static_cast<int>(h); y += 2)
-                    for (int x = ox; x < ox + static_cast<int>(w); x += 2) {
-                        const uint8_t* q = full.At(x, y);
-                        const double lum = (q[0] * 299 + q[1] * 587 + q[2] * 114) / 1000.0;
+                for (int y = 0; y < h; y += 2) {
+                    const double* row = &light[static_cast<size_t>((oy + y) / 2) * lw + ox / 2];
+                    for (int x = 0; x < w; x += 2) {
+                        const double lum = row[x / 2];
                         s += lum;
                         s2 += lum * lum;
-                        ++nn;
                     }
-                const double var = nn ? s2 / nn - (s / nn) * (s / nn) : 0;
+                }
+                const int nn = ((w + 1) / 2) * ((h + 1) / 2);
+                const double var = s2 / nn - (s / nn) * (s / nn);
                 if (var > best) {
                     best = var;
                     bx = ox;
                     by = oy;
                 }
             }
-        const double r = key.Num("r", 26);
+        out = draw::Crop(full, bx + 2, by + 2, bx + w - 2, by + h - 2);
+        return true;
+    }
+    if (g == "swatch") {
+        const double w = key.Num("w", 250), h = key.Num("h", 120), r = key.Num("r", 26);
+        Image cut;
+        if (num(2, -1) < 0 || !art.Load("ui/swatchcut/" + std::to_string(num(2, -1)) + "?w=" + std::to_string(static_cast<int>(w)) + "&h=" + std::to_string(static_cast<int>(h)), cut))
+            return false;
         out = Card(art, w, h, C(key.Int("th", 0) == 0 ? "6b5a3e66" : "c8cdf080"), r);
-        draw::Composite(out, draw::Masked(draw::Crop(full, bx + 2, by + 2, bx + static_cast<int>(w) - 2, by + static_cast<int>(h) - 2),
-                                          Card(art, w - 4, h - 4, C("ffffff"), std::max(r - 2, 0.0))), 2, 2);
+        draw::Composite(out, draw::Masked(cut, Card(art, w - 4, h - 4, C("ffffff"), std::max(r - 2, 0.0))), 2, 2);
         return true;
     }
     if (g == "swatchframe") {
