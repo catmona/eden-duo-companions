@@ -118,6 +118,9 @@ Coeffs Precompute(int in_size, int out_size, int from = 0, int to = -1) {
     return c;
 }
 
+// WHY: Pillow keeps 22 bits of a weight so that 8 bit colours times the weights of one place stay inside 32 bits
+constexpr int Half = 1 << (PrecisionBits - 1);
+
 std::vector<int> SumOfWeights(const Coeffs& c) {
     std::vector<int> out(c.bounds.size() / 2);
     for (size_t i = 0; i < out.size(); ++i)
@@ -145,15 +148,23 @@ Image ResampleH(const Image& in, int w) {
                     out.At(xx, y)[ch] = Weighted(in.At(0, y)[ch], sum[size_t(xx)]);
             continue;
         }
+        const uint8_t* row = in.At(0, y);
+        uint8_t* to = out.At(0, y);
         for (int xx = 0; xx < w; ++xx) {
-            const int xmin = c.bounds[size_t(xx) * 2], xmax = c.bounds[size_t(xx) * 2 + 1];
+            const int xmax = c.bounds[size_t(xx) * 2 + 1];
             const int* k = &c.k[size_t(xx) * c.ksize];
-            for (int ch = 0; ch < 4; ++ch) {
-                int64_t ss = 1 << (PrecisionBits - 1);
-                for (int x = 0; x < xmax; ++x)
-                    ss += int64_t(in.At(x + xmin, y)[ch]) * k[x];
-                out.At(xx, y)[ch] = Clip8(static_cast<int>(ss >> PrecisionBits));
+            const uint8_t* p = row + size_t(c.bounds[size_t(xx) * 2]) * 4;
+            int s0 = Half, s1 = Half, s2 = Half, s3 = Half;
+            for (int x = 0; x < xmax; ++x, p += 4) {
+                s0 += p[0] * k[x];
+                s1 += p[1] * k[x];
+                s2 += p[2] * k[x];
+                s3 += p[3] * k[x];
             }
+            to[xx * 4] = Clip8(s0 >> PrecisionBits);
+            to[xx * 4 + 1] = Clip8(s1 >> PrecisionBits);
+            to[xx * 4 + 2] = Clip8(s2 >> PrecisionBits);
+            to[xx * 4 + 3] = Clip8(s3 >> PrecisionBits);
         }
     }
     return out;
@@ -164,6 +175,7 @@ Image ResampleV(const Image& in, int h, int y0, int y1) {
     Image out{in.w, y1 - y0};
     const std::vector<int> sum = SumOfWeights(c);
     const size_t line = static_cast<size_t>(in.w) * 4;
+    std::vector<int> sums(line);
     std::vector<int> first_equal(static_cast<size_t>(in.h));
     for (int y = 1; y < in.h; ++y)
         first_equal[size_t(y)] = std::memcmp(in.At(0, y), in.At(0, y - 1), line) ? y : first_equal[size_t(y) - 1];
@@ -187,13 +199,17 @@ Image ResampleV(const Image& in, int h, int y0, int y1) {
         }
         same = -1;
         const int* k = &c.k[size_t(yy) * c.ksize];
-        for (int x = 0; x < in.w; ++x)
-            for (int ch = 0; ch < 4; ++ch) {
-                int64_t ss = 1 << (PrecisionBits - 1);
-                for (int y = 0; y < ymax; ++y)
-                    ss += int64_t(in.At(x, y + ymin)[ch]) * k[y];
-                out.At(x, yy)[ch] = Clip8(static_cast<int>(ss >> PrecisionBits));
-            }
+        std::fill(sums.begin(), sums.end(), Half);
+        for (int y = 0; y < ymax; ++y) {
+            const uint8_t* from = in.At(0, y + ymin);
+            int* s = sums.data();
+            const int weight = k[y];
+            for (size_t i = 0; i < line; ++i)
+                s[i] += from[i] * weight;
+        }
+        uint8_t* to = out.At(0, yy);
+        for (size_t i = 0; i < line; ++i)
+            to[i] = Clip8(sums[i] >> PrecisionBits);
     }
     return out;
 }
