@@ -9,11 +9,13 @@
 #include <array>
 #include <cctype>
 #include <charconv>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <optional>
+#include <thread>
 
 #include "acnh_ahead.h"
 #include "acnh_catalog.h"
@@ -691,7 +693,10 @@ bool Art::BuildJoined(std::string_view name, int look, Image& out) {
     if (sheet == joined::Sheets.end())
         return false;
     out = Image{sheet->w, sheet->h};
-    int missing = 0;
+    // WHY: the host asks for a failed picture again only when its widget is drawn anew, and it does not draw a page on which nothing changed (mod_redraw.cpp PublishUi), so a sheet is tried again here and always delivered
+    constexpr auto Pause = std::chrono::milliseconds{20};
+    int again = 5;
+    bool whole = true;
     for (const joined::Part& part : sheet->parts) {
         std::string key = ahead::InLook(part.keys[part.keys[1].empty() ? 0 : static_cast<size_t>(look)], look);
         int row_at = 0;
@@ -700,27 +705,36 @@ bool Art::BuildJoined(std::string_view name, int look, Image& out) {
             row_at = std::atoi(key.c_str() + rows + 5);
             key.resize(rows - 1);
         }
+        const auto made = [&](Image& pic) {
+            try {
+                return (rows == std::string::npos ? Load(key, pic) : LoadRows(key, row_at, part.h, pic)) && pic.w == part.w && pic.h == part.h && !blank(pic);
+            } catch (...) {
+                return false;
+            }
+        };
         Image pic;
-        bool made = false;
-        try {
-            made = rows == std::string::npos ? Load(key, pic) : LoadRows(key, row_at, part.h, pic);
-        } catch (...) {
-        }
-        if (!made || pic.w != part.w || pic.h != part.h || blank(pic)) {
-            ui::NoteGap("ui/joined/" + std::string{name} + ": " + key);
-            ++missing;
+        bool ok = made(pic);
+        for (; !ok && again > 0; --again) {
             Forget(key);
+            std::this_thread::sleep_for(Pause);
+            ok = made(pic);
+        }
+        if (!ok) {
+            ui::NoteGap("ui/joined/" + std::string{name} + ": " + key);
+            Forget(key);
+            whole = false;
             continue;
         }
         for (int y = 0; y < part.h; ++y)
             std::memcpy(out.At(part.x, part.y + y), pic.At(0, y), static_cast<size_t>(part.w) * 4);
     }
-    // WHY: the host asks again 2 seconds after a failure (mod_module_services.cpp GetModuleImage)
-    constexpr int Tries = 2;
+    const std::string which = std::string{name} + '#' + std::to_string(look);
     std::scoped_lock lock{mutex};
-    int& tries = joined_missing[std::string{name} + '#' + std::to_string(look)];
-    tries = missing ? tries + 1 : 0;
-    return !missing || tries >= Tries;
+    if (whole)
+        joined_missing.erase(which);
+    else
+        joined_missing.insert(which);
+    return true;
 }
 
 void Art::Forget(std::string_view key_text) {
@@ -738,8 +752,7 @@ bool Art::Whole(std::string_view key_text) {
     if (!key_text.starts_with("ui/joined/") || !ArtKey::Parse(key_text, key) || key.parts.size() != 3)
         return true;
     std::scoped_lock lock{mutex};
-    const auto it = joined_missing.find(key.parts[2] + '#' + std::to_string(std::clamp(key.Int("th", 0), 0, 3)));
-    return it == joined_missing.end() || !it->second;
+    return !joined_missing.contains(key.parts[2] + '#' + std::to_string(std::clamp(key.Int("th", 0), 0, 3)));
 }
 
 bool Art::Build(const ArtKey& key, Image& out) {

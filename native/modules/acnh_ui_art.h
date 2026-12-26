@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -89,7 +90,7 @@ private:
     Fonts& fonts;
     Sources sources;
     std::mutex mutex;
-    std::map<std::string, int> joined_missing; ///< tries of a joined picture in one look that lacked a part
+    std::set<std::string> joined_missing; ///< the joined pictures, each with its look, that were last delivered without a part
     std::map<std::string, std::shared_ptr<const Image>> cache;
     std::vector<std::string> lru;
     size_t cached = 0;
