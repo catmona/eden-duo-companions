@@ -35,10 +35,12 @@ inline bool On(uint64_t now_ms) {
 
 /// A picture's address with what follows the save taken out: "ui/diy/card/458?w=144&made=1" gives "ui/diy/card/#?w=144".
 /// Kept: the path without its numbers, of icon, photo and map only the kind, and the parameters that are a size, a part or the look.
+/// Under ui/today d is the day of a birthday, so it is left out there.
 inline std::string Name(std::string_view key) {
     const size_t q = key.find('?');
     std::string_view path = key.substr(0, q), rest = q == std::string_view::npos ? std::string_view{} : key.substr(q + 1);
     const bool closed = path.starts_with("icon/") || path.starts_with("photo/") || path.starts_with("map/");
+    const bool today = path.starts_with("ui/today/");
     std::string out;
     for (int part = 0; !path.empty() || part == 0; ++part) {
         const size_t cut = path.find('/');
@@ -53,7 +55,7 @@ inline std::string Name(std::string_view key) {
     while (!rest.empty()) {
         const size_t cut = rest.find('&');
         const std::string_view one = rest.substr(0, cut), name = one.substr(0, one.find('='));
-        if (name == "w" || name == "h" || name == "s" || name == "d" || name == "th" || name == "rows") {
+        if (name == "w" || name == "h" || name == "s" || (name == "d" && !today) || name == "th" || name == "rows") {
             out += with;
             out += one;
             with = '&';

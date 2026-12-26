@@ -20,6 +20,7 @@ int main() {
     is("map/house/a?s=128", "map/house/#?s=128");
     is("ui/card?w=1192&h=576&c=fefbea&r=28&th=0&rows=0-57", "ui/card?w=1192&h=576&th=0&rows=0-57");
     is("bg/0/all", "bg/#/all");
+    is("ui/today/passport?m=9&d=25&w=588&h=238", "ui/today/passport?w=588&h=238");
     is("ui/arrow", "ui/arrow");
     if (acnh::pics::Line(12345, 23400, "drawn", 144, 209, "ui/diy/card/4?w=144") != "acnh pics: began 12345 took 23.4 ms drawn 144x209 ui/diy/card/#?w=144") {
         std::printf("FAIL line\n");
