@@ -15,10 +15,12 @@
 #include <cstring>
 #include <optional>
 
+#include "acnh_ahead.h"
 #include "acnh_catalog.h"
 #include "acnh_draw.h"
 #include "acnh_font.h"
 #include "acnh_game_icons.h"
+#include "acnh_joined.h"
 #include "acnh_lyt.h"
 #include "acnh_photo.h"
 #include "acnh_ribbon.h"
@@ -552,7 +554,7 @@ bool Art::Load(std::string_view key_text, Image& out) {
     if (!Build(key, img) || img.Empty() || img.w > MaxSide || img.h > MaxSide ||
         img.rgba.size() > MaxBytes)
         return false;
-    if (!volatile_key && img.rgba.size() <= CacheBudget / 4) {
+    if (!volatile_key && img.rgba.size() <= CacheBudget / 4 && Whole(key_text)) {
         std::scoped_lock lock{mutex};
         if (!cache.contains(k)) {
             auto shared = std::make_shared<const Image>(img);
@@ -676,8 +678,70 @@ bool Art::LoadRows(std::string_view text, int row_at, int rows, Image& out) {
     return true;
 }
 
+/// ui/joined/<name>?th=<look>: the fixed pictures a page draws when it opens, side by side in one (acnh_joined.h).
+// WHY: the host lets four finished pictures through per tick, whatever their size (mod_module_services.cpp module_asset_completed)
+bool Art::BuildJoined(std::string_view name, int look, Image& out) {
+    // WHY: with a texture of the game not there a card still has its size and no pixel
+    const auto blank = [](const Image& img) {
+        for (size_t p = 3; p < img.rgba.size(); p += 4)
+            if (img.rgba[p])
+                return false;
+        return true;
+    };
+    const auto sheet = std::find_if(joined::Sheets.begin(), joined::Sheets.end(), [&](const joined::Sheet& s) { return s.name == name; });
+    if (sheet == joined::Sheets.end())
+        return false;
+    out = Image{sheet->w, sheet->h};
+    int missing = 0;
+    for (const joined::Part& part : sheet->parts) {
+        std::string key = ahead::InLook(part.keys[part.keys[1].empty() ? 0 : static_cast<size_t>(look)], look);
+        int row_at = 0;
+        const size_t rows = key.find("rows=");
+        if (rows != std::string::npos && rows > 0) {
+            row_at = std::atoi(key.c_str() + rows + 5);
+            key.resize(rows - 1);
+        }
+        Image pic;
+        if (!(rows == std::string::npos ? Load(key, pic) : LoadRows(key, row_at, part.h, pic)) || pic.w != part.w || pic.h != part.h || blank(pic)) {
+            ui::NoteGap("ui/joined/" + std::string{name} + ": " + key);
+            ++missing;
+            Forget(key);
+            continue;
+        }
+        for (int y = 0; y < part.h; ++y)
+            std::memcpy(out.At(part.x, part.y + y), pic.At(0, y), static_cast<size_t>(part.w) * 4);
+    }
+    // WHY: the host asks again 2 and 4 seconds after a failure (mod_module_services.cpp GetModuleImage); after that a page without one picture is better than a page without all of them
+    constexpr int Tries = 3;
+    std::scoped_lock lock{mutex};
+    int& tries = joined_missing[std::string{name} + '#' + std::to_string(look)];
+    tries = missing ? tries + 1 : 0;
+    return !missing || tries >= Tries;
+}
+
+void Art::Forget(std::string_view key_text) {
+    const std::string k = std::string{key_text} + '#' + std::to_string(static_cast<int>(Language()));
+    std::scoped_lock lock{mutex};
+    if (const auto it = cache.find(k); it != cache.end()) {
+        cached -= it->second->rgba.size();
+        cache.erase(it);
+        std::erase(lru, k);
+    }
+}
+
+bool Art::Whole(std::string_view key_text) {
+    ArtKey key;
+    if (!key_text.starts_with("ui/joined/") || !ArtKey::Parse(key_text, key) || key.parts.size() != 3)
+        return true;
+    std::scoped_lock lock{mutex};
+    const auto it = joined_missing.find(key.parts[2] + '#' + std::to_string(std::clamp(key.Int("th", 0), 0, 3)));
+    return it == joined_missing.end() || !it->second;
+}
+
 bool Art::Build(const ArtKey& key, Image& out) {
     const int night = key.params.contains("th") ? std::clamp(key.Int("th", 0), 0, 3) : 0;
+    if (key.parts.size() == 3 && key.parts[0] == "ui" && key.parts[1] == "joined")
+        return BuildJoined(key.parts[2], night, out);
     if (night && key.params.contains("nc")) {
         ArtKey lit = key;
         lit.params["c"] = key.Str("nc");

@@ -342,7 +342,7 @@ public:
         pics.how = "drawn";
         sink(receiver, static_cast<u32>(img.w), static_cast<u32>(img.h), img.rgba.data(),
              img.rgba.size());
-        if (keep)
+        if (keep && art.Whole(logical))
             packed.Put(kept_key, img);
         return true;
     }

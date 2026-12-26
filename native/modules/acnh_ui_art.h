@@ -50,6 +50,8 @@ public:
     bool Load(std::string_view key, Image& out);
     /// Rows `row_at` .. `row_at + rows` of the picture at `key` (fewer when it ends before); a card is drawn only as tall as they need.
     bool LoadRows(std::string_view key, int row_at, int rows, Image& out);
+    /// False for a joined picture that lacks one of its parts: the caller must not keep it.
+    bool Whole(std::string_view key);
     /// Representative keys of every recipe family (tests, the debug page, tools).
     static std::vector<std::string> Keys();
 
@@ -79,12 +81,15 @@ public:
 private:
     bool Build(const ArtKey& key, Image& out);
     bool BuildKey(const ArtKey& key, Image& out);
+    bool BuildJoined(std::string_view name, int look, Image& out);
+    void Forget(std::string_view key); ///< takes a picture out of the kept ones
 
     Romfs& romfs;
     Catalog& catalog;
     Fonts& fonts;
     Sources sources;
     std::mutex mutex;
+    std::map<std::string, int> joined_missing; ///< tries of a joined picture in one look that lacked a part
     std::map<std::string, std::shared_ptr<const Image>> cache;
     std::vector<std::string> lru;
     size_t cached = 0;
