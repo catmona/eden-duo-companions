@@ -61,7 +61,6 @@ Host g_host;
 struct Loads {
     std::atomic<uint64_t> activity{0};
     std::atomic<int> inflight{0};
-    acnh::ahead::Learned own;
     std::set<std::string> known;
     std::vector<std::string> next; ///< asked for in the last tick
     std::deque<std::pair<std::string, uint64_t>> waiting; ///< with the time each one lands
@@ -72,14 +71,13 @@ struct Loads {
     void Begin(const std::string& key, uint64_t now) {
         free_at = std::max(free_at, now) + each, ++inflight, activity = now;
         waiting.emplace_back(key.substr(std::string_view{"module:acnh/"}.size()), free_at);
-        own.Saw(waiting.back().first);
     }
     void Tick() {
         const uint64_t now = acnh::live::NowMs();
         for (const auto& key : std::exchange(next, {}))
             Begin(key, now);
-        for (; !waiting.empty() && waiting.front().second <= now; waiting.pop_front(), --inflight, activity = now)
-            own.Gave(waiting.front().first, 0);
+        for (; !waiting.empty() && waiting.front().second <= now; waiting.pop_front())
+            --inflight, activity = now;
         // WHY: the runtime loads only what the shown page draws, and only Home and the Daily checklist draw the pixels that ask ahead
         if (!g_host.page.empty() && g_host.page != "main" && g_host.page != "check")
             return;
@@ -948,11 +946,8 @@ int main(int argc, char** argv) {
         Loads loads;
         loads.each = scn.loads;
         loads.late = scn.loads_late;
-        if (scn.loads_full)
-            loads.own.Gave("the pictures of the start", acnh::ahead::StoreBytes);
         services.image_activity_ms = scn.loads ? &loads.activity : nullptr;
         services.image_inflight = scn.loads ? &loads.inflight : nullptr;
-        services.ahead_own = scn.loads ? &loads.own : nullptr;
         acnh::Live* live = acnh::LiveCreate(api, services);
         // WHY: a console page is looked at long after it was opened, so a row's page is open from the first publish
         acnh::lab::Scenario start = scn, rest = scn;

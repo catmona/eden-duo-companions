@@ -27,7 +27,6 @@
 #include "acnh_live.h"
 #include "acnh_map.h"
 #include "acnh_msbt.h"
-#include "acnh_ahead.h"
 #include "acnh_pack.h"
 #include "acnh_romfs.h"
 #include "acnh_tex.h"
@@ -86,7 +85,6 @@ public:
         services.fonts = &fonts;
         services.image_activity_ms = &image_activity_ms;
         services.image_inflight = &image_inflight;
-        services.ahead_own = &ahead_own;
         acnh::MapSetFonts(&fonts);
         // WHY: other builds have other memory layouts: text-only mode reads no game memory, only the romfs font and the version index
         if (build_ok)
@@ -233,8 +231,6 @@ public:
             sink(receiver, 1, 1, img.rgba.data(), img.rgba.size());
             return true;
         }
-        ahead_own.Saw(logical);
-        const auto gave = [this, &img, asked = logical] { ahead_own.Gave(asked, static_cast<size_t>(img.w) * static_cast<size_t>(img.h) * 4); };
         // WHY: runtime 17 hosts ask for a paged font atlas as "module:acnh/font/<spec>?p=<n>"
         int font_page = -1;
         if (logical.starts_with("font/")) {
@@ -254,7 +250,6 @@ public:
             keep ? std::string{logical} + '#' + std::to_string(static_cast<int>(art.Language())) : "";
         if (keep && packed.Get(kept_key, img)) {
             sink(receiver, static_cast<u32>(img.w), static_cast<u32>(img.h), img.rgba.data(), img.rgba.size());
-            gave();
             return true;
         }
         // WHY: the host keeps 64 MB of pictures and one full page is 5 MB, so a page's paper is asked for in row pieces ("<key>?rows=<y>-<h>")
@@ -325,7 +320,6 @@ public:
              img.rgba.size());
         if (keep)
             packed.Put(kept_key, img);
-        gave();
         return true;
     }
 
@@ -526,7 +520,6 @@ private:
     bool boot_shown = false;
     std::atomic<uint64_t> image_activity_ms{0};
     std::atomic<int> image_inflight{0};
-    acnh::ahead::Learned ahead_own;
     std::atomic<unsigned> boot_art{0};
     std::atomic<uint64_t> boot_art_ms{0};
 };

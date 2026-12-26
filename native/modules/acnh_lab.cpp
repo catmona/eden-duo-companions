@@ -657,8 +657,6 @@ bool Parse(std::string_view json, Scenario& out, std::string& why) {
         out.loads = std::clamp(static_cast<int>(v->I()), 0, 1000);
     if (const J* v = doc.Get("loads_late"))
         out.loads_late = v->I() != 0;
-    if (const J* v = doc.Get("loads_full"))
-        out.loads_full = v->I() != 0;
     if (const J* v = doc.Get("step_ms"))
         out.step_ms = std::clamp(static_cast<int>(v->I()), 5, 100);
     if (const J* v = doc.Get("props"))

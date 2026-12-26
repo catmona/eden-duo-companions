@@ -569,15 +569,11 @@ private:
     uint32_t press_claims = 0; ///< the game's pages that were up at the tap
     std::string press_key;     ///< acnh::press::Key of that tap
     std::string press_name;
-    std::string press_run;     ///< a page change waiting for the dip and for the page's pictures ("" = none)
-    ahead::Queue ahead_q;
-    int ahead_said = -1; ///< what the log said last: look, pages asked, store full
-    int ahead_to = ahead::None;       ///< the page that press opens
-    bool AheadReady() const;
-    bool AheadWaits() const;
-    void AskAhead(const EdenDsmodHostApi& host, const live::LiveSnapshot& s);
-    bool ahead_in = false, ahead_hit = false; ///< its pictures were in when it opened; the page that shows opened so
-    bool ahead_first = false;                 ///< ... for the first time
+    std::string press_run;     ///< a page change waiting for the dip ("" = none)
+    int ahead_to = ahead::None; ///< the page that press opens
+    int ahead_for = -1;         ///< whose pictures ahead_now holds: page and look
+    std::vector<std::string> ahead_now; ///< what the package's one pixel pictures (ahead.0 ..) ask for
+    void AskAhead(const EdenDsmodHostApi& host);
     int64_t press_arg = 0;
     int press_go = 0, press_v = 0; ///< a pr_f flag tap: group + 1 and value, published once
     acnh::pop::Panels pops;
