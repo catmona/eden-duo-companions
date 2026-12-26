@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Eden DSMod fork
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// WHY: the host draws a page in the frame it opens and asks for its pictures only then, and until one has landed it shows the last picture that widget had, which is the old look's after a change of the look; so a page's pictures are asked for before it opens
+// WHY: the host draws a page in the frame it opens and asks for its pictures only then, and until one has landed it shows the last picture that widget had, which is the old look's after a change of the look; so a page's pictures are asked for before it opens, while the host's store has room for them
 #pragma once
 
 #include <algorithm>
@@ -27,7 +27,7 @@ inline constexpr uint64_t HoldMs = 80, QuietMs = 34, AskMs = 50, StepMs = 250, B
 // WHY: the host keeps 64 MiB of pictures and drops the one used longest ago (mod_module_services.cpp ImageBudget); the rest is for what Home loads next
 inline constexpr size_t StoreBytes = size_t{60} << 20;
 
-/// When a waiting page change runs: after the last tap's dip, or its pictures' wait; however often tiles are tapped, two dips after the first tap.
+/// When a waiting page change runs: after the last tap's dip, or its pictures' wait; however often the same tile is tapped (first: its first tap), two dips after that.
 constexpr uint64_t OpensAt(uint64_t first, uint64_t last, bool wait) {
     return std::min(last + press::DownMs + (wait ? HoldMs : 0), first + 2 * press::DownMs);
 }
@@ -108,30 +108,21 @@ inline bool Listed(int page, std::string_view key, std::string_view no_look) {
 /// The addresses a page asked for by itself (they follow the save): the host's asset thread tells them, the publisher reads them.
 class Learned {
 public:
-    /// A new look: the pictures of the old one are the first to go, those without a look stay counted.
+    // WHY: the host lets a picture go only when another one needs its room, so the old look's pictures stay in its store and a full store stays full
+    /// A new look: none of its pictures were given yet.
     void Fresh() {
         std::scoped_lock l{lock};
-        bytes = 0;
-        for (auto& [k, g] : got) {
+        for (auto& [k, g] : got)
             g.here = g.here && !g.look;
-            g.counted = g.counted && !g.look;
-            bytes += g.counted ? g.bytes : 0;
-        }
-        pushed = false;
     }
     /// The host has this one now.
     void Gave(std::string_view key, size_t size) {
         std::scoped_lock l{lock};
         Got& g = got[std::hash<std::string_view>{}(key)];
-        bytes += size - (g.counted ? g.bytes : 0);
-        g = {size, !NoLook(key).empty(), !key.starts_with("font/"), true};
-    }
-    /// These are asked for ahead; what is in the store from an earlier look counts too, the host does not load it again.
-    void Count(std::span<const std::string> asked) {
-        std::scoped_lock l{lock};
-        for (const auto& k : asked)
-            if (const auto g = got.find(std::hash<std::string_view>{}(k)); g != got.end() && !std::exchange(g->second.counted, true))
-                bytes += g->second.bytes;
+        const bool font = key.starts_with("font/");
+        const size_t room = font ? 0 : size;
+        bytes += room - g.bytes;
+        g = {room, !NoLook(key).empty(), !font};
     }
     // WHY: the host asks for a picture only when it is not in its store, and only another picture can push it out of there
     bool Full() const {
@@ -178,10 +169,10 @@ public:
 private:
     mutable std::mutex lock;
     int now = None;
-    /// here: the host was given it in this look; counted: it takes room in the store
+    /// bytes: the room it takes in the store; here: the host was given it in this look
     struct Got {
         size_t bytes = 0;
-        bool look = false, here = false, counted = false;
+        bool look = false, here = false;
     };
     bool pushed = false;
     size_t bytes = 0;
@@ -239,9 +230,10 @@ public:
         const uint64_t left = store.Missing(now), came = lacked > left ? lacked - left : 0;
         return left == 0 || (came > 0 && ms + left * (ms - asked_ms) / came + QuietMs <= by);
     }
-    void Opened() {
-        if (pressed >= 0)
-            ++opens[static_cast<size_t>(pressed)];
+    /// page: the one that opens (None: none of these), also when nothing was asked for it.
+    void Opened(int page) {
+        if (page >= 0)
+            ++opens[static_cast<size_t>(page)];
         pressed = None;
         now.clear();
     }
@@ -297,7 +289,6 @@ public:
         from = at;
         now.assign(todo.begin() + static_cast<ptrdiff_t>(at), todo.begin() + static_cast<ptrdiff_t>(std::min(at + Batch, todo.size())));
         at = std::min(at + Batch, todo.size());
-        own.Count(now);
         asked_ms = ms;
     }
     bool Pressed() const { return pressed >= 0; }

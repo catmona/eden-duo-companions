@@ -1442,8 +1442,7 @@ void Publisher::Publish(const EdenDsmodHostApi& host, const live::LiveSnapshot& 
         ahead_first = ahead_to >= 0 && !ahead_q.Seen(ahead_to);
         if (services.ahead_own)
             services.ahead_own->At(ahead_to);
-        ahead_to = ahead::None;
-        ahead_q.Opened();
+        ahead_q.Opened(std::exchange(ahead_to, ahead::None));
         const bool open = run == "note_open" ? note_open : run == "cal_open" ? cal_view.open : run == "coll_open" && coll_open != 0;
         const bool stamp = acnh::press::LandStamp(run, press_arg, page, open);
         if (Action(run.c_str(), press_arg) && stamp)
@@ -2460,7 +2459,7 @@ bool Publisher::PressQueue(std::string_view action, int64_t argument, bool& ok) 
         ok = false;
         return true;
     }
-    if (press_run.empty())
+    if (press_run != action || press_arg != argument)
         press_first = live::NowMs();
     press_run = std::string{action};
     ahead_to = ahead::Asks(page_id) ? ahead::Target(action, argument) : ahead::None;

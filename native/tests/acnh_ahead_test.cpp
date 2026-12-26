@@ -91,14 +91,14 @@ int main() {
         CHECK(!q.Stale(1) && q.Stale(3));
         q.Press(Calendar, 3, 1100, {}, {});
         CHECK(!q.Stale(3) && q.now == List(Calendar, 3, {}) && !q.Ready(1120, false, 0));
-        q.Opened();
+        q.Opened(Calendar);
         CHECK(q.now.empty() && q.Seen(Calendar) && !q.Seen(Art) && !q.Pressed() && !q.Stale(0));
     }
     {
         Queue q;
         Learned own;
         q.Press(Art, 0, 0, {}, own);
-        q.Opened();
+        q.Opened(Art);
         std::set<std::string> asked;
         uint64_t ms = 10000;
         const auto run = [&](int look, int page) {
@@ -138,7 +138,7 @@ int main() {
         q.Press(Diy, 0, 1060, {}, {});
         CHECK(q.now == List(Diy, 0, {}) && !q.Ready(1080, false, 0));
         q.Turn(None);
-        q.Opened();
+        q.Opened(None);
         CHECK(q.now.empty() && !q.Seen(Diy));
         CHECK(OpensAt(1000, 1000, false) == 1133 && OpensAt(1000, 1000, true) == 1213);
         CHECK(OpensAt(1000, 1060, false) == 1193 && OpensAt(1000, 1060, true) == 1266 && OpensAt(1000, 1900, false) == 1266 && OpensAt(1000, 1130, false) == 1263);
@@ -196,7 +196,7 @@ int main() {
         CHECK(rest.size() == 300 && rest.front() == "ui/shop?n=0&th=@" && own.Of(Check).empty() && own.Of(Art).size() == 1);
     }
     {
-        // the store is full: a picture it had is asked for again, and nothing more is asked in this look
+        // the store is full: a picture it had is asked for again, and nothing more is asked, in no look: the old look's pictures are still in it
         Learned own;
         Queue q;
         own.At(Rest);
@@ -215,9 +215,14 @@ int main() {
         CHECK(q.now.empty());
         q.Press(Diy, 0, 9100, {}, own);
         CHECK(q.now == List(Diy, 0, {}));
-        q.Opened();
+        q.Opened(Diy);
         q.Idle(2, 9500, true, false, 0, own);
-        CHECK(!q.Full() && !q.now.empty());
+        CHECK(q.Full() && q.now.empty());
+        // an opening counts when nothing was asked for it, too
+        CHECK(!q.Seen(Critters));
+        q.Turn(None);
+        q.Opened(Critters);
+        CHECK(q.Seen(Critters) && q.Opens(Critters) == 1);
     }
     {
         // Home and a full page of paper take 50 MiB, each picture asked ahead 1 MiB: asking ends when the store has no room, not when the lists end
@@ -225,7 +230,7 @@ int main() {
         Learned own;
         Queue q;
         q.Press(Turnips, 0, 0, {}, own);
-        q.Opened();
+        q.Opened(Turnips);
         uint64_t ms = 1000;
         q.Idle(0, ms, false, false, 0, own);
         own.Gave("bg/paper", 30 * Mib);
@@ -248,14 +253,34 @@ int main() {
         run(0, Mib);
         const auto first = List(Turnips, 0, {});
         CHECK(q.Full() && store.size() >= 10 && store.size() < 10 + Batch && std::equal(store.begin(), store.begin() + 8, first.begin()));
-        // the other look: the old look's pictures are the first to go, the paper stays
+        // the other look: the old look's pictures still fill the store
         run(1, Mib);
-        CHECK(q.Full() && store.size() >= 30 && store.size() < 30 + Batch);
-        // there and back: what the host still has is not loaded a second time and counts all the same
-        const size_t had = store.size();
-        q.Idle(0, ms, false, false, 0, own);
-        run(1, 0);
-        CHECK(q.Full() && store.size() == had);
+        CHECK(q.Full() && store.empty());
+    }
+    {
+        // a store with room when the look changes: the old look's 40 MiB still count, 20 of the new one fit
+        constexpr size_t Mib = size_t{1} << 20;
+        Learned own;
+        Queue q;
+        q.Idle(0, 1000, false, false, 0, own);
+        own.Gave("ui/home?th=0", 40 * Mib);
+        CHECK(own.Missing(std::vector<std::string>{"ui/home?th=0"}) == 0);
+        std::set<std::string> store;
+        for (uint64_t ms = 2000; ms < 300000; ms += 300) {
+            q.Idle(1, ms, true, false, 0, own);
+            for (const auto& k : q.now)
+                if (store.insert(k).second)
+                    own.Gave(k, Mib);
+        }
+        CHECK(q.Full() && store.size() >= 20 && store.size() < 20 + Batch && own.Missing(std::vector<std::string>{"ui/home?th=0"}) == 1);
+        // the same picture again takes no more room, a font takes none
+        Learned one;
+        one.Gave("ui/home?th=0", 40 * Mib);
+        one.Gave("ui/home?th=0", 40 * Mib);
+        one.Gave("font/a?p=1", 40 * Mib);
+        CHECK(!one.Full());
+        one.Gave("ui/home?th=0", 60 * Mib);
+        CHECK(one.Full());
     }
     {
         // a batch that never comes to rest: asked for once more after 2 s, then no more; off the asking pages it is asked for again later
@@ -287,7 +312,7 @@ int main() {
         Queue q;
         for (const int p : {int{Art}, int{Turnips}, int{Turnips}, int{Pockets}}) {
             q.Press(p, 0, 0, {}, own);
-            q.Opened();
+            q.Opened(p);
         }
         std::vector<int> order;
         uint64_t ms = 1000;
