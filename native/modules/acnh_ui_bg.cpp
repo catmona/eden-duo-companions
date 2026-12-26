@@ -4,6 +4,7 @@
 // WHY: the runtime has no tiled-image fill, so backgrounds are pre-tiled at canvas size; swatches follow the BACKGROUNDS.tsv rules of tools/acnh_bgsheet.py, as acnh_mock.theme_bg draws them
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 
@@ -87,14 +88,17 @@ struct Plane {
 
 Plane Make(const Image& t, const float b[4], const float wc[4], const float vt[4], float al) {
     Plane p{t.w, t.h, std::vector<float>(size_t(t.w) * t.h * 4)};
-    for (size_t i = 0; i < p.v.size(); ++i) {
-        const int c = static_cast<int>(i & 3);
-        const float a = static_cast<float>(t.rgba[i]) / 255.0f;
-        float o = (b[c] + (wc[c] - b[c]) * a) * vt[c];
-        if (c == 3)
-            o *= al;
-        p.v[i] = std::clamp(o, 0.0f, 1.0f);
-    }
+    std::array<std::array<float, 256>, 4> lut;
+    for (size_t c = 0; c < 4; ++c)
+        for (size_t v = 0; v < 256; ++v) {
+            const float a = static_cast<float>(v) / 255.0f;
+            float o = (b[c] + (wc[c] - b[c]) * a) * vt[c];
+            if (c == 3)
+                o *= al;
+            lut[c][v] = std::clamp(o, 0.0f, 1.0f);
+        }
+    for (size_t i = 0; i < p.v.size(); ++i)
+        p.v[i] = lut[i & 3][t.rgba[i]];
     return p;
 }
 
@@ -198,57 +202,32 @@ bool ThemeSwatch(Art& art, int num, int w, int h, Image& out) {
         wv = Repeat;
     }
     const int need = (r->rot % 360) ? 2 * std::max(w, h) : std::max(w, h);
-    if (r->wrap_u == Clamp && img.w < need) {
-        const int pl = (need - img.w) / 2;
-        Plane m{need, img.h, std::vector<float>(size_t(need) * img.h * 4)};
-        for (int y = 0; y < img.h; ++y)
-            for (int x = 0; x < need; ++x)
-                std::memcpy(m.At(x, y), img.At(std::clamp(x - pl, 0, img.w - 1), y), 16);
-        img = std::move(m);
-    }
-    if (wv == Clamp && img.h < need) {
-        const int pt = (need - img.h) / 2;
-        Plane m{img.w, need, std::vector<float>(size_t(img.w) * need * 4)};
-        for (int y = 0; y < need; ++y)
-            std::memcpy(m.At(0, y), img.At(0, std::clamp(y - pt, 0, img.h - 1)),
-                        size_t(img.w) * 16);
-        img = std::move(m);
-    }
-    // WHY: matches the Python mock: tile(img)[:need, :need] -> 8-bit, rotated (multiples of 90: exact), cropped
-    const auto px = [&](int x, int y, uint8_t* o) {
-        const float* s = img.At(x % img.w, y % img.h);
-        for (int c = 0; c < 4; ++c)
-            o[c] = static_cast<uint8_t>(s[c] * 255.0f + 0.5f);
+    const auto place = [need](Wrap wrap, int size, int at) {
+        return wrap == Clamp && size < need ? std::clamp(at - (need - size) / 2, 0, size - 1) : at % size;
     };
-    Image field{w, h};
+    // WHY: matches the Python mock: tile(img)[:need, :need] -> 8-bit, rotated (multiples of 90: exact), cropped
+    Image one{img.w, img.h}, tile{img.w, img.h};
+    for (size_t i = 0; i < img.v.size(); ++i)
+        one.rgba[i] = static_cast<uint8_t>(img.v[i] * 255.0f + 0.5f);
+    const Rgba base = *r->base ? C(r->base) : Rgba{bl.r, bl.g, bl.b, 255};
+    for (size_t p = 0; p < tile.rgba.size(); p += 4)
+        std::memcpy(&tile.rgba[p], &base, 4);
+    draw::Composite(tile, one, 0, 0);
+    out = Image{w, h};
     const int rot = ((r->rot % 360) + 360) % 360;
     const int q = need / 4;
+    std::vector<int> column(static_cast<size_t>(std::max(need, w))), row(static_cast<size_t>(std::max(need, h)));
+    for (size_t k = 0; k < column.size(); ++k)
+        column[k] = place(r->wrap_u, tile.w, static_cast<int>(k));
+    for (size_t k = 0; k < row.size(); ++k)
+        row[k] = place(wv, tile.h, static_cast<int>(k));
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
-            if (rot == 0) {
-                px(x, y, field.At(x, y));
-            } else {
-                // WHY: Pillow rotate(angle) is counter-clockwise
-                const int fx = x + q, fy = y + q;
-                int sx, sy;
-                if (rot == 270) {
-                    sx = fy;
-                    sy = need - 1 - fx;
-                } else if (rot == 90) {
-                    sx = need - 1 - fy;
-                    sy = fx;
-                } else {
-                    sx = need - 1 - fx;
-                    sy = need - 1 - fy;
-                }
-                px(sx, sy, field.At(x, y));
-            }
+            // WHY: Pillow rotate(angle) is counter-clockwise
+            const int fx = rot ? x + q : x, fy = rot ? y + q : y;
+            const int sx = rot == 0 ? fx : rot == 270 ? fy : need - 1 - (rot == 90 ? fy : fx), sy = rot == 0 ? fy : rot == 270 ? need - 1 - fx : rot == 90 ? fx : need - 1 - fy;
+            std::memcpy(out.At(x, y), tile.At(column[static_cast<size_t>(sx)], row[static_cast<size_t>(sy)]), 4);
         }
-    out = Image{w, h};
-    const Rgba base = *r->base ? C(r->base) : Rgba{bl.r, bl.g, bl.b, 255};
-    for (size_t p = 0; p < out.rgba.size(); p += 4)
-        std::memcpy(&out.rgba[p], &base, 4);
-    draw::Composite(out, field, 0, 0);
     return true;
 }
 }

@@ -655,9 +655,8 @@ Image OnDisc(const Image& face, int s) {
 
 bool Art::LoadRows(std::string_view text, int row_at, int rows, Image& out) {
     ArtKey key;
-    if (text.starts_with("ui/card?") && ArtKey::Parse(text, key) &&
-        std::none_of(key.params.begin(), key.params.end(), [](const auto& p) { return p.first == "nc" || p.first == "edge" || p.first == "disc" || p.first == "stripe"; })) {
-        const double w = key.Num("w", 0), h = key.Num("h", 0);
+    if (ArtKey::Parse(text, key) && ui::CardRowsKnow(key)) {
+        const double w = key.Num("w", 200), h = key.Num("h", 120);
         if (w < 1 || h < 1 || w > MaxSide || h > MaxSide || w * h * 4 > static_cast<double>(MaxBytes) || key.Num("r", 0) < 0)
             return false;
         const theme::Scope scope{std::clamp(key.Int("th", 0), 0, 3)};
