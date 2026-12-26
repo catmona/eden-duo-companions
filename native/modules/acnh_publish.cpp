@@ -2417,7 +2417,7 @@ bool Publisher::PressQueue(std::string_view action, int64_t argument, bool& ok) 
         ok = false;
         return true;
     }
-    if (press_run != action || press_arg != argument)
+    if (press_run.empty())
         press_first = live::NowMs();
     press_run = std::string{action};
     ahead_to = ahead::Asks(page_id) ? ahead::Target(action, argument) : ahead::None;

@@ -40,7 +40,6 @@ int main() {
         }
 
     CHECK(List(None, 0).empty() && List(Pages, 0).empty());
-    // the last tap keeps its whole dip; the same tile again and again opens two dips after the first tap
     CHECK(OpensAt(1000, 1000) == 1133 && OpensAt(1000, 1060) == 1193 && OpensAt(1000, 1133) == 1266 && OpensAt(1000, 1900) == 1266);
     std::printf("%s\n", fails ? "FAILED" : "PASS");
     return fails ? 1 : 0;

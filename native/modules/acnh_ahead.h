@@ -20,7 +20,7 @@ namespace acnh::ahead {
 /// Most: the pixels that ask, in the package (ahead.0 ..).
 inline constexpr int Looks = 4, Most = 40;
 
-/// When a waiting page change runs: after the last tap's dip; however often the same tile is tapped (first: its first tap), two dips after that.
+/// When a waiting page change runs: after the last tap's dip; however often a tile is tapped, the same or another (first: the first tap), two dips after that.
 constexpr uint64_t OpensAt(uint64_t first, uint64_t last) {
     return std::min(last, first + press::DownMs) + press::DownMs;
 }
