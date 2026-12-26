@@ -35,8 +35,8 @@ Image Seamless(const Image& t) {
     return draw::Rotate90(draw::Rotate90(draw::Rotate90(WrapX(draw::Rotate90(WrapX(t, b)), b))));
 }
 
-void SoftShadow(Art& art, Image& dst, double x, double y, double w, double h, double r, double blur, Rgba c) {
-    gameicons::CardShadow(gameicons::From(art), dst, x, y, w, h, r, blur, c);
+void SoftShadow(Art& art, Image& dst, double x, double y, double w, double h, double r, double blur, Rgba c, int first_row) {
+    gameicons::CardShadow(gameicons::From(art), dst, x, y, w, h, r, blur, c, first_row);
 }
 
 Rgba CardShadowInk() {

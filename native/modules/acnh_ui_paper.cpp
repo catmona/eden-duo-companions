@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
 #include <mutex>
 #include <string_view>
 
@@ -59,15 +60,26 @@ void PaperGrain(Art& art, Image& out, bool recipe) {
     if (!g)
         return;
     const std::array<double, 3> k = theme::Mode() ? std::array{.08, .08, .08} : std::array{.03, .034, .044};
-    for (int y = 0; y < out.h; ++y)
-        for (int x = 0; x < out.w; ++x) {
+    // one table per grain value that occurs: [grain][channel][colour]
+    std::array<std::unique_ptr<std::array<std::array<uint8_t, 256>, 3>>, 256> tables;
+    for (int y = 0; y < out.h; ++y) {
+        const uint8_t* grain = g->tile.At(0, y % g->tile.h);
+        for (int x = 0, at = 0; x < out.w; ++x, at = at + 1 == g->tile.w ? 0 : at + 1) {
             uint8_t* p = out.At(x, y);
             if (!p[3])
                 continue;
-            const double d = (g->tile.At(x % g->tile.w, y % g->tile.h)[0] - g->top) / 255.0;
-            for (int c = 0; c < 3; ++c)
-                p[c] = static_cast<uint8_t>(std::clamp(std::lround(p[c] * (1 + d * k[c])), 0L, 255L));
+            auto& table = tables[grain[at * 4]];
+            if (!table) {
+                table = std::make_unique<std::array<std::array<uint8_t, 256>, 3>>();
+                const double d = (grain[at * 4] - g->top) / 255.0;
+                for (size_t c = 0; c < 3; ++c)
+                    for (int v = 0; v < 256; ++v)
+                        (*table)[c][static_cast<size_t>(v)] = static_cast<uint8_t>(std::clamp(std::lround(v * (1 + d * k[c])), 0L, 255L));
+            }
+            for (size_t c = 0; c < 3; ++c)
+                p[c] = (*table)[c][p[c]];
         }
+    }
 }
 
 void ButtonStripe(Art& art, Image& out, double gain) {

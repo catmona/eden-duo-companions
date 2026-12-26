@@ -27,6 +27,10 @@ inline constexpr std::string_view SeaLive =
 
 /// LMenuDeviceBtn#DeviceBtnBase^s (NookPhone app squircle) 9-sliced (52 px corners -> r), tinted.
 Image Card(Art& art, double w, double h, Rgba colour, double r = 44);
+/// Rows y0 .. y1 of a card.
+Image CardRows(Art& art, double w, double h, Rgba colour, double r, int y0, int y1);
+/// Rows from `row_at` on, `rows` at most, of the picture of a ui/card address; false when there is no such row.
+bool CardArt(Art& art, const ArtKey& key, int row_at, int rows, Image& out);
 /// LBookCatBtnS_00 W_Base_00 window: CmnGuideCorner^s caps, tinted.
 Image Capsule(Art& art, double w, double h, Rgba colour);
 /// LPocketBtn#Maru128_00^s circle.
@@ -122,7 +126,7 @@ bool BuildPaper(Art& art, const ArtKey& key, std::string_view n, Image& out);
 
 Image Seamless(const Image& tile);
 /// Shadow of a rounded rect, fading over `blur` px to both sides of its edge, composited on dst.
-void SoftShadow(Art& art, Image& dst, double x, double y, double w, double h, double r, double blur, Rgba c);
+void SoftShadow(Art& art, Image& dst, double x, double y, double w, double h, double r, double blur, Rgba c, int first_row = 0);
 /// The one soft card shadow colour (6b5426 at 29%), clear on AMOLED.
 Rgba CardShadowInk();
 /// The docked recipe panel: cream card with its rim and shadow, 12 px of room on every side.

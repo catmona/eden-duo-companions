@@ -63,9 +63,63 @@ Image TipsShape(Art& art, double w, double h) {
 }
 
 Image Card(Art& art, double w, double h, Rgba colour, double r) {
-    return Surface(w, h, colour, [&](double cw, double ch, double in) {
-        return draw::Nine(art.Tex("LMenuDeviceBtn", "DeviceBtnBase^s"), 52, cw, ch, std::max(r - in, 2.0));
-    });
+    return CardRows(art, w, h, colour, r, 0, std::max(1, static_cast<int>(std::nearbyint(h))));
+}
+
+Image CardRows(Art& art, double w, double h, Rgba colour, double r, int y0, int y1) {
+    const Rgba fill = theme::Fill(colour), edge = theme::Edge(colour);
+    const theme::Scope raw{0};
+    const Image base = art.Tex("LMenuDeviceBtn", "DeviceBtnBase^s");
+    if (!edge.a || w < 40 || h < 24)
+        return draw::MaskTint(draw::NineRows(base, 52, w, h, std::max(r, 2.0), y0, y1), fill);
+    Image out = draw::MaskTint(draw::NineRows(base, 52, w, h, std::max(r, 2.0), y0, y1), edge);
+    const int from = std::max(y0 - 2, 0);
+    draw::Composite(out, draw::MaskTint(draw::NineRows(base, 52, w - 4, h - 4, std::max(r - 2, 2.0), from, std::max(y1 - 2, from)), fill), 2, from + 2 - y0);
+    return out;
+}
+
+bool CardArt(Art& art, const ArtKey& key, int row_at, int rows, Image& out) {
+    const double w = key.Num("w", 200), h = key.Num("h", 120), r = key.Num("r", 44);
+    const int card = std::max(1, static_cast<int>(std::nearbyint(h))), shade = std::clamp(key.Int("sd", 0), 0, 24), box = std::min(key.Int("box", 0), 1080);
+    const int y1 = std::min(std::max(card + shade, box), row_at + std::min(rows, 4096));
+    if (row_at < 0 || row_at >= y1)
+        return false;
+    const Rgba face = key.Col("c", C("fffbe8"));
+    const int end = std::clamp(card, row_at, y1);
+    if (end == row_at)
+        out = Image{std::max(1, static_cast<int>(std::nearbyint(w))), 0};
+    else if (key.Flag("plain") || (key.Flag("sewn") && theme::Mode() == 2)) {
+        const Rgba fill = theme::Fill(face);
+        const theme::Scope raw{0};
+        out = CardRows(art, w, h, fill, r, row_at, end);
+    } else if (key.Flag("flat") || key.Int("ne", 0)) {
+        const Rgba fill = key.Flag("ns") && theme::Mode() ? theme::Strip() : theme::Fill(face);
+        const theme::Scope raw{0};
+        out = draw::MaskTint(draw::NineRows(art.Tex("LMenuDeviceBtn", "DeviceBtnBase^s"), 52, w, h, std::max(r, 2.0), row_at, end), fill);
+    } else
+        out = CardRows(art, w, h, face, r, row_at, end);
+    if (end > row_at && !key.Int("ne", 0) && key.params.contains("e")) {
+        const double t = std::clamp(key.Num("t", 2), 1.0, 8.0);
+        const int in = static_cast<int>(t), from = std::max(row_at - in, 0);
+        Image o = CardRows(art, w, h, key.Col("e", C("e2d3a6")), r, row_at, end);
+        if (end - in > from)
+            draw::Composite(o, CardRows(art, w - 2 * t, h - 2 * t, face, std::max(r - t, 2.0), from, end - in), in, from + in - row_at);
+        out = std::move(o);
+    }
+    if (shade) {
+        Image o{out.w, std::max(std::min(card + shade, y1) - row_at, 0)};
+        if (o.h && key.Int("th", 0) != 2)
+            ui::SoftShadow(art, o, 0, 5, w, h, r, 4, ui::CardShadowInk(), row_at);
+        draw::Paste(o, out, 0, 0);
+        out = std::move(o);
+    }
+    // WHY: a widget's rect is fixed and a picture is stretched to it, so a card that closes up keeps the rect's height as empty room
+    if (out.h < y1 - row_at) {
+        Image o{out.w, y1 - row_at};
+        draw::Paste(o, out, 0, 0);
+        out = std::move(o);
+    }
+    return true;
 }
 
 Image Tips(Art& art, double w, double h, Rgba colour) {
@@ -775,40 +829,8 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
         out = draw::Fit(logo, key.Num("w", 900), key.Num("h", 600));
         return true;
     }
-    if (g == "card") {
-        const double w = key.Num("w", 200), h = key.Num("h", 120), r = key.Num("r", 44);
-        if (key.Flag("plain") || (key.Flag("sewn") && theme::Mode() == 2)) {
-            const Rgba fill = theme::Fill(key.Col("c", C("fffbe8")));
-            const theme::Scope raw{0};
-            out = Card(art, w, h, fill, r);
-        } else if (key.Flag("flat") || key.Int("ne", 0)) {
-            const Rgba fill = key.Flag("ns") && theme::Mode() ? theme::Strip() : theme::Fill(key.Col("c", C("fffbe8")));
-            const theme::Scope raw{0};
-            out = draw::MaskTint(draw::Nine(art.Tex("LMenuDeviceBtn", "DeviceBtnBase^s"), 52, w, h, std::max(r, 2.0)), fill);
-        } else
-            out = Card(art, w, h, key.Col("c", C("fffbe8")), r);
-        if (!key.Int("ne", 0) && key.params.contains("e")) {
-            const double t = std::clamp(key.Num("t", 2), 1.0, 8.0);
-            Image o = Card(art, w, h, key.Col("e", C("e2d3a6")), r);
-            draw::Composite(o, Card(art, w - 2 * t, h - 2 * t, key.Col("c", C("fffbe8")), std::max(r - t, 2.0)),
-                            static_cast<int>(t), static_cast<int>(t));
-            out = std::move(o);
-        }
-        if (const int below = key.Int("sd", 0); below > 0) {
-            Image o{out.w, out.h + std::min(below, 24)};
-            if (key.Int("th", 0) != 2)
-                ui::SoftShadow(art, o, 0, 5, w, h, r, 4, ui::CardShadowInk());
-            draw::Paste(o, out, 0, 0);
-            out = std::move(o);
-        }
-        // WHY: a widget's rect is fixed and a picture is stretched to it, so a card that closes up keeps the rect's height as empty room
-        if (const int box = std::min(key.Int("box", 0), 1080); box > out.h) {
-            Image o{out.w, box};
-            draw::Paste(o, out, 0, 0);
-            out = std::move(o);
-        }
-        return true;
-    }
+    if (g == "card")
+        return ui::CardArt(art, key, 0, 4096, out);
     if (g == "tips") {
         out = ui::Tips(art, key.Num("w", 600), key.Num("h", 216), key.Col("c", C("fffbe8")));
         return !out.Empty();

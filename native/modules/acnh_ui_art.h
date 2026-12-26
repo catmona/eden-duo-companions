@@ -48,6 +48,8 @@ public:
 
     /// Any key above (without "module:acnh/"). Thread-safe; results cached (LRU by bytes).
     bool Load(std::string_view key, Image& out);
+    /// Rows `row_at` .. `row_at + rows` of the picture at `key` (fewer when it ends before); a card is drawn only as tall as they need.
+    bool LoadRows(std::string_view key, int row_at, int rows, Image& out);
     /// Representative keys of every recipe family (tests, the debug page, tools).
     static std::vector<std::string> Keys();
 

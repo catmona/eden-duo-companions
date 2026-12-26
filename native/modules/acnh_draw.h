@@ -28,6 +28,7 @@ Image MaskTint(const Image& mask, Rgba colour, int alpha = -1);
 Image MaskFill(const Image& mask, Rgba colour);
 
 Image Resize(const Image& img, int w, int h); ///< Lanczos-3, premultiplied
+Image ResizeRows(const Image& img, int w, int h, int y0, int y1); ///< rows y0 .. y1 of Resize
 Image ResizeNearest(const Image& img, int w, int h);
 /// Area-average resize for display-size icons: every output pixel is the exact coverage-weighted
 /// mean of the source texels under it, computed in linear light with alpha weighting (the game's
@@ -53,6 +54,7 @@ Image Mirror4(const Image& img);  ///< texture = top-left quarter
 /// wnd1 window: left cap scaled to height h, mirrored right cap, centre = cap's inner column.
 Image Pill(const Image& cap, double w, double h);
 /// 9-slice: `border` source px of each corner drawn as r px.
+Image NineRows(const Image& src, int border, double w, double h, double r, int y0, int y1); ///< rows y0 .. y1 of Nine
 Image Nine(const Image& src, int border, double w, double h, double r);
 /// Corner window (acnh_mock.win): corner texture's alpha at the 4 corners, flat colour elsewhere.
 Image Win(const Image& corner, double w, double h, Rgba colour);
