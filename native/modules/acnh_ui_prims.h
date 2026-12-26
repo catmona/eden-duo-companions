@@ -29,6 +29,13 @@ inline constexpr std::string_view SeaLive =
 Image Card(Art& art, double w, double h, Rgba colour, double r = 44);
 /// Rows y0 .. y1 of a card.
 Image CardRows(Art& art, double w, double h, Rgba colour, double r, int y0, int y1);
+/// Whether CardArt draws all this address asks for; Art::Build and BuildUi add more to a picture for other parameters.
+inline bool CardRowsKnow(const ArtKey& key) {
+    static constexpr std::string_view known[] = {"w", "h", "r", "c", "e", "t", "sd", "box", "plain", "sewn", "flat", "ne", "ns", "th", "smooth"};
+    return key.parts.size() == 2 && key.parts[0] == "ui" && key.parts[1] == "card" && std::all_of(key.params.begin(), key.params.end(), [](const auto& p) {
+        return std::find(std::begin(known), std::end(known), p.first) != std::end(known);
+    });
+}
 /// Rows from `row_at` on, `rows` at most, of the picture of a ui/card address; false when there is no such row.
 bool CardArt(Art& art, const ArtKey& key, int row_at, int rows, Image& out);
 /// LBookCatBtnS_00 W_Base_00 window: CmnGuideCorner^s caps, tinted.

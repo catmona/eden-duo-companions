@@ -76,7 +76,6 @@ struct Coeffs {
     std::vector<int> bounds;
     std::vector<int> k;
 };
-/// The weights of the places from .. to (-1 = all) of `out_size`.
 Coeffs Precompute(int in_size, int out_size, int from = 0, int to = -1) {
     const int places = (to < 0 ? out_size : to) - from;
     const double scale = static_cast<double>(in_size) / out_size;
@@ -119,8 +118,7 @@ Coeffs Precompute(int in_size, int out_size, int from = 0, int to = -1) {
     return c;
 }
 
-// WHY: most of a card is one colour, and a sum of equal pixels needs only the sum of its weights: the same number as pixel by pixel
-std::vector<int> Sums(const Coeffs& c) {
+std::vector<int> SumOfWeights(const Coeffs& c) {
     std::vector<int> out(c.bounds.size() / 2);
     for (size_t i = 0; i < out.size(); ++i)
         for (int x = 0; x < c.bounds[i * 2 + 1]; ++x)
@@ -134,7 +132,7 @@ uint8_t Weighted(uint8_t v, int sum) {
 Image ResampleH(const Image& in, int w) {
     const Coeffs c = Precompute(in.w, w);
     Image out{w, in.h};
-    const std::vector<int> sum = Sums(c);
+    const std::vector<int> sum = SumOfWeights(c);
     const size_t line = static_cast<size_t>(in.w) * 4;
     for (int y = 0; y < in.h; ++y) {
         if (y && !std::memcmp(in.At(0, y), in.At(0, y - 1), line)) {
@@ -161,24 +159,23 @@ Image ResampleH(const Image& in, int w) {
     return out;
 }
 
-/// Rows y0 .. y1 of `in` made `h` rows tall.
 Image ResampleV(const Image& in, int h, int y0, int y1) {
     const Coeffs c = Precompute(in.h, h, y0, y1);
     Image out{in.w, y1 - y0};
-    const std::vector<int> sum = Sums(c);
+    const std::vector<int> sum = SumOfWeights(c);
     const size_t line = static_cast<size_t>(in.w) * 4;
-    std::vector<int> first(static_cast<size_t>(in.h)); // the first of the equal rows each row is in
+    std::vector<int> first_equal(static_cast<size_t>(in.h));
     for (int y = 1; y < in.h; ++y)
-        first[size_t(y)] = std::memcmp(in.At(0, y), in.At(0, y - 1), line) ? y : first[size_t(y) - 1];
+        first_equal[size_t(y)] = std::memcmp(in.At(0, y), in.At(0, y - 1), line) ? y : first_equal[size_t(y) - 1];
     int same = -1, weight = 0;
     for (int yy = 0; yy < y1 - y0; ++yy) {
         const int ymin = c.bounds[size_t(yy) * 2], ymax = c.bounds[size_t(yy) * 2 + 1];
-        if (first[size_t(ymin + ymax - 1)] <= ymin) {
-            if (yy && same == first[size_t(ymin)] && weight == sum[size_t(yy)]) {
+        if (first_equal[size_t(ymin + ymax - 1)] <= ymin) {
+            if (yy && same == first_equal[size_t(ymin)] && weight == sum[size_t(yy)]) {
                 std::memcpy(out.At(0, yy), out.At(0, yy - 1), line);
                 continue;
             }
-            same = first[size_t(ymin)], weight = sum[size_t(yy)];
+            same = first_equal[size_t(ymin)], weight = sum[size_t(yy)];
             uint8_t lut[256];
             for (int v = 0; v < 256; ++v)
                 lut[v] = Weighted(static_cast<uint8_t>(v), weight);

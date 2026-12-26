@@ -24,14 +24,19 @@ namespace ui {
 
 namespace {
 template <class F>
-Image Surface(double w, double h, Rgba light, F mask) {
+Image Surface(double w, double h, Rgba light, int y0, int y1, F mask) {
     const Rgba fill = theme::Fill(light), edge = theme::Edge(light);
     const theme::Scope raw{0};
     if (!edge.a || w < 40 || h < 24)
-        return draw::MaskTint(mask(w, h, 0), fill);
-    Image out = draw::MaskTint(mask(w, h, 0), edge);
-    draw::Composite(out, draw::MaskTint(mask(w - 4, h - 4, 2), fill), 2, 2);
+        return draw::MaskTint(mask(w, h, 0, y0, y1), fill);
+    Image out = draw::MaskTint(mask(w, h, 0, y0, y1), edge);
+    const int from = std::max(y0 - 2, 0);
+    draw::Composite(out, draw::MaskTint(mask(w - 4, h - 4, 2, from, std::max(y1 - 2, from)), fill), 2, from + 2 - y0);
     return out;
+}
+
+int Tall(double h) {
+    return std::max(1, static_cast<int>(std::nearbyint(h)));
 }
 
 // WHY: LLoadTips P_TextBase is the game's loading-tip balloon in four 128 x 54 quarters (tail in LB), widened by its inner column
@@ -63,27 +68,22 @@ Image TipsShape(Art& art, double w, double h) {
 }
 
 Image Card(Art& art, double w, double h, Rgba colour, double r) {
-    return CardRows(art, w, h, colour, r, 0, std::max(1, static_cast<int>(std::nearbyint(h))));
+    return CardRows(art, w, h, colour, r, 0, Tall(h));
 }
 
 Image CardRows(Art& art, double w, double h, Rgba colour, double r, int y0, int y1) {
-    const Rgba fill = theme::Fill(colour), edge = theme::Edge(colour);
-    const theme::Scope raw{0};
-    const Image base = art.Tex("LMenuDeviceBtn", "DeviceBtnBase^s");
-    if (!edge.a || w < 40 || h < 24)
-        return draw::MaskTint(draw::NineRows(base, 52, w, h, std::max(r, 2.0), y0, y1), fill);
-    Image out = draw::MaskTint(draw::NineRows(base, 52, w, h, std::max(r, 2.0), y0, y1), edge);
-    const int from = std::max(y0 - 2, 0);
-    draw::Composite(out, draw::MaskTint(draw::NineRows(base, 52, w - 4, h - 4, std::max(r - 2, 2.0), from, std::max(y1 - 2, from)), fill), 2, from + 2 - y0);
-    return out;
+    return Surface(w, h, colour, y0, y1, [&](double cw, double ch, double in, int from, int to) {
+        return draw::NineRows(art.Tex("LMenuDeviceBtn", "DeviceBtnBase^s"), 52, cw, ch, std::max(r - in, 2.0), from, to);
+    });
 }
 
 bool CardArt(Art& art, const ArtKey& key, int row_at, int rows, Image& out) {
     const double w = key.Num("w", 200), h = key.Num("h", 120), r = key.Num("r", 44);
-    const int card = std::max(1, static_cast<int>(std::nearbyint(h))), shade = std::clamp(key.Int("sd", 0), 0, 24), box = std::min(key.Int("box", 0), 1080);
-    const int y1 = std::min(std::max(card + shade, box), row_at + std::min(rows, 4096));
-    if (row_at < 0 || row_at >= y1)
+    const int card = Tall(h), shade = std::clamp(key.Int("sd", 0), 0, 24), box = std::min(key.Int("box", 0), 1080);
+    const int whole = std::max(card + shade, box);
+    if (row_at < 0 || row_at >= whole || rows <= 0)
         return false;
+    const int y1 = row_at + std::min(rows, whole - row_at);
     const Rgba face = key.Col("c", C("fffbe8"));
     const int end = std::clamp(card, row_at, y1);
     if (end == row_at)
@@ -123,11 +123,11 @@ bool CardArt(Art& art, const ArtKey& key, int row_at, int rows, Image& out) {
 }
 
 Image Tips(Art& art, double w, double h, Rgba colour) {
-    return Surface(w, h, colour, [&](double cw, double ch, double) { return TipsShape(art, cw, ch); });
+    return Surface(w, h, colour, 0, Tall(h), [&](double cw, double ch, double, int, int) { return TipsShape(art, cw, ch); });
 }
 
 Image Capsule(Art& art, double w, double h, Rgba colour) {
-    return Surface(w, h, colour, [&](double cw, double ch, double) {
+    return Surface(w, h, colour, 0, Tall(h), [&](double cw, double ch, double, int, int) {
         return draw::Pill(art.Tex("LBookCatBtnS_00", "CmnGuideCorner^s"), cw, ch);
     });
 }

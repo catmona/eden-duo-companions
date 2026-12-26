@@ -60,17 +60,17 @@ void PaperGrain(Art& art, Image& out, bool recipe) {
     if (!g)
         return;
     const std::array<double, 3> k = theme::Mode() ? std::array{.08, .08, .08} : std::array{.03, .034, .044};
-    // one table per grain value that occurs: [grain][channel][colour]
-    std::array<std::unique_ptr<std::array<std::array<uint8_t, 256>, 3>>, 256> tables;
+    using ColourOfChannel = std::array<std::array<uint8_t, 256>, 3>;
+    std::array<std::unique_ptr<ColourOfChannel>, 256> by_grain;
     for (int y = 0; y < out.h; ++y) {
         const uint8_t* grain = g->tile.At(0, y % g->tile.h);
         for (int x = 0, at = 0; x < out.w; ++x, at = at + 1 == g->tile.w ? 0 : at + 1) {
             uint8_t* p = out.At(x, y);
             if (!p[3])
                 continue;
-            auto& table = tables[grain[at * 4]];
+            auto& table = by_grain[grain[at * 4]];
             if (!table) {
-                table = std::make_unique<std::array<std::array<uint8_t, 256>, 3>>();
+                table = std::make_unique<ColourOfChannel>();
                 const double d = (grain[at * 4] - g->top) / 255.0;
                 for (size_t c = 0; c < 3; ++c)
                     for (int v = 0; v < 256; ++v)

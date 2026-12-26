@@ -54,8 +54,8 @@ Image Mirror4(const Image& img);  ///< texture = top-left quarter
 /// wnd1 window: left cap scaled to height h, mirrored right cap, centre = cap's inner column.
 Image Pill(const Image& cap, double w, double h);
 /// 9-slice: `border` source px of each corner drawn as r px.
-Image NineRows(const Image& src, int border, double w, double h, double r, int y0, int y1); ///< rows y0 .. y1 of Nine
 Image Nine(const Image& src, int border, double w, double h, double r);
+Image NineRows(const Image& src, int border, double w, double h, double r, int y0, int y1); ///< rows y0 .. y1 of Nine
 /// Corner window (acnh_mock.win): corner texture's alpha at the 4 corners, flat colour elsewhere.
 Image Win(const Image& corner, double w, double h, Rgba colour);
 /// Tile `t` over w x h starting at the top-left (Pillow paste with t as its own mask).
