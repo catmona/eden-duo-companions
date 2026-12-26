@@ -8,12 +8,6 @@
 namespace acnh::ahead {
 
 inline constexpr std::string_view Keys_pockets[] = {
-    "1|bg/21/all",
-    "2|bg/22/all",
-    "3|bg/21/all?th=3",
-    "ui/nameplate?w=257&h=88&c=2f7a5e&th=@",
-    "ui/v5/btn?w=182&chev=0&h=88&c=965c16&app=-1&th=@",
-    "ui/v5/chev?c=965c16",
     "ui/card?w=1192&h=416&c=d9cba0&r=30&th=@&rows=0-59",
     "ui/card?w=1192&h=416&c=d9cba0&r=30&th=@&rows=365-51",
     "ui/card?w=1196&h=420&c=e4d6aa&r=30&th=@&rows=0-59",
@@ -22,6 +16,12 @@ inline constexpr std::string_view Keys_pockets[] = {
     "ui/card?w=1192&h=168&c=fefbea&r=28&th=@&rows=37-20",
     "3|ui/card?w=1192&h=416&c=fefbea&r=28&th=3&rows=49-20",
     "ui/card?w=1192&h=416&c=fefbea&r=28&th=@&rows=367-49",
+    "1|bg/21/all",
+    "2|bg/22/all",
+    "3|bg/21/all?th=3",
+    "ui/nameplate?w=257&h=88&c=2f7a5e&th=@",
+    "ui/v5/btn?w=182&chev=0&h=88&c=965c16&app=-1&th=@",
+    "ui/v5/chev?c=965c16",
     "ui/card?w=1192&h=168&c=d9cba0&r=30&th=@&rows=0-40",
     "ui/card?w=1192&h=168&c=d9cba0&r=30&th=@&rows=128-40",
     "ui/card?w=1196&h=172&c=e4d6aa&r=30&th=@&rows=0-41",
@@ -33,13 +33,19 @@ inline constexpr std::string_view Keys_pockets[] = {
 };
 
 inline constexpr std::string_view Keys_critters[] = {
+    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=930-150",
+    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=0-930",
+    "ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&th=@&rows=0-73",
+    "0|ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&rows=73-20",
+    "1|ui/card?w=1192&h=164&r=26&c=fffbe8&e=e2d3a6&t=2&sd=6&th=1&rows=36-20",
+    "2|ui/card?w=1192&h=164&r=26&c=fffbe8&e=e2d3a6&t=2&sd=6&th=2&rows=36-20",
+    "3|ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&th=3&rows=73-20",
+    "ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&th=@&rows=856-78",
     "1|bg/21/all?rows=0-30",
     "2|bg/22/all?rows=0-30",
     "3|bg/21/all?th=3",
-    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=930-150",
     "1|bg/21/all",
     "2|bg/22/all",
-    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=0-930",
     "ui/nameplate?w=345&h=88&c=2f7a5e&th=@",
     "ui/card?w=1192&h=552&c=d9cba0&r=30&th=@&rows=0-68",
     "ui/card?w=1192&h=552&c=d9cba0&r=30&th=@&rows=495-57",
@@ -51,43 +57,37 @@ inline constexpr std::string_view Keys_critters[] = {
     "ui/nameplate?w=253&h=52&c=2f7a5e&th=@",
     "ui/v5/btn?w=182&chev=0&h=88&c=965c16&app=-1&th=@",
     "ui/v5/chev?c=965c16",
+};
+
+inline constexpr std::string_view Keys_diy[] = {
+    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=930-150",
+    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=0-930",
     "ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&th=@&rows=0-73",
     "0|ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&rows=73-20",
     "1|ui/card?w=1192&h=164&r=26&c=fffbe8&e=e2d3a6&t=2&sd=6&th=1&rows=36-20",
     "2|ui/card?w=1192&h=164&r=26&c=fffbe8&e=e2d3a6&t=2&sd=6&th=2&rows=36-20",
     "3|ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&th=3&rows=73-20",
     "ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&th=@&rows=856-78",
-};
-
-inline constexpr std::string_view Keys_diy[] = {
     "1|bg/21/all?rows=0-30",
     "2|bg/22/all?rows=0-30",
     "3|bg/21/all?th=3",
-    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=930-150",
     "1|bg/21/all",
     "2|bg/22/all",
-    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=0-930",
     "ui/nameplate?w=337&h=88&c=2f7a5e&th=@",
     "ui/disc?stripe=1&d=46&c=7a6444",
     "ui/nameplate?w=181&h=52&c=2f7a5e&th=@",
     "ui/v5/btn?w=182&chev=0&h=88&c=965c16&app=-1&th=@",
     "ui/v5/chev?c=965c16",
-    "ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&th=@&rows=0-73",
-    "0|ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&rows=73-20",
-    "1|ui/card?w=1192&h=164&r=26&c=fffbe8&e=e2d3a6&t=2&sd=6&th=1&rows=36-20",
-    "2|ui/card?w=1192&h=164&r=26&c=fffbe8&e=e2d3a6&t=2&sd=6&th=2&rows=36-20",
-    "3|ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&th=3&rows=73-20",
-    "ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&th=@&rows=856-78",
 };
 
 inline constexpr std::string_view Keys_check[] = {
+    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=930-150",
+    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=0-930",
     "1|bg/21/all?rows=0-30",
     "2|bg/22/all?rows=0-30",
     "3|bg/21/all?th=3",
-    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=930-150",
     "1|bg/21/all",
     "2|bg/22/all",
-    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=0-930",
     "ui/nameplate?w=300&h=88&c=2f7a5e&th=@",
     "ui/sec/box?k=drop&w=296&h=284&th=@&rows=0-63",
     "ui/sec/box?k=drop&w=296&h=284&th=@&rows=255-29",
@@ -125,13 +125,13 @@ inline constexpr std::string_view Keys_check[] = {
 };
 
 inline constexpr std::string_view Keys_calendar[] = {
+    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=930-150",
+    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=0-930",
     "1|bg/21/all?rows=0-30",
     "2|bg/22/all?rows=0-30",
     "3|bg/21/all?th=3",
-    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=930-150",
     "1|bg/21/all",
     "2|bg/22/all",
-    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=0-930",
     "ui/nameplate?w=275&h=88&c=2f7a5e&th=@",
     "ui/card?w=1192&h=576&c=d9cba0&r=30&th=@&rows=0-69",
     "ui/card?w=1192&h=576&c=d9cba0&r=30&th=@&rows=518-58",
@@ -163,13 +163,13 @@ inline constexpr std::string_view Keys_calendar[] = {
 };
 
 inline constexpr std::string_view Keys_turnips[] = {
+    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=930-150",
+    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=0-930",
     "1|bg/21/all?rows=0-30",
     "2|bg/22/all?rows=0-30",
     "3|bg/21/all?th=3",
-    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=930-150",
     "1|bg/21/all",
     "2|bg/22/all",
-    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=0-930",
     "ui/nameplate?w=269&h=88&c=2f7a5e&th=@",
     "0|ui/card?w=1192&h=168&c=fefbea&r=28&th=0&rows=37-20",
     "1|ui/card?w=1192&h=168&c=fefbea&r=28&th=1&rows=37-20",
@@ -184,13 +184,13 @@ inline constexpr std::string_view Keys_turnips[] = {
 };
 
 inline constexpr std::string_view Keys_note[] = {
+    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=930-150",
+    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=0-930",
     "1|bg/21/all?rows=0-30",
     "2|bg/22/all?rows=0-30",
     "3|bg/21/all?th=3",
-    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=930-150",
     "1|bg/21/all",
     "2|bg/22/all",
-    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=0-930",
     "ui/nameplate?w=232&h=88&c=2f7a5e&th=@",
     "0|ui/card?w=1192&h=168&c=fefbea&r=28&th=0&rows=37-20",
     "1|ui/card?w=1192&h=168&c=fefbea&r=28&th=1&rows=37-20",
@@ -207,13 +207,19 @@ inline constexpr std::string_view Keys_note[] = {
 };
 
 inline constexpr std::string_view Keys_art[] = {
+    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=930-150",
+    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=0-930",
+    "ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&th=@&rows=0-73",
+    "0|ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&rows=73-20",
+    "1|ui/card?w=1192&h=164&r=26&c=fffbe8&e=e2d3a6&t=2&sd=6&th=1&rows=36-20",
+    "2|ui/card?w=1192&h=164&r=26&c=fffbe8&e=e2d3a6&t=2&sd=6&th=2&rows=36-20",
+    "3|ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&th=3&rows=73-20",
+    "ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&th=@&rows=856-78",
     "1|bg/21/all?rows=0-30",
     "2|bg/22/all?rows=0-30",
     "3|bg/21/all?th=3",
-    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=930-150",
     "1|bg/21/all",
     "2|bg/22/all",
-    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=0-930",
     "ui/card?w=1192&h=560&c=d9cba0&r=30&th=@&rows=0-68",
     "ui/card?w=1192&h=560&c=d9cba0&r=30&th=@&rows=502-58",
     "ui/card?w=1196&h=564&c=e4d6aa&r=30&th=@&rows=0-68",
@@ -245,22 +251,22 @@ inline constexpr std::string_view Keys_art[] = {
     "3|ui/disc?stripe=1&d=50&c=1c2148&th=0",
     "ui/v5/btn?w=182&chev=0&h=88&c=965c16&app=-1&th=@",
     "ui/v5/chev?c=965c16",
+};
+
+inline constexpr std::string_view Keys_flowers[] = {
+    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=930-150",
+    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=0-930",
     "ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&th=@&rows=0-73",
     "0|ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&rows=73-20",
     "1|ui/card?w=1192&h=164&r=26&c=fffbe8&e=e2d3a6&t=2&sd=6&th=1&rows=36-20",
     "2|ui/card?w=1192&h=164&r=26&c=fffbe8&e=e2d3a6&t=2&sd=6&th=2&rows=36-20",
     "3|ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&th=3&rows=73-20",
     "ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&th=@&rows=856-78",
-};
-
-inline constexpr std::string_view Keys_flowers[] = {
     "1|bg/21/all?rows=0-30",
     "2|bg/22/all?rows=0-30",
     "3|bg/21/all?th=3",
-    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=930-150",
     "1|bg/21/all",
     "2|bg/22/all",
-    "ui/nav/sheet?tab=-1&full=1&tex=0&th=@&rows=0-930",
     "ui/nameplate?w=247&h=88&c=2f7a5e&th=@",
     "ui/card?w=1192&h=240&c=d9cba0&r=30&th=@&rows=0-47",
     "ui/card?w=1192&h=240&c=d9cba0&r=30&th=@&rows=197-43",
@@ -290,12 +296,6 @@ inline constexpr std::string_view Keys_flowers[] = {
     "ui/card?w=1192&h=176&c=fefbea&r=28&th=@&rows=138-38",
     "ui/v5/btn?w=182&chev=0&h=88&c=965c16&app=-1&th=@",
     "ui/v5/chev?c=965c16",
-    "ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&th=@&rows=0-73",
-    "0|ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&rows=73-20",
-    "1|ui/card?w=1192&h=164&r=26&c=fffbe8&e=e2d3a6&t=2&sd=6&th=1&rows=36-20",
-    "2|ui/card?w=1192&h=164&r=26&c=fffbe8&e=e2d3a6&t=2&sd=6&th=2&rows=36-20",
-    "3|ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&th=3&rows=73-20",
-    "ui/card?w=1192&h=928&r=26&c=fefbea&e=e2d3a6&t=2&sd=6&th=@&rows=856-78",
 };
 
 }
