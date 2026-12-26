@@ -421,12 +421,12 @@ bool Sentinel(std::string_view logical, Image& out) {
     out = Image{1, 1};
     return true;
 }
-void Grain(Image& img) {
+void Grain(Image& img, int first_row) {
     if (!t_c2)
         return;
     const Rgba face = Night(H(0xfefbea)), face2 = Night(H(0xfffbe8)), face3 = Night(H(0xfdfbeb));
     for (int y = 0; y < img.h; ++y) {
-        const double dy = std::fmod(y + 0.5, 20.0), ey = std::min(dy, 20 - dy);
+        const double dy = std::fmod(first_row + y + 0.5, 20.0), ey = std::min(dy, 20 - dy);
         if (ey > 3.5)
             continue;
         for (int x = 0; x < img.w; ++x) {

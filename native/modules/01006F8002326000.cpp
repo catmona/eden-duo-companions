@@ -292,7 +292,10 @@ public:
             ok = art.Load(
                 "font/" + EffectiveFontSpec(std::string{logical.substr(5)}, font_lang_index.load()),
                 img);
-        else
+        else if (row_n) {
+            ok = art.LoadRows(logical, row_at, row_n, img);
+            row_n = 0;
+        } else
             ok = art.Load(logical, img);
         if (ok && font_page >= 0) {
             const int y0 = font_page * static_cast<int>(acnh::AtlasPageRows);

@@ -76,17 +76,19 @@ struct Coeffs {
     std::vector<int> bounds;
     std::vector<int> k;
 };
-Coeffs Precompute(int in_size, int out_size) {
+/// The weights of the places from .. to (-1 = all) of `out_size`.
+Coeffs Precompute(int in_size, int out_size, int from = 0, int to = -1) {
+    const int places = (to < 0 ? out_size : to) - from;
     const double scale = static_cast<double>(in_size) / out_size;
     const double filterscale = std::max(scale, 1.0);
     const double support = 3.0 * filterscale;
     Coeffs c;
     c.ksize = static_cast<int>(std::ceil(support)) * 2 + 1;
-    c.bounds.resize(size_t(out_size) * 2);
-    c.k.assign(size_t(out_size) * c.ksize, 0);
+    c.bounds.resize(size_t(places) * 2);
+    c.k.assign(size_t(places) * c.ksize, 0);
     std::vector<double> kk(c.ksize);
-    for (int xx = 0; xx < out_size; ++xx) {
-        const double center = (xx + 0.5) * scale;
+    for (int xx = 0; xx < places; ++xx) {
+        const double center = (xx + from + 0.5) * scale;
         const double ss = 1.0 / filterscale;
         int xmin = static_cast<int>(center - support + 0.5);
         if (xmin < 0)
@@ -117,10 +119,34 @@ Coeffs Precompute(int in_size, int out_size) {
     return c;
 }
 
+// WHY: most of a card is one colour, and a sum of equal pixels needs only the sum of its weights: the same number as pixel by pixel
+std::vector<int> Sums(const Coeffs& c) {
+    std::vector<int> out(c.bounds.size() / 2);
+    for (size_t i = 0; i < out.size(); ++i)
+        for (int x = 0; x < c.bounds[i * 2 + 1]; ++x)
+            out[i] += c.k[i * c.ksize + x];
+    return out;
+}
+uint8_t Weighted(uint8_t v, int sum) {
+    return Clip8(static_cast<int>(((int64_t{1} << (PrecisionBits - 1)) + int64_t{v} * sum) >> PrecisionBits));
+}
+
 Image ResampleH(const Image& in, int w) {
     const Coeffs c = Precompute(in.w, w);
     Image out{w, in.h};
-    for (int y = 0; y < in.h; ++y)
+    const std::vector<int> sum = Sums(c);
+    const size_t line = static_cast<size_t>(in.w) * 4;
+    for (int y = 0; y < in.h; ++y) {
+        if (y && !std::memcmp(in.At(0, y), in.At(0, y - 1), line)) {
+            std::memcpy(out.At(0, y), out.At(0, y - 1), static_cast<size_t>(w) * 4);
+            continue;
+        }
+        if (in.w > 1 && !std::memcmp(in.At(0, y), in.At(1, y), line - 4)) {
+            for (int xx = 0; xx < w; ++xx)
+                for (int ch = 0; ch < 4; ++ch)
+                    out.At(xx, y)[ch] = Weighted(in.At(0, y)[ch], sum[size_t(xx)]);
+            continue;
+        }
         for (int xx = 0; xx < w; ++xx) {
             const int xmin = c.bounds[size_t(xx) * 2], xmax = c.bounds[size_t(xx) * 2 + 1];
             const int* k = &c.k[size_t(xx) * c.ksize];
@@ -131,14 +157,38 @@ Image ResampleH(const Image& in, int w) {
                 out.At(xx, y)[ch] = Clip8(static_cast<int>(ss >> PrecisionBits));
             }
         }
+    }
     return out;
 }
 
-Image ResampleV(const Image& in, int h) {
-    const Coeffs c = Precompute(in.h, h);
-    Image out{in.w, h};
-    for (int yy = 0; yy < h; ++yy) {
+/// Rows y0 .. y1 of `in` made `h` rows tall.
+Image ResampleV(const Image& in, int h, int y0, int y1) {
+    const Coeffs c = Precompute(in.h, h, y0, y1);
+    Image out{in.w, y1 - y0};
+    const std::vector<int> sum = Sums(c);
+    const size_t line = static_cast<size_t>(in.w) * 4;
+    std::vector<int> first(static_cast<size_t>(in.h)); // the first of the equal rows each row is in
+    for (int y = 1; y < in.h; ++y)
+        first[size_t(y)] = std::memcmp(in.At(0, y), in.At(0, y - 1), line) ? y : first[size_t(y) - 1];
+    int same = -1, weight = 0;
+    for (int yy = 0; yy < y1 - y0; ++yy) {
         const int ymin = c.bounds[size_t(yy) * 2], ymax = c.bounds[size_t(yy) * 2 + 1];
+        if (first[size_t(ymin + ymax - 1)] <= ymin) {
+            if (yy && same == first[size_t(ymin)] && weight == sum[size_t(yy)]) {
+                std::memcpy(out.At(0, yy), out.At(0, yy - 1), line);
+                continue;
+            }
+            same = first[size_t(ymin)], weight = sum[size_t(yy)];
+            uint8_t lut[256];
+            for (int v = 0; v < 256; ++v)
+                lut[v] = Weighted(static_cast<uint8_t>(v), weight);
+            const uint8_t* from = in.At(0, ymin);
+            uint8_t* to = out.At(0, yy);
+            for (size_t i = 0; i < line; ++i)
+                to[i] = lut[from[i]];
+            continue;
+        }
+        same = -1;
         const int* k = &c.k[size_t(yy) * c.ksize];
         for (int x = 0; x < in.w; ++x)
             for (int ch = 0; ch < 4; ++ch) {
@@ -181,17 +231,17 @@ Rgba Mix(Rgba c, Rgba d, float k) {
 Image Tint(const Image& img, Rgba black, Rgba white) {
     const float b[4] = {black.r / 255.0f, black.g / 255.0f, black.b / 255.0f, black.a / 255.0f};
     const float w[4] = {white.r / 255.0f, white.g / 255.0f, white.b / 255.0f, white.a / 255.0f};
-    float lut[4][256];
+    uint8_t lut[4][256];
     for (int c = 0; c < 4; ++c)
         for (int v = 0; v < 256; ++v) {
             const float a = static_cast<float>(v) / 255.0f;
             float o = b[c] + (w[c] - b[c]) * a;
             o = std::clamp(o, 0.0f, 1.0f);
-            lut[c][v] = o * 255.0f + 0.5f;
+            lut[c][v] = static_cast<uint8_t>(o * 255.0f + 0.5f);
         }
     Image out{img.w, img.h};
     for (size_t p = 0; p < img.rgba.size(); ++p)
-        out.rgba[p] = static_cast<uint8_t>(lut[p & 3][img.rgba[p]]);
+        out.rgba[p] = lut[p & 3][img.rgba[p]];
     return out;
 }
 
@@ -222,15 +272,27 @@ Image MaskFill(const Image& mask, Rgba colour) {
 Image Resize(const Image& img, int w, int h) {
     w = std::max(1, w);
     h = std::max(1, h);
-    if (img.Empty())
-        return Image{w, h};
-    if (img.w == w && img.h == h)
-        return img;
+    return img.w == w && img.h == h && !img.Empty() ? img : ResizeRows(img, w, h, 0, h);
+}
+
+Image ResizeRows(const Image& img, int w, int h, int y0, int y1) {
+    w = std::max(1, w);
+    h = std::max(1, h);
+    y0 = std::clamp(y0, 0, h);
+    y1 = std::clamp(y1, y0, h);
+    if (img.Empty() || y0 == y1)
+        return Image{w, y1 - y0};
+    if (img.h == h) {
+        if (img.w == w)
+            return Crop(img, 0, y0, w, y1);
+        Image cur = ResampleH(Premultiply(y1 - y0 == h ? img : Crop(img, 0, y0, img.w, y1)), w);
+        Unpremultiply(cur);
+        return cur;
+    }
     Image cur = Premultiply(img);
     if (cur.w != w)
         cur = ResampleH(cur, w);
-    if (cur.h != h)
-        cur = ResampleV(cur, h);
+    cur = ResampleV(cur, h, y0, y1);
     Unpremultiply(cur);
     return cur;
 }
@@ -522,14 +584,21 @@ Image Pill(const Image& cap, double wd, double hd) {
 }
 
 Image Nine(const Image& src, int b, double wd, double hd, double rd) {
+    return NineRows(src, b, wd, hd, rd, 0, std::max(1, PyRound(hd)));
+}
+
+Image NineRows(const Image& src, int b, double wd, double hd, double rd, int y0, int y1) {
     const int w = PyRound(wd), h = PyRound(hd);
     const int r =
         static_cast<int>(std::min({rd, static_cast<double>(w / 2), static_cast<double>(h / 2)}));
-    Image out{std::max(1, w), std::max(1, h)};
+    y0 = std::clamp(y0, 0, std::max(1, h));
+    y1 = std::clamp(y1, y0, std::max(1, h));
+    Image out{std::max(1, w), y1 - y0};
     const int SW = src.w, SH = src.h; // WHY: the CmnDialog window is 586x325, not square
     const auto put = [&](int sx0, int sy0, int sx1, int sy1, int dx0, int dy0, int dx1, int dy1) {
-        const Image part = Crop(src, sx0, sy0, sx1, sy1);
-        Put(out, Resize(part, std::max(1, dx1 - dx0), std::max(1, dy1 - dy0)), dx0, dy0);
+        const int tall = std::max(1, dy1 - dy0), from = std::max(y0 - dy0, 0), to = std::min(y1 - dy0, tall);
+        if (from < to)
+            Put(out, ResizeRows(Crop(src, sx0, sy0, sx1, sy1), std::max(1, dx1 - dx0), tall, from, to), dx0, dy0 + from - y0);
     };
     put(0, 0, b, b, 0, 0, r, r);
     put(SW - b, 0, SW, b, w - r, 0, w, r);
@@ -645,6 +714,10 @@ void Composite(Image& dst, const Image& src, int x0, int y0) {
             uint8_t* d = dst.At(dx, dy);
             if (s[3] == 0)
                 continue;
+            if (s[3] == 255) {
+                std::memcpy(d, s, 4);
+                continue;
+            }
             const uint32_t blend = uint32_t(d[3]) * (255 - s[3]);
             const uint32_t outa255 = uint32_t(s[3]) * 255 + blend;
             const uint32_t coef1 = uint32_t(s[3]) * 255 * 255 * (1u << Prec) / outa255;

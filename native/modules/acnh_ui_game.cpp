@@ -903,13 +903,15 @@ Image RibbonTail(const Source& src, int w, int h, Rgba c) {
     return draw::MaskTint(draw::Resize(draw::Crop(ink, 0, 0, std::min(ink.w, ink.h * w / h), ink.h), w, h), c);
 }
 
-void CardShadow(const Source& src, Image& out, double x, double y, double w, double h, double r, double blur, Rgba c) {
+void CardShadow(const Source& src, Image& out, double x, double y, double w, double h, double r, double blur, Rgba c, int first_row) {
     const Image t = src.tex("LRecipeBtn", "WorkBenchCardCornerR12Sh^s");
     if (t.Empty())
         return;
     const theme::Scope raw{0};
     const int s = static_cast<int>(std::lround(std::max(2 * blur, r + blur)));
-    draw::Paste(out, SoftBox(t, s, w + 2 * blur, h + 2 * blur, c), x - blur, y - blur);
+    const int from = std::max(first_row - static_cast<int>(std::nearbyint(y - blur)), 0);
+    const Image part = draw::NineRows(draw::Mirror4(t), t.w - 1, w + 2 * blur, h + 2 * blur, s, from, from + out.h);
+    draw::Paste(out, draw::Tint(part, {c.r, c.g, c.b, 0}, c), x - blur, std::nearbyint(y - blur) + from - first_row);
 }
 
 Image NewFlag(const Source& src, const Image& text, Rgba c) {

@@ -50,7 +50,7 @@ Kind KindOf(const ArtKey& key);
 bool NightIconKey(const ArtKey& key);
 void MapSurface(Image& img, bool page = false);
 /// C2 only: the wallpaper's dot grain (alpha 0.10) on the pixels of the card face colour.
-void Grain(Image& img);
+void Grain(Image& img, int first_row = 0);
 /// C2's card face 3b3872 with a cream tint: the night colour of the yellow strips and the counter's chip.
 inline constexpr uint32_t kNightStrip = 0x56527e;
 /// The green and pink strips' calm night tones, kept apart from kNightStrip so a done or warning band still reads.

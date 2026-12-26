@@ -28,7 +28,7 @@ bool Pushpin(const Source& src, Image& out, double x, double y, double s, Rgba c
 /// The left end of the camera's ribbon, cut to w x h px.
 Image RibbonTail(const Source& src, int w, int h, Rgba c);
 /// The recipe card's soft shadow under a box of w x h px at (x, y); nothing without its picture.
-void CardShadow(const Source& src, Image& out, double x, double y, double w, double h, double r, double blur, Rgba c);
+void CardShadow(const Source& src, Image& out, double x, double y, double w, double h, double r, double blur, Rgba c, int first_row = 0); ///< `out` holds the rows from `first_row` on
 /// The workbench's "New" flag round `text`, flat; empty without its pictures.
 Image NewFlag(const Source& src, const Image& text, Rgba c);
 /// A line of the recipes' long dashes, `len` x `thick` px, one every `step` px, in `c` as it is.
