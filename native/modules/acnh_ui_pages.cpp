@@ -347,29 +347,12 @@ bool IEquals(std::string_view a, std::string_view b) {
            });
 }
 
-bool RecipeCard(Art& art, const ArtKey& key, uint16_t uid, Image& out) {
-    const Catalog::Recipe* rc = nullptr;
-    const std::string res{key.Str("res", "")};
-    if (!res.empty()) {
-        for (const auto& r : art.Cat().Recipes()) {
-            const auto* it = art.Cat().FindItem(r.item);
-            if (it && it->label == res) {
-                rc = &r;
-                break;
-            }
-        }
-    } else {
-        for (const auto& r : art.Cat().Recipes())
-            if (r.uid == uid)
-                rc = &r;
-    }
+/// A recipe card without its item: shadow, frame and board paper; `f` is the board's frame in LRecipeBtn_BoardColor.
+bool CardPaper(Art& art, const ArtKey& key, float f, Image& out) {
     const auto l = art.Lyt("LRecipeBtn");
-    if ((!rc && !key.params.count("it") && res.empty()) || !l)
+    if (!l)
         return false;
-    const double w = key.Num("w", 120);
-    const double k = w / 220, h = 324 * k;
-    const uint16_t result = rc ? rc->item : static_cast<uint16_t>(key.Int("it", 0));
-    const float f = rc ? static_cast<float>(rc->board) : static_cast<float>(key.Num("b", 0));
+    const double w = key.Num("w", 120), k = w / 220, h = 324 * k;
     const char* A = "LRecipeBtn_BoardColor";
     const double ox = 8, oy = 8;
     out = Image{static_cast<int>(w) + 16, static_cast<int>(h) + 20};
@@ -412,6 +395,38 @@ bool RecipeCard(Art& art, const ArtKey& key, uint16_t uid, Image& out) {
         draw::Win(draw::Resize(art.Tex("LRecipeBtn", "WorkBenchCardCornerR12^s"), fr, fr), fw, fh,
                   C("ffffff"));
     draw::Paste(out, draw::Masked(face, rm), fx, fy);
+    return true;
+}
+
+bool RecipeCard(Art& art, const ArtKey& key, uint16_t uid, Image& out) {
+    const Catalog::Recipe* rc = nullptr;
+    const std::string res{key.Str("res", "")};
+    if (!res.empty()) {
+        for (const auto& r : art.Cat().Recipes()) {
+            const auto* it = art.Cat().FindItem(r.item);
+            if (it && it->label == res) {
+                rc = &r;
+                break;
+            }
+        }
+    } else {
+        for (const auto& r : art.Cat().Recipes())
+            if (r.uid == uid)
+                rc = &r;
+    }
+    const auto l = art.Lyt("LRecipeBtn");
+    if ((!rc && !key.params.count("it") && res.empty()) || !l)
+        return false;
+    const double w = key.Num("w", 120);
+    const double k = w / 220, h = 324 * k;
+    const uint16_t result = rc ? rc->item : static_cast<uint16_t>(key.Int("it", 0));
+    const float f = rc ? static_cast<float>(rc->board) : static_cast<float>(key.Num("b", 0));
+    const double ox = 8, oy = 8, fw = 200 * k;
+    // WHY: every card of a list has the same paper, and to draw it is most of the work; Load keeps it
+    const std::string paper = "ui/diy/paper/" + std::to_string(static_cast<int>(f)) + "?smooth=1&w=" + std::to_string(key.Int("w", 120)) +
+                              (key.Flag("sel") ? "&sel=1" : "") + (theme::Look() ? "&th=" + std::to_string(theme::Look()) : "");
+    if (f >= 0 && f == static_cast<float>(static_cast<int>(f)) && w == key.Int("w", 120) ? !art.Load(paper, out) : !CardPaper(art, key, f, out))
+        return false;
     // WHY: card art per item icon resolver 0x19f6a60: Layout_DIYRecipeIcon_<label>, Layout_CookingIcon_<label>, Layout_%s_%s_Remake_%d_%d for rows with column 0xad0c787a (variant 0_0: LEAD); P_Icon_00 256 x 256 at (0, +8)
     const Catalog::Item* item = art.Cat().FindItem(result);
     std::vector<std::string> names;
@@ -1515,6 +1530,8 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             out = ui::DiyPanel(art, key.Num("w", 1192), key.Num("h", 265));
             return true;
         }
+        if (n == "paper")
+            return num(3, -1) >= 0 && CardPaper(art, key, static_cast<float>(num(3, -1)), out);
         if (n == "card") {
             const int uid = num(3, -1);
             return uid >= 0 && uid < 0x10000 &&

@@ -27,6 +27,7 @@
 #include "acnh_live.h"
 #include "acnh_map.h"
 #include "acnh_msbt.h"
+#include "acnh_pics_log.h"
 #include "acnh_pack.h"
 #include "acnh_romfs.h"
 #include "acnh_tex.h"
@@ -231,6 +232,24 @@ public:
             sink(receiver, 1, 1, img.rgba.data(), img.rgba.size());
             return true;
         }
+        struct PicsLine {
+            const EdenDsmodHostApi* host;
+            std::string_view key;
+            const acnh::Image& img;
+            bool on;
+            std::string_view how = "FAILED";
+            uint64_t began = on ? acnh::live::NowMs() : 0;
+            std::chrono::steady_clock::time_point start = on ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+            ~PicsLine() {
+                if (!on || !host->log)
+                    return;
+                try {
+                    const auto us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count();
+                    host->log(host->userdata, EDEN_DSMOD_LOG_INFO, acnh::pics::Line(began, static_cast<uint64_t>(us), how, img.w, img.h, key).c_str());
+                } catch (...) {
+                }
+            }
+        } pics{image_host, logical, img, acnh::pics::On(acnh::live::NowMs())};
         // WHY: runtime 17 hosts ask for a paged font atlas as "module:acnh/font/<spec>?p=<n>"
         int font_page = -1;
         if (logical.starts_with("font/")) {
@@ -249,6 +268,7 @@ public:
         const std::string kept_key =
             keep ? std::string{logical} + '#' + std::to_string(static_cast<int>(art.Language())) : "";
         if (keep && packed.Get(kept_key, img)) {
+            pics.how = "kept";
             sink(receiver, static_cast<u32>(img.w), static_cast<u32>(img.h), img.rgba.data(), img.rgba.size());
             return true;
         }
@@ -316,6 +336,7 @@ public:
 #endif
             return false;
         }
+        pics.how = "drawn";
         sink(receiver, static_cast<u32>(img.w), static_cast<u32>(img.h), img.rgba.data(),
              img.rgba.size());
         if (keep)
