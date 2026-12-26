@@ -99,7 +99,7 @@ private:
 
 bool BuildUi(Art& art, const ArtKey& key, Image& out);
 /// ui/today/wx (`piece` wx) and ui/day/<piece>: weather, cake, ring, plus, plate (acnh_ui_day.cpp).
-bool BuildDayArt(const ArtKey& key, const std::string& piece, Image& out);
+bool BuildDayArt(Art& art, const ArtKey& key, const std::string& piece, Image& out);
 /// ui/sec/<piece>: the checklist's panels and their title plates (acnh_ui_section.cpp).
 bool BuildSectionArt(Art& art, const ArtKey& key, const std::string& piece, Image& out);
 

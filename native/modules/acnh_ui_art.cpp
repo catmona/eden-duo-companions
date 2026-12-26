@@ -1044,7 +1044,7 @@ bool Art::BuildKey(const ArtKey& key, Image& out) {
     if (family == "ui" && p.size() == 3 && p[1] == "sec")
         return BuildSectionArt(*this, key, std::string{p[2]}, out);
     if (family == "ui" && p.size() == 3 && p[1] == "day")
-        return BuildDayArt(key, std::string{p[2]}, out);
+        return BuildDayArt(*this, key, std::string{p[2]}, out);
     if (family == "ui" && p.size() == 3 && p[1] == "cal")
         return BuildCalendarArt(*this, key, std::string{p[2]}, out);
     if (family == "ui" && (p.size() == 3 || p.size() == 4) && p[1] == "coll")

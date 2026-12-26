@@ -1659,7 +1659,7 @@ bool Recipe(Art& art, const ArtKey& key, Image& out) {
             return pat >= 0 && WeatherIcon(art, pat, key.Num("s", 110), out);
         }
         if (n == "wx")
-            return BuildDayArt(key, "wx", out);
+            return BuildDayArt(art, key, "wx", out);
         if (n == "five")
             return FiveBadge(art, key, out);
         if (n == "passport")
